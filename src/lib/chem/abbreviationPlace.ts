@@ -37,15 +37,19 @@ export type WayOut = P & BondOut;
  *
  * What the bonds out are counts too: the CH of CHPh has its one H on a
  * double bond, on a single one and between two (`drawnAsSaid`).
+ *
+ * `laid`: the engine's layout of it bonded to nothing (`aloneInput`), where
+ * that was made off this thread; else made here.
  */
 export function placedAbbreviation(
   label: Labelled,
   neighbour: WayOut | readonly WayOut[] | null,
   bondLength: number,
   goesOn = true,
+  laid?: Layout2D,
 ): AbbreviationStructure | null {
   const s = labelRead(label, waysOf(neighbour));
-  return s ? placedStructure(s, neighbour, bondLength, goesOn) : null;
+  return s ? placedStructure(s, neighbour, bondLength, goesOn, laid) : null;
 }
 
 /**
@@ -104,7 +108,7 @@ const waysOf = (neighbour: WayOut | readonly WayOut[] | null): readonly WayOut[]
  * nothing (*[C@H](C)CC alone is butane: no centre). Bonded to several atoms at that one, it states nothing there: which of them
  * its SMILES's "*" was, nothing says.
  */
-export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
+export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true, laid?: Layout2D): AbbreviationStructure {
   const said = drawnAsSaid(given, waysOf(neighbour));
   // (a piece of a chain, from the one of its two neighbours to the other: ./labelBetween)
   const ways = waysOf(neighbour);
@@ -119,10 +123,18 @@ export function placedStructure(given: GroupStructure, neighbour: WayOut | reado
   const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
   // (the carbon `inputFor` puts after its atoms, an H, or no one atom)
   const outside = Array.isArray(neighbour) && neighbour.length > 1 ? undefined : out === "none" ? -1 : said.atoms.length;
-  const s = { ...said, atoms: said.atoms.map((a) => movedAtom(a, (i) => i, outside)) };
-  const input = inputFor(s, out);
-  return placedFrom(given, s, markedWithin(input, layout2D(input), said.atoms.length), neighbour, bondLength);
+  const { s, input } = askedOf(said, out, outside);
+  return placedFrom(given, s, markedWithin(input, laid ?? layout2D(input), said.atoms.length), neighbour, bondLength);
 }
+
+/** A structure as it is drawn (`drawnAsSaid`), and what the engine is given for it. */
+function askedOf(said: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none", outside: number | undefined) {
+  const s = { ...said, atoms: said.atoms.map((a) => movedAtom(a, (i) => i, outside)) };
+  return { s, input: inputFor(s, out) };
+}
+
+/** What the engine is given for the molecule a label bonded to nothing stands for, as `placedAbbreviation` gives it: to be laid out off the drawing's thread, and given back to it as `laid`. */
+export const aloneInput = (given: GroupStructure): LayoutInput => askedOf(drawnAsSaid(given, []), "none", -1).input;
 
 /**
  * A group's layout with every wedge on a bond of its own. The bond out is the drawing's, not the group's - it may hold a wedge of the

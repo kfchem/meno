@@ -31,7 +31,7 @@ With an atom selected, a ring's size offers two rings: the first is joined to th
 
 A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
 
-A very long chain, such as a peptide of a hundred residues, can take some minutes to be laid out. *Laying out the structure…* then stands under the field, with how long it has taken and *Stop*; for a structure you pasted, it stands at the bottom right of the page. After a paste you can go on drawing: the structure comes onto the page when it is ready. An undo meanwhile takes back what you drew last, and the paste itself where you have drawn nothing since. Closing the field drops the structure typed in it.
+A very long chain, such as a peptide of a hundred residues, can take some minutes to be laid out. *Laying out the structure…* then stands under the field, with how long it has taken and *Stop*, whether you typed a SMILES or a name; for a structure you pasted, it stands at the bottom right of the page. After a paste you can go on drawing: the structure comes onto the page when it is ready. An undo meanwhile takes back what you drew last, and the paste itself where you have drawn nothing since. Closing the field drops the structure typed in it, and so does typing on: the field stays open with the new text, and Enter draws that.
 
 ## A structure by its name {#by-name}
 

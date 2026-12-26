@@ -35,6 +35,7 @@
     "site-structures": "vitest run --config scripts/site/structures.config.ts",
     "manual-agents": "vitest run --config scripts/site/agents.config.ts",
     "templates": "vitest run --config scripts/templates/vitest.config.ts",
+    "complexes": "vitest run --config scripts/complexes/vitest.config.ts",
     "build-document": "node scripts/figure/run.mjs document",
     "tauri": "tauri"
   },

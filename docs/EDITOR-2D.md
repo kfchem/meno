@@ -7402,8 +7402,10 @@ second. A chain of ninety residues takes half a minute or more, one of a
 hundred some minutes, so a layout a person asked for has ten
 (`LAYOUT_MOST_MS`), and the page stays free meanwhile.
 
-- *It is said.* From a quarter of a second on: for a structure typed, under
-  Quick Add's field - "Laying out the structure…", how long, and *Stop*; for
+- *It is said.* From a quarter of a second on: for a structure typed, as a
+  SMILES or by a name the dictionary has, under Quick Add's field - "Laying
+  out the structure…", how long, and *Stop*, one way for both (QuickAdd
+  `drawingBegun`); for
   a paste and a compound found by its name once Quick Add has closed, on a
   line at the bottom right of the page, "Laying out 2 structures…", with the
   same two. A Clean-up and *Draw flat*, whose drawing stands on the page
@@ -7414,6 +7416,11 @@ hundred some minutes, so a layout a person asked for has ten
 - *Stop lets it go, and says nothing more.* The page is as it was; a
   structure typed stays in the field, to be changed or tried again. Escape
   and a press elsewhere let a typed one go with the field, as before.
+- *Another text typed lets it go*, as it does a name being looked up: what
+  was asked for is no longer what stands in the field, which stays open with
+  what is typed, for the next Enter (`letGoDrawing`).
+- *The dictionary's complexes come at once*: their finished drawings are made
+  ahead (docs/LAYOUT-2D.md, *A complex put down*).
 - *An undo takes the latest thing.* A bond drawn while a paste is being laid
   out goes first, and the paste still comes; the undo after that, or the
   first where nothing was done since, takes the paste - of several, the last

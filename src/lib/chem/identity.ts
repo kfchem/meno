@@ -577,7 +577,7 @@ export function constitutionKey(input: IdentityInput): string {
 }
 
 /** A text hashed (FNV-1a, twice over, 64 bits as hex). */
-function hashed(text: string): string {
+export function hashed(text: string): string {
   let a = 0x811c9dc5;
   let b = 0x01000193;
   for (let i = 0; i < text.length; i++) {

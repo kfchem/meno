@@ -1945,7 +1945,7 @@ export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?:
 }
 
 /** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */
-export const complexToLay = (drawn: Model): boolean => drawn.bonds.length > 0 && drawn.atoms.some((a) => isMetal(readAs(a))) && liesOnItself(drawn).length > 0;
+const complexToLay = (drawn: Model): boolean => drawn.bonds.length > 0 && drawn.atoms.some((a) => isMetal(readAs(a))) && liesOnItself(drawn).length > 0;
 
 /** `model` laid out as `laidOut` says, with the groups `from.named` writes by name, if any: once whole, then each of its pieces, or a complex, once more as the key lays it out. */
 async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promise<Model> {
@@ -1960,8 +1960,13 @@ async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promi
   const whole = drawnModel(await drawnAfresh(model, { ...from, ...(named ? { named } : {}) }, PLACED, style));
   // (a complex too, though it is one piece: a metal's four bonds, as they grew, are nearer the X or the upright cross, and the key lays it
   //  out in that form - so what is put down is what the key gives. Where the key refuses it, it stays as laid out)
+  if (piecesOf(whole).length < 2 && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
+  return eachAgain(whole, options, style, signal);
+}
+
+/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out; a structure of one piece the key refuses, as it is. */
+async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const alone = piecesOf(whole).length < 2;
-  if (alone && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
   const ids = freeIdsOf({ nextId: nextFree(whole) });
   const again = (atoms: Set<number>) =>
@@ -1973,6 +1978,12 @@ async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promi
   if (!pieces.length) return whole;
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
+
+/**
+ * A complex laid out ahead by `complexPlaced`, its groups by name chosen (./complexesKept), in `style`: laid out once more, those names
+ * kept, so that its bonds have the room this style's letters take.
+ */
+export const complexInStyle = (kept: Model, style: DrawingStyle, signal?: AbortSignal): Promise<Model> => eachAgain(kept, { ...PLACED, labels: "kept" }, style, signal);
 
 /**
  * The double bonds a structure's own text leaves without a configuration that could have one, by the drawing's indices (layout/drawn

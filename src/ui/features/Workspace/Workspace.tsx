@@ -184,7 +184,7 @@ import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, complexPlaced, complexToLay, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
@@ -288,7 +288,7 @@ import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
-import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
+import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2782,15 +2782,12 @@ function WorkspaceContent({
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read))) sayPutDown(read, had);
             }}
-            onNamed={async (label) => {
-              // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve; a complex
-              //  whose groups lie on something so, laid out as one typed as a SMILES is: chem/cleanUp `complexPlaced`)
-              const drawn = namedDrawn(label);
-              if (!complexToLay(drawn)) return void putDownSmiles(store, quickAdd, drawn);
-              const letGo = new AbortController();
-              const done = laying.begun({ what: "arriving", stop: () => letGo.abort(), elsewhere: () => true });
-              const laid = await whileOpen(store, quickAdd, (signal) => complexPlaced(drawn, style, signal), letGo).finally(done);
-              if (laid) putDownSmiles(store, quickAdd, laid);
+            onNamed={async (label, drawing) => {
+              // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is, waited for and let go
+              //  of as one is: chem/resolve, utils/quickAddSmiles `namedArriving`)
+              const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
+              const drawn = await whileOpen(store, quickAdd, (signal) => namedArriving(label, style, signal), drawing).finally(done);
+              if (drawn) putDownSmiles(store, quickAdd, drawn);
             }}
             onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only

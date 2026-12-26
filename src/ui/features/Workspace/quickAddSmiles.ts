@@ -19,14 +19,14 @@ export type SmilesRead = null | { error: string; needs: RoleId | null; place?: {
 /**
  * A SMILES read and drawn (`onSmiles`), or why not - where Meno's own reader refused it, its words and where (lib/chem/smilesWhy
  * `SmilesNotRead`). Read again once the plugin offered for it is added (./RoleOffer `done`): what was typed is drawn then, not typed
- * again.
+ * again. A name of the dictionary's drawn likewise, said as a compound (`where`).
  */
-export async function readSmiles(smiles: string, onSmiles: (smiles: string) => Promise<void>, plugin: string): Promise<SmilesRead> {
+export async function readSmiles(smiles: string, onSmiles: (smiles: string) => Promise<void>, plugin: string, where: "SMILES" | "compound" = "SMILES"): Promise<SmilesRead> {
   try {
     await onSmiles(smiles);
     return null;
   } catch (err) {
-    const said = notDrawnSaid(err, "SMILES", plugin);
+    const said = notDrawnSaid(err, where, plugin);
     return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
 }
@@ -277,7 +277,8 @@ export function readingSaid(r: FieldReading): string {
  * look-up under way, while there is one (`under`): so that Escape lets it
  * go at its plugins too, and the page says it goes on once the field that
  * said so is gone. `drawing`: the structure being laid out for it, let go
- * of with it (`letGoOf`) - or alone, by Stop in the field.
+ * of with it (`letGoOf`) - or alone, by Stop in the field or by another
+ * text typed there.
  */
 export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null; drawing?: AbortController | null };
 

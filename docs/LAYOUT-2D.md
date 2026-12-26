@@ -3589,7 +3589,19 @@ differ: a structure placed keeps every group drawn out.
   count: a place of metals and the atoms bound to them alone, as in a
   cluster. A complex typed by its name in the dictionary stands as the
   dictionary draws it, and is laid out as above where that drawing lies on
-  itself (`complexPlaced`). The key keeps its own rule, and writes what a
+  itself (`complexPlaced`). To find that takes seconds and comes out the
+  same each time, so the finished drawings of the dictionary's complexes of
+  twenty atoms or more, of the precatalysts it reads by a phosphine and a
+  generation, and of some often written by formula are kept in the app
+  (`chem/complexesKept`): put down with nothing laid out. Each is found by
+  the structure its name reads as, so by any of its names, and never for a
+  name that reads as another structure. `npm run complexes` draws them, in
+  about three minutes (scripts/complexes; its `names.ts` says which), and is
+  run again when the layout or the dictionary changes one: a test draws a
+  few anew, and says so. They stand as they were made in every style whose
+  letters take no more of a bond than Meno's own styles' do; in one of
+  larger letters, one that was laid out so is laid out once more, its names
+  as they were found. The key keeps its own rule, and writes what a
   chemist would write by name whether it crosses or not. *Clean up with
   options*, *Drawn out*, draws every group out.
 - **A SMILES comes in with no drawing.** Meno's own reading of it goes
