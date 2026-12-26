@@ -19,7 +19,7 @@ import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
 import { leftOutList } from "../utils/readNotes";
 import { keptNamedIn, readKept, readWorkspace, workspaceFile, workspaceText } from "../utils/workspace";
-import { gaveOf } from "./earlierRuns";
+import { gaveOf, resultsFrom } from "./earlierRuns";
 import { drawnEntries, setMembers, setMolecules } from "./entries";
 import { resultOf } from "./flow";
 import { asideExit, exitsOf, inputsOf, isSetKind, KINDS, ONE_EXIT, type SetHolds, type SetKind, type StepKind } from "./kinds";
@@ -28,6 +28,7 @@ import { partsOf, procedureParts } from "./parts";
 import { dropsOnRun, firstSeen, keepRun, placeResults, type RunWith } from "./run";
 import { keptByExit, resultsByExit, runHolds, type ByExit } from "./runGave";
 import { runRows } from "./runRows";
+import { readWorkflow } from "./saved";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
 
@@ -517,5 +518,121 @@ describe("what the chemist changed in a result", () => {
     const p = ran("optimise", first("optimise", "molecules"));
     const step = pastedWhole(p, p.step);
     expect(dropsOnRun(p.st().steps.find((s) => s.id === step)!)).toEqual([]);
+  });
+});
+
+describe("a run that brought nothing in", () => {
+  const one = (name: string, n = 1): ByExit => [[ONE_EXIT, { holds: "molecules", molecules: [water(n, name)] }]];
+  /** The step run again and stopped, as every stop of a step puts it (store/slices/stepRuns): nothing in its sets touched. */
+  const stops = (p: Page, step: number, said: string, at = 2000) =>
+    p.doc.edit("stop step", (d) => setRan(keepRun(d, d.steps!.find((s) => s.id === step)!), step, { at, ok: false, stopped: true, nothing: true, said, input: "k", took: 31_000, kind: "optimise" }));
+  const stepIn = (p: Page, step: number) => p.st().steps.find((s) => s.id === step)!;
+  const names = (r: Pick<StepRunKept, "kind" | "results">) => keptByExit(r.kind, r.results).flatMap(([, k]) => ("molecules" in k ? k.molecules.map((m) => m.name) : []));
+  /** Each run a step keeps: what it said, and what it gave. */
+  const kept = (p: Page, step: number) => (stepIn(p, step).runs ?? []).map((r) => [r.said, names(r)]);
+  const shown = (p: Page, step: number) => setMolecules(p.st(), resultOf(p.st(), step)!).map((m) => m.name);
+  const rename = (p: Page, step: number, name: string) => p.doc.edit("name", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m) => (setMembers(d, resultOf(d, step)!).molecules.includes(m.id) ? { ...m, name } : m)) }));
+
+  it("is kept with none, and beside it the run whose results stand still: run, stopped, run again", () => {
+    const p = ran("optimise", one("A"));
+    stops(p, p.step, "Stopped B");
+    expect([kept(p, p.step), shown(p, p.step)]).toEqual([[["first", ["A"]]], ["A"]]);
+    // (what the menu says before it: the run whose results stand is not dropped)
+    expect(dropsOnRun(stepIn(p, p.step))).toEqual([]);
+    gives(p, p.step, one("C", 3), "C");
+    expect([kept(p, p.step), shown(p, p.step)]).toEqual([[["Stopped B", []], ["first", ["A"]]], ["C"]]);
+    // (and the run after that drops both, as any)
+    expect(dropsOnRun(stepIn(p, p.step)).map((r) => r.said)).toEqual(["Stopped B", "first"]);
+    gives(p, p.step, one("D", 4), "D");
+    expect(kept(p, p.step)).toEqual([["C", ["C"]]]);
+  });
+
+  it("stopped twice, keeps that run still - the stop before the last dropped, as the menu says", () => {
+    const p = ran("optimise", one("A"));
+    stops(p, p.step, "Stopped B");
+    stops(p, p.step, "Stopped again");
+    expect(kept(p, p.step)).toEqual([["Stopped B", []], ["first", ["A"]]]);
+    expect(dropsOnRun(stepIn(p, p.step)).map((r) => r.said)).toEqual(["Stopped B"]);
+    gives(p, p.step, one("C", 3), "C");
+    expect(kept(p, p.step)).toEqual([["Stopped again", []], ["first", ["A"]]]);
+  });
+
+  it("takes nothing of the run before with it where that is shown again, nor where it is shown itself", () => {
+    const p = ran("optimise", one("A"));
+    stops(p, p.step, "Stopped B");
+    gives(p, p.step, one("C", 3), "C");
+    // (itself: it gave nothing to show - what stands stays, said to be of the run that gave it)
+    p.st().showRun(p.step, 0);
+    expect([stepIn(p, p.step).ran!.said, shown(p, p.step), kept(p, p.step)]).toEqual(["Stopped B", ["C"], [["C", ["C"]], ["first", ["A"]]]]);
+    p.st().showRun(p.step, 1);
+    expect([stepIn(p, p.step).ran!.said, shown(p, p.step), kept(p, p.step)]).toEqual(["first", ["A"], [["Stopped B", []], ["C", ["C"]]]]);
+    p.st().showRun(p.step, 1);
+    expect([stepIn(p, p.step).ran!.said, shown(p, p.step), kept(p, p.step)]).toEqual(["C", ["C"], [["first", ["A"]], ["Stopped B", []]]]);
+  });
+
+  it("loses nothing the chemist changed since in the results that stand: run again, and an earlier run shown", () => {
+    for (const by of ["run", "show"]) {
+      const p = ran("optimise", one("A"));
+      stops(p, p.step, "Stopped B");
+      rename(p, p.step, "mine");
+      if (by === "run") gives(p, p.step, one("C", 3), "C");
+      else p.st().showRun(p.step, 0);
+      expect(kept(p, p.step).slice(0, 2)).toEqual([["Stopped B", []], ["first \u00b7 changed since", ["mine"]]]);
+      expect(shown(p, p.step)).toEqual([by === "run" ? "C" : "A"]);
+    }
+  });
+
+  it("goes with a copy of its step as it is, the run whose results stand beside it", () => {
+    const p = ran("optimise", one("A"));
+    stops(p, p.step, "Stopped B");
+    const there = page();
+    there.st().pasteModel(copied(p, p.step));
+    const pasted = newest(there).id;
+    expect(kept(there, pasted)).toEqual([["Stopped B", []], ["first", ["A"]]]);
+    there.st().showRun(pasted, 1);
+    expect(shown(there, pasted)).toEqual(["A"]);
+    // (and what was changed since in what stands)
+    rename(p, p.step, "mine");
+    const other = page();
+    other.st().pasteModel(copied(p, p.step));
+    expect(kept(other, newest(other).id)).toEqual([["Stopped B", []], ["first \u00b7 changed since", ["mine"]], ["first", ["A"]]]);
+  });
+
+  it("has its card say whose results stand under it, by when that ran - nothing where none stand", () => {
+    const at = (h: number, m: number) => new Date(2026, 9, 22, h, m).getTime();
+    const p = page();
+    const step = p.st().addStep("optimise", "meno", 0, 0);
+    stops(p, step, "Stopped", at(13, 0));
+    expect(resultsFrom(p.st(), stepIn(p, step), at(15, 0))).toBeUndefined();
+    gives(p, step, one("A"), "A");
+    p.doc.edit("time", (d) => ({ ...d, steps: d.steps!.map((s) => ({ ...s, ran: { ...s.ran!, at: at(14, 2) } })) }));
+    expect(resultsFrom(p.st(), stepIn(p, step), at(15, 0))).toBeUndefined();
+    stops(p, step, "Stopped", at(14, 30));
+    stops(p, step, "Stopped", at(14, 40));
+    expect(resultsFrom(p.st(), stepIn(p, step), at(15, 0))).toBe("results from 14:02");
+    // (taken off the page by hand: nothing stands)
+    p.doc.edit("take away", (d) => ({ ...d, molecules3d: [], sets: d.sets!.map((b) => ({ ...b, members: [] })) }));
+    expect(resultsFrom(p.st(), stepIn(p, step), at(15, 0))).toBeUndefined();
+  });
+
+  it("reads so from a file, one of before it was said too - a Repeat stopped keeps what its passes gave", () => {
+    const p = ran("optimise", one("A"));
+    stops(p, p.step, "Stopped B");
+    stops(p, p.step, "Stopped again");
+    const wf = JSON.parse(JSON.stringify({ sets: p.st().sets, steps: p.st().steps, wires: [] }));
+    const said = (v: unknown) => readWorkflow(v)!.steps.map((s) => [s.ran!.nothing, ...(s.runs ?? []).map((r) => r.nothing)]);
+    expect(said(wf)).toEqual([[true, true, undefined]]);
+    const before = JSON.parse(JSON.stringify(wf), (k, v) => (k === "nothing" ? undefined : v));
+    expect(said(before)).toEqual([[true, true, undefined]]);
+    // (an earlier version kept what stood with the run stopped: there it stays, nothing of it lost)
+    before.steps[0].runs = [{ ...before.steps[0].runs[0], results: before.steps[0].runs[1].results }];
+    expect(said(before)).toEqual([[true, undefined]]);
+    const old = readWorkflow(before)!.steps[0];
+    expect(dropsOnRun(old)).toEqual([]);
+    expect(resultsFrom({ ...p.st(), steps: [old] }, old)).toBe("earlier results");
+    before.steps[0] = { ...before.steps[0], ran: { ...before.steps[0].ran, kind: "repeat" } };
+    expect(said(before)[0][0]).toBeUndefined();
+    before.steps[0] = { ...before.steps[0], ran: { ...before.steps[0].ran, kind: "optimise", stopped: undefined, unaccounted: ["job-1"] } };
+    expect(said(before)[0][0]).toBe(true);
   });
 });

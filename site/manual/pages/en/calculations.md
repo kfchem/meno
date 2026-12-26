@@ -48,7 +48,7 @@ Right-click a step: the first row of its menu is icons, among them a play button
 
 ## Stopping {#stopping}
 
-- On a running step's right-click menu, a stop button in place of the play button, its tip *Stop*, stops the whole step, and nothing of that run comes in.
+- On a running step's right-click menu, a stop button in place of the play button, its tip *Stop*, stops the whole step, and nothing of that run comes in. What an earlier run gave stays where it is, and the card says which run it is of: *Stopped after 0:31 · results from 14:02*.
 - *Stop all*, on the right-click menu of empty space, stops every step that is running.
 - *Stop this job*, the button beside that list in a step's log, stops the job shown alone. The step goes on and brings in what its other jobs gave; that job's molecules go out of the step's *Failed* exit, where a step puts what it could not do ([Where results go](workflows#results)).
 

@@ -165,6 +165,8 @@ export type StepCardProps = {
   run?: RunView;
   /** Why it cannot run as it is, said where *Ready* would be (doers `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
   missing?: string;
+  /** Whose results stand under it, where its last run brought nothing in (workflow/earlierRuns `resultsFrom`): said after *Stopped*, or *Failed*. */
+  from?: string;
   /** A wire just let go on it that it does not take: why, in plain words (flow `wireRefusal`), said where its state is. */
   refused?: string;
   /** The options it takes, as who does it declares them; and their values. */
@@ -203,7 +205,7 @@ export type StepCardProps = {
  * does it fills - and its options.
  */
 export default function StepCard(p: StepCardProps) {
-  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing);
+  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing, p.from);
   // (what it does and how, under its name - its kind alone where its state line, or the mark beside the card, says the same: what it
   //  still needs, said once - Workflow2D draws that mark, why it cannot run or failed, its words in its tip)
   const summary = [p.info.name, p.how && p.how !== line.text && p.how !== line.why ? p.how : ""].filter(Boolean).join(" \u00b7 ");

@@ -174,6 +174,15 @@ function readRanOn(v: unknown): RanOn | undefined {
   return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}), ...(maps != null ? { maps } : {}) };
 }
 
+/**
+ * Whether a run a file keeps brought nothing in. A file of before runs said so: one stopped, but for a Repeat, which keeps what its passes
+ * gave, and one whose jobs' output Meno could not account for - not where it was kept with what stood in its step's sets as it ended,
+ * which is nowhere else.
+ */
+function broughtNothing(r: { nothing?: unknown; stopped?: unknown; kind?: unknown; unaccounted?: unknown; results?: unknown }): boolean {
+  return r.nothing === true || (!r.results && ((r.stopped === true && r.kind !== "repeat") || (Array.isArray(r.unaccounted) && r.unaccounted.length > 0)));
+}
+
 function readRan(v: unknown): StepRan | undefined {
   const r = v as { at?: unknown; ok?: unknown; said?: unknown; input?: unknown; stopped?: unknown; took?: unknown; jobs?: unknown; kind?: unknown; options?: unknown; kept?: unknown; keep?: unknown } | undefined;
   if (!r || !isNum(r.at) || typeof r.ok !== "boolean" || typeof r.said !== "string" || typeof r.input !== "string") return undefined;
@@ -196,6 +205,7 @@ function readRan(v: unknown): StepRan | undefined {
     input: r.input,
     ...(on ? { on } : {}),
     ...(r.stopped === true ? { stopped: true as const } : {}),
+    ...(broughtNothing(r) ? { nothing: true as const } : {}),
     ...(isNum(r.took) && r.took >= 0 ? { took: r.took } : {}),
     ...(jobs.length ? { jobs } : {}),
     ...(keys ? { keys } : {}),

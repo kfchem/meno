@@ -17,6 +17,8 @@ import { CARD_W, GAP } from "../workflow/look";
 import { unseenSets } from "../workflow/onPage";
 import { style3dOf } from "../style3dOf";
 import { reachOverFrames } from "../utils/molecule3d";
+import { partTaken } from "../utils/partTaken";
+import { keptByExit } from "../workflow/runGave";
 import type { Turn3D } from "./types";
 
 /** The page: two waters in a set, wired into a Repeat whose frame holds a Filter (pass < 3): its kept to Again, its rest to Done. */
@@ -230,6 +232,49 @@ describe("a Repeat run pass by pass", () => {
     expect([st().steps.map((s) => s.id), seen, st().repeatPasses]).toEqual([[f], [1, 2], {}]);
     expect(ran).toMatchObject({ ok: true });
     expect(st().steps[0].ran).toEqual(ran);
+  });
+
+  it("its page gone, its tab closed: makes no pass after it, and the step it held is not run again", async () => {
+    let ran: unknown;
+    const { st, r, f, seen } = await inSecondPass(({ st, f }) => {
+      ran = st().steps.find((s) => s.id === f)!.ran;
+      st().leaveSteps();
+    });
+    expect([seen, st().repeatPasses]).toEqual([[1, 2], {}]);
+    expect(ran).toMatchObject({ ok: true });
+    expect(st().steps.find((s) => s.id === f)!.ran).toEqual(ran);
+    expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, stopped: true });
+  });
+
+  it("its page gone before its first pass, makes none", async () => {
+    const { st, r, f } = page({ repeat: "times", times: 4 });
+    st().leaveSteps();
+    await st().runStep(r);
+    expect(st().steps.map((s) => s.ran)).toEqual([undefined, undefined]);
+    expect(setMolecules(st(), st().sets.find((b) => b.made?.step === f)!)).toEqual([]);
+  });
+
+  it("copied while it goes round, carries what its exits held before the passes, never the pass under way", async () => {
+    const { st, r, store } = page({ repeat: "until", most: 10 });
+    await st().runStep(r);
+    /** The passes of the molecules each exit of the copy's newest run held. */
+    const carried = () => {
+      const step = partTaken(st())!.part.flow!.steps[0];
+      return step.runs!.map((run) => [run.said, keptByExit("repeat", run.results).map(([, k]) => ("molecules" in k ? k.molecules.map((m) => props(m, PASS)) : null))]);
+    };
+    st().selectFlow({ sets: [], steps: [r] });
+    const before = carried();
+    expect(before).toEqual([["3 passes \u00b7 2 done", [[3, 3], [3, 3]]]]);
+    const under: unknown[] = [];
+    const off = store.subscribe((now) => {
+      if (now.repeatPasses[r]?.pass === 2 && !under.length) {
+        under.push(null);
+        queueMicrotask(() => (under[0] = carried()));
+      }
+    });
+    await st().runStep(r);
+    off();
+    expect(under).toEqual([before]);
   });
 
   it("the step it holds, deleted from its own menu while it goes round, is asked about too", async () => {

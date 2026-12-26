@@ -68,23 +68,12 @@ const Placements = createContext<Registry | null>(null);
 /** `placed` drawn on the page with the rest (`PagePlaced`) while it is given; none, gone. */
 export function usePlaced(placed: Placed | null): void {
   const all = useContext(Placements);
-  const key = useRef<string | null>(null);
+  const key = placed?.key;
   useEffect(() => {
-    if (!all) return;
-    if (placed) {
-      key.current = placed.key;
-      all.set(placed.key, placed);
-    } else if (key.current) {
-      all.set(key.current, null);
-      key.current = null;
-    }
+    if (placed) all?.set(placed.key, placed);
   });
-  useEffect(
-    () => () => {
-      if (all && key.current) all.set(key.current, null);
-    },
-    [all],
-  );
+  // (gone with what it is of, as it gives nothing, and as its key becomes another - a stack's chip, as its stack goes over to its next)
+  useEffect(() => (all && key != null ? () => all.set(key, null) : undefined), [all, key]);
 }
 
 const at = new THREE.Vector3();

@@ -273,6 +273,7 @@ describe("Re-bond run on the page, with workers", () => {
       await vi.advanceTimersByTimeAsync(2 * SHOWN_MS);
       expect(letGo).toBe(before + 1);
       expect(doc.getState().molecules3d).toBe(molecules);
+      expect(doc.getState().steps!.find((s) => s.id === step)!.ran).toMatchObject({ stopped: true, nothing: true });
     } finally {
       vi.useRealTimers();
     }

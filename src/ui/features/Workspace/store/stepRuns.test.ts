@@ -185,6 +185,7 @@ import { CARD_W } from "../workflow/look";
 import { RESTRAINTS_INPUT } from "../workflow/kinds";
 import { holdTable } from "../workflow/model";
 import { restraintRowsIn, restraintsTable } from "../../../../lib/steps/restraints";
+import { resultsFrom } from "../workflow/earlierRuns";
 import { countOf, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
 import { forgetStereo } from "../workflow/configurations";
 import { heldFile } from "../../../../test/keptFilesHeld";
@@ -1379,6 +1380,30 @@ describe("a step that runs a plugin's program", () => {
     expect(st().molecules3d).toHaveLength(1);
   });
 
+  it("stopped as it runs again, leaves what the run before gave where it is, and says whose it is", async () => {
+    const { st, step } = editor();
+    const stepNow = () => st().steps.find((s) => s.id === step)!;
+    const run = async (end: object) => {
+      const ran = st().runStep(step);
+      for (let i = 0; i < 4; i++) await settle();
+      Object.assign(jobs.get(stepNow().running!.jobs[0].id)!, end);
+      await st().lookAtJobs();
+      await ran;
+    };
+    await run({ state: "done", started: 1000, ended: 2000, files: { "tbopt.log": "-5.0705" } });
+    const first = stepNow().ran!;
+    const stands = () => st().sets.filter((b) => b.made?.step === step).map((b) => setMolecules(st(), b).map((m) => m.energies));
+    const had = stands();
+    expect([first.ok, first.nothing, had[0].length, resultsFrom(st(), stepNow())]).toEqual([true, undefined, 1, undefined]);
+    // (run again, its job another: not taken up again)
+    worker.prepare.mockImplementationOnce(async () => ({ jobs: [{ entries: [0], program: "tightbind", args: ["input.xyz", "--opt", "tight"], files: [{ name: "input.xyz", text: "3\n\n" }], reads: ["tbopt.log"] }] }) as never);
+    await run({ state: "stopped", started: 1000, ended: 32_000 });
+    expect(stepNow().ran).toMatchObject({ ok: false, stopped: true, nothing: true });
+    expect(stands()).toEqual(had);
+    expect(stepNow().runs!.map((r) => [r.at, r.results?.molecules.map((m) => m.energies)])).toEqual([[first.at, had[0]]]);
+    expect(resultsFrom(st(), stepNow())).toMatch(/^results from \d\d:\d\d(:\d\d)?$/);
+  });
+
   it("says why where a file it wrote could not be read - never taking it for one written empty", async () => {
     const { st, step } = editor();
     const ran = st().runStep(step);
@@ -2509,7 +2534,7 @@ describe("a step that runs a plugin's program", () => {
     end(1, "gone", { why: "it has no record of how it ran", files: { "tbopt.log": "-5.0705" } });
     await st().lookAtJobs();
     await ran;
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: `Output Meno cannot account for: ${idOf(1)} (its folder has no record of how it ran)`, unaccounted: [idOf(1)] });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: `Output Meno cannot account for: ${idOf(1)} (its folder has no record of how it ran)`, unaccounted: [idOf(1)], nothing: true });
     await st().adoptJob(step, idOf(1));
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, adopted: { [idOf(1)]: expect.any(Number) } });
     expect(st().steps.find((s) => s.id === step)!.ran!.said).toMatch(/ \u00b7 1 adopted$/);
@@ -2918,7 +2943,18 @@ describe("Render as a step", () => {
     await st().lookAtJobs();
     await ran;
     expect(st().pictures).toHaveLength(1);
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: "1 of 2 failed \u00b7 It stopped without finishing" });
+    const now = () => st().steps.find((s) => s.id === step)!;
+    expect(now().ran).toMatchObject({ ok: false, said: "1 of 2 failed \u00b7 It stopped without finishing" });
+    expect(now().ran!.nothing).toBeUndefined();
+    // (run again and none made: the picture stands, said to be of the run before)
+    for (let i = 0; i < 2; i++) worker.prepare.mockImplementationOnce(async () => ({ jobs: [{ entries: [0], ...one, args: ["again"] }] }) as never);
+    const again = st().runStep(step);
+    for (let i = 0; i < 20 && asked.started.length < 4; i++) await settle();
+    for (const n of [3, 4]) Object.assign(jobs.get(idOf(n))!, { state: "failed", started: 1000, ended: 2000, code: 1 });
+    await st().lookAtJobs();
+    await again;
+    expect([st().pictures.length, now().ran!.ok, now().ran!.nothing]).toEqual([1, false, true]);
+    expect(resultsFrom(st(), now())).toMatch(/^results from /);
   });
 });
 
