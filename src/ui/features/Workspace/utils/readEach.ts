@@ -71,13 +71,13 @@ type Pt = { x: number; y: number };
 
 /**
  * What a structure's file brings, added to the page as one step: at `at`
- * (dropped), or in free space near it (`free`: opened, or one of several
- * files) - its arrow, "+" signs and molecules in 3D placed with its atoms.
+ * (dropped), or in free space near it (`free`: opened - never into a
+ * conversation's frame - or one of several files dropped or pasted there) - its arrow, "+" signs and molecules in 3D placed with its atoms.
  */
-export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: boolean): void {
+export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped"): void {
   const drawingStyle = styleOf(st.docStyle);
   const style = style3dOf(st);
-  const place = free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y, style), at, drawingStyle) : at;
+  const place = free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y, style), at, drawingStyle, free === "dropped") : at;
   const dx = place.x - result.centroid.x;
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
@@ -105,7 +105,7 @@ export function putAnswered(st: EditorState, groups: readonly (readonly ReadFile
   if (!molecules.length) return;
   const result: ProcessedFileResult = { model: { atoms: [], bonds: [] } as unknown as ProcessedFileResult["model"], centroid: { x: 0, y: 0 }, molecules3d: molecules };
   const style = style3dOf(st);
-  const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle));
+  const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle), true);
   st.appendModel(editorModelOf(result.model), importedScheme(result, place.x, place.y, style, place, true));
 }
 
@@ -160,7 +160,7 @@ export async function putSeveral(
       st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)), "add structure");
     }
     // structures' files that are no group: each in free space, one beside the other
-    for (const k of alone) putStructure(get(), structures[k].result, at, true);
+    for (const k of alone) putStructure(get(), structures[k].result, at, "dropped");
   });
   const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
   to.failed(failed);

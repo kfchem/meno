@@ -359,7 +359,8 @@ import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes
 import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
-import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
+import { iconPlace } from "./utils/arrivalPlace";
+import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
@@ -463,6 +464,7 @@ function WorkspaceContent({
     handleMouseDownCapture,
     clientToWorld,
     pasteTarget,
+    pointed,
     viewMiddle,
   } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath);
   pdfTarget.current = pasteTarget;
@@ -478,7 +480,7 @@ function WorkspaceContent({
     const middle = viewMiddle();
     if (!rooms.length) return middle;
     const foot = { x0: Math.min(...rooms.map((r) => r.x0)), y0: Math.min(...rooms.map((r) => r.y0)), x1: Math.max(...rooms.map((r) => r.x1)), y1: Math.max(...rooms.map((r) => r.y1)) };
-    return freePlace(pageBoxes(st, styleOf(st.docStyle)), foot, middle, NOMINAL_BOND_LENGTH);
+    return freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), foot, middle, NOMINAL_BOND_LENGTH);
   };
   // (how files opened are put on the page: as a drop puts them, in free space near the middle of the view - this render's)
   const openedFiles = useRef<(files: OpenedFile[]) => Promise<void>>(async () => {});
@@ -1290,7 +1292,10 @@ function WorkspaceContent({
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
-      store.getState().pasteModel(centredAt(found, at), "add structure");
+      // (in free space near where it was asked for, never in a conversation's frame)
+      const st = store.getState();
+      const style = styleOf(st.docStyle);
+      st.pasteModel(centredAt(found, freeRoomFor(st, drawnFoot(centredAt(found, at), at, style), at, style)), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -1441,7 +1446,7 @@ function WorkspaceContent({
         if (what === "copy" && !selected && selects(st.pdfSel)) void copyWords();
         else if (what === "copy") void clip.copy();
         else if (what === "cut") void clip.cut();
-        else void whileOnItsWay(tabId, () => clip.paste(pasteTarget()));
+        else void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
       } else if (isFillKey(e) && st.textsOpen && (st.pdfShown != null || st.textShown != null)) {
         // the PDF or text in the column filling the workspace, or back beside the canvas
         e.preventDefault();
@@ -2821,7 +2826,8 @@ function WorkspaceContent({
             }}
             onChoose={(what) => {
               const st = store.getState();
-              const { at } = quickAdd;
+              // (opened in a conversation's frame: beside it - only the person's own drag puts a thing in)
+              const at = iconPlace(st, what, quickAdd.at);
               st.setQuickAdd(null);
               if (what === "bond") {
                 // (across at 30 degrees, as a chain from empty space begins)
@@ -3577,7 +3583,7 @@ function WorkspaceContent({
                         said();
                         const now = store.getState();
                         const style = styleOf(now.docStyle);
-                        now.putRead(placedBeside({ model }, pdfRoom(p), pageBoxes(now, style), style).model, numbersOf(picked));
+                        now.putRead(placedBeside({ model }, pdfRoom(p), [...pageBoxes(now, style), ...conversationRooms(now)], style).model, numbersOf(picked));
                       },
                       onCopyStructures: () => {
                         said();

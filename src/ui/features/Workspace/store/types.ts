@@ -2610,7 +2610,7 @@ export type EditorState = {
    * go at (x, y): wired from it in the same edit, and put close by the card
    * it is wired from, where the set is a step's exit's.
    */
-  addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => number;
+  addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd, outside?: boolean) => number;
   /** A step put down from Quick Add (`addStep`): and, where it cannot run until a value of its options is given (doers `optionsNeed`), its card opened at once to ask for it. */
   putDownStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => number;
   moveStep: (id: number, x: number, y: number, gesture?: string) => void;

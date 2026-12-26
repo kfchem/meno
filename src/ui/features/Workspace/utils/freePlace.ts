@@ -1,7 +1,8 @@
 import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
 import { labelBoxes, labelledPart } from "./labelBoxes";
+import { conversationRooms, outOfRooms, touching } from "./conversationRooms";
 import { wordsAsLaid } from "./arrowWords";
-export { labelBoxes, labelledPart };
+export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
 import type { Drawn, EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -56,6 +57,11 @@ export function freePlace(there: readonly Box[], foot: Box, at: Pt, step: number
   const right = { x: Math.max(...there.map((b) => b.x1)) + gap - foot.x0 + step / 2, y: at.y };
   if (clear(right)) return right;
   return { x: at.x, y: Math.min(...there.map((b) => b.y0)) - gap - foot.y1 - step / 2 };
+}
+
+/** As `freePlace`, for what comes onto the page by itself: clear of `there` and of the conversations' frames `rooms`, near `at` even where a frame reaches further than the search does. */
+export function freeOutside(there: readonly Box[], rooms: readonly Box[], foot: Box, at: Pt, step: number, gap = step, reach = 24): Pt {
+  return freePlace([...there, ...rooms], foot, outOfRooms(rooms, foot, at), step, gap, reach);
 }
 
 const NONE = new Set<number>();
@@ -133,7 +139,10 @@ export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readon
   // (words over an arrow in the lines they lie in by it, the arrows counted already)
   const captions = wordsAsLaid(st, editorLayoutOptions(style));
   const rest = pageBoxes({ ...st, captions, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
-  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...drawings.map((d) => boxOf(d.part)), ...rest];
+  const own = drawings.map((d) => boxOf(d.part));
+  // (and the conversations' frames, but one the drawing itself lies in)
+  const rooms = conversationRooms(st).filter((r) => !own.some((b) => touching([r], b, { x: 0, y: 0 })));
+  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...own, ...rest, ...rooms];
 }
 
 /**
@@ -213,22 +222,24 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
  * (docs/PRESENTING.md).
  */
 export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
-  const frames = (st.conversations ?? []).filter((c) => !c.wholePage).map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }));
-  const there = [...pageBoxes({ ...st, slides: [], shapes: [] }, style), ...frames];
-  const touches = (b: Box) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1;
-  if (!there.some(touches)) return at;
-  return freePlace(there, foot, at, NOMINAL_BOND_LENGTH);
+  const there = pageBoxes({ ...st, slides: [], shapes: [] }, style);
+  const rooms = conversationRooms(st);
+  if (!touching([...there, ...rooms], foot, at)) return at;
+  return freeOutside(there, rooms, foot, at, NOMINAL_BOND_LENGTH);
 }
 
 /**
  * Where what a file brings goes, opened onto `st`'s page near `at` - the
  * middle of the view: in free space (`freePlace`), clear of all there is
- * (`pageBoxes`) by a bond's length. `scheme` places its arrow, "+" signs
- * and molecules in 3D about the middle of its atoms.
+ * (`pageBoxes`) by a bond's length, and out of every conversation's frame,
+ * `at` inside it or not. `scheme` places its arrow, "+" signs and molecules
+ * in 3D about the middle of its atoms. `dropped`: `at` is where the person
+ * let the files go, or pasted them, not the view's middle - a frame round
+ * it is the one they put them in.
  */
-export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle): Pt & { beyond: boolean } {
+export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle, dropped = false): Pt & { beyond: boolean } {
   const reach = 24;
-  const place = freePlace(pageBoxes(st, drawingStyle), footOf(result, scheme, drawingStyle, style3dOf(st)), at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
+  const place = freeOutside(pageBoxes(st, drawingStyle), conversationRooms(st, dropped ? at : undefined), footOf(result, scheme, drawingStyle, style3dOf(st)), at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
   // (put past the edge of all there is, out of the view, perhaps: the view is to go to it)
   const beyond = Math.max(Math.abs(place.x - at.x), Math.abs(place.y - at.y)) > reach * NOMINAL_BOND_LENGTH;
   return { ...place, beyond };

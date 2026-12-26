@@ -21,7 +21,7 @@ import { rowsJoined } from "./compoundsJoined";
 import { compoundPdfsAdded, compoundPdfsOf, compoundsAnew, compoundSetAdded, compoundSetOfAll, compoundsFilled } from "./compoundSetPage";
 import { aloneSaid, compoundSetPlace, compoundsRead, forgetNamed, readCompounds, type CompoundsRead } from "./compoundRowsNow";
 import { fillKey, useCompoundFills, type CompoundFill, type PdfFill } from "./compoundFills";
-import { pageBoxes } from "./freePlace";
+import { conversationRooms, pageBoxes } from "./freePlace";
 import { comingIntoView } from "./appear";
 
 /** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDFs' indexes, and what reads them on. */
@@ -55,7 +55,7 @@ export function compoundsAsSet(store: EditorStore, pdfId: number | readonly numb
     if (compoundPdfsAdded(doc.getState(), had, shas, names) !== doc.getState()) doc.edit("compounds as a set", (d) => compoundPdfsAdded(d, had, shas, names));
     doc.amend((d) => compoundsAnew(d, had), { unsaved: true });
   } else {
-    const at = compoundSetPlace(pageBoxes(st, styleOf(st.docStyle)), chosen[0]);
+    const at = compoundSetPlace(pageBoxes(st, styleOf(st.docStyle)), chosen[0], conversationRooms(st));
     const made = doc.getState().nextWorkflowId ?? 1;
     if (!doc.edit("compounds as a set", (d) => compoundSetAdded(d, at, ...chosen))) return null;
     id = made;

@@ -347,12 +347,42 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     }
   }
   if (before) return { atoms, bonds };
+  sidesThroughLabels(part, atoms, bonds);
   // (between atoms of carbon and nitrogen, whose double bonds have an E and a Z: a sulfoximine's or a phosphazene's S=N or P=N has none,
   //  and a mark on it would leave the centre at its S or P unread)
   const into = bonds.some((b) => b.order === 2 && b.id >= 0 && (laidOut.has(b.a) || laidOut.has(b.b)));
   const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
   const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
   return groupsKept(labelsMarked({ atoms, bonds: opened }, untold), group);
+}
+
+/**
+ * A double bond's kept cis or trans told by an atom beyond a label at its end - an oxime ether's N-O under one label, told by the
+ * O's carbon - told of the label's own atom there, now that it is drawn out (`atoms`, `bonds`, changed in place): on the side the
+ * places give it, or, where the drawing with its label shut (`part`) shows the kept side the other way, on the other.
+ */
+function sidesThroughLabels(part: Model, atoms: Model["atoms"], bonds: Model["bonds"]): void {
+  const near = (id: number, but: number) => bonds.flatMap((b) => (b.a === id && b.b !== but ? [b.b] : b.b === id && b.a !== but ? [b.a] : []));
+  for (const [i, b] of bonds.entries()) {
+    const set = b.order === 2 && typeof b.config === "object" && "set" in b.config ? b.config.set : undefined;
+    const was = set && part.bonds.find((x) => x.id === b.id);
+    if (!set || !was) continue;
+    const [p, q] = [near(b.a, b.b), near(b.b, b.a)];
+    const now = [p.includes(set.refs[0]) ? set.refs[0] : p.length === 1 ? p[0] : null, q.includes(set.refs[1]) ? set.refs[1] : q.length === 1 ? q[0] : null];
+    if (now[0] == null || now[1] == null || (now[0] === set.refs[0] && now[1] === set.refs[1])) continue;
+    const shut = sameSide(part.atoms, was, set.refs);
+    const out = sameSide(atoms, b, [now[0], now[1]]);
+    if (shut != null && out != null) bonds[i] = { ...b, config: { set: { ...set, refs: [now[0], now[1]], cis: (shut === set.cis) === out } } };
+  }
+}
+
+/** Whether two atoms lie on one side of a bond's line, by their places; null where either lies on it. */
+function sameSide(atoms: Model["atoms"], bond: { a: number; b: number }, refs: readonly [number, number]): boolean | null {
+  const [a, b, p, q] = [bond.a, bond.b, ...refs].map((id) => atoms.find((x) => x.id === id));
+  if (!a || !b || !p || !q) return null;
+  const side = (r: { x: number; y: number }) => (b.x - a.x) * (r.y - a.y) - (b.y - a.y) * (r.x - a.x);
+  const [s, t] = [side(p), side(q)];
+  return Math.abs(s) < 1e-6 || Math.abs(t) < 1e-6 ? null : s > 0 === t > 0;
 }
 
 /**

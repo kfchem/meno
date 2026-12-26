@@ -10,7 +10,7 @@ import { extentIn, style3dOf } from "../../style3dOf";
 import { ONE_INPUT } from "../../workflow/kinds";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { comingIntoView } from "../../utils/appear";
-import { freePlace, pageBoxes } from "../../utils/freePlace";
+import { conversationRooms, freeOutside, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow/doers";
@@ -74,7 +74,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (in free space nearest where it was asked for, as a file opened goes: utils/freePlace)
       const made = edit("place structures", (d) =>
         placeAsSet(d, ms, at, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) }, (width, height) =>
-          freePlace(pageBoxes(get(), styleOf(get().docStyle)), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
+          freeOutside(pageBoxes(get(), styleOf(get().docStyle)), conversationRooms(get()), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
           name,
         ),
       );
@@ -85,7 +85,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const id = doc.getState().nextWorkflowId ?? 1;
       const made = edit("place structures", (d) =>
         chosenAsSet(d, { ...st.model, relations: d.relations, ringFills: d.ringFills }, chosen, name, (w, h) =>
-          freePlace(pageBoxes(st, styleOf(st.docStyle)), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
+          freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
         ),
       );
       return made ? id : undefined;
@@ -188,7 +188,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           chosenSet: prev.chosenSet != null && ids.includes(prev.chosenSet) ? null : prev.chosenSet,
         }));
     },
-    addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => {
+    addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd, outside = false) => {
       const id = doc.getState().nextWorkflowId ?? 1;
       // (with the defaults Settings has for its kind, done by it - and, of one with no default, the chemist's own value
       // there, else none: an Energy window's window)
@@ -197,13 +197,14 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       //  from an exit's port, close by its card and wired, in the same step of the history: model `addStepFrom`)
       doc.edit("add step", (d) => {
         if (from) return wf.addStepFrom(d, kind, from, x, y, options, by);
-        const at = placeCard(d, x, y);
+        // (put down by the person from Quick Add, out of every conversation's frame; by a conversation, in its own)
+        const at = placeCard(d, x, y, outside ? undefined : { x, y });
         return wf.addStep(d, kind, at.x, at.y, options, by);
       });
       return id;
     },
     putDownStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => {
-      const id = get().addStep(kind, by, x, y, from);
+      const id = get().addStep(kind, by, x, y, from, true);
       // (one that cannot run until a value of its options is given - a window, the chemist's own: its card opened, the field asking
       //  for it focused, so that the ask is seen as it is put down)
       const put = doc.getState().steps?.find((s) => s.id === id);

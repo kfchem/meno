@@ -13,6 +13,7 @@ import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
 import { boxOf } from "../chem/make3d";
+import { conversationRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
@@ -46,7 +47,21 @@ export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; 
  * from it to the steps it goes into are (`lineFrom`): the exit it was made
  * by, where it is made - `exit`, where it is not yet.
  */
-export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string };
+export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt };
+
+/**
+ * The conversations' frames a card or a set being placed keeps clear of:
+ * what lies inside one is what it may send, so nothing a step gives, nor a
+ * step added, goes into one by itself (utils/conversationRooms).
+ * Not in the way: a frame round `self.within` - where the person let a wire
+ * go, or the card whose exits these are - nor, for a set that stands on the
+ * page already, one it lies in or over: it was put there.
+ */
+function roomsKept(doc: WorkspaceDocument, self?: Self): Frame[] {
+  if (self?.within) return conversationRooms(doc, self.within);
+  const b = self?.set != null ? doc.sets?.find((x) => x.id === self.set) : undefined;
+  return conversationRooms(doc).filter((c) => !(b && b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
+}
 
 /**
  * Where a step's result set's line leaves the step's card: its exit's
@@ -139,7 +154,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
   const round: Frame[] = [...shown, ...(doc.steps ?? []).map(cardFrameOf)];
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...shown.flatMap((b) => checkFrame(doc, b)), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...shown.flatMap((b) => checkFrame(doc, b)), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
@@ -298,11 +313,11 @@ export function placeBelow(doc: WorkspaceDocument, x: number, top: number, width
  * Where a step's card goes, put down with its top left at (x, y) - where a
  * wire was let go, or Quick Add opened: there, where it is clear of the
  * page's sets, cards, structures, molecules and wires; else lower, half a
- * card at a time, as far as it must (`placeBelow`) - never over one. Its
- * top left.
+ * card at a time, as far as it must (`placeBelow`) - never over one, nor in
+ * a conversation's frame but one round `within`. Its top left.
  */
-export function placeCard(doc: WorkspaceDocument, x: number, y: number): { x: number; y: number } {
-  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL);
+export function placeCard(doc: WorkspaceDocument, x: number, y: number, within?: Pt): { x: number; y: number } {
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, within && { within });
   return { x: f.x0, y: f.y1 };
 }
 
@@ -321,7 +336,7 @@ export function placeCard(doc: WorkspaceDocument, x: number, y: number): { x: nu
  * the search is clear, lower (`placeBelow`), where there always is one.
  */
 export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?: Self): { x: number; y: number } {
-  const taken = takenOn(doc, self, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
+  const taken = takenOn(doc, { ...self, within: { x, y } }, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
   const at = (i: number, j: number) => frameAt(x + i * BETWEEN, y - j * BETWEEN, CARD_W, CARD_TALL);
   const free = (i: number, j: number) => clearIn(taken, at(i, j), false);
   for (let r = 0; r <= NEAREST_RINGS; r++) {

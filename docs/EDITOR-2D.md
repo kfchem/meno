@@ -2830,7 +2830,8 @@ V, as everywhere, and the same from the menus.
     writes nothing and takes no copy's place, and a copy written again
     without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
-  menu; the middle of the view, if the pointer is off the drawing), comes
+  menu; the middle of the view, if the pointer is off the drawing - or,
+  that being in a conversation's frame, just outside it), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,

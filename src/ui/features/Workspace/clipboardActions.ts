@@ -1,3 +1,4 @@
+import { unpointedPaste } from "./utils/arrivalPlace";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -315,9 +316,11 @@ export function useClipboardActions(
   // (the page closed: nobody waits for them)
   useEffect(() => () => void under.current.splice(0).forEach((p) => p.making.abort()), []);
   const paste = useCallback(
-    async (asked: Pt) => {
+    async (asked: Pt, unpointed = false) => {
       if (busy()) return;
-      const { place: at, pastes: now } = pastePlace(pastes.current, asked);
+      const { place, pastes: now } = pastePlace(pastes.current, asked);
+      // (asked for with the pointer off the drawing: never in a conversation's frame, which nobody pointed at)
+      let at = unpointed ? unpointedPaste(store.getState(), place) : place;
       const doc = documentOf(store);
       const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
       const { signal } = mine.making;
@@ -390,6 +393,7 @@ export function useClipboardActions(
         pastes.current = now;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
+        if (unpointed) at = unpointedPaste(store.getState(), place, found);
         const placed = centredAt(withoutStereoOpen(found), at);
         if (!stepDropped(store, placed, at)) store.getState().pasteModel(placed);
         for (const p of next) p.begun!.here();

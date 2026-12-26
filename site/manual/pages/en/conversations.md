@@ -11,7 +11,7 @@ Nothing on the page is in it yet, even what you had selected. One undo takes it 
 
 ## What it sees {#frame}
 
-The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer.
+The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer. Nothing goes in by itself: a file you open, a step's results or anything Quick Add puts down goes beside the frame, even where the frame fills the view. What you drop on the frame, or paste with the pointer in it, goes in.
 
 - Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it. As it moves, the frame lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines. Anything else you move lines up with the frame too, unless it lay inside the frame when you started to move it.
 - Drag an edge or a corner to size the frame.

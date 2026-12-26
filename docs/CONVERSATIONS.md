@@ -110,6 +110,23 @@ The same holds for the exchange as it is saved and opened again.
   workflow's sets and steps.
   - Put a thing inside to let the conversation see it; move it out to
     stop that.
+  - **Nothing goes in by itself** (`utils/conversationRooms`): what lies
+    inside may be sent, so a thing goes in only where the person puts it.
+    What comes onto the page otherwise goes in the nearest free room
+    outside every frame, whole, though the point it was asked for lies in
+    one: a file, a text, a picture or a PDF opened; what Quick Add puts
+    down, its icons and a step's card among them (`utils/arrivalPlace`
+    `iconPlace`); a paste with the pointer off the drawing
+    (`unpointedPaste`); a structure read from a PDF or a picture; a PDF's
+    compounds as a set; a table's rows put on the page; a render; a
+    slide's copy; a step's result set. A drop, or a paste with the pointer
+    in the frame, is the person's own and goes in; so do a card let go
+    there with a wire, words typed there, and what the conversation itself
+    puts down. A step's result set that lies in or over a frame already
+    stays there as the step runs again (workflow/place `roomsKept`), and
+    what is made of a thing inside a frame - its shape in 3D, an edited
+    copy of a result - stands beside it, in that frame.
+    `utils/arrivals.test.ts` holds each way's answer.
   - The frame moved moves its card and leaves what lay inside where it is.
     What lies inside changes with it, as a set's members do. It is moved
     the same way whichever way the person moves it - its tab dragged, or

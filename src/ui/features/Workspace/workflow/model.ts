@@ -233,7 +233,7 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
   const port = connect(bare, from, id).wires?.find((w) => w.to.step === id)?.to.port;
   // (the wire ends where it was let go: the card as far down as its input is below the first)
   const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
-  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y);
+  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
   const added = addStep(doc, kind, at.x, at.y, options, by);
   return port ? connect(added, from, id, port) : added;
 }
@@ -261,7 +261,7 @@ export function withExits(doc: WorkspaceDocument, stepId: number): WorkspaceDocu
     if (!was) {
       const setId = next.nextWorkflowId ?? 1;
       next = holdMembers(addSet(next, frameAt(step.x + CARD_W + GAP, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
-      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId });
+      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
       next = resizeSet(next, setId, frame);
       top = frame.y0 - BETWEEN;
     } else top = was.y0 - BETWEEN;

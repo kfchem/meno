@@ -19,7 +19,7 @@ import { figuresRead, hurryIndex, indexGoing, indexPdf, indexPlaces, indexProgre
 import { doubtsSaid, generic, mentionedOn, pagesSaid, regionOf, rowPages, rowsRead, type CompoundRows, type Named, type RowRead, type StructureRead } from "./compoundSet";
 import { compoundPdfsOf, COMPOUND_SET_SIZE } from "./compoundSetPage";
 import { numbersNamed, rowsJoined, sameNumber, type NumberNamed, type PdfRead } from "./compoundsJoined";
-import { freePlace } from "./freePlace";
+import { freeOutside } from "./freePlace";
 import type { Box as PageBox } from "./extent";
 import { pdfNamed } from "./pdfReadingNotice";
 import { familyOf } from "./pageStructures";
@@ -27,11 +27,11 @@ import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures"
 import { statedInCaption, statedOn, withGroupsStated, type StatedAt } from "./statedGroups";
 import { wordsInBox } from "./structuresRead";
 
-/** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` - else the clear room nearest. */
-export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem): { x: number; y: number } {
+/** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` and of the conversations' frames `rooms` - else the clear room nearest. */
+export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem, rooms: readonly PageBox[] = []): { x: number; y: number } {
   const room = pdfRoom(p);
   const { w, h } = COMPOUND_SET_SIZE;
-  return freePlace(taken, { x0: 0, x1: w, y0: -h, y1: 0 }, { x: room.x1 + GAP, y: room.y1 }, NOMINAL_BOND_LENGTH);
+  return freeOutside(taken, rooms, { x0: 0, x1: w, y0: -h, y1: 0 }, { x: room.x1 + GAP, y: room.y1 }, NOMINAL_BOND_LENGTH);
 }
 
 /**

@@ -23,7 +23,7 @@ import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks"
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
-import { freePlace, pageBoxes } from "../../utils/freePlace";
+import { conversationRooms, freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
@@ -101,7 +101,9 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
     const y = m.at.y;
     let left = m.at.x + reach(m) + NOMINAL_BOND_LENGTH + own;
     // (a set drawn nowhere lies nowhere: workflow/held)
-    for (const b of setsOnPage(doc.getState(), doc.getState().sets ?? [])) if (left >= b.x0 && left <= b.x1 && y >= b.y0 && y <= b.y1) left = b.x1 + NOMINAL_BOND_LENGTH + own;
+    // (nor in a conversation's frame, but one the result itself lies in)
+    const rooms = conversationRooms(get(), m.at).sort((a, b) => a.x0 - b.x0);
+    for (const b of [...setsOnPage(doc.getState(), doc.getState().sets ?? []), ...rooms]) if (left >= b.x0 && left <= b.x1 && y >= b.y0 && y <= b.y1) left = b.x1 + NOMINAL_BOND_LENGTH + own;
     const newId = doc.getState().nextMolecule3dId ?? 1;
     doc.edit(label, (d) => ops.addMolecule3d(d, { ...copy, at: { x: left, y } }), meta);
     const turn = get().turns3d[m.id];
@@ -539,7 +541,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const ids = new Set(laid.map((m) => m.id));
       const taken = pageBoxes({ ...st, molecules3d: st.molecules3d.filter((m) => !ids.has(m.id)) }, styleOf(st.docStyle));
       const round = (i: number, at: { x: number; y: number }) => ({ x0: at.x - reaches[i], y0: at.y - reaches[i] - CHIP, x1: at.x + reaches[i], y1: at.y + reaches[i] });
-      taken.push(round(0, laid[0].at));
+      taken.push(round(0, laid[0].at), ...conversationRooms(st, laid[0].at));
       const places = besideFirst(laid, reaches, NOMINAL_BOND_LENGTH, (i, wanted) => {
         const at = freePlace(taken, round(i, { x: 0, y: 0 }), wanted, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH / 2);
         taken.push(round(i, at));
