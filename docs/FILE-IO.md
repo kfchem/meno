@@ -181,7 +181,7 @@ atoms within its reach, to those that can bind it where they stand
 | Bonded to the metal | Not bonded to it |
 | --- | --- |
 | O, N, S, P, a halide, by a lone pair of their own | the N of a nitrate, the P of a phosphate, the S of a sulfate, the Cl of a perchlorate, the Si of a silylamide, behind the atom that binds |
-| a carbon of a carbonyl, an alkyl, an aryl, a carbene, bridging or not | the carbon of a carboxylate, a carbonate, an amide or an amidinate held by its O or N, and an alcohol's or a ketone's held by its O |
+| a carbon of a carbonyl, an alkyl, an aryl, a carbene, bridging or not; a carbanion's between two S, as in 2-lithio-1,3-dithiane | the carbon of a carboxylate, a carbonate, an amide or an amidinate held by its O or N, and an alcohol's or a ketone's held by its O |
 | every carbon of a ring or a C=C bound by its face, a pyrrolyl's N with its carbons | a carbon with four bonds of its own, as across a metallacyclobutane |
 | the C and the O together of an eta-2 acyl, ketone or CO2, both at a bond's length | |
 | a hydride, bridging or not; the hydrogens of B-H-M, Si-H-M and H2 side on | the boron of a borohydride whose hydrogens it reaches; a hydrogen on C, N, O or another nonmetal, a water's and an amine's |
