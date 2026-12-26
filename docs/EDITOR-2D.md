@@ -579,6 +579,10 @@ keeps this for all, whatever a kind does in its drag: it notes the page as a
 press comes down on it, and looks again as Escape is pressed and as the
 button comes up (`store/pressStep`, whose tests are a table of the kinds); a
 step not the drag's - a calculation's result come in meanwhile - it leaves.
+An edit of a drag's that puts a thing where it lies already, to the last
+digit but the rounding of working its place out anew (an atom snapped back
+into its regular ring), is no edit at all (`utils/samePage`): nothing is
+unsaved, and what there was to redo is still there.
 What turns or is led without a step - a molecule in 3D turned, a slide's
 number carried - goes back by its own Escape. In a talk Escape is the
 talk's. What a drag is stays each kind's own:

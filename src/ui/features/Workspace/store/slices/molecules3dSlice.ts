@@ -332,7 +332,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const places = moves.map(({ id, at }) => ({ id, at }));
       // (one step however long the hand pauses in it: the turns go with the
       // whole step, and with nothing less)
-      const meta = gestureStep(gesture);
+      const meta = { ...gestureStep(gesture), evenIfAlike: true as const };
       // (a drawing that cannot go there - a group a label holds could not say what it said - stays, and all turned with it)
       let refused = false;
       const turned = (d: WorkspaceDocument) => {

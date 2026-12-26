@@ -90,6 +90,7 @@ import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
 import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
+import { samePage } from "./utils/samePage";
 import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
@@ -285,6 +286,7 @@ export function createWorkspaceDocument(
   // bonds it copies - the lists a drawing's edit makes anew, not those it
   // shares with the step before; the maintainer, 2026-10-13)
   const made = createDocument<WorkspaceDocument>(doc, {
+    alike: samePage,
     settle: (edited, before) => {
       // (each bond out of a group under its label by the atom it left by, as the label's bonds come and go: chem/heldGroup)
       // (and the marks of double bonds a move left in line there, as the drawing now is)
