@@ -691,13 +691,14 @@ export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3
 
 /**
  * `set` planned: one key, of an atom, bond or step, of a mark, or of a molecule in 3D as the page shows it now (`view`) - refused where
- * none is set, or more than one, or a value with no measurement.
+ * none is set, or more than one, or a value with no measurement, or a mark with no atoms.
  */
 export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
   if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLES[keys[0] ?? "order"]);
   if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
+  if (args.marked !== undefined && args.forming === undefined) return { ok: false, why: 'Only a forming bond is marked or not: give its two atoms with it, {"command": "set", "id": "molecule:3", "forming": [1, 5], "marked": false}' };
   if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: ${SET_EXAMPLE.order}` };
   const key = keys[0];
   if ((VIEW_KEYS as readonly string[]).includes(key)) {

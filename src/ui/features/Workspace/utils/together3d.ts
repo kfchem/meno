@@ -161,14 +161,14 @@ export function laidFrame(o: { drawn: Molecule3D; solid: Solid; style: Style3D; 
   const bent = new Float32Array(16 * parts.bent.length);
   if (!parts.straight.length && !parts.bent.length) return { balls, straight, bent, bends: new Float32Array(0) };
   const r = bondRadiusOf(o.style[look]) * WORLD_PER_ANGSTROM;
-  const lines = bondLines(o.drawn, p, r, solid.ends[look], o.style[look].multipleBonds === "one");
+  const lines = bondLines(o.drawn, p, r, solid.ends[look], o.style[look].multipleBonds === "one", { balls: (i) => radii[i] });
   const there = o.fb?.present[frame];
   const hidden = solid.hidden[look];
   const put = (out: Float32Array, k: number, line: number) => {
     const l = lines[line];
     const b = o.lineBond[line];
     const bond = o.drawn.bonds[b];
-    if ((there && !there[b]) || hidden[bond.a1] || hidden[bond.a2]) l.r = 0;
+    if ((there && there[b] === 0) || hidden[bond.a1] || hidden[bond.a2]) l.r = 0;
     along.subVectors(l.b, l.a);
     const length = along.length();
     turn.setFromUnitVectors(UP, length > 1e-9 ? along.divideScalar(length) : UP);

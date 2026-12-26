@@ -135,7 +135,7 @@ function keeping(m: Whole, keep: readonly number[], cut: ReadonlySet<number> = n
   const residues = left ? undefined : m.biopolymer ?? m.fileResidues;
   const {
     biopolymer: _bp, fileResidues: _file, chainsDrawn, bondOrders: _orders, unknownOrders: _unknown, chainOrders, ligandOrders, hydrogensAdded,
-    measures, centres, stereo, atomNumbers, locants, drawnFrom, frames, mapFrames, mirrors: _mirrors, ...rest
+    measures, forming, centres, stereo, atomNumbers, locants, drawnFrom, frames, mapFrames, mirrors: _mirrors, ...rest
   } = m;
   const drawn = Object.fromEntries(LOOKS.flatMap((look) => {
     const said = left && chainsDrawn?.[look] ? drawnOf(chainsDrawn[look], left.biopolymer, left.at) : undefined;
@@ -144,6 +144,7 @@ function keeping(m: Whole, keep: readonly number[], cut: ReadonlySet<number> = n
   const orders = left && ligandOrders ? Object.fromEntries(Object.entries(ligandOrders).flatMap(([r, by]) => (left.at.has(Number(r)) ? [[left.at.get(Number(r))!, by]] : []))) : {};
   const added = hydrogensAdded?.map((h) => ({ ...h, atoms: listed(h.atoms, at) })).filter((h) => h.atoms.length);
   const measuresKept = measures?.filter((x) => x.atoms.every((i) => at.has(i))).map((x) => ({ ...x, atoms: listed(x.atoms, at) }));
+  const formingKept = forming?.flatMap(([a, b]): [number, number][] => (at.has(a) && at.has(b) ? [[at.get(a)!, at.get(b)!]] : []));
   const centresKept = centres?.filter((c) => at.has(c.metal) && c.atoms.every((i) => at.has(i))).map((c) => ({ metal: at.get(c.metal)!, atoms: listed(c.atoms, at) }));
   const numbered = atomNumbers?.atoms ? listed(atomNumbers.atoms, at) : null;
   const locantsKept = locants?.flatMap(([i, text]): [number, typeof text][] => (at.has(i) ? [[at.get(i)!, text]] : []));
@@ -162,6 +163,7 @@ function keeping(m: Whole, keep: readonly number[], cut: ReadonlySet<number> = n
     ...(Object.keys(orders).length ? { ligandOrders: orders } : {}),
     ...(added?.length ? { hydrogensAdded: added } : {}),
     ...(measuresKept?.length ? { measures: measuresKept } : {}),
+    ...(formingKept?.length ? { forming: formingKept } : {}),
     ...(centresKept?.length ? { centres: centresKept } : {}),
     ...(stereo ? { stereo: stereoKept(m, stereo, at, bondAt) } : {}),
     ...(atomNumbers && (!numbered || numbered.length) ? { atomNumbers: { ...atomNumbers, ...(numbered ? { atoms: numbered } : {}) } } : {}),

@@ -979,6 +979,15 @@ export function readCarried3D(given: unknown): Carried3D | null {
     const x = v as Partial<Measure3D>;
     return isEntry(x) && isNum(x.id) && Array.isArray(x.atoms) && x.atoms.length >= 2 && x.atoms.length <= 4 && x.atoms.every(index) ? (x as Measure3D) : null;
   }, "measure");
+  // (the forming bonds marked on it, each of two of its atoms, the lower first, once)
+  const formingKeys = new Set<string>();
+  const forming = readEach(m.forming, (v): [number, number] | null => {
+    if (!Array.isArray(v) || v.length !== 2 || !v.every(index) || v[0] === v[1]) return null;
+    const pair: [number, number] = v[0] < v[1] ? [v[0], v[1]] : [v[1], v[0]];
+    if (formingKeys.has(pair.join())) return null;
+    formingKeys.add(pair.join());
+    return pair;
+  }, "forming");
   const turn = Array.isArray(m.turn) && m.turn.length === 4 && m.turn.every(isNum) ? (m.turn as Turn3D) : undefined;
   // what ties it to the drawing it was made from: the drawing's atom each
   // of its atoms is (a paste ties it to the pasted drawing: pasteModel)
@@ -1043,6 +1052,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     // (shown larger or smaller than it is: docs/WORKSPACE.md, *Magnified display*)
     ...(isNum(m.magnified) && magnificationWithin(m.magnified) !== 1 ? { magnified: magnificationWithin(m.magnified) } : {}),
     ...(measures.length ? { measures } : {}),
+    ...(forming.length ? { forming } : {}),
     ...(typeof m.name === "string" ? { name: m.name } : {}),
     ...(typeof m.title === "string" && m.title ? { title: m.title } : {}),
     ...(stackOf(m.stack) ? { stack: stackOf(m.stack) } : {}),

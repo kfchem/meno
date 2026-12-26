@@ -15,9 +15,9 @@ import { menoShader } from "../utils/menoShader";
 import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
 import { ORDERS_MARK } from "../utils/completeness";
-import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
+import { FRAMES_CHIP_GAP, imaginaryShown, drawnBonds, drawnLines, formingKey, isForming, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
-import { kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
+import { besideStick, kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
 import { useFramesChip } from "./useFramesChip";
 import { PORTS_Z } from "../workflow/look";
@@ -114,6 +114,9 @@ const blue = (k: number) => WHITE.clone().lerp(HIGHLIGHT, k);
 const OUTLINE_TAU = 0.07;
 const PLACE_TAU = TAU.place;
 const FRAME_TAU = 0.06;
+/** How long a forming bond let go is kept while it goes, in ms (it goes as an outline does: OUTLINE_TAU). */
+const FORMING_GOES_MS = 12 * 1000 * OUTLINE_TAU;
+const NONE_FORMING: readonly [number, number][] = [];
 /** How quickly a vibration's swing eases in, and out as it comes to rest, in seconds. */
 const VIBRATION_TAU = 0.25;
 const LOOK_TAU = 0.08;
@@ -345,8 +348,25 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // and shrinking as frames go (utils/molecule3d `frameBondsOf`)
   const fb = useMemo(() => frameBondsOf(m), [m]);
   // (and a stick from a metal to each ring's or double bond's centre it is bound to, after them: withCentres)
-  const drawn = useMemo(() => (fb || m.centres?.length ? { ...m, bonds: withCentres(m, fb ? fb.bonds : m.bonds) } : m), [m, fb]);
-  const lineCount = useMemo(() => drawn.bonds.reduce((k, b) => k + linesOf(b.order), 0), [drawn.bonds]);
+  // (and a forming bond's dashed stick, one let go kept while it goes: drawnBonds)
+  // (how far each is there, on its way in or out: one there as the molecule comes, there from the first - and as its atoms are numbered anew, one of them deleted)
+  const formingLevels = useRef({ n: -1, by: new Map<string, number>() });
+  if (formingLevels.current.n !== n) formingLevels.current = { n, by: new Map((m.forming ?? []).map(([a, b]) => [formingKey(a, b), 1])) };
+  const formingThere = usePresence(m.forming ?? NONE_FORMING, ([a, b]) => formingKey(a, b), FORMING_GOES_MS);
+  const formingNow = formingThere.map(({ item }) => item).filter(([a, b]) => isForming(m, a, b) || formingLevels.current.by.has(formingKey(a, b)));
+  const formingAt = formingNow.map(([a, b]) => formingKey(a, b)).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks by what they say: a list anew each render
+  const forming = useMemo(() => formingNow, [formingAt]);
+  const drawnOn = (of: Molecule3D["forming"]) => (fb || m.centres?.length || of?.length ? { ...m, forming: of, bonds: drawnBonds({ ...m, forming: of }, fb ? fb.bonds : m.bonds) } : m);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawnOn` is of these alone
+  const drawn = useMemo(() => drawnOn(forming), [m, fb, forming]);
+  // (as it is once that has gone: what its other frames are drawn as)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawnOn` is of these alone
+  const settled = useMemo(() => (forming.length === (m.forming?.length ?? 0) ? drawn : drawnOn(m.forming)), [m, fb, forming, drawn]);
+  // each line drawn: its bond, and whose colours its two ends take
+  const lineEnds = useMemo(() => drawnLines(drawn.bonds), [drawn.bonds]);
+  const lineCount = lineEnds.length;
+  const formingLevel = (mark: string) => formingLevels.current.by.get(mark) ?? 0;
   const placed = useRef<THREE.Group>(null!);
   /** What it is drawn through while it rises: seen in perspective (utils/rise `dollyMatrix`). */
   const dolly = useRef<THREE.Group>(null!);
@@ -368,6 +388,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // the atoms' colours as drawn now (linear RGB, three to an atom), and whether they are still going over to the style's
   const atomCols = useRef<Float32Array | null>(null);
   const recolour = useRef(true);
+  // (the lines the sticks' colours were last put on)
+  const endsOf = useRef<unknown>(null);
   // (the kind of number its balls show, or last showed: kept as they fade out)
   const numbersKind = useRef<AtomNumberKind>("order");
   // (how wide each atom's number is, in its glyphs' cells; and, worked out each frame they are shown, where each goes)
@@ -573,7 +595,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     return { level, deepest: level.reduce((most, l) => Math.max(most, l), 0) };
   }, [holding, m.atoms, m.bonds, n]);
   // each bond's lines, by bond
-  const lineBond = useMemo(() => drawn.bonds.flatMap((b, i) => Array.from({ length: linesOf(b.order) }, () => i)), [drawn.bonds]);
+  const lineBond = useMemo(() => lineEnds.map((l) => l.bond), [lineEnds]);
   const bent = useMemo(() => bentLinesOf(drawn, solid), [drawn, solid]);
   const isBent = useMemo(() => (bent ? Uint8Array.from({ length: lineCount }, (_, k) => (bent.includes(k) ? 1 : 0)) : null), [bent, lineCount]);
   // (made again at another number of segments with what each stick carries - its bend, its colours - moved over: `carriedInstanced`;
@@ -738,6 +760,12 @@ function Molecule3DView(props: Molecule3DViewProps) {
     dirty.current = true;
     invalidate();
   }, [m, n, target, style, atomGoals, invalidate, props.atomNumbers]);
+
+  // (the lines drawn are others: their sticks, made anew where they are more or fewer - a forming bond's dashes gone - are placed before they are seen)
+  useLayoutEffect(() => {
+    dirty.current = true;
+    invalidate();
+  }, [lineEnds, invalidate]);
 
   // (atom-map numbers by the frame shown: a conformer may put alike atoms in each other's places - chem/structureMaps)
   useEffect(() => {
@@ -1190,15 +1218,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
       if (bm && bondsMat.current) {
         byAtomOf(bondsMat.current).value = ll.byAtom;
         const ends = bm.geometry.getAttribute("bondEndA") as THREE.InstancedBufferAttribute | undefined;
-        if (ll.byAtom > 0 && cols && (recoloured || !ends || ends.count !== lineCount)) {
+        if (ll.byAtom > 0 && cols && (recoloured || !ends || ends.count !== lineCount || endsOf.current !== lineEnds)) {
+          endsOf.current = lineEnds;
           const a = new Float32Array(3 * lineCount);
           const b = new Float32Array(3 * lineCount);
           for (let k = 0; k < lineCount; k++) {
-            const bond = drawn.bonds[lineBond[k]];
-            if (!bond) continue;
+            const ends = lineEnds[k];
             for (let c = 0; c < 3; c++) {
-              a[3 * k + c] = cols[3 * bond.a1 + c];
-              b[3 * k + c] = cols[3 * bond.a2 + c];
+              a[3 * k + c] = cols[3 * ends.a + c];
+              b[3 * k + c] = cols[3 * ends.b + c];
             }
           }
           bm.geometry.setAttribute("bondEndA", new THREE.InstancedBufferAttribute(a, 3));
@@ -1330,6 +1358,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
         reshaped = moving = true;
       }
     }
+    // (a forming bond marked, or let go: its dashes coming as the bond they are in place of goes, and the other way)
+    for (const [a, b] of forming) {
+      const mark = formingKey(a, b);
+      const to = isForming(m, a, b) ? 1 : 0;
+      const was = formingLevel(mark);
+      if (was === to) continue;
+      formingLevels.current.by.set(mark, follow(was, to, step, OUTLINE_TAU));
+      reshaped = moving = true;
+    }
     const linesNow = () => {
       // (each look's ends - going over from one to the other, line by line)
       const f = fill.current;
@@ -1337,7 +1374,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const linesOf3d = (l: "primary" | "secondary") => {
         const k = oneLevel.current[l];
         const ends = solid.ends[l];
-        return k <= 0 ? bondLines(drawn, p, bondR, ends) : k >= 1 ? bondLines(drawn, p, bondR, ends, true) : linesBetween(bondLines(drawn, p, bondR, ends), bondLines(drawn, p, bondR, ends, true), k);
+        const lines = (one: boolean) => bondLines(drawn, p, bondR, ends, one, { balls: (i) => radiusAtRest(i) * risen.current, level: formingLevel });
+        return k <= 0 ? lines(false) : k >= 1 ? lines(true) : linesBetween(lines(false), lines(true), k);
       };
       const same = solid.ends.primary === solid.ends.secondary && oneLevel.current.primary === oneLevel.current.secondary;
       const all = same || f <= 0 ? linesOf3d("primary") : f >= 1 ? linesOf3d("secondary") : linesBetween(linesOf3d("primary"), linesOf3d("secondary"), f);
@@ -1664,6 +1702,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const valuesPlaced: LabelBox[] = [];
     const frameOfMarks = pieces.current?.parent;
     const seenValues: ValueSeen[] = [];
+    // (how many screen pixels a unit of the molecule is, for a forming bond's stick)
+    const stickPx = m.forming?.length ? placed.current.scale.x * magShown.current * pxPerWorld(camera, size.height, -placed.current.getWorldPosition(fadeCentre).applyMatrix4(camera.matrixWorldInverse).z) : 0;
     if (values.current.size && frameOfMarks) {
       const w = new THREE.Vector3();
       // (a value's chip grows and shrinks with the page, from its middle: its size on the screen is its own times that)
@@ -1679,7 +1719,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
         if (!level) continue;
         const o = onScreen(v.o.x, v.o.y, v.o.z);
         const own = level.m.atoms.map((i) => onScreen(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
-        placing.push({ id, at: valueAt(o, own, v.text, chipScale, valuesAbout.current.get(id)), text: v.text, seen: v.seen, placed: level.v >= 0.5 });
+        // (a forming bond's distance stands beside its stick, as wide as that is on the screen)
+        const wide = besideStick(m, level.m.atoms, bondR);
+        const stick = wide * stickPx;
+        placing.push({ id, at: valueAt(o, own, v.text, chipScale, valuesAbout.current.get(id), stick), text: v.text, seen: v.seen, placed: level.v >= 0.5 });
       }
       const placed = placing.filter((v) => v.placed);
       const goals = valueSpots(placed.map((v) => v.at), chipScale);
@@ -1905,9 +1948,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const marks = measureMarks(p, l.m.atoms);
       // (of an atom the look leaves out: going with it)
       const seen = l.v * seenOf(...l.m.atoms);
-      const r = MEASURE_RADIUS * WORLD_PER_ANGSTROM * seen;
+      // (a forming bond's distance: its stick is the line, and its value stands beside it)
+      const beside = l.m.atoms.length === 2 ? formingLevel(formingKey(l.m.atoms[0], l.m.atoms[1])) : 0;
+      const r = MEASURE_RADIUS * WORLD_PER_ANGSTROM * seen * (1 - beside);
       if (seen > 0.001) {
-        for (const [s, e] of piecesOf(marks)) if (used < MEASURE_PIECES) placePiece(mesh, used++, s, e, r);
+        for (const [s, e] of beside < 1 ? piecesOf(marks) : []) if (used < MEASURE_PIECES) placePiece(mesh, used++, s, e, r);
         for (const v of marks.fan) fanPoints.push(v.x, v.y, v.z);
       }
       texts[id] = measureText(kindOf(l.m.atoms), measureValue(p, l.m.atoms));
@@ -2260,7 +2305,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           <Overlay3D
             on={(!!props.overlay && !props.rising) || paleAlone}
             solid={solid}
-            drawn={drawn}
+            drawn={settled}
             style={style}
             look={look}
             fb={fb}

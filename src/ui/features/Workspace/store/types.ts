@@ -825,6 +825,12 @@ export type Molecule3D = Levelled & {
    */
   edited?: { from: string };
   measures?: Measure3D[];
+  /**
+   * The pairs of its atoms, by index, the lower first, the chemist has marked as joined by a forming bond, or a breaking one: each
+   * drawn as a dashed stick, in every frame alike (docs/WORKSPACE.md, *A forming bond*). A mark of the picture alone: its bonds,
+   * their orders, its formula and what a step is given of it are as they are without.
+   */
+  forming?: [number, number][];
   /** The file it came from. */
   name?: string;
   /** Its record's title, where its file gives one: an SD file's record's first line (a stack's chip says it). */
@@ -1982,6 +1988,10 @@ export type EditorState = {
   switchLook3d: (id: number) => void;
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
+  /** The two atoms selected in a molecule in 3D marked as joined by a forming bond (`Molecule3D.forming`) - or, marked so already, no longer. */
+  formingChosen3d: () => void;
+  /** Two atoms of a molecule in 3D, by index, marked so, or no longer. */
+  setForming3d: (id: number, atoms: readonly [number, number], on: boolean) => void;
   /**
    * A measurement of a molecule in 3D's atoms, by index, in the order given,
    * as one undo step: a new one - or, `ordered`, one of the same atoms

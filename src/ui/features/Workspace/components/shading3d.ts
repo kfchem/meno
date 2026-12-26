@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { bondRadiusOf, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
-import { bondLines, withCentres, WORLD_PER_ANGSTROM, type Solid } from "../utils/molecule3d";
+import { bondLines, drawnBonds, WORLD_PER_ANGSTROM, type Solid } from "../utils/molecule3d";
 import { OCCLUSION_TERMS, type Occlusion } from "../utils/occlusion3d";
 import { OCCLUSION_DIRECT as DIRECT, occludedMaterial } from "../utils/occlusionMaterial";
 import { askOcclusion, occlusionKnown, packLines } from "../utils/occlusions";
@@ -67,11 +67,12 @@ function openTerms(n: number): Float32Array {
  * Each look's bond lines for a frame's `places`, packed as the occlusion
  * worker takes them (seven numbers a line): what the sticks' shade is
  * worked out for, a line for each stick drawn - with its sticks to ring
- * centres, once, where `m` is given as drawn already (withCentres).
+ * centres and its forming bonds' dashes, once, where `m` is given as drawn
+ * already (drawnBonds); `radii`, its balls' in each look.
  */
-export function shadedLines(m: Molecule3D, places: Float32Array, style: Style3D): { primary: Float32Array; secondary: Float32Array } {
-  const drawn = m.centres?.length ? { ...m, bonds: withCentres(m, m.bonds) } : m;
-  const of = (look: Role3D) => packLines(bondLines(drawn, places, Math.max(bondRadiusOf(style[look]), LEAST_BOND) * WORLD_PER_ANGSTROM));
+export function shadedLines(m: Molecule3D, places: Float32Array, style: Style3D, radii?: Solid["radii"]): { primary: Float32Array; secondary: Float32Array } {
+  const drawn = m.centres?.length || m.forming?.length ? { ...m, bonds: drawnBonds(m, m.bonds) } : m;
+  const of = (look: Role3D) => packLines(bondLines(drawn, places, Math.max(bondRadiusOf(style[look]), LEAST_BOND) * WORLD_PER_ANGSTROM, null, false, { balls: (i) => radii?.[look][i] ?? 0 }));
   return { primary: of("primary"), secondary: of("secondary") };
 }
 
@@ -109,7 +110,7 @@ export function useShading3d(o: {
   const n = m.atoms.length;
   const places = solid.frames[frame];
   // each look's bond lines, as the frame has them: what their shade is worked out for
-  const lines = useMemo(() => shadedLines(m, places, style), [m, places, style]);
+  const lines = useMemo(() => shadedLines(m, places, style, solid.radii), [m, places, style, solid]);
   // what is worked out for each look - none yet, where it is being worked out
   const got = useRef<{ for: unknown; primary?: Occlusion; secondary?: Occlusion }>({ for: null });
   useEffect(() => {

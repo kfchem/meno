@@ -145,7 +145,7 @@ import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
+import { bondsAt, byShareOffered, chosenPath, frameOf, isForming, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor, placesOf } from "./utils/edit3d";
 import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
@@ -1764,6 +1764,7 @@ function WorkspaceContent({
         })(),
         chosen: chosen3d?.id === menuMolecule.id ? (chosenPath(menuMolecule, chosen3d)?.length ?? 0) : 0,
         onMeasure: () => store.getState().measureChosen3d(),
+        ...(chosenPathOf?.length === 2 ? { forming: { on: isForming(menuMolecule, chosenPathOf[0], chosenPathOf[1]), run: () => store.getState().formingChosen3d() } } : {}),
         ...(chosenSettable ? { onSetChosen: () => store.getState().setChosen3d() } : {}),
         onResetTurn: () => {
           const { sel3d } = store.getState();

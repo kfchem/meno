@@ -2440,6 +2440,39 @@ slowing it - and in the pictures made of it.
   costing nothing, the shadows, which would cost 22 to 44 ms more, faded
   there. Panning casts no shadow again.
 
+## A forming bond
+
+A bond forming or breaking in a transition state is marked by the chemist
+(`Molecule3D.forming`): nothing is guessed from a distance, and no distance
+is too long or too short for one.
+
+- **Putting it on.** Two atoms of one molecule in 3D selected, *Forming
+  bond* in the right-click menu, after *Measure distance* and *Set
+  distance…*; on two atoms marked so already, *Remove forming bond* stands in
+  its place. Two atoms that are bonded, or a bond selected, take it alike - a
+  breaking bond is the same mark - and the bond is then drawn so instead
+  of by its own lines. Each is one step to undo.
+- **How it looks.** A stick as thick as the style's bonds, coloured as
+  they are - by its atoms, half and half, where the style colours them so -
+  cut into four dashes with a gap at its middle, from the one ball to the
+  other (`utils/molecule3d` `drawnBonds`, `bondLines`). It is made of the
+  bonds' own sticks, so that balls hide it, and the style's line, shade,
+  shadow and depth fade are on it, as on a bond. The four dashes grow and
+  shrink with the distance: along a path none comes or goes.
+- **What it is not.** A mark of the picture alone. The molecule's own
+  bonds and their orders, its formula, its SMILES, its identity, its
+  hydrogens, what a file of another format is written with and what a step
+  or a calculation is given are as they are without it.
+- **What it goes with.** Its two atoms: numbered anew as others are deleted
+  or a part is taken, gone with either of them; with a copy, in the file
+  (an optional list of pairs of atoms, one that does not read left out and
+  said), in every conformer or frame alike, on a slide, on its way to another
+  molecule in a talk, and in a picture, a film and what a render is given.
+  What a step makes of the molecule is another molecule, without it.
+- **Its distance** is measured as any other. Measured along a forming bond
+  it has no thin line of its own - the stick is that - and its value stands
+  beside the stick, not on it.
+
 ## Editing in 3D
 
 Built on 2026-10-10, as proposed to the maintainer and agreed:

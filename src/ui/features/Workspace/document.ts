@@ -30,6 +30,7 @@ import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, unwedgedMar
 import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
+import { formingKey, isForming } from "./utils/molecule3d";
 import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { branchable, pathLength, pointAlong, type ArrowForm, type ArrowLook } from "../../../lib/chem/reactionArrow";
@@ -2025,6 +2026,22 @@ export function addMeasure3d(doc: WorkspaceDocument, id: number, atoms: number[]
     if (measures.some((x) => key(x.atoms) === key(atoms))) return m;
     const next = measures.reduce((n, x) => Math.max(n, x.id + 1), 1);
     return { ...m, measures: [...measures, { id: next, atoms: [...atoms] }] };
+  });
+}
+
+/**
+ * Two of a molecule's atoms, by index, marked as joined by a forming bond -
+ * or, not `on`, no longer (`Molecule3D.forming`): its bonds, and all else of
+ * it, as they were.
+ */
+export function setForming3d(doc: WorkspaceDocument, id: number, atoms: readonly [number, number], on: boolean): WorkspaceDocument {
+  return withMolecule3d(doc, id, (m) => {
+    const [a, b] = atoms[0] < atoms[1] ? atoms : [atoms[1], atoms[0]];
+    if (a === b || [a, b].some((i) => !Number.isInteger(i) || i < 0 || i >= m.atoms.length) || isForming(m, a, b) === on) return m;
+    if (on) return { ...m, forming: [...(m.forming ?? []), [a, b]] };
+    const { forming, ...rest } = m;
+    const left = forming!.filter(([p, q]) => formingKey(p, q) !== formingKey(a, b));
+    return left.length ? { ...rest, forming: left } : rest;
   });
 }
 

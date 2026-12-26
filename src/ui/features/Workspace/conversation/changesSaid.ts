@@ -220,6 +220,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   // (a molecule in 3D's measurements, each new one - and its atoms put elsewhere, a value set in place)
   const molecules = kept(was.molecules3d, now.molecules3d);
   const measured = molecules.reduce((n, [p, q]) => n + (q.measures ?? []).filter((x) => !(p.measures ?? []).some((y) => y.id === x.id)).length, 0);
+  const forming = (of: (typeof molecules)[number][0]) => new Set((of.forming ?? []).map((pair) => pair.join()));
+  const [marked, unmarked] = [[0, 1], [1, 0]].map(([i, j]) => molecules.reduce((n, pair) => n + [...forming(pair[j])].filter((k) => !forming(pair[i]).has(k)).length, 0));
   const reshaped = molecules.filter(([p, q]) => p.atoms !== q.atoms || p.frames !== q.frames).length;
   const added = [
     ...some(newAtoms, "atom", "atoms"),
@@ -227,6 +229,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(gone(now.steps, was.steps).length, "step", "steps"),
     ...some(gone(now.sets, was.sets).length, "set", "sets"),
     ...some(measured, "measurement", "measurements"),
+    ...some(marked, "forming bond", "forming bonds"),
   ];
   const stepOfNow = new Map((now.steps ?? []).map((s) => [s.id, s]));
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
@@ -258,6 +261,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
       ? ["words"]
       : []),
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
+    ...some(unmarked, "forming bond", "forming bonds"),
     ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
     ...some(slideSteps.less, "slide's step", "slides' steps"),
   ];

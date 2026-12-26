@@ -139,6 +139,8 @@ export type MenuMolecule3D = {
   /** How many atoms what is selected of it measures: two, three or four make a measurement. */
   chosen: number;
   onMeasure: () => void;
+  /** Two atoms of it selected: marks them as joined by a forming bond - or, marked so (`on`), takes the mark off. */
+  forming?: { on: boolean; run: () => void };
   /** What is selected of it measured and its value opened to be typed, to set it; unset, where it cannot be set (a torsion angle about a ring's bond). */
   onSetChosen?: () => void;
   /** Turned back to face as its file has it. */
@@ -993,6 +995,7 @@ export default function PartMenu({
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4 && molecule3d.onSetChosen
           ? [{ name: SET_NAME[molecule3d.chosen], keys: "", run: molecule3d.onSetChosen }]
           : []),
+        ...(molecule3d.forming ? [{ name: molecule3d.forming.on ? "Remove forming bond" : "Forming bond", keys: "", run: molecule3d.forming.run }] : []),
       ]
     : [];
   // (*Join as conformers* as offered when the menu opened; its molecules known since not to be one compound, in the same place - no
