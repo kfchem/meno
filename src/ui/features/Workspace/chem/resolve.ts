@@ -24,11 +24,12 @@
  * is in (`spiroReading`). Not the dictionary's (lib/chem/abbreviations):
  * an atom labelled 8 on the canvas is no ring.
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
 import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
+import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -50,8 +51,8 @@ export type Reading =
   | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string }
   | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number; spiro?: true };
 
-/** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. */
-export type Resolved = { readings: Reading[]; problem?: string };
+/** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. `asks`: where the first is one of two as likely - Cys, bonded by its N or by its C=O -, what to say where nobody chooses among them. */
+export type Resolved = { readings: Reading[]; problem?: string; asks?: string };
 
 /**
  * `typed` read where it is typed: its readings, the place's own first, or why there are none. `rings`: a ring's size typed
@@ -164,6 +165,27 @@ function asGroup(typed: string): Resolved {
     return { readings: [{ typed, as: "smiles", label: text, group, formula: groupFormula(group) }] };
   }
   const label = keptLabel(text, labelReading);
+  // (a residue's symbol, which says neither side it is bonded on: both, by its N first, then what its letters put together would be)
+  const ways = readsAsResidue(label) || !abbreviationOf(label) ? residueWays(label) : null;
+  if (!ways) {
+    // (pro, propoxy first, then proline either way)
+    const read = labelAsGroup(typed, label);
+    const after = residueAfterGroup(text);
+    return after && read.readings.length ? { readings: [...read.readings, ...residueWays(after)!.flatMap((l) => labelAsGroup(typed, l).readings)] } : read;
+  }
+  const asks = `${label} may be ${ways[0]} or ${ways[1]}: write the one meant`;
+  if (!readsAsResidue(label)) return no(asks);
+  const parts = partsLabel(text);
+  return { readings: [...ways, ...(parts === label ? [] : [parts])].flatMap((l) => labelAsGroup(typed, l).readings), asks };
+}
+
+/** What a text's letters put together would read as, were none a residue's symbol: SCy for Cys. The text itself, where that is nothing. */
+const partsLabel = (text: string): string => keptLabel(text, (l) => (readsAsResidue(l) ? null : labelReading(l)));
+
+/** `asGroup`, of a label as it is kept. */
+function labelAsGroup(typed: string, label: string): Resolved {
+  const text = typed.normalize("NFKC").trim();
+  const no = (problem: string): Resolved => ({ readings: [], problem });
   const read = readLabel(label, isElementSymbol);
   // (an element's symbol that is a group's name too - Ac, Pr, Ts - is the group, as on the canvas)
   const named = read.kind === "element" && isElementSymbol(label) && abbreviationOf(label);
@@ -199,7 +221,11 @@ function asGroup(typed: string): Resolved {
  * The SMILES first, where the text is both (NBS, BrCN): what the field is
  * for. A group (Me, CN, NO) is no molecule - nor an element's symbol alone,
  * but as a SMILES. None where neither reads: the plugin that reads SMILES
- * may still read it, as it did before anything here.
+ * may still read it, as it did before anything here. A residue's symbol is
+ * its free compound (lib/chem/residueTable), a hyphen typed with it or not,
+ * and what its letters put together would be comes after it (His, and H, I
+ * and S); a nucleoside's one letter comes after all else (C, methane, then
+ * cytidine).
  */
 function asMolecule(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
@@ -208,6 +234,25 @@ function asMolecule(typed: string): Resolved {
   const smiles = smilesMolecule(text);
   if (smiles) readings.push({ typed, as: "smiles", label: text, group: smiles, formula: structureFormula(smiles) });
   const label = keptLabel(text, labelReading);
+  const symbol = readsAsResidue(label) ? label.replace(/^-|-$/g, "") : residueAfterGroup(text);
+  const residue = symbol && residueRead(symbol);
+  if (residue) readings.push(compoundOf(typed, symbol, residue.name));
+  const parts = residue ? partsLabel(text) : label;
+  const whole = readsAsResidue(parts) ? null : wholeLabel(typed, parts);
+  if (whole) readings.push(whole);
+  const letter = residueByLetter(text);
+  if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));
+  return { readings };
+}
+
+/** The free compound a residue's symbol names, as a reading. */
+function compoundOf(typed: string, label: string, name: string): Reading {
+  const group = abbreviationStructure(label)!;
+  return { typed, as: "label", label, group, formula: structureFormula(group), name };
+}
+
+/** A label the dictionary draws whole (`asMolecule`), or null. */
+function wholeLabel(typed: string, label: string): Reading | null {
   const named = abbreviationOf(label);
   const whole = named && (named.kind === "reagent" || named.kind === "complex" || named.kind === "ligand") ? abbreviationStructure(label) : null;
   const lendsAll = whole && whole.attach.length > 0 && !whole.haptic?.length && whole.attach.every((_, k) => whole.lends?.[k]);
@@ -215,9 +260,9 @@ function asMolecule(typed: string): Resolved {
     const formula = structureFormula({ ...whole, attach: [] });
     // (a formula read by rule is named by its formula, and a complex's by its parts - "palladium, 2 Cl": its label says more)
     const name = named.kind !== "complex" && named.name !== formula ? named.name : undefined;
-    readings.push({ typed, as: "label", label, group: { ...whole, attach: [] }, formula, ...(name ? { name } : {}) });
+    return { typed, as: "label", label, group: { ...whole, attach: [] }, formula, ...(name ? { name } : {}) };
   }
-  return { readings };
+  return null;
 }
 
 /**

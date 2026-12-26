@@ -11,7 +11,7 @@
  * once the text is committed.
  */
 
-import { abbreviationOf, GENERIC_SYMBOLS } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, GENERIC_SYMBOLS, NAMED_WHOLE } from "../../../../lib/chem/abbreviations";
 import { writesGroup } from "../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { reagentOf } from "../../../../lib/chem/reagents";
@@ -58,7 +58,7 @@ export function labelReading(label: string): Reading {
   // that none after uranium is read from letters typed small: NHPG, not NhPG)
   const generic = named ? undefined : [...GENERIC_SYMBOLS.keys()].find((g) => label.endsWith(g));
   if (generic && label === generic) return { whole: false };
-  const before = generic ? labelReading(label.slice(0, -generic.length)) : null;
+  const before = generic && !NAMED_WHOLE.has(label.slice(0, -generic.length)) ? labelReading(label.slice(0, -generic.length)) : null;
   if (before && !before.whole) return { whole: false, ...(before.element ? { element: before.element } : {}) };
   // (an atom with what it carries, spelled out - CHF, SiMe2, SO3Na -: a group on its bonds, lib/chem/labelOnBonds. CO is a ligand's name
   //  first: an OC typed left of a metal stays as it is written)

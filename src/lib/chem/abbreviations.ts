@@ -30,6 +30,7 @@ import { notMetal } from "./perception/elements";
 import { VALENCE } from "./formula";
 import { CARRIERS } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
+import { residueRead } from "./residueTable";
 
 export type Abbreviation = {
   /** How it is written when its bond comes in from the left: OTBS, CO2Me. */
@@ -294,8 +295,10 @@ export function precatalystDrawn(generation: string): GroupStructure | null {
   return precatalystPicture(generation, groupStructure);
 }
 
-/** A whole molecule a label stands for: one of the reagents, or one made by rule (`byRule`). */
+/** A whole molecule a label stands for: a residue's symbol's compound, one of the reagents, or one made by rule (`byRule`). */
 function madeStructure(label: string): (GroupStructure & { name: string }) | null {
+  const residue = residueRead(label);
+  if (residue && !residue.side) return { ...wholeOf(residue.smiles), name: residue.name };
   const reagent = reagentStructure(label, groupStructure);
   if (reagent) return reagent;
   const acid = metalOxoacid(label);
@@ -850,6 +853,24 @@ function atomCarryingGroups(label: string): Abbreviation | undefined {
 
 const COMPOSED_SEEN = new Map<string, Abbreviation | undefined>();
 
+/** Groups read by their whole name alone, no part of another label: ONp, an active ester's as OPfp is - Np is neptunium in any other. */
+export const NAMED_WHOLE: ReadonlyMap<string, Abbreviation> = new Map([["ONp", { label: "ONp", smiles: "*Oc1ccc(cc1)[N+](=O)[O-]", name: "4-nitrophenoxy" }]]);
+
+/**
+ * The compound, or the group of it, a residue's symbol names (./residueTable), written in its very letters: Cys, cysteine, before
+ * anything its letters put together would be - CyS is cyclohexylsulfanyl. After the dictionary's own labels and the user's.
+ */
+function residueNamed(label: string): Abbreviation | undefined {
+  const r = residueRead(label);
+  return r ? { label, smiles: r.smiles, name: r.name, ...(r.side ? {} : { kind: "reagent" as const }) } : undefined;
+}
+
+/** Whether a label is read as a residue's symbol, with its hyphen or without: one name, its letters and figures never set apart or turned round. */
+export const readsAsResidue = (label: string): boolean => {
+  const l = label.trim();
+  return !BY_LABEL.has(l) && !custom.has(l) && residueRead(l) != null;
+};
+
 /**
  * The abbreviation a label is, as written (OTBS, or OTBDMS): the
  * dictionary's, the user's own, or one put together by rule. None, for any
@@ -861,7 +882,7 @@ export function abbreviationOf(label: string): Abbreviation | undefined {
   const l = pieces.join("·");
   const listed = BY_LABEL.get(l) ?? custom.get(l);
   if (listed) return listed;
-  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, composedOf(l));
+  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l));
   return COMPOSED_SEEN.get(l);
 }
 
@@ -924,7 +945,7 @@ export function labelTaken(l: string, except?: CustomAbbreviation): string | nul
   const own = custom.get(l);
   if (own && own !== except) return `${l} is already one of yours: ${own.name || own.label}.`;
   if (!own) {
-    const known = BY_LABEL.get(l) ?? composedOf(l);
+    const known = BY_LABEL.get(l) ?? NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l);
     if (known) return `${l} already means ${known.name}.`;
   }
   return null;
@@ -1027,9 +1048,18 @@ function groupStructure(label: string): GroupStructure | null {
  */
 const BONDED: ReadonlyMap<string, Abbreviation> = new Map([["NCS", { label: "NCS", smiles: "*N=C=S", name: "isothiocyanato" }]]);
 
-/** The abbreviation a label is where it is bonded (`BONDED`): NCS, isothiocyanato. None where it reads the same bonded or alone. */
+/**
+ * The abbreviation a label is where it is bonded (`BONDED`): NCS, isothiocyanato; a residue's symbol bonded one way only, that group -
+ * Glc, glucosyl; MePro, by its C=O - but Xyl, which chemists write for xylyl too: Xyl- says the sugar. None where it reads the same bonded or alone.
+ */
 export function bondedAbbreviationOf(label: string): Abbreviation | undefined {
-  return BONDED.get(label.trim());
+  const l = label.trim();
+  const residue = readsAsResidue(l) ? residueRead(l) : null;
+  if (residue && !residue.side && residue.residue.symbol !== "Xyl") {
+    const ways = [`-${l}`, `${l}-`].filter((w) => residueRead(w));
+    if (ways.length === 1) return residueNamed(ways[0]);
+  }
+  return BONDED.get(l);
 }
 
 /** The structure a label stands for where it is bonded (`BONDED`), or null where it reads the same bonded or alone. */
@@ -1584,6 +1614,8 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * into its units by `split`, what a parenthesis holds set by `held`.
  */
 export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
+  // (a residue's symbol is one word: Neu5Ac's 5 no count, the hyphen of Cys- no charge)
+  if (readsAsResidue(text)) return [{ text: text.trim() }];
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
   const units = split(body);

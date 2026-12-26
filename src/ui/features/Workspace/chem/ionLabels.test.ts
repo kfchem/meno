@@ -55,9 +55,10 @@ describe("an acid's silver or thallium salt, and a metal behind an O", () => {
     expect(typed("CO2Ca").smiles).toBe("*C");
   });
 
-  it("never puts the metal on the carbon with the O doubly bonded to it: OAg is an alkoxide's, ONp and OCu words", () => {
+  it("never puts the metal on the carbon with the O doubly bonded to it: OAg is an alkoxide's, OCu words, and ONp 4-nitrophenoxy, no neptunium's", () => {
     expect(typed("OAg").smiles).toBe("[O-]C.[Ag+]");
-    for (const label of ["ONp", "OCu", "OPd"]) expect(typed(label).smiles, label).toBe("*C");
+    for (const label of ["OCu", "OPd"]) expect(typed(label).smiles, label).toBe("*C");
+    expect(typed("ONp")).toMatchObject({ smiles: "O(C)C=1C=CC(=CC1)[N+](=O)[O-]", formula: "C7H7NO3" });
   });
 });
 

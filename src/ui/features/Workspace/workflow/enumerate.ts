@@ -36,11 +36,11 @@ export type OptionProblem = { typed: string; problem: string };
 /**
  * A line of a list, read as an R group is wherever one is typed
  * (chem/resolve, `"group"`): its one reading, or why it cannot be an R
- * group.
+ * group - or which of two it may be, neither taken unsaid (Cys: `asks`).
  */
 export function readOption(typed: string): OptionRead | OptionProblem {
-  const { readings, problem } = resolve(typed, "group");
-  return readings[0] ?? { typed, problem: problem! };
+  const { readings, problem, asks } = resolve(typed, "group");
+  return asks ? { typed, problem: asks } : readings[0] ?? { typed, problem: problem! };
 }
 
 /** A line that starts an R number's list - R1:, r1: - and what follows on it. */

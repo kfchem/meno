@@ -788,6 +788,7 @@ function SmilesField({
     else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
     else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
     else if (does === "spiro" && chosen?.as === "ring") onGroup!.draw(chosen);
+    else if (does === "beside" && chosen?.as === "label") onGroup!.draw(chosen);
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
     else if (does === "look up") lookUp(smiles);
     else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);

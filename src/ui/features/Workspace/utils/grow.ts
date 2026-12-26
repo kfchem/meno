@@ -70,6 +70,9 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
 }
 
+/** What else a text typed on an atom may be there, after its first reading (`groupRead`): Cys bonded by its C=O, and SCy (chem/resolve). */
+export const groupsBeside = (text: string, on: GrowsOn): Reading[] => (on === "atom" ? resolve(text, "group").readings.slice(1) : []);
+
 /** Whether what a group is put on is an atom in a ring already (./ringsByHand `ringGraph`): a ring with that atom in it is then spiro. */
 export function inRingAlready(drawing: Model, on: GrowOn | { at: Pt }): boolean {
   return "atom" in on && ringGraph(drawing.atoms, drawing.bonds).ringsHolding(on.atom).length > 0;
@@ -130,6 +133,9 @@ export function grow(drawing: Model, on: GrowOn, text: string): Grown {
   const read = groupRead(text, "atom" in on ? "atom" : "bond", false, () => inRingAlready(drawing, on));
   if (read && "problem" in read) return { ok: false, why: read.problem };
   if (!read) return { ok: false, why: noGroupSaid(text) };
+  // (one of two, and nobody here to choose: asked for)
+  const { asks } = resolve(text, "group");
+  if (asks && "atom" in on) return { ok: false, why: asks };
   return grownBy(drawing, on, read) ?? { ok: false, why: "atom" in on ? NO_ATOM : NO_BOND, reading: read };
 }
 

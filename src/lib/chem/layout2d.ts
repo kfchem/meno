@@ -14,7 +14,7 @@ import {
   type SgroupMark,
   type StereoGroup,
 } from "./molecule";
-import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
+import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
@@ -2674,7 +2674,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
   const allUnits =
-    fromRight && !ringFirst && !turned ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
+    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
   // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
   //  are turned - and no unit of the label: it never takes the atom)
   const charge = allUnits.length > 1 ? trailingCharge(a.el) : null;

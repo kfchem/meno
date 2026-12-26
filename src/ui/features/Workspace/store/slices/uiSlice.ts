@@ -104,10 +104,14 @@ export function createUiSlice(
      * label begun on a selection writes it on too - as one step, read as a label typed is read
      * (utils/labelTyping `readLabel`): an element with its H's, charge and mass number, a group,
      * an Rgroup, else words. `typed` is what was typed where it reads as something else;
-     * `untouched`, a carbon opened from the menu and kept as it was. True where it changed anything.
+     * `untouched`, a carbon opened from the menu and kept as it was. A residue's symbol straight after
+     * the charge key on the same atoms is the symbol with its hyphen (`hyphenTyped`), one step with it.
+     * True where it changed anything.
      */
-    writeLabel: (on: readonly number[], value: string, how?: { typed?: string; untouched?: boolean }) => {
+    writeLabel: (on: readonly number[], text: string, how?: { typed?: string; untouched?: boolean }) => {
       const ids = [...on];
+      const hyphened = hyphenTyped(doc, ids, text);
+      const value = hyphened ?? text;
       const id = ids[0];
       const typed = how?.typed;
       const atom = get().model.atoms.find((a) => a.id === id);
@@ -177,7 +181,9 @@ export function createUiSlice(
         // (and each label's bond inside the ring stops close to it, so that its stem shows as the figures draw it)
         const close = haworthStemsClose(labelled.model);
         return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;
-      });
+      }, hyphened ? { joinTop: true, onto: doc.getState() } : undefined);
+      // (the step it joined was named for the charge)
+      if (changed && hyphened) doc.named(`change atom to ${value}`, doc.getState());
       // (the H typed are not what its bonds give - CH2 on a carbon of three bonds, NH2 in a chain - said: it is drawn with its bonds'
       // own, the compound as drawn; a label never changes it)
       if (changed && typedH) {
@@ -430,6 +436,19 @@ export function createUiSlice(
         ),
       })),
   };
+}
+
+/**
+ * -Cys, typed over atoms `ids`: "-" there is the charge key, and then come the letters. Where the step just made is that key on these very
+ * atoms and `text` is a residue's symbol, which may be bonded on either side, the hyphen was the symbol's - `-Cys` - and no charge; null
+ * for any other text, which leaves the charge as it is read today.
+ */
+function hyphenTyped(doc: DocumentStore<WorkspaceDocument>, ids: readonly number[], text: string): string | null {
+  const said = `-${text}`;
+  if (twoWays(text)?.[0] !== said || doc.history().undoLabel !== "change charge") return null;
+  const was = new Map(doc.peek("undo")?.model.atoms.map((a) => [a.id, a.charge ?? 0]));
+  const lowered = doc.getState().model.atoms.filter((a) => (a.charge ?? 0) !== was.get(a.id));
+  return lowered.length === ids.length && lowered.every((a) => ids.includes(a.id) && (a.charge ?? 0) === (was.get(a.id) ?? 0) - 1) ? said : null;
 }
 
 /** A count of H in words, as the notices say it. */

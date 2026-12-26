@@ -9,10 +9,11 @@
  *
  * A label that is two compounds, one as likely as the other, is turned into neither (`twoWays`).
  */
-import { abbreviationOf, abbreviationStructure, alkylsNamed, LEFT_OF_BOND, labelUnits, readsInward, reversedLabel, smilesGroup, writtenFromBond } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, alkylsNamed, LEFT_OF_BOND, labelUnits, readsAsResidue, readsInward, reversedLabel, smilesGroup, writtenFromBond } from "./abbreviations";
 import type { GroupStructure } from "./ligands";
 import { isElementSymbol } from "../roles/molblock";
 import { implicitHydrogens } from "./perception/hydrogens";
+import { residueWays } from "./residueTable";
 
 /** The texts a label typed as on a bond's left may be kept as, the first the likeliest. */
 export function turnedRound(label: string): string[] {
@@ -74,11 +75,15 @@ function turnedByAtom(label: string): string {
 /**
  * The two ways of writing a label that says two compounds, both usual, so that it is read as neither: typed as on a bond's left, a P or an
  * As with its groups before it and an O or an S after - Ph2PO, OPPh2 or P(O)Ph2. An alkyl written out is given by its name: (CH3O)2PO is
- * OP(OMe)2 or P(O)(OMe)2. Null for any other label.
+ * OP(OMe)2 or P(O)(OMe)2. And a residue's symbol, which says neither side it is bonded on: Cys is -Cys, by its N, or Cys-, by its C=O;
+ * Asx, Asp or Asn (./residueTable). Null for any other label.
  */
 export function twoWays(label: string): [string, string] | null {
+  const known = abbreviationOf(label);
+  const residue = !known || readsAsResidue(label) ? residueWays(label) : null;
+  if (residue) return residue;
   const ended = /(P|As)([OS])$/.exec(label);
-  if (!ended || abbreviationOf(label)) return null;
+  if (!ended || known) return null;
   const ways = [label, alkylsNamed(label)].map((l): [string, string] => {
     const heads = reversedLabel(l).slice(ended[0].length);
     return [`${ended[2]}${ended[1]}${heads}`, `${ended[1]}(${ended[2]})${heads}`];

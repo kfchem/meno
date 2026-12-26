@@ -1,0 +1,244 @@
+/**
+ * The symbols of amino acids, nucleosides, nucleotides and sugars - Cys, dA, ATP, GlcNAc - and the compound each names
+ * (docs/EDITOR-2D.md, *Symbols of residues*, with the recommendations the symbols are of): the one place that knows them. The
+ * structures are written here, as those of ./abbreviations are.
+ *
+ * A symbol alone is the free compound: Cys, L-cysteine. With a hyphen, which stands for a bond, it is the group left when that bond is
+ * made: -Cys is bonded by its N, Cys- by its C=O; a nucleoside by its 5'-O and its 3'-O; a sugar, Glc-, by its C-1. An amino acid is
+ * L where nothing is said, a sugar D but the few known as L (`hand`): D-Ala, L-Glc are the other hand. Me before an amino acid is a
+ * methyl on its N.
+ */
+import { kekuleOrders } from "./kekulize";
+import { readSmiles, smilesWritten, type SmilesAtomOut, type SmilesBond } from "./smiles";
+
+export type Residue = {
+  symbol: string;
+  also?: string[];
+  /** A nucleoside's one letter: an element's, or used for other things, so only offered beside them (`residueByLetter`). */
+  letter?: string;
+  name: string;
+  /** The hand meant where none is said; none, for a compound with no centre, or whose hand is not said with its symbol. */
+  hand?: "D" | "L";
+  kind: "amino acid" | "nucleoside" | "nucleotide" | "sugar";
+  /**
+   * The free compound. Its places by atom class: 1, the atom that loses an H to the bond of a hyphen before the symbol; to that of
+   * one after it, 2, the OH that goes, or 3, the atom that loses an H.
+   */
+  smiles: string;
+};
+
+/** An amino acid by its side chain, written from the alpha carbon: L. */
+const amino = (symbol: string, name: string, side: string, also?: string[]): Residue => ({ symbol, ...(also ? { also } : {}), name, hand: "L", kind: "amino acid", smiles: `[NH2:1][C@@H](${side})C(=O)[OH:2]` });
+/** An amino acid written whole. */
+const written = (symbol: string, name: string, smiles: string, hand?: "L"): Residue => ({ symbol, name, ...(hand ? { hand } : {}), kind: "amino acid", smiles });
+/** A sugar, in its ring of six, its anomeric centre not said. */
+const sugar = (symbol: string, name: string, hand: "D" | "L", smiles: string): Residue => ({ symbol, name, hand, kind: "sugar", smiles });
+
+const AMINO_ACIDS: Residue[] = [
+  amino("Ala", "alanine", "C"),
+  amino("Arg", "arginine", "CCCNC(=N)N"),
+  amino("Asn", "asparagine", "CC(N)=O"),
+  amino("Asp", "aspartic acid", "CC(=O)O"),
+  amino("Cys", "cysteine", "CS"),
+  amino("Gln", "glutamine", "CCC(N)=O"),
+  amino("Glu", "glutamic acid", "CCC(=O)O"),
+  written("Gly", "glycine", "[NH2:1]CC(=O)[OH:2]"),
+  amino("His", "histidine", "Cc1c[nH]cn1"),
+  amino("Ile", "isoleucine", "[C@@H](C)CC"),
+  amino("Leu", "leucine", "CC(C)C"),
+  amino("Lys", "lysine", "CCCCN"),
+  amino("Met", "methionine", "CCSC"),
+  amino("Phe", "phenylalanine", "Cc1ccccc1"),
+  written("Pro", "proline", "[NH:1]1[C@@H](CCC1)C(=O)[OH:2]", "L"),
+  amino("Ser", "serine", "CO"),
+  amino("Thr", "threonine", "[C@H](O)C"),
+  amino("Trp", "tryptophan", "Cc1c[nH]c2ccccc12"),
+  amino("Tyr", "tyrosine", "Cc1ccc(O)cc1"),
+  amino("Val", "valine", "C(C)C"),
+  amino("Sec", "selenocysteine", "C[SeH]"),
+  amino("Pyl", "pyrrolysine", "CCCCNC(=O)[C@H]1[C@H](C)CC=N1"),
+  written("Aib", "2-aminoisobutyric acid", "[NH2:1]C(C)(C)C(=O)[OH:2]"),
+  amino("Abu", "2-aminobutyric acid", "CC"),
+  amino("Nva", "norvaline", "CCC"),
+  amino("Nle", "norleucine", "CCCC"),
+  amino("Tle", "tert-leucine", "C(C)(C)C"),
+  amino("Orn", "ornithine", "CCCN"),
+  amino("Dab", "2,4-diaminobutyric acid", "CCN"),
+  amino("Dap", "2,3-diaminopropionic acid", "CN"),
+  amino("Cit", "citrulline", "CCCNC(N)=O"),
+  amino("Hcy", "homocysteine", "CCS"),
+  amino("Hse", "homoserine", "CCO"),
+  amino("Pen", "penicillamine", "C(C)(C)S"),
+  written("Hyp", "4-hydroxyproline (trans)", "[NH:1]1[C@@H](C[C@@H](O)C1)C(=O)[OH:2]", "L"),
+  written("Sar", "sarcosine", "C[NH:1]CC(=O)[OH:2]"),
+  written("bAla", "beta-alanine", "[NH2:1]CCC(=O)[OH:2]"),
+  written("pGlu", "pyroglutamic acid", "[NH:1]1[C@@H](CCC1=O)C(=O)[OH:2]", "L"),
+  amino("Phg", "phenylglycine", "c1ccccc1"),
+  amino("Cha", "3-cyclohexylalanine", "CC1CCCCC1"),
+  amino("1-Nal", "3-(1-naphthyl)alanine", "Cc1cccc2ccccc12", ["1Nal"]),
+  amino("2-Nal", "3-(2-naphthyl)alanine", "Cc1ccc2ccccc2c1", ["2Nal"]),
+  written("Pip", "pipecolic acid", "[NH:1]1[C@@H](CCCC1)C(=O)[OH:2]", "L"),
+  // (its name says its hands, (3S,4S): no D or L of its own)
+  written("Sta", "statine", "[NH2:1][C@@H](CC(C)C)[C@@H](O)CC(=O)[OH:2]"),
+  amino("aIle", "alloisoleucine", "[C@H](C)CC"),
+  amino("aThr", "allothreonine", "[C@@H](O)C"),
+];
+
+/** Each base, joined to its sugar by the N it is written from. */
+const BASES = { A: "n8cnc9c(N)ncnc89", C: "n8ccc(N)nc8=O", G: "n8cnc9c(=O)[nH]c(N)nc89", U: "n8ccc(=O)[nH]c8=O", T: "n8cc(C)c(=O)[nH]c8=O" };
+/** A nucleoside after its 5'-O: a ribose's, or without the 2'-O. */
+const onRibose = (base: string) => `C[C@H]1O[C@@H](${base})[C@H](O)[C@@H]1[OH:3]`;
+const onDeoxyribose = (base: string) => `C[C@H]1O[C@@H](${base})C[C@@H]1[OH:3]`;
+
+const NUCLEOSIDES: { is: Residue; after5O: string; phosphates: string }[] = [
+  { symbol: "Ado", letter: "A", name: "adenosine", base: BASES.A, on: onRibose, phosphates: "A" },
+  { symbol: "Cyd", letter: "C", name: "cytidine", base: BASES.C, on: onRibose, phosphates: "C" },
+  { symbol: "Guo", letter: "G", name: "guanosine", base: BASES.G, on: onRibose, phosphates: "G" },
+  { symbol: "Urd", letter: "U", name: "uridine", base: BASES.U, on: onRibose, phosphates: "U" },
+  { symbol: "dA", also: ["dAdo"], name: "2'-deoxyadenosine", base: BASES.A, on: onDeoxyribose, phosphates: "dA" },
+  { symbol: "dC", also: ["dCyd"], name: "2'-deoxycytidine", base: BASES.C, on: onDeoxyribose, phosphates: "dC" },
+  { symbol: "dG", also: ["dGuo"], name: "2'-deoxyguanosine", base: BASES.G, on: onDeoxyribose, phosphates: "dG" },
+  { symbol: "dT", also: ["dThd"], name: "thymidine", base: BASES.T, on: onDeoxyribose, phosphates: "dT" },
+].map(({ base, on, phosphates, ...n }) => ({ is: { ...n, kind: "nucleoside" as const, smiles: `[OH:1]${on(base)}` }, after5O: on(base).replace(":3", ""), phosphates }));
+
+const NUCLEOTIDES: Residue[] = NUCLEOSIDES.flatMap(({ is, after5O, phosphates }) =>
+  ["mono", "di", "tri"].map((count, k) => ({
+    symbol: `${phosphates}${"MDT"[k]}P`,
+    name: `${is.name} 5'-${count}phosphate`,
+    kind: "nucleotide" as const,
+    smiles: `${"OP(=O)(O)".repeat(k + 1)}O${after5O}`,
+  })),
+);
+
+// (the three whose sugar is most often in a ring of five where it is bonded - ribose, arabinose, fructose - have no place marked: which
+//  ring a group of them would be is not said by the symbol)
+const SUGARS: Residue[] = [
+  sugar("Glc", "glucopyranose", "D", "[OH:2]C1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O"),
+  sugar("Gal", "galactopyranose", "D", "[OH:2]C1O[C@H](CO)[C@H](O)[C@H](O)[C@H]1O"),
+  sugar("Man", "mannopyranose", "D", "[OH:2]C1O[C@H](CO)[C@@H](O)[C@H](O)[C@@H]1O"),
+  sugar("Fuc", "fucopyranose", "L", "[OH:2]C1O[C@@H](C)[C@@H](O)[C@@H](O)[C@@H]1O"),
+  sugar("Rha", "rhamnopyranose", "L", "[OH:2]C1O[C@@H](C)[C@H](O)[C@@H](O)[C@H]1O"),
+  sugar("Xyl", "xylopyranose", "D", "[OH:2]C1OC[C@@H](O)[C@H](O)[C@H]1O"),
+  sugar("Ara", "arabinopyranose", "L", "OC1OC[C@H](O)[C@H](O)[C@H]1O"),
+  sugar("Rib", "ribopyranose", "D", "OC1OC[C@@H](O)[C@@H](O)[C@H]1O"),
+  sugar("Fru", "fructopyranose", "D", "OCC1(O)OC[C@@H](O)[C@@H](O)[C@@H]1O"),
+  sugar("GlcN", "glucosamine (pyranose)", "D", "[OH:2]C1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1N"),
+  sugar("GalN", "galactosamine (pyranose)", "D", "[OH:2]C1O[C@H](CO)[C@H](O)[C@H](O)[C@H]1N"),
+  sugar("GlcNAc", "N-acetylglucosamine (pyranose)", "D", "[OH:2]C1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1NC(C)=O"),
+  sugar("GalNAc", "N-acetylgalactosamine (pyranose)", "D", "[OH:2]C1O[C@H](CO)[C@H](O)[C@H](O)[C@H]1NC(C)=O"),
+  sugar("GlcA", "glucuronic acid (pyranose)", "D", "[OH:2]C1O[C@H](C(=O)O)[C@@H](O)[C@H](O)[C@H]1O"),
+  sugar("IdoA", "iduronic acid (pyranose)", "L", "[OH:2]C1O[C@@H](C(=O)O)[C@@H](O)[C@H](O)[C@H]1O"),
+  // (its hand is its name's own: no D or L said)
+  { symbol: "Neu5Ac", name: "N-acetylneuraminic acid", kind: "sugar", smiles: "[OH:2]C1(C(=O)O)C[C@H](O)[C@@H](NC(C)=O)[C@H]([C@H](O)[C@H](O)CO)O1" },
+];
+
+/** Every symbol's compound. */
+export const RESIDUE_TABLE: readonly Residue[] = [...AMINO_ACIDS, ...NUCLEOSIDES.map((n) => n.is), ...NUCLEOTIDES, ...SUGARS];
+
+/** Symbols that name one of two compounds, not saying which: the two. */
+const UNSTATED: ReadonlyMap<string, [string, string]> = new Map([
+  ["Asx", ["Asp", "Asn"]],
+  ["Glx", ["Glu", "Gln"]],
+  ["Nal", ["1-Nal", "2-Nal"]],
+]);
+
+const BY_SYMBOL = new Map(RESIDUE_TABLE.flatMap((r) => [r.symbol, ...(r.also ?? [])].map((s) => [s, r] as const)));
+
+/** What a symbol reads as: its compound, the free one - or, with a hyphen, a group (`side`: the hyphen before it, or after). `smiles`: the compound's; a group's "*" first. */
+export type ResidueRead = { residue: Residue; side?: "before" | "after"; name: string; smiles: string };
+
+const SEEN = new Map<string, ResidueRead | null>();
+
+/** A symbol as it is written, in its very letters: Cys, D-Ala, MeAla, -Cys, Cys-. Null for any other text, and for what cannot be - the other hand of glycine, a methyl on a nucleoside. */
+export function residueRead(label: string): ResidueRead | null {
+  if (!SEEN.has(label)) SEEN.set(label, readOf(label));
+  return SEEN.get(label)!;
+}
+
+function readOf(label: string): ResidueRead | null {
+  const m = /^(-?)(?:([DL])-)?(.+?)(-?)$/.exec(label);
+  if (!m || (m[1] && m[4])) return null;
+  // (Met is methionine, MeAla alanine with a methyl)
+  const methylated = !BY_SYMBOL.has(m[3]) && m[3].startsWith("Me");
+  const residue = BY_SYMBOL.get(methylated ? m[3].slice(2) : m[3]);
+  if (!residue) return null;
+  const said = m[2] as "D" | "L" | undefined;
+  if (said && !residue.hand) return null;
+  // (the other hand of pyrrolysine would leave its ring's two centres unsaid)
+  if (said && said !== residue.hand && residue.symbol === "Pyl") return null;
+  if (methylated && residue.kind !== "amino acid") return null;
+  const side = m[1] ? "before" : m[4] ? "after" : undefined;
+  const smiles = smilesOf(residue, said != null && said !== residue.hand, methylated, side);
+  if (!smiles) return null;
+  const hand = said ?? residue.hand;
+  // (its other N's not meant: the methyl is on the alpha N)
+  const methyl = methylated ? (/N|n/.test(residue.smiles.replace(/\[NH2?:1\]/, "")) ? "alpha-N-methyl-" : "N-methyl-") : "";
+  const by = side && `, by its ${residue.kind === "amino acid" ? (side === "before" ? "N" : "C=O") : residue.kind === "nucleoside" ? (side === "before" ? "5'-O" : "3'-O") : residue.symbol === "Neu5Ac" ? "C-2" : "C-1"}`;
+  return { residue, ...(side ? { side } : {}), name: `${methyl}${hand ? `${hand}-` : ""}${residue.name}${by ?? ""}`, smiles };
+}
+
+/** The compound's SMILES, or its group's bonded at one side of it, "*" first: mirrored, a methyl put on its N; null where it has no such place, or no H there to lose. */
+function smilesOf(r: Residue, mirrored: boolean, methyl: boolean, side?: "before" | "after"): string | null {
+  const read = readSmiles(r.smiles);
+  const orders = kekuleOrders(read.atoms, read.bonds);
+  const atoms: SmilesAtomOut[] = read.atoms.map((a, i) => ({
+    el: a.el,
+    hs: read.hydrogens[i],
+    ...(a.charge ? { charge: a.charge } : {}),
+    ...(a.tetra ? { tetra: mirrored ? { ...a.tetra, volume: a.tetra.volume === 1 ? -1 : 1 } : a.tetra } : {}),
+  }));
+  const bonds: SmilesBond[] = read.bonds.map((b, i) => ({ ...b, order: orders[i] }));
+  const place = (cls: number) => read.atoms.findIndex((a) => a.cls === cls);
+  /** `el` put on the atom at `at` in place of one of its H. */
+  const put = (at: number, el: string, hs: number): number => {
+    if (at < 0 || !atoms[at].hs) return -1;
+    atoms[at] = { ...atoms[at], hs: atoms[at].hs - 1 };
+    atoms.push({ el, hs });
+    bonds.push({ a1: at, a2: atoms.length - 1, order: 1 });
+    return atoms.length - 1;
+  };
+  if (methyl && put(place(1), "C", 3) < 0) return null;
+  if (!side) return smilesWritten(atoms, bonds).text;
+  const leaves = side === "after" ? place(2) : -1;
+  // (an OH that goes: the bond in its place, what it was on as it was)
+  if (leaves >= 0) atoms[leaves] = { el: "*", hs: 0 };
+  const star = leaves >= 0 ? leaves : put(place(side === "before" ? 1 : 3), "*", 0);
+  return star < 0 ? null : smilesWritten(atoms, bonds, star).text;
+}
+
+/** A nucleoside by its one letter - A, C, G, U -, which means other things first. */
+export const residueByLetter = (text: string): ResidueRead | null => {
+  const r = RESIDUE_TABLE.find((x) => x.letter === text);
+  return r ? residueRead(r.symbol) : null;
+};
+
+/** The symbols and, for each, its letters small. */
+const SPELT = new Map([...BY_SYMBOL.keys()].map((s) => [s.toLowerCase(), s]));
+
+/** The symbol a text typed in small letters spells, whole: cys is Cys, -glcnac -GlcNAc. A letter typed as a capital stays one. Null for any other text. */
+export function residueSpelt(typed: string): string | null {
+  const m = /^(-?)(.*?)(-?)$/.exec(typed)!;
+  const symbol = SPELT.get(m[2].toLowerCase());
+  if (!symbol || [...m[2]].some((c, i) => c !== symbol[i] && c.toUpperCase() !== symbol[i])) return null;
+  const label = m[1] + symbol + m[3];
+  return residueRead(label) && label;
+}
+
+/**
+ * The symbol a text in small letters spells that is written so for a group too, as meo and eto are: pro, OPr, and ado, OAd. The group
+ * comes first, the residue after it; Pro and Ado are the residues. Null for any other text.
+ */
+export const residueAfterGroup = (typed: string): string | null => (typed === "pro" || typed === "ado" ? residueSpelt(typed) : null);
+
+/**
+ * The two ways a symbol typed where it is bonded may be meant, neither said by it: the group on either side of it - Cys is -Cys or
+ * Cys- - or, for one that names one of two compounds, those - Asx, Asp or Asn. Null for any other text, and for one bonded one way only.
+ */
+export function residueWays(label: string): [string, string] | null {
+  const unstated = UNSTATED.get(label);
+  if (unstated) return unstated;
+  const read = residueRead(label);
+  if (!read || read.side) return null;
+  const [before, after] = [`-${label}`, `${label}-`];
+  return residueRead(before) && residueRead(after) ? [before, after] : null;
+}
