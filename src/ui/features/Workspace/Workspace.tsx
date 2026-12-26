@@ -116,6 +116,7 @@ import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
 import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
+import { wholeFlow } from "./workflow/wholeFlow";
 import { stepEnterOpens } from "./workflow/clickAgain";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
@@ -690,7 +691,7 @@ function WorkspaceContent({
   }, [store, viewBox]);
   const runShown = useCallback(
     async (targets: readonly number[], run: () => Promise<void>) => {
-      const ran = ranBy(store.getState(), targets);
+      const ran = ranBy(wholeFlow(store.getState()), targets);
       const began = pageNow();
       await run();
       if (!untouchedSince(began, pageNow())) return;
@@ -699,7 +700,7 @@ function WorkspaceContent({
     },
     [store, pageNow],
   );
-  const runAllShown = () => runShown(allToRun(store.getState()), () => store.getState().runAll());
+  const runAllShown = () => runShown(allToRun(wholeFlow(store.getState())), () => store.getState().runAll());
   // a talk given from the slide that is most nearly what is seen (docs/PRESENTING.md)
   const presentHere = useCallback(() => {
     const st = store.getState();
@@ -2304,7 +2305,7 @@ function WorkspaceContent({
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(store.getState()) },
+          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
           ...(steps.some((x) => x.running) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
@@ -2939,7 +2940,7 @@ function WorkspaceContent({
             const jobs = !!(s.running?.jobs.length || (s.ran?.jobs?.length && st.jobsKept(s)));
             return {
               // (its jobs under way, or Meno's own working in turns: Stop)
-              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(st, s.id) }),
+              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)

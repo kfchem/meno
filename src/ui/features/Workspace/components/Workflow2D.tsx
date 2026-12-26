@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { useShallow } from "zustand/react/shallow";
 import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
@@ -49,6 +50,7 @@ import { pressMovedUnder } from "./viewGoal";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
+import { wholeFlow } from "../workflow/wholeFlow";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
@@ -588,8 +590,6 @@ export default function Workflow2D() {
   const model = useEditor((s) => s.model);
   const molecules3d = useEditor((s) => s.molecules3d);
   const pictures = useEditor((s) => s.pictures);
-  const arrows = useEditor((s) => s.arrows);
-  const pluses = useEditor((s) => s.pluses);
   const hoveredSet = useEditor((s) => s.hoveredSet);
   // (the frame the pointer is in, wherever in its outline - told once as it comes in and once as it goes out: pageGl/framePointed)
   const [pointedFrame, setPointedFrame] = useState<string | null>(null);
@@ -1096,7 +1096,8 @@ export default function Workflow2D() {
   }, [chosenSet, store, gl]);
 
   // --- what is drawn ---------------------------------------------------------
-  const flow = useMemo(() => ({ model, molecules3d, sets, steps, wires, pictures, arrows, pluses }), [model, molecules3d, sets, steps, wires, pictures, arrows, pluses]);
+  // (what the sets hold and the steps take in: of a stack of drawings, every record, not the one shown alone - workflow/wholeFlow)
+  const flow = useEditor(useShallow(wholeFlow));
   const waits = useMemo(() => new Map(steps.filter((s) => s.ran?.asked && !s.running).map((s) => [s.id, waitingAt(flow, s)])), [flow, steps]);
   const stepById = useMemo(() => new Map(steps.map((s) => [s.id, s])), [steps]);
   // (which conversations' frames hold a step that asks, and which its questions are handed to: one taken away since holds none)
