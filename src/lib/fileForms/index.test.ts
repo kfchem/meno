@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { currentForm, FORMS, inCurrentForm, RECORD, WORKSPACE, type Converter, type SavedData, type Step } from "./index";
 import { arrangementsUntold } from "./arrangementsUntold";
+import { arrowsDrawnOut } from "./arrowsDrawnOut";
 import { cageCentresMarked } from "./cageCentresMarked";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
@@ -284,6 +285,25 @@ describe("the converter of a mapped arrow to one with its own map", () => {
   });
 });
 
+describe("a page and a copy saved while words drew their arrow out", () => {
+  const saved = { atoms: [], bonds: [], arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [null, 7, { id: 1, text: "3a", x: 9, y: 9 }, { id: 2, text: "H2, Pd/C", x: 0, y: 1, arrow: 1 }] };
+
+  it("are marked for the page to go through where words are an arrow's, and nothing else is touched", () => {
+    for (const [kind, version] of [[WORKSPACE, 7], [RECORD, 5]] as const) {
+      const given = { ...saved, format: kind, version };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual({ ...before, version: currentForm(kind), arrowsDrawnOut: true });
+      expect(given).toEqual(before);
+      const now = { ...saved, format: kind, version: currentForm(kind) };
+      expect(converted(now, kind)).toBe(now);
+    }
+  });
+
+  it("are left as they are where no words are an arrow's", () => {
+    for (const captions of [undefined, [], [{ id: 1, text: "3a" }, { id: 2, arrow: null }], "x"]) expect(arrowsDrawnOut({ ...saved, captions })).toEqual({ ...saved, captions });
+  });
+});
+
 describe("a page and a copy saved before a slide could have steps", () => {
   const slides = [{ id: 1, x: 0, y: 0, w: 32, h: 18 }, { id: 2, x: 40, y: 0, w: 21, h: 29.7, paper: { size: "A4" } }];
   const saved = { atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], slides };
@@ -410,7 +430,7 @@ describe("a converter that cannot read what a file holds", () => {
     for (const [kind, from] of [[WORKSPACE, 5], [RECORD, 3]] as const) {
       const all = FORMS[kind].converters.flat();
       expect(new Set(all).size).toBe(all.length);
-      expect(FORMS[kind].converters.slice(from - FORMS[kind].first)).toEqual([[cageCentresMarked, groupsBoundAsDrawn], arrangementsUntold, mapsOfEarlierForm]);
+      expect(FORMS[kind].converters.slice(from - FORMS[kind].first)).toEqual([[cageCentresMarked, groupsBoundAsDrawn], arrangementsUntold, [mapsOfEarlierForm, arrowsDrawnOut]]);
       // (neither form of a page nor of a copy is a new one for it)
       expect(currentForm(kind)).toBe(from + 3);
     }

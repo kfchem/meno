@@ -10,8 +10,11 @@ import { readFileSync } from "node:fs";
 import { parse } from "opentype.js/dist/opentype.mjs";
 import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
+import { wordsSet } from "../../../../lib/chem/captions";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { useWordsAsLaid } from "./drawnArrows";
+import { useDrawnLayout } from "./drawnLayoutContext";
 import { DrawnLayoutProvider } from "./DrawnLayout";
-import { useDrawnArrows } from "./drawnArrows";
 import { useLabelFonts } from "../../../fonts/typefaces";
 import { readGlyphs, registerCut } from "../../../../lib/chem/labelFonts";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -49,7 +52,7 @@ afterEach(async () => {
 });
 
 describe("bold words over an arrow, their typeface's own bold just read", () => {
-  it("have the arrow as long as they now are", async () => {
+  it("are laid over it as wide as they now are", async () => {
     const doc = createWorkspaceDocument();
     const st = () => storeOf(doc).getState();
     const words = "warm water, overnight, then more of it";
@@ -57,7 +60,9 @@ describe("bold words over an arrow, their typeface's own bold just read", () => 
     st().addCaption(words, 0, 1, arrow, undefined, undefined, undefined, { marks: [{ from: 0, to: words.length, bold: true }] });
     let length = 0;
     function Probe() {
-      length = useDrawnArrows().find((a) => a.id === arrow)?.length ?? 0;
+      const { opts } = useDrawnLayout();
+      const [words] = useWordsAsLaid(opts);
+      if (words) length = wordsSet(words, opts, labelSetOf(opts)).halfW;
       return null;
     }
     const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;

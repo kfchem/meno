@@ -6,6 +6,7 @@ import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
 import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
+import { wordsAsLaid } from "../../utils/arrowWords";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
@@ -130,10 +131,10 @@ export function addedBox(start: number, model: Model): ShowBox | null {
 }
 
 /** `box` taken out to the words on the page numbered from `start` on, as they are set in the workspace's style: a scheme's put down with its structures. */
-function withWordsAdded(box: ShowBox | null, st: Pick<EditorState, "captions" | "docStyle">, start: number): ShowBox | null {
-  const words = st.captions.filter((c) => c.id >= start);
-  if (!words.length) return box;
+function withWordsAdded(box: ShowBox | null, st: EditorState, start: number): ShowBox | null {
+  if (!st.captions.some((c) => c.id >= start)) return box;
   const opts = editorLayoutOptions(styleOf(st.docStyle));
+  const words = wordsAsLaid(st, opts).filter((c) => c.id >= start);
   let out = box;
   for (const c of words) {
     const set = wordsSet(c, opts, labelSetOf(opts));

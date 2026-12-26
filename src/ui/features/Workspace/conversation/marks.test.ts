@@ -506,15 +506,23 @@ describe("a scheme by a PDF", () => {
     value(q.change("change", { command: "number", id: `arrow:${q.arrow}` }));
   });
 
-  it("takes no words over its arrow that would lengthen the arrow onto the PDF", () => {
+  it("takes words over its arrow in lines beside a PDF, the arrow as long as it was - and none where they would lie on the PDF", () => {
     const p = page();
     const words = { what: "words", text: "NaH, THF, 0 C", over: `arrow:${p.arrow}` };
     value(p.change("put", words));
-    // (the same words, a PDF just past their end: clear of them, not of the arrow, which reaches past its words)
-    const end = captionBox(p.doc.getState().captions!.find((x) => x.text === words.text)!, editorLayoutOptions(styleOf(p.doc.getState().style))).x1;
-    const q = withPdf({ left: end + 0.05 });
-    expect(refusalSaid(why(q.change("put", words)))).toBe("There is no room by that arrow for those words");
-    value(q.change("put", { ...words, text: "H" }));
+    const opts = editorLayoutOptions(styleOf(p.doc.getState().style));
+    const kept = p.doc.getState().captions!.find((x) => x.text === words.text)!;
+    // (a PDF just past where they end on one line: nearer than words keep from what stands beside them)
+    const left = captionBox(kept, opts).x1 + 0.05;
+    const q = withPdf({ left });
+    const length = q.doc.getState().arrows.find((a) => a.id === q.arrow)!.length;
+    value(q.change("put", words));
+    const now = q.doc.getState();
+    expect(now.arrows.find((a) => a.id === q.arrow)!.length).toBe(length);
+    expect(now.captions!.find((x) => x.text === words.text)).toBeDefined();
+    // (one that covers half the arrow: they would lie on it, however they are laid)
+    const over = withPdf({ left: kept.x + 0.1 });
+    expect(refusalSaid(why(over.change("put", words)))).toBe("There is no room by that arrow for those words");
   });
 });
 

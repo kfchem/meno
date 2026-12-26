@@ -13,6 +13,7 @@ import {
   suggestedExportPath,
   suggestedSavePath,
   writtenWhere,
+  type PictureState,
   keepsOld,
 } from "./fileActions";
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
@@ -22,7 +23,9 @@ import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth, SolidsNotDr
 import { MARK_HALF_HEIGHT, MARK_SCALE, MARKS_APART, STEREO_GAP, stereoPlaces, stereoTextEms } from "./chem/marks";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, RSC, styleOf } from "../../../lib/chem/style";
 import { labelFont } from "../../../lib/chem/labelFonts";
-import type { Model } from "./store/types";
+import type { Drawn, Model } from "./store/types";
+import { editorLayoutOptions } from "./layoutOptions";
+import { wordsAsLaid } from "./utils/arrowWords";
 import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
@@ -246,6 +249,29 @@ describe("drawingSvg", () => {
     expect(rsc).toContain('stroke="#336699"');
     const w = Number(/stroke-width="([\d.e]+)"/.exec(rsc)![1]);
     expect(w).toBeCloseTo((0.45 / 12.2) * L, 9);
+  });
+
+  it("has words over an arrow in the lines the page has them in, over the arrow and under it, and in a picture of the arrow and its words alone", () => {
+    const long = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const arrows = [{ id: 20, x: 0, y: 0, angle: 0, length: 4 * L }];
+    const em = editorLayoutOptions(ACS_1996).fontPx;
+    const captions = [{ id: 21, text: long, x: 0, y: em, arrow: 20 }];
+    const pluses = [{ id: 22, x: -3 * L, y: 0 }, { id: 23, x: 3 * L, y: 0 }];
+    const whole = { atoms: [], bonds: [], arrows, captions, pluses };
+    const page = { ...aromatic, model: { atoms: [], bonds: [] }, arrows, captions, pluses } as unknown as PictureState;
+    const words = (drawn: object, on: PictureState) => drawingLayout(drawn as Drawn, on, ACS_1996).layout.texts.filter((t) => t.text !== "+").map((t) => [t.text, Math.round((t.y / em) * 100) / 100]);
+    const lines = words(whole, page);
+    const laid = wordsAsLaid(page as never, editorLayoutOptions(ACS_1996))[0];
+    expect(laid.apart?.over).toBe(Math.ceil((laid.breaks!.length + 1) / 2));
+    expect(lines.map(([t]) => t).join(" ")).toBe(long);
+    expect(lines.map(([, y]) => (y as number) > 0)).toEqual(lines.map((_, i) => i < laid.apart!.over));
+    // (clear of the arrow's line, on either side of it)
+    expect(Math.min(...lines.map(([, y]) => Math.abs(y as number)))).toBeGreaterThanOrEqual(1);
+    // (what stands beside them is on the page, not in the picture)
+    expect(words({ atoms: [], bonds: [], arrows, captions }, page)).toEqual(lines);
+    // (a drawing with no page round it: by what it holds itself)
+    expect(words(whole, aromatic)).toEqual(lines);
+    expect(words({ atoms: [], bonds: [], arrows, captions }, aromatic).map(([t]) => t)).toEqual([long]);
   });
 
   it("draws what XML cannot hold in words on the page as the replacement character, as words pasted from elsewhere bring it", () => {

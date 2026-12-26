@@ -65,6 +65,7 @@ import { withoutMapsLeft } from "./mapsCopied";
 import { readMap, readStructureMaps } from "../chem/structureMaps";
 import { mapAtoms } from "../chem/atomMap";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
+import { arrowsAsDrawn } from "./arrowsOpened";
 import { withWholeUnits } from "../chem/repeatUnits";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
@@ -386,10 +387,13 @@ function readRecordNoting(text: string): Drawn | null {
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
+  const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
   const given = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
   if (!given) return null;
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
-  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  // (and of one: its arrows as long as their words drew them - utils/arrowsOpened)
+  const long = data.arrowsDrawnOut === true ? arrowsAsDrawn(given, { bondPt, labelPt }) : given;
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(long) : long;
   // (a copy's PDFs and texts' sheets: a workspace's file keeps its own, apart)
   const pdfsAt = readPdfsAt(r.pdfs);
   const pdfs = pdfsAt.map(({ pdf }, i) => ({ ...pdf, id: i + 1 }));
@@ -402,7 +406,6 @@ function readRecordNoting(text: string): Drawn | null {
   }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
   // (what a slide's steps name of them, by the places of those that read)
   const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: sheetsAt })));
-  const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
   // (its atom maps, an arrow's and those between structures: one of structures the record has not is a map of nothing it holds, left out and said)
   const held = new Set(drawn.atoms.map((a) => a.id));
   const whole = (map: ArrowAtomMap) => [...mapAtoms(map)].every((id) => held.has(id));

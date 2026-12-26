@@ -10,6 +10,7 @@ import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Molecule3D } from "../store/types";
+import { wordsAsLaid } from "./arrowWords";
 import { freeOrbitalBox } from "./orbitals";
 import { structuresHeld, type OrderedKind } from "./pageOrder";
 import { cornersOf } from "./selection";
@@ -58,7 +59,7 @@ export function thingBoxes(doc: Page, only?: (kind: OrderedKind, id: number) => 
     }
   each("shape", doc.shapes, (s) => shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0));
   each("orbital", doc.relations && freeOrbitals(doc.relations), freeOrbitalBox);
-  each("caption", doc.captions, (c) => {
+  each("caption", doc.captions && wordsAsLaid(doc, opts), (c) => {
     const set = wordsSet(c, opts, labelSetOf(opts));
     return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
   });

@@ -2622,9 +2622,9 @@ interface does under the press, its wider shadow drawn in to half.
   - the box round the selection, its handles and the guides it lines up
     with leave the words out of the selection: they are among what is
     beside it.
-  An arrow's words stay tied to it for their place and its length only:
-  it is drawn out for them, and they go with it as it is drawn out by an
-  end or given corners. A catalytic cycle's arrows' words are the
+  An arrow's words stay tied to it for their place only: they are laid in
+  the room there is by it (below, *Text*), and go with it as it is drawn out
+  by an end or given corners. A catalytic cycle's arrows' words are the
   cycle's, as before.
 - What the pointer rests on is let go when an undo or a redo takes it away
   or moves it from under the pointer (2026-10-13: an atom dragged, undone
@@ -5145,7 +5145,8 @@ All hover-based, as above.
       pause frees it, as it does the arrow's end. The tail takes the shaft
       with it. Where a branch leaves slides along the line.
     - *Words* put by it go over or under the line nearest them, the shaft's
-      or a head's own, and the arrow is drawn out for them there. A head
+      or a head's own, and are laid in the room there is by that line, the
+      arrow's other lines among what stands beside them. A head
       dragged takes the words by its own line and no others. Putting on a
       head, or taking one away, moves no words; words by a line that went
       stand on their own.
@@ -5554,8 +5555,8 @@ All hover-based, as above.
     off it. Put down elsewhere, they stay where they are put.
   - An arrow and its words move apart, each on its own (the maintainer,
     2026-11-09): the arrow dragged by itself goes alone, its words staying
-    where they stand. They are let go of it as it moves, so that it is not
-    drawn out to them, and are over it again where it is put within their
+    where they stand. They are let go of it as it moves, on the
+    lines they were typed in, and are over it again where it is put within their
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
@@ -5570,25 +5571,59 @@ All hover-based, as above.
     deleted or cut. They go with it only where they are selected
     themselves (*Arrows and "+" signs are selected for themselves too*,
     above).
-  - An arrow is as long as its words need (the maintainer, 2026-10-11):
-    where the words over it or under it would run past it, it is drawn out
-    about its middle - nothing else moves - to reach three quarters of an
-    em past the longest at either end, and as they get shorter it goes back
-    to the length it was made, never shorter. It follows them as they are
-    written - new words near it as well, which will go over it - going over
-    to each length gently, and is drawn so in a copy's pictures and an
-    exported SVG. What is saved is the length it was made; drawn out by an
-    end, it is no shorter than its words need, the other end staying where
-    it is (`lib/chem/captions` `wordsNeed`, `components/drawnArrows`).
-    - while they stand on its middle part (the maintainer, 2026-12-02:
-      words moved along it, off its middle, no longer draw it out; they
-      stay its words). Its middle part is the middle third of the length
-      it was made: words whose middle stands within a sixth of that
-      either way of the arrow's middle (`lib/chem/captions`
-      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection
-      that does not hold the arrow, or by the arrow moved alone along
-      under them - the arrow goes back to the length it was made, gently;
-      brought back over its middle, it is drawn out for them again.
+  - Words too long for their arrow go into lines (the maintainer,
+    2026-12-24; before, the arrow was drawn out for them): the arrow is as
+    long as it is made, and nothing beside it moves. They are laid in the
+    room there is - from the nearest thing on their left to the nearest on
+    their right at their own height, half an em clear of each, even about
+    their middle, and never less than the arrow's length. With nothing
+    beside them they stay on the lines they were typed in
+    (`utils/arrowWords` `wordsAsLaid`).
+    - *Over it and under it.* The words nearest over an arrow with none
+      under it have the later half of their lines under it, as far from it
+      as the first half over it; of an odd number the one more is over it.
+      Where the arrow has other words under it - a yield - each stays on its
+      own side, and so do words put under it. They stay over it, too, where
+      they would lie on something under it, or right against its own branch,
+      and over it would not. The words beyond them on their side stand as
+      much further out as they reach.
+    - *Where a line ends* (`lib/chem/arrowWordLines`): after a comma, or at
+      a space; as few lines as there can be, then as few ended at a space
+      with no comma as there can be, each as full as it can be from the
+      first. Never within a formula or a name (1,4-dioxane), between a
+      number and what it counts (0 °C, 1.2 equiv, 10 mol %, 2 h), in a range
+      (0 to 25 °C) or between a step's number and its step, and within a
+      bracket only where the bracket is wider than the room. A word wider
+      than the room has a line of its own and stands out evenly on both
+      sides. A line the person typed stays a line.
+    - *What stands beside them:* structures, as large as they are shown,
+      with their labels; "+" signs, other arrows and their words, words of
+      their own, shapes, pictures, PDFs, sheets of text and catalytic
+      cycles. A molecule in 3D is not counted.
+    - *Laid, not written.* The words are one text, and keep what was typed:
+      copied, saved, read as a reaction's conditions or by a conversation,
+      they have no line but the typed ones. The arrow made longer, a
+      neighbour gone or come nearer, they set themselves again, each word
+      going over from where it is, with no undo step of its own. They are
+      written as they lie, the caret going on from the lines over the arrow
+      to those under it; a press on either part is theirs, and one on the
+      arrow's line between them the arrow's. The arrow's other words make
+      room as they are written. A copy's pictures, an exported file and a
+      picture of a part of the page have the lines the page has.
+    - *Whose.* Words by an arrow nearer level than upright; by an upright
+      one they are as they were typed. Words of a bent arrow go by its
+      longest stretch, an equilibrium's by its middle. Words made a width by
+      hand keep it, all on the side they were put; a catalytic cycle sets
+      its own.
+    - While they stand on its middle part (the maintainer, 2026-12-02), the
+      middle third of its length: words whose middle stands within a sixth
+      of that either way of the arrow's middle (`lib/chem/captions`
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection that
+      does not hold the arrow, or by the arrow moved alone along under
+      them - they stay its words, as they were typed; brought back over its
+      middle, they are laid in lines again.
+    - A page saved while words drew their arrow out opens with the arrow as
+      long as it lay (docs/FILE-IO.md, *Files saved by earlier builds*).
   - Lit from behind under the pointer. Dragged, they move at once (the
     maintainer, 2026-12-16): not selected, or the whole selection, they go
     alone, the selection left as it is, lined up with all else on the page

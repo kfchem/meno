@@ -1,30 +1,18 @@
 import { useEffect, useMemo } from "react";
-import { drawnOutForWords, inArrowReach, wordsSet, type ArrowWords } from "../../../../lib/chem/captions";
+import { inArrowReach, wordsSet } from "../../../../lib/chem/captions";
 import { wordsLines } from "../../../../lib/chem/arrowBranches";
-import { labelSetOf, type LabelSet } from "../../../../lib/chem/layout2d";
+import type { LabelSet, LayoutOptions } from "../../../../lib/chem/layout2d";
 import { useEditor, useEditorStore } from "../store";
-import type { Arrow, EditorState } from "../store/types";
-import { useDrawnLayout } from "./drawnLayoutContext";
+import type { Caption, EditorState } from "../store/types";
+import { wordsAsLaid, type ArrowWordsPage, type Laid } from "../utils/arrowWords";
 
 /*
- * The reaction arrows as they are drawn: each as long as it was made, or as
- * long as the words over it and under it need, its middle where it is
- * (lib/chem/captions `drawnOutForWords`) - the words being written as they are
- * written, in place of their caption's own.
+ * Reaction arrows and the words over and under them: the arrow as long as it
+ * was made, the words laid in the room there is (utils/arrowWords).
  */
 
 /** The labels' size, and a point's, in the drawing's units: what words on the page are set at (lib/chem/captions `wordsFontPx`). */
 type Sizes = { fontPx: number; pointPx?: number };
-
-/** The words over arrows, set as the canvas sets them - but the caption `except`. */
-function wordsOver(captions: EditorState["captions"], sizes: Sizes, set: LabelSet, except?: number | null): ArrowWords[] {
-  return captions
-    .filter((c) => c.arrow != null && c.id !== except)
-    .map((c) => {
-      const s = wordsSet(c, sizes, set);
-      return { arrow: c.arrow, x: c.x, y: c.y, halfW: s.halfW, halfH: s.halfH };
-    });
-}
 
 /**
  * An arrow put down by itself (`id`, as it now stands): which of `words` - its words before it was moved - are over it again, by id
@@ -42,44 +30,50 @@ export function wordsKeptBy(s: Pick<EditorState, "arrows" | "captions">, id: num
   );
 }
 
-/** The arrows as they are drawn, with the words being written - in place of those of the caption `editing`, if any. */
-export function drawnArrows(s: Pick<EditorState, "arrows" | "captions" | "wordsWriting">, editing: number | null, sizes: Sizes, set: LabelSet): Arrow[] {
-  const writing = s.wordsWriting;
-  const words = wordsOver(s.captions, sizes, set, writing ? editing : null);
-  if (writing) words.push(writing);
-  return drawnOutForWords(s.arrows, words, sizes.fontPx);
-}
-
-/**
- * The arrows as they are drawn with every caption's words but those of
- * `except` - words being put down or written, which are then placed by
- * them (lib/chem/captions `captionPlace`) and not by themselves.
- */
-export function arrowsBeside(s: Pick<EditorState, "arrows" | "captions">, sizes: Sizes, set: LabelSet, except?: number | null): Arrow[] {
-  return drawnOutForWords(s.arrows, wordsOver(s.captions, sizes, set, except), sizes.fontPx);
-}
-
-/** The arrows as they are drawn (`drawnArrows`), for the drawing as it stands. */
-export function useDrawnArrows(): Arrow[] {
+/** What the room of an arrow's words is worked out from, as the page stands: told anew only as one of these changes. */
+export function useArrowWordsPage(): ArrowWordsPage {
+  const model = useEditor((s) => s.model);
   const arrows = useEditor((s) => s.arrows);
   const captions = useEditor((s) => s.captions);
-  const wordsWriting = useEditor((s) => s.wordsWriting);
-  const editing = useEditor((s) => s.captionEdit?.id ?? null);
-  const { opts } = useDrawnLayout();
-  const set = useMemo(() => labelSetOf(opts), [opts]);
-  return useMemo(
-    () => drawnArrows({ arrows, captions, wordsWriting }, editing, opts, set),
-    [arrows, captions, wordsWriting, editing, opts, set],
-  );
+  const pluses = useEditor((s) => s.pluses);
+  const shapes = useEditor((s) => s.shapes);
+  const pictures = useEditor((s) => s.pictures);
+  const cycles = useEditor((s) => s.cycles);
+  const pdfs = useEditor((s) => s.pdfs);
+  const texts = useEditor((s) => s.texts);
+  return useMemo(() => ({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts }), [model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts]);
 }
 
-/** Words being written over an arrow, or to go over one - `words`, of writing `n` - told to the arrows as they change, and gone as they go. */
-export function useWordsWriting(words: (ArrowWords & { arrow: number }) | null, n: number) {
+/** The page's captions as they are drawn (utils/arrowWords `wordsAsLaid`) - beside words being written, as those lie. */
+export function useWordsAsLaid(opts: LayoutOptions): Laid[] {
+  const page = useArrowWordsPage();
+  const n = useEditor((s) => s.captionEdit?.n);
+  const writing = useEditor((s) => s.wordsWriting);
+  return useMemo(() => laidBeside(page, writing && writing.n === n ? writing.words : null, opts), [page, writing, n, opts]);
+}
+
+/** The page's captions as they are laid beside `words`, being written: in place of their own, or - new - with the rest. */
+export function laidBeside(page: ArrowWordsPage, words: Caption | null, opts: LayoutOptions): Laid[] {
+  if (!words) return wordsAsLaid(page, opts);
+  const own = page.captions?.some((c) => c.id === words.id);
+  const captions = own ? page.captions!.map((c) => (c.id === words.id ? words : c)) : [...(page.captions ?? []), words];
+  return wordsAsLaid({ ...page, captions }, opts).slice(0, page.captions?.length ?? 0);
+}
+
+/** Words being written over an arrow, or to go over one - `words`, of writing `n` - told to the rest as they change, and gone as they go. */
+export function useWordsWriting(words: Caption | null, n: number) {
   const store = useEditorStore();
-  const { arrow, x, y, halfW, halfH } = words ?? {};
+  const said = words ? JSON.stringify(words) : null;
   useEffect(() => {
-    if (arrow == null || x == null || y == null || halfW == null || halfH == null) store.getState().setWordsWriting(null, n);
-    else store.getState().setWordsWriting({ arrow, x, y, halfW, halfH, n }, n);
-  }, [store, n, arrow, x, y, halfW, halfH]);
-  useEffect(() => () => store.getState().setWordsWriting(null, n), [store, n]);
+    const s = store.getState();
+    if (said) s.setWordsWriting({ n, words: JSON.parse(said) as Caption });
+    else if (s.wordsWriting?.n === n) s.setWordsWriting(null);
+  }, [store, n, said]);
+  useEffect(
+    () => () => {
+      const s = store.getState();
+      if (s.wordsWriting?.n === n) s.setWordsWriting(null);
+    },
+    [store, n],
+  );
 }

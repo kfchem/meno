@@ -22,7 +22,7 @@ import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useConversationLit } from "./conversationLit";
-import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
+import { wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
@@ -61,9 +61,8 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * let go in line with the corners or ends beside it is taken away, the line straight there again. While an
  * end or a corner is dragged, the arrow is drawn going over to each place
  * it snaps to, as a bond moved is, rather than jumping there. Each is
- * drawn as long as the words over it and under it need, if they need more
- * than it was made (drawnArrows), growing and shrinking to that about its
- * middle as they are written. An equilibrium given a longer line has the
+ * drawn as long as it was made: words too long for it go into lines
+ * (utils/arrowWords). An equilibrium given a longer line has the
  * other drawn in to its length, and out again.
  *
  * An arrow with several heads, by branches of its line (lib/chem/
@@ -73,7 +72,7 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * line, and one taken away is drawn back into it.
  */
 export default function Arrows2D() {
-  const arrows = useDrawnArrows();
+  const arrows = useEditor((s) => s.arrows);
   // (the words' sizes, as they are drawn: whether they are still within an arrow's reach where it is put)
   const { opts } = useDrawnLayout();
   const madeArrows = useEditor((s) => s.arrows);
@@ -413,8 +412,7 @@ export default function Arrows2D() {
     if (!made || !a) return;
     const { from, to } = arrowEnds(a);
     const fixed = end === "head" ? from : to;
-    // (no shorter than its words need: the end held stays where it is)
-    const least = Math.max(MIN_LENGTH * NOMINAL_BOND_LENGTH, a.length > made.length ? a.length : 0);
+    const least = MIN_LENGTH * NOMINAL_BOND_LENGTH;
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;

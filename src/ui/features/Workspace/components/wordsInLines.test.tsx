@@ -1,0 +1,401 @@
+/**
+ * Words over an arrow that are too long for it, through the real component and the real typing (docs/EDITOR-2D.md, *Text*): laid in lines
+ * over the arrow and under it as something comes to stand beside them - each word going there from where it was -, written so, and pressed
+ * so, while what is kept of them is what was typed.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { act } from "react";
+import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
+import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
+import { createWorkspaceDocument } from "../document";
+import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { editorLayoutOptions } from "../layoutOptions";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
+import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { pageEvents } from "../utils/pageEvents";
+import { wordsAsLaid, type Laid } from "../utils/arrowWords";
+import type { WordsEditor } from "../utils/wordsEditor";
+import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
+import CaptionTyping2D from "./CaptionTyping2D";
+import Captions2D from "./Captions2D";
+
+type Opened = { ed: WordsEditor; keep: () => void; letGo: () => void };
+const io = vi.hoisted(() => ({ fields: [] as unknown[] }));
+// (the words' own text field is a box in the browser's document, which this page has none of: what it is given kept)
+vi.mock("./pageField", async (original) => ({
+  ...(await original<typeof import("./pageField")>()),
+  pageField: (_canvas: unknown, ed: unknown, o: object) => {
+    io.fields.push({ ed, ...o });
+    return { field: new Proxy({}, { get: () => () => undefined }), dispose: () => undefined };
+  },
+}));
+// (what is set, where it is drawn: told drawn at once)
+vi.mock("./Labels2D", async () => {
+  const { useLayoutEffect, createElement } = await import("react");
+  return {
+    WholeTexts2D: ({ texts, onDrawn }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void }) => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
+      useLayoutEffect(() => onDrawn?.(texts), [JSON.stringify(texts)]);
+      return createElement("group", { userData: { texts } });
+    },
+  };
+});
+
+// (nor a page to give the pointer to: a drag of their edge holds Meno's sideways one)
+vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<typeof import("../../../theme/cursors")>()), holdCursor: () => () => undefined }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE as never);
+
+const gone: (() => void | Promise<void>)[] = [];
+afterEach(async () => {
+  for (const f of gone.splice(0).reverse()) await f();
+  io.fields.length = 0;
+  vi.restoreAllMocks();
+});
+
+/** A renderer that draws nothing, on `dom`. */
+function nothingDrawn(dom: Part): object {
+  const none = () => undefined;
+  const handler: ProxyHandler<object> = {
+    get(target, key) {
+      if (key === "then" || typeof key === "symbol") return undefined;
+      if (key in target) return (target as Record<string, unknown>)[key];
+      return new Proxy(none, handler);
+    },
+    apply: () => undefined,
+  };
+  return new Proxy({ render: none, getPixelRatio: () => 1, domElement: dom, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } }, handler);
+}
+
+const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+const em = opts.fontPx;
+const LONG = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+
+/** A page with an arrow, and `text` over it where it is put down there. */
+async function page(text: string | null = LONG) {
+  let clock = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const win = new PointerPage(800, 600);
+  const g = globalThis as Record<string, unknown>;
+  const before = { window: g.window, HTMLElement: g.HTMLElement, PointerEvent: g.PointerEvent };
+  g.window = win;
+  g.HTMLElement = Part;
+  g.PointerEvent = function PointerEvent(type: string, init: Record<string, unknown>) {
+    return pageEvent(type, init);
+  };
+  gone.push(() => void Object.assign(g, before));
+  Object.assign(win, { setTimeout: () => 0, clearTimeout: () => undefined, setInterval: () => 0, clearInterval: () => undefined });
+  const doc = createWorkspaceDocument();
+  const store = storeOf(doc);
+  connectStoreToDocument(store, doc);
+  const st = () => store.getState();
+  const arrow = st().addArrow(0, 0, 0, 4);
+  const [a] = st().arrows;
+  const half = (t: string) => {
+    const s = wordsSet({ text: t, x: 0, y: 0 }, opts, labelSetOf(opts));
+    return { w: s.halfW, h: s.halfH };
+  };
+  const at = text ? captionPlace({ x: 0, y: em }, half(text), [a], em) : null;
+  const words = text ? st().addCaption(text, at!.x, at!.y, arrow) : null;
+  const canvas = win.part(win.part(win.part()));
+  const el = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(el);
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn(canvas) as never, events: pageEvents, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 20, position: [0, 0, 5] } });
+    root.render(
+      <EditorProvider tabId="t" document={doc}>
+        <DrawnLayoutContext.Provider value={{ atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout}>
+          <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
+            <Captions2D />
+            <CaptionTyping2D />
+          </DrawnZoomContext.Provider>
+        </DrawnLayoutContext.Provider>
+      </EditorProvider>,
+    );
+  });
+  gone.push(() => act(async () => void root.unmount()));
+  const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(el)!.store.getState();
+  let t = 0;
+  const frame = async () => {
+    clock += 1000 / 60;
+    t += 1 / 60;
+    await act(async () => three.advance(t, true));
+  };
+  const place = (o: THREE.Object3D) => {
+    const p = { x: 0, y: 0 };
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) [p.x, p.y] = [p.x + q.position.x, p.y + q.position.y];
+    return p;
+  };
+  /** Each text drawn, and where: from the top down, and across. */
+  const drawn = () => {
+    const out: { text: string; x: number; y: number }[] = [];
+    three.scene.traverse((o) => {
+      const texts = o.userData.texts as TextItem[] | undefined;
+      const p = texts && place(o);
+      for (const i of texts ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y });
+    });
+    return out.sort((p, q) => q.y - p.y || p.x - q.x);
+  };
+  /** Whether a press at a place of the page is one on the words. */
+  const pressed = (x: number, y: number) => {
+    let on = false;
+    three.scene.traverse((o) => {
+      const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: unknown } } }).__r3f?.handlers?.onPointerDown;
+      if (!h) return;
+      for (const m of o.children)
+        if (m instanceof THREE.Mesh) {
+          const p = place(m);
+          if (Math.abs(x - p.x) <= m.scale.x / 2 && Math.abs(y - p.y) <= m.scale.y / 2) on = true;
+        }
+    });
+    return on;
+  };
+  const field = () => io.fields[io.fields.length - 1] as Opened;
+  return {
+    st,
+    words,
+    arrow,
+    drawn,
+    pressed,
+    frame,
+    field,
+    /** The caption as it is laid. */
+    laid: (): Laid => wordsAsLaid(st(), opts)[0],
+    /** A "+" put down on either side of the arrow, `far` bonds from its middle; what takes them away again. */
+    beside: async (far = 3) => {
+      const put = await act(async () => [st().addPlus(-far * 1.5, 0), st().addPlus(far * 1.5, 0)]);
+      return () => act(async () => put.forEach((id) => st().removePlus(id)));
+    },
+    open: (id: number | null, y = 0) => act(async () => st().setCaptionEdit({ id, at: { x: 0, y } })),
+    type: (insert: string, from?: number, to?: number) =>
+      act(async () => {
+        const { ed } = field();
+        ed.edit({ from: from ?? ed.sel.head, to: to ?? from ?? ed.sel.head, insert });
+      }),
+    keep: () => act(async () => field().keep()),
+    /** The words' line under the arrow pressed, and dragged by `dx`, `dy` on the page. */
+    drag: async (dx: number, dy: number) => {
+      const at = { x: 0, y: -em };
+      let down: ((e: unknown) => void) | null = null;
+      three.scene.traverse((o) => {
+        const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: (e: unknown) => void } } }).__r3f?.handlers?.onPointerDown;
+        if (h && o.position.z === 0.04) down = h;
+      });
+      const to = (x: number, y: number) => ({ clientX: 400 + 20 * x, clientY: 300 - 20 * y, pointerId: 1, button: 0, buttons: 1 });
+      await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: pageEvent("pointerdown", to(at.x, at.y)) }));
+      for (const k of [0.5, 1]) await act(async () => void win.dispatchEvent(pageEvent("pointermove", to(at.x + k * dx, at.y + k * dy))));
+      await act(async () => void win.dispatchEvent(pageEvent("pointerup", to(at.x + dx, at.y + dy))));
+    },
+    /** The right edge of the words, the pointer on them, dragged to `x` on the page. */
+    widen: async (id: number, x: number) => {
+      await act(async () => st().setHoveredCaption(id));
+      let edge: { at: number; down: (e: unknown) => void } | null = null;
+      three.scene.traverse((o) => {
+        const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: (e: unknown) => void } } }).__r3f?.handlers?.onPointerDown;
+        if (h && o.position.x > 0 && o.position.z === 0.001) edge = { at: place(o).x, down: h };
+      });
+      const to = (at: number) => ({ clientX: 400 + 20 * at, clientY: 300, pointerId: 1, button: 0, buttons: 1 });
+      await act(async () => edge!.down({ stopPropagation: () => undefined, nativeEvent: pageEvent("pointerdown", to(edge!.at)) }));
+      await act(async () => void win.dispatchEvent(pageEvent("pointermove", to(x))));
+      await act(async () => void win.dispatchEvent(pageEvent("pointerup", to(x))));
+    },
+    undo: () => doc.undo(),
+    steps: () => doc.history().undoDepth,
+  };
+}
+type Page = Awaited<ReturnType<typeof page>>;
+/** Where each word is drawn: the first of its letters - a line set whole, its first word's. */
+const byWord = (p: Page) => new Map(p.drawn().map((d) => [d.text.split(" ")[0], d]));
+const settled = async (p: Page) => {
+  for (let i = 0; i < 90; i++) await p.frame();
+};
+
+describe("words over an arrow as something comes to stand beside them", () => {
+  it("go into lines from where they were, eased, and write nothing", async () => {
+    const p = await page();
+    const kept = p.st().captions[0];
+    const [line] = p.drawn();
+    expect(p.drawn().map((d) => d.text)).toEqual([LONG]);
+    const back = await p.beside();
+    const steps = p.steps();
+    // (as the "+" is drawn: each word still where it was, on the one line)
+    const start = p.drawn();
+    expect(start.map((d) => d.text)).toEqual(["Pd(PPh3)4,", "K2CO3,", "dioxane,", "100", "°C"]);
+    start.forEach((d) => expect(d.y).toBeCloseTo(line.y, 9));
+    expect(start[0].x).toBeCloseTo(line.x, 9);
+    await p.frame();
+    await p.frame();
+    const on = byWord(p);
+    await settled(p);
+    const there = byWord(p);
+    expect(p.drawn().map((d) => d.text)).toEqual(["Pd(PPh3)4,", "K2CO3,", "dioxane,", "100 °C"].map((t) => expect.stringContaining(t.split(" ")[0])));
+    expect(p.laid().apart).toBeDefined();
+    // (on its way: between where it was and where it goes)
+    const was = new Map(start.map((d) => [d.text, d]));
+    for (const w of ["Pd(PPh3)4,", "dioxane,"]) {
+      const [a, m, b] = [was.get(w)!.y, on.get(w)!.y, there.get(w)!.y];
+      expect(Math.sign(m - a), w).toBe(Math.sign(b - a));
+      expect(Math.abs(m - a), w).toBeGreaterThan(0);
+      expect(Math.abs(m - a), w).toBeLessThan(Math.abs(b - a));
+    }
+    // (over the arrow and under it)
+    expect(there.get("Pd(PPh3)4,")!.y).toBeGreaterThan(0);
+    expect(there.get("dioxane,")!.y).toBeLessThan(0);
+    expect(p.st().captions[0]).toBe(kept);
+    expect(p.steps()).toBe(steps);
+    // (gone again: back on their line)
+    await back();
+    await settled(p);
+    expect(p.drawn()).toEqual([line]);
+    expect(p.st().captions[0]).toBe(kept);
+  });
+
+  it("turned back on their way, go on from where they are", async () => {
+    const p = await page();
+    const back = await p.beside();
+    for (let i = 0; i < 4; i++) await p.frame();
+    const on = byWord(p);
+    await back();
+    const turned = byWord(p);
+    for (const w of ["Pd(PPh3)4,", "K2CO3,", "dioxane,"]) {
+      expect(turned.get(w)!.x, w).toBeCloseTo(on.get(w)!.x, 9);
+      expect(turned.get(w)!.y, w).toBeCloseTo(on.get(w)!.y, 9);
+    }
+  });
+
+  it("are pressed over the arrow and under it, and its line between them is the arrow's", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    expect([em, -em, 0].map((y) => p.pressed(0, y))).toEqual([true, true, false]);
+    for (const y of [0.15 * em, -0.15 * em]) expect(p.pressed(0, y)).toBe(false);
+  });
+});
+
+describe("words over an arrow dragged by a line under it", () => {
+  it("come away as one text, on the line it was typed in, and put down over it again are where they were", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    const lay = p.drawn();
+    const [kept] = p.st().captions;
+    await p.drag(0, 20);
+    await settled(p);
+    expect(p.drawn().map((d) => d.text)).toEqual([LONG]);
+    expect([p.st().captions.length, p.st().captions[0].arrow]).toEqual([1, undefined]);
+    await act(async () => p.undo());
+    await settled(p);
+    await p.drag(0.2, 0.5 * em);
+    await settled(p);
+    expect(p.st().captions).toEqual([kept]);
+    expect(p.drawn().map((d) => d.text)).toEqual(lay.map((d) => d.text));
+  });
+});
+
+describe("words over an arrow made a width by hand", () => {
+  it("are all over it from then on, clear of it, as wide as they are made", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    await p.widen(p.words!, 3);
+    await settled(p);
+    const [c] = p.st().captions;
+    expect(c.width).toBeGreaterThan(0);
+    expect([c.text, "breaks" in c, "apart" in c]).toEqual([LONG, false, false]);
+    expect(c.y - wordsSet(c, opts, labelSetOf(opts)).halfH).toBeCloseTo(0.5 * em, 6);
+    expect(p.drawn().every((d) => d.y > 0)).toBe(true);
+  });
+});
+
+describe("words over an arrow as they are written", () => {
+  it("lie as they lay, and as they will lie: nothing moves as they open, nor as they are kept", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    const lay = p.drawn();
+    await p.open(p.words);
+    expect(p.drawn()).toEqual(lay);
+    await p.type(", 12 h", LONG.length);
+    const written = p.drawn();
+    expect(written.length).toBeGreaterThan(lay.length);
+    expect(written.filter((d) => d.y > 0).length - written.filter((d) => d.y < 0).length).toBe(written.length % 2);
+    await p.keep();
+    const now = p.drawn();
+    expect(now.map((d) => d.text)).toEqual(written.map((d) => d.text));
+    now.forEach((d, i) => expect([d.x, d.y]).toEqual([expect.closeTo(written[i].x, 6), expect.closeTo(written[i].y, 6)]));
+    // (kept as they were typed: no break of the lines they are laid in)
+    expect(p.st().captions[0].text).toBe(`${LONG}, 12 h`);
+    expect(Object.keys(p.st().captions[0])).not.toEqual(expect.arrayContaining(["breaks"]));
+  });
+
+  it("lie clear of the arrow as another line is typed over it, where they will be kept", async () => {
+    const p = await page("Ac2O");
+    await p.open(p.words);
+    await p.type("\nrt", 4);
+    const written = p.drawn();
+    expect(written.map((d) => d.text)).toEqual(["Ac2O", "rt"]);
+    expect(written[1].y).toBeGreaterThanOrEqual(em - 1e-9);
+    await p.keep();
+    p.drawn().forEach((d, i) => expect([d.x, d.y]).toEqual([expect.closeTo(written[i].x, 6), expect.closeTo(written[i].y, 6)]));
+  });
+
+  it("take the caret from the lines over the arrow to those under it, down and up, and on from one to the next as they are read", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    await p.open(p.words);
+    const { ed } = p.field();
+    const lineOf = () => ed.layout!.places.at[ed.sel.head].line;
+    const at = LONG.indexOf("K2CO3");
+    await act(async () => ed.edit({ from: 0, to: 0, insert: "" }, { anchor: at, head: at }));
+    const places = ed.layout!.places;
+    const up = lineOf();
+    expect(places.lines[up].y).toBeGreaterThan(0);
+    expect(places.lines[up + 1].y).toBeLessThan(0);
+    const key = async (unit: "line" | "letter", dir: -1 | 1) => act(async () => ed.command({ kind: "move", unit, dir, extend: false }, false));
+    await key("line", 1);
+    expect(lineOf()).toBe(up + 1);
+    await key("line", -1);
+    expect(lineOf()).toBe(up);
+    // (on from the last letter over the arrow, past the space, to the first under it)
+    const first = LONG.indexOf("dioxane");
+    await act(async () => ed.edit({ from: 0, to: 0, insert: "" }, { anchor: first - 1, head: first - 1 }));
+    expect(lineOf()).toBe(up);
+    await key("letter", 1);
+    expect([ed.sel.head, lineOf()]).toEqual([first, up + 1]);
+    // (and a press on a line under the arrow has the caret there)
+    expect(places.at[ed.pressAt({ x: 0, y: places.lines[up + 1].y }, 1, false).head].line).toBe(up + 1);
+  });
+
+  it("typed anew by an arrow, lie over it and under it as soon as they are too long, and stay there as they are kept", async () => {
+    const p = await page(null);
+    await p.beside();
+    await p.open(null, em);
+    await p.type("Pd(PPh3)4");
+    expect(p.drawn().map((d) => [d.text, d.y])).toEqual([["Pd(PPh3)4", em]]);
+    await p.type(", K2CO3, dioxane, 100 °C");
+    const written = p.drawn();
+    expect(written.map((d) => d.y > 0)).toEqual([true, true, false, false]);
+    await p.keep();
+    p.drawn().forEach((d, i) => expect([d.text, d.x, d.y]).toEqual([written[i].text, expect.closeTo(written[i].x, 6), expect.closeTo(written[i].y, 6)]));
+    expect(p.st().captions.map((c) => [c.text, c.arrow])).toEqual([[LONG, p.arrow]]);
+  });
+
+  it("have the arrow's other words make room as they are typed, not only once they are kept", async () => {
+    const p = await page();
+    await p.beside();
+    await settled(p);
+    await p.open(null, -em);
+    await p.type("93%");
+    await settled(p);
+    const others = p.drawn().filter((d) => d.text !== "93%");
+    expect(others.every((d) => d.y > 0)).toBe(true);
+    await act(async () => p.field().letGo());
+    await settled(p);
+    expect(p.drawn().some((d) => d.y < 0)).toBe(true);
+    expect(p.st().wordsWriting).toBeNull();
+  });
+});
