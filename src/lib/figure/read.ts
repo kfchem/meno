@@ -978,10 +978,10 @@ const TIE = 0.03;
 const LOW = /[acemnorsuvwxz]/;
 /**
  * Letters drawn far less often than others of their shapes: a deuterium than an O; an osmium than a sulfonyl's S by its O, a cobalt than a carbonyl's O;
- * a carbon with an iodine than a chlorine; a lead than a phenyl, a moscovium than a methyl, a phosphorus with a fluorine than a propyl. (`^`: at the
+ * a carbon with an iodine than a chlorine; a lead than a phenyl, a moscovium than a methyl, a phosphorus with a fluorine than a propyl; a potassium than an R. (`^`: at the
  * label's beginning - a sO there is an Os turned round, after a T it is a tosylate's.)
  */
-const RARER = [["D", "O"], ["Os", "OS"], ["^sO", "^SO"], ["Co", "CO"], ["oC", "OC"], ["CI", "Cl"], ["Pb", "Ph"], ["Mc", "Me"], ["PF", "Pr"]] as const;
+const RARER = [["D", "O"], ["Os", "OS"], ["^sO", "^SO"], ["Co", "CO"], ["oC", "OC"], ["CI", "Cl"], ["Pb", "Ph"], ["Mc", "Me"], ["PF", "Pr"], ["K", "R"]] as const;
 /** Whether a word's letter by its place, taken as `c`, is one of those, and taken as `than` the commoner one: by the letters beside it, its counts aside. */
 const rarer = (w: Word, i: number, c: string, than: string) => {
   const letters = w.letters.filter((l, j) => j === i || !/\d/.test(l.c));
@@ -992,12 +992,35 @@ const rarer = (w: Word, i: number, c: string, than: string) => {
   });
 };
 
+/** The letters set high before or after a propyl or a butyl say which: normal, iso, secondary, tertiary. */
+const WHICH = ["n", "i", "s", "t"];
+/**
+ * A word whose o, drawn as a shape, stands high beside a Pr or a Bu, with that o read as the next likeliest of the letters that say which
+ * propyl or butyl it is: a raised n is as round as an o where it is small, and a Pr with an o after it would be a proline. An o on the line stays:
+ * that is the proline. The word itself, where there is none.
+ */
+function whichTold(w: Word): Word {
+  const at = w.letters.findIndex((l, i) => {
+    if (l.c !== "o" || !("alts" in l)) return false;
+    const pair = [w.letters.slice(i - 2 < 0 ? i : i - 2, i), w.letters.slice(i + 1, i + 3)].find((p) => /^(?:Pr|Bu)$/.test(p.map((q) => q.c).join("")));
+    return !!pair && pair[0].box[3] - l.box[3] > RAISED * (pair[0].box[3] - pair[0].box[1]) && (l as ShapeLetter).alts.some((c) => WHICH.includes(c));
+  });
+  if (at < 0) return w;
+  const l = w.letters[at] as ShapeLetter;
+  const c = l.alts.find((x) => WHICH.includes(x))!;
+  const told: ShapeLetter = { ...l, c, alts: ["o", ...l.alts.filter((x) => x !== c)], apart: 0, sure: 0 };
+  return { ...w, letters: w.letters.map((q, i) => (i === at ? told : q)) };
+}
+/** How far over the line a letter set high stands, of the capital beside it. */
+const RAISED = 0.2;
+
 /**
  * A word as an atom's label: as it is written, and - its letters drawn as
  * shapes - what else it might read as, one or two letters read as the
  * next likeliest; unsure where one of them matched its letter weakly.
  */
-function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "near" | "shaped" | "unsure"> {
+function labelOf(given: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "near" | "shaped" | "unsure"> {
+  const w = whichTold(given);
   const { text: label, taken, heavy } = labelParts(w, reads);
   const said = [...(w.cut ? [w.cut] : []), ...(heavy ? [HEAVY_OR_NUMBER] : [])];
   // (a level number cut from the end of the label: its place cannot tell a count from an atom's number, so the atom says so)

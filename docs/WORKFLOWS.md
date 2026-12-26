@@ -3786,7 +3786,9 @@ that reading's exits (one role per node).
   puts both back). *Checked against the figure*, in the structure's
   menu, answers the row whole, its number's doubt too: the chemist has
   looked at it against the page. *Undo* puts it back, as it puts back
-  an edit.
+  an edit. The card beside *To check* asks of each such row beside the
+  page's own figure, and which of two structures has a number
+  (docs/PDF.md, *Asked beside To check*).
 - **In the table**: the rows stay one list, as before; the sign says
   which go out of *To check*.
 - **Steps run on demand**: a row answered changes what comes into the

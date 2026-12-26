@@ -52,7 +52,9 @@ import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, 
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
+import { makeRows, planRows, rowLooked, rowsRead } from "./rowsQuestions";
 import { ANSWER_EXAMPLE, makeAnswer, planAnswer, QUESTIONS_MOST, questionsRead, questionsReady, questionsThing, type AnswerPlan } from "./questions";
+import { CHECKED } from "../workflow/answers";
 import { WHY_MOST } from "../workflow/asked";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { withStepsGone } from "./changesSaid";
@@ -183,6 +185,7 @@ export const TABLE: readonly Entry[] = [
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
       "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), its measures with their values in that frame, and the pairs of atoms marked as joined by a forming bond (forming).",
       'A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1; an entry that matches by its name in its set, a map by the bonds it changes (is); "every" one, or "aside", the row set aside. With more than read gives at once (moreQuestions), answer those, then read again. Those answered already (answered) are given with the answer each has and whose it is ("person", or "conversation", proposed by one and kept): the person\'s, to go by, never yours to change.',
+      `A set of a PDF's compounds whose rows to check the person handed to you gives them so too (questions): what the row is called in the PDF, why it is in doubt (open), its structure and the atoms in doubt, and the region of the PDF that is its figure, where that PDF lies in the frame. "${CHECKED}": it is as the figure has it. A number the PDF sets under several structures has each of them as a choice, with its own figure, or "every" one. Rows you do not see are only counted (unseen).`,
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere. An orbital (relation:6), lobes drawn on an atom or a bond, or on none, gives what it is on or where it lies (at), which orbital it is and the way its first lobe points: a drawing, nothing of the molecule.",
@@ -209,8 +212,9 @@ export const TABLE: readonly Entry[] = [
       const name = String((a.value as { ref?: unknown }).ref ?? args.id);
       // (a step whose questions the person handed to this conversation: them too - held back once they are taken back)
       const questions = questionsRead(c.page(), c.scope(), c.conversation, name);
-      const value = questions ? { ...(a.value as object), ...questions } : a.value;
-      return { ok: true, answer: value, gave: [{ id: name, chars: JSON.stringify(value ?? null).length }], ...(questions ? { things: [name, questionsThing(Number(name.slice("step:".length)))] } : {}) };
+      const rows = questions ? null : rowsRead(c.page(), c.scope(), c.conversation, name);
+      const value = questions || rows ? { ...(a.value as object), ...(questions ?? rows!.read) } : a.value;
+      return { ok: true, answer: value, gave: [{ id: name, chars: JSON.stringify(value ?? null).length }], ...(questions ? { things: [name, questionsThing(Number(name.slice("step:".length)))] } : rows ? { things: [name, ...rows.things] } : {}) };
     },
     said: SAID.read,
   },
@@ -235,17 +239,19 @@ export const TABLE: readonly Entry[] = [
     tool: "look",
     right: "read",
     offered: ({ looks }) => looks,
-    takes: object({ names: { type: "boolean" }, id: NAME }),
+    takes: object({ names: { type: "boolean" }, id: NAME, question: text(40), choice: text(200) }),
     does: [
       'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12);',
       '"id" draws one thing in the frame alone - a structure, a molecule in 3D, an arrow with its words, a set\'s rows - with what of its own lies in the frame, {"id": "structure:12", "names": true}: where the frame is crowded.',
+      '"question" gives instead the figure one of a set\'s questions is about, as its PDF prints it, {"id": "set:4", "question": "1k2j3-9x8y7"} - with a "choice" too where a number is under several structures: compare it with the structure read.',
       "Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.",
     ].join(" "),
     example: '{"names": true}',
-    examples: { id: '{"id": "structure:12", "names": true}' },
+    examples: { id: '{"id": "structure:12", "names": true}', question: '{"id": "set:4", "question": "1k2j3-9x8y7"}', choice: '{"id": "set:4", "question": "1k2j3-9x8y7", "choice": "row-2"}' },
     plan: async (c, args) => {
       if (!c.look) return { ok: false, why: 'There is no tool called "look"' };
-      const seen = await c.look(c.scope(), { names: args.names === true, ...(typeof args.id === "string" ? { id: args.id } : {}) });
+      if (args.choice !== undefined && args.question === undefined) return { ok: false, why: '"choice" goes with a "question" of a set' };
+      const seen = args.question !== undefined ? await rowLooked(c.page(), c.scope(), c.conversation, args) : await c.look(c.scope(), { names: args.names === true, ...(typeof args.id === "string" ? { id: args.id } : {}) });
       return seen.ok ? { ok: true, answer: seen.answer, things: seen.things, picture: seen.picture } : { ok: false, why: seen.why };
     },
     said: SAID.look,
@@ -743,16 +749,17 @@ export const TABLE: readonly Entry[] = [
       ["command", "id", "answers"],
     ),
     does: [
-      `"answer": the questions of a step the person handed to you, as read of the step gives them - ${ANSWER_EXAMPLE}.`,
+      `"answer": the questions of a step, or of a set of a PDF's compounds, the person handed to you, as read of it gives them - ${ANSWER_EXAMPLE}.`,
       `"answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most ${WHY_MOST} characters. Answer only what the page or the person tells you, never a guess.`,
       'Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.',
+      `A set's row is "${CHECKED}" only where its figure shows what was read, atom by atom; where it shows something else, leave it open and say in "why" what it shows.`,
       'One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.',
       "Each is proposed: the person keeps or discards it, and nothing runs on it before. One the person has answered is theirs. Refused, nothing put down, where any of them is not asked now, or its choice is none of its own.",
       'Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".',
     ].join(" "),
     example: ANSWER_EXAMPLE,
-    plan: (c, args) => planAnswer(c.page(), c.scope(), c.conversation, args),
-    make: (c, p) => makeAnswer(c.page, c.calls, p),
+    plan: (c, args) => (String(args.id).startsWith("set:") ? planRows : planAnswer)(c.page(), c.scope(), c.conversation, args),
+    make: (c, { step, set, ...p }) => (set != null ? makeRows(c.page, c.calls, c.scope(), { ...p, set }) : makeAnswer(c.page, c.calls, { ...p, step: step! })),
     said: SAID["change answer"],
   }),
 ];

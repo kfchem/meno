@@ -99,6 +99,7 @@ export type PageCalls = Pick<
   | "connect"
   | "updateStep"
   | "proposeAnswers"
+  | "proposeRows"
   | "clearSel"
   | "updateBond"
   | "writeLabel"

@@ -28,7 +28,7 @@ export function procedureOf(p: SavedProcedure): Procedure | null {
     saved: p.saved,
     // (its sets as frames: a step's exits keep which step and exit made them, so its wires lead on from them; what any held is not kept)
     parts: {
-      sets: read.sets.map(({ members: _h, collection: _l, drawnCollection: _d, unread: _u, keep: _k, notKept: _n, put: _p, core: _c, compounds: _co, ...b }) => b),
+      sets: read.sets.map(({ members: _h, collection: _l, drawnCollection: _d, unread: _u, keep: _k, notKept: _n, put: _p, core: _c, compounds: _co, handed: _ha, proposed: _pr, ...b }) => b),
       // (nor the atoms of a page a step's options name; nor what was answered of its rows - of that page's compounds, and written with their
       //  SMILES -, whom its questions were handed to and what was proposed)
       steps: read.steps.map(({ ran: _r, runs: _k, running: _g, names: _a, answers: _w, handed: _h, proposed: _p, ...s }) => withoutNames(s)),

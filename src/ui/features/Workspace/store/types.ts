@@ -1121,6 +1121,9 @@ export type WorkflowSet = {
    */
   made?: { step: number; exit: string; holds?: SetHolds };
   name?: string;
+  /** Of PDFs' compounds: the conversation the person handed the questions of its rows to check to (workflow/rowsAsked), and what that one proposes for them; as a step's (`WorkflowStep.handed`, `proposed`). */
+  handed?: number;
+  proposed?: Record<string, ProposedAnswer>;
   /**
    * Its sides sized out by hand (docs/WORKFLOWS.md, *A set holds its
    * members*): each held where it was put, as how far inside the frame's own
@@ -1248,9 +1251,11 @@ export type DrawnRecord = { id?: string; from?: string[]; properties?: Record<st
  * family whose generic drawing this is, the region of the text that names
  * this member (`named`); and why Meno is unsure of the tie between the
  * number and the drawing, where it is (`unsure`: the number sets another
- * structure too).
+ * structure too) - till the chemist has said which it is (workflow/rowsAsked):
+ * the tie as it is (`checked`), or the number another structure's, and no
+ * longer this one's (`was`).
  */
-export type CompoundSource = { at: string; caption?: string; label?: string; named?: string; unsure?: string };
+export type CompoundSource = { at: string; caption?: string; label?: string; named?: string; unsure?: string; checked?: true; was?: string };
 /** A structure drawn as a step gave it: the drawing, and its record where it has one. */
 export type DrawnModel = Model & { record?: DrawnRecord };
 /** One of a set's members: a structure drawn, by its atoms' ids, with its record, where a step gave it one; a molecule in 3D, or a picture, by id. */
@@ -1423,7 +1428,7 @@ export type StepRunning = {
  * its digest, the maps themselves in `pair` -; and how many structures
  * *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map" | "hydrogens" | "electrons" | "carrier"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map" | "hydrogens" | "electrons" | "carrier" | "reading" | "number"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
 /** One a run met answered, with the choice it went on by. */
 export type AnsweredQuestion = AskedQuestion & { chosen: string };
 /** What a question about a map is of: the entries mapped as one side and those they go onto, each by its `entryRow`, and of each map the side's atom each of the other's is, from 0, in the order of the question's choices. */
@@ -2592,6 +2597,12 @@ export type EditorState = {
   answerQuestions: (step: number, answers: readonly { key: string; choice: string }[]) => void;
   /** A step's questions handed to a conversation, by its id, or taken back (null): what one may do, so no step of the history. */
   handQuestions: (step: number, conversation: number | null) => void;
+  /** Rows to check of a set of PDFs' compounds answered on its card (workflow/rowsAsked), each by its question: one step. */
+  answerRows: (set: number, answers: readonly { key: string; choice: string }[]) => void;
+  /** The questions of a set's rows to check, as a step's are: handed to a conversation or taken back, answered as proposed by it - whether any was put down -, and those proposed kept or discarded. */
+  handRows: (set: number, conversation: number | null) => void;
+  proposeRows: (set: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
+  settleRows: (set: number, how: "keep" | "discard", keys: readonly string[]) => void;
   /** What a conversation says of a step's questions put down as proposed: whether any was. */
   proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
   /** Proposed answers of a step kept - they are its answers then - or discarded: those of `keys`, one step of the history. */

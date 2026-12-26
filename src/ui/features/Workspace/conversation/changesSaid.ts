@@ -2,7 +2,7 @@ import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
 import { stepsLess, type StepPage } from "../presenting/slideSteps";
 import { rowsChanged } from "./setRows";
-import { proposedBetween } from "../workflow/asked";
+import { askerOf, proposedBetween } from "../workflow/asked";
 import { kindInfo } from "../workflow/kinds";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 
@@ -231,7 +231,6 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(measured, "measurement", "measurements"),
     ...some(marked, "forming bond", "forming bonds"),
   ];
-  const stepOfNow = new Map((now.steps ?? []).map((s) => [s.id, s]));
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
   // (what is drawn in another colour, or highlighted otherwise - an atom, a bond, an arrow of any kind, words: a colour alone, never
   //  counted as changed besides)
@@ -331,8 +330,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     return (Math.abs(x) > 1e-6 || Math.abs(y) > 1e-6) && (Math.abs(x) <= 1e-6 || (p.x0 !== q.x0 && p.x1 !== q.x1)) && (Math.abs(y) <= 1e-6 || (p.y0 !== q.y0 && p.y1 !== q.y1));
   };
   const movedSets = kept(was.sets, now.sets).filter(([p, q]) => ((p.x0 !== q.x0 || p.y0 !== q.y0) && sameSize(p, q)) || wentWhole(p, q)).length;
-  // (what it says of a step's questions: answers that wait to be kept, and questions it left open with why)
-  const saidOf = proposedBetween(was, now).flatMap(({ step, keys }) => keys.map((key) => stepOfNow.get(step)!.proposed![key].choice != null));
+  // (what it says of a step's questions, or a set's: answers that wait to be kept, and questions it left open with why)
+  const saidOf = proposedBetween(was, now).flatMap(({ keys, ...of }) => keys.map((key) => askerOf(now, of)!.proposed![key].choice != null));
   const [answersProposed, leftOpen] = [saidOf.filter(Boolean).length, saidOf.filter((x) => !x).length];
   const clauses = [
     ...(answersProposed ? [`proposed ${counted(answersProposed, "answer", "answers")}`] : []),

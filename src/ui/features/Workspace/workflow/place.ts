@@ -8,7 +8,7 @@
  * card a wire from an exit or a set brought.
  */
 import { answeredOnes, unanswered } from "./asked";
-import { ASKED_GAP, ASKED_W, askedHigh, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
+import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
@@ -16,7 +16,8 @@ import { boxOf } from "../chem/make3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
+import { emptyAt, setsAside, TO_CHECK } from "./flow";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -104,6 +105,13 @@ function askedFrame(s: WorkflowStep): Frame[] {
   return [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n, more))];
 }
 
+/** Where the card of a set's rows to check stands, folded (workflow/rowsAsked): beside that exit, while it gives any. */
+function checkFrame(doc: WorkspaceDocument, set: WorkflowSet): Frame[] {
+  if (!setsAside(set) || emptyAt(doc, { set: set.id, exit: TO_CHECK })) return [];
+  const { x, y } = checkCardAt(checkGives(set));
+  return [frameAt(x, y, ASKED_W, CHECK_HIGH)];
+}
+
 /**
  * What a frame keeps clear of on the page: its sets and steps' cards, as
  * frames; its structures' atoms, its molecules in 3D, and its wires - each
@@ -131,7 +139,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
   const round: Frame[] = [...shown, ...(doc.steps ?? []).map(cardFrameOf)];
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...shown.flatMap((b) => checkFrame(doc, b)), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does

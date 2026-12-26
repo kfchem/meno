@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { magnifiedTo } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
 import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
@@ -181,10 +182,13 @@ describe("the note over a structure read from a figure", () => {
     const y = at.y - mark;
     const onBond = beside[0].x + ((beside[0].y - y) / (beside[0].y - beside[1].y)) * (beside[1].x - beside[0].x);
     expect(at.x).toBeGreaterThanOrEqual(onBond - 1e-9);
-    // (drawn magnified, it keeps the corner its magnification is said at)
-    const large: Model = { ...read, atoms: read.atoms.map((a) => ({ ...a, magnified: 1.5 })) };
+    // (drawn magnified, by its ink still, over the ring's right side: not out over the CHO)
+    const large: Model = { ...read, atoms: magnifiedTo(read.atoms, read.bonds, new Set(read.atoms.map((a) => a.id)), 1.5) };
     const box = drawnBox(large);
-    expect(figureNotePlaces(large, figureNotesOf(large), new Map()).get(1)).toEqual({ x: box.maxX, y: box.maxY });
+    const there = figureNotePlaces(large, figureNotesOf(large), new Map()).get(1)!;
+    expect(there.y).toBeCloseTo(box.maxY, 9);
+    expect(box.maxX - ink.maxX).toBeGreaterThan(1);
+    expect(box.maxX - there.x).toBeGreaterThan(ink.maxX - at.x);
   });
 
   it("stands at its structure's ink's top right corner, its labels and all - its mark beside it", () => {

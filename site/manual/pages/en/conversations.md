@@ -67,6 +67,8 @@ A workflow step that [asks which stereoisomer you mean](steps#asks) can have its
 
 The assistant sees the questions, their choices and what lies in its frame. It can choose only among the choices on the card, and it can leave a question open and say why. Its answers are proposals: no step runs on them until you choose *Keep*, on the conversation's card for all of them or on the step's card one by one. It also sees the answers already given, and cannot change them: you change one on the step's card. Check each proposal against your source before you keep it.
 
+The [rows to be checked in a set of a PDF's compounds](pdfs#compound-set) can be handed over in the same way: click *Compare with the PDF*, then *Hand to a conversation*. The assistant sees only the rows inside its frame. It can look at a figure in the PDF only if the PDF is inside the frame too, and the model takes pictures. A row you have already checked or corrected stays as you left it.
+
 ## What leaves the computer {#sending}
 
 The tab of a conversation's frame says where what lies inside may go:

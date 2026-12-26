@@ -1425,7 +1425,7 @@ Built:
   - Nor is page furniture (2026-11-13): a banner or a button - one shape round words, the words a quarter of its area or more ("Read Online") - or anything no taller than 40 points in the page's header or footer band (the top or bottom twentieth of a page as high as a page of text, 400 points), a journal's logo; and a picture in a frame - its pictures half of what the figure spans, the little else drawn level and upright lines - a cover's thumbnail, is no drawing: its frame's lines are no structure (`framedPicture`).
   - Nor is a page scanned after all: a figure over most of the page, most of it picture, with the page's words within it - its picture in strips further apart than a scan is told by, the words read over them widening it (2026-10-14). A figure drawn with lines as large, on a page cut close round it - a scheme exported as a PDF of its own - is still one.
   - A reaction scheme is one figure (2026-10-13). An arrow is a long, thin part holding a straight line at least 25 points long, level or upright; it joins what lies beyond its ends, level with it, within 36 points. A "+" set alone (`pdf_objects` tells it from other words) joins what lies either side of it, level with it. A "+" drawn with lines - one filled cross, or a stroke each way - square, at least 2.5 points across and at most 14, by no word (a charge drawn with lines is as small, but by its label), joins them as a written one does; and a "+" written is never a line beside a structure (*Structures picked from a PDF*).
-  - Words over a figure or within 6 points of it, each narrower than six tenths of it, are its labels, and its box takes them in. A short word under a figure or over it, such as a compound's number, can be up to 14 points off. The words over and under an arrow, its conditions, can be up to 24 points off, a line or two of them. A counter-ion - a short word with its charge drawn by it, a "+" or "-" in a ring or set high, as Na+ or Br- beside a structure - can be up to 30 points off, or as far from the ion before it in a row of them (three K+); a short word with no charge by it is not taken so far. Its caption is not a label, nor is a column's line beside it: no line wider than three tenths of the page (and than 150 points) is ever one. What is written under one compound (150 points wide at most) - its number, its name, its yield - is its whole: up to three lines, the first at most 14 points under it, each no wider than the compound; of four lines, or of one that runs on past the compound, nothing is taken by this. Labels are taken a line at a time, two lines at most: each word is judged against the figure as it stood before that line was taken (2026-11-18; taken word by word, each against the box the words before it had widened, a column's lines under a scheme were taken one after another, down to the page's foot). No word is taken across a rule that lies between it and the figure, over all the width they share: the rule a journal sets under a scheme, with the column beyond it.
+  - Words over a figure or within 6 points of it, each narrower than six tenths of it, are its labels, and its box takes them in. A short word under a figure or over it, such as a compound's number, can be up to 14 points off. The words over and under an arrow, its conditions, can be up to 24 points off, a line or two of them. A counter-ion - a short word with its charge drawn by it, a "+" or "-" in a ring or set high, as Na+ or Br- beside a structure - can be up to 30 points off, or as far from the ion before it in a row of them (three K+); a short word with no charge by it is not taken so far. Its caption is not a label, nor is a column's line beside it: no line wider than three tenths of the page (and than 150 points) is ever one. What is written under one compound (150 points wide at most) - its number, its name, its yield - is its whole: up to three lines, the first at most 14 points under it, each no wider than the compound; of four lines, or of one that runs on past the compound, nothing is taken by this - nor where a line of it lies nearer the next compound under it, or is running text, a title or a footnote. A caption that names a compound - "13 (R = Me), 82%", "Lactone (13)", or a name with its number on a line under it (`captionSays`, by the reading a caption's number is found by) - is that compound's by what it says and where it stands, however wide it is (`captionBy`): its first line within three of its own heights under the compound, or alone over it, within 14 points; its column whole, however deep - each line within a line's height of the one above, or half as far again before one that names the next, and at most two lines on end that name none; lying across it, under no other compound's middle and nearer no other; no rule between. Running text (five words of small letters or more on a line, the head of a paragraph, a line as wide as a column's with one like it next to it), a title, a footnote and a table's cells (something that names no compound level with it, close by) are never taken so, nor a caption for which the figure's box would come to lie over running text beside the compound. Labels are taken a line at a time, two lines at most: each word is judged against the figure as it stood before that line was taken (2026-11-18; taken word by word, each against the box the words before it had widened, a column's lines under a scheme were taken one after another, down to the page's foot). No word is taken across a rule that lies between it and the figure, over all the width they share: the rule a journal sets under a scheme, with the column beyond it.
   - A page's figures are worked out once, when its words are first wanted: as it comes into the column, or onto the screen at a size its words can be read.
 - **A box, in the column.** A press in a figure, or where no word is near, begins a box.
   - Let go where it was pressed, in a figure, it is that figure's box, labels and all - on a link too, with a key or without one.
@@ -2054,8 +2054,14 @@ it where it lies out of view.
   drawn far less often than another of its shape, however near: a D than an
   O, an Os than an OS (a sO at a label's beginning is one turned round), a
   Co than a CO, a CI than a Cl, a Pb than a Ph, a Mc than a Me, a PF than
-  a Pr. A stem with a dot just over it, however thin
-  and however it leans (an italic i set small, as the i of an iPr is), is
+  a Pr, a K than an R. The R of what a compound varies by, alone or in an
+  OR, a CO2R, an NHR, stays the R that is printed, as it does where it is
+  text: never the B, P or K its shape is nearly like, and marked where it is
+  as near to one. An o set high beside a Pr or a Bu is the n, i, s or t it is
+  most like, and marked: a small raised n is as round as an o, and the Pr of
+  a propyl with an o after it would be Pro, proline. An o on the line is that
+  proline's, and an oPr is never turned round into one. A stem
+  with a dot just over it, however thin and however it leans (an italic i set small, as the i of an iPr is), is
   an i or a j, the nearer of the two. A minus set high after a subscript's
   digit is told by the letter before it (the - of a PF6-). A filled shape
   of straight lines with many corners and far from convex - an F, wide at
@@ -2750,7 +2756,7 @@ words are: by itself, not by a box drawn round it.
 
 **Read from a figure** (`utils/figureNotes`, `components/FigureNotes2D`; the look as LOOK set it, 2026-10-24; shown only while parts are unsure, the maintainer, 2026-10-24): every structure taken from a figure - picked out of a PDF, or read from a box of it or a picture - keeps where it came from with its atoms (`seen`), saved with the workspace. It has a notice (WORKSPACE.md, *A thing's notice*): a small mark at its top right, as a 3D molecule's notes are - the warning sign while parts of it are still marked unsure and it is not said to be checked, else the grey ring - its words in the page's tip as the mark is pointed at, the parts unsure first, then where it came from; and where it came from in its menu:
 - **What it says**: in the mark's tip, while the pointer rests on the mark, a line each: "Read from a figure: check it", and "2 parts unsure" - how many parts are still marked unsure (the dashed rings). How it was read is never said; where it came from is said in its menu (below).
-- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - at the top right of the structure's ink, its labels and all - its top level with the ink's top, 6 page pixels out from the furthest right the ink reaches beside it (`figureNotePlaces`, `noteCorner`), so clear of a label there, a nitrile's N, and not out in the corner of the ink's box where that is empty, where it read as under the drawing above; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark does; where the structure is shown magnified the two stand in one row at the corner of the ink's box, the sign first (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's. The frame of a set a chemist made, or of a PDF's compounds, stands a quarter of a bond past the mark, checked or not (`noteRoom`), so that a port at the mark's height does not lie on it.
+- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - at the top right of the structure's ink, its labels and all - its top level with the ink's top, 6 page pixels out from the furthest right the ink reaches beside it (`figureNotePlaces`, `noteCorner`), so clear of a label there, a nitrile's N, and not out in the corner of the ink's box where that is empty, where it read as under the drawing above; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark does; where the structure is shown magnified the two stand in one row, the sign first, by the same end of its ink (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's. The frame of a set a chemist made, or of a PDF's compounds, stands a quarter of a bond past the mark, checked or not (`noteRoom`), so that a port at the mark's height does not lie on it.
 - **When it goes**: when no part of it is marked unsure any longer - each part's dashed ring goes as that part is changed - or when *Checked against the figure*, in the structure's menu (a right-click on the mark gives the same menu), says it was checked: one step to undo, kept with its atoms (`seen.checked`) and saved with the workspace; the mark fades over `DURATION.base`, as what leaves does, and the dashed rings of its parts with it - drawn only on what is not said to be checked, as they are counted (`readMarksShown`); they stay in the drawing, so undoing the check brings both back.
 - **Where it came from**: its mark's last line says "From <file>, p. <page>" - the grey ring's only line once none of it is unsure, or all of it is said to be checked. Its menu has the same words, greyed, over *Checked against the figure* (that item only while it is not said to be checked); the mark right-clicked opens the same menu.
 - **Joined to another**: a structure stays unchecked while any atom of it read from a figure is not said to be checked - a checked one bonded to an unchecked one leaves the unchecked one's mark - and its count of unsure parts, and where it was read from, are of the unchecked atoms.
@@ -3230,6 +3236,42 @@ certainty from the set's own port, those to check from its *To check*.
   *Checked against the figure*, which answers it whole, its number's
   doubt too. The steps wired on say *Changed · run again*.
   docs/WORKFLOWS.md, *A set that sets aside what is unsure*.
+- **Asked beside To check** (`workflow/rowsAsked`). A card stands beside
+  that exit while it gives any row, folded to its head: *Compare with the
+  PDF*, "3 of 40 structures to check". It opens only as it is pressed, and
+  then asks of one row at a time, *Earlier* and *Later* going on to the
+  others; a new one never opens it. It is the card a workflow's step asks by
+  (docs/WORKFLOWS.md, *A step that asks*; components/QuestionCard2D), with
+  the page's own figure over each question.
+  - *The figure* (`workflow/figureAsked`, components/CardFigure2D) is drawn
+    from the PDF, the number under it with it, its letters 13 page pixels
+    tall where there is room and never under 8 - as large as they are read
+    from the card. One too large for that is shown round the part in doubt,
+    as much of it as fits. Drawn again finer as the page is zoomed into; a
+    PDF taken off the page has none.
+  - *A structure read with a doubt*: its drawing, the part in doubt lit, why
+    in the words of its mark, and *Checked against the figure*, the same
+    edit as that line of its menu.
+  - *One number under two structures* is one question for both rows, *Which
+    structure is 3?*, the two figures and the two drawings called *This one*
+    and *That one*, and *Both* (of three, *All of them*). The one chosen has
+    the number, and the other keeps its structure and its place without it
+    (`CompoundSource.was`): neither is to check for the number any more. It
+    is the chemist's word, so the PDF read on, or its pages gone through
+    again, does not change it, and the doubt is not asked again
+    (`CompoundSource.checked`). A row in doubt for its drawing too is asked
+    about that after.
+  - *Handed to a conversation*, at the card's foot once it is open, to one
+    whose frame holds the set: it reads the questions, looks at the figures
+    where the PDF lies in its frame too, and proposes answers, each kept or
+    discarded under its row (docs/CONVERSATIONS.md, *A PDF's rows to check*).
+  - *Put right by hand*, a row is no longer one to check, so nothing is
+    asked of it: the questions are worked out from the page as it is, and
+    kept nowhere. No line answers all at once: each is compared by itself.
+  - An answer is one step to undo. What is put on the page keeps clear of the
+    card, folded (`workflow/place`). A file that holds an answered number
+    opens in a Meno before this with the other structure unnumbered, and is
+    to be checked there as before.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
@@ -3395,8 +3437,10 @@ states of a number's groups, and a drawing with them filled in, pure),
 text surely names, pure),
 `workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
 `chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
-`utils/compoundItems` (what *Export...* writes), `utils/rowCheck` (which
-rows are to check, for the table's sign and the *To check* port alike;
+`utils/compoundItems` (what *Export...* writes), `workflow/rowsAsked` and
+`workflow/figureAsked` (what is asked beside *To check*, and the figure
+beside it, pure), `utils/rowCheck` (which rows are to check, for the
+table's sign, the *To check* port and that card alike;
 the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the

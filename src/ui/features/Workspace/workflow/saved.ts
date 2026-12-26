@@ -68,6 +68,7 @@ function readSet(v: unknown): WorkflowSet | null {
       : undefined;
   // (one that says it was made by a step, but not by which as it reads: a set like any other - and said)
   if (made !== undefined && !madeRead) leftOut("made");
+  const proposed = readProposed(b.proposed);
   return {
     id: b.id,
     x0: Math.min(b.x0, b.x1),
@@ -78,6 +79,9 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(madeRead ? { made: madeRead } : {}),
     // (the name the chemist gave it, where they gave one)
     ...(typeof b.name === "string" && b.name.trim() ? { name: b.name } : {}),
+    // (whom its rows' questions are handed to, and what that one proposes)
+    ...(isId(b.handed) ? { handed: b.handed } : {}),
+    ...(proposed ? { proposed } : {}),
     // (its sides sized out by hand, each by how far inside the frame's side it lies: those that read, none below 0)
     ...(() => {
       const given = b.sized as Partial<Record<keyof SetSized, unknown>> | null | undefined;

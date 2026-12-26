@@ -101,6 +101,10 @@ an entry that matches by its name in its set, a map by the bonds it changes (is)
 "every" one, or "aside", the row set aside.
 With more than read gives at once (moreQuestions), answer those, then read again.
 Those answered already (answered) are given with the answer each has and whose it is ("person", or "conversation", proposed by one and kept): the person's, to go by, never yours to change.
+A set of a PDF's compounds whose rows to check the person handed to you gives them so too (questions): what the row is called in the PDF, why it is in doubt (open), its structure and the atoms in doubt, and the region of the PDF that is its figure, where that PDF lies in the frame.
+"checked": it is as the figure has it.
+A number the PDF sets under several structures has each of them as a choice, with its own figure, or "every" one.
+Rows you do not see are only counted (unseen).
 An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies;
 a reaction arrow its form, its words, and the structures at its tail and past its point;
 words what they say, where they lie, and the arrow or structure they go with.
@@ -133,11 +137,14 @@ Use it to find a compound or a part among the structures drawn.
 Works inside the conversation this chat is joined to.
 A picture of what lies in the frame, as Export draws it: `{"names": true}` draws each atom's name beside it, as its number (12 for atom:12);
 "id" draws one thing in the frame alone - a structure, a molecule in 3D, an arrow with its words, a set's rows - with what of its own lies in the frame, `{"id": "structure:12", "names": true}`: where the frame is crowded.
+"question" gives instead the figure one of a set's questions is about, as its PDF prints it, `{"id": "set:4", "question": "1k2j3-9x8y7"}` - with a "choice" too where a number is under several structures: compare it with the structure read.
 Use it to see what the person sees - crowding, where things lie;
 not for chemistry: read gives that exactly.
 
 - `"names": {"type": "boolean"}`
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
+- `"question": {"type": "string", "maxLength": 40}`
+- `"choice": {"type": "string", "maxLength": 200}`
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["key"], "additionalProperties": false`
 
@@ -370,10 +377,12 @@ numbers there already are written anew.
 on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less.
 Benzene on an atom is "Ph".
 Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
-"answer": the questions of a step the person handed to you, as read of the step gives them - `{"command": "answer", "id": "step:4", "answers": [{"question": "1k2j3-9x8y7", "choice": "C[C@H](O)CO", "why": "The name on the page says so"}]}`.
+"answer": the questions of a step, or of a set of a PDF's compounds, the person handed to you, as read of it gives them - `{"command": "answer", "id": "step:4", "answers": [{"question": "1k2j3-9x8y7", "choice": "C[C@H](O)CO", "why": "The name on the page says so"}]}`.
 "answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most 160 characters.
 Answer only what the page or the person tells you, never a guess.
 Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.
+A set's row is "checked" only where its figure shows what was read, atom by atom;
+where it shows something else, leave it open and say in "why" what it shows.
 One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.
 Each is proposed: the person keeps or discards it, and nothing runs on it before.
 One the person has answered is theirs.

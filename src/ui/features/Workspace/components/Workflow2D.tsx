@@ -20,7 +20,9 @@ import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import QuestionCard2D from "./QuestionCard2D";
 import { ASK, asks, waitingAt, type Answered, type Waiting } from "../workflow/asked";
-import { stepWithin } from "../conversation/scope";
+import { rowsAsked } from "../workflow/rowsAsked";
+import { checkCardAt } from "../workflow/askedCard";
+import { setWithin, stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
@@ -1108,6 +1110,11 @@ export default function Workflow2D() {
     [steps, waits, conversations],
   );
   const setById = useMemo(() => new Map(sets.map((b) => [b.id, b])), [sets]);
+  /** The same of a set whose rows are to check, and what is proposed for them. */
+  const rowsHanding = (id: number) => {
+    const b = setById.get(id);
+    return b && { proposed: b.proposed, holding: conversations.filter((c) => setWithin(b, c.wholePage ? { page: true } : { frame: c })).map((c) => c.id), ...(conversations.some((c) => c.id === b.handed) ? { handed: b.handed } : {}) };
+  };
   // (each step's exits' sets, by step and exit: a port drawn for each)
   const exitSets = useMemo(() => new Map(sets.flatMap((b) => (b.made ? [[`${b.made.step}:${b.made.exit}`, b] as const] : []))), [sets]);
   const renamed = renaming != null ? setById.get(renaming) : undefined;
@@ -1139,6 +1146,8 @@ export default function Workflow2D() {
       ),
     [flow, onPage],
   );
+  // (and what it asks of its rows to check, on a card beside that exit: workflow/rowsAsked)
+  const checks = useMemo(() => new Map(onPage.flatMap((b) => (aside.get(b.id)?.check ? [[b.id, rowsAsked(flow, b)] as const] : []))), [flow, onPage, aside]);
   /** Where a step's result set's exit gives on its card (place `exitStart`): the port its wires, and the line to the set where it is on the page, leave from. */
   const exitGives = (b: WorkflowSet): Pt | null => {
     const s = b.made ? stepById.get(b.made.step) : undefined;
@@ -1568,6 +1577,13 @@ export default function Workflow2D() {
   // the shut cards, coming and going as their HTML did, drawn by WebGL in one layer over the wires (pageGl/cardFace)
   const faces = useFaded(faceList, (f) => f.key);
   const askedCards = useFaded(askedList, (q) => String(q.step));
+  const checkCards = useFaded(
+    onPage.flatMap((b) => {
+      const c = checks.get(b.id);
+      return c?.waiting.length ? [{ set: b.id, ...checkCardAt(checkGives(shownOf(b))), ...c }] : [];
+    }),
+    (q) => String(q.set),
+  );
   // (how far its jobs are, eased as its HTML bar's width was, its state's colour eased from one tone to the next, as its words' were,
   //  and its edge's as it is chosen or let go)
   const cardEased = useEasedValues(
@@ -1835,6 +1851,10 @@ export default function Workflow2D() {
       {/* what a step asks, a card under its own: drawn with the page, over the steps' cards (ASKED_ORDER) */}
       {askedCards.map(({ key, item: q, opacity, leaving }) => (
         <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} answered={q.answered} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} proposed={stepById.get(q.step)?.proposed} {...handing.get(q.step)} onHand={(id) => store.getState().handQuestions(q.step, id)} onSettle={(how, keys) => store.getState()[how === "keep" ? "keepProposed" : "discardProposed"](q.step, keys)} />
+      ))}
+      {/* what a set of PDFs' compounds asks of its rows to check, a card beside that exit */}
+      {checkCards.map(({ key, item: q, opacity, leaving }) => (
+        <QuestionCard2D key={`check${key}`} set={q.set} rows={q.rows} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerRows(q.set, answers)} {...rowsHanding(q.set)} onHand={(id) => store.getState().handRows(q.set, id)} onSettle={(how, keys) => store.getState().settleRows(q.set, how, keys)} />
       ))}
       {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
       {whys.map(({ key, item, leaving }) => (

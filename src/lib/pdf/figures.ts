@@ -70,7 +70,7 @@ export async function figuresOn(sha256: string, page: number, ahead = false): Pr
   const h = had.get(key);
   if (h && h !== "asked") return h;
   const objects = isTauri() ? pageObjectsOf(await invoke<ArrayBuffer>("pdf_objects", { sha: sha256, page })) : [];
-  // (its words, for the one thing told by what words say: a one-bond structure's label)
+  // (its words, for what is told by what words say: a one-bond structure's label, a compound's caption)
   const text = isTauri() ? await textOf(sha256, page).catch(() => null) : null;
   // (read ahead, worked out once the hands rest - not while it is scrolled, zoomed or dragged: a page turned to is drawn first, never held up by this)
   if (ahead && isTauri())
@@ -84,15 +84,28 @@ export async function figuresOn(sha256: string, page: number, ahead = false): Pr
   return figures;
 }
 
-/** The letters of a page whose middles lie in a box, in order, as one word. */
-function wordsIn(t: PageText, b: Box): string {
+/** The letters of a page whose middles lie in a box, in order, its words a blank apart - also where the PDF sets no blank, and the reader puts one between two words (it has no box). */
+export function wordsIn(t: PageText, b: Box): string {
+  const at = t.boxes;
   let out = "";
+  let last = -1;
   for (let i = 0; i < t.codes.length; i++) {
-    const [x0, y0, x1, y1] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
-    const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
-    if (x1 > x0 && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) out += String.fromCodePoint(t.codes[i]);
+    const [left, right] = [at[i * 4], at[i * 4 + 2]];
+    const x = (left + right) / 2;
+    const y = (at[i * 4 + 1] + at[i * 4 + 3]) / 2;
+    if (!(right > left) || x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+    // (what lies between two letters and has no box: a blank the reader put there)
+    if (last >= 0 && i > last + 1 && noBoxBetween(at, last, i)) out += " ";
+    out += String.fromCodePoint(t.codes[i]);
+    last = i;
   }
-  return out.replace(/\s+/g, "");
+  return out.replace(/\s+/g, " ").trim();
+}
+
+/** Whether every letter between two of a page's has no box. */
+function noBoxBetween(at: Float32Array, i: number, j: number): boolean {
+  for (let k = i + 1; k < j; k++) if (at[k * 4 + 2] > at[k * 4]) return false;
+  return true;
 }
 
 /** Whether words read as an atom's label, as a structure's labels are read - NH3+, OMe, CH3, never a number nor a word: told by
@@ -100,6 +113,17 @@ function wordsIn(t: PageText, b: Box): string {
 let atomLabel: (text: string) => boolean = () => false;
 export function setAtomLabel(test: (text: string) => boolean): void {
   atomLabel = test;
+}
+
+/**
+ * What a line of words says, as a caption by a compound: "names" one, with more than its number ("13 (R = Me)", "Lactone A (13)"); its
+ * "number" alone; "runs": running text; "ends": a title or a footnote; "more": anything else - a name, a yield. Told by the
+ * editor (utils/pageStructures `captionSays`); till then no line is known to name one.
+ */
+export type LineSays = "names" | "number" | "runs" | "ends" | "more";
+let lineSays: (line: string) => LineSays = () => "runs";
+export function setLineSays(says: (line: string) => LineSays): void {
+  lineSays = says;
 }
 
 /** What each page whose figures were worked out is made of, kept with them. */
@@ -153,6 +177,20 @@ const NUMBER_PT = 14;
 /** What is written under one compound - its number, its name, its yield - is this many lines at most, each the last one's height below it at most, under a compound this wide at most: more is a column's, a wider figure a scheme. */
 const UNDER_LINES = 3;
 const COMPOUND_WIDE_PT = 150;
+/**
+ * A caption that names a compound (`LineSays`) is that compound's whatever its width: its first line at most this many of its own lines
+ * under it, naming it within this many lines (a name, then its number), a line's height between two lines at most. One over the compound
+ * stands by itself, `NUMBER_PT` over it at most.
+ */
+const CAPTION_OFF = 3;
+const CAPTION_NAMED_BY = 4;
+/** And its column whole, however deep: down past the last line that names one by this many lines at most (its yield, its salt), this many heights between two lines where the lower names the next. */
+const CAPTION_MORE = 2;
+const CAPTION_APART = 1.5;
+/** Words are level where more than this share of the lower one's height is shared: a subscript with its line. */
+const LEVEL = 0.3;
+/** Two lines begin, or end, at one edge within this, in points. */
+const EDGE_PT = 2;
 /**
  * A charge drawn by a word - a ring with its sign, or a sign set high - is
  * this large at most, and this near the word; a counter-ion so marked is
@@ -268,7 +306,7 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
   const endLabelled = (g: Box) => {
     const level = g[2] - g[0] >= g[3] - g[1];
     return labels.some((l) => {
-      if (!wordsIn || !meet(grow(g, LABEL_PT), l) || Math.max(g[2] - g[0], g[3] - g[1]) > ONE_BOND_MOST * BOND_PER_SIZE * (l[3] - l[1]) || !atomLabel(wordsIn(l))) return false;
+      if (!wordsIn || !meet(grow(g, LABEL_PT), l) || Math.max(g[2] - g[0], g[3] - g[1]) > ONE_BOND_MOST * BOND_PER_SIZE * (l[3] - l[1]) || !atomLabel(wordsIn(l).replace(/\s+/g, ""))) return false;
       const [mid, lo, hi] = level ? [(l[0] + l[2]) / 2, g[0], g[2]] : [(l[1] + l[3]) / 2, g[1], g[3]];
       const across = level ? Math.min(l[3], g[3] + 1) - Math.max(l[1], g[1] - 1) : Math.min(l[2], g[2] + 1) - Math.max(l[0], g[0] - 1);
       return (mid < lo || mid > hi) && across > 0;
@@ -316,6 +354,16 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
     arrows.includes(g) ? g : words.reduce((b, w) => (meet(grow(g, LABEL_PT), w) && w[2] - w[0] < Math.max(SHORT_WORD_PT, 0.6 * (g[2] - g[0])) && !ruled.some((r) => between(r, g, w)) ? union(b, w) : b), g),
   );
   const groups = schemesOf(withLabels, arrows, pluses);
+  // (the compounds, each by itself, a scheme's too: a caption is one compound's; and the page's lines of words, read only where asked)
+  const compounds = withLabels.filter((_, i) => !arrows.includes(parts[i]));
+  const rows = wordsIn && compounds.length ? rowsOf(texts) : [];
+  const said = new Map<Box, LineSays>();
+  const says = (r: Box): LineSays => said.get(r) ?? (said.set(r, lineSays(wordsIn!(r))), said.get(r)!);
+  const runs = (r: Box) => says(r) === "runs" || says(r) === "ends";
+  const captions = compounds.flatMap((c) => {
+    const box = rows.length ? captionBy(c, compounds, rows, ruled, Math.max(COLUMN_LINE * pageW, COLUMN_LINE_PT), says) : null;
+    return box ? [{ of: c, box }] : [];
+  });
   // (its labels: words over it, or beside it - none as wide as most of it, as a column's line is; a short word,
   // a compound's number, a little farther off; the words over and under its arrows, a line or two of them)
   const labelOf = (g: Box, b: Box, w: Box) => {
@@ -330,6 +378,7 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
   // (each pass judged against the box as it stood before it - a line of labels at a time, two at most: taken word by word, each
   // against the box the words before it had widened, a column's lines under a scheme were taken in one after another, to the
   // page's foot; and none across a rule between it and the figure - the rule a journal sets under a scheme, the column beyond it)
+  const middleIn = (w: Box, f: Box) => figureAt([f], (w[0] + w[2]) / 2, (w[1] + w[3]) / 2) != null;
   const labelled = groups.map((g) => {
     let b = g;
     for (let pass = 0; pass < 2; pass++) {
@@ -338,8 +387,20 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
     }
     // (what is written under one compound, whole: a third line of it, or one wider than a short word a little way off)
     const under = writtenUnder(g, words);
-    return under && !ruled.some((r) => between(r, g, under)) ? union(b, under) : b;
+    if (!under || ruled.some((r) => between(r, g, under))) return b;
+    // (nor a line nearer the next compound under it than this one, nor running text, a title or a footnote, where words are known)
+    if (compounds.some((c) => c[1] >= under[3] && Math.min(c[2], under[2]) > Math.max(c[0], under[0]) && c[1] - under[3] < under[1] - g[3])) return b;
+    return rows.some((r) => middleIn(r, under) && runs(r)) ? b : union(b, under);
   });
+  // (and each of its compounds' captions that says it is one, however wide it is - but one that is another figure's label already, and
+  // one that would widen the figure's box over a line of running text beside it)
+  const captioned = labelled.map((was, k) =>
+    captions.reduce((b, c) => {
+      if (!within(c.of, groups[k]) || within(c.box, b) || labelled.some((f, j) => j !== k && middleIn(c.box, f))) return b;
+      const wider = union(b, c.box);
+      return rows.some((r) => (middleIn(r, wider) || (meet(grow(r, -0.5), wider) && !meet(r, b))) && !middleIn(r, b) && !within(r, c.box) && runs(r)) ? b : wider;
+    }, was),
+  );
   // (none that is a page scanned after all - most of the page, most of it
   // picture, and the page's words within it: its picture in strips further
   // apart than a scan is told by, the words read over them widening it.
@@ -354,7 +415,7 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
   const [pageTop, pageHigh] = [page[1], page[3] - page[1]];
   const furniture = (f: Box) =>
     pageHigh >= FURNITURE_PAGE_PT && f[3] - f[1] <= FURNITURE_HIGH_PT && (f[3] <= pageTop + FURNITURE_BAND * pageHigh || f[1] >= pageTop + (1 - FURNITURE_BAND) * pageHigh);
-  return joined(withIons(labelled, labels, charges), 0).filter((f) => !scanned(f) && !furniture(f));
+  return joined(withIons(captioned, labels, charges), 0).filter((f) => !scanned(f) && !furniture(f));
 }
 
 /**
@@ -401,6 +462,91 @@ function writtenUnder(g: Box, words: readonly Box[]): Box | null {
   }
   if (!lines.length || lines.length > UNDER_LINES || lines.some((l) => l[0] < g[0] - LABEL_PT || l[2] > g[2] + LABEL_PT)) return null;
   return lines.reduce(union);
+}
+
+/** A page's words as its lines: words level with one another, a line's height apart at most, each line's box - the lines of two columns, or of two captions side by side, apart. */
+function rowsOf(words: readonly Box[]): Box[] {
+  // (looked up by where they lie down the page, in steps of a line)
+  const STEP = 12;
+  const at = new Map<number, Box[]>();
+  const out: Box[] = [];
+  for (const w of [...words].sort((p, q) => p[0] - q[0])) {
+    const high = w[3] - w[1];
+    if (w[2] <= w[0] || high <= 0) continue;
+    const k = Math.floor((w[1] + w[3]) / 2 / STEP);
+    const row = [k, k - 1, k + 1]
+      .flatMap((n) => at.get(n) ?? [])
+      .find((r) => {
+        const tall = r[3] - r[1];
+        return Math.min(r[3], w[3]) - Math.max(r[1], w[1]) > LEVEL * Math.min(tall, high) && w[0] - r[2] <= Math.max(tall, high);
+      });
+    if (row) [row[1], row[2], row[3]] = [Math.min(row[1], w[1]), Math.max(row[2], w[2]), Math.max(row[3], w[3])];
+    else {
+      const own: Box = [...w];
+      out.push(own);
+      at.set(k, [...(at.get(k) ?? []), own]);
+    }
+  }
+  return out.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+}
+
+/**
+ * The caption of a compound `g`, of a figure's `compounds`, that names it, as one box: the lines of words under it, from the nearest down
+ * its column whole, or the one line over it - by what they say (`says`) and where they stand, whatever their width and their number. A line
+ * is the compound's where the two lie across each other by half the narrower, and it reaches under no other compound's middle. The column
+ * ends before a line set apart from it, one nearer the next compound under it than the line above, one across a rule, and running text, a
+ * title or a footnote. None where the lines are the head of a paragraph, or a table's: a line level with one and close to it, under no
+ * other compound, that names none.
+ */
+function captionBy(g: Box, compounds: readonly Box[], rows: readonly Box[], ruled: readonly Box[], columnWide: number, says: (r: Box) => LineSays): Box | null {
+  const tall = (r: Box) => r[3] - r[1];
+  const wide = (r: Box) => r[2] - r[0];
+  const across = (r: Box, c: Box) => Math.min(r[2], c[2]) - Math.max(r[0], c[0]);
+  const its = (r: Box, c: Box) => across(r, c) >= 0.5 * Math.min(wide(r), wide(c));
+  const level = (r: Box, q: Box) => Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > LEVEL * Math.min(tall(r), tall(q));
+  const others = compounds.filter((c) => c !== g);
+  const elsewhere = (r: Box) => !its(r, g) && others.some((c) => its(r, c));
+  // (a paragraph's line: as wide as a column's, one next to it from the same edge to the same edge)
+  const ofParagraph = (r: Box) =>
+    wide(r) >= columnWide && rows.some((q) => q !== r && Math.abs(q[0] - r[0]) <= EDGE_PT && Math.abs(q[2] - r[2]) <= EDGE_PT && Math.max(q[1] - r[3], r[1] - q[3]) <= tall(r));
+  const standsBy = (r: Box) =>
+    // (under - or over - no other compound's middle: a line set across two is neither's)
+    !others.some((c) => level(c, g) && r[0] < (c[0] + c[2]) / 2 && r[2] > (c[0] + c[2]) / 2) &&
+    !ofParagraph(r) &&
+    // (no table's: nothing level with it within the compound's breadth or close by, but a caption beside it - this compound's or another's - or a page's column of text)
+    !rows.some((q) => q !== r && level(q, r) && wide(q) < columnWide && !elsewhere(q) && (across(q, g) > 0 || Math.max(q[0] - r[2], r[0] - q[2]) <= SHORT_WORD_PT) && says(q) !== "names");
+  const under = rows.filter((r) => r[1] >= g[3] - 1 && its(r, g));
+  const taken: Box[] = [];
+  let named = 0;
+  let name = false;
+  for (const r of under) {
+    const last = taken[taken.length - 1];
+    const off = r[1] - (last ?? g)[3];
+    if (off > (last ? CAPTION_APART * tall(last) : CAPTION_OFF * tall(r)) || !standsBy(r) || ruled.some((q) => between(q, g, r))) break;
+    if (others.some((c) => meet(c, r) || (c[1] >= r[3] && across(c, r) > 0 && c[1] - r[3] < off))) break;
+    const line = says(r);
+    // (a little room in a column, before a line that names the next)
+    if (last && off > tall(last) && line !== "names") break;
+    if (line === "runs" || line === "ends") {
+      // (the head of a paragraph: its lines from one left edge, the last of what was taken as long as this)
+      if (last && line === "runs" && Math.abs(last[0] - r[0]) <= EDGE_PT && last[2] >= r[2] - 0.1 * wide(r)) return null;
+      break;
+    }
+    taken.push(r);
+    name ||= line === "more";
+    // (a number alone only after a name over it: numbers alone, one under another, are a table's)
+    if (line === "names" || (line === "number" && (name || named))) named = taken.length;
+    else if (taken.length - named > (named ? CAPTION_MORE : CAPTION_NAMED_BY - 1)) {
+      taken.pop();
+      break;
+    }
+  }
+  if (named) return taken.reduce(union);
+  // (over it: one line that names it, no line close over that one, no other compound nearer it)
+  const over = rows.filter((r) => r[3] <= g[1] + 1 && its(r, g)).pop();
+  if (!over || g[1] - over[3] > NUMBER_PT || !standsBy(over) || ruled.some((q) => between(q, g, over)) || says(over) !== "names") return null;
+  if (rows.some((r) => r !== over && across(r, over) > 0 && r[3] <= over[1] + 1 && over[1] - r[3] <= tall(over))) return null;
+  return others.some((c) => c[3] <= over[1] + 1 && across(c, over) > 0 && over[1] - c[3] < g[1] - over[3]) ? null : over;
 }
 
 /** Whether a rule - level or upright - lies between a figure and a word: across the way from the one to the other, over all the span they share. */

@@ -1847,7 +1847,9 @@ object is shown.
   it sets the magnification freely, 25 % to 400 % - doubling every 120
   pixels to the right, halving to the left, in whole percents - eased as
   it goes, one step to undo when let go. It stands on the top edge's
-  level, 4 screen pixels right of the corner. Where the object also has a
+  level, 4 screen pixels right of the corner - of a structure in 2D, of
+  the furthest right its ink reaches at the top (PDF.md, *Read from a
+  figure*). Where the object also has a
   notice (*A thing's notice*) - a molecule's, or a structure's read from
   a figure - the two stand in one row, the notice's mark first:
   the sign rises from beside the corner into the mark's row, its middle

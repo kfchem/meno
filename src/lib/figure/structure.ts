@@ -61,6 +61,9 @@ export function heavyLabel(label: string): { el: string; charge?: number; isotop
  */
 const MISREAD = /(?:^|[^\dR])0|SD[2-9]|(?:^|[^\dBCNi])D[2-9]S|TlPS/;
 
+/** A label of what a compound varies by, as it is printed: an R, numbered or not, by itself or by the atoms it is set on (OR, CO2R, NHR, NR2). */
+const VARIED = /^(?:(?:O|S|N|NH|CO|CO2|OCO|SO2)?R\d*|R\d*(?:O|S|N|HN|OC|O2C|OCO|O2S))$/;
+
 /**
  * A label as drawn, read: as it is, or - drawn on its bond's left, read
  * from the bond outward - turned round (HO as OH, TBSO as OTBS, MeO2C as
@@ -95,7 +98,10 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   // (a group's label before one atom's with its D written out: CD3 is the group, whichever way it is read first)
   let atom: ReturnType<LabelReader> = null;
   // (nor, of letters read from shapes, as what no label says when it is turned round: a PhD2NHSH2C, a CH2NHSD2Ph)
-  for (const t of tries.filter((t) => !shaped || !MISREAD.test(t))) {
+  // (nor an amino acid's three letters by turning round what begins with a small one: an oPr is a propyl, or a propoxy, whose first letter is told
+  //  badly, and no Pro - proline)
+  const byChance = (t: string) => /^[a-z][A-Z][a-z]$/.test(drawn) && t !== drawn && abbreviationOf(t)?.kind === "reagent";
+  for (const t of tries.filter((t) => !shaped || (!MISREAD.test(t) && !byChance(t)))) {
     const r = reads(t);
     if (r && !r.deuterium) return { ...r, read: true };
     atom ??= r;
@@ -378,8 +384,14 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     if (stands(first)) {
       const or = a.near?.find((n) => {
         const r = readDrawnLabel(n, reads, fromRight, true);
-        return stands(r) && (r.el !== first.el || (r.charge ?? 0) !== (first.charge ?? 0));
+        // (or the R of a varied group, which is read as no element)
+        return (a.shaped && VARIED.test(n)) || (stands(r) && (r.el !== first.el || (r.charge ?? 0) !== (first.charge ?? 0)));
       });
+      return or ? { ...first, or } : first;
+    }
+    // (an R is what is printed, and stays one as it does where it is text: never the B, the P or the K of its shape - said, where it is as near to one)
+    if (a.shaped && VARIED.test(a.label)) {
+      const or = a.near?.find((n) => stands(readDrawnLabel(n, reads, fromRight, true)));
       return or ? { ...first, or } : first;
     }
     for (const alt of a.alts ?? []) {
@@ -447,7 +459,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     const label = labels[i];
     if (a.label && !a.el && label) {
       const as = "as" in label && label.as ? label.as : a.label;
-      if (!label.read) unsure.push(`"${a.label}" was not read as an element or a group.`);
+      if (!label.read) unsure.push(`"${a.label}" was not read as an element or a group.`, ...("or" in label ? [`Its letters are drawn as shapes: read as "${a.label}", as near to "${label.or}".`] : []));
       else if (as !== a.label) unsure.splice(0, unsure.length, `Its letters are drawn as shapes: read as "${as}".`);
       else if ("or" in label) unsure.push(`Its letters are drawn as shapes: read as "${as}", as near to "${label.or}".`);
       const drawn = drawnHydrogens(as, !!label.deuterium);

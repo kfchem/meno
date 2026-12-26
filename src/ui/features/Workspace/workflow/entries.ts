@@ -595,7 +595,7 @@ const regionIn = (v: unknown): string | undefined => {
 
 /** A place a PDF draws a structure, as a file keeps it (`CompoundSource`): its region, which it must have, and what else of it reads; or none. */
 function sourceIn(v: unknown): CompoundSource | null {
-  const s = v as { at?: unknown; caption?: unknown; label?: unknown; named?: unknown; unsure?: unknown } | null;
+  const s = v as { at?: unknown; caption?: unknown; label?: unknown; named?: unknown; unsure?: unknown; checked?: unknown; was?: unknown } | null;
   const at = s && typeof s === "object" ? regionIn(s.at) : undefined;
   if (!at) return null;
   const caption = regionIn(s!.caption);
@@ -606,6 +606,8 @@ function sourceIn(v: unknown): CompoundSource | null {
     ...(isText(s!.label) && s!.label ? { label: s!.label } : {}),
     ...(named ? { named } : {}),
     ...(isText(s!.unsure) && s!.unsure ? { unsure: s!.unsure } : {}),
+    ...(s!.checked === true ? { checked: true as const } : {}),
+    ...(!s!.label && isText(s!.was) && s!.was ? { was: s!.was } : {}),
   };
 }
 

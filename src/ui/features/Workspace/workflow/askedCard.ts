@@ -46,7 +46,12 @@ export function askedHigh(waiting: number, more = 0): number {
 }
 
 /** The first row it shows, asked to show from `first`: never past the last ones, so that rows answered bring those before them back. */
-export const firstShown = (first: number, waiting: number): number => Math.max(0, Math.min(first, waiting - ROWS_SHOWN));
+export const firstShown = (first: number, waiting: number, shown: number = ROWS_SHOWN): number => Math.max(0, Math.min(first, waiting - shown));
+
+/** Where the card of a set's rows to check stands, folded or not: its top left, right of the *To check* port `at` and under what that gives; and how tall it is folded, its head alone. In the page's units. */
+export const checkCardAt = (at: { x: number; y: number }): { x: number; y: number } => ({ x: at.x + CHECK_OUT * PX, y: at.y - CHECK_OUT * PX });
+export const CHECK_HIGH = ASKED.head * PX;
+const CHECK_OUT = 8;
 
 /** How tall each line of an open row's answers is, in page px: `pictures` drawings, then `words`, two beside each other. */
 export function answerLines(pictures: number, words: readonly string[]): number[] {
@@ -89,13 +94,14 @@ function stacked(now: readonly RowNow[], from: number): Map<string, number> {
  * it is: `rows` of them counted, `all` how far the row that answers all is
  * there (0 to 1) and `allMore` how much taller its open answers make it.
  * `foot`: how tall the lines under them all are now. `head`: how far its
- * head is there, gone where none waits.
+ * head is there, gone where none waits. `out`: how far it is out from under
+ * its head, one that folds up to that.
  */
-export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number, foot = 0, head = 1): { tops: Map<string, number>; high: number } {
-  const from = head * ASKED.head + ASKED.pad + all * ASKED.all + allMore;
+export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number, foot = 0, head = 1, out = 1): { tops: Map<string, number>; high: number } {
+  const from = head * ASKED.head + out * ASKED.pad + all * ASKED.all + allMore;
   return {
     tops: stacked(now, from),
-    high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + foot + ASKED.pad,
+    high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + foot + out * ASKED.pad,
   };
 }
 
