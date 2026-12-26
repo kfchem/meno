@@ -300,18 +300,27 @@ export const IN_LINE_BONDS = (10 * Math.PI) / 180;
 export const IN_LINE_SAID = "Its two bonds lie in line: one bond may have been read as two.";
 
 /**
+ * Two single bonds at a carbon this near a line are said too where they are, together, no longer than one bond is drawn (`IN_ONE`, in the
+ * read's bonds): a wedge whose wide end was traced out of its corner bends more than a line does.
+ */
+const BENT_BONDS = (30 * Math.PI) / 180;
+const IN_ONE = 1.3;
+
+/**
  * The carbons of a read - no label - with exactly two bonds, both single, lying in line within `IN_LINE_BONDS`: a skeletal drawing sets
  * carbons in line only on a triple bond or cumulated double bonds (ethyne, a nitrile, an allene, a cumulene), so such a carbon is a bond
- * traced as two.
+ * traced as two. Or lying in line within `BENT_BONDS` and together as long as one bond (`IN_ONE`).
  */
 export function inLineCarbons(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
   const at = read.atoms.map((): FigureRead["bonds"] => []);
   for (const b of read.bonds) for (const e of [b.a, b.b]) at[e].push(b);
+  const one = IN_ONE * bondAsRead(read);
   return read.atoms.flatMap((a, i) => {
     if (a.label || (a.el && a.el !== "C") || at[i].length !== 2 || at[i].some((b) => b.order !== 1)) return [];
     const [p, q] = at[i].map((b) => read.atoms[b.a === i ? b.b : b.a]);
     const turn = Math.abs(Math.atan2((p.x - a.x) * (q.y - a.y) - (p.y - a.y) * (q.x - a.x), (p.x - a.x) * (q.x - a.x) + (p.y - a.y) * (q.y - a.y)));
-    return Math.PI - turn <= IN_LINE_BONDS ? [i] : [];
+    const within = Math.hypot(p.x - a.x, p.y - a.y) + Math.hypot(q.x - a.x, q.y - a.y) <= one ? BENT_BONDS : IN_LINE_BONDS;
+    return Math.PI - turn <= within ? [i] : [];
   });
 }
 

@@ -120,6 +120,9 @@ describe("a carbon between two single bonds in line, in a picture read", () => {
     expect(inLineCarbons(row([[0, 0], [0.87, 0.5], [1.73, 0]], [1, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, Math.tan((12 * Math.PI) / 180)]], [1, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 1], [undefined, "O"]))).toEqual([]);
+    // (bent more, the two together as long as one bond: a wedge traced as two lines - and not where bent as a ring's corner is)
+    expect(inLineCarbons(row([[0, 0], [1, 0.3], [1.5, 0.3], [2, 0.15], [3, 0.5], [4, 0.2]], [1, 1, 1, 1, 1]))).toEqual([2]);
+    expect(inLineCarbons(row([[0, 0], [1, 0.3], [1.5, 0.3], [1.75, 0.73], [2.75, 1], [3.75, 0.7]], [1, 1, 1, 1, 1]))).toEqual([]);
     // (ethyne's and a nitrile's carbons, an allene's middle, a cumulene's: their straight carbons kept)
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0], [3, 0]], [1, 3, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 3], [undefined, undefined, "N"]))).toEqual([]);
