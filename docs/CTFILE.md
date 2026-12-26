@@ -359,7 +359,14 @@ SMe2 one, NMe2 two or a double one, BF3 with a - one. On a metal the label
 is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
 written with a plain bond, and the - of Cp is on one of its carbons. The
 - of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
-- is on its O. A group with a charge of its own (NO2) takes no other.
+- is on its O. Where more of a chain stands before the group the charge is
+written after, it is on that group, as it would be there alone, and never
+on one before it, in brackets or not: CH(OH)CO2 with a - is a carboxylate
+with its alcohol, CH(OH)PO3 with two - a phosphonate, CH2NMe3 with a + an
+ammonium, CH2S with a - a thiolate (`chargedEnd`). A group in brackets may
+have its own: CH(NH3+)CO2-. So too the O- of a salt: CH(OH)PO3Na2. Where
+the rest is no chain Meno reads - C6H4CO2-, (CH2)2SO3- - the label is words.
+A group with a charge of its own (NO2) takes no other.
 N2 with a + - N2+ typed - is the diazonium, its one charge on the N bonded;
 N2 without it, and either bonded to nothing, are words.
 

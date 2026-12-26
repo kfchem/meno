@@ -6,7 +6,7 @@
 import { labelOnBonds, labelRead, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
 import { bondsWanted, bondsWantedAlone, chargeWanted, endsUntold, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
-import { sameStructure } from "../../../../lib/chem/labelTurned";
+import { sameStructure } from "../../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { labelTextOf } from "../utils/labelTyping";

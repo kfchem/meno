@@ -1082,9 +1082,11 @@ describe("an arrow's starting materials and products: what they take as they alw
     expect(taken(pageOf({ items: ["[Na+]", "[Cl-]", { arrow: 2.5 }, AMIDE], beside: 0.6 }))).toEqual(["AB > C"]);
   });
 
-  it("a wide space with a plus in it, up to four bonds; past that a structure stands apart", () => {
-    expect(taken(pageOf({ items: [CHLORIDE, "+", "CCN", { arrow: 2.5 }, AMIDE], beside: 3.8 }))).toEqual(["A + B > C"]);
-    expect(taken(pageOf({ items: [CHLORIDE, "+", "CCN", { arrow: 2.5 }, AMIDE], beside: 4.2 }))).toEqual(["B > C"]);
+  it("a wide space: with a plus in it, up to eight bonds from each; with none, past four bonds a structure stands apart", () => {
+    for (const beside of [3.8, 4.2, 8, 15]) expect(taken(pageOf({ items: [CHLORIDE, "+", "CCN", { arrow: 2.5 }, AMIDE], beside })), `${beside}`).toEqual(["A + B > C"]);
+    expect(taken(pageOf({ items: [CHLORIDE, "+", "CCN", { arrow: 2.5 }, AMIDE], beside: 17 }))).toEqual(["B > C"]);
+    expect(taken(pageOf({ items: [CHLORIDE, "CCN", { arrow: 2.5 }, AMIDE], beside: 3.8 }))).toEqual(["A + B > C"]);
+    expect(taken(pageOf({ items: [CHLORIDE, "CCN", { arrow: 2.5 }, AMIDE], beside: 4.2 }))).toEqual(["B > C"]);
   });
 
   it("two starting materials one under the other, with no plus: both, whether the arrow stands alone or a scheme goes on from it", () => {
@@ -1132,6 +1134,57 @@ describe("two arrows give B and C, one above the other, and B + C give D", () =>
         expect(taken(p), `${dy} ${pair}`).toEqual(["A > B", "A > C", "B + C > D"]);
         expect(saidOf(p)).toEqual(["", "", ""]);
       }
+  });
+
+  it("also where an arrow drawn aslant to the one stands level with the other, which is no reagent of it", () => {
+    const [AMINE, THIOL] = ["Nc1ccccc1", "Sc1ccccc1"];
+    const wide = (third: number, plus = true) =>
+      drawn([["Oc1ccccc1", 0, 0], [AMINE, 8, 3], [THIOL, 8, -3], ["Fc1ccccc1", 18, third]], [[2.6, 0.6, 5.8, 2.2], [2.6, -0.6, 5.8, -2.2], [11, third, 15, third]], plus ? [[8, 0]] : []);
+    for (const third of [0, 2, -2, 3]) {
+      expect(taken(wide(third)), `${third}`).toEqual(["A > B", "A > C", "B + C > D"]);
+      expect(saidOf(wide(third))).toEqual(["", "", ""]);
+    }
+    // (what a conversation is told, a set around the last step, and its reaction SMILES: the same)
+    const p = wide(0);
+    const doc = { ...emptyWorkspaceDocument(), ...p };
+    const read = readOne(doc, inScope(doc, { page: true }), "arrow", 3) as { atTail: string[]; pastPoint: string[] };
+    expect([read.atTail, read.pastPoint].map((refs) => refs.map((ref) => letter(Number(ref.split(":")[1]))).sort())).toEqual([["B", "C"], ["D"]]);
+    const of = (one: string) => p.model.atoms.filter((x) => letter(x.id) === one).map((x) => x.id);
+    expect(schemeRoles(doc, { x0: 6 * L, y0: -1e6, x1: 1e6, y1: 1e6 }, [of("B"), of("C"), of("D")])!.roles.map((r) => r?.role)).toEqual(["reactant", "reactant", "product"]);
+    const last = { atoms: p.model.atoms.filter((x) => letter(x.id) !== "A"), bonds: p.model.bonds.filter((b) => letter(b.a) !== "A") };
+    expect((reactionForSmiles({ ...last, arrows: [p.arrows[2]], pluses: p.pluses }) as { smiles: string }).smiles.split(">").map((side) => side.split(".").filter(Boolean).length)).toEqual([2, 0, 1]);
+    // (a third arrow that starts under the one and over the other has neither, and each of the first two still its own alone)
+    const under = drawn([["Oc1ccccc1", 0, 0], [AMINE, 8, 3.5], [THIOL, 8, -2.5], ["Fc1ccccc1", 16, 0]], [[2.2, 0.6, 5.8, 2.25], [2.2, -0.6, 5.8, -2.25], [7.7, 0, 12, 0]], [[7.4, 0]]);
+    expect(taken(under)).toEqual(["A > B", "A > C", " > D"]);
+    // (two reagents over an arrow with a plus between them are that arrow's, the one by the next arrow's starting material too)
+    const over2 = drawn([["CC(=O)OCCO", 0, 0], ["CCO", 11, 0], ["CC=O", 20, 0], ["CCN", 4.5, 1.6], ["CB(O)O", 8.6, 1.6]], [[3, 0, 9.3, 0], [13, 0, 17, 0]], [[6.5, 1.6]]);
+    expect(taken(over2)).toEqual(["A > B", "B > C"]);
+    // (and a reagent that an arrow of its own gives, with no plus to it, stays the arrow's it is written over)
+    const made = drawn([["CC(=O)OCCO", 0, 0], ["CCO", 11, 0], ["CC=O", 20, 0], ["CB(O)O", 6.5, 2], ["CB(Cl)Cl", 6.5, 10]], [[3, 0, 8.5, 0], [13, 0, 17, 0], [6.5, 8, 6.5, 4]]);
+    expect(taken(made)).toEqual(["A > B", "B > C", "E > D"]);
+    // (A over the middle of the row that both stand in, or at its left and higher)
+    const over = drawn([["Oc1ccccc1", 3, 7], [AMINE, 0, 0], [THIOL, 6, 0], ["Fc1ccccc1", 16, 0]], [[2, 5.4, 0.3, 2], [4, 5.4, 5.7, 2], [9, 0, 13, 0]], [[3, 0]]);
+    expect(taken(over)).toEqual(["A > B", "A > C", "B + C > D"]);
+    const left = drawn([["Oc1ccccc1", -7, 3], [AMINE, 0, 5], [THIOL, 0, 0.5], ["Fc1ccccc1", 10, 0.5]], [[-4.5, 3.4, -2.8, 4.6], [-4.5, 2.4, -2.8, 1.2], [3, 0.5, 7, 0.5]], [[0, 2.75]]);
+    expect(taken(left)).toEqual(["A > B", "A > C", "B + C > D"]);
+  });
+
+  it("two rows that meet, and three arrows out of one structure: all that the pluses join", () => {
+    const meet = drawn([["CCBr", 0, 3], ["CC#N", 0, -3], ["CCN", 8, 3], ["CC(=O)Cl", 8, -3], ["CCNC(C)=O", 18, 0]], [[2, 3, 6, 3], [2, -3, 6, -3], [10.5, 0, 14.5, 0]], [[8, 0]]);
+    expect(taken(meet)).toEqual(["A > C", "B > D", "C + D > E"]);
+    const three = drawn([["CC(=O)OCCO", 0, 0], ["CCO", 9, 5], ["CCN", 9, 0], ["CCS", 9, -5], ["CCF", 18, 0]], [[2.5, 0.8, 7, 4], [2.5, 0, 7, 0], [2.5, -0.8, 7, -4], [11, 0, 15, 0]], [[9, 2.5], [9, -2.5]]);
+    expect(taken(three)).toEqual(["A > B", "A > C", "A > D", "B + C + D > E"]);
+  });
+
+  it("where each of the two goes on by an arrow of its own, a plus between them gives neither the other's", () => {
+    const each = drawn([["CC(=O)OCCO", 0, 0], ["Nc1ccccc1", 8, 3], ["Sc1ccccc1", 8, -3], ["CCF", 18, 3], ["CCCl", 18, -3]], [[3, 0.6, 5.6, 2.2], [3, -0.6, 5.6, -2.2], [11, 3, 15, 3], [11, -3, 15, -3]], [[8, 0]]);
+    expect(taken(each)).toEqual(["A > B", "A > C", "B > D", "C > E"]);
+  });
+
+  it("one arrow's two products, a plus between them, and a next arrow: from the plus it starts from both, level with the one from that one", () => {
+    const on = (y: number) => drawn([["CC(=O)OCCO", 0, 0], ["Nc1ccccc1", 9, 3], ["Sc1ccccc1", 9, -3], ["CCF", 19, y]], [[3, 0, 6, 0], [12, y, 16, y]], [[9, 0]]);
+    expect(taken(on(0))).toEqual(["A > B + C", "B + C > D"]);
+    expect(taken(on(-3))).toEqual(["A > B + C", "C > D"]);
   });
 
   it("so do one arrow's two products, a plus midway between them at its point", () => {

@@ -3694,13 +3694,14 @@ All hover-based, as above.
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
   end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). Three ions drawn as written though they
+  was typed (`readsFromFirst`). Two ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
-  left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
-  (`oniumOfChain`), as its C has none, typed or set at the label. So is a
-  minus on an acid beyond the atom at the bond: CH2SO3- is -O3SH2C at a
-  left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the acid
-  (`minusBeyond`). A metal with its ligands,
+  left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
+  charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label
+  (`oniumUnit`). So does a minus on an acid beyond it: CH2SO3- is -O3SH2C
+  at a left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the
+  acid (`minusBeyond`). Typed so, with the sign first or after the onium, at
+  a left end - -O2CCH2, Me3N+CH2 -, it is the same label (`turnedWithSign`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.

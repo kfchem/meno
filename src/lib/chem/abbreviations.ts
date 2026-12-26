@@ -703,6 +703,19 @@ const GROUPS_IN_CHAINS: GroupsAt = {
   },
 };
 
+/**
+ * A condensed formula (./chain) in which some pieces are given as SMILES, "*" first: each stands in the text as one character, the code of
+ * its place in `pieces` and one more. The group, or null where it reads as none.
+ */
+export function chainWith(text: string, pieces: readonly string[]): string | null {
+  const given = (c: string) => pieces[c.charCodeAt(0) - 1];
+  const read = chainGroup(text, {
+    at: (t, i) => (given(t[i]) ? t[i] : GROUPS_IN_CHAINS.at(t, i)),
+    smiles: (l) => (given(l) ? `*${l}` : GROUPS_IN_CHAINS.smiles(l)),
+  });
+  return read && [...read].map((c) => given(c)?.slice(1) ?? c).join("");
+}
+
 /** Whether a name stands at `i` in a text: its letters, its last one no capital of an element's symbol - ClZn is Cl and Zn, no ClZ (a protecting group) and n; POMe no POM. */
 function nameAt(text: string, i: number, name: string): boolean {
   if (!text.startsWith(name, i)) return false;

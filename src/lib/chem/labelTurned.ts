@@ -11,9 +11,8 @@
  */
 import { abbreviationOf, abbreviationStructure, alkylsNamed, LEFT_OF_BOND, labelUnits, readsAsResidue, readsInward, reversedLabel, smilesGroup, writtenFromBond } from "./abbreviations";
 import { signWritten } from "./labelOnBonds";
-import type { GroupStructure } from "./ligands";
+import { sameStructure } from "./ligands";
 import { isElementSymbol } from "../roles/molblock";
-import { implicitHydrogens } from "./perception/hydrogens";
 import { residueWays } from "./residueTable";
 
 /** The texts a label typed as on a bond's left may be kept as, the first the likeliest. */
@@ -25,6 +24,17 @@ export function turnedRound(label: string): string[] {
 export function turnedOnBond(label: string): string[] {
   const letters = signWritten(label)?.el ?? label;
   return turnedRound(letters).map((text) => text + label.slice(letters.length));
+}
+
+/**
+ * The texts a label on a bond at its right may be kept as, its charge written where a label is drawn turned round has it: first, or at the
+ * onium with the rest of the chain after it - -O2CCH2 is CH2CO2-, Me3N+CH2 CH2NMe3+. None for one with no charge there.
+ */
+export function turnedWithSign(label: string): string[] {
+  const m = /^()([+\u2212-])([A-Z(].*)$/.exec(label) ?? /^([^()]*)(\+)([A-Z(].*)$/.exec(label);
+  if (!m || /[+\u2212-]$/.test(label)) return [];
+  const letters = m[1] + m[3];
+  return [...new Set([...turnedRound(letters), turnedByAtom(letters)])].map((text) => text + m[2]);
 }
 
 /**
@@ -123,20 +133,3 @@ export function metalFirst(label: string): string | null {
 
 /** Whether two groups, their SMILES "*" first, are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */
 export const sameGroup = (a: string, b: string): boolean => a === b || sameStructure(smilesGroup(a), smilesGroup(b));
-
-/** `sameGroup`, of two structures. */
-export function sameStructure(a: GroupStructure, b: GroupStructure): boolean {
-  // (what is round an atom, as one number for one text, the two groups' alike)
-  const seen = new Map<string, number>();
-  const one = (text: string) => seen.get(text) ?? (seen.set(text, seen.size), seen.size - 1);
-  const atomsOf = ({ atoms, bonds, attach }: GroupStructure): string => {
-    const near = atoms.map((_, i) => bonds.flatMap((x) => (x.a1 === i ? [{ to: x.a2, order: x.order }] : x.a2 === i ? [{ to: x.a1, order: x.order }] : [])));
-    let is = atoms.map(({ el, isotope = "", charge = 0, hs }, i) => {
-      const bound = near[i].reduce((sum, x) => sum + x.order, attach.includes(i) ? 1 : 0);
-      return one([el, isotope, charge, hs ?? implicitHydrogens(el, bound, charge), attach.includes(i)].join());
-    });
-    for (let round = 0; round < atoms.length; round++) is = is.map((own, i) => one(`${own}:${near[i].map((x) => `${x.order}-${is[x.to]}`).sort()}`));
-    return is.sort((x, y) => x - y).join();
-  };
-  return atomsOf(a) === atomsOf(b);
-}

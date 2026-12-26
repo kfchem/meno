@@ -125,10 +125,15 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["PF5-", "PF5\u2212", "F5P\u2212", "P"],
     ["CH2NMe3+", "CH2NMe3+", "Me3N+H2C", "C"],
     ["CH2PPh3+", "CH2PPh3+", "Ph3P+H2C", "C"],
-  ])("%s, an ion drawn as written and read as no structure, is %s right of its bond and %s left of it, the bond at its %s, an onium's charge at the onium", (el, right, left, atom) => {
+    ["CH2NH3+", "CH2NH3+", "H3N+H2C", "C"],
+    ["CH2NHMe2+", "CH2NHMe2+", "Me2HN+H2C", "C"],
+    ["CH(OH)NMe3+", "CH(OH)NMe3+", "Me3N+(HO)HC", "C"],
+    ["CH2N2+", "CH2N2+", "N2+H2C", "C"],
+    ["CH2SMe2+", "CH2SMe2+", "Me2S+H2C", "C"],
+  ])("%s, an ion, is %s right of its bond and %s left of it, the bond at its %s, an onium's charge at the onium", (el, right, left, atom) => {
     expect(onRing(el, -1)).toMatchObject({ text: right, atom });
     expect(onRing(el, 1)).toMatchObject({ text: left, atom });
-    // (its structure is what it was: a label with no reading, on one bond)
+    // (one compound on either side, or none on both: BF3K and PF5- are drawn as written and read as no structure)
     expect(labelRead(el, [{ x: 0.866, y: -0.5 }])).toEqual(labelRead(el, [{ x: -0.866, y: -0.5 }]));
   });
 
@@ -160,6 +165,11 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["NHCH2CO2-", -1, "\u2212O2CH2CHN", "N"],
     ["CF2CO2-", -1, "\u2212O2CF2C", "C"],
     ["CH2CH2O-", -1, "\u2212OH2CH2C", "C"],
+    ["CH2S-", -1, "\u2212SH2C", "C"],
+    ["CH(OH)CO2-", -1, "\u2212O2C(HO)HC", "C"],
+    ["CH(OH)PO3(2-)", -2, "(2\u2212)O3P(HO)HC", "C"],
+    ["CH(OH)OSO3-", -1, "\u2212O3SO(HO)HC", "C"],
+    ["CH2BF3-", -1, "\u2212F3BH2C", "C"],
   ])("%s, an acid beyond the atom at the bond with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the %s at the bond", (el, charge, turned, atom) => {
     const bare = el.replace(/\(2-\)$|-$/, "");
     const written = onRing(el, 1);
