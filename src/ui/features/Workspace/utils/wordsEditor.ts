@@ -94,7 +94,7 @@ export class WordsEditor implements FieldHost {
   /** Whether the caret was last put where it is by a press among the words, not by a key. */
   byPress = false;
   /** Where up and down keep the caret across, until it is moved across. */
-  private goalX: number | null = null;
+  protected goalX: number | null = null;
   private undone: Step[] = [];
   private redone: Step[] = [];
   protected lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
@@ -116,9 +116,14 @@ export class WordsEditor implements FieldHost {
     this.sel = caretAt(text.length);
   }
 
+  /** An editor of the same kind, of the same words. */
+  protected fresh(): WordsEditor {
+    return new WordsEditor(this.text);
+  }
+
   /** These words again, to be written on elsewhere: as they are, with their caret and what can be undone of them. */
   again(): WordsEditor {
-    const on = new WordsEditor(this.text);
+    const on = this.fresh();
     on.styles = this.styles;
     on.sel = this.sel;
     on.pending = this.pending;
@@ -139,7 +144,7 @@ export class WordsEditor implements FieldHost {
     return this.lines.text;
   }
 
-  private moved(sel: Sel, keepGoal = false, keepPending = false): void {
+  protected moved(sel: Sel, keepGoal = false, keepPending = false): void {
     this.sel = sel;
     this.byPress = false;
     this.typedTo = null;
@@ -506,7 +511,7 @@ export class WordsEditor implements FieldHost {
   // --- keys and the pointer -----------------------------------------------
 
   /** The place a line up or down from `at`, as the words are set, as near across as the caret was kept. */
-  private vertical(at: number, lines: number): number {
+  protected vertical(at: number, lines: number): number {
     const p = this.layout?.places;
     if (!p) return lines < 0 ? 0 : this.text.length;
     const here = p.at[at];
@@ -577,12 +582,18 @@ export class WordsEditor implements FieldHost {
     return this.layout ? captionPlaceAt(this.layout.places, q) : this.text.length;
   }
 
+  /** From where to where what three clicks select goes: the typed line. */
+  protected lineAround(at: number): [number, number] {
+    const [a, b] = lineAround(this.lines, at);
+    return [a, b];
+  }
+
   /** A click at a point of the page: the caret there, or the selection drawn on to there; two clicks a word, three a line. */
   pressAt(q: Pt, clicks: number, extend: boolean): Sel {
     const at = this.at(q);
     let sel: Sel;
     if (clicks >= 3) {
-      const [a, b] = lineAround(this.lines, at);
+      const [a, b] = this.lineAround(at);
       sel = { anchor: a, head: b };
     } else if (clicks === 2) {
       const [a, b] = wordAround(this.lines, at);
@@ -597,7 +608,7 @@ export class WordsEditor implements FieldHost {
   dragTo(q: Pt, from: Sel, clicks: number): void {
     const at = this.at(q);
     if (clicks >= 2) {
-      const [a, b] = clicks >= 3 ? lineAround(this.lines, at) : wordAround(this.lines, at);
+      const [a, b] = clicks >= 3 ? this.lineAround(at) : wordAround(this.lines, at);
       const lo = Math.min(selFrom(from), a);
       const hi = Math.max(selTo(from), b);
       this.moved(at < selFrom(from) ? { anchor: hi, head: lo } : { anchor: lo, head: hi });

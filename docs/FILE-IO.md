@@ -1627,7 +1627,11 @@ work.meno (zip)
   raised or lowered, or in a typeface of its own, by its name (`font`, read
   only where it is a name a typeface can have, as `captions[].font` is);
   docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
-  reads as it is: it has none. Words of a catalytic
+  reads as it is: it has none. Words that are a table have `captions[].grid`
+  (docs/EDITOR-2D.md, *A table*): `widths`, `aligns`, `head` and `lines`
+  ("three", "all" or "none"), each only where it is not as it is without; what
+  of it does not read is left out, and words without it are words, as in every
+  file from before there were tables. Words of a catalytic
   cycle's arrow coming in or going out name it (`captions[].branch`: the
   cycle's `id`, the angle `at` where the arrow joins the circle, and its
   `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming

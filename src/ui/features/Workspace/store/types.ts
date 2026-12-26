@@ -30,6 +30,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
 import type { WordsMark } from "../../../../lib/chem/captions";
+import type { WordsGrid } from "../../../../lib/chem/tableWords";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
 export type { Cycle } from "../../../../lib/chem/cycle";
@@ -401,6 +402,8 @@ export type Caption = Levelled & {
   lines?: number;
   /** Letters of it set otherwise than the rest - bold, in italics, in a colour, raised or lowered - apart and in order (lib/chem/captions `WordsMark`). */
   marks?: WordsMark[];
+  /** What makes them a table: tabs between their cells, line ends between their rows (lib/chem/tableWords). Never over an arrow. */
+  grid?: WordsGrid;
 };
 /**
  * A change to words on the page: written anew, moved, put over an arrow or
@@ -428,6 +431,8 @@ export type CaptionPatch = {
   font?: string | null;
   lines?: number | null;
   marks?: WordsMark[];
+  /** A table's grid as it is to be: of words that are one. */
+  grid?: WordsGrid;
 };
 /** Where words taken out of a PDF came from (docs/PDF.md, *Taking things out*): the PDF, by its SHA-256, and the places they ran between. */
 export type WordsFrom = { sha256: string; from: WordPlace; to: WordPlace };
@@ -2374,7 +2379,7 @@ export type EditorState = {
   /** The caption's own words drawn again: what was written no longer drawn over them. */
   captionShown: (id: number) => void;
   /** Words added, as one step - taken out of a PDF, where they came from, as wide as their lines were and lying as they did; their id. */
-  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"] }) => number;
+  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"]; grid?: WordsGrid }) => number;
   /**
    * Words changed - written anew, moved, put over an arrow or taken from
    * one (`arrow` null), made as wide as something or as their words

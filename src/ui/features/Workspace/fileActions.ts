@@ -32,6 +32,7 @@ import { levelOf } from "../../../lib/doc/level";
 import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
 import { wordsAsLaid } from "./utils/arrowWords";
 import { wordsSet } from "../../../lib/chem/captions";
+import { ruleEnds } from "../../../lib/chem/tableWords";
 import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -915,8 +916,17 @@ export function drawingLayout(
     return i < 0 ? c : { ...c, x: laidThere[i].x, y: laidThere[i].y, breaks: laidThere[i].breaks, apart: laidThere[i].apart };
   };
   const words = (model.captions ?? []).map(inLines).flatMap((c) => {
-    const { items } = wordsSet(c, opts, set);
+    const { items, rules } = wordsSet(c, opts, set);
     parts.put(levelOf(c), { texts: items });
+    // (a table's lines, as wide as the bonds': lib/chem/tableWords)
+    if (rules?.length) {
+      const ends = rules.map((r) => ruleEnds(r, opts.lineWidthPx));
+      parts.put(levelOf(c), { shapes: [{ lines: ends.map((points) => ({ points, closed: false, width: opts.lineWidthPx, color: ink })) }] });
+      take(
+        ends.flat().map((p) => p.x),
+        rules.flatMap((r) => [r.y1, r.y2]),
+      );
+    }
     return items;
   });
   if (words.length) {

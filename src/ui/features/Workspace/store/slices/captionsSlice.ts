@@ -35,9 +35,9 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     setWordsWriting: (wordsWriting: EditorState["wordsWriting"]) => set({ wordsWriting }),
     captionShown: (id: number) => set((prev: EditorState) => (prev.captionLeft?.id === id ? { ...prev, captionLeft: null } : prev)),
     setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
-    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"] }) => {
+    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"]; grid?: Caption["grid"] }) => {
       const id = doc.getState().nextCaptionId ?? 1;
-      doc.edit("add text", (d) =>
+      doc.edit(more?.grid ? "add table" : "add text", (d) =>
         ops.addCaption(d, {
           text,
           x,
@@ -49,6 +49,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           ...(more?.size ? { size: more.size } : {}),
           ...(more?.font ? { font: more.font } : {}),
           ...(more?.marks?.length ? { marks: more.marks } : {}),
+          ...(more?.grid && arrow == null ? { grid: more.grid } : {}),
           ...(more?.shape != null ? { shape: more.shape } : {}),
           // (belonging to a structure - never over an arrow as well)
           ...(more?.of && arrow == null ? { of: more.of } : {}),
@@ -78,6 +79,8 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
                     ? "change line spacing"
                     : patch.marks !== undefined
                       ? "mark text"
+                      : patch.grid !== undefined
+                        ? "change table"
                       : "move text",
         (d) => ops.updateCaption(d, id, patch),
         {

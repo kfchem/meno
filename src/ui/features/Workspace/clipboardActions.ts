@@ -33,6 +33,8 @@ import { markOfKey } from "./utils/markPlaces";
 import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { textPut } from "./utils/textOnPage";
+import type { WordsGrid } from "../../../lib/chem/tableWords";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 import { flowLeaves, runningSteps } from "./workflow/leaves";
 
@@ -93,7 +95,9 @@ export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): st
  *   else - a screenshot, a photograph a browser copied - goes on the page
  *   as a picture. Text holding coordinates - a paper's supporting
  *   information, copied from a PDF - is shown as the structures it holds,
- *   to be placed in 3D (`onCoordinates`; lib/io/coordinates).
+ *   to be placed in 3D (`onCoordinates`; lib/io/coordinates). Text with
+ *   tabs, as cells are copied from a spreadsheet, goes on the page as a
+ *   table, and other text as words, selected (utils/textOnPage).
  * - `copySmiles` puts the SMILES alone on the clipboard, as plain text.
  */
 /** How long a copy is made before "Copying…" is shown: a small one is done first, with nothing flashed. */
@@ -341,13 +345,24 @@ export function useClipboardActions(
         made();
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
-          const text = onCoordinates ? (await readClipboard(["text"]))?.text : undefined;
-          const structures = text ? readCoordinates(text, quotedTables()) : [];
+          const text = (await readClipboard(["text"]))?.text;
+          const structures = text && onCoordinates ? readCoordinates(text, quotedTables()) : [];
           if (structures.length) {
             pastes.current = now;
             onCoordinates!(structures, at);
             return;
           }
+          // (text that holds none: a table where it has tabs - before a picture, as a spreadsheet gives one of its cells too -, else words,
+          //  after one: utils/textOnPage)
+          const put = text ? textPut(text) : null;
+          const onPage = (words: { text: string; grid?: WordsGrid }) => {
+            pastes.current = now;
+            const st = store.getState();
+            const id = st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid });
+            st.clearSel();
+            st.selectCaptions([id]);
+          };
+          if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
           const png = await pictureOnClipboard();
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
@@ -356,7 +371,8 @@ export function useClipboardActions(
             store.getState().addPictures([picture], at);
             return;
           }
-          onError("There is nothing on the clipboard that reads as a structure or a picture.");
+          if (put && "text" in put) return onPage(put);
+          onError(put ? put.why : "There is nothing on the clipboard that reads as a structure or a picture.");
           return;
         }
         pastes.current = now;

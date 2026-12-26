@@ -32,6 +32,8 @@ import { WholeTexts2D } from "./Labels2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
+import { TableRules2D } from "./TableRules2D";
+import { cellsOnWay, tableLaid, type TableLaid } from "../../../../lib/chem/tableWords";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { useThingRef } from "../presenting/talkAway";
@@ -159,7 +161,10 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: set again as its typeface's letters come in
   }, [shown, fs, opts, set, fonts, ending]);
   // set in other lines - the arrow made longer, a neighbour gone or come nearer, let go of its arrow: each word goes over from where it was (TAU.quick)
-  const relaid = useRelaid(c, out, aside, laid, opts, set);
+  const over = useRelaid(c, out, aside, laid, opts, set);
+  // (a table whose cells have other places - a row taken back, a column wider: each goes over to its own)
+  const cells = useCellsOver(c, laid, fs, set);
+  const relaid = c.grid ? cells : over;
   // its typeface changed: the words in the one it had fading out as those in its new one fade in (TAU.quick)
   const [face, setFace] = useState(c.font);
   const [going, setGoing] = useState<{ font: string | undefined; items: readonly TextItem[] } | null>(null);
@@ -191,6 +196,7 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
           onDrawn={f.font === face ? () => store.getState().captionShown(c.id) : undefined}
         />
       ))}
+      {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} />}
       <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} />
       {relaid.way}
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
@@ -246,6 +252,22 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
   }, [from, laid.items, c, out, aside, opts, set]);
   const way = from ? <Eased key={`lines-${from.n}`} from={0} to={1} onStep={(k) => setFrom((f) => (f && k < 1 ? { ...f, k } : null))} /> : null;
   return { items, way };
+}
+
+/** A table's cells as they go over from the places they had to those they have now - on the page: a table is kept by its middle, which moves as it grows - and what moves them on; `useRelaid`'s, for a table. */
+function useCellsOver(c: InLines, laid: Laid, fs: number, set: LabelSet): { items: readonly TextItem[]; way: ReactNode } {
+  const now = c.grid ? { laid: tableLaid({ ...c, grid: c.grid }, fs, wordsLabelSet(c, set)), at: { x: c.x, y: c.y }, text: c.text } : null;
+  const [was, setWas] = useState(now);
+  const [going, setGoing] = useState<{ at: (u: number) => TextItem[]; k: number; n: number } | null>(null);
+  if (now && was?.laid !== now.laid) {
+    const corner = (l: TableLaid) => ({ x: -l.w / 2, y: l.h / 2 });
+    const [from, to] = [was && corner(was.laid), corner(now.laid)];
+    setWas(now);
+    const at = was && from ? cellsOnWay(was.laid, now.laid, { x: from.x + was.at.x - now.at.x, y: from.y + was.at.y - now.at.y }, to) : null;
+    setGoing(at ? { at, k: 0, n: (going?.n ?? 0) + 1 } : null);
+  } else if (now && was && (was.at.x !== now.at.x || was.at.y !== now.at.y)) setWas(now);
+  const items = useMemo(() => (going ? going.at(going.k).map((t) => (c.font ? { ...t, family: c.font } : t)) : laid.items), [going, laid.items, c.font]);
+  return { items, way: going ? <Eased key={`cells-${going.n}`} from={0} to={1} onStep={(k) => setGoing((g) => (g && k < 1 ? { ...g, k } : null))} /> : null };
 }
 
 /** A number going from `from` to `to`, eased (TAU.quick): there only as long as it goes - `onStep` told each frame's, the last `to`. */
@@ -409,12 +431,12 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
           const r = wordsSet(o, opts, labelSetOf(opts));
           return { ...o, halfW: r.halfW, halfH: r.halfH };
         });
-      // (words that belong to a structure stay its, put down near an arrow or not)
+      // (words that belong to a structure stay its, put down near an arrow or not; a table is no arrow's)
       // (put down as they were typed, whatever lines they were laid in over the arrow they came from)
       const typed = wordsSet(asTyped(c), opts, labelSetOf(opts));
-      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of ? [] : s.arrows, opts.fontPx, others);
+      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of || c.grid ? [] : s.arrows, opts.fontPx, others);
       // (the words of a cycle's arrow stay its, put down near where it sets them; taken well away, free - and free words put down there, those of an arrow with none, its)
-      const branch = c.of || placed.arrow != null ? null : branchDropped(s.cycles, s.captions, c, placed, { w: halfW, h: halfH });
+      const branch = c.of || c.grid || placed.arrow != null ? null : branchDropped(s.cycles, s.captions, c, placed, { w: halfW, h: halfH });
       s.updateCaption(c.id, { x: placed.x, y: placed.y, arrow: placed.arrow ?? null, ...(c.of ? {} : { branch }) }, gesture);
     };
     window.addEventListener("pointermove", onMove);
@@ -568,7 +590,8 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       ))}
       {glowing && <LitAndShaded boxes={pressedIn(c, laid, margin, TO_ARROW * fs)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
-      {(hovered || resizing) && (
+      {/* (a table is as wide as its columns) */}
+      {(hovered || resizing) && !c.grid && (
         <>
           <CaptionEdge side={-1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} />
           <CaptionEdge side={1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} />

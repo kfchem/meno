@@ -113,6 +113,17 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 
 A structure's name or number goes under it with *Add text*, on the right-click menu of the structure chosen whole, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. A number typed so - *4*, *5a*, *A* - is set bold, as *Number compounds* sets one, and a bold one typed over stays bold. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
 
+## A table {#table}
+
+Copy cells from a spreadsheet and paste them on empty paper: they are a table, with its middle at the pointer. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
+
+- Click the table once to choose it, and again to type in it. Tab goes to the next cell, and from the last cell to a new row. Enter goes to the cell below, and in the last row it finishes the table. Shift+Enter starts a new line inside a cell.
+- Formulas are set as you type them, as in any words. Right-click the table for *Size*, *Bold*, *Align* and the rest.
+- *Lines*, on the same menu, draws three lines (over the table, under its first row and at its foot), all of them, or none.
+- An empty row goes when you press Backspace in it.
+- Move, copy, delete and undo a table as you do words. It goes into slides, SVG, PDF and copied pictures as it looks on the page.
+- A table of more than 2,000 cells is not pasted: copy a part of it.
+
 ## Arrows and cycles {#arrows}
 
 *Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic*, *No reaction* or *Dipole* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.

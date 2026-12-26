@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import { captionPlaceAt, captionSet, marksAll, stylesOf, wordsSet, type Words } from "./captions";
+import { CELL_BREAK, cellsOf, cellsOnWay, cellText, DEFAULT_TABLE_LINES, gridRead, keptTable, ruleEnds, rulesBetween, tableLaid, tablePlaces, tableText, type WordsGrid } from "./tableWords";
+
+const SIZES = { fontPx: 10 };
+const ROWS = [
+  ["entry", "Ar", "product", "yield (%)"],
+  ["1", "Ph", "4a", "92"],
+  ["2", "4-MeOC6H4", "4b", "88"],
+  ["3", "4-CF3C6H4", "4c", "71"],
+  ["4", "2-naphthyl", "4d", "85"],
+];
+const table = (rows: string[][], grid: WordsGrid = {}, more: Partial<Words> = {}): Words & { grid: WordsGrid } => ({ text: tableText(rows), x: 0, y: 0, grid, ...more });
+const keysOf = (c: Words) => (wordsSet(c, SIZES).rules ?? []).map((r) => r.key);
+
+describe("a table's text", () => {
+  it("has a tab between cells and a line end between rows, short rows filled up, what parts cells inside one taken out", () => {
+    expect(tableText([["a", "b"], ["c"]])).toBe("a\tb\nc\t");
+    expect(cellText('a "b"\r\nc\td')).toBe(`a "b"${CELL_BREAK}c d`);
+    expect(cellsOf("a\tbc\n\td").flat()).toEqual([
+      { row: 0, column: 0, from: 0, to: 1 },
+      { row: 0, column: 1, from: 2, to: 4 },
+      { row: 1, column: 0, from: 5, to: 5 },
+      { row: 1, column: 1, from: 6, to: 7 },
+    ]);
+  });
+
+  it("is kept without the spaces at its cells' ends and the empty rows at its foot, each letter with its own style", () => {
+    const text = " a \tb\n\t\nc\n\t";
+    const styles = stylesOf(text.length, [{ from: 1, to: 2, bold: true }, { from: 8, to: 9, italic: true }]);
+    const kept = keptTable(text, styles);
+    expect(kept.text).toBe("a\tb\n\t\nc\t");
+    expect(kept.styles).toHaveLength(kept.text.length);
+    expect(kept.styles.map((s, i) => (s ? [kept.text[i], s] : null)).filter(Boolean)).toEqual([["a", { bold: true }], ["c", { italic: true }]]);
+    expect(keptTable("\t\n \t", []).text).toBe("");
+  });
+
+  it("is read back as a table where its grid reads, and no other words are", () => {
+    expect(gridRead({})).toEqual({});
+    expect(gridRead({ lines: "all", head: 0, aligns: ["left"], widths: [null, 12] })).toEqual({ lines: "all", head: 0, aligns: ["left"], widths: [null, 12] });
+    expect(gridRead({ lines: "dotted", head: 1.5, widths: ["x"], aligns: ["up"] })).toEqual({});
+    for (const v of [undefined, null, "three", [], 1]) expect(gridRead(v)).toBeNull();
+  });
+});
+
+describe("a table set", () => {
+  it("sets each cell as words are, a formula's counts low, under one another in columns that do not meet", () => {
+    const c = table(ROWS);
+    const { items, halfW, halfH } = wordsSet(c, SIZES);
+    expect(items.map((t) => t.text)).toEqual(ROWS.flat());
+    const low = items[ROWS.flat().indexOf("4-CF3C6H4")].runs!.filter((r) => r.sub).map((r) => r.text);
+    expect(low.join("")).toBe("364");
+    const laid = tableLaid(c, 10);
+    expect([laid.xs.length, laid.ys.length]).toEqual([5, 6]);
+    expect([halfW, halfH]).toEqual([laid.w / 2, laid.h / 2]);
+    laid.cells.forEach((r, i) =>
+      r.forEach((cell, k) => {
+        expect(cell.x - cell.set.wide / 2).toBeGreaterThan(laid.xs[k]);
+        expect(cell.x + cell.set.wide / 2).toBeLessThan(laid.xs[k + 1]);
+        expect(cell.y).toBeLessThan(laid.ys[i]);
+        expect(cell.y).toBeGreaterThan(laid.ys[i + 1]);
+      }),
+    );
+    // (centred unless they say: every cell of a column about one middle)
+    expect(new Set(laid.cells.map((r) => r[1].x)).size).toBe(1);
+  });
+
+  it("lays its columns' cells to a side where they say, and a column as wide as it is given, its words broken in it", () => {
+    const left = tableLaid(table([["ab", "c"], ["a", "c"]], { aligns: ["left", "right"] }), 10);
+    expect(left.cells[0][0].x - left.cells[0][0].set.wide / 2).toBeCloseTo(left.cells[1][0].x - left.cells[1][0].set.wide / 2, 9);
+    expect(left.cells[1][0].x).toBeLessThan(left.cells[0][0].x);
+    const free = tableLaid(table([["one two three four", "c"]]), 10);
+    const set = tableLaid(table([["one two three four", "c"]], { widths: [45, null] }), 10);
+    expect(free.cells[0][0].set.lines).toBe(1);
+    expect(set.cells[0][0].set.lines).toBeGreaterThan(1);
+    expect(set.xs[1]).toBeCloseTo(45 + 16, 9);
+    expect(set.h).toBeGreaterThan(free.h);
+  });
+
+  it("makes a row as tall as its tallest cell, the first lines of all on one line", () => {
+    const l = tableLaid(table([["a", `b${CELL_BREAK}c`], ["d", "e"]]), 10);
+    expect(l.cells[0].map((c) => c.set.lines)).toEqual([1, 2]);
+    expect(l.items[0].y).toBeCloseTo(l.items[1].y, 9);
+    expect(l.ys[0] - l.ys[1]).toBeCloseTo(l.ys[1] - l.ys[2] + 12.5, 9);
+  });
+
+  it("is drawn with three lines unless it says otherwise: over it, under its head, at its foot; round every cell; or none", () => {
+    expect(DEFAULT_TABLE_LINES).toBe("three");
+    expect(keysOf(table(ROWS))).toEqual(["row-0", "row-1", "foot"]);
+    expect(keysOf(table(ROWS, { head: 2 }))).toEqual(["row-0", "row-2", "foot"]);
+    expect(keysOf(table(ROWS, { head: 0 }))).toEqual(["row-0", "foot"]);
+    // (one row: no head apart from the rest)
+    expect(keysOf(table([["a", "b"]]))).toEqual(["row-0", "foot"]);
+    expect(keysOf(table(ROWS, { lines: "all" }))).toHaveLength(6 + 5);
+    expect(keysOf(table(ROWS, { lines: "none" }))).toEqual([]);
+    // (nothing else moves with them)
+    expect(wordsSet(table(ROWS, { lines: "none" }), SIZES).items).toEqual(wordsSet(table(ROWS), SIZES).items);
+    const { rules, halfW, halfH } = wordsSet(table(ROWS), SIZES);
+    expect(rules![0]).toMatchObject({ x1: -halfW, x2: halfW, y1: halfH, y2: halfH });
+    expect(rules![2]).toMatchObject({ x1: -halfW, x2: halfW });
+    expect(rules![2].y1).toBeCloseTo(-halfH, 9);
+    expect(ruleEnds({ x1: 0, y1: 0, x2: 10, y2: 0, key: "" }, 2)).toEqual([{ x: -1, y: 0 }, { x: 11, y: 0 }]);
+    expect(ruleEnds({ x1: 0, y1: 0, x2: 0, y2: -10, key: "" }, 2)).toEqual([{ x: 0, y: 1 }, { x: 0, y: -11 }]);
+  });
+
+  it("stands about where its words are, and leaves words without a grid as they were", () => {
+    const c = table(ROWS, {}, { x: 30, y: -7 });
+    const [at, middle] = [wordsSet(c, SIZES), wordsSet(c, SIZES, undefined, { x: 0, y: 0 })];
+    expect(at.items[3].x - middle.items[3].x).toBeCloseTo(30, 9);
+    expect(at.rules![0].y1 - middle.rules![0].y1).toBeCloseTo(-7, 9);
+    const { grid: _grid, ...words } = c;
+    expect(wordsSet(words, SIZES)).toEqual(captionSet(c.text, 30, -7, 10));
+  });
+
+  it("marks a cell's own letters, not the same letters of another", () => {
+    const text = tableText([["ab", "ab"]]);
+    const { items } = wordsSet({ ...table([["ab", "ab"]]), marks: marksAll(text, undefined, { bold: true }).map((m) => ({ ...m, from: 3, to: 5 })) }, SIZES);
+    expect(items.map((t) => t.runs!.some((r) => r.bold))).toEqual([false, true]);
+  });
+});
+
+describe("a place in a table", () => {
+  const c = table(ROWS);
+  const places = tablePlaces(c, 10);
+
+  it("is one for each letter and each cell's end, in its own cell", () => {
+    expect(places.at).toHaveLength(c.text.length + 1);
+    for (const cell of places.cells!)
+      for (let k = cell.from; k <= cell.to; k++) {
+        expect(places.at[k].x).toBeGreaterThan(cell.x0);
+        expect(places.at[k].x).toBeLessThan(cell.x1);
+        expect(places.lines[places.at[k].line].y).toBeLessThan(cell.y1);
+      }
+  });
+
+  it("is found by a press in the cell pressed, however far from its letters", () => {
+    for (const cell of places.cells!) {
+      const at = captionPlaceAt(places, { x: cell.x0 + 0.1, y: cell.y0 + 0.1 });
+      expect(at).toBe(cell.from);
+      expect(captionPlaceAt(places, { x: cell.x1 - 0.1, y: cell.y1 - 0.1 })).toBe(cell.to);
+    }
+    // (outside it: the nearest cell)
+    expect(captionPlaceAt(places, { x: -100, y: 100 })).toBe(0);
+    expect(captionPlaceAt(places, { x: 1000, y: -1000 })).toBe(c.text.length);
+  });
+});
+
+describe("a table as it changes", () => {
+  it("keeps the texts that did not move, for what draws them to leave as they are", () => {
+    const grid: WordsGrid = {};
+    const a = tableLaid(table(ROWS, grid), 10);
+    // (a letter typed in a cell narrower than its column)
+    const b = tableLaid(table(ROWS.map((r, i) => (i === 1 ? ["1", "Ph", "4ab", "92"] : r)), grid), 10);
+    expect(b.items.filter((t, i) => t !== a.items[i])).toHaveLength(1);
+    expect(tableLaid(table(ROWS, grid), 10)).toBe(a);
+  });
+
+  it("takes each cell and each line over to its new place, one line going and one coming where they are", () => {
+    const [a, b] = [tableLaid(table(ROWS), 10), tableLaid(table([["entry number", ...ROWS[0].slice(1)], ...ROWS.slice(1)]), 10)];
+    const at = cellsOnWay(a, b, { x: 0, y: 0 }, { x: 0, y: 0 })!;
+    expect(at(1).map((t) => t.x)).toEqual(b.items.map((t) => t.x));
+    expect(at(0)[1].x).toBeCloseTo(a.items[1].x, 9);
+    expect(at(0.5)[1].x).toBeCloseTo((a.items[1].x + b.items[1].x) / 2, 9);
+    expect(cellsOnWay(a, a, { x: 0, y: 0 }, { x: 0, y: 0 })).toBeNull();
+    const three = a.rules.map((r) => ({ ...r, strength: 1 }));
+    const half = rulesBetween(three, tableLaid(table(ROWS, { lines: "none" }), 10).rules, 0.5);
+    expect(half.map((r) => r.strength)).toEqual([0.5, 0.5, 0.5]);
+    const all = rulesBetween(three, tableLaid(table(ROWS, { lines: "all" }), 10).rules, 0.25);
+    expect(all.filter((r) => r.strength === 1).map((r) => r.key)).toEqual(["row-0", "row-1", "foot"]);
+    expect(all.filter((r) => r.strength === 0.25)).toHaveLength(3 + 5);
+    expect(rulesBetween(three, b.rules, 1)).toEqual(b.rules.map((r) => ({ ...r, strength: 1 })));
+  });
+});

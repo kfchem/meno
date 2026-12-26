@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { act } from "react";
+import { createRoot, extend } from "@react-three/fiber";
+import { connectStoreToDocument, storeOf } from "./store";
+import { createWorkspaceDocument } from "./document";
+import { useClipboardActions } from "./clipboardActions";
+import { writeClipboard } from "../../../lib/clipboard";
+import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
+import type { CoordinateStructure } from "../../../lib/io/coordinates";
+
+// What text pasted on empty paper is (docs/EDITOR-2D.md, *Copy, cut and paste*): the hook mounted in a renderer that draws nothing, so
+// that it runs as the page runs it, with Meno's own readers.
+
+// (a picture on the clipboard is asked for, and none is made: this page has nothing to read one with)
+const asked = vi.hoisted(() => ({ pictures: 0 }));
+vi.mock("./utils/pictures", async (original) => ({
+  ...(await original<typeof import("./utils/pictures")>()),
+  pictureOnClipboard: async () => (asked.pictures++, new Uint8Array([137, 80, 78, 71])),
+  pictureToAdd: async () => null,
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE as never);
+
+const unmounts: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const u of unmounts.splice(0)) await u();
+});
+
+/** What a paste of `text` at (3, 4) does to an empty page: its atoms, its words, the coordinates shown, and what is said. */
+async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] = []) {
+  const doc = createWorkspaceDocument();
+  const store = storeOf(doc);
+  connectStoreToDocument(store, doc);
+  const said: string[] = [];
+  const shown: CoordinateStructure[] = [];
+  const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
+  function Probe() {
+    out.clip = useClipboardActions(store, (m) => said.push(m), undefined, (s) => shown.push(...s));
+    return null;
+  }
+  const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(canvas);
+  const none = () => undefined;
+  const gl = new Proxy({ render: none, getPixelRatio: () => 1, domElement: { style: {}, addEventListener: none, removeEventListener: none }, xr: { enabled: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } }, {
+    get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === "then" ? undefined : none),
+  });
+  await act(async () => {
+    await root.configure({ gl: gl as never, size: { width: 10, height: 10, top: 0, left: 0 }, frameloop: "never" });
+    root.render(<Probe />);
+  });
+  unmounts.push(() => act(async () => void root.unmount()));
+  await writeClipboard([...also, { flavor: "text", text }]);
+  await act(async () => void (await out.clip!.paste({ x: 3, y: 4 })));
+  const s = doc.getState();
+  return { doc, store, said, shown, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
+}
+const MOL = ["", "  hand-written", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.2990    0.7500    0.0000 C   0  0", "    2.5981    0.0000    0.0000 O   0  0", "  1  2  1  0", "  2  3  1  0", "M  END", ""].join("\n");
+
+const NOTHING = "There is nothing on the clipboard that reads as a structure or a picture.";
+
+describe("text meant as a structure, pasted on empty paper", () => {
+  // (each as it went before a text was put on the page as words or a table)
+  it.each([
+    ["a SMILES", "CCO", "CCO"],
+    ["one with spaces and a line end round it", "  c1ccccc1O\n", "CCCCCCO"],
+    ["two structures in one SMILES", "CCO.CCN", "CCOCCN"],
+    ["a MOL file", MOL, "CCO"],
+    ["an SD file's record", `${MOL}> <name>\nx\n\n$$$$\n`, "CCO"],
+  ])("%s is the structure", async (_what, text, atoms) => {
+    const p = await pasted(text);
+    expect([p.atoms.join(""), p.captions, p.said]).toEqual([atoms, [], []]);
+  });
+
+  it.each([
+    ["a SMILES mistyped", "C1CC(C", "Paste failed: This SMILES could not be read: a ring is left open: 1 is opened and not closed."],
+    ["a name of one word", "aspirin", "Paste failed: This SMILES could not be read: a is not an element."],
+    ["an InChI", "InChI=1S/CH4/h1H4", "Paste failed: This SMILES could not be read: h is not an element."],
+    ["a SMILES with a tab and a name", "CCO\tethanol", NOTHING],
+    ["a list of them", "CCO\tethanol\nCCN\tethylamine", NOTHING],
+    ["a list of SMILES", "CCO\nCCN\n", NOTHING],
+    ["a CSV of SMILES", "SMILES,name\nCCO,ethanol\nCCN,ethylamine", NOTHING],
+    ["a CSV with a column of them further on", "name;canonical_smiles\nethanol;CCO", NOTHING],
+    ["a spreadsheet's column of them", "entry\tSMILES\tyield\n1\tCCO\t92", NOTHING],
+  ])("%s is said as before, and nothing is put down", async (_what, text, said) => {
+    const p = await pasted(text);
+    expect([p.atoms, p.captions, p.said]).toEqual([[], [], [said]]);
+  });
+
+  it("coordinates are shown first, with tabs between them too", async () => {
+    const p = await pasted("O\t0.000\t0.000\t0.000\nH\t0.960\t0.000\t0.000\nH\t-0.240\t0.930\t0.000");
+    expect([p.shown.length, p.captions, p.said]).toEqual([1, [], []]);
+  });
+});
+
+describe("other text pasted on empty paper", () => {
+  const CELLS = "entry\tAr\tproduct\tyield (%)\r\n1\tPh\t4a\t92\r\n2\t4-MeOC6H4\t4b\t88\r\n3\t4-CF3C6H4\t4c\t71\r\n4\t2-naphthyl\t4d\t85\r\n";
+
+  it("is a table where it has tabs, at the pointer, selected, one step to undo", async () => {
+    const p = await pasted(CELLS);
+    expect(p.said).toEqual([]);
+    expect(p.captions).toMatchObject([{ x: 3, y: 4, grid: {}, text: CELLS.replace(/\r/g, "").trimEnd() }]);
+    expect(p.captions[0].text.split("\n").map((r) => r.split("\t").length)).toEqual([4, 4, 4, 4, 4]);
+    expect([...p.store.getState().selCaptions]).toEqual([p.captions[0].id]);
+    p.doc.undo();
+    expect(p.doc.getState().captions ?? []).toEqual([]);
+  });
+
+  it("has a cell's quotes and line ends read as a spreadsheet writes them, and rows as long as the longest", async () => {
+    expect((await pasted('"a ""b""\nc"\td\ne')).captions[0].text).toBe('a "b"\u2028c\td\ne\t');
+  });
+
+  it("is a table of reagents and yields, though each reagent reads as a SMILES too", async () => {
+    expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({});
+  });
+
+  it("is words where it has none, as typed, and a list with its levels", async () => {
+    for (const text of ["acetic acid", "Reagents and conditions: a) NaH, THF, 0 °C\nb) MeI, 2 h", "• one\n\t• two"]) {
+      const p = await pasted(`${text}\n`);
+      expect([p.said, p.captions.length, p.captions[0].text, p.captions[0].grid]).toEqual([[], 1, text, undefined]);
+    }
+  });
+
+  it("is a table before the picture a spreadsheet gives of its cells, and words only after one", async () => {
+    asked.pictures = 0;
+    expect((await pasted("a\tb")).captions).toHaveLength(1);
+    expect(asked.pictures).toBe(0);
+    expect((await pasted("yellow oil")).captions).toHaveLength(1);
+    expect(asked.pictures).toBe(1);
+  });
+
+  it("puts nothing down of more cells or letters than the page takes at once, and says why; nor of blank text", async () => {
+    const many = await pasted(Array.from({ length: 201 }, () => new Array(10).fill("a").join("\t")).join("\n"));
+    expect([many.captions, many.said]).toEqual([[], [tooManyCells(201, 10)]]);
+    expect((await pasted(Array.from({ length: 200 }, () => new Array(10).fill("a").join("\t")).join("\n"))).captions).toHaveLength(1);
+    const long = await pasted("a b ".repeat(5001));
+    expect([long.captions, long.said]).toEqual([[], [tooManyLetters(20003)]]);
+    for (const blank of ["  \n", "\t\t\n\t\t"]) expect(await pasted(blank)).toMatchObject({ captions: [], said: [NOTHING] });
+  });
+});

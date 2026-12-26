@@ -32,6 +32,7 @@ import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
+import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
@@ -522,6 +523,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         ...(() => {
           const marks = marksRead(c.marks, c.text.length);
           return marks.length ? { marks } : {};
+        })(),
+        // (a table: words with a grid, over no arrow - lib/chem/tableWords)
+        ...(() => {
+          const grid = over ? null : gridRead(c.grid);
+          return grid ? { grid } : {};
         })(),
       }
     );

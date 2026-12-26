@@ -215,6 +215,7 @@ import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
+import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
 import { filmPlaying, playFilm } from "./components/pictureTextures";
@@ -3066,7 +3067,12 @@ function WorkspaceContent({
           })()}
           captionAlign={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
-            return c ? { now: c.align ?? "center", set: (align) => store.getState().updateCaption(c.id, { align }) } : undefined;
+            return c ? { now: c.grid && c.align === "justify" ? "left" : (c.align ?? "center"), cells: !!c.grid, set: (align) => store.getState().updateCaption(c.id, { align }) } : undefined;
+          })()}
+          tableLines={(() => {
+            const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
+            const grid = c?.grid;
+            return c && grid ? { now: grid.lines ?? DEFAULT_TABLE_LINES, set: (lines) => store.getState().updateCaption(c.id, { grid: { ...grid, lines } }) } : undefined;
           })()}
           words={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
@@ -3097,7 +3103,7 @@ function WorkspaceContent({
                 wordsEach(
                   ids.filter((id) => {
                     const w = st.captions.find((x) => x.id === id);
-                    return !!w && isList(w) !== toList;
+                    return !!w && !w.grid && isList(w) !== toList;
                   }),
                   "edit text",
                   (w) => {

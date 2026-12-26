@@ -2793,8 +2793,17 @@ V, as everywhere, and the same from the menus.
   carries one (an Office object as a Mac hands it back, Office's clip
   format as Word and PowerPoint hand it back, a PNG); an RXN file; a MOL
   file; then plain text that is a MOL file or a SMILES (drawn by the
-  engine, as a SMILES typed in Quick Add is). A picture with none of these
-  - a screenshot - goes on the page as a picture.
+  engine, as a SMILES typed in Quick Add is); text holding coordinates;
+  text with tabs, a table (*A table*, below) - before a picture, as a
+  spreadsheet gives one of its cells too -; a picture with none of these - a
+  screenshot -, a picture on the page; and other text, words on the page.
+  What goes on as a table or as words has its middle where the paste goes, is
+  selected, and is one step (utils/textOnPage). A text that lists structures
+  goes on as neither, and the paste says that it holds none it reads: a
+  SMILES first on every line, alone or before a name, or a column headed
+  SMILES whose first value reads as one. A number after the SMILES on each
+  line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
+  SMILES is written in is read as a SMILES, and what is wrong with it said.
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
@@ -5899,6 +5908,36 @@ All hover-based, as above.
   A copy or a cut with nothing selected and no structure under the
   pointer says so ("Nothing to copy"), and leaves the clipboard as it was;
   so does one with only a conversation, a wire or a mark selected.
+- **A table** is words with a grid (lib/chem/tableWords): their text has a
+  tab between two cells and a line end between two rows, a line break inside
+  a cell being U+2028, and `grid` says the rest - columns' widths, where they
+  are given one, how cells lie in them, how many rows are its head (one,
+  unless said) and its lines. Each cell is set as any words are, so that
+  formulas, letters' styles, the size, the typeface, moving, copying, slides,
+  undo and pictures are the words'. A column is as wide as its widest cell, a
+  row as tall as its tallest, their first lines level; cells are centred, or
+  lie as the words are aligned.
+  - *Its lines*: over it, under its head and at its foot; round every cell;
+    or none - *Lines* in its menu, one row that opens in place (*Three*,
+    *All*, *None*). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    They are as wide as the bonds', in the labels' colour, drawn in WebGL
+    beside the letters (components/TableRules2D), and lines in a picture.
+  - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
+    one before, its words selected; from the last cell, a row put in under
+    it. Enter, the cell below; in the last row the table is kept, as words
+    are. Shift+Enter breaks the line in the cell. Up and down stay in the
+    column. What is deleted or typed across cells empties them and leaves
+    them; Backspace or Delete in an empty row takes the row away. What is
+    pasted in a cell stays in it. Its top left corner stays where it is.
+    Empty rows at its foot go as it is kept; emptied whole, it goes.
+  - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
+    as an undo or a choice changes them; more than 400 texts to move are where
+    they are to be at once (`MOST_EASED`).
+  - It is over no arrow, and has no edge to drag: it is as wide as its columns.
+  - A paste of more than 2,000 cells, or 20,000 letters of words, puts nothing
+    down and says so. Measured here, the layout alone, of 200 rows by 8
+    columns: 34 ms as it is first set, 0.7 ms for a letter typed, under 0.1 ms
+    for a step of a drag; 20,000 letters of words, 57 ms.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or

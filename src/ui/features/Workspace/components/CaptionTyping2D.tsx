@@ -34,7 +34,7 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet } from "../../../../lib/chem/captions";
+import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
 import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
 import { typefaceRead } from "../../../fonts/typefaces";
 import { faceFor } from "../utils/wordsFont";
@@ -59,7 +59,10 @@ import { pressedIn, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
-import { pageField } from "./pageField";
+import { enterKey, pageField } from "./pageField";
+import { TableRules2D } from "./TableRules2D";
+import { TableEditor } from "../utils/tableEditor";
+import { keptTable, tableLaid, tablePlaces } from "../../../../lib/chem/tableWords";
 
 /** How far round the words they are lit, and taken as theirs by a press, in ems; how strongly the light shows. */
 const MARGIN = 0.3;
@@ -95,7 +98,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   // (its words as they were, or none: written in their own editor until they are kept)
   const [ed] = useState(() => {
     // (saved as they were being written: written on as they were)
-    const e = edit.words ?? new WordsEditor(caption?.text ?? "", caption?.marks);
+    const e = edit.words ?? new (caption?.grid ? TableEditor : WordsEditor)(caption?.text ?? "", caption?.marks);
     e.smart = () => useAppSettings.getState().words.smart;
     return e;
   });
@@ -117,6 +120,14 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   ed.face = ownSet.fontFamily ?? drawing;
   // (a box given a width, not over an arrow, keeps its top as it grows: where its top was as it opened)
   const [top] = useState(() => (caption?.width && caption.arrow == null ? caption.y + wordsSet(caption, opts, labelSetOf(opts)).halfH : null));
+  // (a table keeps its top left corner as it is typed in: where it was as it opened)
+  const grid = caption?.grid;
+  const [corner] = useState(() => {
+    if (!caption?.grid) return null;
+    const { halfW, halfH } = wordsSet(caption, opts, labelSetOf(opts));
+    return { x: caption.x - halfW, y: caption.y + halfH };
+  });
+  const tableOf = (t: string, m: Caption["marks"]) => ({ text: t, marks: m, align: caption?.align, lines: caption?.lines, grid: grid! });
   const cam = camera as THREE.OrthographicCamera;
   // (the view's zoom as the drawing takes it up: drawn again as it changes - drawnLayoutContext `useDrawnZoom`)
   const zoom = useDrawnZoom();
@@ -132,7 +143,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const marks = left ? caption?.marks : marksOf(ed.styles);
   const shownMarks = c ? marksOf(stylesThrough(ed.styles, { from: c.from, to: c.to, insert: c.text }, ed.setAs({ from: c.from, to: c.to, insert: c.text }))) : marks;
   // (set about their middle, drawn there: moved, nothing of them set again)
-  const typed = captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
+  // (a table's cells and lines, from its corner: lib/chem/tableWords)
+  const table = grid ? tableLaid(tableOf(shownText, shownMarks), fs, ownSet) : null;
+  const typed: CaptionSet = table ? { items: table.items, halfW: table.w / 2, halfH: table.h / 2 } : captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
   // (over an arrow, or going over one as they are kept: in lines in the room there, as they will lie - docs/EDITOR-2D.md, *Text*)
   const page = useArrowWordsPage();
   const others = useMemo(() => (page.captions ?? []).filter((o) => o.id !== edit.id).map((o) => ({ ...o, ...halfOf(wordsSet(o, opts, set)) })), [page.captions, edit.id, opts, set]);
@@ -158,12 +171,12 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const beyond = !caption ? edit.beyond : undefined;
   // (the words of a cycle's arrow, written again: their side facing its end kept the gap clear of it as they grow or shrink, any move by hand kept)
   const [byArrow] = useState(() => (caption?.branch ? branchOpened(store.getState().cycles, caption, styleOf(store.getState().docStyle)) : null));
-  const at = lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : opened;
+  const at = corner ? { x: corner.x + laid.halfW, y: corner.y - laid.halfH } : lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : opened;
   // (without what the IME has so far: in lines of their own, where those stand)
   const before = c ? lies(text, marks) : lying;
   const stood = before?.breaks ? before : at;
-  const places = captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
-  const shown = c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
+  const places = corner ? tablePlaces(tableOf(text, marks), fs, ownSet, corner) : captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
+  const shown = c && corner ? tablePlaces(tableOf(shownText, shownMarks), fs, ownSet, corner) : c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
   // what is drawn: the caret, what is selected and the light round them as the words drawn have them - those last given, until they are drawn
   const latest = useRef<WritingDrawn | null>(null);
   const drawnNow = useRef<WritingDrawn | null>(null);
@@ -198,7 +211,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (the word last typed ended as they are kept)
     if (keep) ed.kept();
     // (without the spaces hung at its lines' ends - nothing drawn moves - nor blank lines around it; the letters' marks with what is kept)
-    const words = keptWords(ed.text, ed.styles);
+    const words = (grid ? keptTable : keptWords)(ed.text, ed.styles);
     const text = words.text;
     // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
     const one = oneFace(text, words.styles);
@@ -211,6 +224,10 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     let still: number | null = edit.id;
     if (keep) {
       const half = (t: string) => {
+        if (grid) {
+          const l = tableLaid(tableOf(t, kept), fs, keptSet);
+          return { w: l.w / 2, h: l.h / 2 };
+        }
         const r = captionSet(t, 0, 0, fs, keptSet, caption?.width, caption?.align, kept, lineEms);
         return { w: r.halfW, h: r.halfH };
       };
@@ -238,7 +255,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         // (over an arrow: kept clear of it as it grows or shrinks; a box, its top where it was)
         const arrow = caption.arrow != null ? s.arrows.find((a) => a.id === caption.arrow) : undefined;
         const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others) : null;
-        const y = tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
+        const y = corner ? { x: corner.x + half(text).w, y: corner.y - half(text).h } : tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }
     }
@@ -283,7 +300,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     else if (mod && !e.altKey && equals) ed.toggle("sub");
     else if (mod && e.shiftKey && (k === ">" || k === ".")) resize(1);
     else if (mod && e.shiftKey && (k === "<" || k === ",")) resize(-1);
-    // (Tab: a list's items in or out a level - and elsewhere nothing, the keys kept by the words rather than gone to the window, which would keep them)
+    // (in a table, Enter goes to the cell below - in its last row it keeps the table, as it keeps words)
+    else if (ed instanceof TableEditor && enterKey(e) && !e.shiftKey && !mod && !e.altKey) return ed.down();
+    // (Tab: a table's cells one after another, a list's items in or out a level - and elsewhere nothing, the keys kept by the words rather than gone to the window, which would keep them)
     else if (k === "Tab" && !mod && !e.altKey) ed.indent(e.shiftKey ? -1 : 1);
     else if (k === "Enter" && e.shiftKey && !mod && !e.altKey) ed.newLine();
     else return false;
@@ -386,7 +405,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={edit.words ? LIT : 0} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
       {/* (the type, made as it is first needed, waited for by what draws it: not by the field, which would be taken away meanwhile, and the keys with it) */}
-      <group position={[at.x, at.y, 0]}>
+      <group position={corner ? [corner.x, corner.y, 0] : [at.x, at.y, 0]}>
+        {table && <TableRules2D rules={table.rules} />}
         <WholeTexts2D texts={laid.items} onDrawn={onDrawn} family={caption?.font} />
       </group>
       {out}
