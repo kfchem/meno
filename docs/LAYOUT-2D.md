@@ -3118,18 +3118,42 @@ round, as elements either).
   ring round it, cyclam's four N or a porphyrin's - keeps them square,
   as a metal of four bonds in a ring does, with its other two ligands
   beside: four donors cannot stand on neighbouring spokes and close round
-  it. The wedge forms of the text are never made by
-  Meno - they state the hand, which Meno holds no record of - but one
-  drawn so is read and kept (EDITOR-2D.md, *Clean-up*).
+  it. **How its donors stand, stated whole** - by a drawing's wedges, a
+  SMILES's `@OH` or `@TB`, or places in 3D - is drawn with wedges where it
+  tells one compound from another (`chem/shapesLaid.ts`, on every path):
+  an octahedron as an upright line in the page, two hashed bonds above and
+  two solid below; a trigonal bipyramid about its upright axis, the
+  largest ligand beside it in the page, seen from above or, where that sets
+  a chelate's two bonds nearer each other, from below; a square pyramid under its upright
+  apex (Brecher 2006, ST-2.9 to ST-2.11). Six donors stay on the three
+  lines the layout gave them, chelate rings as they were: of the six ways
+  the form lies on those lines three state each hand, and the whole is
+  turned half round where that puts the solid bonds below. Five donors are
+  taken to the form's bonds, a chelate's ring closed again on two bonds 90
+  degrees apart or less, what joins its donors as it was. What cannot be
+  so drawn - a ligand of three donors or more on a metal of five, a metal
+  in perspective - is refused where the chemist drew it, and drawn plain
+  and said where a text gave it. A hand nobody stated is never drawn.
   Where a chelate's two donors are labelled and carry H - ethane-1,2-
   diamine's NH2 - and stand on neighbouring spokes, their H would meet
   each other and the metal's label: the two bonds to the metal are drawn
   longer, to 1.8 bonds (`CHELATE_OPENED`), each donor still on its own
   spoke, and the ring's other atoms set again with its own bonds one long
   and its angles opened (Brecher 2008, GR-4.3.5: of rings sharing an atom,
-  only the bonds to it lengthened; GR-4.3.7: no further than needed). A
-  chelate ring of other atoms - a glycinate's carbonyl, a bipyridine's
-  aromatic rings - is left as it is. A metal of four bonds with one
+  only the bonds to it lengthened; GR-4.3.7: no further than needed). Any
+  other ligand holding two donors in a ring of five or six with the metal
+  - a glycinate, an acetylacetonate, a catecholate - goes out to the same
+  length, its ring closed again with bonds one long, and one whose donors
+  lie in rings of its own - a bipyridine, a phenanthroline - to 2 bonds or
+  as wide as it is drawn alone: its rings are then regular and clear of
+  the next ligand's (`chem/chelatesRoom.ts`, after the layout, on every
+  path; with a hand stated and without). Where a group on such a ligand
+  still lies on the next - a tert-butyl, a phenyl or an ester at position 5
+  of a bipyridine - those bonds are 2.5 bonds long, or 2.75: the first
+  that parts them (`RINGS_WIDER`). A 1,10-phenanthroline, whose rings hold
+  its two donors a set way apart, cannot stand further out: such groups at
+  its positions 3 and 8 can lie on each other. A ligand of three donors or more
+  is left as it is. A metal of four bonds with one
   chelate is laid out square: the chelate's two ends side by side, its
   other two ligands on the right angles left. A tridentate - dien, tacn -
   is set meridional (its two outer donors on one line, its middle one on

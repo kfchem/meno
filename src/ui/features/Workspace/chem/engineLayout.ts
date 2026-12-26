@@ -28,6 +28,11 @@ import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } 
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { acrossIn, renumbered } from "../../../../lib/chem/perception/polyhedral";
+import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
+import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
+import { shapeLaid, type ShapeToLay } from "./shapesLaid";
+import { chelatesRoom } from "./chelatesRoom";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
@@ -62,6 +67,11 @@ export type LayoutJob = {
   arranged?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];
+  /**
+   * The other centres of five or six whose shape is stated whole, by input index: a drawing's wedge octahedron with a chelate, a trigonal
+   * bipyramid, a square pyramid, or what the structure's source gives (`Given.shaped`) - each laid out in its form (./shapesLaid).
+   */
+  shapes?: ShapeToLay[];
   /** The model atom each of the input's atoms is - but the stars the engine is given for rings bound atom by atom, after them. */
   ids: number[];
   /** Each ring or chain bound so: its metal and its atoms, by id - made one bond to its centre as it is laid out. */
@@ -124,6 +134,24 @@ function bondsAt(bonds: readonly { a: number; b: number }[]): Map<number, number
   return bondsOf;
 }
 
+/** Whether two of the donors of atom `m` are joined other than through it. */
+function chelated(bonds: readonly { a: number; b: number }[], m: number): boolean {
+  const near = bondsAt(bonds);
+  const others = (u: number) => (near.get(u) ?? []).map((k) => (bonds[k].a === u ? bonds[k].b : bonds[k].a));
+  const donors = others(m);
+  return donors.some((d) => {
+    const seen = new Set([m, d]);
+    for (const todo = [d]; todo.length; )
+      for (const v of others(todo.pop()!)) {
+        if (seen.has(v)) continue;
+        if (donors.includes(v)) return true;
+        seen.add(v);
+        todo.push(v);
+      }
+    return false;
+  });
+}
+
 /** An octahedron drawn with wedges: its metal and, for each donor, the way its spoke points (radians, the page's) and its bond's wedge. */
 export type Octahedron = { at: number; donors: { d: number; angle: number; stereo?: "up" | "down" }[] };
 
@@ -147,43 +175,21 @@ export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: numbe
     return { d, angle: ownMath.atan2(drawing.atoms[d].y - c.y, drawing.atoms[d].x - c.x), stereo: w ? (w.narrow === at ? w.stereo : null) : undefined, order: b.order };
   });
   // (a wedge narrow at its donor, or on a bond of more than one order: none of the forms)
-  if (spokes.some((s) => s.stereo === null || s.order !== 1) || !spokes.some((s) => s.stereo)) return null;
-  // (how far two spokes are from straight across)
+  if (spokes.some((s) => s.stereo === null || (s.stereo && s.order !== 1)) || !spokes.some((s) => s.stereo)) return null;
+  // (the form it is drawn in, by the one table of them; each line within 30 degrees of straight)
+  const drawn = shapeDrawn(spokesAt(drawing, at).map((s) => s.spoke));
+  if (drawn?.shape !== "OC-6") return null;
   const off = (p: number, q: number) => Math.abs((((p - q) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
-  const kinds = (i: number) => spokes[i].stereo ?? "plain";
-  // (of the fifteen ways to pair the six, those whose every pair is within 30 degrees of across and is two plain bonds or a solid and a
-  // hashed wedge: the straightest kept - not the first found)
-  let best: { worst: number } | null = null;
-  const pairings = (left: number[], acc: [number, number][]): void => {
-    if (!left.length) {
-      const worst = Math.max(...acc.map(([i, j]) => off(spokes[i].angle, spokes[j].angle)));
-      if (acc.every(([i, j]) => [kinds(i), kinds(j)].sort().join(",") === "plain,plain" || [kinds(i), kinds(j)].sort().join(",") === "down,up") && worst <= Math.PI / 6 && (!best || worst < best.worst)) best = { worst };
-      return;
-    }
-    const [i, ...rest] = left;
-    rest.forEach((j) => pairings(rest.filter((k) => k !== j), [...acc, [i, j]]));
-  };
-  pairings([0, 1, 2, 3, 4, 5], []);
-  if (!best) return null;
-  // (the order of the bonds' kinds round the metal one of the forms': the first, H P H S P S - its solid and hashed pairs each about
-  // a plain spoke - or the same solid and hashed changed round; the third, solid and hashed in turn; the fourth, P H P P S P. Two
-  // solid wedges on one side of the plain line, three side by side: none of them, and no hand is read from them)
-  const round = spokes.map((sp, i) => ({ t: sp.angle, k: kinds(i) === "up" ? "S" : kinds(i) === "down" ? "H" : "P" })).sort((p, q) => p.t - q.t);
-  const canonical = (seq: string) => {
-    const forms: string[] = [];
-    for (const w of [seq, [...seq].reverse().join("")]) for (const sw of [w, w.replace(/S/g, "x").replace(/H/g, "S").replace(/x/g, "H")]) for (let r = 0; r < 6; r++) forms.push(sw.slice(r) + sw.slice(0, r));
-    return forms.sort()[0];
-  };
-  const form = ["HPHSPS", "SHSHSH", "PHPPSP"].findIndex((f) => canonical(f) === canonical(round.map((x) => x.k).join("")));
-  if (form < 0) return null;
+  if (acrossIn({ metal: at, ...drawn }).some(([i, j]) => off(spokes[i].angle, spokes[j].angle) > Math.PI / 6)) return null;
+  const crossed = spokes.filter((s) => !s.stereo).length === 4;
   // (straightened as a whole onto its form's lines: 60 degrees apart for the first and third, 45 for the fourth - the set turned by the
   // middle one of how far each spoke is off them, so that one spoke drawn astray moves none of the others, each then put on the nearest)
-  const step = form === 2 ? Math.PI / 4 : Math.PI / 3;
+  const step = crossed ? Math.PI / 4 : Math.PI / 3;
   const offGrid = (t: number) => t - step * Math.round(t / step);
   const offs = spokes.map((sp) => offGrid(sp.angle));
   const middle = offs.reduce((b, u) => (offs.reduce((t, v) => t + Math.abs(offGrid(v - u)), 0) < offs.reduce((t, v) => t + Math.abs(offGrid(v - b)), 0) ? u : b), offs[0]);
   // (and upright, as the text draws each form - a line straight up - where the set is drawn within 7.5 degrees of that)
-  const upright = form === 2 ? 0 : Math.PI / 6;
+  const upright = crossed ? 0 : Math.PI / 6;
   const turn = Math.abs(offGrid(middle - upright)) < Math.PI / 24 ? upright : middle;
   const straight = (t: number) => turn + step * Math.round((t - turn) / step);
   return { at, donors: spokes.map(({ d, angle, stereo }) => ({ d, angle: straight(angle), ...(stereo ? { stereo } : {}) })) };
@@ -331,8 +337,17 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // engine can take: laid out, it would be lost, so it is not laid out.
   // (an octahedron drawn in one of the text's wedge forms is read - its pairs across and its hand - and kept as drawn: its wedges
   // say no tetrahedral centre's configuration, and are no reason to refuse)
-  const octahedra = drawing.atoms.flatMap((_, i) => wedgeOctahedron(drawing, i) ?? []);
-  const octahedral = new Set(octahedra.map((o) => o.at));
+  const octahedra = drawing.atoms.flatMap((_, i) => {
+    const o = wedgeOctahedron(drawing, i);
+    return o && !chelated(drawing.bonds, i) && o.donors.filter((d) => !d.stereo).length !== 2 ? [o] : [];
+  });
+  // (and any other centre of five or six whose wedges say its shape whole - one with a chelate too - is laid out in its form)
+  const shapes = unplaced
+    ? []
+    : shapesOfDrawing(part, drawing).flatMap((x): ShapeToLay[] =>
+        octahedra.some((o) => o.at === x.metal) ? [] : [{ ...x, drawn: true, ...(x.shape === "OC-6" && spokesAt(drawing, x.metal).every(({ spoke }) => spoke.kind !== "plain") ? { propeller: true as const } : {}) }],
+      );
+  const octahedral = new Set([...octahedra.map((o) => o.at), ...shapes.map((x) => x.metal)]);
   // (and at a centre whose configuration is given beside the drawing - by atom, `given` - the wedge is no reading of it: what is given is)
   const unread = unreadWedges(drawing, stereo).filter((i) => !octahedral.has(i) && !given.has(i));
   // (in a drawing the chemist made, cleaned up: laid out with none of those wedges - they said nothing - each such centre said so, why
@@ -360,7 +375,11 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const at = new Map(kept.map((i, k) => [i, k]));
   // (the octahedra drawn with wedges, by input index)
   const octs = octahedra.map((o) => ({ at: at.get(o.at)!, donors: o.donors.map((x) => ({ ...x, d: at.get(x.d)! })) }));
-  const withOcts = octs.length ? { octahedra: octs } : {};
+  const shapesAt = shapes.flatMap((x) => {
+    const y = renumbered(x, (i) => at.get(i));
+    return y ? [{ ...x, ...y }] : [];
+  });
+  const withOcts = { ...(octs.length ? { octahedra: octs } : {}), ...(shapesAt.length ? { shapes: shapesAt } : {}) };
   const folded = new Map<number, number[]>();
   for (const [h, c] of foldedInto) folded.set(at.get(c)!, [...(folded.get(at.get(c)!) ?? []), part.atoms[h].id]);
   // (a centre whose H the page refers to - an arrow to it: that H drawn whatever shows the centre, so that it is still there, the same
@@ -507,7 +526,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
-  const laid = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
+  const lined = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
+  const laid = shapesLaid(job, chelatesRoom(input, lined));
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
   // layout cannot yet put a fused tridentate's metal on its spokes, and a picture off the lines can show two donors
   // side by side that are across - refused, saying so, rather than drawn so)
@@ -1891,4 +1911,18 @@ export function octahedraKept(job: Pick<LayoutJob, "input" | "octahedra">, laid:
     }
   }
   return { ...laid, x, y, wedges };
+}
+
+/**
+ * `laid` with each centre whose shape is stated whole (`LayoutJob.shapes`) in its form (./shapesLaid). One the chemist drew that cannot be
+ * is refused, saying so; one a text or a molecule in 3D gives is left in plain bonds, its hand not drawn - which is said where it is put down.
+ */
+function shapesLaid(job: LayoutJob, laid: Layout2D): Layout2D {
+  let out = laid;
+  for (const s of job.shapes ?? []) {
+    const next = shapeLaid(job.input, s, out, job.shapes!.length === 1);
+    if (!next && s.drawn) throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
+    out = next ?? out;
+  }
+  return out;
 }

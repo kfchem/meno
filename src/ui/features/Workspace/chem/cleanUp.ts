@@ -44,6 +44,7 @@ import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrangedCentre } from "../../../../lib/chem/arrangement";
+import { renumbered } from "../../../../lib/chem/perception/polyhedral";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
@@ -1262,6 +1263,7 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
     cumulated: given.cumulated.flatMap(pairOnto),
     ...(configuration ? { configuration } : {}),
     ...(given.own ? { own: given.own.flatMap(centreOnto) } : {}),
+    ...(given.shaped ? { shaped: given.shaped.flatMap((x) => renumbered(x, atom) ?? []) } : {}),
   };
 }
 
@@ -1772,7 +1774,9 @@ const givenFits = (job: LayoutJob, model: Model) => job.ids.length === model.ato
  * plugin's, or - where it sent none - over the drawing's own reading, whose other centres and double bonds stand. The drawing laid out is
  * then held to the whole of it (`LayoutJob.stated`).
  */
-function withGiven(job: LayoutJob, model: Model, given: Given, ungivenDoubles: "kept" | "dropped" = "kept"): LayoutJob {
+function withGiven(read: LayoutJob, model: Model, given: Given, ungivenDoubles: "kept" | "dropped" = "kept"): LayoutJob {
+  // (and how the donors of a centre of five or six stand, where the text or the molecule in 3D says it whole: laid out in its form, ./shapesLaid)
+  const job = given.shaped?.length ? { ...read, shapes: [...given.shaped] } : read;
   const c = given.configuration;
   const own = given.own ?? [];
   // (and which face of a ring bound face-on its metal is on, where a molecule in 3D says it, or the text's marks at the ring's atoms: chem/facesDrawn)

@@ -19,7 +19,9 @@
  * its count kept, folded into the metal's, so that identity stays
  * stoichiometric), while one on a d- or f-block metal, a hydride ligands
  * are drawn round, stays an atom; which donors of a metal, and which of a
- * main-group atom's six bonds, are across from each other where given; and the end chalcogens on P, As, Sb, S, Se and Te
+ * main-group atom's six bonds, are across from each other where given, and
+ * how the donors of a centre of five or six stand, whole, where stated
+ * (perception/polyhedral); and the end chalcogens on P, As, Sb, S, Se and Te
  * as one form, whichever is drawn double or charged
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
@@ -32,6 +34,7 @@ import { aromaticForm } from "./perception/aromatic";
 import { arrangedCentre } from "./perception/elements";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
 import { partsOf } from "./perception/parts";
+import type { Polyhedral } from "./perception/polyhedral";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { donorsShared } from "./perception/donorEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
@@ -61,6 +64,8 @@ export type IdentityInput = {
   axes?: readonly Axial[];
   cumulated?: readonly Cumulated[];
   arrangements?: readonly Arranged[];
+  /** How the donors of a centre of five or six stand, whole, where that is stated (./perception/polyhedral): an octahedron's hand, a bipyramid's axis. One in no list is not stated: its donors across, where given, are all that is known. */
+  shaped?: readonly Polyhedral[];
   /** Its centres drawn in AND or OR groups (`IdentityGroup`); a centre in none is drawn absolute. */
   groups?: readonly IdentityGroup[];
   /** Why its composition is not stated, where a repeat unit's count is not (./repeatCount): the state's name. It is then the same as no other structure. */
@@ -111,12 +116,12 @@ function openKey(input: IdentityInput): string {
       .filter(([k, v]) => v !== undefined && !((k === "charge" || k === "hs") && v === 0))
       .sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0));
   const bonds = input.bonds.map((b) => JSON.stringify(tidy(b))).sort();
-  return JSON.stringify([input.atoms.map(tidy), bonds, input.axes ?? [], input.cumulated ?? [], input.arrangements ?? []]);
+  return JSON.stringify([input.atoms.map(tidy), bonds, input.axes ?? [], input.cumulated ?? [], input.arrangements ?? [], ...(input.shaped?.length ? [input.shaped] : [])]);
 }
 const OPEN_KEPT = 1024;
 
 function openNow(input: IdentityInput, m: number): boolean {
-  const others = hydrogensKeptOn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m) }, m);
+  const others = hydrogensKeptOn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m), ...(input.shaped ? { shaped: input.shaped.filter((x) => x.metal !== m) } : {}) }, m);
   const folded = plainHydrogenAtoms(others);
   // (the metal's place once the plain hydrogens are folded in: none of them is it)
   const at = m - folded.slice(0, m).filter(Boolean).length;
@@ -184,9 +189,10 @@ function compared(input: IdentityInput, before = false): LayoutInput {
  * symmetric structures), one structure may be written two ways, so a
  * duplicate can be missed; two different structures are still never
  * written the same, but by the rules identity follows (Kekulé structures,
- * bond-shift isomers, hydrogens folded in) and for the hand of an
- * octahedral centre, not yet told, which joins its enantiomers and, with
- * another such centre, its diastereomers (docs/WORKFLOWS-FOUNDATION.md).
+ * bond-shift isomers, hydrogens folded in: docs/WORKFLOWS-FOUNDATION.md).
+ * A centre of five or six whose donors' places are not stated whole is
+ * written as not stated, as a stereocentre with no wedge is: neither the
+ * one nor the other of what it may be.
  */
 export function identity(input: IdentityInput): { text: string; complete: boolean } {
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
@@ -197,9 +203,10 @@ export function identity(input: IdentityInput): { text: string; complete: boolea
 
 /**
  * The identity a structure had before the donors of a delocalised ligand were compared alike, and an iodine's or a xenon's end oxygens
- * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word).
+ * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word). The hand
+ * of an octahedron and the places about a centre of five, which no identity told then, are left out.
  */
-export function identityBefore(input: IdentityInput): { text: string; complete: boolean } {
+export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): { text: string; complete: boolean } {
   if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input, true);
   return input.groups?.length ? grouped(g, input) : written(g);

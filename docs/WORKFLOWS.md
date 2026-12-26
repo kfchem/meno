@@ -4563,10 +4563,24 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   marked `@` or `@@` by the face the metal is on. A centre with a lone pair,
   an aziridine's N or a cage's, is written after another atom and its
   rings are closed elsewhere, whichever atom was drawn first: readers
-  differ on the rest, docs/FILE-IO.md, *What is unclear today*). What
-  that SMILES does not
-  write - an axis, an odd cumulene's cis or trans, a metal's donors across
-  from each other where they tell isomers apart, centres drawn in an AND
+  differ on the rest, docs/FILE-IO.md, *What is unclear today*). How the
+  groups at a centre of four, five or six stand is written where it tells
+  one compound from another (`standings`), by the one number of its class
+  that puts its neighbours so, in the order the text gives them - a
+  hydrogen drawn on it an atom among them, `[H]`: `@TB1-20` for a trigonal
+  bipyramid and `@OH1-30` for an octahedron, and `@SP1-3` at a metal
+  surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) or drawn
+  with two wedges and two hashes. An octahedron drawn as three plain lines
+  has its mark where its mirror image is the same compound: cis- and
+  trans-[CoCl2(NH3)4]+. Fe(CO)5 and PtCl4 2-, one compound however their
+  groups stand, have none. The text is
+  SMILES as OpenSMILES specifies it, whether or not a program goes on to
+  read the mark. What that SMILES does not
+  write - an axis, an odd cumulene's cis or trans, a square pyramid, which
+  SMILES has no mark for, an octahedron in plain lines whose groups across
+  tell something and whose mirror image is another compound (Co(gly)3), a
+  plain X at a metal not surely square planar, which a tetrahedral one is
+  drawn as too, centres drawn in an AND
   or OR group (a SMILES would state one configuration of them), wedges
   that do not read, the face of such a ring drawn with a charge or a double
   bond out of it, and a centre or double bond the text cannot state

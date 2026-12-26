@@ -11,7 +11,7 @@ import type { identityInputOf } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import type { Model } from "../store/types";
 import { structureInputOf } from "../workflow/entries";
-import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { drawnFromSmiles, smilesUnplaced } from "../utils/smilesDrawn";
 import { SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
 import { seenId, type InScope, type SeenId } from "./scope";
 
@@ -40,6 +40,12 @@ const sameAs = (input: Input): string | undefined => {
   return found?.late ? undefined : found?.text;
 };
 
+/** What `smiles` says, as a search asks it: the reader's own reading where it states how a centre's five or six donors stand, which the plain drawing of it would lose. */
+const asked = (smiles: string): Input => {
+  const { input } = smilesUnplaced(smiles);
+  return input.shaped?.length ? input : structureInputOf(drawnFromSmiles(smiles)).input;
+};
+
 /**
  * The identities a "same" search reads - the SMILES's and each structure's in scope - asked of the worker first
  * (chem/identityOff), so that the search (`search`) works none out on the drawing thread.
@@ -48,7 +54,7 @@ export async function searchAsked(d: WorkspaceDocument, s: InScope, smiles: stri
   if (how !== "same") return;
   let query: Input;
   try {
-    query = structureInputOf(drawnFromSmiles(smiles)).input;
+    query = asked(smiles);
   } catch {
     return;
   }
@@ -62,7 +68,7 @@ export async function searchAsked(d: WorkspaceDocument, s: InScope, smiles: stri
 export function search(d: WorkspaceDocument, s: InScope, smiles: string, how: "same" | "holds"): Found | { why: string } {
   let query: Input;
   try {
-    query = structureInputOf(drawnFromSmiles(smiles)).input;
+    query = asked(smiles);
   } catch (e) {
     return { why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
   }

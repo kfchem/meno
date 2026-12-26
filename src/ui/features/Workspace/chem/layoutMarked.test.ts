@@ -314,15 +314,16 @@ describe("a centre whose wedges say no configuration, in a drawing the chemist m
   });
 
   it("is cleaned up so at a metal of four, an N+ with an H, an amine's N and a phosphorane's P, each saying why", async () => {
-    const wedged = (centre: Model["atoms"][number], around: Model["atoms"]) => ({
+    const wedged = (centre: Model["atoms"][number], around: Model["atoms"], at = [0]) => ({
       atoms: [centre, ...around],
-      bonds: around.map((o, k) => ({ id: 10 + k, a: centre.id, b: o.id, order: 1 as const, ...(k === 0 ? { stereo: "up" as const } : {}) })),
+      bonds: around.map((o, k) => ({ id: 10 + k, a: centre.id, b: o.id, order: 1 as const, ...(at.includes(k) ? { stereo: "up" as const } : {}) })),
     });
+    // (the phosphorane with two of its five bonds wedged, not side by side: no form of a bipyramid or a square pyramid)
     const cases: [Model, RegExp][] = [
       [wedged(atom(1, 0, 0, "Pt"), [atom(2, 0, 1, "Cl"), atom(3, -1, -0.5, "N"), atom(4, 1, -0.5, "Br"), atom(5, 0, -1)]), /\(it is a metal, whose groups are not surely tetrahedral, so a wedge at it states none\)/],
       [wedged({ ...atom(1, 0, 0, "N"), charge: 1 }, [atom(2, 0, 1), atom(3, -1, -0.5), atom(4, 1, -0.5)]), /\(it is an N\+ with an H, which loses its configuration through the free amine \(Meno's rule\), so a wedge at it states none\)/],
       [wedged(atom(1, 0, 0, "N"), [atom(3, -1, -0.5), atom(2, 0, 1), atom(4, 1, -0.5)]), /\(it has three bonds and keeps no configuration of its own, so a wedge at it states none\)/],
-      [wedged(atom(1, 0, 0, "P"), [2, 3, 4, 5, 6].map((id, k) => atom(id, Math.cos(k * 1.25), Math.sin(k * 1.25), "F"))), /\(it has 5 groups round it, more than the four of a tetrahedral centre\)/],
+      [wedged(atom(1, 0, 0, "P"), [2, 3, 4, 5, 6].map((id, k) => atom(id, Math.cos(k * 1.25), Math.sin(k * 1.25), "F")), [0, 2]), /\(it has 5 groups round it, more than the four of a tetrahedral centre\)/],
     ];
     for (const [m, why] of cases) {
       const { store } = canvas(m);

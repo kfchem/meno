@@ -12,7 +12,7 @@ import { editorModelOf, processFileContent } from "../utils/io";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
 import { structureFromSmiles } from "./fromSmiles";
-import { identityOfDrawn } from "./identityOf";
+import { identityInputOf, identityOfDrawn } from "./identityOf";
 import { MAIN_GROUP, OCTAHEDRAL, SQUARE, drawnAs, in3d, isomersOf, numbers, smilesOf, type Placed } from "./testdata/arrangedIsomers";
 
 // Two isomers at a metal or at a main-group atom of six bonds are two compounds, whichever way they come in: every isomer of 42
@@ -30,7 +30,16 @@ const COMPOUNDS = [...SQUARE, ...OCTAHEDRAL, ...MAIN_GROUP];
 const ORDERS = 20;
 const orders = Array.from({ length: ORDERS }, (_, k) => k);
 const drawnText = (m: Model) => identityOfDrawn(m).text;
-const typedText = (s: string) => identityText(smilesUnplaced(s).input);
+/** The same by which donors are across alone: what three plain lines state, and a hand drawn with wedges besides (fac-RuHCl(CO)(PMe3)3 is two mirror images). */
+const acrossText = (m: Model) => {
+  const { shaped: _hand, ...across } = identityInputOf(m).input;
+  return identityText(across);
+};
+/** What a SMILES says of its centres' donors across, as these isomers are told apart: the hand its mark states with it, which is another isomer's (./mirrorImageComplexes.test), left out. */
+const typedText = (s: string) => {
+  const { shaped: _hand, ...across } = smilesUnplaced(s).input;
+  return identityText(across);
+};
 /** What each isomer of each compound is written as by `texts`: one text an isomer, and none another's. */
 function apart(texts: (iso: Placed, next: () => number) => string[]): void {
   for (const c of COMPOUNDS) {
@@ -128,7 +137,7 @@ describe("an arrangement given", () => {
         const by = drawnAs(iso, next);
         const typed = await structureFromSmiles(smilesOf(iso, next, pairsMarked), MENO);
         const drawings = [typed, await laidOut(typed, MENO), await laidOut(by, MENO)];
-        expect([c.name, c.isomers[k], drawings.map((m) => [marks(m), drawnText(m) === drawnText(by)])]).toEqual([c.name, c.isomers[k], drawings.map(() => [[], true])]);
+        expect([c.name, c.isomers[k], drawings.map((m) => [marks(m), acrossText(m) === acrossText(by)])]).toEqual([c.name, c.isomers[k], drawings.map(() => [[], true])]);
       }
   });
 });

@@ -6,7 +6,8 @@
  */
 import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
-import { arrangedCentre, cagesCorner, drawnRoundMetal } from "../elements";
+import { arrangedCentre, cagesCorner, drawnRoundMetal, shapedCentre } from "../elements";
+import { acrossIn, arrangementsIn, donorsOf, leastTurned, mirrored, type Polyhedral } from "../polyhedral";
 import { canonicalSearched, canonicalWritten, piLinks, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
@@ -323,6 +324,14 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * do not (cis- and trans-SF4Cl2), one given is written and none given is
  * open.
  *
+ * A centre's donors given whole, by their corners (../polyhedral: an
+ * octahedron's hand, a trigonal bipyramid, a square pyramid), are written
+ * so only where that sets something: an octahedron whose mirror image
+ * writes the same text ([CoCl2(NH3)4]+, trans-[Co(en)2Cl2]+) is the one
+ * given its donors across alone, and a centre of five all of whose
+ * arrangements in its shape do (Fe(CO)5) the one given none - each read
+ * again as that (`shapesSettingNothing`), so the two are one text by construction.
+ *
  * A biaryl's axis is no such place when blank - only a drawing states one -
  * so one drawn that sets nothing (a 2,6-dimethylphenyl's) is the one thing
  * taken out: its plain form is a biaryl drawn with none.
@@ -336,7 +345,8 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * structure, whether the search finished or not; where it ran out of steps
  * and wrote two, that place is left as it is, and `complete` says so.
  */
-export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] } {
+export function filledIn(asGiven: SymmetryInput): { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] } {
+  const input = shapesRead(asGiven);
   // (a cis or trans or an allene's sense given where it sets nothing, the rest as given - a cyclohexylidene's with its ring's
   //  C4 left open - taken off: perception/symmetry `settingCisTrans`, as every canonical reading takes it)
   let g = settingCisTrans(input);
@@ -364,6 +374,8 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   const six = new Set(every.flatMap((b) => (b.kind === "metal" && b.mainGroup ? [b.at] : [])));
   const says = (m: number) => six.has(m) || isMetal(elementOf(g.atoms[m].el));
   if (g.arrangements?.some((x) => !says(x.metal))) g = { ...g, arrangements: g.arrangements.filter((x) => says(x.metal)) };
+  // (a centre whose donors are given whole is a place of the groups that hold it, a centre of five among them: `blanksOf` has none of five)
+  const shapedAt = (g.shaped ?? []).map((x) => x.metal);
   const placed = (b: Blank) => b.kind !== "metal" || !b.mainGroup || (g.arrangements ?? []).some((x) => x.metal === b.at);
   const plainAt = new Set<number>();
   const plainBond = new Set<number>();
@@ -374,7 +386,7 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  structure, so two groups alike but for it are alike - and three tert-butyls on one carbon settle it, their own centres
   //  settled first: tri-tert-butylmethanol. And a cage's bridgehead two of whose bridges are alike: `bridgesAlike`)
   for (;;) {
-    const places = new Set(every.filter((b) => !settledHere(b) && placed(b)).flatMap((b) => b.own));
+    const places = new Set([...every.filter((b) => !settledHere(b) && placed(b)).flatMap((b) => b.own), ...shapedAt]);
     const alike = groupsAlike(g, places, constitution, wrote);
     const bridges = bridgesAlike(g, places, constitution, centres, wrote);
     const more = every.filter(
@@ -397,10 +409,19 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  carries no sense: one given taken off, none filled in, and no search - RhCl(PPh3)3's ran out of steps, found in review.
   //  A place inside those groups that
   //  sets nothing whatever else is given - each PPh3's P - is no place for this: however it is, the groups stay alike)
-  const own = new Set(every.filter(placed).flatMap((b) => b.own));
+  const own = new Set([...every.filter(placed).flatMap((b) => b.own), ...shapedAt]);
   const loose = groupsAlike(g, new Set([...own].filter((x) => !settled.some((b) => b.own.includes(x)))), constitution, wrote);
   const plainMetal = new Set([...plainSix, ...every.flatMap((b) => (b.kind === "metal" && !b.mainGroup && loose.allButOne(b.at, b.sides[0]) ? [b.at] : []))]);
   if (plainMetal.size) g = { ...g, arrangements: (g.arrangements ?? []).filter((x) => !plainMetal.has(x.metal)) };
+  // (donors given whole that set nothing: the structure is the one not given them, read again as that)
+  if (g.shaped?.length) {
+    const none = shapesSettingNothing(g, loose, constitution, written);
+    if (!none.complete) complete = false;
+    if (none.metals.length) {
+      const again = filledIn({ ...input, shaped: input.shaped!.filter((x) => !none.metals.includes(x.metal)) });
+      return { ...again, complete: again.complete && complete, searches: again.searches + searches };
+    }
+  }
   // (said to whoever asks whether a metal is open - `arrangementOpen`: settled so, it is not)
   const settledMetals = [...plainMetal];
   // (a double bond, an odd cumulene or an allene's axis found to set nothing below: left with none, never given one - a cis or
@@ -487,6 +508,73 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
     if (!next) return { input: g, complete, text: undefined, searches, settledMetals };
     g = next;
   }
+}
+
+/**
+ * The structure with what it gives of its centres' donors whole (`SymmetryInput` `shaped`) read: one that is not of all the donors of a
+ * centre that has such a shape (../elements `shapedCentre`), or that puts two on one corner, left out; and an octahedron's donors across,
+ * which it says, among the arrangements given. `input` itself where none is given.
+ */
+function shapesRead(input: SymmetryInput): SymmetryInput {
+  if (!input.shaped) return input;
+  const { shaped: given, ...rest } = input;
+  const around: number[][] = input.atoms.map(() => []);
+  for (const b of input.bonds) {
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  const shaped = given.filter(({ metal: m, shape, sites }, k) => {
+    const el = elementOf(input.atoms[m].el);
+    if (given.findIndex((x) => x.metal === m) !== k || !shapedCentre(el, sites.length) || sites.length !== donorsOf(shape) || (input.atoms[m].hs ?? 0)) return false;
+    if (around[m].length !== sites.length || new Set(sites).size !== sites.length || !sites.every((d) => around[m].includes(d))) return false;
+    return isMetal(el) || !cagesCorner(sites, (i) => around[i]);
+  });
+  const six = shaped.filter((x) => x.shape === "OC-6");
+  const arrangements = [...(input.arrangements ?? []).filter((x) => !six.some((y) => y.metal === x.metal)), ...six.map((x) => ({ metal: x.metal, pairs: acrossIn(x) }))];
+  return { ...rest, ...(input.arrangements || six.length ? { arrangements } : {}), ...(shaped.length ? { shaped } : {}) };
+}
+
+/**
+ * Which of the centres `g` gives the donors of whole (`shaped`) that sets nothing at, the rest as given: an octahedron whose mirror image
+ * is the same structure; a centre of five each of whose arrangements in its shape is. Its other arrangements are asked
+ * - by its groups alike as wholes (`loose`): swapping those is a symmetry whatever else is given, so arrangements alike but for which of
+ *   them is where are one structure, with no search; every centre that sets nothing so;
+ * - by its donors' classes of the constitution (`classes`): arrangements that differ by them are two structures surely;
+ * - else by writing them, centre by centre in the structure's canonical order: the first that sets nothing, for the rest are then asked
+ *   of the structure without it (two centres can set something only together).
+ */
+function shapesSettingNothing(
+  g: SymmetryInput,
+  loose: (at: number, side: readonly number[]) => boolean,
+  classes: readonly number[],
+  written: (h: SymmetryInput) => { text: string; complete: boolean },
+): { metals: number[]; complete: boolean } {
+  const others = (x: Polyhedral): Polyhedral[] => (x.shape === "OC-6" ? [mirrored(x)] : arrangementsIn(x));
+  // (whether the other arrangements all put donors of one kind, `kind` of each, where the one given does)
+  const same = (x: Polyhedral, kind: (d: number) => number) => {
+    const as = (y: Polyhedral) => leastTurned(y.shape, y.sites.map(kind)).join();
+    return others(x).every((y) => as(y) === as(x));
+  };
+  const alike = g.shaped!.filter((x) => same(x, (d) => x.sites.find((e) => e === d || loose(x.metal, [e, d]))!));
+  if (alike.length) return { metals: alike.map((x) => x.metal), complete: true };
+  let asked = g.shaped!.filter((x) => same(x, (d) => classes[d]));
+  if (!asked.length) return { metals: [], complete: true };
+  if (asked.length > 1) {
+    const { ranks } = canonicalSearched(g);
+    asked = [...asked].sort((x, y) => ranks[x.metal] - ranks[y.metal]);
+  }
+  const text = written(g);
+  let complete = text.complete;
+  for (const x of asked) {
+    const differs = others(x).some((y) => {
+      const w = written({ ...g, shaped: g.shaped!.map((z) => (z === x ? y : z)) });
+      if (!w.complete) complete = false;
+      return w.text !== text.text;
+    });
+    // (one text is one structure, whether the search finished or not)
+    if (!differs) return { metals: [x.metal], complete: true };
+  }
+  return { metals: [], complete };
 }
 
 /**

@@ -6,6 +6,7 @@
  * one (a ring of 36 or more comes as a regular polygon, its centres stating nothing).
  */
 import type { IsomerConfiguration, ConfiguredCentre, ConfiguredDouble } from "../../../../lib/chem/stereoOpen";
+import type { Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import type { Axial, CisTrans, Cumulated, Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
 
@@ -14,9 +15,10 @@ import type { Axial, CisTrans, Cumulated, Tetrahedral } from "../../../../lib/ch
  * for a SMILES laid out with no drawing (fromSmiles `ownLaidOut`) - and the text's axes and odd cumulenes; and `own`, centres with a lone
  * pair a source gives beside a drawing. Those are laid over whatever else stands: the plugin's reading where it sent one, else the drawing's
  * own reading of its marks, every other centre of which is kept - they never take the place of the whole. And `faces`: which face of a ring
- * bound face-on its metal is on, where a molecule in 3D says it (chem/facesDrawn).
+ * bound face-on its metal is on, where a molecule in 3D says it (chem/facesDrawn). And `shaped`: how the donors of a centre of five or six
+ * stand, whole, where a SMILES's `@OH` or `@TB` or the places in 3D say it and it tells one compound from another (fromSmiles `shapesGiven`).
  */
-export type Given = { axes: readonly Axial[]; cumulated: readonly Cumulated[]; configuration?: IsomerConfiguration; own?: readonly ConfiguredCentre[]; faces?: readonly FaceHand[] };
+export type Given = { axes: readonly Axial[]; cumulated: readonly Cumulated[]; configuration?: IsomerConfiguration; own?: readonly ConfiguredCentre[]; faces?: readonly FaceHand[]; shaped?: readonly Polyhedral[] };
 
 /** The atoms whose configuration `given` states beside the drawing: the plugin's centres and Meno's own. */
 export const givenAtoms = (given: Given | undefined): Set<number> => new Set([...(given?.configuration?.centres ?? []), ...(given?.own ?? [])].map((c) => c.atom));

@@ -91,7 +91,7 @@ a structure by any of its atoms.
 Kinds: structure, molecule, picture, text, pdf, arrow, plus, caption, set, step.
 Use it before changing a thing.
 A structure gives each atom and bond by its lasting name (atom:12, bond:7;
-the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);
+the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, how the groups at an atom of five or six stand (arrangement), its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);
 and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` is atom:12, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for rewrite.
 A set gives its rows by name;
 a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`).
@@ -297,7 +297,7 @@ No atom kept moves.
 A centre or double bond as it was keeps its marks;
 one changed or new is drawn anew.
 A drawn H left out stays where its atom still has that many H's.
-What read lists in "notInSmiles" is kept where untouched: a rewrite that would touch it is refused.
+What read lists in "notInSmiles", and an arrangement at a metal, is kept where untouched: a rewrite that would touch it is refused.
 One atom or bond is cheaper with "set".
 The answer gives the structure by its name now with its mapped SMILES, the atoms "added" and "deleted", the centres whose marks were drawn anew ("marked"), what went with it ("removed"), and what reads otherwise.
 "clean_up": structures drawn anew by Meno's rules, as the person's Clean-up draws them - `{"command": "clean_up", "ids": ["structure:12"]}` - "ids" a structure whole, or atoms and bonds of one: two or more of a structure, less than all of it, clean up that part alone, between the rest of it kept where it is, its ring systems whole, as Clean up this part does;

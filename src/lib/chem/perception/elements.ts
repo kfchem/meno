@@ -113,6 +113,15 @@ export function arrangedCentre(el: string, donors: number): boolean {
 }
 
 /**
+ * Whether an atom of element `el` with `donors` bonds is a centre whose bonds stand in a shape that says which compound it is, whole
+ * (./polyhedral): a metal's five or six, or a main-group atom's (PF3Cl2, a phosphorane; SF4Cl2). The six are `arrangedCentre`'s; of five,
+ * which lie across from each other does not say it.
+ */
+export function shapedCentre(el: string, donors: number): boolean {
+  return arrangedCentre(el, donors === 5 ? 6 : donors) && donors > 4;
+}
+
+/**
  * Whether an atom with neighbours `donors` is a corner of a closed cage - four or more bonds between those neighbours, as the five round
  * a silaborane's or an aluminacarborane's Si or Al close a ring: six neighbours, and no octahedron. Three chelates that bind side on
  * (peroxides) have three such bonds.

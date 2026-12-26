@@ -3,6 +3,7 @@
  * (`plainHydrogen`) and the one fold (`hydrogensFolded`), its configuration carried. Moved here unchanged from lib/chem/identity (part
  * 12d), which re-exports the fold under its name, so its importers do not change.
  */
+import { renumbered, type Polyhedral } from "./polyhedral";
 import type { ChemAtom, ChemBond } from "./graph";
 import type { Axial, Cumulated, Tetrahedral } from "./stereo/types";
 import type { Radical } from "./hydrogens";
@@ -18,6 +19,7 @@ export type FoldedInput = {
   axes?: readonly Axial[];
   cumulated?: readonly Cumulated[];
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
+  shaped?: readonly Polyhedral[];
 };
 
 /** A metal, as the fold keeps a hydride on one an atom: one ligands are drawn round (./elements `drawnRoundMetal`). */
@@ -138,7 +140,8 @@ export function hydrogensFolded<I extends FoldedInput>(input: I): I {
   // (a metal's donors, or a main-group centre's six, by their new places: no plain hydrogen is one - `plainHydrogenAtoms` - but where
   //  the arrangement says nothing, which is then none)
   const arrangements = input.arrangements?.filter((x) => !x.pairs.flat().some((d) => folded[d])).map((x) => ({ metal: at.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [at.get(p)!, at.get(q)!] as const) }));
-  return { atoms, bonds, ...(input.axes ? { axes } : {}), ...(input.cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}) } as unknown as I;
+  const shaped = input.shaped?.filter((x) => !x.sites.some((d) => folded[d])).flatMap((x) => renumbered(x, (i) => at.get(i)) ?? []);
+  return { atoms, bonds, ...(input.axes ? { axes } : {}), ...(input.cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(shaped ? { shaped } : {}) } as unknown as I;
 }
 
 /**
@@ -178,7 +181,8 @@ export function plainHydrogenAtoms(input: FoldedInput): boolean[] {
   }
   const inPi = new Set(input.atoms.flatMap((a) => a.pi ?? []));
   const onAxis = new Set([...(input.axes ?? []), ...(input.cumulated ?? [])].flatMap((x) => x.atoms));
-  const placed = new Set((input.arrangements ?? []).flatMap((x) => (fiveEndsAlike(input.atoms, (i) => around[i].map((e) => e.to), x.metal) ? [] : x.pairs.flat())));
+  const given = [...(input.arrangements ?? []).map((x) => ({ metal: x.metal, sites: x.pairs.flat() })), ...(input.shaped ?? [])];
+  const placed = new Set(given.flatMap((x) => (fiveEndsAlike(input.atoms, (i) => around[i].map((e) => e.to), x.metal) ? [] : x.sites)));
   return input.atoms.map((a, i) => {
     if (a.el !== "H" || a.charge || a.isotope || a.radical || a.mapped || a.hs || a.tetra || a.pi || inPi.has(i) || onAxis.has(i) || placed.has(i)) return false;
     if (around[i].length !== 1 || around[i][0].order !== 1) return false;

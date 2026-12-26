@@ -27,6 +27,7 @@ import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
 import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { facesShown } from "./facesDrawn";
+import { shapesOfDrawing } from "./shapesOfDrawing";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
@@ -61,6 +62,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const pi = piSystems(part, drawing);
   // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
   const quadruple = new Set(part.bonds.filter(isQuadruple).map((b) => `${drawing.index.get(b.a)},${drawing.index.get(b.b)}`));
+  const shaped = shapesOfDrawing(part, drawing);
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
@@ -85,6 +87,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     }),
     ...(stereo.axes.length ? { axes: stereo.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(stereo.cumulated.length ? { cumulated: stereo.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
+    // (how the donors of a centre of five or six stand, where its wedges state it: ./shapesOfDrawing)
+    ...(shaped.length ? { shaped } : {}),
   };
   let kept = 0;
   const bondAt = drawing.bonds.map((b) => (ofTheStructure(b) ? kept++ : -1));
@@ -100,7 +104,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   let perspective: ReadonlyMap<number, string> | null = null;
   return {
     input: arrangements.length ? { ...input, arrangements } : input,
-    unread: unreadWedges(drawing, read).map((i) => part.atoms[i].id),
+    // (wedges that say how a centre of five or six has its donors are read, as that)
+    unread: unreadWedges(drawing, read).flatMap((i) => (shaped.some((x) => x.metal === i) ? [] : [part.atoms[i].id])),
     bondAt,
     get perspective() {
       // (a centre with a wedge of its own, as one of a cage on a ring that looks flat takes it, is read from that, not from the ring)
@@ -404,9 +409,29 @@ function squarePlanarDrawn(drawing: ReturnType<typeof drawingOf>, m: number, ang
     const q = (((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) - Math.PI / 4;
     return (Math.abs(q) * 180) / Math.PI;
   };
-  if (angle.every((t) => offDiagonal(t) < X_SLACK)) return true;
+  return angle.every((t) => offDiagonal(t) < X_SLACK) || squareByWedges(drawing, m);
+}
+
+/** Whether a metal's four bonds are ST-2.6's wedge form: two wedges and two hashes, each narrow at it. */
+function squareByWedges(drawing: ReturnType<typeof drawingOf>, m: number): boolean {
   const wedges = drawing.bonds.filter((b) => (b.a === m || b.b === m) && b.wedge?.narrow === m).map((b) => b.wedge!.stereo);
   return wedges.length === 4 && wedges.filter((w) => w === "up").length === 2;
+}
+
+/**
+ * Whether the four-donor metal `m` of `part`, by its place, is square planar beyond doubt: drawn so with wedges, or one that surely is
+ * (`surelySquare`). A plain X at any other - a dichromate's chromium, a zinc - is how a tetrahedral one is drawn too: identity compares
+ * which of its groups lie across, and a text that names a geometry (@SP) does not state it.
+ */
+export function squareStated(part: Model, m: number): boolean {
+  const drawing = drawingOf(part);
+  const around: number[][] = drawing.atoms.map(() => []);
+  for (const b of drawing.bonds) {
+    if (!ofTheStructure(b)) continue;
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  return squareByWedges(drawing, m) || surelySquare(drawing, m, around, true);
 }
 
 /** Whether a four-donor metal's bonds, at `angle`, are the upright cross: each within `X_SLACK` degrees of the page's axes. */

@@ -9,6 +9,7 @@
 import { configuredIn3d, unreadIn3d } from "./cip/in3d";
 import { electronsNear } from "./electronsNear";
 import { elementOf } from "./elements";
+import { arrangementsIn3d, shapedIn3d } from "./arrangement";
 import { ACROSS, boundThrough, degreesAt, facesOf, heldAxes, metalsIn, type Around, type Bound, type FaceApart } from "./heldIn3d";
 import { identity, type IdentityInput } from "./identity";
 import { disagreement, lengthsOff } from "./lengthsOff";
@@ -379,6 +380,10 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const alone = (i: number) => all[i].el === "O" && near[i].length === 1 && !toMetal[i].length && !charges[i] && !all[i].radical;
   const oxygen = run.multiplicity == null && read.list.some((b) => b.order === 2 && alone(b.a) && alone(b.b));
   const arranged = metalsIn(solid.input, near, toMetal, place);
+  // (and how the donors of a centre of five or six stand, whole: places always say the hand - by every metal's pairs across, those too that
+  //  the structure leaves no choice of, as three chelates do: `arranged` has only the others)
+  const [bondsRead, xyzs] = [read.list.map((b) => ({ a1: b.a, a2: b.b, order: b.order })), all.flatMap((_, i) => [...place(i)])];
+  const { shaped } = shapedIn3d(all, bondsRead, xyzs, arrangementsIn3d(all, bondsRead, xyzs));
   const { centres, doubles, axes } = unreadIn3d({ ...solid, exchanging: [] });
   const ends = (ks: number[]) => ks.map((k): [number, number] => [read.list[k].a, read.list[k].b]);
   // (a double bond that moves with a hydrogen beside it has no configuration of its own - an amidine's, an amidoxime's - but a drawing
@@ -388,7 +393,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     why === "shift" && !inSmallRing(solid.input, k) && bearsMore(read.list[k].a, read.list[k].b) && bearsMore(read.list[k].b, read.list[k].a) ? [k] : [],
   );
   const standing = new Map(clearlyConfiguredFrom(read.list, all.map((_, i) => place(i)), [], moving).doubles.map((d) => [d.bond, { refs: d.ends, cis: d.cis }]));
-  const told: IdentityInput = { ...solid.input, bonds: solid.input.bonds.map((b, k) => ({ ...b, ...(standing.has(k) ? { stereo: standing.get(k)! } : {}), ...(read.list[k].quadruple ? { quadruple: true as const } : {}) })), ...(arranged.pairs.length ? { arrangements: arranged.pairs } : {}) } as IdentityInput;
+  const told: IdentityInput = { ...solid.input, bonds: solid.input.bonds.map((b, k) => ({ ...b, ...(standing.has(k) ? { stereo: standing.get(k)! } : {}), ...(read.list[k].quadruple ? { quadruple: true as const } : {}) })), ...(arranged.pairs.length ? { arrangements: arranged.pairs } : {}), ...(shaped.length ? { shaped } : {}) } as IdentityInput;
   const plain = plainHydrogenAtoms({ ...solid.input, atoms: solid.input.atoms.map((a, i) => ({ ...a, ...(all[i].radical ? { radical: all[i].radical } : {}) })) });
   const from = all.flatMap((_, i) => (plain[i] ? [] : [i]));
   const to = new Map(from.map((i, k) => [i, k]));

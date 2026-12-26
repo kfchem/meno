@@ -64,7 +64,8 @@ function atomTokens(text: string): { at: number; end: number }[] {
 
 /**
  * A structure's SMILES as Meno writes it (chem/drawnSmiles), each atom mapped by its id - [CH3:7] for atom:7, a drawn H [H:15] - and an
- * atom that stands for a group as [*:n]: what `read` gives for `rewrite` to be given back, changed. Empty for no atom.
+ * atom that stands for a group as [*:n]: what `read` gives for `rewrite` to be given back, changed - with no arrangement at a metal,
+ * which a rewrite does not draw. Empty for no atom.
  */
 export function mappedSmiles(part: Model): string {
   if (!part.atoms.length) return "";

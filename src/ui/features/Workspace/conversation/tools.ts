@@ -48,6 +48,7 @@ import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnWritten } from "../chem/drawnSmiles";
+import { shapeOfAtom } from "../chem/shapeOfAtom";
 import { reactionsRead } from "../chem/atomMap";
 import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
@@ -165,7 +166,8 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * A structure in full, named `structure:<id>`: each atom and bond by its lasting name; what is drawn - each atom's label, the H's it
  * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
  * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
- * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
+ * the page's words where a drawn unit has none, and how the donors of an atom of five or six stand, in the line its menu has
+ * (chem/shapeOfAtom); and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
  * in the order it writes them and what of the drawing it does not write - or why it has none - and its repeat units, each with its
  * atoms and the count its brackets have; `mappedSmiles` writes each once, as it is drawn.
  */
@@ -207,6 +209,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       const label = !labelled ? "" : labelTextOf(element ? { ...a, el: `${a.el}${hWritten ? `H${hWritten > 1 ? hWritten : ""}` : ""}` } : a);
       const rs = cip.centres.get(a.id);
       const g = a.stereoGroup;
+      // (how the donors of an atom of five or six stand, in its menu's words)
+      const arrangement = shapeOfAtom(drawn, a.id);
       return {
         ref: atom(a.id),
         el: a.el,
@@ -221,6 +225,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.highlight ? { highlight: a.highlight } : {}),
         ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
+        ...(arrangement ? { arrangement } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
       };

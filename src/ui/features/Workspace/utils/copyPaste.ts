@@ -18,6 +18,7 @@ import { freeOrbitalBox } from "./orbitals";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { handsSettled } from "./handsSettled";
 import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
 import { atomsTaken } from "./selection";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -381,7 +382,7 @@ function readRecordNoting(text: string): Drawn | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
-  const data = arrangementsSettled(current.data, readDrawn);
+  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
