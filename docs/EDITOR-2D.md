@@ -2324,7 +2324,7 @@ WORKFLOWS.md, *An input*): level with the handle, over the port - and,
 where a structure shown magnified would bring its mark onto the button as
 the page is zoomed out, just clear above the mark (`make3dButtonAt`,
 `make3dButtonHigh`). A structure read from a figure has its notice's mark
-(WORKSPACE.md, *A thing's notice*) beside its top right corner, hanging
+(WORKSPACE.md, *A thing's notice*) at the top right of its ink, hanging
 from the top edge's level and scaled with the page as the button is: the
 button, three quarters of a bond over the top, stands half a bond clear
 of it at every zoom. Where the structure is also shown magnified, the
