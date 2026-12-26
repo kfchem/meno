@@ -65,6 +65,8 @@ export type LayoutJob = {
   asNew?: true;
   /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal as Meno's reader reads it, its `arrangements`), its form kept (`laidOut`) and so not marked. */
   arranged?: ReadonlySet<number>;
+  /** The palladium precatalysts' metals, by input index, nobody gave the arrangement of: laid out as their crystals have it (./chelatePairs), however the page has their donors. */
+  loose?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];
   /**
@@ -523,7 +525,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const n = ids.length;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (a four-bond metal's donors opposite each other as they were drawn: transplatin cleaned up is transplatin - but not a plugin's drawing, which gives none)
-  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : undefined;
+  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;

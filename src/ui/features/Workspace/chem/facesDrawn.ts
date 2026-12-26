@@ -24,6 +24,9 @@ function faceOnIn(m: Model): { metal: number; ring: number[] }[] {
   return ringsFaceOn(m.atoms.map((a) => ({ el: readAs(a) })), bonds);
 }
 
+/** The rings of `m` bound face-on through all their atoms, each in order round, by atom id. */
+export const ringsBound = (m: Model): number[][] => faceOnIn(m).map((r) => r.ring.map((i) => m.atoms[i].id));
+
 const placeOf = (m: Model) => (i: number) => m.atoms[i];
 
 /**
@@ -203,7 +206,14 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): EdgeOver[
     const edges = m.bonds.filter((b) => own.has(b.a) && own.has(b.b) && !b.endpoints?.length);
     const front = frontDrawn([...own], edges.map((b) => (ofEdge(b) ? b : { ...b, stereo: undefined })));
     if (!front) continue;
-    if (frontDrawn(ring, edges) && senseDrawn(ring, m.atoms[metal].id, (a) => at.get(a)!, edges) == null) continue;
+    const place = (a: number) => at.get(a)!;
+    if (frontDrawn(ring, edges) && senseDrawn(ring, m.atoms[metal].id, place, edges) == null) {
+      // (its wedges drawn by hand too: made hashes, which are no edge, they would leave the ring to its depth, and that shows a face. With no
+      //  depth to speak, one in a ring bound by a line to each atom is turned as a centre's)
+      const byLines = m.bonds.some((b) => ring.includes(b.a) !== ring.includes(b.b) && [b.a, b.b].includes(m.atoms[metal].id));
+      if (!byLines || senseDrawn(ring, m.atoms[metal].id, place, []) != null) for (const b of edges) if (b.stereo === "up" && ofEdge(b)) out.set(b.id, { id: b.id, stereo: "up", narrow: b.narrow });
+      continue;
+    }
     const mid = { x: ring.reduce((s, a) => s + at.get(a)!.x, 0) / ring.length, y: ring.reduce((s, a) => s + at.get(a)!.y, 0) / ring.length };
     // (how near each is as it lies: its depth, or, with none, its place along the line to the metal, which the ring is square to, from the
     //  edge drawn in front)

@@ -49,6 +49,7 @@ import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { withChelatePairs } from "./chelatePairs";
 import { labelsDrawnOut } from "./identityOf";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
@@ -1184,7 +1185,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   const plain = read.asNew
     ? { ...job0, asNew: true as const, ...(arranged.size ? { arranged } : {}), input: { ...job0.input, atoms: job0.input.atoms.map(({ fourForm, ...a }, i) => (fourForm && arranged.has(job0.ids[i]) ? { ...a, fourForm } : a)) } }
     : job0;
-  const asRead: LayoutJob = { ...plain, ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
+  const asRead: LayoutJob = { ...withChelatePairs(plain, written), ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
   let job: LayoutJob = given && givenFits(asRead, written) ? withGiven(asRead, written, given) : asRead;
   // (a run so given is drawn as given, not kept straight at its ends as the plugin's drawing of it may have them - a drawing of the
   //  structure with nothing given, which leaves an odd cumulene open: layout/drawn `openDoubleBonds`)

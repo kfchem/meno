@@ -10,7 +10,7 @@ import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { readIn, undrawnHydrogens } from "./drawing";
-import { boundByAtoms, facesShown } from "./facesDrawn";
+import { boundByAtoms, facesShown, ringsBound } from "./facesDrawn";
 import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
 import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
@@ -75,7 +75,12 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const read = identityInputOf(drawn);
   const unread = byAtoms ? read.unread.filter((id) => !byAtoms.ringAtoms.has(id)) : read.unread;
-  const asRead = byAtoms ? { ...read.input, atoms: read.input.atoms.map((a, i) => (byAtoms.ringAtoms.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
+  // (an atom of a ring bound face-on has no mark for its ring's being drawn in depth, or with an edge in front: which face the metal is on is
+  //  said of the ring, by `byAtoms`, or not at all - none on a ferrocene's CH's. A wedge drawn from one out of the ring is its own)
+  const rings = ringsBound(stood);
+  const outOfRing = new Set(rings.length ? drawn.bonds.flatMap((b) => ((b.stereo === "up" || b.stereo === "down") && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [b.narrow ?? b.a] : [])) : []);
+  const inRing = new Set(rings.flat().filter((id) => byAtoms?.ringAtoms.has(id) || !outOfRing.has(id)));
+  const asRead = inRing.size ? { ...read.input, atoms: read.input.atoms.map((a, i) => (inRing.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
   // (a centre whose groups' places tell nothing has no mark: said where a wedge of its own is drawn, and not where a ring drawn in perspective alone gives it)
   const nothing = statingNothing(asRead);
   const wedged = new Set(nothing.size ? drawn.bonds.flatMap((b) => (b.stereo ? [index.get(b.narrow ?? b.a)] : [])) : []);

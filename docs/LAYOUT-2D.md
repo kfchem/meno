@@ -1500,6 +1500,21 @@ they hang from.
   metal's four bonds lie on the diagonals, its ligands set off them as
   they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors joined other than through
   it) goes by its own rules.
+  A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
+  carbon and an amine's nitrogen of one ligand, a phosphine of three
+  carbons, and a halide or a sulfonate: XPhos, SPhos and RuPhos Pd G1 to
+  G4 - whose arrangement nobody gave is drawn as its crystal structures
+  have it, the phosphorus across from the nitrogen, beside the aryl
+  carbon, and the halide or sulfonate across from the carbon
+  (`lib/layout/arylAmine`). It stays marked as not given, and Copy as
+  SMILES states none. Where its SMILES states one, or a drawing on the
+  page shows one, that one is kept, whichever it is (`chelatePairs`). The
+  two ligands out of the chelate take the places across from their
+  partners as they are set down, and no later step takes one further than
+  30 degrees off the line through its partner (`acrossKept`); where the
+  phosphine's groups are large and drawn out in full, the bond to the
+  halide may then pass over one of them. Any other chelate's metal - an
+  acetate's, a platinum's, an imine's - is as it was.
   The fan is compact,
   and once the rest of the drawing is set it is turned about its bond,
   five degrees at a time, to where the drawing reads best, its bonds kept
@@ -3062,10 +3077,13 @@ round, as elements either).
   nothing on it. An edge drawn by hand with plain wedges is turned over as
   one drawn bold, and leaves no hashes in the ring; an edge at the ring's
   end, neither toward the metal nor away from it, shows no face, and stays
-  on its bonds, so that none is made up for it. A MOL, SD or RXN file carries the edge as data on the
+  on its bonds, drawn bold or by hand with wedges, so that none is made up
+  for it. A MOL, SD or RXN file carries the edge as data on the
   ring's atoms in front (docs/CTFILE.md, *Drawing*), a SMILES copied
   marks the ring's atoms, and a molecule in 3D drawn as a formula gives
-  the face it has in space.
+  the face it has in space. A ring whose faces are alike, or that shows
+  none, has no mark on any atom, turned over or round as before: a
+  ferrocene's CH is no centre.
 - **Drawn as Haworth drew rings.** A ring in perspective - bound face-on,
   or a phenyl turned on its bond (below) - has a bond with both its atoms
   near drawn bold (the edge in front), a bond running from its far half

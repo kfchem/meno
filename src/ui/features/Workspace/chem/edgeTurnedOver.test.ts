@@ -8,8 +8,10 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { smilesToCopy } from "./drawnSmiles";
 import { nextFree } from "./engineLayout";
+import { linesToMiddles } from "./etaLines";
 import { facesDrawn } from "./facesDrawn";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { identityOfDrawn } from "./identityOf";
 import { CASES, CP, hands, pair } from "./testdata/planarChiral";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
@@ -78,6 +80,52 @@ describe("the front edge of a ring on a metal, turned over", () => {
     expect(ends).toBeGreaterThan(50);
   }, 60_000);
 
+  it("at the ring's end, drawn by hand with wedges, shows none either, once and twice turned over: they stay on their bonds", () => {
+    let ends = 0;
+    // (joined to the metal at its middle, and by a line to each of its atoms, where the depth alone shows a face)
+    for (const { name, m, lined } of pages.flatMap((p) => [{ ...p, lined: false }, ...(p.m.atoms.some((a) => a.z != null) ? [{ name: `${p.name}, by lines`, m: linesToMiddles(p.m), lined: true }] : [])]))
+      for (const { ring } of facesDrawn(m))
+        ring.forEach((_, k) => {
+          const [p0, p1, p2, p3] = [0, 1, 2, 3].map((i) => ring[(k + i) % ring.length]);
+          const from = (b: Bond, narrow: number, to: number): Partial<Bond> | null => ([b.a, b.b].includes(narrow) && [b.a, b.b].includes(to) ? { stereo: "up", narrow } : null);
+          const byHand: [string, (b: Bond) => Partial<Bond>][] = [
+            ["two wedges, the bond between them plain", (b) => from(b, p0, p1) ?? from(b, p3, p2) ?? {}],
+            ["three wedges", (b) => from(b, p0, p1) ?? from(b, p3, p2) ?? from(b, p1, p2) ?? {}],
+            ["one wedge", (b) => from(b, p1, p2) ?? {}],
+          ];
+          for (const [how, as] of byHand) {
+            const q = edged(m, ring, as);
+            if (senseOf(q, ring) != null) continue;
+            for (const axis of AXES) {
+              const o = over(q, axis);
+              for (const x of [o, over(o, axis)]) {
+                expect(senseOf(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBeNull();
+                expect(marks(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBe(marks(q, ring));
+                if (!lined) expect(smilesToCopy(x)).toEqual(smilesToCopy(q));
+              }
+            }
+            ends++;
+          }
+        });
+    expect(ends).toBeGreaterThan(200);
+  }, 120_000);
+
+  it("at the ring's end, drawn by hand with wedges in a ring bound by a line to each atom, no depth kept, states what it stated: each a wedge at an atom of four bonds", async () => {
+    const m = linesToMiddles(flat(await drawn(pair("Fe"))));
+    const [{ ring }] = facesDrawn(m);
+    let ends = 0;
+    for (const b of m.bonds.filter(inside(ring))) {
+      const q = edged(m, ring, (x) => (x.id === b.id ? { stereo: "up", narrow: b.a } : {}));
+      if (senseOf(q, ring) != null) continue;
+      ends++;
+      for (const axis of AXES) {
+        expect(identityOfDrawn(over(q, axis)).text).toBe(identityOfDrawn(q).text);
+        expect(senseOf(over(q, axis), ring)).toBeNull();
+      }
+    }
+    expect(ends).toBeGreaterThan(0);
+  });
+
   it("drawn by hand with wedges, is Meno's own edge once turned over, the face the same, with no hashes left in the ring", () => {
     for (const { name, m } of pages)
       for (const { ring } of facesDrawn(m)) {
@@ -137,6 +185,10 @@ describe("the front edge of a ring on a metal, turned over", () => {
         // (and is no edge of the ring's: one with none drawn has none turned over)
         const [{ ring }] = facesDrawn(m);
         for (const axis of AXES) expect(marks(over(edged(q, ring, () => ({})), axis), ring)).toBe("");
+        // (nor kept as one of the ring's edge at its end)
+        const atEnd = m.bonds.filter(inside(ring)).map((b) => edged(q, ring, (x) => (x.id === b.id ? { stereo: "up", narrow: b.a } : {}))).filter((x) => senseOf(x, ring) == null);
+        expect(atEnd.length).toBeGreaterThan(0);
+        for (const x of atEnd) for (const axis of AXES) expect(smilesToCopy(over(x, axis)).smiles).toBe(smilesToCopy(x).smiles);
       }
     }
   });
