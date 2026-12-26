@@ -1116,16 +1116,16 @@ export async function pictureDrawn(part: Drawn, aromatic: PictureState, style: D
  */
 export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<{ level: number; svg: string }[]> {
   // (its words placed by their typefaces' own bold and italic, though one has not been on the page yet)
-  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, [], null, true);
+  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, [], null, "all");
   return svgOfLevels(layout, opts, letters);
 }
 
-/** The drawing laid out - once its typefaces' files are read, asked to be `placed` by them - and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
-export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null, placed = letters === "drawn") {
+/** The drawing laid out - once its typefaces' files are read, asked to be `placed` by them: the "own" ones its words name, or "all", the one that has the letters those have not among them - and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
+export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null, placed: false | "own" | "all" = letters === "drawn" ? "all" : letters && "own") {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
   const lay = () => seenLayout(model, aromatic, style, pictures);
-  const { layout, opts, reach } = placed ? await withLetters(lay) : lay();
+  const { layout, opts, reach } = placed ? await withLetters(lay, placed === "own") : lay();
   const factor = factorFor(wide, mmOfPx(svgSize(layout, opts).width));
   const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi * factor, reach);
   for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
