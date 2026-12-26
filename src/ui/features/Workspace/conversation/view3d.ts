@@ -126,7 +126,7 @@ function planMeasure(m: Molecule3D, numbers: readonly number[], value: number | 
   if (!Number.isFinite(now)) return { ok: false, why: `That ${KIND_WORD[kind]} has no value to set from: its atoms lie in one place or in a line. ${measured}` };
   // (a torsion angle is set by turning about its middle bond: one there, in no ring - utils/edit3d `movingAtoms`)
   const bonds = bondsAt(m, frame);
-  if (!movingAtoms({ atoms: m.atoms, bonds }, atoms)) {
+  if (!movingAtoms({ ...m, bonds }, atoms)) {
     const middle = bonds.some((b) => same([b.a1, b.a2], atoms.slice(1, 3)));
     return { ok: false, why: `That torsion angle cannot be set: ${middle ? "the bond it turns about is in a ring" : "its middle two atoms are not bonded"}. ${measured}` };
   }

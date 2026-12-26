@@ -1,3 +1,6 @@
+import { singleBondRadius } from "./elements";
+import { metal } from "./perception/elements";
+
 /**
  * Where a hydrogen stands beside its atom, from the atom's element, its
  * hybridisation and where its neighbours are (docs/WORKSPACE.md, *A
@@ -24,7 +27,9 @@ const HYDRIDES: Record<string, number> = { B: 1.19, Si: 1.48, P: 1.42, Ge: 1.52,
  * guanidinium, an imidazolium): between the nuclei, to 0.01 Å - not the
  * shorter lengths an X-ray structure is refined with, which stand for a
  * hydrogen's electrons. Where they come from, and how they were checked:
- * docs/WORKSPACE.md, *Where a hydrogen stands*.
+ * docs/WORKSPACE.md, *Where a hydrogen stands*. A hydride's on a metal is
+ * the two elements' single-bond radii together (./elements), to within
+ * 0.15 Å of those measured, the later first-row metals' the short ones: a start for an optimisation.
  */
 export function lengthOf(el: string, shape: Shape, charged = false): number {
   if (el === "C") return shape === "linear" ? 1.06 : shape === "flat" ? 1.08 : 1.09;
@@ -32,6 +37,8 @@ export function lengthOf(el: string, shape: Shape, charged = false): number {
   if (el === "O") return 0.97;
   if (el === "S") return 1.34;
   if (HYDRIDES[el]) return HYDRIDES[el];
+  const [its, h] = [metal.has(el) ? singleBondRadius(el) : null, singleBondRadius("H")];
+  if (its != null && h != null) return its + h;
   throw new Error(`No length is known here for a bond from ${el} to hydrogen.`);
 }
 

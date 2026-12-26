@@ -1680,7 +1680,7 @@ function WorkspaceContent({
   );
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
   const chosenSettable =
-    !!menuMolecule && !!chosenPathOf && !!movingAtoms({ atoms: menuMolecule.atoms, bonds: bondsAt(menuMolecule, frameShown(menuMolecule.id)) }, chosenPathOf);
+    !!menuMolecule && !!chosenPathOf && !!movingAtoms({ ...menuMolecule, bonds: bondsAt(menuMolecule, frameShown(menuMolecule.id)) }, chosenPathOf);
   const measureMolecule = menu?.kind === "measure3d" ? molecules3d.find((m) => m.id === menu.id) : undefined;
   const menuMeasure = measureMolecule && menu?.measure != null ? measureMolecule.measures?.find((x) => x.id === menu.measure) : undefined;
   const measure3dMenu =

@@ -15,8 +15,10 @@ import { COORDINATION_BOND } from "./molecule";
 import { hydrogenCounts, implicitHydrogens, type Radical } from "./perception/hydrogens";
 import { metal } from "./perception/elements";
 import { orderFromLength, ordersFromGeometry } from "./ordersFromGeometry";
+import { valenceSums } from "./protonation";
 
-export type SkeletonAtom = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical };
+/** An atom as this reads it; `valence`, the bonds and hydrogens it has in all, where it was said (a metal's with a hydride on it, by a SMILES). */
+export type SkeletonAtom = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; valence?: number };
 export type SkeletonBond = { a1: number; a2: number; order: number };
 
 /**
@@ -140,7 +142,12 @@ export function lacksHydrogens(
   if (!among.length || among.some((i) => atoms[i].el === "H")) return false;
   if (!ordersUnknown) {
     const hs = skeletonHydrogens(atoms, bonds);
-    return among.some((i) => hs[i] > 0);
+    if (among.some((i) => hs[i] > 0)) return true;
+    // (a metal's element says nothing of its hydrides: what it was said to have in all does, ./ordersFromSmiles)
+    const said = among.filter((i) => atoms[i].valence != null && metal.has(atoms[i].el));
+    if (!said.length) return false;
+    const sums = valenceSums(atoms, bonds);
+    return said.some((i) => atoms[i].valence! > Math.round(sums[i]));
   }
   const near: number[][] = atoms.map(() => []);
   for (const b of bonds) {

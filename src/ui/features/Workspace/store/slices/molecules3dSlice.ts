@@ -680,7 +680,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // (in the frame shown, with the bonds that frame has)
       const frame = Math.min(Math.max(0, Math.round(st.frames3d[id] ?? 0)), m.frames?.length ?? 0);
       const bonds = bondsAt(m, frame);
-      const moving = movingAtoms({ atoms: m.atoms, bonds }, x.atoms);
+      const moving = movingAtoms({ ...m, bonds }, x.atoms);
       if (!moving) return null;
       const before = placesOf(m, frame);
       const after = withValue(before, x.atoms, value, moving);
