@@ -2458,7 +2458,13 @@ is too long or too short for one.
   other (`utils/molecule3d` `drawnBonds`, `bondLines`). It is made of the
   bonds' own sticks, so that balls hide it, and the style's line, shade,
   shadow and depth fade are on it, as on a bond. The four dashes grow and
-  shrink with the distance: along a path none comes or goes.
+  shrink with the distance: along a path none comes or goes. Seen at a
+  slant its gaps stay as long on the screen as they are face on, the dashes
+  giving way (`utils/molecule3d` `formingGaps`): where there is no room for
+  three such gaps the outer two close, leaving two dashes, and nearly end on
+  the middle one, leaving one - little by little as the molecule turns, so
+  that nothing jumps. A picture has them as they are seen; a render (RENDER.md)
+  and conformers shown together have them as face on.
 - **What it is not.** A mark of the picture alone. The molecule's own
   bonds and their orders, its formula, its SMILES, its identity, its
   hydrogens, what a file of another format is written with and what a step

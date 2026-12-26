@@ -15,7 +15,7 @@ import { menoShader } from "../utils/menoShader";
 import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
 import { ORDERS_MARK } from "../utils/completeness";
-import { FRAMES_CHIP_GAP, imaginaryShown, drawnBonds, drawnLines, formingKey, isForming, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
+import { FRAMES_CHIP_GAP, imaginaryShown, towardEye, drawnBonds, drawnLines, formingKey, isForming, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
 import { besideStick, kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
@@ -366,6 +366,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // each line drawn: its bond, and whose colours its two ends take
   const lineEnds = useMemo(() => drawnLines(drawn.bonds), [drawn.bonds]);
   const lineCount = lineEnds.length;
+  // (the way to the eye its dashes were last laid for: their gaps stay open however it is turned - utils/molecule3d `formingGaps`)
+  const laidToward = useRef(new THREE.Vector3());
   const formingLevel = (mark: string) => formingLevels.current.by.get(mark) ?? 0;
   const placed = useRef<THREE.Group>(null!);
   /** What it is drawn through while it rises: seen in perspective (utils/rise `dollyMatrix`). */
@@ -1367,6 +1369,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
       formingLevels.current.by.set(mark, follow(was, to, step, OUTLINE_TAU));
       reshaped = moving = true;
     }
+    // (turned with a forming bond on it: its sticks laid again, the shade of its hollows as it is)
+    const toward = forming.length ? towardEye(turned.current.quaternion) : undefined;
+    const tilted = !!toward && toward.distanceToSquared(laidToward.current) > 1e-8;
+    if (tilted) laidToward.current.copy(toward);
     const linesNow = () => {
       // (each look's ends - going over from one to the other, line by line)
       const f = fill.current;
@@ -1374,7 +1380,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const linesOf3d = (l: "primary" | "secondary") => {
         const k = oneLevel.current[l];
         const ends = solid.ends[l];
-        const lines = (one: boolean) => bondLines(drawn, p, bondR, ends, one, { balls: (i) => radiusAtRest(i) * risen.current, level: formingLevel });
+        const lines = (one: boolean) => bondLines(drawn, p, bondR, ends, one, { balls: (i) => radiusAtRest(i) * risen.current, level: formingLevel, toward });
         return k <= 0 ? lines(false) : k >= 1 ? lines(true) : linesBetween(lines(false), lines(true), k);
       };
       const same = solid.ends.primary === solid.ends.secondary && oneLevel.current.primary === oneLevel.current.secondary;
@@ -1387,15 +1393,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (reshaped) {
       placeAtoms(atoms.current, p, radius, 0);
       numbersPlaced.current = false;
-      if (bonds.current) {
-        lines = linesNow();
-        // (those that curve drawn apart: none of them among the straight)
-        placeBonds(bonds.current, isBent ? lines.map((l, k) => (isBent[k] ? { ...l, r: 0 } : l)) : lines, 0);
-        if (bent && bentSticks.current && bentGeometry) {
-          const these = bent.map((k) => lines![k]);
-          placeBonds(bentSticks.current, these, 0);
-          bentGeometry.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(these), 4));
-        }
+    }
+    if ((reshaped || tilted) && bonds.current) {
+      lines = linesNow();
+      // (those that curve drawn apart: none of them among the straight)
+      placeBonds(bonds.current, isBent ? lines.map((l, k) => (isBent[k] ? { ...l, r: 0 } : l)) : lines, 0);
+      if (bent && bentSticks.current && bentGeometry) {
+        const these = bent.map((k) => lines![k]);
+        placeBonds(bentSticks.current, these, 0);
+        bentGeometry.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(these), 4));
       }
     }
     if (bonds.current) bonds.current.visible = bondsShown && own.current > 0;
@@ -1539,7 +1545,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (bondHull.current) bondHull.current.visible = lightOn && bondsShown;
     if (bentHull.current) bentHull.current.visible = lightOn && bondsShown;
     if (ribbonHull.current) ribbonHull.current.visible = lightOn && ribbonsShown;
-    if (lightOn && (reshaped || relit || dirty.current || holdShown)) {
+    if (lightOn && (reshaped || tilted || relit || dirty.current || holdShown)) {
       const w = outPx * pxIn;
       const wide = SELECTED_PX * pxIn;
       placeAtoms(atomHull.current, p, radius, holdShown ? (i) => Math.max(w, wide * h[i]) : w);

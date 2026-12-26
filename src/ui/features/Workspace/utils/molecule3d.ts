@@ -845,20 +845,56 @@ export function drawnLines(bonds: readonly DrawnBond[]): { bond: number; a: numb
   );
 }
 
-/** A forming bond's dashes from `a` to `b`, between the balls of radii `ra` and `rb` there: the first and the last meeting them, as a stick does. */
-function formingDashes(a: THREE.Vector3, b: THREE.Vector3, r: number, ra: number, rb: number): BondLine[] {
+/** The most of a forming bond's stick its gaps may take, the rest its dashes'. */
+const FORMING_GAPS_MOST = 0.65;
+/** As many gaps as there is room for, and where they close, one to none: the two outer ones, then the middle one (`formingGaps`). */
+const OUTER_GAPS_CLOSE = [3, 2.6] as const;
+const MIDDLE_GAP_CLOSES = [1, 0.8] as const;
+
+/**
+ * The outer and the middle gap of a forming bond's stick, `length` long between its balls, thick by `r`, at a slant to the eye (`slant`,
+ * the cosine of the angle its axis makes with the line of sight: 0 face on, 1 end on). Each is as long on the screen as it is face on:
+ * the stick is seen shortened, and the round ends of its dashes reach into a gap from both sides. Where there is no room for three such
+ * gaps the outer two close, leaving two dashes, and then the middle one, leaving one - each little by little with the slant, so that
+ * nothing jumps as the molecule turns.
+ */
+export function formingGaps(length: number, r: number, slant: number): { outer: number; middle: number } {
+  const faceOn = (FORMING_GAP * length) / (FORMING_DASHES + (FORMING_DASHES - 1) * FORMING_GAP);
+  const s = Math.min(1, Math.abs(slant));
+  const c = Math.sqrt(1 - s * s);
+  const gap = (faceOn + 2 * r * s) / Math.max(c, 1e-6);
+  const room = (FORMING_GAPS_MOST * length) / gap;
+  const open = ([from, to]: readonly [number, number]) => Math.min(1, Math.max(0, (room - to) / (from - to)));
+  return { outer: gap * open(OUTER_GAPS_CLOSE), middle: gap * open(MIDDLE_GAP_CLOSES) };
+}
+
+/**
+ * A forming bond's dashes from `a` to `b`, between the balls of radii `ra` and `rb` there: the first and the last meeting them, as a stick
+ * does. `toward`: the way to the eye, by which its gaps stay open at a slant (`formingGaps`) - none given, as it is face on.
+ */
+function formingDashes(a: THREE.Vector3, b: THREE.Vector3, r: number, ra: number, rb: number, toward?: THREE.Vector3): BondLine[] {
   const along = b.clone().sub(a);
   const length = along.length();
   const [from, to] = [ra, rb].map((ball) => Math.sqrt(Math.max(0, ball * ball - r * r)));
-  const dash = (length - from - to) / (FORMING_DASHES + (FORMING_DASHES - 1) * FORMING_GAP);
+  const between = length - from - to;
   // (balls that meet: nothing of it between them)
-  if (!(dash > 1e-6)) return Array.from({ length: FORMING_DASHES }, () => ({ a: a.clone(), b: b.clone(), r: 0 }));
+  if (!(between > 1e-6)) return Array.from({ length: FORMING_DASHES }, () => ({ a: a.clone(), b: b.clone(), r: 0 }));
   along.divideScalar(length);
-  return Array.from({ length: FORMING_DASHES }, (_, k) => {
-    const s = from + k * dash * (1 + FORMING_GAP);
-    return { a: a.clone().addScaledVector(along, s), b: a.clone().addScaledVector(along, s + dash), r };
+  const { outer, middle } = formingGaps(between, r, toward ? along.dot(toward) : 0);
+  const dash = (between - 2 * outer - middle) / FORMING_DASHES;
+  let s = from;
+  return [outer, middle, outer, 0].map((gap) => {
+    const line = { a: a.clone().addScaledVector(along, s), b: a.clone().addScaledVector(along, s + dash), r };
+    s += dash + gap;
+    return line;
   });
 }
+
+/** The way to the eye - straight above the page - in the frame of a molecule turned by `turn`: what a forming bond's gaps go by (`bondLines`). */
+export const towardEye = (turn?: THREE.Quaternion | null): THREE.Vector3 => {
+  const v = new THREE.Vector3(0, 0, 1);
+  return turn ? v.applyQuaternion(turn.clone().invert()) : v;
+};
 
 /** One line of a bond: from where to where, how thick. */
 export type BondLine = {
@@ -878,7 +914,8 @@ export type BondLine = {
  * lies in the plane its atoms make. A forming bond (`drawnBonds`) its
  * dashes, between the atoms' balls (`balls`, their radii), and the bond in
  * whose place it is no thickness - or, one coming or going, as far as it is
- * there (`level`, 0 to 1, by its mark).
+ * there (`level`, 0 to 1, by its mark) - its gaps open however it is seen
+ * (`toward`, the way to the eye in the frame of `places`: `towardEye`).
  */
 export function bondLines(
   m: Molecule3D,
@@ -886,7 +923,7 @@ export function bondLines(
   r: number,
   ends?: readonly (BondEnds | null)[] | null,
   one = false,
-  forming: { balls?: (atom: number) => number; level?: (mark: string) => number } = {},
+  forming: { balls?: (atom: number) => number; level?: (mark: string) => number; toward?: THREE.Vector3 } = {},
 ): BondLine[] {
   const levelOf = (mark: string) => forming.level?.(mark) ?? 1;
   const near: number[][] = m.atoms.map(() => []);
@@ -909,7 +946,7 @@ export function bondLines(
     const b = at(bond.a2);
     if (bond.dashed) {
       const level = levelOf(bond.dashed.mark);
-      for (const l of formingDashes(a, b, r, forming.balls?.(bond.a1) ?? 0, forming.balls?.(bond.a2) ?? 0)) lines.push({ ...l, r: l.r * level });
+      for (const l of formingDashes(a, b, r, forming.balls?.(bond.a1) ?? 0, forming.balls?.(bond.a2) ?? 0, forming.toward)) lines.push({ ...l, r: l.r * level });
       continue;
     }
     const n = linesOf(bond.order);
