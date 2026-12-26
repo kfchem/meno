@@ -75,7 +75,8 @@ export function valenceOrders(atoms: readonly KekuleAtom[], bonds: readonly { a:
  * ring system could have carried it instead (`hChosen`, by index): which
  * nitrogen of an imidazole, a tetrazole, a purine or a porphine has it is
  * Meno's choice there, and not the input's (the maintainer, 2026-10-22: to
- * be said where the structure is shown); and the atoms of its aromatic
+ * be said where the structure is shown), with all of that system that could,
+ * those chosen among them, a system at a time (`hCould`); and the atoms of its aromatic
  * bonds left without the double bond they need, so read with an H nobody
  * wrote (`left`, by index): a carbon no Kekulé structure gives one -
  * c1cccc1's fifth - and a neutral N or P of two bonds, its H not stated,
@@ -84,13 +85,13 @@ export function valenceOrders(atoms: readonly KekuleAtom[], bonds: readonly { a:
  * aromatic bonds are read so, leniently; typed input is refused on it
  * (`aromaticRefusal`).
  */
-export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[] } {
+export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; hCould: number[][]; left: number[] } {
   // (judged ring system by ring system - its aromatic bonds joined at their atoms, no atom in two - where the molecule as a whole
   // has no Kekule structure: a ring with none leaves the others theirs, and is itself as it would be alone)
   const whole = kekulizedAs(atoms, bonds, stated);
-  if (whole.solved) return { orders: whole.orders, hChosen: whole.hChosen, left: whole.left };
+  if (whole.solved) return { orders: whole.orders, hChosen: whole.hChosen, hCould: whole.hCould, left: whole.left };
   const orders = [...whole.orders];
-  let hChosen = whole.hChosen;
+  let { hChosen, hCould } = whole;
   // (and those left without the double bond they need, each system's as it is alone)
   const left: number[] = [];
   for (const system of aromaticSystems(atoms.length, bonds)) {
@@ -99,9 +100,10 @@ export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBo
     const at = new Set([...system].flatMap((k) => [bonds[k].a1, bonds[k].a2]));
     for (const k of system) orders[k] = own.orders[k];
     hChosen = [...hChosen.filter((i) => !at.has(i)), ...own.hChosen.filter((i) => at.has(i))];
+    hCould = [...hCould.filter((of) => !at.has(of[0])), ...own.hCould.filter((of) => at.has(of[0]))];
     left.push(...own.left.filter((i) => at.has(i)));
   }
-  return { orders, hChosen, left: left.sort((p, q) => p - q) };
+  return { orders, hChosen, hCould, left: left.sort((p, q) => p - q) };
 }
 
 /** A metal, by its symbol: an element not among the nonmetals and metalloids (perception/elements `notMetal`). */
@@ -393,14 +395,14 @@ export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly Kekule
 }
 
 /** `kekulized` of the molecule whole; and whether every atom that needs a double bond has one. */
-function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[]; solved: boolean } {
+function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; hCould: number[][]; left: number[]; solved: boolean } {
   const out: (1 | 2 | 3)[] = bonds.map((b) =>
     b.order === 2 ? 2 : b.order === 3 ? 3 : 1,
   );
   const aromatic = bonds
     .map((b, i) => (b.order === AROMATIC_BOND ? i : -1))
     .filter((i) => i >= 0);
-  if (aromatic.length === 0) return { orders: out, hChosen: [], left: [], solved: true };
+  if (aromatic.length === 0) return { orders: out, hChosen: [], hCould: [], left: [], solved: true };
 
   const { degree, hasMultiple, bound, chain, roles } = kekuleRoles(atoms, bonds, stated);
   // (where a centre of such bonds needs one double and more than one of its ends may take it, the double goes to O first, then S and Se,
@@ -622,14 +624,17 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[],
   // (a carrier left without its double bond carries an H; where others of its ring system could have carried it, which does is a
   // choice made here)
   const hChosen: number[] = [];
+  const hCould: number[][] = [];
   // (each left without its double bond, with an H nobody wrote: a carbon that needs one; an N or P whose H was not stated)
   const left: number[] = [...needy.filter((a) => matched[a] < 0), ...carriers.filter((i) => matched[i] < 0)];
   for (const k of new Set(carriers.map((i) => system[i]))) {
     const here = carriers.filter((i) => system[i] === k);
     const without = here.filter((i) => matched[i] < 0);
-    if (without.length && without.length < here.length) hChosen.push(...without);
+    if (!without.length || without.length === here.length) continue;
+    hChosen.push(...without);
+    hCould.push([...here]);
   }
-  return { orders: out, hChosen: hChosen.sort((p, q) => p - q), left: left.sort((p, q) => p - q), solved: ok };
+  return { orders: out, hChosen: hChosen.sort((p, q) => p - q), hCould, left: left.sort((p, q) => p - q), solved: ok };
 }
 
 /**

@@ -32,7 +32,7 @@ import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../.
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { answerTo, ASIDE, asks, asksHydrogens, LEAVE, questionOf, questionOn, SEVERAL } from "../../workflow/asked";
+import { answerTo, ASIDE, asks, asksHydrogens, LEAVE, questionOf, questionOn, SEVERAL, type Open } from "../../workflow/asked";
 import { hydrogensAsked, type HydrogensNow } from "../../workflow/hydrogensAsked";
 import { entryRow, isomerOpen } from "../../workflow/entryRows";
 import type { LeftAsked } from "../../workflow/matchAsked";
@@ -54,7 +54,7 @@ import { conformersSought, conformersSoughtOf, roundsAsked, soughtNumber, sought
 import type { Conformers } from "../../../../../lib/roles/client";
 import { inRounds, roundsSaid } from "../../chem/conformerRounds";
 import { roundsJudge } from "../../chem/roundsJudge";
-import { allToRun, allWiresInto, chainTo, drawnInto, findSet, heldByRepeats, inputKey, inputOf, landing, ranOn, redrawnUnknown, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
+import { allToRun, allWiresInto, drawnInto, findSet, heldByRepeats, inputKey, inputOf, ranOn, redrawnUnknown, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
 import { REPEAT_IN, REPEAT_OUT, repeatRead, THIS_PASS } from "../../workflow/repeat";
 import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeatRun";
 import { setMolecules } from "../../workflow/entries";
@@ -71,14 +71,16 @@ import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLev
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
-import { CHECKS, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { CARRIER, CHECKS, UNSAID, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { runsInOrder } from "../../workflow/runOrder";
+import { CARRIER_ASIDE, CARRIER_KIND, CARRIER_TOO_MANY, carrierOpen, carrierPlaced, type CarrierOpen } from "../../workflow/carriersAsked";
 import { chosenBy, PAIR } from "../../workflow/answers";
 import { checkedOff } from "../../workflow/checkOff";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
 import { askerFor } from "../../workflow/configurationsAsker";
-import type { AskedQuestion, DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
+import type { AskedAnswer, AskedQuestion, DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
 import { askOf, CANVAS_LOOK, finishEntry, looksOffered } from "../../render/renderOptions";
 import { handOff, stepRefused, withPresets } from "../../render/presets";
 import { progressOf, SCENE } from "../../render/renders";
@@ -278,11 +280,6 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     }
   };
 
-  /** The steps before a step: each that gives what comes into one of its inputs, once - a step of two inputs may have two; a Repeat's, those before its In (what lands on Again and Done is read by it as a pass ends: workflow/flow `landing`). */
-  const before = (d: WorkspaceDocument, id: number) => {
-    const ids = new Set(allWiresInto(d, id).filter((w) => !landing(d, w)).flatMap((w) => findSet(d, w.from.set)?.made?.step ?? []));
-    return [...ids].flatMap((k) => stepOf(d, k) ?? []);
-  };
 
 
   /** A step that could not run, said so - with what it was to run as. */
@@ -476,7 +473,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
     const asking = asks(step.kind, own);
     // (a question inside a Repeat would be asked anew in every pass)
-    if (asking && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
+    if (asking && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat(elseThanAsk(step.kind, own)), at, key);
     const working = (patch: { done: number } | null) =>
       set((prev) => {
         const rest = { ...prev.menoWorking };
@@ -486,6 +483,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       });
     const how = { onDone: (done: number) => working({ done }), stopped: () => menoStops.has(id) };
     let answers: Checked[] | null;
+    // (those with an H their file does not place, by their places: which atom may carry it)
+    const carriers = new Map<number, CarrierOpen | "too many">();
     working({ done: 0 });
     try {
       // (a structure whose composition is not stated is not read: set aside, and said why - chem/make3d `notStatedWhy`)
@@ -496,6 +495,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       );
       // (stopped between two: no answers)
       answers = typeof said === "string" ? null : said;
+      if (answers && asks(step.kind, own, CARRIER)) {
+        for (const [i, e] of entries.entries()) {
+          const open = await carrierOpen(e.drawn);
+          if (open) carriers.set(i, open);
+        }
+      }
     } catch (e) {
       return void fail(id, message(e), at, key);
     } finally {
@@ -509,23 +514,39 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
       return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
-    // (whether electrons in no bond are paired: as answered, or left waiting, in none of its exits, the rest going on - workflow/asked)
+    // (whether electrons in no bond are paired, and which atom carries an H the file does not place: as answered, or left waiting, in none of its exits, the rest going on - workflow/asked)
     const left: LeftAsked = { asked: [], met: new Set() };
     let waits = 0;
     const by = new Map<number, string>();
-    const each = answers.map((a, i): Checked | null => {
-      const open = asking ? electronsOpen(a, entries[i].drawn) : null;
-      if (!open) return a;
+    const placed = new Map<number, DrawnEntry>();
+    // (an answer to what is open in one of them, or none, and it waits)
+    const answerOf = (i: number, open: Open): AskedAnswer | null => {
       const q = questionOf(entries[i], open);
       left.met.add(q.key);
       const given = answerTo(step.answers, q);
-      if (given) {
-        if (given.choice === PAIR) by.set(i, `paired, ${chosenBy(given)}`);
-        return electronsAnswered(a, given);
-      }
+      if (given) return given;
       waits++;
       if (!left.asked.some((o) => o.key === q.key)) left.asked.push(q);
       return null;
+    };
+    const each = answers.map((was, i): Checked | null => {
+      let a = was;
+      const open = asks(step.kind, own, UNSAID) ? electronsOpen(a, entries[i].drawn) : null;
+      if (open) {
+        const given = answerOf(i, open);
+        if (!given) return null;
+        if (given.choice === PAIR) by.set(i, `paired, ${chosenBy(given)}`);
+        a = electronsAnswered(a, given);
+      }
+      // (one set aside for anything else is not asked about)
+      const carrier = "as" in a ? carriers.get(i) : undefined;
+      if (!carrier) return a;
+      if (carrier === "too many") return { aside: CARRIER_TOO_MANY, kind: CARRIER_KIND };
+      const given = answerOf(i, carrier.open);
+      if (!given) return null;
+      if (given.choice === ASIDE) return { aside: CARRIER_ASIDE, kind: CARRIER_KIND };
+      placed.set(i, carrierPlaced(entries[i], carrier.drawn.get(given.choice)!, given));
+      return a;
     });
     const told = each.flatMap((a) => a ?? []);
     // (a record without the status it came in with: what this step says of it is its own)
@@ -534,8 +555,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       return Object.keys(rest).length ? rest : undefined;
     };
     // (one kept because the person said its electrons are paired: on its record, for a Filter to go by)
-    const kept = entries.flatMap((e, i) => {
+    const kept = entries.flatMap((came, i) => {
       if (!each[i] || !("as" in each[i])) return [];
+      const e = placed.get(i) ?? came;
       const chosen = by.get(i);
       const record = carried(e);
       return [{ ...e, record: chosen ? { ...record, properties: { ...record?.properties, electrons_chosen: { value: chosen, unit: "none" as const, label: true as const, status: "computed" as const } } } : record }];
@@ -1129,36 +1151,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     return go();
   }
 
-  async function runSteps(targets: readonly number[]): Promise<void> {
-    const d = doc.getState();
-    const wanted = new Set<number>();
-    for (const t of targets) for (const id of chainTo(d, t)) wanted.add(id);
-    const runs = new Map<number, Promise<boolean>>();
-    const run = (id: number): Promise<boolean> => {
-      let going = runs.get(id);
-      if (!going) {
-        going = (async () => {
-          // (each step before it run first, or its run under way waited for: a step of two inputs, both - never after the first alone)
-          const priors = before(doc.getState(), id).filter((prior) => wanted.has(prior.id) || prior.running);
-          if (priors.length) {
-            const went = await Promise.all(priors.map((prior) => (wanted.has(prior.id) ? run(prior.id) : ended(prior.id).then(() => true))));
-            if (went.includes(false)) return false;
-          }
-          const step = stepOf(doc.getState(), id);
-          if (!step) return false;
-          if (begun.has(id) || step.running) {
-            // (a run already under way, waited for - and, where it ended stopped, run anew: Run pressed after Stop)
-            await (begun.get(id) ?? ended(id));
-            if (stepOf(doc.getState(), id)?.ran?.stopped) await runOnce(id);
-          } else await runOnce(id);
-          return !!stepOf(doc.getState(), id)?.ran?.ok;
-        })();
-        runs.set(id, going);
-      }
-      return going;
-    };
-    await Promise.all([...wanted].map(run));
-  }
+  const runSteps = runsInOrder({ page: () => doc.getState(), begun, ended, runOnce, amend: (f) => doc.amend(f) });
 
   /**
    * A conformer search on structures drawn, in the plugin's worker - as *3D

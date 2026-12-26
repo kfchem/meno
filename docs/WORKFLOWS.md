@@ -1095,6 +1095,19 @@ stereoisomer is meant, and only of the structures that leave something open.
   runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
   *Run* carries it out. The structure made says *chosen by you* on its record
   (`configuration_chosen`), and which of how many it is.
+- **Answered while the run goes on** (workflow/runOrder `runsInOrder`), a step
+  of that run goes again by itself once all of the run's steps have had their
+  turn, and after it those of them it leads to, each once: what an answer
+  leaves as it was is not run, nor is a step after one that failed. So on,
+  until no more of the run is answered; an answer given as the last step ends
+  is taken up too. The jobs already done are taken up by their keys, so only
+  the new rows are worked at. The two runs of a step count as one among its
+  earlier runs; each is its own step of the history. Nothing goes again where
+  a step of the run was stopped, or where something else of the step answered
+  has changed as well - an option, what comes into it: it says *Changed*, and
+  waits for *Run*. Two runs under way that share the step send it once. An
+  answer to a step that was not in the run waits for *Run*, as one does after
+  the file is opened again.
 - **Handed to a conversation**, by the person and on the card: *Hand to a
   conversation* at its foot opens on those whose frame holds the step, each
   lit on the page as it is pointed at, and *Take back* ends it. That one
@@ -1193,6 +1206,26 @@ stereoisomer is meant, and only of the structures that leave something open.
   carbene drawn as a singlet or a triplet, an odd electron (TEMPO), O2, and a
   transition metal's own electrons. A run made before there was the choice is
   not said to have changed.
+- **An aromatic N-H the file does not place.** A file that gives a ring's
+  bonds as aromatic may not say which N carries the H; it is drawn on one of
+  them, and marked so. *Check structures* with *An aromatic N-H the file does
+  not place* set to *Ask* (*Keep as drawn* by default) asks *Which atom
+  carries the H?* (workflow/carriersAsked), one question for a structure,
+  each compound it may be as a drawing: 4-methylimidazole two,
+  1,2,3-triazole two (its N1 and N3 are alike), histidine two, purine four.
+  Nothing is asked where it is one compound whichever atom carries the H
+  (imidazole, pyrazole, benzimidazole), by Meno's identity of a structure,
+  nor once the atom has been drawn otherwise on the page. Answered, the
+  structure goes on drawn so, the rest of its drawing where it was, with the
+  answer and who chose it on its record (`carrier_chosen`); drawn otherwise
+  than it came in, it is another structure, and what was worked out of that
+  one is carried as that one's (`made_from.`). The structure on the page is
+  not changed. *Set aside* sets it aside, saying why, as one with more than
+  24 answers is, which is to be drawn on the page. One set aside for anything
+  else is not asked about. The atoms that could carry the H are kept with the
+  mark, and saved (Atom `unsure.or`): a file saved before they were asks
+  nothing. A structure a step before has drawn anew, *Stereoisomers* one,
+  has no such mark: *Check structures* goes before it.
 - **Several maps of one side.** *Atom map* set to *Maps: Ask* asks which of a
   side's maps is taken (workflow/matchAsked `mapsAsked`); *First map* stays
   the default, and what the step does by itself. Maps that make the same

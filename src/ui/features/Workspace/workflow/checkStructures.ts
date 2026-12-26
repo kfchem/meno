@@ -1,7 +1,8 @@
 /**
  * *Check structures*, Meno's (docs/WORKFLOWS.md, *Check structures*): each
- * structure drawn kept as drawn - never one changed - or set aside, saying
- * why. All of it Meno's own reading of the drawing: its parts, as the page
+ * structure drawn kept as drawn - never one changed, but where the
+ * chemist says which atom carries an H its file does not place
+ * (workflow/carriersAsked) - or set aside, saying why. All of it Meno's own reading of the drawing: its parts, as the page
  * tells its structures apart; too many bonds, the one rule the page marks
  * atoms by (chem/marks `marksOf`); and the electrons of each part, how many
  * and which of them unpaired (lib/chem/electrons). What a drawing does not
@@ -29,6 +30,9 @@ export type Check = (typeof CHECKS)[number];
 /** The option that says what is done with a structure whose electrons in no bond the drawing does not say are paired: set aside, or asked about (workflow/asked). */
 export const UNSAID = "unsaid";
 
+/** The option that says what is done with a structure with an H on an aromatic ring that its file does not place: kept as drawn, or asked about (workflow/carriersAsked). */
+export const CARRIER = "carrier";
+
 /** Its options: each finding set aside, or kept. */
 export const CHECK_OPTIONS: readonly Option[] = [
   { id: "parts", label: "More than one part (a salt, an adduct, a mixture)", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
@@ -36,6 +40,7 @@ export const CHECK_OPTIONS: readonly Option[] = [
   { id: "electrons", label: "A part with no electrons (H+)", brief: "No electrons", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: "radicals", label: "Radicals", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: UNSAID, label: "Electrons in no bond, paired or not", brief: "Paired or not", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: "radicals", in: ["aside"] } },
+  { id: CARRIER, label: "An aromatic N-H the file does not place", brief: "N-H not placed", type: "choice", choices: [{ value: "keep", label: "Keep as drawn" }, { value: "ask", label: "Ask" }], default: "keep" },
 ];
 
 /**

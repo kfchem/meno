@@ -202,7 +202,12 @@ export type FigureSpot = {
   checked?: true;
 };
 /** What Meno said was unsure of a part as it read it from a figure, and what the part was then (utils/figures `partAs`): marked while it is still that. */
-export type Unsure = { said: string[]; as: string };
+export type Unsure = {
+  said: string[];
+  as: string;
+  /** Of an atom put an H its file does not place: the others of its ring system that could carry it, by id (workflow/carriersAsked). */
+  or?: number[];
+};
 /** Where a mark was put by hand: its middle, from what it is of - an atom, a bond's middle - in ems of the drawing's labels. */
 export type MarkAt = { x: number; y: number };
 export type Bond = BondChem & {
@@ -1413,7 +1418,7 @@ export type StepRunning = {
  * its digest, the maps themselves in `pair` -; and how many structures
  * *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map" | "hydrogens" | "electrons"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map" | "hydrogens" | "electrons" | "carrier"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
 /** What a question about a map is of: the entries mapped as one side and those they go onto, each by its `entryRow`, and of each map the side's atom each of the other's is, from 0, in the order of the question's choices. */
 export type AskedPair = { side: string[]; onto: string[]; orders: number[][] };
 /** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */

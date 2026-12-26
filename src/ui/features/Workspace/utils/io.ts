@@ -176,7 +176,7 @@ export function editorModelOf(mdl: { atoms: any[]; bonds: any[] }): Model {
   }));
   // (an H the file did not place, put where another atom could have carried it: said over the atom while it is as read - the maintainer, 2026-10-22)
   mdl.atoms.forEach((a, i) => {
-    if (a.hChosen) atoms[i].unsure = { said: [H_CHOSEN_SAID], as: atomAs(atoms[i], bonds) };
+    if (a.hChosen) atoms[i].unsure = { said: [H_CHOSEN_SAID], as: atomAs(atoms[i], bonds), ...(a.hChosen.length ? { or: [...a.hChosen] } : {}) };
   });
   return { atoms, bonds };
 }

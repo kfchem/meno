@@ -10,7 +10,7 @@
  */
 import type { WorkspaceDocument } from "../document";
 import { PAIR, RADICAL } from "./answers";
-import { UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkStructures";
 import { kindInfo, type StepKind } from "./kinds";
 import type { AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
@@ -34,7 +34,7 @@ export const MAPS = "maps";
 const ASKS: Partial<Record<StepKind, readonly string[] | true>> = {
   stereoisomers: ["open"],
   "as-conformers": true,
-  "check-structures": [UNSAID],
+  "check-structures": [UNSAID, CARRIER],
   rebond: [SEVERAL],
   "compare-bonding": [SEVERAL],
   "compare-torsions": [SEVERAL],
@@ -90,7 +90,7 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
 }
 
 /** What is asked, by the kind of question, as the card's head says it. */
-export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?", electrons: "Are its electrons paired?" };
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?", electrons: "Are its electrons paired?", carrier: "Which atom carries the H?" };
 /** Whether stereoisomers are all that is asked about, left open or an OR group's. */
 const ofStereo = (questions: readonly Pick<AskedQuestion, "kind">[]): boolean => questions.every((q) => q.kind === "stereo" || q.kind === "half");
 /** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer; of others together, each kind's. */
@@ -102,26 +102,35 @@ export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): stri
 const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
 /** Those of electrons in no bond, for one structure and for all alike. */
 const OF_ELECTRONS = [[PAIR, "Paired"], [RADICAL, "A radical"], [ASIDE, "Set aside"]] as const;
+/** The kinds whose answers are all drawn, but to set aside. */
+const DRAWN_ALONE: ReadonlySet<AskedQuestion["kind"]> = new Set(["match", "hydrogens", "carrier"]);
 /** The answers a question has in words, after those it draws: each with its name on the card. */
 export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
-  q.kind === "electrons" ? [...OF_ELECTRONS] : q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : q.kind === "match" || q.kind === "hydrogens" ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
+  q.kind === "electrons" ? [...OF_ELECTRONS] : q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : DRAWN_ALONE.has(q.kind) ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
 /** Those that mean the same for every one of `questions`, for the row that answers them all. */
 export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
   if (!ofStereo(questions) && questions.some((q) => q.kind !== questions[0].kind)) return [[ASIDE, "Set aside"]];
   if (questions[0]?.kind === "electrons") return [...OF_ELECTRONS];
   if (questions[0]?.kind === "isomer") return [[LEAVE, "Leave all out"], [ASIDE, "Set aside"]];
-  if (questions[0]?.kind === "match" || questions[0]?.kind === "hydrogens") return [[ASIDE, "Set aside"]];
+  if (questions.length && DRAWN_ALONE.has(questions[0].kind)) return [[ASIDE, "Set aside"]];
   const n = everyOf(questions);
   if (questions[0]?.kind === "map") return [[EVERY, `Every map \u00b7 ${n}`], [ASIDE, "Set aside"]];
   return [[EVERY, `Every stereoisomer \u00b7 ${n} structure${n === 1 ? "" : "s"}`], [ASIDE, "Set aside"]];
 };
 
-/** The answers drawn that mean the same for every one of `questions`: the forms of one molecule without its hydrogens, where all of them are of it - its conformers. */
+/** The answers drawn that mean the same for every one of `questions`: the forms of one molecule without its hydrogens, or with one its file does not place, where all of them are of it - its conformers. */
 export const drawnForAll = (questions: readonly Pick<AskedQuestion, "kind" | "choices">[]): readonly string[] =>
-  questions.length && questions.every((q) => q.kind === "hydrogens" && q.choices.join("\n") === questions[0].choices.join("\n")) ? questions[0].choices : [];
+  questions.length && questions.every((q) => (q.kind === "hydrogens" || q.kind === "carrier") && q.choices.join("\n") === questions[0].choices.join("\n")) ? questions[0].choices : [];
 
 /** Whether a question offers an answer. */
 export const offers = (q: Pick<AskedQuestion, "kind" | "every" | "choices">, choice: string): boolean => q.choices.includes(choice) || wordsOf(q).some(([c]) => c === choice);
+
+/** `answers` but for those to `asked`: what a run that left those questions waiting ran on. */
+export const answersLess = (answers: WorkflowStep["answers"], asked: readonly Pick<AskedQuestion, "key">[]): WorkflowStep["answers"] => {
+  const waited = new Set(asked.map((q) => q.key));
+  const kept = Object.entries(answers ?? {}).filter(([key]) => !waited.has(key));
+  return kept.length ? Object.fromEntries(kept) : undefined;
+};
 
 /** What a step's answers add to the key of what it runs on: nothing where it does not ask, or has none. */
 export function answersStamp(step: Pick<WorkflowStep, "kind" | "answers">, options: OptionValues): string {
