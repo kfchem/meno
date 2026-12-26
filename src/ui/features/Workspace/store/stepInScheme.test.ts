@@ -12,6 +12,7 @@ import { movedOn, stepPlace } from "../utils/stepGoing";
 import { addStep, stepDropped } from "../utils/stepPutIn";
 import { readWorkspace } from "../utils/workspace";
 import { drawnStructureBox } from "../utils/tiedCaptions";
+import { thingBoxes } from "../utils/thingBoxes";
 import { columnAt, frameOfPaper } from "../presenting/printFrames";
 import { pointOfStyle } from "../restyle";
 import { styleOf } from "../../../../lib/chem/style";
@@ -557,5 +558,135 @@ describe("the words of the arrow a step is put in at", () => {
       expect(stepDropped(p.store, chainAt, { x, y: 0 })).toBe(true);
       expect(laid(p.st())).toEqual({ lines: 1, long: expect.closeTo(was.long, 2) });
     }
+  });
+});
+
+describe("what the longer row runs into", () => {
+  /** A row of three compounds 11 apart, numbered; then `more` compounds and arrows of other schemes. A step in it takes the third from 22 to 33. */
+  const beside = (more: At[] = [], arrows: object[] = []) => page([[0, 0], [11, 0], [22, 0], ...more], [line([3.5, 0], [7.5, 0]), line([14.5, 0], [18.5, 0]), ...arrows]);
+  const words = (p: ReturnType<typeof page>, id: number, x: number, y: number, text: string, more: object = {}) =>
+    p.doc.edit("words", (d) => ({ ...d, nextCaptionId: 300, captions: [...d.captions!, { id, x, y, text, ...more }] }) as never);
+  const middle = (s: EditorState, k: number): At => [s.model.atoms[3 * k + 1].x, s.model.atoms[3 * k + 1].y];
+  const word = (s: EditorState, id: number): At => (({ x, y }) => [x, y] as At)(s.captions.find((c) => c.id === id)!);
+  const boxOf = (s: EditorState, kind: string, id: number) => thingBoxes({ ...s, style: s.docStyle } as never, (k, n) => k === kind && n === id)[0].box;
+  const said = () => useNotices.getState().notices.map((n) => n.text);
+  const compound = { atoms: chain([0, 0], 0).map((a, id) => ({ id: 9000 + id, ...a })), bonds: [0, 1].map((i) => ({ id: 9100 + i, a: 9000 + i, b: 9001 + i, order: 1 })) } as never;
+  /** A step at the second arrow, put in each of the three ways. */
+  const WAYS: Record<string, (p: ReturnType<typeof page>) => void> = {
+    "the menu": (p) => addStep(p.store, p.st().arrows[1].id, { x: 16.7, y: 0 }),
+    "a compound put down": (p) => expect(stepDropped(p.store, compound, { x: 16.7, y: 0 })).toBe(true),
+    "a drop": (p) => {
+      p.st().pasteModel({ ...(compound as object), atoms: chain([0, 40], 0).map((a, id) => ({ id: 9000 + id, ...a })) } as never);
+      const atoms = new Set(p.st().model.atoms.slice(-3).map((a) => a.id));
+      p.store.setState({ sel: { atoms, bonds: new Set() } });
+      const drop = arrowDrop(p.store);
+      drop.step("drag-c", { x: 16.7, y: 0 }, atoms);
+      expect(drop.drop("drag-c", atoms)).toBe(true);
+    },
+  };
+
+  for (const [way, step] of Object.entries(WAYS))
+    it(`goes on down with all that is its own, by what clears the row and a bond, and what that runs into after it: ${way}`, () => {
+      // (4 to 5 under the end of the row, a frame round it and "A" by its arrow; 6 under that, alone; "far" clear of all, and "low" under 4)
+      const p = beside([[33, -3.4], [44, -3.4], [54, -8.6]], [line([36.5, -3.4], [40.5, -3.4])]);
+      words(p, 200, 44, -6.2, "A");
+      words(p, 201, 64, -3, "far");
+      p.doc.edit("frame", (d) => ({ ...d, shapes: [{ id: 7, kind: "rect", x0: 30, y0: -7, x1: 55, y1: -1.2 }] }) as never);
+      const { doc, st } = p;
+      const [was, before] = [doc.getState(), readAll(st())];
+      const [four, five, six] = [3, 4, 5].map((k) => middle(st(), k));
+      step(p);
+      const by = middle(st(), 3)[1] - four[1];
+      expect(by).toBeLessThan(-1.8);
+      expect([middle(st(), 3)[0], middle(st(), 4), word(st(), 200), st().arrows[2].y, st().shapes[0].y1]).toEqual([four[0], [five[0], five[1] + by], [44, -6.2 + by], -3.4 + by, -1.2 + by].map((v) => (Array.isArray(v) ? v.map((q) => expect.closeTo(q, 6)) : expect.closeTo(v, 6))));
+      // (the frame's upper line, the highest of it, a bond under 3's number, the lowest of the row there)
+      const number = st().captions.find((c) => c.number && c.of && "atom" in c.of && c.of.atom === st().model.atoms[6].id)!;
+      expect(boxOf(st(), "caption", number.id).y0 - boxOf(st(), "shape", 7).y1).toBeCloseTo(1.8, 6);
+      expect(middle(st(), 5)).toEqual([six[0], expect.any(Number)]);
+      expect(boxOf(st(), "shape", 7).y0 - drawnStructureBox(st().model, new Set(st().model.atoms.slice(15, 18).map((a) => a.id)), st().docStyle)!.y1).toBeCloseTo(1.8, 6);
+      expect(word(st(), 201)).toEqual([64, -3]);
+      // (3 stands over 4 now, and is on neither side of its arrow for that)
+      const after = readAll(st());
+      for (const [id, { tail, heads }] of before) if (id !== st().arrows[1].id) expect(after.get(id)).toMatchObject({ tail, heads });
+      expect(said()).toEqual([]);
+      if (way === "a drop") return;
+      doc.undo();
+      const { model, captions, arrows, shapes } = doc.getState();
+      expect({ model, captions, arrows, shapes }).toEqual({ model: was.model, captions: was.captions, arrows: was.arrows, shapes: was.shapes });
+    });
+
+  it("goes up over the row, and words alone as a scheme does", () => {
+    const p = beside();
+    words(p, 200, 33, 1, "over it");
+    words(p, 201, 33, -2.2, "under it");
+    WAYS["the menu"](p);
+    const [over, under] = [boxOf(p.st(), "caption", 200), boxOf(p.st(), "caption", 201)];
+    const three = drawnStructureBox(p.st().model, new Set(p.st().model.atoms.slice(6, 9).map((a) => a.id)), p.st().docStyle)!;
+    const number = p.st().captions.find((c) => c.number && c.of && "atom" in c.of && c.of.atom === p.st().model.atoms[6].id)!;
+    expect([over.y0 - three.y1, boxOf(p.st(), "caption", number.id).y0 - under.y1]).toEqual([expect.closeTo(1.8, 6), expect.closeTo(1.8, 6)]);
+    expect(said()).toEqual([]);
+  });
+
+  it("goes with its scheme, no frame round that; and is run into by the number of the compound put in too", () => {
+    const p = beside([[33, -2.7], [44, -2.7]], [line([36.5, -2.7], [40.5, -2.7])]);
+    const [four, five, three] = [middle(p.st(), 3), middle(p.st(), 4), p.st().arrows[2].y];
+    WAYS["the menu"](p);
+    const by = middle(p.st(), 3)[1] - four[1];
+    expect([by < -1.8, middle(p.st(), 4)[1] - five[1], p.st().arrows[2].y - three]).toEqual([true, expect.closeTo(by, 6), expect.closeTo(by, 6)]);
+    // (nine atoms, 12.5 wide, from 20 to 33: words at 30 reach up to -1.6, over the number under it and clear of itself)
+    const wide = { atoms: Array.from({ length: 9 }, (_, id) => ({ id: 9000 + id, x: id * 1.56, y: (id % 2) * 0.9, r: 0.9, el: id === 8 ? "I" : "C" })), bonds: Array.from({ length: 8 }, (_, i) => ({ id: 9100 + i, a: 9000 + i, b: 9001 + i, order: 1 })) } as never;
+    const q = beside();
+    words(q, 200, 30, -2.3, "a");
+    expect(stepDropped(q.store, wide, { x: 16.8, y: 0 })).toBe(true);
+    expect(word(q.st(), 200)[1]).toBeLessThan(-3.5);
+  });
+
+  it("stays where it is a table, a picture, a PDF or a card, each named once; not one the row lay over already", () => {
+    const standing: [string, (p: ReturnType<typeof page>, x: number) => void][] = [
+      ["a table", (p, x) => words(p, 200, x, -3, "a\tb\nc\td", { grid: {} })],
+      ["a picture", (p, x) => p.doc.edit("picture", (d) => ({ ...d, pictures: [{ id: 1, name: "p.png", sha256: "b".repeat(64), media: "image/png", px: [64, 48], x, y: -4, w: 6, h: 6, turn: 0 }] }) as never)],
+      ["a PDF", (p, x) => p.doc.edit("pdf", (d) => ({ ...d, pdfs: [{ id: 1, name: "a.pdf", sha256: "a".repeat(64), pages: [[20, 20]], x, y: -4, page: 0, point: 0.3 }] }) as never)],
+      ["a card", (p, x) => p.doc.edit("card", (d) => ({ ...d, sets: [], wires: [], steps: [{ id: 1, kind: "torsion-restraints", x: x - 1, y: -1.5, options: {} }] }) as never)],
+    ];
+    for (const [name, put] of standing) {
+      const p = beside();
+      put(p, 33);
+      const { captions, pictures, pdfs, steps } = p.st();
+      WAYS["the menu"](p);
+      expect(said(), name).toEqual([`The scheme now lies over ${name}.`]);
+      const now = p.st();
+      expect([now.captions.find((c) => c.id === 200), now.pictures, now.pdfs, now.steps]).toEqual([captions.find((c) => c.id === 200), pictures, pdfs, steps]);
+      useNotices.setState({ notices: [] });
+      // (under the third compound as it was, and 11 wide of it: reached before, and not said)
+      const q = beside();
+      put(q, 23);
+      WAYS["the menu"](q);
+      expect(said(), `${name}, met before`).toEqual([]);
+    }
+    const p = beside();
+    standing[0][1](p, 33);
+    standing[1][1](p, 34);
+    p.doc.edit("two", (d) => ({ ...d, pictures: [...d.pictures!, { ...d.pictures![0], id: 2, x: 31 }] }) as never);
+    WAYS["the menu"](p);
+    expect(said()).toEqual(["The scheme now lies over a table and a picture."]);
+  });
+
+  it("is named where it is another row of the scheme itself; and a frame round the scheme is not run into", () => {
+    // (a tall compound under the row's end, which an arrow down from the second compound leads to: it reaches up to where the third then stands)
+    const p = beside([[33, -4]], [line([12, -3], [29, -4])]);
+    p.doc.edit("frame", (d) => ({ ...d, shapes: [{ id: 7, kind: "rect", x0: -4, y0: -9, x1: 30, y1: 4 }] }) as never);
+    const { shapes } = p.st();
+    p.doc.edit("tall", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => (i === 10 ? { ...a, y: -1 } : a)) } }) as never);
+    WAYS["the menu"](p);
+    expect(p.st().shapes).toEqual(shapes);
+    expect(said()).toEqual(["The scheme now lies over another row of it."]);
+  });
+
+  it("is said to have gone past the edge of the slide it was in", () => {
+    const p = beside();
+    words(p, 200, 33, -2.2, "under it");
+    p.doc.edit("slide", (d) => ({ ...d, slides: [{ id: 1, x: 17, y: 0, w: 46, h: 7 }] }) as never);
+    WAYS["the menu"](p);
+    expect(said()).toEqual(["What made room for it now goes past the edge of the slide."]);
   });
 });

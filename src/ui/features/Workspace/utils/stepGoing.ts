@@ -118,9 +118,9 @@ export function movedOn(st: EditorState, place: StepPlace): MovedOn {
 }
 
 /** How near a compound or an arrow of another row what goes with it lies, in bonds: a "+" sign, as far as one joins two compounds; anything else, a yield or a name written by hand. */
-const BY_IT = { plus: 2.5, other: 1.5 };
+export const BY_IT = { plus: 2.5, other: 1.5 };
 /** How near an arrow's line a structure is written over or under it: in bonds (as lib/chem/arrowSides takes a reagent). */
-const OVER_IT = 5;
+export const OVER_IT = 5;
 
 /**
  * What lies further along the row (`along`, of `things`) with all that the

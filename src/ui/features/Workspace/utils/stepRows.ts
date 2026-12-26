@@ -21,6 +21,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { boxOfFrame, isColumn } from "../presenting/printFrames";
 import type { Arrow, Atom, Bond, Caption, EditorState, Slide } from "../store/types";
 import { arrowsAsLaid } from "./arrowWords";
+import { clearedFor } from "./stepClear";
 import { boxGap, middleOf, movedOn, partOf, stepPlace, within, type MovedOn, type Part, type StepPlace, type Thing } from "./stepGoing";
 import { thingBoxes } from "./thingBoxes";
 import { drawnStructureBox, neighbours, structureOf } from "./tiedCaptions";
@@ -70,14 +71,15 @@ export function stepRoom(st: EditorState, place: StepPlace, put: PutIn, { level 
   const boxes = drawnBoxes(st);
   const more = wordsRoom(st, place);
   const frame = frameRound(st, place.row);
+  const cleared = (l: Laid, side: Side) => outOfTheWay(st, place, put, l, side, moved, boxes, frame);
   const laid = sides.map((side): [Side, Laid] => {
     const { by, compound } = roomTaken(place.row, put.box, level, side === "head" ? { before: more } : { past: more });
     const plain: Laid = { to: new Map([...read.on].map((thing) => [name(thing), { thing, by }])), first: STAYS, second: by, compound: shifted(put.box, compound), said: [] };
-    if (!frame) return [side, plain];
-    const edge = pastEdge(frame, place, side, plain, moved, boxes);
-    if (!edge) return [side, plain];
-    const rows = inRows(st, frame, place, side, put, plain, moved, boxes);
-    return [side, rows && readAsBefore(st, place, put, rows, moved) ? rows : { ...plain, said: [edge] }];
+    const edge = frame && pastEdge(frame, place, side, plain, moved, boxes);
+    if (!edge) return [side, cleared(plain, side)];
+    const inThem = inRows(st, frame, place, side, put, plain, moved, boxes);
+    const rows = inThem && cleared(inThem, side);
+    return [side, rows && readAsBefore(st, place, put, rows, moved) ? rows : cleared({ ...plain, said: [edge] }, side)];
   });
   const by = new Map(laid);
   const of = (side: Side) => by.get(side) ?? laid[0][1];
@@ -257,6 +259,41 @@ function inRows(st: EditorState, frame: Slide, place: StepPlace, side: Side, put
   return { to, first, second, compound, said: full ? [`The scheme now goes on below the ${isColumn(frame.paper) ? "column, over the frame under it" : `lower edge of the ${frameSaid(frame)}`}.`] : [] };
 }
 
+/**
+ * `l` with what the row then runs into out of its way (./stepClear): another
+ * scheme or free words gone on, and what the row lies over all the same
+ * said. Where an arrow would then be read otherwise, nothing gives way, and
+ * what is run into is named.
+ */
+function outOfTheWay(st: EditorState, place: StepPlace, put: PutIn, l: Laid, side: Side, moved: MovedOn, boxes: Boxes, frame: Slide | null): Laid {
+  const { read } = moved;
+  const mine = connected(read.sides, place.arrow.id);
+  const its = [...read.over, ...read.things.map((t) => t.key).filter((k) => mine.has(name(k)) || l.to.has(name(k)))];
+  const byName = new Map(read.things.map((t) => [name(t.key), t]));
+  const boxOf = (t: Thing) => boxes(byName.get(name(t))!);
+  const own = boxes({ key: { kind: "arrow", id: place.arrow.id }, box: lineBox(place.arrow) });
+  const line = lineBox(place.straight);
+  const [first, second] = side === "head" ? [own, line] : [line, own];
+  const written = side === "head" ? l.first : l.second;
+  const all = {
+    was: [own, ...its.map(boxOf)],
+    put: [shifted(first, l.first), shifted(second, l.second), { ...l.compound, y0: l.compound.y0 - (put.under ?? 0) }, ...read.over.map((t) => shifted(boxOf(t), written)), ...[...l.to.values()].map(({ thing, by }) => shifted(boxOf(thing), by))],
+    went: { names: new Set(l.to.keys()), boxes: [own, ...[...l.to.values()].map(({ thing }) => boxOf(thing))] },
+    mine,
+  };
+  const saidOf = (over: readonly string[]) => (over.length ? [`The scheme now lies over ${over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over[over.length - 1]}` : over[0]}.`] : []);
+  const { given, over } = clearedFor(st, place, moved, all, boxes);
+  if (!given.length) return over.length ? { ...l, said: [...l.said, ...saidOf(over)] } : l;
+  const out: Laid = { ...l, to: new Map([...l.to, ...given.map(({ thing, by }) => [name(thing.key), { thing: thing.key, by }] as const)]) };
+  const parted = new Set(moved.parted.map((p) => p.arrow));
+  if (!readAsBefore(st, place, put, out, moved, parted)) return { ...l, said: [...l.said, ...saidOf(clearedFor(st, place, moved, all, boxes, true).over)] };
+  // (what gave way in a slide or a sheet, and is not in it any more)
+  const f = frame && !isColumn(frame.paper) ? boxOfFrame(frame) : null;
+  const inside = (b: RoomBox) => !!f && b.y0 >= f.y0 - EPS && b.y1 <= f.y1 + EPS && b.x0 >= f.x0 - EPS && b.x1 <= f.x1 + EPS;
+  const gone = given.some(({ thing, by }) => inside(boxes(thing)) && !inside(shifted(boxes(thing), by)));
+  return { ...out, said: [...l.said, ...saidOf(over), ...(gone ? [`What made room for it now goes past the edge of the ${frameSaid(frame!)}.`] : [])] };
+}
+
 /** The arrows and compounds of the scheme of the arrow `id`, by name: joined to it by a compound at an arrow's side, one after another. */
 function connected(sides: MovedOn["read"]["sides"], id: number): Set<string> {
   const out = new Set([`arrow ${id}`]);
@@ -272,8 +309,8 @@ function connected(sides: MovedOn["read"]["sides"], id: number): Set<string> {
   return out;
 }
 
-/** Whether each arrow, everything gone as `l` says and the step put in, has on its sides what it had, but for the step (../chem/atomMap `headSides`). */
-function readAsBefore(st: EditorState, place: StepPlace, put: PutIn, l: Laid, { read }: MovedOn): boolean {
+/** Whether each arrow, everything gone as `l` says and the step put in, (those `but` aside) has on its sides what it had, but for the step (../chem/atomMap `headSides`). */
+function readAsBefore(st: EditorState, place: StepPlace, put: PutIn, l: Laid, { read }: MovedOn, but: ReadonlySet<number> = new Set()): boolean {
   const next = neighbours(st.model.bonds);
   const far = new Map<number, Pt>();
   for (const { thing, by } of l.to.values()) if (thing.kind === "structure") for (const id of structureOf(st.model.bonds, thing.id, next)) far.set(id, by);
@@ -287,17 +324,18 @@ function readAsBefore(st: EditorState, place: StepPlace, put: PutIn, l: Laid, { 
   const made: Arrow = { ...place.arrow, ...place.straight, id: -1, ...sum(place.straight, l.second) };
   const arrows = [...st.arrows.map((a) => (a.id === place.arrow.id ? { ...a, ...sum(a, l.first) } : goes("arrow", a))), made];
   const pluses = st.pluses.map((p) => goes("plus", p));
+  const cycles = st.cycles.map((c) => goes("cycle", c));
   const step = put.atoms.map((a) => id(a.id));
   const keyOf = (ids: readonly number[]) => [...ids].sort((p, q) => p - q).join();
   const were = (some: readonly Thing[]) => some.flatMap((t) => [...structureOf(st.model.bonds, t.id, next)]);
   const has = (a: Arrow, tail: readonly number[], heads: readonly number[]) => {
-    const now = headSides(model, a, pluses, arrows, st.cycles);
+    const now = headSides(model, a, pluses, arrows, cycles);
     return keyOf(now.reactants.flat()) === keyOf(tail) && keyOf(now.heads.flatMap((h) => h.products).flat()) === keyOf(heads);
   };
   return arrows.every((a) => {
     if (a === made) return has(a, step, were(read.sides.get(place.arrow.id)!.heads));
     const s = read.sides.get(a.id);
-    if (!s) return true;
+    if (!s || but.has(a.id)) return true;
     return has(a, were([...s.tail, ...s.above]), a.id === place.arrow.id ? step : were(s.heads));
   });
 }

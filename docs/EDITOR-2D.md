@@ -5619,7 +5619,23 @@ All hover-based, as above.
       those past it go, an arrow goes with what it starts from, and the
       compounds one arrow now has on the row and off it are named once, in
       a notice, with what to do. So is a compound on another slide.
-    - Everything else outside the band stays.
+    - Everything else outside the band stays, but for what the row then
+      runs into.
+    - *What it runs into* (`utils/stepClear`, `lib/chem/schemeClear`):
+      another scheme, or a compound, words or marks of no scheme, that the
+      row comes to lie on gives way, up or down the page to the side of
+      the row's line it is on - of a row that goes down the page, to a side -
+      by the least that clears it and a bond. It goes whole: a scheme with
+      all its rows, what is by it and a frame round it. What it then runs
+      into goes on in turn, the same way. It is part of the step: eased with
+      the rest, as a drag opens the row too, and one undo. A table, a
+      picture, a PDF, a sheet of text, a card and another row of the same
+      scheme stay, and are named once in the step's notice; so is what
+      gave way and is past the edge of its slide or sheet. What the scheme
+      lay over already stays, unsaid, as does what holds the arrow, a frame
+      round some of the scheme, and what is on another slide. Where an arrow
+      would be read otherwise after it, nothing gives way, and what is run
+      into is named.
     - The arrow there was keeps its words, its map and its place. The new
       one has its kind, heads, line, look and colour, and no words, no map
       and no corners. Every side stands as far from its arrow as before,
