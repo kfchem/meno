@@ -3879,7 +3879,7 @@ function WorkspaceContent({
             // chem/structureMaps; and those the structure right-clicked is in)
             const st = store.getState();
             const of3d = menu.kind === "molecule3d" ? st.molecules3d.find((m) => m.id === menu.id) : undefined;
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : of3d && linkOf(of3d, st.model) === "live" ? of3d.drawnFrom!.find((id) => id != null) ?? null : null;
+            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : of3d && linkOf(of3d, st.model) === "live" ? of3d.drawnFrom!.find((id) => id != null && st.model.atoms.some((a) => a.id === id)) ?? null : null;
             if (at == null) return undefined;
             const before = fragmentOf(st.model, at);
             // (the structures selected: drawn, or a molecule in 3D still its drawing's)

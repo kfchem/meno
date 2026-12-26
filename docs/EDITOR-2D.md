@@ -2562,7 +2562,9 @@ interface does under the press, its wider shadow drawn in to half.
     box, a lasso or Select all; their own words with them - and an atom or
     a bond of them right-clicked, or a ring of them, or the page beside
     them: the structures' menu, its first line "This structure" or "3
-    structures" (`structuresSelected`). What is about one structure - add
+    structures" (`structuresSelected`) - counted as Meno takes a structure:
+    a metal with the rings bound to it at their middles is one, and so are
+    the parts of a salt made one structure. What is about one structure - add
     text, Fischer, a chair, separate, the figure, a stack - is there only
     for one; *Make one structure*, for several.
   - The page right-clicked beside a selection of one kind: that

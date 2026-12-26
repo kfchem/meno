@@ -714,7 +714,8 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   leading to three different neighbours, that has no wedge or hash though
   two atoms or more of the system have theirs, is unsure and says how its
   bonds point was not read (`bareInCage`). A cage drawn in perspective
-  tells such a corner by how it lies alone - paeoniflorin's two - and
+  tells such a corner by how it lies alone - paeoniflorin's two, one of
+  them in its ring of four, on no two rings that are bridged - and
   where the reading cannot tell how the cage lies (below), the corner is
   left with no arrangement.
 - **A cage drawn in perspective** (`lib/figure/cages`,

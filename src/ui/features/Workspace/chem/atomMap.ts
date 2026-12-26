@@ -7,7 +7,7 @@ import type { ArrowReaction, HowTaken } from "../../../../lib/chem/arrowSides";
 import type { Cycle } from "../../../../lib/chem/cycle";
 import type { HeadReaction } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
-import { signatureOf, signedAs } from "../utils/drawnLink";
+import { signatureOf, signedStill } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
@@ -213,7 +213,7 @@ function asDrawn(map: ArrowAtomMap, model: Model): boolean {
   let known = drawings.get(model);
   if (!known) drawings.set(model, (known = new WeakMap()));
   let is = known.get(map);
-  if (is == null) known.set(map, (is = signedAs(map.drawnAs, model, mapAtoms(map))));
+  if (is == null) known.set(map, (is = signedStill(map.drawnAs, model, mapAtoms(map))));
   return is;
 }
 

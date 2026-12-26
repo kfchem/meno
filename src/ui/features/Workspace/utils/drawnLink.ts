@@ -10,6 +10,7 @@ import { facesText, holdsMetal } from "../chem/facesDrawn";
 import { identityInputOf, lentFormDrawn } from "../chem/identityOf";
 import { ownPlace, unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
 import { keptRecent } from "../../../../lib/core/keptRecent";
+import { drawnAnotherWay, drawnAnotherWayWhole } from "./drawnAlike";
 import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
 
 type Atom = Model["atoms"][number];
@@ -101,6 +102,9 @@ export function signedAs(signature: string, model: Model, ids: Iterable<number>)
   if (!signature.startsWith(SAID_WHOLE) && unitsSaid({ atoms: of.flatMap((id) => pageIndex(model).byId.get(id) ?? []) })) return false;
   return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of, false)) === signature;
 }
+
+/** Whether the structures of `ids` are still what `signature` says, each of its atoms drawn: as they were, or another way (./drawnAlike) - what an atom map stands by, which numbers each. */
+export const signedStill = (signature: string, model: Model, ids: Iterable<number>): boolean => signedAs(signature, model, ids) || drawnAnotherWayWhole(signature, model, ids, { sign: signatureOf });
 
 /** The one signature `signatures` are, those written before Meno said more by what they say: the one that says most. None where any two differ, or one is none. */
 export function signedAlike(signatures: readonly (string | undefined)[]): string | undefined {
@@ -410,15 +414,17 @@ function configurationsRead(model: Model, of: ReadonlySet<number>): { said: stri
 
 /**
  * How a molecule in 3D stands to the drawing it was made from: the same
- * structure still ("live"), drawn otherwise since ("changed"), gone, or
- * made from none.
+ * structure still ("live"), another since ("changed"), gone, or
+ * made from none. Drawn another way - the other Kekule form, an allene
+ * turned over, a group written by its label or drawn out of it - it is the
+ * same (./drawnAlike): an atom now in a label is one the drawing does not hold.
  */
 export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Model): "live" | "changed" | "gone" | null {
   if (!m.drawnFrom) return null;
   const ids = m.drawnFrom.filter((id): id is number => id != null);
   const { byId } = pageIndex(model);
   if (!ids.some((id) => byId.has(id))) return "gone";
-  return m.drawnAs != null && !signedAs(m.drawnAs, model, ids) ? "changed" : "live";
+  return m.drawnAs == null || signedAs(m.drawnAs, model, ids) || drawnAnotherWay(m.drawnAs, model, ids, { sign: signatureOf, renumbered }) ? "live" : "changed";
 }
 
 /**
@@ -483,7 +489,7 @@ export function mapRelinked(map: ArrowAtomMap, part: Model, model: Model, idOf: 
     ...of,
     ...(leftHere.length ? { left: leftHere } : {}),
     ...(doubtedHere.length ? { doubted: doubtedHere } : {}),
-    ...(signedAs(map.drawnAs, part, ids) ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
+    ...(signedStill(map.drawnAs, part, ids) ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
     reactant: tied(map.reactant),
     product: tied(map.product),
   };

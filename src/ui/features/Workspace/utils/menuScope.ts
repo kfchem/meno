@@ -1,3 +1,4 @@
+import { fragmentsHolding } from "../chem/cleanUp";
 import type { EditorState } from "../store/types";
 import { freeSelected } from "./orbitals";
 
@@ -104,28 +105,11 @@ export function oneAtomOrBond(st: Held): number | null {
 export function wholeStructures(st: Pick<Held, "sel" | "model">): boolean {
   const { atoms, bonds } = st.sel;
   if (!atoms.size) return false;
-  const next = new Map<number, number[]>();
-  for (const b of st.model.bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
-  const seen = new Set<number>();
-  for (const start of atoms) {
-    if (seen.has(start)) continue;
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      const a = stack.pop()!;
-      if (!atoms.has(a)) return false;
-      for (const n of next.get(a) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n);
-          stack.push(n);
-        }
-      }
-    }
-  }
-  return st.model.bonds.every((b) => !atoms.has(b.a) || bonds.has(b.id));
+  // (no bond from an atom selected to one that is not: a metal's to the middle of a ring joins it to each of the ring's atoms)
+  return st.model.bonds.every((b) => {
+    const held = atoms.has(b.a);
+    return atoms.has(b.b) === held && !b.endpoints?.some((e) => atoms.has(e) !== held) && (!held || bonds.has(b.id));
+  });
 }
 
 /**
@@ -141,29 +125,8 @@ export function structuresSelected(st: Held): number {
     const of = words.get(id)?.of;
     if (!of || !("atom" in of) || !st.sel.atoms.has(of.atom)) return 0;
   }
-  // (each structure counted once: the atoms reached from one along the bonds)
-  const next = new Map<number, number[]>();
-  for (const b of st.model.bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
-  const seen = new Set<number>();
-  let n = 0;
-  for (const start of st.sel.atoms) {
-    if (seen.has(start)) continue;
-    n++;
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      for (const x of next.get(stack.pop()!) ?? []) {
-        if (!seen.has(x)) {
-          seen.add(x);
-          stack.push(x);
-        }
-      }
-    }
-  }
-  return n;
+  // (each structure once, as Clean-up and a set take it: a metal with each ring bound to it at its middle, a salt made one)
+  return fragmentsHolding(st.model, st.sel.atoms).length;
 }
 
 /** The first line of whole structures' menu: "This structure", "3 structures". */

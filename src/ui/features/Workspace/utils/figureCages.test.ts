@@ -6,11 +6,14 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
 import { CAGE_READ, CAGE_SAID } from "../../../../lib/figure/cages";
 import type { FigureDrawn, FigurePath } from "../../../../lib/figure/drawn";
+import { readStereo } from "../../../../lib/layout/drawn";
 import { NOT_DRAWN, readDrawnLabel } from "../../../../lib/figure/structure";
 import { readTracedPicture } from "../../../../lib/figure/tracedRead";
 import { figureOfSvg } from "../../../../testing/drawnFigure";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
+import { smilesToCopy } from "../chem/drawnSmiles";
+import { drawingOf } from "../chem/drawing";
 import { identityOfDrawn } from "../chem/identityOf";
 import { emptyWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";
@@ -82,6 +85,25 @@ describe("a cage Meno draws in perspective, read back from a figure", () => {
         expect(said(got), smiles).toContain(CAGE_SAID);
       }
     // (paeoniflorin's picture is read with atoms too many, and says so: figurePolycyclicPictures.test.ts)
+  });
+
+  it("is copied as SMILES with every centre, and read back from its lines says each centre it gives no configuration, in every style", { timeout: measured(9000) }, () => {
+    const stated = (m: Model) => {
+      const d = drawingOf(m);
+      return readStereo(d.atoms, d.bonds).tetra.size;
+    };
+    // (paeoniflorin: one at a bridge, and the CH where its ring of four meets one of five, on no two bridged rings)
+    // (the adamantanes: two of the six have no configuration in the SMILES either, and say so as the others do)
+    const cages: [string, number, number][] = [[PAEONIFLORIN, 2, 0], [NONANOL, 1, 0], [BICYCLE, 2, 0], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O", 5, 2], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@@H]3O", 5, 2]];
+    for (const [smiles, unread, untyped] of cages) {
+      const drawn = drawnFromSmiles(smiles) as Model;
+      expect(typed(smilesToCopy(drawn).smiles), smiles).toBe(of(drawn));
+      for (const { id } of STYLE_PRESETS) {
+        const got = asLines(figureOf(smiles, id));
+        const open = got.atoms.filter((a) => a.unsure?.said?.some((t) => t === NOT_DRAWN || t === CAGE_SAID)).length;
+        expect([open, open + stated(got)], `${smiles} ${id}`).toEqual([unread, stated(drawn) + untyped]);
+      }
+    }
   });
 
   it("keeps every corner of prismane: the top one, over the bond broken behind its front face, is no arrow's head", { timeout: measured(1500) }, () => {
