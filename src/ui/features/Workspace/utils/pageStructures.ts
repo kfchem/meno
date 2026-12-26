@@ -299,7 +299,7 @@ export function centreWithin(b: Box, f: Box): boolean {
 }
 
 /** What a page is made of, as `pageStructuresOf` is given it: each thing's kind and box (lib/pdf/figures `PageObject`), and the words a box of it holds, where words are known. */
-export type PageMade = { objects: readonly PageObject[]; wordsIn?: (box: Box) => string; boldIn?: (box: Box) => boolean };
+export type PageMade = { objects: readonly PageObject[]; wordsIn?: (box: Box) => string; boldIn?: (box: Box) => boolean; blanksIn?: (box: Box) => Blanks };
 
 /**
  * Every structure on a page: each figure of it (`figures`, as lib/pdf/figures
@@ -334,7 +334,7 @@ export function pageStructuresOf(
     structures.push(...checked);
     marks.push(read.marks);
     // (the compounds' numbers by them: of the words the figure's drawing holds, and the page's own words within it)
-    const ownWords = made.wordsIn ? wordsJoined(own.map((o) => ({ text: made.wordsIn!(o.box), box: o.box, ...(made.boldIn ? { bold: made.boldIn(o.box) } : {}) })), read.words) : [];
+    const ownWords = made.wordsIn ? wordsJoined(own.map((o) => ({ text: made.wordsIn!(o.box), box: o.box, ...(made.boldIn ? { bold: made.boldIn(o.box) } : {}), ...(made.blanksIn ? { blanks: made.blanksIn(o.box) } : {}) })), read.words) : [];
     labels.push(...compoundLabelsOf(checked, [...read.words, ...ownWords], read.marks));
   });
   return { structures, marks, labels };
@@ -495,13 +495,23 @@ const NUMBER = /^S?\d{1,3}[a-z]{0,2}['\u2032]*$/;
 const SUPPORTING = /^(?:.*-)?S\d/;
 /** A Roman numeral of two letters or more, II to XXXIX, with its letter: IV, XIIa - a lone I, V or X is an element's symbol or a variable's name. */
 const ROMAN = /^(?=[IVX]{2})X{0,3}(IX|IV|V?I{0,3})[a-z]?$/;
-/** An amount or an ordinal set with no space, never a compound's number: 5ml, 10mg, 3eq, 2nd. (A 2h may be either: a compound's, as set.) */
+/** An amount or an ordinal set with no space, never a compound's number: 5ml, 10mg, 3eq, 2nd. (A 2h may be either: `mayBeHours`.) */
 const AMOUNT = /^\d+(?:ml|mg|kg|cm|mm|nm|pm|eq|st|nd|rd|th)$/;
+/**
+ * Whether a number set plainly may be hours with no space, "2h", as well as the eighth compound of its family: it is taken for the compound's
+ * only where `text` - its figure's words, its page's - names another of the family, a 2a or a 2g.
+ */
+export function mayBeHours(label: string, text: string): boolean {
+  const family = /^(\d{1,3})h$/.exec(label);
+  return !!family && !new RegExp(`(?<![\\p{L}\\p{N}.])${family[1]}[a-gi-z](?![\\p{L}\\p{N}])`, "u").test(text);
+}
 /** The mark of an enantiomer, a racemate or a sign of rotation before a number, with its dash: ent-21, rac-3, (+)-12, (-)-12, (\u00b1)-5. */
 const MARK = /^(ent|rac|\([+\-\u2212\u2013\u00b1]\))[-\u2010\u2013]/;
 
+/** Whether a word's box begins, or ends, with a blank, which what it says leaves out: "alcohol " before a "12" of its own. */
+export type Blanks = { before: boolean; after: boolean };
 /** A word on a page: what it says, and where it lies, in the page's points from its top left - and, where its font says, whether it is set bold. */
-export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[] };
+export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[]; blanks?: Blanks };
 
 /**
  * A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies;
@@ -789,8 +799,9 @@ export function wordsJoined(own: readonly PageWord[], drawn: readonly PageWord[]
     );
     if (word) {
       word.text += w.text;
+      if (w.blanks) word.blanks = { before: word.blanks?.before ?? false, after: w.blanks.after };
       word.box = [word.box[0], Math.min(word.box[1], w.box[1]), Math.max(word.box[2], w.box[2]), Math.max(word.box[3], w.box[3])];
-    } else out.push({ text: w.text, box: [...w.box] as Box, ...(w.bold != null ? { bold: w.bold } : {}) });
+    } else out.push({ text: w.text, box: [...w.box] as Box, ...(w.bold != null ? { bold: w.bold } : {}), ...(w.blanks ? { blanks: w.blanks } : {}) });
   }
   return out;
 }
@@ -805,8 +816,29 @@ export function wordsJoined(own: readonly PageWord[], drawn: readonly PageWord[]
  * structure, after the first's: another compound's. A structure read that reads the word as an atom's label is passed over.
  * Then, from each structure's side, the caption set under, beside or over it (`captionsWon`): a structure with no number takes the
  * one it won, and a plain number inside its box that is smaller than that caption - an atom's locant - is none (`withCaptions`).
+ *
+ * And one plain number alone by a structure, where every other of the figure's structures' numbers is set bold, is a position of it.
  */
 export function compoundLabelsOf(structures: readonly PageStructure[], given: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
+  const labels = numbersOf(structures, given, marks);
+  for (const l of labels) {
+    const w = given.find((x) => centreWithin(l.box, x.box));
+    const st = structures.find((x) => x.key === l.key);
+    if (!w || !st || !maybePosition(l.label, w, st)) continue;
+    const others = numbersOf(structures, given.filter((x) => x !== w), marks);
+    if (others.length && others.every((o) => boldAt(o.box, given))) return others;
+  }
+  return labels;
+}
+
+/** Whether a word by a structure may be one of its positions, by itself: a plain number alone, no higher than the structure has atoms. */
+const maybePosition = (label: string, w: PageWord, st: PageStructure): boolean => /^\d+'*$/.test(label) && labelText(w.text) === label && !boldAt(w.box, [w]) && parseInt(label, 10) <= st.atoms.length;
+
+/** Whether a number's line, of a figure's words, sets it bold - all of the line, or a run of it. */
+const boldAt = (box: Box, words: readonly PageWord[]): boolean => words.some((w) => centreWithin(box, w.box) && linesOf(w).some((l) => centreWithin(box, l.box) && l.bold.some(Boolean)));
+
+/** The numbers of a figure's structures, each by itself (`compoundLabelsOf`). */
+function numbersOf(structures: readonly PageStructure[], given: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
   const rows = tableRows(given);
   const pieces = piecesBeside(structures);
   const locants = locantRows(structures, given);
@@ -821,7 +853,14 @@ export function compoundLabelsOf(structures: readonly PageStructure[], given: re
   const out: (CompoundLabel & { withYield: boolean })[] = [];
   // (a number set much smaller than the figure's words - a superscript, a subscript, a footnote's mark - is none: by its own line's height)
   const words = given.filter((w, i) => !pieceOfName(w, given, i) && !rows.has(w) && !locants.has(w));
-  for (const found of words.flatMap((w) => numbersIn(w).filter((n) => n.box[3] - n.box[1] >= SUPERSCRIPT * (w.lines ? usualLine : usual)))) {
+  const allSaid = given.map((w) => w.text).join("\n");
+  // (a line whose number may be hours, set plainly: "2h", "2h, 85%" - but not one that says what its R is, "2h, R = Cl")
+  const hours = (l: WordLine): boolean => {
+    const head = leading(l.text);
+    const c = captionOf(l.text) ?? (head && { label: head.label, from: 0, to: head.chars });
+    return !!c && mayBeHours(c.label, allSaid) && !l.bold.slice(c.from, c.to).every(Boolean) && !l.text.includes("=");
+  };
+  for (const found of words.flatMap((w) => numbersIn(w, hours).filter((n) => n.box[3] - n.box[1] >= SUPERSCRIPT * (w.lines ? usualLine : usual)))) {
     const { label, box } = found;
     const w = { box };
     const mid = { x: (w.box[0] + w.box[2]) / 2, y: (w.box[1] + w.box[3]) / 2 };
@@ -870,7 +909,7 @@ export function compoundLabelsOf(structures: readonly PageStructure[], given: re
   const atomWord = (w: PageWord) => structures.some((st) => st.labels.some((l) => centreWithin(w.box, l)));
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
-  const won = captionsWon(structures, captionLines, marks, usual, usualLine, pieces);
+  const won = captionsWon(structures, captionLines, marks, usual, usualLine, pieces, hours);
   // (each number's caption its own line alone - one taken from a column under its structure's won caption too, "4b, R = Cl" without
   //  "4a, R = Me" over it: the picture of the caption that gave it the number, and no other number's, the maintainer's ruling)
   return withCaptions(structures, kept, won, lines).map((l) => {
@@ -883,7 +922,8 @@ export function compoundLabelsOf(structures: readonly PageStructure[], given: re
 
 /**
  * Whether a word that is a number is a piece of a name set in another weight or face, its other letters a word of their own beside it: the
- * 4 of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol" - on one line, no more than `GLYPHS_APART` of its height apart.
+ * 4 of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol" - on one line, no more than `GLYPHS_APART` of its height apart and no
+ * blank between, in the box of either: the 12 of "alcohol 12" is a word.
  */
 function pieceOfName(w: PageWord, words: readonly PageWord[], i: number): boolean {
   if (!labelText(w.text)) return false;
@@ -892,7 +932,8 @@ function pieceOfName(w: PageWord, words: readonly PageWord[], i: number): boolea
   return words.some((o, j) => {
     if (j === i || Math.abs((o.box[1] + o.box[3]) / 2 - mid) > LINE_SAME * Math.max(h, o.box[3] - o.box[1])) return false;
     const [before, after] = [w.box[0] - o.box[2], o.box[0] - w.box[2]];
-    return (Math.abs(before) <= GLYPHS_APART * h && /\p{L}$/u.test(o.text)) || (Math.abs(after) <= GLYPHS_APART * h && /^[-\u2010\u2011]?\p{L}/u.test(o.text));
+    const touches = (gap: number, left: PageWord, right: PageWord) => Math.abs(gap) <= GLYPHS_APART * h && !left.blanks?.after && !right.blanks?.before;
+    return (touches(before, o, w) && /\p{L}$/u.test(o.text)) || (touches(after, w, o) && /^[-\u2010\u2011]?\p{L}/u.test(o.text));
   });
 }
 
@@ -1088,9 +1129,10 @@ type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number; 
  * nearer. The wishes are granted cheapest first over the whole figure, one number to a structure
  * and one structure to a number; a structure not read may win one, and then takes nothing: its caption is nobody's.
  */
-function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number, pieces: ReadonlySet<PageStructure>): Map<string, Wish> {
+function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number, pieces: ReadonlySet<PageStructure>, none: (l: WordLine) => boolean): Map<string, Wish> {
   const occurrences: Occurrence[] = [];
   for (const l of lines) {
+    if (none(l)) continue;
     const c = captionOf(l.text);
     if (c) {
       // (a supporting information's number only set bold: SUPPORTING)
@@ -1268,12 +1310,13 @@ function subscriptOf(labels: readonly Box[], b: Box): boolean {
  * The compounds' numbers a word of a figure sets: the word, where it is one number; else, line by line, each run set bold that is one
  * (a scope table's number, bold, after words or mid-line, its yield plain), or - none bold - the number heading the line before its first
  * comma (`leadingLabel`); a supporting information's (S3) only where set bold. Each where it lies: its line's share of the word's box, as many lines, and its characters' share of the line -
- * the line set about the word's middle, or flush left where it is - and whether its yield follows it ("21, 83%").
+ * the line set about the word's middle, or flush left where it is - and whether its yield follows it ("21, 83%"). `none`: a line that sets none.
  */
-export function numbersIn(w: PageWord): { label: string; box: Box; withYield: boolean }[] {
+export function numbersIn(w: PageWord, none: (l: WordLine) => boolean = () => false): { label: string; box: Box; withYield: boolean }[] {
   const whole = labelText(w.text);
+  if (whole && linesOf(w).some(none)) return [];
   if (whole) return SUPPORTING.test(whole) && !(w.bold === true || (w.marks ?? []).some((m) => m.bold && m.from <= 0 && m.to >= w.text.length)) ? [] : [{ label: whole, box: w.box, withYield: false }];
-  return linesOf(w).flatMap(numbersOnLine);
+  return linesOf(w).flatMap((l) => (none(l) ? [] : numbersOnLine(l)));
 }
 
 /**

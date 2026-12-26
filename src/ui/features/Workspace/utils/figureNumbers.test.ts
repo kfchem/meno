@@ -41,6 +41,20 @@ describe("what is no compound's number", () => {
     expect(numbers([a], [under("5 ml")])).toEqual([]);
   });
 
+  it("a plain 2h, as often hours as a compound: the compound's where the figure names another of its family, says its R or sets it bold", () => {
+    for (const t of ["2h", "(2h)", "2h, 85%", "12h", "heated at reflux\n2h"]) expect(numbers([a], [under(t)]), t).toEqual([]);
+    expect(numbers([a], [under("2h"), under("9", {}, 14)])).toEqual(["9 a"]);
+    expect(numbers([a], [under("2h"), at("4a", 400, 300)])).toEqual([]);
+    const b = chain("b", 300);
+    expect(numbers([a, b], [under("2h"), at("2a", (b.box[0] + b.box[2]) / 2 - 4, foot + 8)])).toEqual(["2h a", "2a b"]);
+    expect(numbers([a], [under("2h"), at("2a, R = Me; 2b, R = Et", 400, 300)])).toEqual(["2h a"]);
+    expect(numbers([a], [under("2h", { bold: true })])).toEqual(["2h a"]);
+    expect(numbers([a], [under("2h, 85%", bold(0, 2))])).toEqual(["2h a"]);
+    expect(numbers([a], [under("2h, R = Cl")])).toEqual(["2h a"]);
+    // (another letter's is none of this)
+    expect(numbers([a], [under("2g")])).toEqual(["2g a"]);
+  });
+
   it("a table's rows, 1 on, each with its entries beside it - but the numbers of a drawing's R groups are", () => {
     const rows = (cells: (k: number) => string[], more: Partial<PageWord> = {}) => [1, 2, 3].flatMap((k) => [at(String(k), middle - 5, foot + 8 + 11 * (k - 1), more), ...cells(k).map((c, i) => at(c, middle + 20 + 40 * i, foot + 8 + 11 * (k - 1)))]);
     expect(numbers([a], rows((k) => ["THF", String(20 + 7 * k)]))).toEqual([]);
@@ -81,6 +95,24 @@ describe("positions and captions", () => {
     const tall: PageStructure = { ...a, box: [100, 260, 150, foot] };
     expect(numbers([tall], [at("1", 105, 270), at("2", 135, 280)])).toEqual([]);
     expect(numbers([tall], [at("1", 105, 270), at("2", 135, 280), at("12", 120, foot + 8)])).toEqual(["12 a"]);
+  });
+
+  it("one plain number alone, by a structure or inside its box, is a position of it where the figure's other numbers are bold - else its number", () => {
+    const b = chain("b", 300);
+    const c = chain("c", 500);
+    const by = (st: PageStructure, text: string, more: Partial<PageWord> = {}, down = 8) => at(text, (st.box[0] + st.box[2]) / 2 - 2.25 * text.length, st.box[3] + down, more);
+    const set = { bold: true };
+    expect(numbers([a, b], [by(a, "4"), by(b, "12", set)])).toEqual(["12 b"]);
+    // (its own bold number under the position)
+    expect(numbers([a, b], [by(a, "4"), by(a, "11", set, 18), by(b, "12", set)])).toEqual(["12 b", "11 a"]);
+    const tall: PageStructure = { ...a, box: [100, 260, 150, foot] };
+    expect(numbers([tall, b], [at("4", 105, 270), by(b, "12", set)])).toEqual(["12 b"]);
+    // (nothing to tell it by: no other number, another plain too, or higher than the structure has atoms; or it says more)
+    expect(numbers([a], [by(a, "4")])).toEqual(["4 a"]);
+    expect(numbers([a, b], [by(a, "4"), by(b, "12")])).toEqual(["4 a", "12 b"]);
+    expect(numbers([a, b, c], [by(a, "4"), by(b, "5"), by(c, "12", set)])).toEqual(["4 a", "5 b", "12 c"]);
+    expect(numbers([a, b], [by(a, "14"), by(b, "12", set)])).toEqual(["14 a", "12 b"]);
+    expect(numbers([a, b], [by(a, "4, 85%"), by(b, "12", set)])).toEqual(["4 a", "12 b"]);
   });
 
   it("a bold position on the structure's lines gives it no second number", () => {

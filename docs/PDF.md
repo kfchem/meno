@@ -688,6 +688,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   atoms not bonded to each other and within 0.35 of a bond of each other
   are both unsure and say they may be one atom, its bonds traced apart -
   a ring so read gains a carbon, or opens. They are not merged.
+- **A cage's corner with no wedge**: read from a picture, a carbon in
+  a bridged ring system with three single bonds, all in its rings and
+  leading to three different neighbours, that has no wedge or hash though
+  two atoms or more of the system have theirs, is unsure and says how its
+  bonds point was not read (`bareInCage`). A cage drawn in perspective
+  tells such a corner by how it lies alone - paeoniflorin's two - and the
+  reading, which takes wedges and hashes, leaves it with no arrangement.
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -2784,8 +2791,10 @@ mention a number, and the card.
   "+" lies nearer it: a scheme's conditions ("2"), a step's number. Nor is
   a piece of a name set in another weight or as a word of its own (the 4
   of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol"), an
-  amount or an ordinal set with no space (5ml, 10mg, 3eq, 2nd; a 2h may
-  be either and is taken as set), or a table's row: plain numbers in a
+  amount or an ordinal set with no space (5ml, 10mg, 3eq, 2nd; a 2h, set
+  plainly, may be hours, and is a number only where the figure names another
+  of its family, a 2a or a 2g, or its line says its R: `mayBeHours`), or a
+  table's row: plain numbers in a
   column from 1 on, two or more, each with two words or more apart to its
   right and no "=" among them (`tableRows`). A structure within 1.2 bonds
   of one of twice its bonds or more is a piece of it, read apart, and takes
@@ -2873,7 +2882,11 @@ mention a number, and the card.
   stands under it, bold. Plain numbers inside one structure's box, two or
   more, and a row of three plain numbers or more on a line, two or more of
   them across one structure's breadth - a spectrum's positions, its axis -
-  are positions, and number nothing (`locantRows`). Each structure read with
+  are positions, and number nothing (`locantRows`). So is one plain number
+  alone, by a structure or inside its box and no higher than it has atoms,
+  where every other number of the figure's structures is set bold
+  (`maybePosition`); where nothing tells it from a compound's number, it is
+  taken as one. Each structure read with
   no number left takes the caption it won, unless the reading above gives
   that same number there to another structure.
 
@@ -3070,7 +3083,14 @@ certainty from the set's own port, those to check from its *To check*.
   and the head says how many there are ("3 figures are pictures"), their
   pages where the pointer rests on it. Chosen again, the same set is
   opened, any page left gone through again, and filled on from where it
-  was.
+  was. On the page, too, its structures lie in the PDF's order, by page and
+  then down and across it, in whatever order the pages were read: one found
+  later on an earlier page goes in at its place, those after it moving on.
+  Once a person has a layout of their own there - a structure moved, taken
+  out, put in, drawn to another size, words set among them, or more asked
+  for of a conversation - what the set holds stays where it lies, and new
+  ones come under it, in that order (`utils/compoundSetPage`
+  `compoundsFilled`).
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
     drawn from the PDF, never a number Meno writes. Its letters are as tall

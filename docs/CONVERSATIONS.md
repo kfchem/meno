@@ -1557,8 +1557,8 @@ compounds it names, under *may propose changes* (`conversation/compounds`).
   none. A number held whose structure was not read is said in the answer
   (`unread`) and the rest are put; none read, nothing is put.
 - Put in the set of that PDF's compounds where there is one, below what it
-  holds, as its filling puts rows - a row it holds already is not put
-  again, and where it holds them all the call is refused as that; else in
+  holds, which stays where it lies, in the PDF's order - a row it holds
+  already is not put again, and where it holds them all the call is refused as that; else in
   a set made as the menu makes one, named "Compounds of" the PDF's name,
   to the PDF's right and level with its top, where that lies in the frame
   as filled; else in the clear room in the frame nearest the PDF, a bond in

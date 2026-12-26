@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alkaliOnCarbon, atOnePlace, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, loneBold, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
+import { alkaliOnCarbon, atOnePlace, bareInCage, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, loneBold, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
 import type { ReadAtom, ReadBond } from "./read";
 
 describe("how finely a box holding pictures is drawn to be traced", () => {
@@ -128,6 +128,31 @@ describe("a carbon between two single bonds in line, in a picture read", () => {
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 3], [undefined, undefined, "N"]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [2, 2]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0], [3, 0]], [2, 2, 2]))).toEqual([]);
+  });
+});
+
+describe("a corner of a cage drawn with no wedge", () => {
+  // (norbornane's seven atoms - corners 0 and 3, joined by 1-2, by 5-4 and by 6 - an O on 1 and an N on 5; each wedge from the atom named)
+  const cage = (wedged: number[], groups: [number, string][] = [[1, "O"], [5, "N"]]) => {
+    const pairs = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 3], ...groups.map(([at], k) => [at, 7 + k])];
+    return {
+      atoms: [...Array.from({ length: 7 }, () => ({ x: 0, y: 0 })), ...groups.map(([, label]) => ({ x: 0, y: 0, label }))] as ReadAtom[],
+      bonds: pairs.map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b > 6 && wedged.includes(a) ? { stereo: "up" as const } : {}) })),
+    };
+  };
+  it("is said where others of the cage have theirs, and not where fewer than two do", () => {
+    expect(bareInCage(cage([1, 5]))).toEqual([0, 3]);
+    expect(bareInCage(cage([1]))).toEqual([]);
+    expect(bareInCage(cage([]))).toEqual([]);
+  });
+  it("is not said where the corner has a wedge or a fourth bond of its own, or where two of its ways round are alike", () => {
+    expect(bareInCage(cage([0, 1, 5], [[1, "O"], [5, "N"], [0, "O"]]))).toEqual([3]);
+    expect(bareInCage(cage([1, 5], [[1, "O"], [5, "O"]]))).toEqual([]);
+  });
+  it("is not said of rings fused on a side: decalin's", () => {
+    const pairs = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [5, 6], [6, 7], [7, 8], [8, 9], [9, 0], [1, 10], [3, 11]];
+    const read = { atoms: Array.from({ length: 12 }, (_, i): ReadAtom => ({ x: 0, y: 0, ...(i > 9 ? { label: "O" } : {}) })), bonds: pairs.map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b > 9 ? { stereo: "up" as const } : {}) })) };
+    expect(bareInCage(read)).toEqual([]);
   });
 });
 

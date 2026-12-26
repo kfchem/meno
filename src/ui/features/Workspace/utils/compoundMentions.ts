@@ -10,7 +10,7 @@
  * number of that shape is, for the chemist who asks.
  */
 import { setBold, wordAt, type PageText } from "../../../../lib/pdf/text";
-import { DISPLAY_ITEMS, labelText } from "./pageStructures";
+import { DISPLAY_ITEMS, labelText, mayBeHours } from "./pageStructures";
 
 /** The words that name what a number after them is: a compound, and what a scheme calls one. */
 const NAMING = /^(compounds?|products?|intermediates?|substrates?|adducts?|derivatives?)$/i;
@@ -95,5 +95,6 @@ export function mentionAt(t: PageText, i: number, any = false): Mention | null {
   // (a display item's number - "Scheme 4", "Figures 1\u20133", set bold in a caption or not - is none; with the lens's own key held, it is)
   const by = namer(t, start);
   if (by && !any && displayed(t, by, from, end)) return null;
-  return any || setBold(t, from, end) || (by != null && NAMING.test(by.text)) || afterName(t, start, end) ? { label, start, end } : null;
+  // (after a word in parentheses a "(2h)" is as often hours, "reflux (2h)": the compound's where the page names another of its family)
+  return any || setBold(t, from, end) || (by != null && NAMING.test(by.text)) || (afterName(t, start, end) && !mayBeHours(label, Array.from(t.codes, (c) => String.fromCodePoint(c)).join(""))) ? { label, start, end } : null;
 }

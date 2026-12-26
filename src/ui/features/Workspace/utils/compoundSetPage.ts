@@ -8,23 +8,25 @@
  * which PDF it is of and which rows it was given (`WorkflowSet.compounds`),
  * so that both hold after the workspace is saved and opened again.
  */
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { appendModel, type WorkspaceDocument } from "../document";
 import type { CompoundSource, CompoundsKept, DrawnRecord, Member, Model, Relation, RingFills, WorkflowSet } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
 import { memberRecord, setMembers, structureMember } from "../workflow/entries";
-import { framesFitted } from "../workflow/fitFrames";
+import { framesFitted, structureBox } from "../workflow/fitFrames";
 import { findSet } from "../workflow/flow";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
 import { laidOut, LEAST_W, ROW_MOST } from "../workflow/run";
-import { generic, placeKey, regionOf, sameSources, type CompoundRow } from "./compoundSet";
+import { byPlace, generic, placeKey, regionOf, sameSources, type CompoundRow } from "./compoundSet";
 import { isFilled, sameFilled } from "./filledMarks";
 import { noteRoom } from "./figureNotes";
 import { relationsWithin } from "./relations";
 import { movedBy, numberedApart } from "./renumbered";
 import { fillsAmong } from "./rings";
+import { overlap, thingBoxes, type Box } from "./thingBoxes";
 
 /** What the set of a PDF's compounds is named: by its PDF - or of several, by the first and the other, or by how many more there are. */
 export const compoundsName = (...pdfNames: string[]): string => `Compounds of ${pdfNames[0]}${pdfNames.length > 2 ? ` and ${pdfNames.length - 1} more PDFs` : pdfNames.length === 2 ? ` and ${pdfNames[1]}` : ""}`;
@@ -171,9 +173,14 @@ function filledNow(atoms: Model["atoms"], rowOf: ReadonlyMap<number, CompoundRow
  * - a row put before (the set's `compounds.put`) and since taken out by the
  *   chemist is not put again - but where it is asked for by its number
  *   (`again`: a conversation's);
- * - each other row is put, its drawing as it was read, below what the set
- *   holds - in rows no wider than a result set's (`laidOut`) - a member with
- *   its sources, and its record's lasting id (workflow/entries `memberRecord`).
+ * - each other row is put, its drawing as it was read, a member with its
+ *   sources, and its record's lasting id (workflow/entries `memberRecord`);
+ * - the rows lie in the PDF's order, by page and then as on the page
+ *   (./compoundSet `byPlace`), whatever order its pages were read in, no
+ *   wider than a result set's (`laidOut`) - all of them, while those held lie
+ *   as a fill laid them (`laidByFill`); else, and for a conversation's
+ *   (`again`), those stay where they are, and the new ones go below, in that
+ *   order.
  * The set then keeps the places of every row given, and their PDFs, as put -
  * and its frame is fitted to what it holds. As it was where there is no such
  * set, or nothing changes. Of each state a workspace's history holds alike,
@@ -214,13 +221,26 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
     return { ...m, record: { ...m.record, sources } };
   });
   const before = how.again ? () => false : putBefore(set.compounds?.put ?? []);
-  const fresh = rows.filter((r) => !had.has(r) && (apart.has(r) || !r.sources.some(before)));
+  const pdfs = compounds?.pdfs ?? [];
+  const fresh = rows.filter((r) => !had.has(r) && (apart.has(r) || !r.sources.some(before))).sort((a, b) => byPlace(a.sources, b.sources, pdfs));
+  const takenOut = rows.some((r) => !had.has(r) && !fresh.includes(r));
   const rowOfAtom = new Map(members.flatMap((m, k) => ("structure" in m && rowsOf[k].length === 1 ? m.structure.map((a) => [a, rowsOf[k][0]] as const) : [])));
   const atoms = filledNow(doc.model.atoms, rowOfAtom);
   const marked = atoms === doc.model.atoms ? doc : { ...doc, model: { ...doc.model, atoms } };
   if (!changed && !fresh.length) return compounds === set.compounds ? marked : withKept(marked, id, compounds!);
   let next: WorkspaceDocument = { ...marked, sets: (doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: changed ? kept : members, compounds } : b)) };
-  if (fresh.length) {
+  // (a conversation's rows move none the set holds: below them)
+  const lain = members.length && !takenOut && !how.again ? laidByFill(marked, set) : null;
+  const anew = lain && laidInOrder(marked, set, lain, [...kept.map(sourcesOf), ...fresh.map((r) => r.sources)], fresh.map((r) => boxOf(r.model)), pdfs);
+  // (what the frame is fitted against: the page with the rows held where they go, none of them being dragged)
+  let from: WorkspaceDocument = doc;
+  if (anew) {
+    const stand = (d: WorkspaceDocument): WorkspaceDocument => (anew.moved.size ? { ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (anew.moved.has(a.id) ? { ...a, x: a.x + anew.moved.get(a.id)!.x, y: a.y + anew.moved.get(a.id)!.y } : a)) } } : d);
+    from = stand(doc);
+    const added = withRows(stand(next), id, fresh, anew.at);
+    const all = [...kept, ...added.put];
+    next = { ...added.doc, sets: (added.doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: anew.order.map((k) => all[k]) } : b)) };
+  } else if (fresh.length) {
     // (below what it holds now - its frame's top where it holds nothing - in rows no wider than a result set's, or the set is;
     //  a note's mark at a row's top right stands in the gap beside it, clear of the row beside and of the one above)
     const boxes = fresh.map((r) => boxOf(r.model));
@@ -230,21 +250,75 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
     const lowest = held.length ? boxOf(partOf(next.model, new Set(held))).y0 : null;
     // (laid out from its frame's top, under its name: so its first row's top a row's gap under the lowest it holds)
     const top = lowest != null && Number.isFinite(lowest) ? lowest - BETWEEN + SET_TOP : set.y1;
-    const at = lay.at.map((p) => ({ x: set.x0 + p.x, y: top + p.y }));
-    const moved = fresh.map((r, i) => movedBy(r.model, at[i].x, at[i].y));
-    const there = new Set(next.model.atoms.map((a) => a.id));
-    next = appendModel(next, numberedApart(moved));
-    // (each row's atoms, as many as its drawing brought, in order)
-    const added = next.model.atoms.filter((a) => !there.has(a.id)).map((a) => a.id);
-    let from = 0;
-    // (each with its record's lasting id at once, the one the next edit would give it: this comes in with no edit of its own)
-    const put = fresh.map((r) => {
-      const ids = added.slice(from, (from += r.model.atoms.length));
-      return structureMember(ids, memberRecord({ sources: r.sources }, next.model, ids, id));
-    });
-    next = { ...next, sets: (next.sets ?? []).map((b) => (b.id === id ? { ...b, members: [...kept, ...put] } : b)) };
+    const added = withRows(next, id, fresh, lay.at.map((p) => ({ x: set.x0 + p.x, y: top + p.y })));
+    next = { ...added.doc, sets: (added.doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: [...kept, ...added.put] } : b)) };
   }
-  return framesFitted(next, doc, undefined);
+  return framesFitted(next, from, undefined);
+}
+
+/** `doc` with rows' drawings put at `at`, each its own, and the member of set `id` each is - with its record's lasting id at once, the one the next edit would give it: they come in with no edit of their own. */
+function withRows(doc: WorkspaceDocument, id: number, rows: readonly CompoundRow[], at: readonly { x: number; y: number }[]): { doc: WorkspaceDocument; put: Member[] } {
+  if (!rows.length) return { doc, put: [] };
+  const there = new Set(doc.model.atoms.map((a) => a.id));
+  const next = appendModel(doc, numberedApart(rows.map((r, i) => movedBy(r.model, at[i].x, at[i].y))));
+  // (each row's atoms, as many as its drawing brought, in order)
+  const added = next.model.atoms.filter((a) => !there.has(a.id)).map((a) => a.id);
+  let from = 0;
+  const put = rows.map((r) => {
+    const ids = added.slice(from, (from += r.model.atoms.length));
+    return structureMember(ids, memberRecord({ sources: r.sources }, next.model, ids, id));
+  });
+  return { doc: next, put };
+}
+
+/** The sources a member's record holds: none of one a person put in the set. */
+const sourcesOf = (m: Member): readonly CompoundSource[] => ("structure" in m && m.record?.sources) || [];
+
+/** How far from where a fill laid it a row may lie and still lie there: what a saved file rounds off. */
+const STANDS = NOMINAL_BOND_LENGTH / 100;
+
+/** A set's rows as a fill laid them: each one's atoms and its box, the top left they are laid out from, and how wide its rows go. */
+type Lain = { rows: { ids: number[]; box: Box }[]; at: { x: number; y: number }; most: number };
+
+/**
+ * A set's rows, where they lie as a fill laid them - all of them its PDFs', each where laying them out puts it (`laidOut`), wherever the
+ * set has been moved to: nothing in it that a person put in, moved or drew to another size, and no gap where one was. Else none.
+ */
+function laidByFill(doc: WorkspaceDocument, set: WorkflowSet): Lain | null {
+  const members = set.members ?? [];
+  if (members.some((m) => !sourcesOf(m).length)) return null;
+  const { structures } = setMembers(doc, set);
+  if (structures.length !== members.length) return null;
+  const byId = new Map(doc.model.atoms.map((a) => [a.id, a]));
+  const rows = structures.map((ids) => ({ ids, box: structureBox(doc.model, byId, ids) }));
+  const widest = Math.max(ROW_MOST, ...rows.map((r) => r.box.x1 - r.box.x0));
+  // (as wide as its frame, where a person has sized that out)
+  for (const most of set.sized ? [Math.max(widest, set.x1 - set.x0 - 2 * SET_PAD), widest] : [widest]) {
+    const { at } = laidOut(rows.map((r) => ({ ...r.box, chip: 0 })), LEAST_W, most);
+    // (a box where it lies is moved by nothing but where the whole is laid out from)
+    if (at.every((p) => Math.abs(p.x - at[0].x) <= STANDS && Math.abs(p.y - at[0].y) <= STANDS)) return { rows, at: { x: -at[0].x, y: -at[0].y }, most };
+  }
+  return null;
+}
+
+/**
+ * Where the rows a set holds (`lain`) and the new ones (`fresh`, their boxes) lie, laid out together in the PDF's order, by the sources of
+ * each, the held first (`sources`): the order, by their places in `sources`; how far each atom held moves; and where each new drawing
+ * goes. None where a row held would move from under something else a person has on the page there - words beside it, an arrow.
+ */
+function laidInOrder(doc: WorkspaceDocument, set: WorkflowSet, lain: Lain, sources: readonly (readonly CompoundSource[])[], fresh: readonly Box[], pdfs: readonly string[]): { order: number[]; moved: ReadonlyMap<number, { x: number; y: number }>; at: { x: number; y: number }[] } | null {
+  const held = lain.rows.length;
+  const boxes = [...lain.rows.map((r) => r.box), ...fresh];
+  const order = boxes.map((_, k) => k).sort((a, b) => byPlace(sources[a], sources[b], pdfs) || a - b);
+  const lay = laidOut(order.map((k) => ({ ...boxes[k], chip: 0 })), LEAST_W, Math.max(lain.most, ...fresh.map((b) => b.x1 - b.x0)));
+  const by: { x: number; y: number }[] = [];
+  order.forEach((k, i) => (by[k] = { x: lain.at.x + lay.at[i].x, y: lain.at.y + lay.at[i].y }));
+  const moved = new Map(lain.rows.flatMap((r, k) => (Math.abs(by[k].x) > STANDS || Math.abs(by[k].y) > STANDS ? r.ids.map((a) => [a, by[k]] as const) : [])));
+  if (moved.size) {
+    const own = new Set(lain.rows.flatMap((r) => r.ids));
+    if (thingBoxes(doc, (kind, id) => kind !== "pdf" && !(kind === "structure" && own.has(id))).some((t) => overlap(t.box, set))) return null;
+  }
+  return { order, moved, at: by.slice(held) };
 }
 
 /** Of a drawing, what is on some of its atoms: them, the bonds among them, the arrows on them and the fills of their rings - on the ids they have. */
