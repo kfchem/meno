@@ -216,6 +216,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           working: (what) => talk(id, { working: what ?? undefined }),
           // (how the page shows its molecules in 3D at each moment it is asked: what read gives of them, and a turn or a frame is set from)
           view: () => get(),
+          passes: () => get().repeatPasses,
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {
             const st = get();

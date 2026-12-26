@@ -52,7 +52,8 @@ page; a talk is a way through it.
   these*: as wide as it needs, a little room about it; a set of a workflow,
   a table's too, by its frame, a step by its card - `utils/roomSelected.ts`,
   for a print frame and a box round them as well), or from Quick Add
-  (*Scheme*, *Slide*: a slide of what is seen, a little in from its edges); last in
+  (*Scheme*, *Slide*: a slide of what is seen, a little in from its edges - or, its middle
+  being in a conversation's frame, the same slide outside it); last in
   the talk.
 - **Only its edge and its number are the slide's.** A press inside it is
   on the page. A press on its edge is as on empty space - a drag moves the

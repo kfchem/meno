@@ -260,8 +260,7 @@ import ConversationGone2D from "./components/ConversationGone2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
-import { branchBeyond, branchPath, CYCLE_RADIUS, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
-import { CONVERSATION_FRAME } from "./conversation/ops";
+import { branchBeyond, branchPath, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
 import { inRow, numbersOf } from "./components/structureDrag";
 import { pickedStructure } from "./utils/pdfStructures";
 import StructureFlight from "./components/StructureFlight";
@@ -289,7 +288,6 @@ import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
 import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
-import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
 import { onRingsOffered, projectionOffered } from "./projections/ringMenu";
@@ -360,7 +358,9 @@ import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes
 import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
-import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
+import { putAndShown } from "./utils/arrivalView";
+import { putIcon } from "./utils/quickAddPut";
+import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
@@ -374,9 +374,8 @@ import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
 import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
-import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
-import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper, COLUMN_CHOICES, columnAt, isColumn } from "./presenting/printFrames";
-import { ROOM_MM } from "./presenting/columnFrame";
+import { isStandard, reshaped, slideAround, slideInView, STANDARD, WIDE } from "./presenting/slides";
+import { printFrameAround, talkOf, withPaper, isColumn } from "./presenting/printFrames";
 import { columnDrawn, columnSaid } from "./presenting/columnPicture";
 import { partDrawn } from "./presenting/partPdf";
 import { draws, slideExport } from "./presenting/printPage";
@@ -464,6 +463,7 @@ function WorkspaceContent({
     handleMouseDownCapture,
     clientToWorld,
     pasteTarget,
+    pointed,
     viewMiddle,
   } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath);
   pdfTarget.current = pasteTarget;
@@ -479,7 +479,7 @@ function WorkspaceContent({
     const middle = viewMiddle();
     if (!rooms.length) return middle;
     const foot = { x0: Math.min(...rooms.map((r) => r.x0)), y0: Math.min(...rooms.map((r) => r.y0)), x1: Math.max(...rooms.map((r) => r.x1)), y1: Math.max(...rooms.map((r) => r.y1)) };
-    return freePlace(pageBoxes(st, styleOf(st.docStyle)), foot, middle, NOMINAL_BOND_LENGTH);
+    return freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), foot, middle, NOMINAL_BOND_LENGTH);
   };
   // (how files opened are put on the page: as a drop puts them, in free space near the middle of the view - this render's)
   const openedFiles = useRef<(files: OpenedFile[]) => Promise<void>>(async () => {});
@@ -529,7 +529,7 @@ function WorkspaceContent({
   );
   // (and PDFs and pictures opened, on its page where it is looked at: docs/PDF.md)
   useEffect(
-    () => (ownTab && officeId == null ? setPdfTaker(tabId, (pdfs) => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom)))) : undefined),
+    () => (ownTab && officeId == null ? setPdfTaker(tabId, (pdfs) => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom))))) : undefined),
     [ownTab, officeId, tabId, store],
   );
   useEffect(
@@ -537,7 +537,7 @@ function WorkspaceContent({
       ownTab && officeId == null
         ? setPictureTaker(tabId, (pictures) => {
             const rooms = picturesInRow(pictures, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map((p) => ({ x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 }));
-            void store.getState().addPictures(pictures, freeNear.current(rooms));
+            void putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms)));
           })
         : undefined,
     [ownTab, officeId, tabId, store],
@@ -1291,7 +1291,10 @@ function WorkspaceContent({
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
-      store.getState().pasteModel(centredAt(found, at), "add structure");
+      // (in free space near where it was asked for, never in a conversation's frame)
+      const st = store.getState();
+      const style = styleOf(st.docStyle);
+      st.pasteModel(centredAt(found, freeRoomFor(st, drawnFoot(centredAt(found, at), at, style), at, style)), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -1442,7 +1445,7 @@ function WorkspaceContent({
         if (what === "copy" && !selected && selects(st.pdfSel)) void copyWords();
         else if (what === "copy") void clip.copy();
         else if (what === "cut") void clip.cut();
-        else void whileOnItsWay(tabId, () => clip.paste(pasteTarget()));
+        else void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
       } else if (isFillKey(e) && st.textsOpen && (st.pdfShown != null || st.textShown != null)) {
         // the PDF or text in the column filling the workspace, or back beside the canvas
         e.preventDefault();
@@ -2743,7 +2746,7 @@ function WorkspaceContent({
               const st = store.getState();
               const { at } = quickAdd;
               st.setQuickAdd(null);
-              st.putDownProcedure(id, at.x, at.y);
+              putAndShown(store, () => st.putDownProcedure(id, at.x, at.y));
             }}
             onClose={closeQuickAdd}
             anchor={menuAnchor}
@@ -2820,55 +2823,9 @@ function WorkspaceContent({
               void putOutput(text, "Pasted text", at);
             }}
             onChoose={(what) => {
-              const st = store.getState();
               const { at } = quickAdd;
-              st.setQuickAdd(null);
-              if (what === "bond") {
-                // (across at 30 degrees, as a chain from empty space begins)
-                const dx = (Math.cos(Math.PI / 6) * NOMINAL_BOND_LENGTH) / 2;
-                const dy = (Math.sin(Math.PI / 6) * NOMINAL_BOND_LENGTH) / 2;
-                st.addBondedPair({ x: at.x - dx, y: at.y - dy }, { x: at.x + dx, y: at.y + dy });
-              } else if (what === "text") st.setCaptionEdit({ id: null, at });
-              else if (what === "arrow") st.addArrow(at.x, at.y);
-              // (a catalytic cycle, a circle with nothing on it yet, about where Quick Add was opened, selected: lib/chem/cycle)
-              else if (what === "cycle") {
-                const id = st.addCycle({ x: at.x, y: at.y, r: CYCLE_RADIUS * NOMINAL_BOND_LENGTH });
-                if (id != null) {
-                  st.clearSel();
-                  st.selectCycles([id]);
-                }
-              }
-              // (from the first atom or bond pressed, then on as from a menu)
-              else if (what === "push") st.setPushDraw({ from: null, half: false, pointer: null, to: null });
-              // (an arrow between atoms likewise: from the first atom pressed)
-              else if (what === "link") st.setPushDraw({ from: null, half: false, pointer: null, to: null, link: true });
-              // (a slide of what is seen: Quick Add only says when, not where)
-              // (the pen's card: writing with the mouse or the trackpad, until Done)
-              else if (what === "pen") st.setInkMode({ tool: "pen", color: null, width: 0 });
-              else if (what === "slide") {
-                const seen = viewBox();
-                if (seen) st.addSlide(slideOfView(seen, WIDE));
-              }
-              // (a print frame, A4 standing, its middle where Quick Add was opened: presenting/printFrames)
-              else if (what === "print") st.addSlide(frameOfPaper({ size: FIRST_PAPER }, at, pointOfStyle(st.docStyle)));
-              // (a journal's column, a single one and empty: its height what is then put in it asks for)
-              else if (what === "column") st.addSlide(columnAt(COLUMN_CHOICES[0], at, ROOM_MM, pointOfStyle(st.docStyle)));
-              // (a conversation's frame, empty, in free room nearest where Quick Add was opened: what lies inside it is what it sees, and
-              //  the chemist puts things in - store/slices/conversationsSlice `freeFrame`. Not read in the column: a conversation is read
-              //  there only when it is opened there, as a PDF is - a double-click on its tab or card, or *Read* on its menu)
-              else if (what === "conversation") {
-                const w = CONVERSATION_FRAME.w * NOMINAL_BOND_LENGTH;
-                const h = CONVERSATION_FRAME.h * NOMINAL_BOND_LENGTH;
-                st.addConversation({ x0: at.x - w / 2, y0: at.y - h / 2, x1: at.x + w / 2, y1: at.y + h / 2 });
-              }
-              // (a chair put down where Quick Add was opened, as drawn atoms and bonds that carry their depth; clicked again while it is as it was
-              // put down, the view from the other side)
-              else if (what === "chair") st.putChair(at);
-              // (and a Haworth ring, a pyranose's of six; clicked again while it is as it was put down, a furanose's of five)
-              else if (what === "haworth") st.putHaworth(at);
-              // (and a Newman pair: the two carbons at one place, the circle round it drawn by the page)
-              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at), "add Newman projection");
-              else st.addPlus(at.x, at.y);
+              store.getState().setQuickAdd(null);
+              putIcon(store, what, at, viewBox());
             }}
           />
         )}
@@ -3577,7 +3534,7 @@ function WorkspaceContent({
                         said();
                         const now = store.getState();
                         const style = styleOf(now.docStyle);
-                        now.putRead(placedBeside({ model }, pdfRoom(p), pageBoxes(now, style), style).model, numbersOf(picked));
+                        now.putRead(placedBeside({ model }, pdfRoom(p), [...pageBoxes(now, style), ...conversationRooms(now)], style).model, numbersOf(picked));
                       },
                       onCopyStructures: () => {
                         said();

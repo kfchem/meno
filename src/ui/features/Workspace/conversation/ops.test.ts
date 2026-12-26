@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acceptOptions, type Option } from "../../../../lib/options";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import { optionsChecked, settable, clearSpot, frameOf, placeIn } from "./change";
 import { addConversation, addSaid, clearSaid, removeConversations, scrolledConversation, updateConversation } from "./ops";
 import { readConversations } from "./saved";
@@ -33,6 +34,25 @@ describe("a conversation on the page", () => {
     expect(doc.getState().conversations![0].said).toHaveLength(1);
     doc.amend((d) => clearSaid(d, 1), { unsaved: true });
     expect(doc.getState().conversations![0]).toMatchObject({ said: [], sent: [] });
+  });
+});
+
+describe("a switch set to what it is", () => {
+  it("changes nothing: the file is as saved, and the page's history has no step of it", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const id = store.getState().addConversation({ x0: 0, y0: 0, x1: 40, y1: 30 })!;
+    store.getState().updateConversation(id, { connection: "a-model" });
+    doc.markSaved();
+    const [was, depth] = [doc.getState(), doc.history().undoDepth];
+    for (const patch of [{ rights: { read: true } }, { rights: { propose: false } }, { wholePage: false }, { connection: "a-model" }, { rights: { read: true }, wholePage: false }]) store.getState().updateConversation(id, patch);
+    expect([doc.getState() === was, doc.getState() !== doc.saved(), doc.history().undoDepth]).toEqual([true, false, depth]);
+    store.getState().updateConversation(id, { rights: { read: false } });
+    expect([doc.getState().conversations![0].rights.read, doc.getState() !== doc.saved(), doc.history().undoDepth]).toEqual([false, true, depth]);
+    // (and a frame let go of where it was)
+    const { x0, y0, x1, y1 } = doc.getState().conversations![0];
+    expect(updateConversation(doc.getState(), id, { frame: { x0, y0, x1, y1 } })).toBe(doc.getState());
   });
 });
 

@@ -15,7 +15,7 @@
  * A refusal's first sentence is the person's, on the card: no name, no form. What follows it is the model's.
  */
 import type { WorkspaceDocument } from "../document";
-import type { Caption, Member } from "../store/types";
+import type { Caption, EditorState, Member } from "../store/types";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { isFree, relationAtoms, type FreeOrbital, type Relation } from "../../../../lib/chem/relation";
 import { freeOrbitalBox } from "../utils/orbitals";
@@ -26,7 +26,7 @@ import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { inside, setMembers } from "../workflow/entries";
-import { flowLeaves } from "../workflow/leaves";
+import { flowLeaves, runningSteps } from "../workflow/leaves";
 import { rowsChanged } from "./setRows";
 import { no, readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
@@ -124,7 +124,9 @@ export type DeletePlan = {
  * a PDF: the person's), a step that is running or has a run the person keeps, or a set that holds its molecules itself - each deleted
  * only on the person's yes, as their own Delete asks them first (workflow/leaves).
  */
-export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<DeletePlan> {
+export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, repeatPasses?: EditorState["repeatPasses"]): Planned<DeletePlan> {
+  // (a Repeat runs from its first pass to its last, and so do the steps it holds)
+  const running = runningSteps({ steps: page.steps, repeatPasses });
   const s = inScope(page, scope);
   const relations = seenRelations(page, s);
   const plan: DeletePlan = { atoms: [], bonds: [], arrows: [], pluses: [], captions: [], relations: [], steps: [], sets: [], wires: [], names: [] };
@@ -155,7 +157,7 @@ export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<s
       } else if (r.thing === "step") {
         const step = page.steps?.find((x) => x.id === r.id);
         if (!step || !s.step.includes(r.id)) return notThere(name, DELETE_EXAMPLE);
-        if (step.running) return no("A step that is running is deleted only on the person's yes: ask them to delete it", `${name} is running`, DELETE_EXAMPLE);
+        if (running.has(r.id)) return no("A step that is running is deleted only on the person's yes: ask them to delete it", `${name} is running`, DELETE_EXAMPLE);
         if (flowLeaves(page, { sets: [], steps: [r.id] }, "delete").stays.steps.length) return no("A step with a run the person keeps is deleted only on their yes, as the run goes with it: ask them to delete it", `${name} has one`, DELETE_EXAMPLE);
         add(plan.steps!, r.id);
       } else if (r.thing === "set") {

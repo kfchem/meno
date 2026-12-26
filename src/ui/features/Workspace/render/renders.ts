@@ -37,7 +37,7 @@ import type { EditorStore } from "../store";
 import type { Molecule3D, PictureItem } from "../store/types";
 import { withEnding } from "../../../../lib/io/beside";
 import { pictureToAdd } from "../utils/pictures";
-import { freePlace, pageBoxes } from "../utils/freePlace";
+import { conversationRooms, freeOutside, pageBoxes } from "../utils/freePlace";
 import { PX } from "../workflow/look";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
 import { frameWords, wordsReach } from "./frameWords";
@@ -253,7 +253,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   const there = pageBoxes(st, styleOf(st.docStyle));
   // (with its words, where they stand below it: clear of all as the frame is)
   const reach = withWords({ x: 0, y: 0, w, h }, !!rendered.note);
-  const place = freePlace(there, reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
+  const place = freeOutside(there, conversationRooms(st), reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
   const at = { x: place.x, y: place.y, w, h };
   const around = { x0: page.minX, x1: page.maxX, y0: page.minY, y1: page.maxY };
   renders.setState((s) => ({ list: [...s.list, { key, kind: ask.kind, at, around, state: "preparing", started: Date.now(), ...(ask.kind === "film" ? { frames: rendered.frames } : {}), ...(rendered.note ? { note: rendered.note } : {}) }] }));

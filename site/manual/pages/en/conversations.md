@@ -11,7 +11,7 @@ Nothing on the page is in it yet, even what you had selected. One undo takes it 
 
 ## What it sees {#frame}
 
-The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer.
+The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer. What lies inside may be sent to the model, so nothing goes in by itself: a file you open or a step's results go beside the frame, even where the frame fills the view. The page moves to show them where they would be out of view. What you put in the frame yourself goes in: what you drop on it, what you paste with the pointer in it, and what you put down from Quick Add after a double-click in it - a structure you type, a bond, words, an arrow, a plus, a catalytic cycle, a chair, a Haworth ring, a Newman projection or a step. It is moved just enough to lie inside the frame, off the card and off what is there; where the frame has no room for it, it goes beside the frame. A step's results go beside the frame all the same, and so do a slide, a print frame and a saved procedure. A step added by a wire let go in the frame stays where you let it go.
 
 - Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it. As it moves, the frame lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines. Anything else you move lines up with the frame too, unless it lay inside the frame when you started to move it.
 - Drag an edge or a corner to size the frame.
@@ -79,7 +79,7 @@ The tab of a conversation's frame says where what lies inside may go:
 
 The first time you ask, Meno asks before anything goes: *Send this conversation to* the plugin's hosts, *for* the plugin, and what goes there. *Not now* sends nothing; *Allow* lets it go. Settings, *Network*, lists what you allowed, with *Withdraw* ([Settings](settings#network)).
 
-In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
+In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, where to, and the things on the page that it told of for the first time. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again - of a change made to it, only that it was made is - but what went is gone.
 
 ## The plugin and its key {#key}
 

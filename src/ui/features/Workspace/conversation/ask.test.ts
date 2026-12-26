@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { addConversation, updateConversation } from "./ops";
+import { addConversation, removeConversations, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
 import { runTurn, scopeOf, toolsFor, type ModelReply } from "./turn";
 import { callTool, NO_SUCH } from "./tools";
@@ -150,6 +150,17 @@ describe("a question answered by a pick", () => {
     expect(tools()[0].answer).toEqual({ atom: null });
     expect(lastOf(said())).toMatchObject({ by: "meno", text: "Stopped, as asked." });
     expect(store.getState().asked).toBeNull();
+  });
+
+  it("a conversation taken away while it waits, and brought back: its question is said to have been stopped, never that it may not read", async () => {
+    const { doc, store, turn, tools, asked } = page();
+    const done = turn([askOf("structure:1"), { text: "Then no." }]);
+    await asked();
+    doc.edit("delete conversation", (d) => removeConversations(d, [1]));
+    store.getState().answerAsk(2);
+    await done;
+    doc.undo();
+    expect(tools().map((t) => [t.ok, t.answer])).toEqual([[false, "Stopped before this was answered"]]);
   });
 
   it("refuses a structure outside the frame - nothing is put to the person", async () => {

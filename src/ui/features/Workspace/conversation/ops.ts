@@ -55,7 +55,9 @@ export function updateConversation(doc: WorkspaceDocument, id: number, patch: Co
     ...(connection ? { connection } : {}),
     rights: { ...was.rights, ...patch.rights },
   };
-  return { ...doc, conversations: doc.conversations!.map((c, i) => (i === at ? next : c)) };
+  // (a switch set to what it is, a frame let go of where it was: nothing to save, and no step)
+  const same = (["x0", "y0", "x1", "y1", "wholePage", "connection"] as const).every((k) => next[k] === was[k]) && next.rights.read === was.rights.read && next.rights.propose === was.rights.propose;
+  return same ? doc : { ...doc, conversations: doc.conversations!.map((c, i) => (i === at ? next : c)) };
 }
 
 export function removeConversations(doc: WorkspaceDocument, ids: Iterable<number>): WorkspaceDocument {

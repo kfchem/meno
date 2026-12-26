@@ -1,3 +1,5 @@
+import { unpointedPaste } from "./utils/arrivalPlace";
+import { putAndShown } from "./utils/arrivalView";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -315,9 +317,13 @@ export function useClipboardActions(
   // (the page closed: nobody waits for them)
   useEffect(() => () => void under.current.splice(0).forEach((p) => p.making.abort()), []);
   const paste = useCallback(
-    async (asked: Pt) => {
+    async (asked: Pt, unpointed = false) => {
       if (busy()) return;
-      const { place: at, pastes: now } = pastePlace(pastes.current, asked);
+      const { place, pastes: now } = pastePlace(pastes.current, asked);
+      // (asked for with the pointer off the drawing: never in a conversation's frame, which nobody pointed at)
+      let at = unpointed ? unpointedPaste(store.getState(), place) : place;
+      // (and the view eases to it, where it is not seen: utils/arrivalView)
+      const shown = <R,>(put: () => R): R => (unpointed ? putAndShown(store, put) : put());
       const doc = documentOf(store);
       const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
       const { signal } = mine.making;
@@ -370,7 +376,7 @@ export function useClipboardActions(
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid, marks: words.marks });
+            const id = shown(() => st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid, marks: words.marks }));
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -380,7 +386,7 @@ export function useClipboardActions(
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
           if (picture) {
             pastes.current = now;
-            store.getState().addPictures([picture], at);
+            shown(() => store.getState().addPictures([picture], at));
             return;
           }
           if (put && "text" in put) return onPage(put);
@@ -390,8 +396,9 @@ export function useClipboardActions(
         pastes.current = now;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
+        if (unpointed) at = unpointedPaste(store.getState(), place, found);
         const placed = centredAt(withoutStereoOpen(found), at);
-        if (!stepDropped(store, placed, at)) store.getState().pasteModel(placed);
+        if (!stepDropped(store, placed, at)) shown(() => store.getState().pasteModel(placed));
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)

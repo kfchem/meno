@@ -102,13 +102,14 @@ export function spansOf(text: string): Span[] {
 /**
  * A model's words as blocks: each line a line of its own (as the column shows them), a blank line the gap between paragraphs, a line that
  * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line whose columns matter
- * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark. `coming`, more of them is to come.
+ * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark. `coming`, more of them is to come;
+ * `unseen`, what came before them and is not shown (`heardShown`).
  */
-export function replyBlocks(text: string, coming = false): CardBlock[] {
+export function replyBlocks(text: string, coming = false, unseen = ""): CardBlock[] {
   const blocks: CardBlock[] = [];
   let paragraph = false;
   let before: CardBlock["kind"] | null = null;
-  for (const stretch of replyStretches(text, coming)) {
+  for (const stretch of replyStretches(text, coming, unseen)) {
     const lines = stretch.text.replace(/\n$/, "").split("\n");
     if (stretch.fenced) {
       lines.forEach((line, k) => blocks.push({ kind: "reply", spans: [{ text: tabsOut(line), code: true }], ...(k > 0 ? { gap: 0 } : {}) }));
@@ -156,7 +157,12 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
     else if (s.by === "meno") blocks.push({ kind: "note", text: s.text });
   }
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
-  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard), true));
+  if (state.running && state.heard) {
+    const shown = heardShown(state.heard);
+    // (what is not shown of them: all before the line that says so, and what follows it)
+    const unseen = shown === state.heard ? "" : state.heard.slice(0, state.heard.length - (shown.length - "\u2026\n".length));
+    blocks.push(...replyBlocks(shown, true, unseen));
+  }
   if (state.running) blocks.push({ kind: "note", text: runningSaid(state.working) });
   if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;

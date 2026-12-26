@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { pdfBounds } from "../../../../lib/pdf/layout";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
@@ -215,6 +215,38 @@ describe("what a conversation sees: what lies inside its frame", () => {
     });
     expect(JSON.stringify(read)).not.toContain("/Users");
     expect(JSON.stringify(listOf(call({ tool: "list" }, { page: true })))).not.toContain("/Users");
+  });
+
+  it("says of a step whose run was stopped that it was, not that it failed - and whose results stand under it, as its card does", () => {
+    const { doc, call, card } = page();
+    vi.useFakeTimers({ now: new Date(2026, 0, 12, 15, 0) });
+    try {
+      const at = (h: number, m: number) => new Date(2026, 0, 12, h, m).getTime();
+      const before = { at: at(14, 2), ok: true, said: "3 kept", input: "", kind: "energy-window" };
+      const own = doc.getState().sets!.filter((b) => b.made?.step === card.id);
+      /** What list and read say of the step, its last run as `ran`; its first exit's set holding a structure, or nothing. */
+      const saidOf = (ran: object, holding: boolean, frame?: Parameters<typeof call>[1]) => {
+        doc.edit("ran", (d) => ({
+          ...d,
+          steps: d.steps!.map((s) => (s.id === card.id ? { ...s, ran: { at: at(14, 40), ok: false, said: "Stopped after 0:31", input: "", kind: "energy-window", ...ran }, runs: [before] } : s)) as never,
+          sets: d.sets!.map((b) => (b.id === own[0].id ? { ...b, members: holding ? [{ structure: [1] }] : [] } : b)) as never,
+        }));
+        const read = call({ tool: "read", args: { id: `step:${card.id}` } }, frame ?? { page: true }) as { value: { ran: string; results?: string } };
+        const line = listOf(call({ tool: "list" }, frame ?? { page: true })).things.find((t) => t.id === `step:${card.id}`)!.line;
+        return [read.value.ran, read.value.results, line.split(" · ").slice(2).join(" · ")];
+      };
+      const stopped = { stopped: true, nothing: true };
+      expect(saidOf(stopped, true)).toEqual(["stopped", "results from 14:02", "stopped · results from 14:02"]);
+      // (nothing under it, or what it gave itself before it was stopped)
+      expect(saidOf(stopped, false)).toEqual(["stopped", undefined, "stopped"]);
+      expect(saidOf({ stopped: true }, true)).toEqual(["stopped", undefined, "stopped"]);
+      expect(saidOf({ nothing: true }, true)).toEqual(["failed", "results from 14:02", "failed · results from 14:02"]);
+      expect(saidOf({ ok: true, said: "3 kept" }, true)).toEqual(["done", undefined, "done"]);
+      // (the sets of its exits outside the frame: nothing said of what they hold)
+      expect(saidOf(stopped, true, { frame: about({ x: 303.9, y: -1.4 }, 4) })).toEqual(["stopped", undefined, "stopped"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives a set's rows in scope alone, by name - never those its frame reaches past the conversation's", () => {

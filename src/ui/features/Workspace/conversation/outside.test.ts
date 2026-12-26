@@ -14,7 +14,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
-import { callTool, NO_SUCH } from "./tools";
+import { callTool, NO_SUCH, LIST_MOST } from "./tools";
 import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
@@ -334,6 +334,18 @@ describe("a whole-page conversation joined", () => {
     r.store.getState().updateConversation(r.A, { rights: { propose: false } });
     const no = await r.call(p, r.A, "change", { command: "move", ids: [other], by: { x: 5, y: 0 } });
     expect(no?.ok).toBe(false);
+  });
+});
+
+describe("a Repeat going round, between two of its passes", () => {
+  it("is not deleted by a session: running, and the person's to delete", async () => {
+    const r = await rig({ wholeA: true });
+    const p = await r.join(r.A);
+    const repeat = r.store.getState().addStep("repeat", "meno", 10, 10);
+    r.store.setState({ repeatPasses: { [repeat]: { pass: 1 } } });
+    const got = await r.call(p, r.A, "change", { command: "delete", ids: [`step:${repeat}`] });
+    expect([got?.ok, got?.text]).toEqual([false, expect.stringContaining("A step that is running is deleted only on the person's yes")]);
+    expect([r.doc.getState().steps!.length, r.store.getState().askDelete]).toEqual([1, null]);
   });
 });
 
@@ -691,6 +703,31 @@ describe("the start and the codes", () => {
     expect(JSON.stringify(saidToSend(r.doc.getState(), r.conv(r.A)))).not.toContain('"list"');
     const back = readConversations(JSON.parse(JSON.stringify(r.doc.getState().conversations)))[r.A - 1];
     expect(back.said.filter((s) => "outside" in s && s.outside)).toHaveLength(4);
+  });
+
+  it("the log names what each call held: a list's first things alone, though more lie there, and what a change told", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const id = r.structureOf(r.A);
+    r.doc.edit("many", (d) => ({ ...d, pluses: Array.from({ length: LIST_MOST + 7 }, (_, k) => ({ id: 1000 + k, x: 5, y: 5 })) }));
+    const listed = parsed((await r.call(p, r.A, "list"))?.text) as { things: { id: string }[]; more: number };
+    const lastSent = () => r.conv(r.A).sent.slice(-1)[0].things.map((t) => t.id);
+    expect([listed.things.length, listed.more]).toEqual([LIST_MOST, 9]);
+    expect(lastSent()).toEqual(listed.things.map((t) => t.id));
+    const row = r.conv(r.A).said.slice(-1)[0] as { things: string[] };
+    expect(row.things).toEqual(lastSent());
+    // (what is selected of the rest is named in it as well)
+    r.store.setState({ selPluses: new Set([1003, 1000 + LIST_MOST + 3]) });
+    expect(parsed((await r.call(p, r.A, "list"))?.text)).toMatchObject({ selected: ["plus:1003", `plus:${1000 + LIST_MOST + 3}`] });
+    expect(lastSent()).toEqual([...listed.things.map((t) => t.id), `plus:${1000 + LIST_MOST + 3}`]);
+    r.doc.edit("few", (d) => ({ ...d, pluses: [] }));
+    const turned = await r.call(p, r.A, "change", { command: "turn", id, angle: 90 });
+    expect(turned?.ok).toBe(true);
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([{ id, chars: turned!.text.length }]);
+    // (May read off: what it is told of a change is what it asked, and nothing of the page)
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    const rewritten = await r.call(p, r.A, "change", { command: "rewrite", id, smiles: TO_MESYLATE });
+    expect([rewritten?.ok, lastSent()]).toEqual([true, []]);
   });
 
   it("a conversation joined to a session takes no turn of its model; ended, it does again", async () => {

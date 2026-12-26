@@ -10,7 +10,7 @@ import { extentIn, style3dOf } from "../../style3dOf";
 import { ONE_INPUT } from "../../workflow/kinds";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { comingIntoView } from "../../utils/appear";
-import { freePlace, pageBoxes } from "../../utils/freePlace";
+import { conversationRooms, freeOutside, outOfRooms, pageBoxes, roomInFrame, standing } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow/doers";
@@ -24,8 +24,8 @@ import { heldSets } from "../../workflow/onPage";
 import { flowLeaves } from "../../workflow/leaves";
 import { questionNow, type DeleteQuestion } from "../../workflow/deleteAsked";
 import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
-import { GAP } from "../../workflow/look";
-import { placeCard } from "../../workflow/place";
+import { BETWEEN, CARD_TALL, CARD_W, GAP, PORT_DOWN } from "../../workflow/look";
+import { cardKeepsOff, placeCard } from "../../workflow/place";
 import { proceduresSaved } from "../../workflow/procedures";
 import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
 import { framesSettled, setSized } from "../../workflow/fitFrames";
@@ -52,6 +52,17 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
   const coalesce = (what: string, id: number, gesture?: string) => (gesture ? gestureStep(`${what}:${id}:${gesture}`) : {});
   /** An edit that brings a set's structures onto the page, or takes them off it: each comes into view, or leaves, eased (utils/appear). */
   const edit: typeof doc.edit = (...a) => comingIntoView(() => doc.edit(...a));
+  /**
+   * Where a step's card goes that the person puts down from Quick Add opened in a conversation's frame, its top left asked for at (x, y),
+   * its port that takes where they pressed: in that frame (utils/freePlace `roomInFrame`), `BETWEEN` clear of its sides, its card and all
+   * there is, wires too - a Repeat with the frame it is put down with. Null, where they pressed in none, or it has no room.
+   */
+  const cardInFrame = (d: WorkspaceDocument, kind: StepKind, x: number, y: number) => {
+    const pressed = { x, y: y - PORT_DOWN };
+    const { w, h } = kind === "repeat" ? wf.REPEAT_EMPTY : { w: CARD_W, h: CARD_TALL };
+    const foot = { x0: -BETWEEN, x1: w + BETWEEN, y0: -h - BETWEEN, y1: BETWEEN };
+    return roomInFrame(get(), foot, { x, y }, [pressed], () => [...standing(get(), styleOf(get().docStyle)), ...cardKeepsOff(d, pressed)], 0);
+  };
   const { forgetJobs, ...runs } = createStepRuns(doc, set, get, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
   return {
     ...runs,
@@ -74,7 +85,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (in free space nearest where it was asked for, as a file opened goes: utils/freePlace)
       const made = edit("place structures", (d) =>
         placeAsSet(d, ms, at, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) }, (width, height) =>
-          freePlace(pageBoxes(get(), styleOf(get().docStyle)), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
+          freeOutside(pageBoxes(get(), styleOf(get().docStyle)), conversationRooms(get()), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
           name,
         ),
       );
@@ -85,7 +96,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const id = doc.getState().nextWorkflowId ?? 1;
       const made = edit("place structures", (d) =>
         chosenAsSet(d, { ...st.model, relations: d.relations, ringFills: d.ringFills }, chosen, name, (w, h) =>
-          freePlace(pageBoxes(st, styleOf(st.docStyle)), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
+          freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
         ),
       );
       return made ? id : undefined;
@@ -188,7 +199,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           chosenSet: prev.chosenSet != null && ids.includes(prev.chosenSet) ? null : prev.chosenSet,
         }));
     },
-    addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => {
+    addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd, outside = false) => {
       const id = doc.getState().nextWorkflowId ?? 1;
       // (with the defaults Settings has for its kind, done by it - and, of one with no default, the chemist's own value
       // there, else none: an Energy window's window)
@@ -196,14 +207,16 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (where it was put down, or lower where something is there: never over a set, a card or a wire - or, brought by a wire
       //  from an exit's port, close by its card and wired, in the same step of the history: model `addStepFrom`)
       doc.edit("add step", (d) => {
-        if (from) return wf.addStepFrom(d, kind, from, x, y, options, by);
-        const at = placeCard(d, x, y);
-        return wf.addStep(d, kind, at.x, at.y, options, by);
+        if (from) return wf.addStepFrom(d, kind, from, x, y, options, by, outside);
+        // (put down by the person from Quick Add, in the conversation's frame it was opened in, or else out of every one; by a
+        //  conversation, in its own)
+        const at = (outside && cardInFrame(d, kind, x, y)) || placeCard(d, x, y, outside ? undefined : { x, y });
+        return wf.addStep(d, kind, at.x, at.y, options, by, outside);
       });
       return id;
     },
     putDownStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => {
-      const id = get().addStep(kind, by, x, y, from);
+      const id = get().addStep(kind, by, x, y, from, true);
       // (one that cannot run until a value of its options is given - a window, the chemist's own: its card opened, the field asking
       //  for it focused, so that the ask is seen as it is put down)
       const put = doc.getState().steps?.find((s) => s.id === id);
@@ -310,7 +323,11 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const procedure = proceduresSaved().find((p) => p.id === id);
       if (!procedure) return;
       // (its middle where Quick Add was opened, as a paste's is; put down, it is the selection - to be moved as one)
-      const added = get().placeProcedure(procedure.parts, x, y);
+      // (and out of every conversation's frame, whole: utils/conversationRooms)
+      const b = partsBounds(procedure.parts);
+      const [w, h] = b ? [(b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2] : [0, 0];
+      const at = outOfRooms(conversationRooms(get()), { x0: -w, y0: -h, x1: w, y1: h }, { x, y });
+      const added = get().placeProcedure(procedure.parts, at.x, at.y);
       if (!added) return;
       set((prev: EditorState) => ({
         ...prev,

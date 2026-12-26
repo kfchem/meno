@@ -1293,13 +1293,22 @@ conversations' frames), however near. Only where it touches something
 does it go to the nearest free room, a bond's length clear, by the finder
 a conversation's frame and a file opened use (utils/freePlace
 `freeRoomFor`), and the view goes to it where it is not seen whole
-(`requestShow`). A conversation's frame is taken whole, the point asked
-inside it or not: never inside one, nor half - what lies inside it is what
-it may send, and goes in only by the chemist's own drag; so are a set's
+(`requestShow`). In a conversation's frame it goes only where the
+chemist's own pointer was in it: where Quick Add was double-clicked open
+there, or, from Space's field, where the pointer and the place it goes to
+both lie in it - what lies inside may be sent to the conversation's model
+(CONVERSATIONS.md, *The frame is its scope*, which says what else goes in
+so, and where in the frame). Any other time the frame is taken whole, the
+point asked inside it or not: never inside one, nor half. So are a set's
 frame, steps' cards and renders under way. A slide is not a thing, nor a
 shape (a rectangle or an ellipse drawn round things or under them): only
 what stands on or in them is taken, and a structure asked for there is put
-there. Near a catalytic cycle's line it is put on the line first, as before.
+there. So with a catalytic cycle's circle; near its line it is put on the
+line first, as before. What comes by itself keeps clear of the whole circle
+(`cycleRooms`), as of anything else: a file opened, a set, a step's results
+and its card. Not of one the person put it in, or one that what it is made
+of stands on: files dropped there, a molecule in 3D made of a structure on
+the line, molecules taken apart there.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
@@ -2839,7 +2848,8 @@ V, as everywhere, and the same from the menus.
     writes nothing and takes no copy's place, and a copy written again
     without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
-  menu; the middle of the view, if the pointer is off the drawing), comes
+  menu; the middle of the view, if the pointer is off the drawing - or,
+  that being in a conversation's frame, just outside it), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,

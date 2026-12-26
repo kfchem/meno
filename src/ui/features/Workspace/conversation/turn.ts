@@ -11,8 +11,6 @@
  * with the conversation; undo does not take them back.
  */
 import type { DocumentStore } from "../../../../lib/doc";
-import { refText } from "../../../../lib/chem/reference";
-import { seenRelations } from "./deleteMoveTurn";
 import type { AskCalls } from "./ask";
 import { amendedState, changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
@@ -21,6 +19,7 @@ import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
 import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
+import { namesSeen, thingsTold } from "./thingsTold";
 import type { View3D } from "./tools";
 import { questionsThing, stepsHanded } from "./questions";
 import { rowsThing, setsHanded } from "./rowsQuestions";
@@ -28,7 +27,7 @@ import { withStepsGone } from "./changesSaid";
 import { addSaid, notSent, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { exchangeRows } from "./said";
-import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
+import { inScope, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
 import { doesOverPage, refusalOver } from "./wholePage";
 import { pictureBytes, type Conversation, type Look, type Picture, type Rights, type Said, type Sent, type SentPicture, type SentTo, type ToolCall, type Write } from "./types";
@@ -143,13 +142,33 @@ const hadBy = (x: Answered, to: Receiver | null) => !!to && !!x.sent?.some((s) =
 const handedTo = (x: Answered, { id, to }: Receiver): Answered => ({ ...x, sent: [...(x.sent ?? []), { id, to }] });
 const hadNow = (x: Answered, to: Receiver): Answered => ({ ...x, sent: x.sent?.map((s) => (isTo(s, to) ? { ...s, had: true as const } : s)) });
 
+/** Whether an answer as it is told is the answer itself. */
+export const sameAs = (told: unknown, answer: unknown) => told === answer || JSON.stringify(told) === JSON.stringify(answer);
+
 /** A thing said, and what the model is sent of it: itself - `whole` - or that what it gave is withheld. */
 type Going = { row: Said; sent: Said; whole: boolean };
 
 /**
+ * How many characters of `answer` each of `things` has, for the send log: all of it, where it tells of one alone; of several, those of
+ * the part that is of it, given by its name (`id`), or of its name.
+ */
+function sharesOf(answer: unknown, things: readonly string[]): Sent["things"] {
+  if (things.length === 1) return [{ id: things[0], chars: chars(answer) }];
+  const parts = new Map<string, number>();
+  const look = (v: unknown): void => {
+    if (!v || typeof v !== "object") return;
+    const id = (v as { id?: unknown }).id;
+    if (typeof id === "string") parts.set(id, (parts.get(id) ?? 0) + chars(v));
+    Object.values(v).forEach(look);
+  };
+  look(answer);
+  return things.map((id) => ({ id, chars: parts.get(id) ?? id.length }));
+}
+
+/**
  * What the model is sent of what was said: all of it, but each tool's answer
  * that gave a thing no longer in the frame - moved out, taken away - told
- * as withheld, its picture with it. The person's rows keep it; what was sent
+ * as withheld, its picture with it - and of a change, what was done alone. The person's rows keep it; what was sent
  * before is gone. A picture is sent only to a model given pictures
  * (`pictures`); a look whose picture is not kept is said to be so. An answer
  * sent as withheld, or without its picture, is not sent whole: its row is
@@ -160,11 +179,9 @@ type Going = { row: Said; sent: Said; whole: boolean };
  */
 function going(d: WorkspaceDocument, c: Conversation, to: Receiver | null, pictures = false): Going[] {
   // (each answer's call: what it says without the page is said of the call)
-  const calls = new Map(c.rights.read ? [] : exchangeRows(c.said).flatMap((r) => (r.kind === "call" && r.answer ? [[r.answer as Said, r.call] as const] : [])));
+  const calls = new Map(exchangeRows(c.said).flatMap((r) => (r.kind === "call" && r.answer ? [[r.answer as Said, r.call] as const] : [])));
   const held = new Set<Said>(c.rights.read ? [] : readNotSent(c, to));
-  const s = inScope(d, scopeOf(c));
-  // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
-  const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
+  const seen = namesSeen(d, inScope(d, scopeOf(c)));
   for (const step of stepsHanded(d, scopeOf(c), c.id)) seen.add(questionsThing(step.id));
   for (const set of setsHanded(d, scopeOf(c), c.id)) seen.add(rowsThing(set.id));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
@@ -172,12 +189,19 @@ function going(d: WorkspaceDocument, c: Conversation, to: Receiver | null, pictu
     if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
     if (x.by !== "tool") return { row: x, sent: x, whole: true };
     const { picture, sent: _sent, ...rest } = x;
+    // (a change told as done alone: nor by name what its whole answer tells of)
+    const { things: _things, ...bare } = rest;
     if (held.has(x)) return { row: x, sent: notRead(x), whole: false };
     if (x.things?.some((t) => t.startsWith(questionsThing(0).slice(0, -1)) && !seen.has(t))) return { row: x, sent: { ...rest, answer: TAKEN_BACK }, whole: false };
-    if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: c.wholePage ? WITHHELD_OF_PAGE : WITHHELD }, whole: false };
+    if (x.things?.some((t) => !seen.has(t))) {
+      const withheld = c.wholePage ? WITHHELD_OF_PAGE : WITHHELD;
+      // (a change was made all the same: what was done, as one who may not read is told it - all of its answer, where that is all it is)
+      const done = x.ok && rightOf(x.tool) === "propose" ? toldOf(calls.get(x) ?? { tool: x.tool }, x, { ...c.rights, read: false }) : null;
+      if (done === null || !sameAs(done, x.answer)) return { row: x, sent: done === null ? { ...rest, answer: withheld } : { ...bare, answer: { ...(done as object), withheld } }, whole: false };
+    }
     if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
     const told = hadBy(x, to) ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
-    if (told !== x.answer && JSON.stringify(told) !== JSON.stringify(x.answer)) return { row: x, sent: { ...rest, answer: told }, whole: false };
+    if (!sameAs(told, x.answer)) return { row: x, sent: { ...bare, answer: told }, whole: false };
     return { row: x, sent: picture && pictures ? { ...rest, picture } : rest, whole: !picture || pictures };
   });
 }
@@ -196,15 +220,22 @@ export type Answer = { ok: boolean; answer: unknown; gave: { id: string; chars: 
 const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
 /**
- * The things of the page that a reading's answer holds, as the send log names them: each by its id, and how many characters of it are
- * there. Read off the answer itself, so that the log says what a request held, whichever turn read it. A look's are its picture's
- * (`pictureIn`); a change's answer is not among them.
+ * The things of the page that an answer holds, as the send log names them: each by its id, and how many characters of it are
+ * there. Read off the answer itself, so that the log says what a request held, whichever turn it was given in. A look's are its picture's
+ * (`pictureIn`); a change's, and a refusal's, the things its words tell of (`thingsTold`).
  */
 export function thingsIn(x: Said): Sent["things"] {
-  if (x.by !== "tool" || !x.ok || rightOf(x.tool) !== "read" || x.tool === "look") return [];
+  if (x.by !== "tool") return [];
+  if (!x.ok || rightOf(x.tool) !== "read") return sharesOf(x.answer, x.things ?? []);
+  if (x.tool === "look") return [];
   const a = (x.answer && typeof x.answer === "object" ? x.answer : {}) as { things?: unknown; found?: unknown; ref?: unknown };
   // (list: each thing by its line; search: each found by its name)
-  if (x.tool === "list") return (Array.isArray(a.things) ? a.things : []).flatMap((t: { id?: unknown; line?: unknown } | null) => (typeof t?.id === "string" && typeof t.line === "string" ? [{ id: t.id, chars: t.line.length }] : []));
+  if (x.tool === "list") {
+    const given = (Array.isArray(a.things) ? a.things : []).flatMap((t: { id?: unknown; line?: unknown } | null) => (typeof t?.id === "string" && typeof t.line === "string" ? [{ id: t.id, chars: t.line.length }] : []));
+    // (and what is selected of the rest, where more lies there than it gives)
+    const ids = new Set(given.map((t) => t.id));
+    return "more" in a ? [...given, ...(x.things ?? []).filter((id) => !ids.has(id)).map((id) => ({ id, chars: id.length }))] : given;
+  }
   if (x.tool === "search") return (Array.isArray(a.found) ? a.found : []).flatMap((id: unknown) => (typeof id === "string" ? [{ id, chars: id.length }] : []));
   // (read, by the name its answer gives; ask, by the structure the atom picked is of)
   const id = typeof a.ref === "string" ? a.ref : x.things?.[0];
@@ -215,6 +246,9 @@ export function thingsIn(x: Said): Sent["things"] {
 const pictureIn = (x: Said): SentPicture[] => (x.by === "tool" && x.picture ? [{ width: x.picture.width, height: x.picture.height, bytes: pictureBytes(x.picture), of: (x.things ?? []).filter((t) => !t.startsWith("questions:")) }] : []);
 
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
+
+/** `got`, with the things of the page that it tells of, as the conversation reaches them now. */
+const telling = (c: Context, got: Answer): Answer => ({ ...got, gave: sharesOf(got.answer, thingsTold(c.page(), c.scope(), got.answer)) });
 
 /** What a call of a tool had not come to where the turn stopped first: said to the model, and on the card after "Not done". */
 const NOT_YET: ReadonlyMap<string, string> = new Map([
@@ -286,7 +320,13 @@ export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; run: <T>(
  * turn and a session outside Meno (conversation/outside) give the page's own; null only where no copy can be made - and then a change
  * in a frame is made with nothing tried, so none of the page's paths gives null.
  */
-export async function answer(
+export async function answer(...call: Parameters<typeof answered>): Promise<Answer> {
+  const got = await answered(...call);
+  // (a reading says itself what it gave; what a change tells of, and what a refusal does, is said by its words)
+  return got.ok && rightOf(call[2].tool) === "read" ? got : telling(call[0], got);
+}
+
+async function answered(
   c: Context,
   conversation: Conversation,
   call: ToolCall,
@@ -309,7 +349,9 @@ export async function answer(
   //  or refused, but for the answer its entry marks as none: a question left unanswered)
   const waited = async <T extends { ok: true } | { ok: false; why: string }>(plan: T | Promise<T>): Promise<T | { ok: false; why: string }> => {
     const got = await plan;
-    const since = notLet(right, c.page().conversations?.find((x) => x.id === c.conversation)?.rights);
+    const now = c.page().conversations?.find((x) => x.id === c.conversation);
+    // (taken away as it waited, by an undo or by the person: no longer asked what it may do - its turn has ended, as Stop ends one)
+    const since = now ? notLet(right, now.rights) : stoppedBefore(call.tool);
     if (since) return { ok: false, why: since };
     return c.stopped?.() && !(got.ok && "none" in got && got.none) ? { ok: false, why: stoppedBefore(call.tool) } : got;
   };
@@ -524,6 +566,8 @@ export async function runTurn(o: {
   tryOn?: () => Trial;
   /** How the page shows its molecules in 3D now (Context `view`). */
   view?: () => View3D;
+  /** The passes the page's Repeats are going through now (Context `passes`). */
+  passes?: Context["passes"];
   /** What a command is doing while it waits on a program, in the table's words - null, once it is done. */
   working?: (what: string | null) => void;
 }): Promise<Turn> {
@@ -662,6 +706,7 @@ export async function runTurn(o: {
           ...(o.signal ? { signal: o.signal } : {}),
           ...(o.boxes ? { boxes: o.boxes } : {}),
           ...(o.view ? { view: o.view } : {}),
+          ...(o.passes ? { passes: o.passes } : {}),
         };
         const got = await answer(ctx, now_, call, looks, act, o.working, o.tryOn ?? null);
         // (a look's picture: kept with its answer, to be sent with the next go)

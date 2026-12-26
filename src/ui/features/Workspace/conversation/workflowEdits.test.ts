@@ -194,6 +194,32 @@ describe("a conversation unwires and deletes", () => {
   });
 });
 
+describe("a conversation's delete of a Repeat going round, between two of its passes", () => {
+  const RUNNING = [false, "A step that is running is deleted only on the person's yes: ask them to delete it"];
+  /** The page's filter a Repeat that holds another step, going round, no step of either's running just now; its wire from outside the frame gone. */
+  const goingRound = () => {
+    const p = page();
+    p.store.getState().removeWire(p.wire(p.far));
+    const inner = p.filter + 1000;
+    p.doc.edit("repeat", (d) => ({ ...d, steps: d.steps!.flatMap((t) => [{ ...t, kind: "repeat" as const, holds: [inner] }, { ...t, id: inner }]) }));
+    p.store.setState({ repeatPasses: { [p.filter]: { pass: 2, of: 5 } } });
+    return { ...p, inner };
+  };
+
+  it("is refused as a running step's is, alone or with others named, and so is a step it holds: the page untouched, the person asked nothing", async () => {
+    const p = goingRound();
+    const before = p.doc.getState();
+    await p.turn("change", { command: "delete", ids: [`step:${p.filter}`] }, { command: "delete", ids: [`set:${p.held}`, `step:${p.filter}`] }, { command: "delete", ids: [`step:${p.inner}`] });
+    expect(said(p)).toEqual([RUNNING, RUNNING, RUNNING]);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+    expect(p.store.getState().askDelete).toBeNull();
+    // (its passes done, it goes as any step does)
+    p.store.setState({ repeatPasses: {} });
+    await p.turn("change", { command: "delete", ids: [`step:${p.filter}`] });
+    expect([said(p)[3][0], p.doc.getState().steps!.map((t) => t.id)]).toEqual([true, [p.inner]]);
+  });
+});
+
 describe("a conversation's delete of a step with earlier runs", () => {
   const ranTwice = (keep: boolean) => {
     const p = page();

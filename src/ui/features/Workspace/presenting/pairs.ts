@@ -9,6 +9,7 @@ import { orderSlide, type WorkspaceDocument } from "../document";
 import type { EditorState, Slide, Thing } from "../store/types";
 import { atomsShared, type Part } from "../utils/becoming";
 import { laidOver } from "../utils/laidOver3d";
+import { conversationRooms } from "../utils/conversationRooms";
 import type { Box } from "../utils/extent";
 import { hiddenInStacks } from "../utils/stacks";
 import { partOfStructure, saidBetween } from "./morphs";
@@ -272,7 +273,8 @@ const APART = 1 / 8;
 
 /** Where the copy of a slide goes: beside it, to the right, as far on as it is clear of every other slide and of all there is on the page. */
 export function besideSlide(st: EditorState, slide: Slide): { x: number; y: number } {
-  const taken = [...st.slides.filter((s) => s.id !== slide.id).map(boxOf), ...thingsOnPage(st).flatMap((t) => boxOfThing(st, t) ?? [])];
+  // (nor what is copied with it into a conversation's frame)
+  const taken = [...conversationRooms(st), ...st.slides.filter((s) => s.id !== slide.id).map(boxOf), ...thingsOnPage(st).flatMap((t) => boxOfThing(st, t) ?? [])];
   const own = boxOf(slide);
   const gap = slide.w * APART;
   let x = own.x1 + gap;

@@ -157,6 +157,8 @@ describe("a PDF's compounds put as a set by a conversation", () => {
     twoPages();
     await indexed();
     const person = page();
+    // (with no frame there: the person's set keeps out of one, where the conversation's goes into its own - utils/arrivals.test.ts)
+    person.store.getState().removeConversation(person.id);
     const made = compoundsAsSet(person.store, person.doc.getState().pdfs![0].id)!;
     await settled(person, made);
     // (the conversation's: each number read gives)

@@ -190,6 +190,19 @@ describe("structures superposed", () => {
     expect(state().turns3d).toEqual(turns3d);
   });
 
+  it("separated in a catalytic cycle: in it still, where they go with none there", async () => {
+    const places = [];
+    for (const r of [0, 60]) {
+      const { state } = editor();
+      const { x, y } = state().molecules3d[0].at;
+      if (r) state().addCycle({ x, y, r });
+      await state().superpose3d(1, [2, 3]);
+      state().separate3d(1);
+      places.push(state().molecules3d.map((m) => m.at));
+    }
+    expect(places[1]).toEqual(places[0]);
+  });
+
   it("separated on a crowded page: none over what stands beside the first, nor over another", async () => {
     // (where the second goes with nothing there)
     const empty = editor();

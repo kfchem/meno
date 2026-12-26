@@ -11,7 +11,7 @@
 import type { EditorStore } from "../store";
 import type { PictureItem } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
-import { pageBoxes } from "../utils/freePlace";
+import { conversationRooms, pageBoxes } from "../utils/freePlace";
 import { placedBeside } from "../utils/figures";
 import { readBox, readPicture } from "../utils/readFigure";
 
@@ -52,9 +52,9 @@ export async function readStructure(
       return;
     }
     const st = store.getState();
-    // (clear of all there is on the page - structures, words, arrows, pictures, PDFs, sheets, molecules in 3D - as what Open puts down is)
+    // (clear of all there is on the page - structures, words, arrows, pictures, PDFs, sheets, molecules in 3D - and of conversations' frames, as what Open puts down is)
     const style = styleOf(st.docStyle);
-    const placed = placedBeside(read, region, pageBoxes(st, style), style);
+    const placed = placedBeside(read, region, [...pageBoxes(st, style), ...conversationRooms(st)], style);
     // (selected and shown - the view moved to take it in, where the column or the view's edge hides it: modelSlice `putRead`)
     store.getState().putRead(placed.model, placed.scheme);
     // (structures left out for an atom with more bonds than it takes: said, with the rest placed)

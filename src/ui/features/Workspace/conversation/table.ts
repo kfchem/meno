@@ -15,6 +15,7 @@
  * apart. A command never holds chemistry or drawing rules of its own: it ends in the call a person's own menu or key ends in.
  */
 import type { WorkspaceDocument } from "../document";
+import type { EditorState } from "../store/types";
 import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeStructure, makeText, planArrow, planPlus, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
 import {
@@ -62,7 +63,8 @@ import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
-import { callTool, COMPOUNDS_MOST, listed, type View3D } from "./tools";
+import { thingsTold } from "./thingsTold";
+import { callTool, COMPOUNDS_MOST, type View3D } from "./tools";
 import { FORMS, type Conversation, type FileForm, type Look, type Picture, type ToolCall, type Write } from "./types";
 
 /** The seven tools, in the order a model is given them. */
@@ -95,6 +97,8 @@ export type Context = {
   boxes?: () => { x0: number; y0: number; x1: number; y1: number }[];
   /** How the page shows its molecules in 3D now - each one's turn and the frame it shows (conversation/tools `View3D`): what `read` gives of them, and `set` turns and shows from. */
   view?: () => View3D;
+  /** The passes its Repeats are going through now: one goes round, and the steps it holds run, between two of their runs too (workflow/leaves `runningSteps`). */
+  passes?: () => EditorState["repeatPasses"];
 };
 
 /**
@@ -168,7 +172,11 @@ export const TABLE: readonly Entry[] = [
     plan: (c) => {
       const a = callTool(c.page(), c.scope(), { tool: "list" }, c.selected?.());
       if (!a.ok) return { ok: false, why: a.why };
-      return { ok: true, answer: a.value, gave: listed(c.page(), inScope(c.page(), c.scope())).map((t) => ({ id: t.id, chars: t.line.length })) };
+      // (what it gives, no more: its first things, where more lie there - and what is selected of the rest, by name)
+      const { things, selected } = a.value as { things: { id: string; line: string }[]; selected?: string[] };
+      const given = new Set(things.map((t) => t.id));
+      const besides = thingsTold(c.page(), c.scope(), selected).filter((id) => !given.has(id));
+      return { ok: true, answer: a.value, gave: [...things.map((t) => ({ id: t.id, chars: t.line.length })), ...besides.map((id) => ({ id, chars: id.length }))] };
     },
     said: SAID.list,
   },
@@ -594,7 +602,7 @@ export const TABLE: readonly Entry[] = [
       'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), a set that holds nothing now, with the steps that take it ("emptied"), and what reads otherwise.',
     ].join(" "),
     example: '{"command": "delete", "ids": ["atom:3", "arrow:2"]}',
-    plan: (c, args) => planDelete(c.page(), c.scope(), args),
+    plan: (c, args) => planDelete(c.page(), c.scope(), args, c.passes?.()),
     make: (c, p) => makeDelete(c.page, c.calls, c.scope(), p),
     said: SAID["change delete"],
   }),

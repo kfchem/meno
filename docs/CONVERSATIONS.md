@@ -41,10 +41,17 @@ The same holds for the exchange as it is saved and opened again.
   column alike, as it comes and once it has come
   (`conversation/replyStretches`). They matter between two lines of three
   backticks, neither of which is shown, and in two lines or more, one
-  under the other, whose words stand two spaces or more apart, or a tab,
-  or which are a table's rows drawn with bars. A line that begins with
+  under the other, whose words stand two spaces or more apart, a tab or a
+  full-width blank, or which are a table's rows drawn with bars. A table
+  with no bar at its lines' ends is told by the line of hyphens under its
+  head, of as many columns, and goes on for as long as its lines have a bar
+  (GFM 4.10). A line that begins with
   three backticks and holds more of them is words in code, shown as any
-  line, and says nothing of those after it. Two spaces after a sentence,
+  line, and says nothing of those after it. Words between two backticks are
+  set in the same face, the backticks not shown, in the card and in the
+  column. A card shows the latest of a long reply as it comes: where that
+  begins inside a file's lines or a table, they are set as they are in the
+  whole. Two spaces after a sentence,
   or after a list item's mark, are none of a column's, and prose is set as
   ever. While a reply comes, its last line keeps the form of the line above
   it till it is whole, and one begun with a bar is taken for a table's row,
@@ -103,6 +110,43 @@ The same holds for the exchange as it is saved and opened again.
   workflow's sets and steps.
   - Put a thing inside to let the conversation see it; move it out to
     stop that.
+  - **Nothing goes in by itself** (`utils/conversationRooms`): what lies
+    inside may be sent to the conversation's model, so a thing goes in only
+    where the person puts it, by an act of their own at a place in the
+    frame. Quick Add opened by a double-click in the frame is one: a
+    structure, a group or a template typed in its field, the thing one of
+    its icons puts down (`utils/arrivalPlace` `ICON_ROOMS`: a bond, words,
+    an arrow, a "+", a catalytic cycle, a chair, a Haworth ring, a Newman
+    projection) and a step's card go in there. So does what is typed in
+    Space's field, where the pointer and the place it goes to both lie in
+    the frame. It goes just there - or is moved the least that keeps the
+    whole of it in the frame, off the card, and clear of what is there
+    (`utils/freePlace` `roomInFrame`). Where the frame has no room for it,
+    it goes outside. The frame never grows by it.
+    What comes onto the page otherwise goes in the nearest free room
+    outside every frame, whole, though the point it was asked for lies in
+    one: a file, a text, a picture or a PDF opened; a saved procedure, and
+    an output or coordinates pasted in Quick Add's field; a compound found
+    by its name once its Quick Add has gone; a paste with the pointer off the drawing
+    (`unpointedPaste`); a structure read from a PDF or a picture; a PDF's
+    compounds as a set; a table's rows put on the page; a render; a
+    slide's copy; a step's result set, though its card lies in the frame.
+    The view then eases to it where it is not seen whole
+    (`utils/arrivalView`; docs/WORKSPACE.md, *Putting things down*). A
+    slide, or a print's frame, goes outside where its middle would lie in
+    a frame; one that only reaches over a frame beside what it is made
+    round stays. What the pointer draws or carries from Quick Add is where
+    the person draws it or lets it go: a chain, a shape, an arrow led by a
+    drag, an orbital, a table, brackets, an arrow between atoms or an
+    electron-pushing one, and the pen's writing. A drop, or a paste with the pointer
+    in the frame, is the person's own and goes in; so do a card let go
+    there with a wire - the exits' sets of a card put in either way go
+    outside (workflow/model `withExits`) - and what the conversation itself puts down, its steps'
+    exits with them. A step's result set that lies in or over a frame already
+    stays there as the step runs again (workflow/place `roomsKept`), and
+    what is made of a thing inside a frame - its shape in 3D, an edited
+    copy of a result - stands beside it, in that frame.
+    `utils/arrivals.test.ts` holds each way's answer.
   - The frame moved moves its card and leaves what lay inside where it is.
     What lies inside changes with it, as a set's members do. It is moved
     the same way whichever way the person moves it - its tab dragged, or
@@ -274,7 +318,7 @@ model could ask the person instead.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies; how it is turned (`turn`, a quaternion), the frame it shows of how many (`frame`, `frames`), and its measurements with their values in that frame (`measures`).
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them, its pages read for them first as the person's *Compounds as a set* reads them.
   - A set: its rows that lie in scope, by name; its frame; its wires to steps in scope.
-  - A step: its kind, its doer, its options, and whether its last run was done or failed; where its card lies; each input with the wires into it from sets in scope; the set each of its exits gives.
+  - A step: its kind, its doer, its options, and how its last run ended (done, failed or stopped); where its card lies; each input with the wires into it from sets in scope; the set each of its exits gives.
   - A structure or a molecule in 3D as a file's text, asked with `"as"` (`{"id": "structure:12", "as": "molfile"}`): the text Meno's Export writes of it - a structure drawn as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. So an agent hands a structure on to another program as a chemist would export it.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
 - `look`: the picture the person sees - Export's picture of what lies
@@ -309,7 +353,7 @@ model could ask the person instead.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
-  - A step that is running, or has a run the person keeps, is removed only on the person's yes.
+  - A step that is running, or has a run the person keeps, is removed only on the person's yes. A Repeat going round runs from its first pass to its last, between two of them too, and so do the steps it holds.
   - A tool never changes who does a step. A procedure it puts down has the fields left to the person (below) at their defaults, or empty.
 - Left to the person, never set by a tool:
   - cores and memory: a cost for the whole machine;
@@ -393,7 +437,10 @@ call (`conversation/turn` `answer`). A pick made after *May read* was
 switched off is not given, and a change still being planned as *May
 propose changes* was switched off is not made; the model is told that it
 may not, and no more. A question of the conversation's own before the
-person (`ask`) goes from the page as *May read* is switched off.
+person (`ask`) goes from the page as *May read* is switched off. A call
+whose conversation is taken away as it waits says that it was stopped,
+where an undo brings the conversation back. A switch set to what it is
+changes nothing: nothing to save.
 What was read and has not gone to the model yet does not go: as its next
 request goes out with *May read* off, each reading that this model is not
 known to have had (`turn` `readNotSent`) is answered as a reading refused
@@ -459,7 +506,11 @@ reply says that it was not made.
   A structure read by another of its atoms is logged under its own name.
   An entry is made with its request, from the answers in it: it names each
   thing with the first request that holds it - what a stopped reply had
-  read, with the next message - and nothing that a request withheld. What
+  read, with the next message - and nothing that a request withheld. A
+  change's answer, and a refusal, names each thing in scope that its words
+  tell of, an atom or a bond by its structure (`conversation/thingsTold`);
+  one told as done alone (*Rights*) names none. A list names what it gave,
+  not what more lies there. What
   goes again with what was said is not named again; where another model is
   given it, it is named for that one too. A request that surely never left
   has no entry, and the conversation says that nothing was sent: no key is
@@ -477,7 +528,8 @@ reply says that it was not made.
   and that a thing moved out of the frame is not sent again but is not
   unsent. Not sent again means the exchange too: a tool's answer that gave
   a thing now outside the frame is sent, from then on, as withheld (*A
-  turn*, as built).
+  turn*, as built). A change's answer then says what was done, as one who
+  may not read is told it, and that the rest is withheld.
 - A key is never in it.
 
 ## Saved with the workspace
@@ -531,7 +583,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
     - it changes an option on an *Optimise* that is done; the step below is marked to run again, and the notice counts the jobs;
     - one undo of its change set while one of its steps runs asks the person;
     - it asks to run or stop a step, or to change the cores, and each is refused;
-  - the send log lists what each turn sent and where;
+  - the send log lists what each turn sent and where (`conversation/sentTo.test.ts`): methanol read and a methyl put on it in one reply are each named, `structure:1`, with the characters of its answer, an ethanol put beside it by its own name; a refusal that names methanol names it, one of a name that is nothing there none; methanol moved out, the methyl's answer goes as what was done, with no SMILES, and whole again once it is back;
   - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it, a code or a pair's key, in the arguments or environment of the bridge or of any worker;
   - with no model or outside-entrance plugin added, nothing is sent and nothing listens, and the card says why;
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
@@ -707,7 +759,7 @@ thing is asked for is refused too: it is read with its structure.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - An orbital (`relation:6`): what it is `on`, which `orbital` it is, its `way`, `size` and `swapped`, its `colour` and `otherColour`, and where its middle lies; one on no atom or bond where it lies, `at`, in place of what it is on. `list` gives such a one, `{"id": "relation:6", "kind": "orbital"}`, and `look` draws it, with the frame or alone: one on an atom or a bond goes with its structure. One put, moved, coloured or deleted is lit, or drawn faint, as an arrow is; and since all of these are named as an arrow is, the exchange says which it was by the answer (*Deleted an orbital*).
   - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given. Its frame's corners, and each wire out of it into a step in scope, by name (`wire:14`), with the step and the input it goes into.
-  - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere. Where its card lies (`box`, a Repeat's frame with it); each input it takes, by its port and name, with the wires into it from a set in scope, by name; and the set each of its exits gives, by the name the page gives it, where that set lies in scope. A wire from a set outside the frame is not given.
+  - A step: its kind, who does it, its options, whether its last run was done, failed or was stopped by the person - and, where that run brought nothing in, whose results stand under it, in its card's words (*results from 14:02*), where a set of its in scope holds any - and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere. Where its card lies (`box`, a Repeat's frame with it); each input it takes, by its port and name, with the wires into it from a set in scope, by name; and the set each of its exits gives, by the name the page gives it, where that set lies in scope. A wire from a set outside the frame is not given.
   - **As a file's text** (`"as"`: `molfile`, `sdf`, `xyz` or `svg`): a structure drawn, or a molecule in 3D, as the text Meno's Export writes of it when the person points at it, nothing selected, and exports it to a file of that kind - written by Export's own writers (fileActions `structureFileText`, and `seenDrawingSvg` for an SVG), so that it is that file, byte for byte, but for what lies outside the frame (conversation/written). Its title - a molfile's first line, an XYZ file's second - is the thing's name (`structure:12`) where Export would write the file's name; a molecule in 3D with a name of its own keeps it, as Export writes it. It holds no chemistry of its own:
     - A structure drawn as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file - its molfile in 3D, with its charge, multiplicity and energy as items - an XYZ file or an SVG picture. Asked in another, it is refused with the forms it is written in, as Export offers them: a drawing has no places in 3D for an XYZ file, and Export writes a molecule's molfile in an SD file.
     - What goes with it is what Export takes with the structure pointed at: its arrows between atoms, its ring fills, and words of its own (its compound's number, a note tied to it) - those that lie in the frame. Words of its own lying outside it are left out, as in every tool.

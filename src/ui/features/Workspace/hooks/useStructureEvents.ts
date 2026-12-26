@@ -28,7 +28,8 @@ import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { styleOf } from "../../../../lib/chem/style";
+import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../utils/freePlace";
 import { textsPlace } from "../utils/textsPlace";
 import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
@@ -496,7 +497,10 @@ export function useStructureEvents(
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
-      store.getState().pasteModel(centredAt(read.drawn, at), "add structure");
+      // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
+      const st = store.getState();
+      const style = styleOf(st.docStyle);
+      st.pasteModel(centredAt(read.drawn, free ? freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style) : at), "add structure");
       setImportError(null);
       return true;
     }
@@ -506,7 +510,7 @@ export function useStructureEvents(
     }
     try {
       // (opened rather than dropped: in free space near the middle of the view)
-      putStructure(store.getState(), read.result, at, !!free);
+      putStructure(store.getState(), read.result, at, free ? "opened" : false);
       setImportError(null);
       return true;
     } catch (err) {
@@ -564,16 +568,17 @@ export function useStructureEvents(
     return { x: (cam?.position.x ?? 0) - (cam?.zoom ? cover / 2 / cam.zoom : 0), y: cam?.position.y ?? 0 };
   };
   /** Where a paste goes: the pointer, over the drawing; else the middle of the view. */
-  const pasteTarget = () => {
-    const p = pointerRef.current && clientToWorld(pointerRef.current.x, pointerRef.current.y);
-    return p ?? viewMiddle();
-  };
+  const underPointer = () => (pointerRef.current ? clientToWorld(pointerRef.current.x, pointerRef.current.y) : null);
+  const pasteTarget = () => underPointer() ?? viewMiddle();
+  /** Whether the pointer is over the drawing, so that a paste goes where the person points. */
+  const pointed = () => !!underPointer();
 
   return {
     camRef,
     domRef,
     clientToWorld,
     pasteTarget,
+    pointed,
     viewMiddle,
     handleDoubleClick,
     handleWrapperMouseMove,
