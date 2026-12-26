@@ -33,9 +33,14 @@ import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
 import { TableRules2D } from "./TableRules2D";
-import { cellsOnWay, tableLaid, type TableLaid } from "../../../../lib/chem/tableWords";
+import { cellsOnWay, MOST_EASED, tableLaid, type TableLaid } from "../../../../lib/chem/tableWords";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
+import { numbersAlone } from "../utils/mentions";
+import { hasMentions } from "../utils/tiedCaptions";
+import { numberAtPoint, placesAbout, type NumberInWords } from "../utils/numbersLit";
+import { CompoundsLit2D, NumbersLit2D } from "./NumbersLit2D";
+import { useNumbersLit } from "./numbersTogether";
 import { useThingRef } from "../presenting/talkAway";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
@@ -93,6 +98,11 @@ export default function Captions2D() {
   const hovered = useEditor((s) => s.hoveredCaption);
   // (the words selected alone, where a click writes them anew: utils/wordsPress)
   const alone = useEditor(wordsSelectedAlone);
+  // (compounds' numbers in words, lit with their compound chosen, and a compound with one of its numbers)
+  const together = useNumbersLit();
+  // (there from the first number tied: a compound deleted, its light goes out with it, eased)
+  const [anyTied, setAnyTied] = useState(false);
+  if (!anyTied && (together.atoms.size > 0 || captions.some(hasMentions))) setAnyTied(true);
   const { opts } = useDrawnLayout();
   const set = useMemo(() => labelSetOf(opts), [opts]);
   // (those over an arrow in lines, where they are too long for the room there; and where each is kept, for them to go over to new lines from)
@@ -126,8 +136,9 @@ export default function Captions2D() {
         {inLines
           .filter((c) => c.id !== hidden && c.id !== landing)
           .map((c) => (
-            <CaptionWords key={c.id} c={shownOf(c)} out={c.arrow != null ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} />
+            <CaptionWords key={c.id} c={shownOf(c)} out={c.arrow != null ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} numbersLit={together.letters.get(c.id)} />
           ))}
+        {anyTied && <CompoundsLit2D lit={together} />}
       </group>
     </PartFramesProvider>
   );
@@ -135,7 +146,7 @@ export default function Captions2D() {
 
 /** One caption: its words - each set drawn whole, about its middle - and where it is taken hold of. */
 // (drawn again only as it changes: a pointer coming onto one caption leaves the others as they were)
-const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, hovered, writes }: { c: InLines; /** How far it is laid from where it is kept, up the page and across. */ out: number; aside: number; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean }) {
+const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, hovered, writes, numbersLit = "" }: { c: InLines; /** How far it is laid from where it is kept, up the page and across. */ out: number; aside: number; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean; /** The letters of compounds' numbers lit among them (utils/numbersLit). */ numbersLit?: string }) {
   const store = useEditorStore();
   const there = useThingRef(`caption:${c.id}`);
   const { opts } = useDrawnLayout();
@@ -164,7 +175,14 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
   const over = useRelaid(c, out, aside, laid, opts, set);
   // (a table whose cells have other places - a row taken back, a column wider: each goes over to its own)
   const cells = useCellsOver(c, laid, fs, set);
+  // (a compound's number written anew - numbered again, an undo of it: its letters go over into the new ones, the words about them to their places)
+  const anew = useNumbersOver(c, laid.items, opts, set);
   const relaid = c.grid ? cells : over;
+  // (where their letters are, for the compounds' numbers tied among them: asked only of words that have one, or had - its light goes out eased, the compound deleted and the number let go)
+  const [tied, setTied] = useState(false);
+  if (!tied && hasMentions(shown)) setTied(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as `laid`
+  const numbers = useMemo(() => (tied ? placesAbout(shown, fs, set, { w: laid.halfW, h: laid.halfH }) : undefined), [tied, shown, fs, set, laid, fonts]);
   // its typeface changed: the words in the one it had fading out as those in its new one fade in (TAU.quick)
   const [face, setFace] = useState(c.font);
   const [going, setGoing] = useState<{ font: string | undefined; items: readonly TextItem[] } | null>(null);
@@ -183,7 +201,7 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
   // (given back by what was written in their place: seen at once, as that was - else faded in, as they come)
   const [fadeIn] = useState(() => store.getState().captionLeft?.id !== c.id);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
-  const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: relaid.items, opacity: going ? coming : undefined }];
+  const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: anew?.items ?? relaid.items, opacity: going ? coming : undefined }];
   return (
     <group ref={there} position={[c.x, c.y, 0]} userData={atLevel(c.level)}>
       {faces.map((f) => (
@@ -193,12 +211,15 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
           family={f.font}
           fadeIn={fadeIn}
           opacity={f.opacity}
-          onDrawn={f.font === face ? () => store.getState().captionShown(c.id) : undefined}
+          onDrawn={f.font === face ? (t) => (store.getState().captionShown(c.id), anew?.drawn(t)) : undefined}
         />
       ))}
+      {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
       {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} />}
-      <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} />
+      {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}
+      <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
       {relaid.way}
+      {anew?.way}
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
       {going && (
         <Eased
@@ -270,6 +291,69 @@ function useCellsOver(c: InLines, laid: Laid, fs: number, set: LabelSet): { item
   return { items, way: going ? <Eased key={`cells-${going.n}`} from={0} to={1} onStep={(k) => setGoing((g) => (g && k < 1 ? { ...g, k } : null))} /> : null };
 }
 
+/**
+ * The words of a caption as a compound's number that is all of it, or is
+ * tied among them, is written anew (utils/mentions `numbersAlone`): the same
+ * for the numbers under structures and those in words. The words that stay
+ * go to their new places; a number's letters fade out as its new ones fade
+ * in, where they go together. Null once they are there - `items` those drawn
+ * as they stay, `layers` the numbers' - and for any other change of words.
+ * `drawn` is told what is drawn of `items`: the new letters are let go of
+ * once the words are drawn with them.
+ */
+function useNumbersOver(c: InLines, there: readonly TextItem[], opts: LayoutOptions, set: LabelSet) {
+  const [now, setNow] = useState(c);
+  const [way, setWay] = useState<{ was: readonly TextItem[]; begun: boolean; k: number; n: number } | null>(null);
+  const coming = useRef(0);
+  const leaving = useRef(1);
+  // (each word on its own, about the middle of them all; a table's each line of a cell)
+  const wordsOf = (w: InLines): readonly TextItem[] =>
+    w.grid ? wordsSet(w, opts, set, { x: 0, y: 0 }).items : captionWords(w.text, 0, 0, wordsFontPx(w, opts), wordsLabelSet(w, set), w.width, w.align, w.marks, wordsLineEms(w), w.breaks, w.apart).items.map((t) => (w.font ? { ...t, family: w.font } : t));
+  if (now !== c) {
+    setNow(c);
+    if (now.text !== c.text) {
+      const was = numbersAlone(now, c) ? wordsOf(now).map((t) => ({ ...t, x: t.x + now.x - c.x, y: t.y + now.y - c.y })) : [];
+      setWay(was.length && was.length <= MOST_EASED ? { was, begun: false, k: 0, n: (way?.n ?? 0) + 1 } : null);
+      coming.current = 0;
+      leaving.current = 1;
+    }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- where the words are, by the same words and options as here
+  const to = useMemo(() => (way ? wordsOf(c) : null), [way != null, c, opts, set]);
+  if (!way || to?.length !== way.was.length) return null;
+  const { was, begun, k, n } = way;
+  const at = (t: TextItem, i: number): TextItem => ({ ...t, x: was[i].x + (to[i].x - was[i].x) * k, y: was[i].y + (to[i].y - was[i].y) * k });
+  const other = (_: TextItem, i: number) => was[i].text !== to[i].text;
+  const some = (all: readonly TextItem[], those: (t: TextItem, i: number) => boolean) => all.flatMap((t, i) => (those(t, i) ? [at(t, i)] : []));
+  const arrived = k === 1;
+  const moves = was.some((t, i) => Math.abs(t.x - to[i].x) > 1e-6 || Math.abs(t.y - to[i].y) > 1e-6);
+  return {
+    items: arrived ? there : begun ? some(to, (t, i) => !other(t, i)) : was,
+    layers: [
+      // (begun once the letters that go are drawn on their own: nothing missing for a frame)
+      ...(arrived ? [] : [{ key: `going-${n}`, items: some(was, other), opacity: leaving, drawn: () => setWay((w) => (w && w.n === n && !w.begun ? { ...w, begun: true } : w)) }]),
+      { key: `coming-${n}`, items: some(to, other), opacity: coming, drawn: undefined },
+    ],
+    drawn: (items: readonly TextItem[]) => {
+      if (arrived && items === there) setWay((w) => (w?.n === n ? null : w));
+    },
+    way:
+      begun && !arrived ? (
+        <Eased
+          key={`numbers-${n}`}
+          from={0}
+          to={1}
+          onStep={(u) => {
+            coming.current = u;
+            leaving.current = 1 - u;
+            // (drawn again at each frame only where a word moves: digits are as wide as one another, and most stay)
+            if (u === 1 || moves) setWay((w) => (w?.n === n ? { ...w, k: u } : w));
+          }}
+        />
+      ) : null,
+  };
+}
+
 /** A number going from `from` to `to`, eased (TAU.quick): there only as long as it goes - `onStep` told each frame's, the last `to`. */
 function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: number) => void }) {
   const invalidate = useThree((st) => st.invalidate);
@@ -284,7 +368,7 @@ function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: num
 }
 
 /** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected; `writes`, selected alone - a click on it writes it anew. */
-function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected: boolean; hovered: boolean; writes: boolean }) {
+function CaptionHold({ laid, selected, hovered, writes, numberUnder }: { laid: Laid; selected: boolean; hovered: boolean; writes: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
   const { c, halfW, halfH, fs } = laid;
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
@@ -578,6 +662,8 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
         store.getState().setHoveredCaption(c.id);
         pointerOn("words", true);
       }}
+      // (a compound's number tied among them: that under the pointer lights its compound - utils/numbersLit)
+      onPointerMove={numberUnder && ((e) => store.getState().setHoveredNumber(numberUnder(e.point)))}
       onPointerOut={() => {
         store.getState().setHoveredCaption(null);
         pointerOn("words", false);

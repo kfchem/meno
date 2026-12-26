@@ -113,7 +113,7 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 
 A structure's name or number goes under it with *Add text*, on the right-click menu of the structure chosen whole, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. A number typed so - *4*, *5a*, *A* - is set bold, as *Number compounds* sets one, and a bold one typed over stays bold. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
 
-A number typed under a structure, such as *4* or *5a*, is that compound's number: *Number compounds* numbers it again with the others, and 5a and 5b stay together, as 6a and 6b. To have a number in other words follow its compound - in a title, a footnote or a table - select it while writing and choose *Number of compound 5a* on the right-click menu. *Not a compound number* undoes that. Numbers you have not tied are never changed.
+A number typed under a structure, such as *4* or *5a*, is that compound's number: *Number compounds* numbers it again with the others, and 5a and 5b stay together, as 6a and 6b. To have a number in other words follow its compound - in a title, a footnote or a table - select it while writing and choose *Number of compound 5a* on the right-click menu. *Not a compound number* undoes that. To see what follows what, point at such a number and its compound lights up; choose a compound and its numbers in words light up. Numbers you have not tied are never changed.
 
 ## A table {#table}
 

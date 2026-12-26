@@ -5494,19 +5494,40 @@ All hover-based, as above.
     letters, as the menu's other items are. Tied is a property of letters
     (`WordsStyle.of`, the atom that names the compound as `Caption.of`
     does); they look as typed, and no mark says so.
+    What belongs together is seen while one of it is chosen
+    (`utils/numbersLit`, `NumbersLit2D`). A compound selected whole, or its
+    number under it selected or under the pointer, lights its tied numbers
+    in all words on the page. A tied number lights its compound: with the
+    pointer on it, its own letters lit as well; with the caret in it or
+    beside it, or it selected, as its words are written; with its words
+    selected, each compound they name. A compound drawn twice - the same
+    identity, the same number - is lit in both drawings, and either lights
+    its numbers; another structure of the same number, in another scheme,
+    is not. The light is a pointed-at structure's shade and text's light
+    (docs/LOOK.md, *Highlights*), eased in and out; nothing of it stays, and
+    none of it is in a file, a picture or a talk. Only the words it comes to
+    or leaves are drawn again.
     A tied number reads as its compound's does, in the step that changes
     it (`mentionsSettled`): numbered again, or typed over, a name too. It
     keeps the look of the letters it replaces, and the letters round it
     are never touched. Words stay about their middle as they grow, a table
-    keeps its top left corner. A number the chemist did not tie is never
+    keeps its top left corner. A number written anew is seen to change, the
+    same under a structure as in words (`Captions2D` `useNumbersOver`), an
+    undo of it too: its letters fade out as the new ones fade in, and the
+    words about them go to their new places, eased (`TAU.quick`); a caption
+    or table of more than 400 pieces is there at once. A number the chemist did not tie is never
     tied nor changed: a yield, an equivalent, a temperature, a locant, a
     solvent's name, an entry's number. The compound's number deleted, the
     letters stay, and follow the next one; the compound deleted, they are
     plain words in that step, unless it is drawn a second time with the
     same number: then they are that drawing's. Undo ties them again. A
     letter written into a tied number, or taken from it, lets it go. Copied
-    with their compound, words name the copy; copied without it, they are
-    plain words.
+    with their compound, words name the copy. Copied or cut without it and
+    pasted on the same page, they are tied to it still, and read as its
+    number does now (`Drawn.numbersLeft`, `tiedAgain`: the copy says which
+    page it is of, `EditorState.pageKey`); its number gone, or on another
+    page or in another workspace, they are plain words, and nothing is
+    said. No tie goes from one page to another.
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with

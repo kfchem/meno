@@ -19,10 +19,11 @@ import { hasMentions, mentionsRenumbered, tiedCaptionsOf, tiedOpened, writtenPla
 type Page = { model: Pick<Model, "atoms" | "bonds">; captions?: Caption[]; style?: StyleChoice };
 type Numbered = Caption & { of: { atom: number } };
 
-const numbersOn = (page: Page): Numbered[] => (page.captions ?? []).filter((c): c is Numbered => !!c.number && !!c.of && "atom" in c.of);
+/** The words on the page that are a compound's number. */
+export const numbersOn = (page: Pick<Page, "captions">): Numbered[] => (page.captions ?? []).filter((c): c is Numbered => !!c.number && !!c.of && "atom" in c.of);
 
 /** The words that are the number of the compound the atom `atom` names: those that name it so too, or the one number of its structure - of two structures bonded into one, each its own. */
-function numberAt(page: Page, atom: number): Numbered | undefined {
+export function numberAt(page: Pick<Page, "captions" | "model">, atom: number): Numbered | undefined {
   const numbers = numbersOn(page);
   const own = numbers.find((c) => c.of.atom === atom);
   if (own || !numbers.length) return own;
@@ -91,6 +92,52 @@ export function mentionsSettled<T extends Page>(next: T, before: Page | undefine
     return to;
   });
   return changed ? { ...page, captions } : next;
+}
+
+/** Whether `now` is the words `was` with only compounds' numbers written anew: a number that is all of them, or those tied among them, every other letter the same. */
+export function numbersAlone(was: Pick<Caption, "text" | "marks" | "number">, now: Pick<Caption, "text" | "marks" | "number">): boolean {
+  if (was.text === now.text) return false;
+  if (was.number && now.number) return true;
+  const about = (c: typeof was) => {
+    let at = 0;
+    const out = mentionsIn(stylesOf(c.text.length, c.marks)).map((m) => {
+      const before = c.text.slice(at, m.from);
+      at = m.to;
+      return before;
+    });
+    return JSON.stringify([...out, c.text.slice(at)]);
+  };
+  return about(was) === about(now);
+}
+
+/** A number in words copied without the compound it is tied to: the words, by their id in the copy, its letters, and the atom that names the compound on the page it is from. */
+export type NumberLeft = Mention & { caption: number };
+
+/** The numbers in the words `words` tied to compounds not named by the atoms `carried` with them. */
+export const numbersLeftBy = (words: readonly Caption[], carried: ReadonlySet<number>): NumberLeft[] =>
+  words.filter(hasMentions).flatMap((c) => mentionsIn(stylesOf(c.text.length, c.marks)).flatMap((m) => (carried.has(m.of) ? [] : [{ ...m, caption: c.id }])));
+
+/**
+ * `words`, copied from `page` and to be pasted on it, with the numbers
+ * `left` in them tied to their compounds again, each as its compound's reads
+ * now. Letters where the compound, or its number, is gone: an atom's id is
+ * never another's (docs/REFERENCES.md, *Ids*).
+ */
+export function tiedAgain(words: Caption[], left: readonly NumberLeft[], page: Pick<Page, "captions" | "model">): Caption[] {
+  return words.map((c) => {
+    const its = left.flatMap((m) => {
+      const now = m.caption === c.id && m.to <= c.text.length ? numberAt(page, m.of) : undefined;
+      const says = now && mentionSays(m, now.text);
+      return says ? [{ m, says }] : [];
+    });
+    if (!its.length) return c;
+    const styles = stylesOf(c.text.length, c.marks).map((s, i) => {
+      const m = its.find((x) => i >= x.m.from && i < x.m.to)?.m;
+      return m ? { ...s, of: m.of, ...(m.suffix ? { shows: "suffix" as const } : {}) } : s;
+    });
+    const written = mentionsWritten(c.text, styles, (m, letters) => its.find((x) => x.m.of === m.of && !!x.m.suffix === !!m.suffix)?.says ?? letters);
+    return { ...c, text: written?.text ?? c.text, marks: marksOf(written?.styles ?? styles) };
+  });
 }
 
 /** Where words stand once written anew: about their middle, as edited words do - a table its top left corner kept, a box its top, a structure's words their side of it. */

@@ -8,6 +8,8 @@ import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Numbered } from "../utils/compoundNumbers";
+import type { NumberLeft } from "../utils/mentions";
+import type { NumberInWords } from "../utils/numbersLit";
 import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
@@ -1514,6 +1516,11 @@ export type Drawn = Model & {
    * steps on those too; pasted where they are not, the steps left without are said (store/slices/modelSlice `pasteModel`).
    */
   apart?: { taken: string; page: string; slides: { slide: number; steps: number }[] };
+  /**
+   * Of words carried without a compound that a number in them is tied to: the page they are of (`EditorState.pageKey`), and each such
+   * number (utils/mentions `NumberLeft`). Pasted on that page it is tied to the compound still; anywhere else it is letters.
+   */
+  numbersLeft?: { page: string; of: NumberLeft[] };
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */
@@ -2086,6 +2093,11 @@ export type EditorState = {
   hoveredPlus: number | null;
   /** The words under the pointer, likewise. */
   hoveredCaption: number | null;
+  /** The compound's number tied in words under the pointer, and the compounds of those the caret is in, or that are selected, as words are written: each lights its compound (utils/numbersLit). */
+  hoveredNumber: NumberInWords | null;
+  setHoveredNumber: (n: NumberInWords | null) => void;
+  writtenNumbers: readonly number[];
+  setWrittenNumbers: (of: readonly number[]) => void;
   /** The PDF under the pointer, likewise. */
   hoveredPdf: number | null;
   setHoveredPdf: (id: number | null) => void;

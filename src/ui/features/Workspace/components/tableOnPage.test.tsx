@@ -314,4 +314,26 @@ describe("a table typed in", () => {
     await act(async () => last.ed.command({ kind: "move", unit: "line", dir: 1, extend: false } as never, true));
     expect(last.ed.sel.head).toBe(4);
   });
+
+  it("typed in, the caret in a cell's number tied to a compound says which: none elsewhere, nor once it is kept", async () => {
+    const p = await page([["entry", "product"], ["1", "5a"]]);
+    const text = p.table().text;
+    let of = 0;
+    await act(async () => {
+      of = p.st().addAtom(20, 20, "O");
+      p.st().addCaption("5a", 20, 17, undefined, undefined, undefined, undefined, { of: { atom: of } });
+      p.st().updateCaption(p.id, { marks: [{ from: text.length - 2, to: text.length, of }] });
+    });
+    await act(async () => p.st().setCaptionEdit({ id: p.id, at: { x: 2, y: 1 } }));
+    await p.frames(3);
+    const { ed } = p.field();
+    const caretAt = (at: number) => act(async () => ((ed.sel = { anchor: at, head: at }), ed.onChange()));
+    await caretAt(2);
+    expect(p.st().writtenNumbers).toEqual([]);
+    await caretAt(text.length - 1);
+    expect(p.st().writtenNumbers).toEqual([of]);
+    await act(async () => p.field().keep());
+    await p.frames(3);
+    expect(p.st().writtenNumbers).toEqual([]);
+  });
 });

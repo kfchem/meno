@@ -162,10 +162,12 @@ source of its measures):
   as wide as its band at each of its atoms, so that it ends in a half
   circle and two such bonds meet round (the maintainer, 2026-12-11).
 - **A whole structure pointed at** (a PDF's, or one a conversation asks
-  the person about, `AskCard2D`): the selection's discs and bands at half
-  its strength; picked and pointed at, 1.3 times.
-- **Text**: `highlight` at 0.3 behind the letters; found, `found` at 0.3
-  (0.6 for the one shown).
+  the person about, `AskCard2D`; a compound whose number in words is
+  pointed at or chosen, `NumbersLit2D`): the selection's discs and bands at
+  half its strength; picked and pointed at, 1.3 times.
+- **Text**: `highlight` at 0.3 behind the letters - a compound's numbers in
+  words, while the compound is chosen, too; found, `found` at 0.3 (0.6 for
+  the one shown).
 - **3D**: an outline blended from white towards `highlight`
   (`Molecule3DView`).
 - **What a conversation changed in place**, its changes waiting to be kept:

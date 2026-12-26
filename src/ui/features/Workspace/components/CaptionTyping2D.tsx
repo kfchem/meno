@@ -380,6 +380,13 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
   usePressAmong({ ed, field, among, world, seed: edit.press, off: left, letters: true, typeface, number: () => numberRow(store.getState(), ed) });
 
+  // (a compound's number with the caret in it lights its compound: components/CompoundsLit2D)
+  const numbers = ed.numbersAtCaret().join();
+  useEffect(() => {
+    store.getState().setWrittenNumbers(numbers ? numbers.split(",").map(Number) : []);
+  }, [store, numbers]);
+  useEffect(() => () => store.getState().setWrittenNumbers([]), [store]);
+
   // (lit as they open, and no longer as they are kept or let go)
   const light = useRef<THREE.MeshBasicMaterial>(null);
   useFrame((_, dt) => {

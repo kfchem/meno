@@ -44,7 +44,7 @@ export function framesChipRoom(m: Mol): number {
 type Pt = { x: number; y: number };
 
 /** The atoms of the structure the atom `id` is in, by id: those joined to it by bonds. */
-function structureOf(bonds: readonly Bond[], id: number, by?: Map<number, number[]>): Set<number> {
+export function structureOf(bonds: readonly Bond[], id: number, by?: Map<number, number[]>): Set<number> {
   const next = by ?? neighbours(bonds);
   const seen = new Set([id]);
   const todo = [id];
@@ -57,7 +57,7 @@ function structureOf(bonds: readonly Bond[], id: number, by?: Map<number, number
   return seen;
 }
 
-function neighbours(bonds: readonly Bond[]): Map<number, number[]> {
+export function neighbours(bonds: readonly Bond[]): Map<number, number[]> {
   const by = new Map<number, number[]>();
   for (const b of bonds) {
     by.set(b.a, [...(by.get(b.a) ?? []), b.b]);

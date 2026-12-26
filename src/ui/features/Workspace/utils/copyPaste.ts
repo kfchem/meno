@@ -70,6 +70,7 @@ import { arrowsAsDrawn } from "./arrowsOpened";
 import { withWholeUnits } from "../chem/repeatUnits";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
+import type { NumberLeft } from "./mentions";
 
 type Pt = { x: number; y: number };
 
@@ -261,7 +262,7 @@ export function recordText(given: Drawn): string {
     ...(part.aromaticRings && Object.keys(part.aromaticRings).length ? { aromaticRings: part.aromaticRings } : {}),
     ...(part.arrows?.length ? { arrows: part.arrows } : {}),
     ...(part.pluses?.length ? { pluses: part.pluses } : {}),
-    ...(part.captions?.length ? { captions: part.captions } : {}),
+    ...(part.captions?.length ? { captions: part.captions, ...(part.numbersLeft ? { numbersLeft: part.numbersLeft } : {}) } : {}),
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
@@ -281,7 +282,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart" | "numbersLeft">,
   0
 >;
 
@@ -466,6 +467,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     pictures?: unknown;
     slides?: unknown;
     apart?: unknown;
+    numbersLeft?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -578,6 +580,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     return read && relationAtoms(read, page) ? read : null;
   }, "push", at.relation);
   const apart = apartOf(r.apart);
+  const numbersLeft = numbersLeftOf(r.numbersLeft);
   // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
   //  the paper's, as it was written; and a slide's steps, on the things that read - those on a PDF or a text by its place in the
   //  file's list yet, which is read apart)
@@ -692,7 +695,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(Object.keys(aromaticRings).length ? { aromaticRings } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),
-    ...(captions.length ? { captions } : {}),
+    ...(captions.length ? { captions, ...(numbersLeft ? { numbersLeft } : {}) } : {}),
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
@@ -795,6 +798,18 @@ function marksRead(v: unknown, length: number, there: (atom: number) => boolean)
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });
   return marksOf(stylesOf(length, read));
+}
+
+/** The numbers in a copy's words tied to compounds it does not carry, and the page they are on (`Drawn.numbersLeft`), as far as it reads. */
+function numbersLeftOf(v: unknown): Drawn["numbersLeft"] | null {
+  const n = v as { page?: unknown; of?: unknown } | null | undefined;
+  if (!n || typeof n.page !== "string" || !Array.isArray(n.of)) return null;
+  const of = (n.of as (Partial<NumberLeft> | null)[]).flatMap((m): NumberLeft[] =>
+    m && [m.caption, m.from, m.to, m.of].every(Number.isInteger) && m.from! >= 0 && m.from! < m.to!
+      ? [{ caption: m.caption!, from: m.from!, to: m.to!, of: m.of!, ...(m.suffix === true ? { suffix: true as const } : {}) }]
+      : [],
+  );
+  return of.length ? { page: n.page, of } : null;
 }
 
 /** Which taking of a page's slides a copy is, where their steps show things it does not carry (`Drawn.apart`), as far as it reads. */

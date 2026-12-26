@@ -365,6 +365,11 @@ export class WordsEditor implements FieldHost {
     const at = this.menuLetters();
     return at && { at: at.from, letters: this.text.slice(at.from, at.to), tied: mentionsIn(this.styles.slice(at.from, at.to)).length > 0 };
   }
+  /** The compounds whose numbers the caret is in, or beside, or that are in what is selected: an atom of each. */
+  numbersAtCaret(): number[] {
+    const [from, to] = [selFrom(this.sel), selTo(this.sel)];
+    return [...new Set(mentionsIn(this.styles).filter((m) => (from === to ? m.from <= to && from <= m.to : m.from < to && from < m.to)).map((m) => m.of))];
+  }
   /** Letters tied to compounds as `mentions` say, by their places in the words - none, those their menu sets tied no more - those letters written as `letters` first, where given: a step of its own to undo, what is selected kept. */
   tie(mentions: readonly Mention[], letters?: string): void {
     let at = this.menuLetters();

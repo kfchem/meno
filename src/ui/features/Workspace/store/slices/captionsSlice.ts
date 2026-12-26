@@ -26,7 +26,14 @@ function asWritten(d: WorkspaceDocument, id: number, patch: CaptionPatch): Capti
  */
 export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState) {
   return {
-    setHoveredCaption: (id: number | null) => set({ hoveredCaption: id }),
+    setHoveredCaption: (id: number | null) => set((prev: EditorState) => ({ hoveredCaption: id, hoveredNumber: prev.hoveredNumber?.caption === id ? prev.hoveredNumber : null })),
+    // (the state as it is where nothing changes: asked at each move of the pointer, each key)
+    setHoveredNumber: (n: EditorState["hoveredNumber"]) =>
+      set((prev: EditorState) => {
+        const was = prev.hoveredNumber;
+        return was === n || (was && n && was.caption === n.caption && was.from === n.from && was.to === n.to && was.of === n.of) ? prev : { ...prev, hoveredNumber: n };
+      }),
+    setWrittenNumbers: (of: readonly number[]) => set((prev: EditorState) => (prev.writtenNumbers.join() === of.join() ? prev : { ...prev, writtenNumbers: of })),
     // (only those on the page, as pictures)
     selectCaptions: (ids: Iterable<number>, add = false) =>
       set((prev: EditorState) => ({ ...prev, selCaptions: new Set([...(add ? prev.selCaptions : []), ...[...ids].filter((id) => prev.captions.some((c) => c.id === id))]), pdfSel: null, pdfBox: null })),
@@ -117,6 +124,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         set((prev: EditorState) => ({
           ...prev,
           hoveredCaption: prev.hoveredCaption === id ? null : prev.hoveredCaption,
+          hoveredNumber: prev.hoveredNumber?.caption === id ? null : prev.hoveredNumber,
           selCaptions: prev.selCaptions.has(id) ? new Set([...prev.selCaptions].filter((c) => c !== id)) : prev.selCaptions,
         }));
     },
