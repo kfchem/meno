@@ -30,7 +30,10 @@ export const ATOM: Carried<Atom> = {
   weight: SAME,
   seen: SAME,
   // (an arrangement not given names the neighbours it was said of)
-  unsure: (unsure, to) => ({ ...unsure, as: arrangementRenumbered(unsure.as, (id) => to.atoms.get(id)) }),
+  unsure: ({ or, ...unsure }, to) => {
+    const others = or && among(or, to.atoms);
+    return { ...unsure, as: arrangementRenumbered(unsure.as, (id) => to.atoms.get(id)), ...(others ? { or: others } : {}) };
+  },
   stack: APART,
   joined: APART,
   magnified: SAME,

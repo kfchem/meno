@@ -45,8 +45,8 @@ export type EditorAtom = AtomChem & {
   x: number;
   y: number;
   r: number;
-  /** An H the file does not state, put on it where another atom of its aromatic ring system could have carried it (lib/chem/kekulize `hChosen`): said where it is shown. */
-  hChosen?: true;
+  /** An H the file does not state, put on it where another atom of its aromatic ring system could have carried it (lib/chem/kekulize `hChosen`): those that could, by id. Said where it is shown. */
+  hChosen?: number[];
 };
 export type EditorBond = BondChem & {
   id: number;
@@ -589,6 +589,12 @@ function bondOf(
   };
 }
 
+/** Each of a molecule's `atoms` that was put an H the file does not place (`kekulized`'s `hChosen`), marked with the others of its ring system that could have carried it. */
+function hydrogensUnplaced(atoms: readonly EditorAtom[], { hChosen, hCould }: Pick<ReturnType<typeof kekulized>, "hChosen" | "hCould">): void {
+  const has = new Set(hChosen);
+  for (const system of hCould) for (const i of system) if (has.has(i)) atoms[i].hChosen = system.filter((k) => !has.has(k)).map((k) => atoms[k].id);
+}
+
 export function convertMolToEditorModel(m: ParsedMol, scale: number) {
   const atoms: EditorAtom[] = m.atoms.map((a, i) => ({
     id: i + 1,
@@ -599,8 +605,8 @@ export function convertMolToEditorModel(m: ParsedMol, scale: number) {
   }));
   // Assign bond IDs after atom IDs to avoid collisions with atoms
   const bondIdBase = atoms.length;
-  const { orders, hChosen } = kekulized(m.atoms, m.bonds);
-  for (const i of hChosen) atoms[i].hChosen = true;
+  const { orders, ...unplaced } = kekulized(m.atoms, m.bonds);
+  hydrogensUnplaced(atoms, unplaced);
   const bonds: EditorBond[] = m.bonds.map((b, i) => ({
     id: bondIdBase + i + 1,
     a: b.a1 + 1,
@@ -671,8 +677,8 @@ export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }:
         ...chemistryOf(a),
       });
     }
-    const { orders, hChosen } = kekulized(m.atoms, m.bonds);
-    for (const i of hChosen) atoms[atoms.length - m.atoms.length + i].hChosen = true;
+    const { orders, ...unplaced } = kekulized(m.atoms, m.bonds);
+    hydrogensUnplaced(atoms.slice(atoms.length - m.atoms.length), unplaced);
     m.bonds.forEach((b, i) => {
       // Parsed indices are 0-based; our per-molecule atoms were assigned ids base..(base+atoms-1).
       // Therefore, map directly as base + index (no +1).

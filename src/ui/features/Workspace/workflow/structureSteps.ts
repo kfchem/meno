@@ -15,6 +15,7 @@ import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
 import { constitutionOf } from "../../../../lib/nodes/group";
+import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import { atomsFromOne, comparedBonding, matchingReference, type CompareOptions } from "../../../../lib/steps/compareBonding";
@@ -34,7 +35,7 @@ import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
-import { asks, MAPS, SEVERAL } from "./asked";
+import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
 import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
 import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
 
@@ -289,7 +290,8 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   // (each re-bonded without where it stood and how it ended - its number, state, failure - which are of the set it came from,
   //  and which Meno gives the re-bonded entry anew: none of them a value of a structure to mark. Its group names the new one)
   const bare = (e: Entry): Entry => {
-    const { number: _n, state: _s, failure: _f, ...properties } = e.properties;
+    // (nor what a calculation changed of the bonds it had: it is given others)
+    const { number: _n, state: _s, failure: _f, [BONDS_CHANGED]: _b, ...properties } = e.properties;
     return { ...e, properties };
   };
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)
@@ -536,7 +538,7 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
   let none = 0;
   let notHeld = 0;
   const nothing: NothingRow[] = [];
-  const left: LeftAsked | undefined = asking && { asked: [], met: new Set() };
+  const left = asking && nothingAsked();
   let waits = 0;
   let chosen = 0;
   entries.forEach((e, i) => {
@@ -708,7 +710,7 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   }
   const groups = new Map<number, number[][]>();
   const aside: { entry: number; why: string }[] = [];
-  const left: LeftAsked | undefined = asking && { asked: [], met: new Set() };
+  const left = asking && nothingAsked();
   const chosen = new Map<number[], { onto: number; by: string }>();
   let waits = 0;
   for (const { entries: side, to: before } of sides) {

@@ -1,3 +1,4 @@
+import { programEntries } from "../workflow/programs";
 import { jobStateSaid } from "../utils/texts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STOPPED_ALONE, type Job, type JobAsk } from "../../../../lib/jobs";
@@ -178,7 +179,8 @@ import { registerKinds } from "../../../../lib/io/kinds";
 import { MANIFESTS } from "../../../../lib/plugins/known";
 import { canWire, resultOf, stateOf } from "../workflow/flow";
 import { MOST_PAIRS } from "../workflow/pairs";
-import { byOf, optionsFor } from "../workflow/doers";
+import { waitingAt } from "../workflow/asked";
+import { byOf, optionsFor, setName } from "../workflow/doers";
 import { CARD_W } from "../workflow/look";
 import { RESTRAINTS_INPUT } from "../workflow/kinds";
 import { holdTable } from "../workflow/model";
@@ -186,6 +188,9 @@ import { restraintRowsIn, restraintsTable } from "../../../../lib/steps/restrain
 import { countOf, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
 import { forgetStereo } from "../workflow/configurations";
 import { heldFile } from "../../../../test/keptFilesHeld";
+import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
+import { ZWITTERION } from "../../../../lib/chem/bondsChanged.fixtures";
+import { bondsChangedMarks } from "../utils/completeness";
 
 // (the plugins Meno carries, added: the kinds their outputs are read as registered)
 registerKinds(MANIFESTS);
@@ -282,6 +287,64 @@ describe("a step that runs a plugin's program", () => {
     doc.undo();
     expect(st().molecules3d).toHaveLength(1);
     expect(st().steps.find((s) => s.id === step)!.running).toBeUndefined();
+  });
+
+  it("says on what any program made what of its bonding changed, its bonds as they were given - kept by a step that moves no atom, worked out again by one that does", async () => {
+    useReaders.setState({ state: { tightbind: "added", quanta: "added", confsweep: "added" }, problem: {} });
+    installedAt.quanta = "/Applications/quanta_4/quanta";
+    const page = (kind: "optimise" | "conformers", by: string) => {
+      const doc = createWorkspaceDocument();
+      doc.edit("glycine", (d) => addMolecule3d(d, { atoms: ZWITTERION.atoms.map((a) => ({ ...a })), bonds: ZWITTERION.bonds.map((b) => ({ ...b })), at: { x: 0, y: 0 } }));
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const st = () => store.getState();
+      const set = st().addSet({ x0: -3, y0: -3, x1: 3, y1: 3 });
+      const step = st().addStep(kind, by, 10, 0);
+      st().connect({ set }, step);
+      return { doc, st, step };
+    };
+    const { els: atoms, given, after } = ZWITTERION;
+    const gave = (frames: number[][], energies: number[]) => ({ schema: 1, program: "tightbind", method: "TB-2", atoms, frames, energies, optimised: true });
+    const outOf = (st: ReturnType<typeof page>["st"], step: number) => st().sets.find((b) => b.made?.step === step && b.made.exit === "out")!;
+    const run = async (st: ReturnType<typeof page>["st"], step: number, n?: number) => {
+      const ran = st().runStep(step);
+      await settle();
+      await settle();
+      if (n) end(n, "done", { files: { "tbopt.log": "-5.0705" }, log: "an output" });
+      await st().lookAtJobs();
+      await ran;
+      return setMolecules(st(), outOf(st, step))[0];
+    };
+    // (its plugin's own reading of an optimisation: its path, its end the entry)
+    const one = page("optimise", "tightbind");
+    worker.collect.mockImplementationOnce(async () => ({ outputs: [gave([given, after], [-1, -2])] }) as never);
+    const optimised = await run(one.st, one.step, 1);
+    expect(optimised.properties?.map((p) => p[BONDS_CHANGED]?.value)).toEqual([undefined, "H moved from N to O"]);
+    expect(optimised.bonds).toEqual(ZWITTERION.bonds);
+    expect(bondsChangedMarks(optimised)).toEqual(["H moved from N to O"]);
+    // (saved and opened)
+    expect(bondsChangedMarks(readWorkspace(workspaceText(one.st()))!.drawn.molecules3d![1])).toEqual(["H moved from N to O"]);
+    // (an energy at that geometry: said still; optimised on, back at the N: said no more)
+    const energy = one.st().addStep("energy", "tightbind", 20, 0);
+    one.st().connect({ set: outOf(one.st, one.step).id }, energy);
+    worker.collect.mockImplementationOnce(async () => ({ outputs: [gave([after], [-2])] }) as never);
+    expect(bondsChangedMarks(await run(one.st, energy, 2))).toEqual(["H moved from N to O"]);
+    const again = one.st().addStep("optimise", "tightbind", 30, 0);
+    one.st().connect({ set: outOf(one.st, energy).id }, again);
+    worker.collect.mockImplementationOnce(async () => ({ outputs: [gave([after, given], [-2, -3])] }) as never);
+    // (its job as the first's was, to the letter, in this test: not run again, but read again)
+    const home = await run(one.st, again);
+    expect([bondsChangedMarks(home), home.properties?.some((p) => BONDS_CHANGED in p) ?? false]).toEqual([[], false]);
+    // (another program's output, which Meno reads)
+    const two = page("optimise", "quanta");
+    worker.prepare.mockImplementationOnce(async () => ({ jobs: [{ entries: [0], program: "quanta", args: ["input.inp"], files: [{ name: "input.inp", text: "# OPT\n" }], reads: [] }] }) as never);
+    worker.collect.mockImplementationOnce(async () => ({ read: [{ kind: "quanta", log: true, name: "glycine.out" }] }) as never);
+    readOutput.mockImplementationOnce(async () => ({ output: { ...gave([given, after], [-1, -2]), program: "Quanta", version: "4.1" }, readers: ["manyread 2.0"] }));
+    expect(bondsChangedMarks(await run(two.st, two.step, 3))).toEqual(["H moved from N to O"]);
+    // (a search's conformers, the second changed)
+    const three = page("conformers", "confsweep");
+    worker.collect.mockImplementationOnce(async () => ({ outputs: [gave([given, after, given], [-3, -2, -1])] }) as never);
+    expect(bondsChangedMarks(await run(three.st, three.step, 4))).toEqual(["Conformer 2: H moved from N to O"]);
   });
 
   it("passes a lone atom through as it came where its plugin's program takes none - never sent, said on its line and on it - and sends one where it takes one", async () => {
@@ -975,6 +1038,11 @@ describe("a step that runs a plugin's program", () => {
     st().connect({ set: ends }, only, "end");
     await st().runStep(only);
     expect(st().steps.find((x) => x.id === only)!.ran).toMatchObject({ ok: true, said: "1 to answer", asked: [{ kind: "match" }] });
+    // (set aside by its answer: done, and out of its second exit, that named so)
+    st().answerQuestions(only, [{ key: st().steps.find((x) => x.id === only)!.ran!.asked![0].key, choice: "aside" }]);
+    await st().runStep(only);
+    expect(st().steps.find((x) => x.id === only)!.ran).toMatchObject({ ok: true, said: "1 set aside", aside: "all" });
+    expect(setName(resultOf(st(), only, "failed")!, st().steps)).toBe("Set aside");
     // (and inside a Repeat it asks nothing, and says why)
     doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [only] } as WorkflowStep] }));
     await st().runStep(only);
@@ -1896,6 +1964,221 @@ describe("a step that runs a plugin's program", () => {
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
     const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[1, "refused", expect.stringMatching(/^This molecule has no hydrogens/)]]);
+  });
+
+  it("asks how the one without its hydrogens is protonated, the rest run; answered, it is sent with the rest, as the ion chosen", async () => {
+    const made = waters(3);
+    const { st, step } = made;
+    // (the second water made acetic acid's heavy atoms, its orders known)
+    const acid = [["C", 0, 0], ["C", 1.5, 0], ["O", 2.1, 1.05], ["O", 2.2, -1.15]] as const;
+    made.doc.edit("skeleton", (d) => ({
+      ...d,
+      molecules3d: d.molecules3d!.map((m, i) => (i === 1 ? { ...m, atoms: acid.map(([el, x, y]) => ({ el, x, y, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }] } : m)),
+    }));
+    const now = () => st().steps.find((s) => s.id === step)!;
+    let ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect([worker.prepare.mock.calls[0][1].length, asked.started.length]).toEqual([2, 2]);
+    end(1);
+    end(2);
+    await st().lookAtJobs();
+    await ran;
+    expect(now().ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 2 \u00b7 1 to answer" });
+    const [q] = now().ran!.asked!;
+    expect([q.said, q.choices.length]).toEqual(["no hydrogens: carboxyl", 2]);
+    expect(resultOf(st(), step, "failed") && setMembers(st(), resultOf(st(), step, "failed")!).molecules.length).toBeFalsy();
+    // (the answers are the step's, and the file's)
+    st().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+    expect(readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)).toMatchObject({ ran: { asked: [q] }, answers: now().answers });
+    ran = st().runStep(step);
+    await settle();
+    await settle();
+    const sent = worker.prepare.mock.calls[1][1] as { atoms: unknown[]; charge: number; multiplicity: number }[];
+    expect(sent.map((e) => [e.atoms.length, e.charge, e.multiplicity])).toEqual([[3, 0, 1], [7, -1, 1], [3, 0, 1]]);
+    await st().lookAtJobs();
+    await ran;
+    // (nothing waits any more; its worker's stand-in writes one file for all, so that no job is new)
+    expect([now().ran!.asked, now().ran!.said]).toEqual([undefined, "0:00 \u00b7 3 of 3 \u00b7 Reused"]);
+    // (a run that asked nothing taken again as it was, and inside a Repeat: all three as they came, none asked about)
+    const all = (d: Parameters<typeof programEntries>[0], ask?: boolean) => {
+      const now = programEntries(d, step, "optimise", {}, undefined, ask);
+      return now && !("why" in now) ? [now.entries.map((e) => !!e.skeleton), now.waits] : null;
+    };
+    expect(all(st())).toEqual([[false, false], 1]);
+    expect(all(st(), false)).toEqual([[false, true, false], undefined]);
+    made.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [step] } as WorkflowStep] }));
+    expect(all(made.doc.getState())).toEqual([[false, true, false], undefined]);
+  });
+
+  /** Three waters, the second made acetic acid's heavy atoms, its orders known. */
+  function withBareAcid() {
+    const made = waters(3);
+    const acid = [["C", 0, 0], ["C", 1.5, 0], ["O", 2.1, 1.05], ["O", 2.2, -1.15]] as const;
+    made.doc.edit("skeleton", (d) => ({
+      ...d,
+      molecules3d: d.molecules3d!.map((m, i) => (i === 1 ? { ...m, atoms: acid.map(([el, x, y]) => ({ el, x, y, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }] } : m)),
+    }));
+    return made;
+  }
+
+  it("answered otherwise once carried out, works out that molecule alone: the others' jobs, done before, taken up as they are", async () => {
+    const each = worker.prepare.getMockImplementation()!;
+    // (each molecule's own file, as a program is given it)
+    worker.prepare.mockImplementation(async (_step: string, entries: unknown[]) => ({ jobs: (entries as { atoms: unknown[]; charge: number }[]).map((e, i) => ({ entries: [i], program: "tb2", args: ["in.xyz"], files: [{ name: "in.xyz", text: JSON.stringify([e.atoms.length, e.charge]) }], reads: ["tbopt.log"] })) }) as never);
+    try {
+      const { st, step } = withBareAcid();
+      const now = () => st().steps.find((s) => s.id === step)!;
+      const run = async () => {
+        const before = asked.started.length;
+        const ran = st().runStep(step);
+        await settle();
+        await settle();
+        const begun = asked.started.length - before;
+        for (let i = 1; i <= begun; i++) end(before + i);
+        await st().lookAtJobs();
+        await ran;
+        return begun;
+      };
+      expect(await run()).toBe(2);
+      const [q] = now().ran!.asked!;
+      const [acid, ion] = ["CC(=O)O", "[O-]"].map((part) => q.choices.find((c) => (part === "[O-]") === c.includes("[O-]"))!);
+      st().answerQuestions(step, [{ key: q.key, choice: acid }]);
+      expect([await run(), now().ran!.answered!.map((a) => a.chosen)]).toEqual([1, [acid]]);
+      // (kept in the file while its jobs run, too)
+      st().answerQuestions(step, [{ key: q.key, choice: ion }]);
+      const ran = st().runStep(step);
+      await settle();
+      await settle();
+      const file = readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)!;
+      expect([file.running!.jobs.length, file.running!.asks!.answered!.map((a) => a.chosen)]).toEqual([3, [ion]]);
+      expect(asked.started).toHaveLength(4);
+      end(4);
+      await st().lookAtJobs();
+      await ran;
+      expect(now().ran).toMatchObject({ ok: true, said: expect.stringMatching(/3 of 3 \u00b7 2 reused$/), answered: [{ key: q.key, chosen: ion }] });
+    } finally {
+      worker.prepare.mockImplementation(each);
+    }
+  });
+
+  it("done at once by its plugin, asks how the one without its hydrogens is protonated too: the rest sent, then it as chosen; set aside by the answer, no failure and said so", async () => {
+    const decl = PLUGINS.find((p) => p.id === "tightbind")!.steps.find((s) => s.kind === "optimise") as unknown as { programs?: string[] };
+    const was = decl.programs;
+    decl.programs = [];
+    try {
+      const { doc, st, step } = withBareAcid();
+      const now = () => st().steps.find((s) => s.id === step)!;
+      const sent = () => worker.run.mock.calls.map((c) => (c[1] as { atoms: unknown[]; charge: number }[]).map((e) => [e.atoms.length, e.charge]));
+      worker.run.mockClear();
+      await st().runStep(step);
+      expect(sent()).toEqual([[[3, 0], [3, 0]]]);
+      expect(now().ran).toMatchObject({ ok: true, said: "1 of 2 kept \u00b7 1 to answer" });
+      const [q] = now().ran!.asked!;
+      expect(q).toMatchObject({ kind: "hydrogens", said: "no hydrogens: carboxyl" });
+      // (in none of its exits)
+      const out = (exit?: string) => setMembers(st(), resultOf(st(), step, exit)!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+      expect([out().map((m) => m.atoms.length), out("failed").map((m) => m.atoms.length)]).toEqual([[3], [3]]);
+      st().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+      await st().runStep(step);
+      expect(sent()[1]).toEqual([[3, 0], [7, -1], [3, 0]]);
+      expect([now().ran!.asked, now().ran!.said]).toEqual([undefined, "1 of 3 kept"]);
+      // (that run undone, and its answer)
+      doc.undo();
+      doc.undo();
+      st().answerQuestions(step, [{ key: q.key, choice: "aside" }]);
+      await st().runStep(step);
+      expect(sent()[2]).toEqual([[3, 0], [3, 0]]);
+      expect(out("failed").flatMap((m) => (m.atoms.length === 4 ? [asideAs(m)] : []))).toEqual([[undefined, expect.stringMatching(/set aside when asked$/)]]);
+      expect(now().ran).toMatchObject({ ok: true, said: "1 of 3 kept \u00b7 1 set aside" });
+      // (alone: nothing sent, nothing failed)
+      doc.edit("the acid alone", (d) => ({ ...d, molecules3d: d.molecules3d!.filter((m) => m.atoms.length === 4 && !m.properties) }));
+      await st().runStep(step);
+      expect([sent().length, now().ran]).toMatchObject([3, { ok: true, said: "1 set aside", aside: "all" }]);
+      expect(setName(resultOf(st(), step, "failed")!, st().steps)).toBe("Set aside");
+    } finally {
+      decl.programs = was;
+    }
+  });
+
+  /** What an entry says of how it came out: its failure, and why it was set aside. */
+  const asideAs = (m: Molecule3D) => [m.failed?.[0]?.kind, m.properties?.[0]?.set_aside?.value];
+
+  it("as jobs, one the answer set aside is no failure: done without it, counted and said apart, and its exit named by what stands there", async () => {
+    const { doc, st, step } = withBareAcid();
+    const now = () => st().steps.find((s) => s.id === step)!;
+    const out = () => setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+    const named = () => setName(resultOf(st(), step, "failed")!, st().steps);
+    void st().runStep(step);
+    await settle();
+    await settle();
+    end(1);
+    end(2);
+    await st().lookAtJobs();
+    await settle();
+    expect(named()).toBe("Failed");
+    st().answerQuestions(step, [{ key: now().ran!.asked![0].key, choice: "aside" }]);
+    jobs.clear();
+    next = 1;
+    void st().runStep(step);
+    await settle();
+    await settle();
+    // (saved while it runs, and opened: still set aside, no failure)
+    expect(readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)!.running!.refused).toEqual([{ entry: 1, kind: "refused", why: expect.stringMatching(/set aside when asked$/), aside: true }]);
+    [...jobs.keys()].forEach((_, i) => end(i + 1));
+    await st().lookAtJobs();
+    await settle();
+    expect(now().ran).toMatchObject({ ok: true, said: expect.stringMatching(/2 of 3 \u00b7 1 set aside/), aside: "all" });
+    expect([named(), out().map(asideAs)]).toEqual(["Set aside", [[undefined, expect.stringMatching(/set aside when asked$/)]]]);
+    expect(readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)!.ran!.aside).toBe("all");
+    // (beside one that failed: both are said)
+    doc.edit("one of the waters another", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m, i) => (i === 0 ? { ...m, atoms: m.atoms.map((a) => ({ ...a, x: a.x + 0.01 })) } : m)) }));
+    jobs.clear();
+    next = 1;
+    void st().runStep(step);
+    await settle();
+    await settle();
+    end(1, "failed", { why: "it broke" });
+    [...jobs.keys()].slice(1).forEach((_, i) => end(i + 2));
+    await st().lookAtJobs();
+    await settle();
+    expect(now().ran).toMatchObject({ ok: true, said: expect.stringMatching(/1 of 3 failed \(.*\) \u00b7 1 set aside/), aside: "some" });
+    expect([named(), out().map((m) => asideAs(m)[0])]).toEqual(["Failed and set aside", expect.arrayContaining([undefined, "not-started"])]);
+  });
+
+  it("saved while it runs with one waiting, or answered, and opened again: its results brought in, what waits still asked, the answer kept", async () => {
+    const { st, step } = withBareAcid();
+    /** The workspace saved while its jobs run, opened in a tab of its own, and its jobs `ns` ended there. */
+    const openedAgain = async (from: typeof st, ns: readonly number[]) => {
+      const doc2 = createWorkspaceDocument();
+      const store2 = createEditorStore(doc2);
+      connectStoreToDocument(store2, doc2);
+      store2.getState().openWorkspace(readWorkspace(workspaceText(from()))!, true);
+      ns.forEach((n) => end(n));
+      await store2.getState().lookAtJobs();
+      await settle();
+      return () => store2.getState();
+    };
+    const at = (s: ReturnType<typeof st>) => s.steps.find((x) => x.id === step)!;
+    void st().runStep(step);
+    await settle();
+    await settle();
+    const two = await openedAgain(st, [1, 2]);
+    expect([at(two()).running, at(two()).ran]).toMatchObject([undefined, { ok: true, said: expect.stringMatching(/ 2 of 2 \u00b7 1 to answer$/) }]);
+    const [q] = at(two()).ran!.asked!;
+    expect(waitingAt(two(), at(two())).waiting.map((w) => [w.question.key, w.place])).toEqual([[q.key, 1]]);
+    // (answered there, run, and opened again before that run ends: all three brought in, the acid as its anion)
+    two().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+    jobs.clear();
+    next = 1;
+    void two().runStep(step);
+    await settle();
+    await settle();
+    const three = await openedAgain(two, [...jobs.keys()].map((_, i) => i + 1));
+    expect(at(three()).ran).toMatchObject({ ok: true, said: expect.stringMatching(/ 3 of 3/) });
+    expect([at(three()).ran!.asked, Object.values(at(three()).answers!).map((a) => a.choice)]).toEqual([undefined, [q.choices.find((c) => c.includes("[O-]"))]]);
+    const made = setMembers(three(), resultOf(three(), step)!).molecules.map((id) => three().molecules3d.find((m) => m.id === id)!);
+    expect(made.map((m) => m.atoms.length)).toEqual([3, 7, 3]);
   });
 
   it("refuses O2 among what came in while nobody gave its multiplicity, never setting one in silence; given one, it is sent with that", async () => {

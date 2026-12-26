@@ -3310,7 +3310,9 @@ in a band, a pill or a line of words under or over it (the maintainer,
     from has changed since - *Make again from the drawing* is in its menu
     (which bonded atoms lie across from each other at a metal, or at a
     main-group atom of six bonds, is not looked at: a cis complex redrawn
-    trans leaves its molecule in 3D as it was, unsaid);
+    trans leaves its molecule in 3D as it was, unsaid); what a calculation
+    changed of its bonding, *H moved from N to O*, its bonds still drawn as
+    they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
   - A structure in 2D read from a figure: its parts still unsure; in grey,
@@ -3892,7 +3894,12 @@ that draws a molecule in 3D as a formula). Pure logic in
   ligand…* in its atoms': a card over the canvas, *How it is
   protonated*, with a row for each of its sites and the forms to choose
   from, the site lit on the
-  molecule while the pointer is over its row; any other nitrogen, oxygen
+  molecule while the pointer is over its row. A site is named by what it is
+  - *Carboxyl*, *Carboxyl (2 of 3)* where several are alike -, and an atom,
+  where one has to be told, by its number in the molecule, *H on atom 3*:
+  never by its symbol and a number, which reads as the third of its element.
+  An entry's atoms have names, and go by them (*Imidazole ND1, NE2*). Any
+  other nitrogen, oxygen
   or sulfur can be given a charge of its own (*Charge another atom…*);
   and the charge and spin the molecule would have. Nothing is chosen for
   the chemist: a pH model may come later.

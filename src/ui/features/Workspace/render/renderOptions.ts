@@ -242,7 +242,8 @@ function lookChoices(looks: readonly LookDecl[]) {
 /**
  * Render's own choices, Meno's whoever renders: a picture's or a film's size and shape, a film's motion, length and rate, its look
  * - and, folded under it, the parts the look is made of - and, where plugins bring the renderer studios, the studio. `looks`:
- * those the renderer can make, and those plugins bring it (./presets); none given, all.
+ * those the renderer can make, and those plugins bring it (./presets); none given, all. A step's line says its width, and of the
+ * rest only what is chosen (`quiet`: of a look's parts, those that are not as the look has them).
  */
 export function renderOptions(
   kind: Kind,
@@ -285,17 +286,17 @@ export function renderOptions(
         ]
       : []),
     { id: "width", label: "Width", type: "number", default: film ? 1920 : 2400, min: 16, max: film ? 3840 : 8192, step: film ? 16 : 100, unit: "px", section: "render" },
-    { id: "shape", label: "Shape", type: "choice", choices: SHAPES, default: film ? "16:9" : "fit", section: "render" },
+    { id: "shape", label: "Shape", type: "choice", choices: SHAPES, default: film ? "16:9" : "fit", quiet: true, section: "render" },
     ...studioOption(studios),
-    { id: "look", label: "Look", type: "choice", choices, default: choices[0]?.value ?? "meno", section: "look" },
-    { id: "molecules", label: "Molecules made of", type: "choice", choices: MOLECULES, default: "meno", group: adjust, section: "look" },
-    ...(surfaces ? [{ id: "surfaces", label: "Surfaces made of", type: "choice" as const, choices: SURFACES, default: "meno", group: adjust, section: "look" as const }] : []),
-    ...(seeThrough.length ? [{ id: "sticks", label: "Sticks inside the balls", type: "choice" as const, choices: STICKS, default: "shown", group: adjust, section: "look" as const, when: { id: "look", in: seeThrough } }] : []),
-    { id: "shading", label: "Shading", type: "choice", choices: SHADINGS, default: "lit", group: adjust, section: "look" },
-    { id: "band", label: "Size of the lit band", type: "number", default: 0.5, min: 0.05, max: 1, step: 0.05, group: adjust, section: "look", when: { id: "shading", in: ["toon"] } },
-    { id: "outlines", label: "Outlines", type: "choice", choices: OUTLINES, default: "none", group: adjust, section: "look" },
-    { id: "outline", label: "Outline width", type: "number", default: 3, min: 0.5, max: 20, step: 0.5, unit: "px", group: adjust, section: "look", when: { id: "outlines", in: ["outer", "mixed"] } },
-    { id: "outline_colour", label: "Outline colour", type: "choice", choices: OUTLINE_COLOURS, default: "black", group: adjust, section: "look", when: { id: "outlines", in: ["thin", "outer", "mixed"] } },
+    { id: "look", label: "Look", type: "choice", choices, default: choices[0]?.value ?? "meno", quiet: true, section: "look" },
+    { id: "molecules", label: "Molecules made of", brief: "Molecules", type: "choice", choices: MOLECULES, default: "meno", quiet: true, group: adjust, section: "look" },
+    ...(surfaces ? [{ id: "surfaces", label: "Surfaces made of", brief: "Surfaces", type: "choice" as const, choices: SURFACES, default: "meno", quiet: true as const, group: adjust, section: "look" as const }] : []),
+    ...(seeThrough.length ? [{ id: "sticks", label: "Sticks inside the balls", brief: "Sticks", type: "choice" as const, choices: STICKS, default: "shown", quiet: true as const, group: adjust, section: "look" as const, when: { id: "look", in: seeThrough } }] : []),
+    { id: "shading", label: "Shading", type: "choice", choices: SHADINGS, default: "lit", quiet: true, group: adjust, section: "look" },
+    { id: "band", label: "Size of the lit band", type: "number", default: 0.5, min: 0.05, max: 1, step: 0.05, quiet: true, group: adjust, section: "look", when: { id: "shading", in: ["toon"] } },
+    { id: "outlines", label: "Outlines", type: "choice", choices: OUTLINES, default: "none", quiet: true, group: adjust, section: "look" },
+    { id: "outline", label: "Outline width", type: "number", default: 3, min: 0.5, max: 20, step: 0.5, unit: "px", quiet: true, group: adjust, section: "look", when: { id: "outlines", in: ["outer", "mixed"] } },
+    { id: "outline_colour", label: "Outline colour", type: "choice", choices: OUTLINE_COLOURS, default: "black", quiet: true, group: adjust, section: "look", when: { id: "outlines", in: ["thin", "outer", "mixed"] } },
   ];
 }
 

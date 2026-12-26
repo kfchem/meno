@@ -202,7 +202,12 @@ export type FigureSpot = {
   checked?: true;
 };
 /** What Meno said was unsure of a part as it read it from a figure, and what the part was then (utils/figures `partAs`): marked while it is still that. */
-export type Unsure = { said: string[]; as: string };
+export type Unsure = {
+  said: string[];
+  as: string;
+  /** Of an atom put an H its file does not place: the others of its ring system that could carry it, by id (workflow/carriersAsked). */
+  or?: number[];
+};
 /** Where a mark was put by hand: its middle, from what it is of - an atom, a bond's middle - in ems of the drawing's labels. */
 export type MarkAt = { x: number; y: number };
 export type Bond = BondChem & {
@@ -1302,8 +1307,12 @@ export type StepRan = {
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
   keep?: true;
+  /** Out of its *Failed* exit stand entries the chemist's answers set aside, no failures: all there are, or some of them (workflow/doers `setName`). */
+  aside?: "all" | "some";
   /** The questions it left waiting for the person (workflow/asked): rows it neither kept nor set aside. */
   asked?: AskedQuestion[];
+  /** Those it met answered, each with the answer it carried out: what may be answered otherwise. None in a file of before they were kept. */
+  answered?: AnsweredQuestion[];
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
   named?: string;
 };
@@ -1398,9 +1407,9 @@ export type StepRunning = {
   /** How a step of two inputs paired them, where it is said on its line: "paired in order, by place", two conformer sets paired by their places (programs `programEntries`). */
   paired?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
-  refused?: { entry: number; kind: FailureKind; why: string }[];
-  /** Of a step that asks: the questions it left waiting, how many of what came in wait, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */
-  asks?: { asked: AskedQuestion[]; waits: number; met: string[]; answers?: WorkflowStep["answers"] };
+  refused?: { entry: number; kind: FailureKind; why: string; aside?: true }[];
+  /** Of a step that asks: the questions it left waiting, how many of what came in wait, those answered with what was chosen, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */
+  asks?: { asked: AskedQuestion[]; waits: number; answered?: AnsweredQuestion[]; met: string[]; answers?: WorkflowStep["answers"] };
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */
   passed?: number[];
 };
@@ -1413,7 +1422,9 @@ export type StepRunning = {
  * its digest, the maps themselves in `pair` -; and how many structures
  * *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map" | "hydrogens" | "electrons" | "carrier"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+/** One a run met answered, with the choice it went on by. */
+export type AnsweredQuestion = AskedQuestion & { chosen: string };
 /** What a question about a map is of: the entries mapped as one side and those they go onto, each by its `entryRow`, and of each map the side's atom each of the other's is, from 0, in the order of the question's choices. */
 export type AskedPair = { side: string[]; onto: string[]; orders: number[][] };
 /** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */

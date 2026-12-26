@@ -20,7 +20,7 @@ import type { Drawn } from "./types";
 
 /** The names said as they are, begun with a capital: "Undo Add arrow". */
 const AS_THEY_ARE = new Set([
-  "... ...", "answer ... questions", "answer a question", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add arrow head", "add atom", "add bond",
+  "... ...", "answer ... questions", "answer a question", "change an answer", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add arrow head", "add atom", "add bond",
   "add chair", "add conversation", "add cycle", "add electron arrow", "add files", "add film", "add hydrogens", "add morph", "add orbital", "add picture", "add pictures",
   "add plus", "add print frame", "add results", "add set", "add shape", "add slide", "add step", "add steps", "add structure", "add table", "add text",
   "add unpaired electron", "add wire", "align text", "bind ring", "bring to front", "change ... atoms to ...", "change 3D style",

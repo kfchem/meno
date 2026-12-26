@@ -14,7 +14,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { KeptRole } from "../../../../lib/jobs";
 import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
-import { readAnswers, readAsked, readProposed } from "./asked";
+import { readAnswered, readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
 import { NAMED_KEPT, readRefused } from "./programs";
@@ -196,15 +196,16 @@ function readRan(v: unknown): StepRan | undefined {
     ...(keys ? { keys } : {}),
     ...(gave ? { gave } : {}),
     ...(states ? { states } : {}),
+    ...(["all", "some"].includes((r as { aside?: string }).aside ?? "") ? { aside: (r as { aside: "all" | "some" }).aside } : {}),
     ...readAccounting(r),
     ...(KINDS.some((k) => k.kind === r.kind) ? { kind: r.kind as StepKind } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     // (a run the chemist keeps: never dropped while kept)
     ...(r.keep === true ? { keep: true as const } : {}),
-    // (the questions it left waiting: each whole, or left out)
+    // (the questions it left waiting, and those it met answered: each whole, or left out)
     ...(() => {
-      const asked = readAsked((r as { asked?: unknown }).asked);
-      return asked.length ? { asked } : {};
+      const [asked, answered] = [readAsked((r as { asked?: unknown }).asked), readAnswered((r as { answered?: unknown }).answered)];
+      return { ...(asked.length ? { asked } : {}), ...(answered.length ? { answered } : {}) };
     })(),
     // (every seed its line counts but does not name, and each SMILES it could not read)
     ...(typeof (r as { named?: unknown }).named === "string" && (r as { named: string }).named ? { named: (r as { named: string }).named.slice(0, NAMED_KEPT) } : {}),
@@ -394,13 +395,16 @@ function readRunning(v: unknown): StepRunning | undefined {
   const paired = (r as { paired?: unknown }).paired;
   const adopted = adoptedIn((r as { adopted?: unknown }).adopted);
   // (those its plugin refused as it prepared the others' jobs: kept to be said failed when it ends)
-  const refused = readRefused({ refused: (r as { refused?: unknown }).refused }, Number.MAX_SAFE_INTEGER);
+  // (and those the chemist's answers set aside, to be said so)
+  const told = (r as { refused?: unknown }).refused;
+  const aside = new Set(Array.isArray(told) ? told.filter((x) => (x as { aside?: unknown } | null)?.aside === true).map((x) => (x as { entry?: unknown }).entry) : []);
+  const refused = readRefused({ refused: told }, Number.MAX_SAFE_INTEGER).map((x) => (aside.has(x.entry) ? { ...x, aside: true as const } : x));
   // (the lone atoms it passed through as they came: kept to be brought in when it ends)
   const passedIn = (r as { passed?: unknown }).passed;
   const passed = Array.isArray(passedIn) ? [...new Set(passedIn.filter((i): i is number => Number.isInteger(i) && i >= 0))] : [];
-  const a = (r as { asks?: { asked?: unknown; waits?: unknown; met?: unknown; answers?: unknown } | null }).asks;
+  const a = (r as { asks?: { asked?: unknown; waits?: unknown; answered?: unknown; met?: unknown; answers?: unknown } | null }).asks;
   const answers = readAnswers(a?.answers);
-  const asks: StepRunning["asks"] = a && Array.isArray(a.met) ? { asked: readAsked(a.asked), waits: isNum(a.waits) ? a.waits : 0, met: a.met.filter((k): k is string => typeof k === "string"), ...(answers ? { answers } : {}) } : undefined;
+  const asks: StepRunning["asks"] = a && Array.isArray(a.met) ? { asked: readAsked(a.asked), waits: isNum(a.waits) ? a.waits : 0, answered: readAnswered(a.answered), met: a.met.filter((k): k is string => typeof k === "string"), ...(answers ? { answers } : {}) } : undefined;
   return jobs.length
     ? {
         at: r.at,

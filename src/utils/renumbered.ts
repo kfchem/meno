@@ -37,7 +37,7 @@ export const EDITOR_ATOM: Carried<EditorAtom> = {
   x: SAME,
   y: SAME,
   r: SAME,
-  hChosen: SAME,
+  hChosen: (ids, to) => among(ids, to.atoms) ?? [],
   el: SAME,
   charge: SAME,
   radical: SAME,

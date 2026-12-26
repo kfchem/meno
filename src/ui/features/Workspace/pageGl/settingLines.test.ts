@@ -4,6 +4,7 @@ import { soughtOptions } from "../../../../lib/chem/conformersSought";
 import { compareNeeds, FLOOR_REFUSED, howOf, KINDS, madeName, RANK_KEEP_NEEDED, rankNeeds, REACH_REFUSED } from "../workflow/kinds";
 import { cardLines, listLines, SETTING_MOST, settingLines, settingWhole, WORDS_COL } from "./cardFace";
 import { textWidth } from "./texts";
+import type { Option } from "../../../../lib/options";
 
 const DOT = " · ";
 /** A step's setting on its card, as Workflow2D says it: what it does, and how - its options as they are. */
@@ -28,15 +29,32 @@ function breaksInside(text: string, lines: string[]): { piece: string; wide: boo
   return out;
 }
 
+type Value = string | number | boolean;
+/** What an option can be besides its default: each other choice, a number a step on and at either end, a switch the other way, a word typed. */
+function otherValues(o: Option): Value[] {
+  const all: Value[] =
+    o.type === "choice" ? o.choices.map((c) => c.value)
+    : o.type === "number" ? [Number.isFinite(o.default) ? o.default + (o.step ?? 1) : 1, ...(o.min != null ? [o.min] : []), ...(o.max != null ? [o.max] : [])]
+    : o.type === "switch" ? [!o.default]
+    : o.type === "atoms" ? ["1 2 3"]
+    : ["energy"];
+  return all.filter((v) => v !== o.default);
+}
+
 describe("a step's setting on its card", () => {
   it("is whole in the case seen, Check structures as it is first added: its list broken between its items, none cut", () => {
     const text = settingOf("Check structures", howOf(CHECK_OPTIONS, undefined));
-    expect(text).toBe("Check structures · Set aside: more than one part, too many bonds, no electrons, radicals");
+    expect(text).toBe("Check structures · Set aside: more than one part, too many bonds, H+, radicals");
     const lines = settingLines(text, WORDS_COL);
     expect(lines.some((l) => l.includes("…"))).toBe(false);
     expect(breaksInside(text, lines).filter((b) => !b.wide)).toEqual([]);
     expect(lines.some((l) => l.includes("too many bonds"))).toBe(true);
     for (const l of lines) expect(textWidth(l, 11)).toBeLessThanOrEqual(WORDS_COL + 1e-6);
+  });
+
+  it("says what is asked about once it is chosen, and before that nothing of it", () => {
+    expect(settingOf("Check structures", howOf(CHECK_OPTIONS, { unsaid: "ask" }))).toBe("Check structures · Paired or not: Ask · Set aside: more than one part, too many bonds, H+, radicals");
+    expect(settingOf("Check structures", howOf(CHECK_OPTIONS, { carrier: "ask" }))).toBe("Check structures · N-H not placed: Ask · Set aside: more than one part, too many bonds, H+, radicals");
   });
 
   it("is whole for every kind of step as it is first added, broken only between its parts where each fits a line", () => {
@@ -47,6 +65,50 @@ describe("a step's setting on its card", () => {
       expect(lines.join(" "), text).toBe(text);
       expect(breaksInside(text, lines).filter((b) => !b.wide), text).toEqual([]);
     }
+  });
+
+  it("is whole for every kind of step with any one of its options changed, by itself or with the choice it waits for", () => {
+    let walked = 0;
+    for (const k of KINDS) {
+      const options = [...(k.options ?? []), ...(k.own ?? [])];
+      const chosen = (o: Option, v: Value): Record<string, Value> => ({ ...(o.type === "choice" ? o.choices.find((c) => c.value === v)?.sets : {}), [o.id]: v });
+      for (const o of options) {
+        const gate = options.find((g) => g.id === o.when?.id);
+        for (const v of otherValues(o)) {
+          for (const own of [chosen(o, v), ...(gate && !o.when!.in.includes(gate.default) ? [{ ...chosen(gate, o.when!.in[0]), ...chosen(o, v) }] : [])]) {
+            const text = settingOf(k.name, howOf(options, own, k.how));
+            expect(settingLines(text, WORDS_COL).join(" "), `${k.kind}: ${JSON.stringify(own)}`).toBe(text);
+            walked++;
+          }
+        }
+      }
+    }
+    expect(walked).toBeGreaterThan(200);
+  });
+
+  it("is whole for Compare torsions matched on a property, by a name of two dozen ordinary letters, set to ask or not", () => {
+    const k = KINDS.find((x) => x.kind === "compare-torsions")!;
+    const options = [...(k.options ?? []), ...(k.own ?? [])];
+    for (const property of ["Entry", "product", "reaction coordinate step", "Compound number (parent)"])
+      for (const several of ["aside", "ask"]) {
+        const text = settingOf(k.name, howOf(options, { reference: "property", property, several }, k.how));
+        expect(text).toContain(`matched on ${property}`);
+        expect(text).toContain("Klyne");
+        expect([property, settingLines(text, WORDS_COL).join(" ")]).toEqual([property, text]);
+      }
+  });
+
+  it("says Render by its width and what is chosen: a look alone, not the parts it is made of, and a part that is not as the look has it", () => {
+    const render = KINDS.find((k) => k.kind === "render")!.own!;
+    const look = render.find((o) => o.id === "look")!;
+    const crystal = look.type === "choice" ? look.choices.find((c) => c.value === "glass")!.sets! : {};
+    const said = (own: Record<string, Value>) => howOf(render, own);
+    expect(said({})).toBe("2400 px");
+    expect(said({ shape: "1:1", shading: "toon" })).toBe("2400 px · Shape: Square · Shading: Toon");
+    expect(said({ ...crystal, look: "glass" })).toBe("2400 px · Look: Crystal");
+    expect(said({ ...crystal, look: "glass", molecules: "clay" })).toBe("2400 px · Look: Crystal · Molecules: Clay");
+    // (its default is said, where the look has another)
+    expect(said({ ...crystal, look: "glass", surfaces: "meno" })).toBe("2400 px · Look: Crystal · Surfaces: As the canvas draws them");
   });
 
   it("takes the card down a line for each line it takes", () => {

@@ -219,7 +219,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     moveStep: (id: number, x: number, y: number, gesture?: string) => doc.edit("move step", (d) => wf.moveStep(d, id, x, y), coalesce("step-move", id, gesture)),
     answerQuestions: (step: number, answers: readonly { key: string; choice: string }[]) =>
-      doc.edit(answers.length === 1 ? "answer a question" : `answer ${answers.length} questions`, (d) => answered(d, step, answers, Date.now())),
+      doc.edit(answers.length > 1 ? `answer ${answers.length} questions` : answers[0] && doc.getState().steps?.find((s) => s.id === step)?.answers?.[answers[0].key] ? "change an answer" : "answer a question", (d) => answered(d, step, answers, Date.now())),
     // (whom its questions are handed to is what one may do, not a thing on the page: no step, so that no undo hands them over again)
     handQuestions: (step: number, conversation: number | null) => doc.amend((d) => handedTo(d, step, conversation), { unsaved: true }),
     proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => !!doc.edit("propose answers", (d) => proposed(d, step, conversation, said, Date.now())),

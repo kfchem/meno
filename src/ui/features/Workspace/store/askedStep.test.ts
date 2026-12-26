@@ -227,6 +227,89 @@ describe("Stereoisomers set to ask", () => {
   });
 });
 
+describe("an answer already carried out", () => {
+  /** The first of the seven answered with its first choice, the second set aside, and both carried out. */
+  const carriedOut = async () => {
+    const p = await page(SEVEN);
+    await p.run();
+    p.st().answerQuestions(p.step, [answer(p, 1, (c) => c[0]), answer(p, 3, () => "aside")]);
+    await p.run();
+    return p;
+  };
+  const had = (p: Awaited<ReturnType<typeof page>>) => p.wait().answered.map((a) => [a.place, a.question.choices.indexOf(a.answer.choice), a.answer.choice === "aside"]);
+  const chosen = (p: Awaited<ReturnType<typeof page>>) => p.given("out").records.flatMap((r) => (r?.properties?.configuration_chosen ? [r.properties.made.value] : []));
+
+  it("stands apart from what waits, and is answered otherwise: the step has changed, and run again goes on by that; undone and done again", async () => {
+    const p = await carriedOut();
+    expect([had(p), p.wait().waiting.map((w) => w.place), p.wait().of, p.state()]).toEqual([[[1, 0, false], [3, -1, true]], [5], 7, "done"]);
+    const [first, second] = p.wait().answered.map((a) => a.question);
+    expect(p.at().ran!.answered!.map((q) => q.chosen)).toEqual([first.choices[0], "aside"]);
+    p.st().answerQuestions(p.step, [{ key: first.key, choice: first.choices[1] }]);
+    expect([had(p)[0], p.state(), p.wait().waiting.length]).toEqual([[1, 1, false], "changed", 1]);
+    p.doc.undo();
+    expect([had(p)[0], p.state()]).toEqual([[1, 0, false], "done"]);
+    p.doc.redo();
+    p.st().answerQuestions(p.step, [{ key: second.key, choice: second.choices[0] }]);
+    await p.run();
+    expect([p.at().ran!.said, p.state(), had(p)]).toEqual(["6 kept \u00b7 1 to answer", "done", [[1, 1, false], [3, 0, false]]]);
+    expect(chosen(p)).toEqual(["2 of 2", "1 of 2"]);
+    // (undone, the run: what stood before it, still to be run again)
+    p.doc.undo();
+    expect([p.state(), chosen(p)]).toEqual(["changed", ["1 of 2"]]);
+  });
+
+  it("answered back as it was, is as it was run; the same answer again is no edit, nor one it does not offer", async () => {
+    const p = await carriedOut();
+    const q = p.wait().answered[0].question;
+    const page = p.doc.getState();
+    p.st().answerQuestions(p.step, [{ key: q.key, choice: q.choices[0] }]);
+    p.st().answerQuestions(p.step, [{ key: q.key, choice: "CCO" }]);
+    expect(p.doc.getState()).toBe(page);
+    p.st().answerQuestions(p.step, [{ key: q.key, choice: "every" }]);
+    p.st().answerQuestions(p.step, [{ key: q.key, choice: q.choices[0] }]);
+    expect(p.state()).toBe("done");
+  });
+
+  it("given since the run, and not carried out yet, is among them, and can be another too", async () => {
+    const p = await page(SEVEN);
+    await p.run();
+    expect(p.wait().answered).toEqual([]);
+    p.st().answerQuestions(p.step, [answer(p, 1, (c) => c[0])]);
+    expect(had(p)).toEqual([[1, 0, false]]);
+    p.st().answerQuestions(p.step, [{ key: p.wait().answered[0].question.key, choice: "aside" }]);
+    expect([had(p), p.wait().waiting.length]).toEqual([[[1, -1, true]], 2]);
+  });
+
+  it("is gone with its row drawn as another, and where the step no longer asks", async () => {
+    const p = await carriedOut();
+    p.doc.edit("edit", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id > 2000 && a.id < 2500 && a.el === "O" ? { ...a, el: "S" } : a)) } }));
+    expect(had(p)).toEqual([[3, -1, true]]);
+    p.st().updateStep(p.step, { options: { open: "aside" } });
+    expect([p.wait().answered, p.wait().waiting]).toEqual([[], []]);
+  });
+
+  it("is held in a file, whole or left out; a file without them opens as it did, asking what waits alone", async () => {
+    const p = await carriedOut();
+    const d = p.doc.getState();
+    const file = () => JSON.parse(JSON.stringify({ sets: d.sets, steps: d.steps, wires: d.wires }));
+    const opened = (f: object) => {
+      const back = readWorkflow(f)!;
+      const step = back.steps!.find((s) => s.id === p.step)!;
+      const { waiting, answered } = waitingAt({ ...d, steps: back.steps }, step);
+      return { step, waits: waiting.map((w) => w.place), had: answered.map((a) => a.place), state: stateOf({ ...d, steps: back.steps }, step, "meno") };
+    };
+    const whole = opened(file());
+    expect([whole.step.ran!.answered, whole.waits, whole.had, whole.state]).toEqual([p.at().ran!.answered, [5], [1, 3], "done"]);
+    const spoilt = file();
+    spoilt.steps.find((x: WorkflowStep) => x.id === p.step).ran.answered[0].chosen = "CCO";
+    expect(opened(spoilt).had).toEqual([3]);
+    const old = file();
+    delete old.steps.find((x: WorkflowStep) => x.id === p.step).ran.answered;
+    const before = opened(old);
+    expect([before.step.ran!.answered, before.waits, before.had, before.state]).toEqual([undefined, [5], [], "done"]);
+  });
+});
+
 describe("a question's key", () => {
   it("is of the row, the parts asked about and the answers there are: any of them another, another question", () => {
     const drawn = { atoms: [], bonds: [] };

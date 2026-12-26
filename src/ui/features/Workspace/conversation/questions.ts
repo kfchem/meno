@@ -7,11 +7,12 @@
  * frame does not grow by it: a structure asked about that lies outside is
  * told by its question alone, never by a name of the page. Each stereoisomer
  * is given with its R and S, E and Z (./choiceStereo), which the page shows a
- * person only where they ask.
+ * person only where they ask. What was answered already it reads too, each
+ * with its answer, and may not change: that is the person's, on the card.
  */
 import type { WorkspaceDocument } from "../document";
 import type { WorkflowStep } from "../store/types";
-import { EVERY, offers, waitingAt, WHY_MOST, wordsOf, type Waiting } from "../workflow/asked";
+import { EVERY, offers, waitingAt, WHY_MOST, wordsOf, type Answered, type Waiting } from "../workflow/asked";
 import type { Changed, PageCalls, Planned } from "./change";
 import { choicesTold, choiceStereo } from "./choiceStereo";
 import { inScope, seenId, stepWithin, type Scope } from "./scope";
@@ -36,43 +37,61 @@ const stereoSaid = (choice: string) => {
 
 /** What waits at a step that `read` gives now: those with nothing proposed first. */
 const readNow = (d: WorkspaceDocument, step: WorkflowStep) => {
-  const { waiting } = waitingAt(d, step);
-  return { waiting, first: [...waiting].sort((p, q) => Number(!!step.proposed?.[p.question.key]) - Number(!!step.proposed?.[q.question.key])).slice(0, QUESTIONS_MOST) };
+  const { waiting, answered } = waitingAt(d, step);
+  return { waiting, answered, had: answered.slice(0, QUESTIONS_MOST), first: [...waiting].sort((p, q) => Number(!!step.proposed?.[p.question.key]) - Number(!!step.proposed?.[q.question.key])).slice(0, QUESTIONS_MOST) };
 };
 const stepRead = (d: WorkspaceDocument, scope: Scope, conversation: number, ref: unknown) => stepsHanded(d, scope, conversation).find((s) => seenId("step", s.id) === ref);
 
 /** The R or S, E or Z of each choice `questionsRead` is about to give, worked out before it is asked: a few at a time, the page going on meanwhile. */
 export async function questionsReady(d: WorkspaceDocument, scope: Scope, conversation: number, ref: unknown): Promise<void> {
   const step = stepRead(d, scope, conversation, ref);
-  if (step) await choicesTold(readNow(d, step).first.flatMap((w) => (ofStereo(w) ? w.question.choices : [])));
+  if (!step) return;
+  const { first, had } = readNow(d, step);
+  await choicesTold([...first.flatMap((w) => (ofStereo(w) ? w.question.choices : [])), ...had.flatMap((w) => (ofStereo(w) && w.question.choices.includes(w.answer.choice) ? [w.answer.choice] : []))]);
 }
 
-/** One question as `read` gives it: its name, the row it is about - and the structure and atoms on the page, where all of it lies in scope (`at`: each atom's place among the page's) -, what is open, the answers there are, and what is proposed for it already. */
-function questionRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<number, number>, step: WorkflowStep) {
+/** What a question is about, as `read` gives it: its name, the row - and the structure and atoms on the page, where all of it lies in scope (`at`: each atom's place among the page's) -, and what is open. */
+function aboutRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<number, number>) {
   const { question: q, ids } = w;
   // (what a question is about it names by the atoms' places in the structure drawn, which has them in the page's order: `Waiting.ids` in no order)
   const inside = ids?.length && ids.every((id) => seen.has(id)) ? [...ids].sort((a, b) => at.get(a)! - at.get(b)!) : undefined;
   const named = [...new Set([...q.atoms, ...q.bonds.flat()])];
-  const p = step.proposed?.[q.key];
   return {
     question: q.key,
     row: w.place + 1,
     ...(inside ? { structure: seenId("structure", Math.min(...inside)), atoms: named.map((i) => `atom:${inside[i]}`) } : {}),
     open: q.said,
-    choices: [...q.choices.map((choice) => ({ choice, ...(ofStereo(w) ? stereoSaid(choice) : { is: w.drawn!.get(choice)!.name }) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
+  };
+}
+/** One of its choices, with what it is. */
+const choiceRead = (w: Waiting, choice: string) => ({ choice, ...(!w.question.choices.includes(choice) ? {} : ofStereo(w) ? stereoSaid(choice) : w.drawn ? { is: w.drawn.get(choice)!.name } : {}) });
+
+/** One question as `read` gives it, with the answers there are, and what is proposed for it already. */
+function questionRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<number, number>, step: WorkflowStep) {
+  const { question: q } = w;
+  const p = step.proposed?.[q.key];
+  return {
+    ...aboutRead(w, seen, at),
+    choices: [...q.choices.map((choice) => choiceRead(w, choice)), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
     ...(p ? { proposed: { ...(p.choice != null ? { choice: p.choice } : {}), ...(p.why ? { why: p.why } : {}) } } : {}),
   };
 }
 
-/** The questions of a step as the conversation they are handed to reads them; none, where they are not, or none waits. */
-export function questionsRead(d: WorkspaceDocument, scope: Scope, conversation: number, ref: string): { questions: ReturnType<typeof questionRead>[]; moreQuestions?: number } | null {
+/** One answered, as `read` gives it: what it was about, the answer it has, and whose - the person's own, or a conversation's that they kept. */
+const answeredRead = (w: Answered, seen: ReadonlySet<number>, at: ReadonlyMap<number, number>) => ({ ...aboutRead(w, seen, at), answer: { ...choiceRead(w, w.answer.choice), by: w.answer.by ?? "person" } });
+
+/** What `questionsRead` gives. */
+export type QuestionsRead = { questions: ReturnType<typeof questionRead>[]; moreQuestions?: number; answered?: ReturnType<typeof answeredRead>[]; moreAnswered?: number };
+
+/** The questions of a step as the conversation they are handed to reads them, those that wait and those answered; none, where they are not, or there are neither. */
+export function questionsRead(d: WorkspaceDocument, scope: Scope, conversation: number, ref: string): QuestionsRead | null {
   const step = stepRead(d, scope, conversation, ref);
   if (!step) return null;
-  const { waiting, first } = readNow(d, step);
-  if (!waiting.length) return null;
+  const { waiting, answered, first, had } = readNow(d, step);
+  if (!waiting.length && !answered.length) return null;
   const seen = new Set([...inScope(d, scope).structureAtoms.values()].flat());
   const at = new Map(d.model.atoms.map((a, i) => [a.id, i]));
-  return { questions: first.map((w) => questionRead(w, seen, at, step)), ...(waiting.length > first.length ? { moreQuestions: waiting.length - first.length } : {}) };
+  return { questions: first.map((w) => questionRead(w, seen, at, step)), ...(waiting.length > first.length ? { moreQuestions: waiting.length - first.length } : {}), ...(had.length ? { answered: had.map((w) => answeredRead(w, seen, at)) } : {}), ...(answered.length > had.length ? { moreAnswered: answered.length - had.length } : {}) };
 }
 
 export const ANSWER_EXAMPLE = '{"command": "answer", "id": "step:4", "answers": [{"question": "1k2j3-9x8y7", "choice": "C[C@H](O)CO", "why": "The name on the page says so"}]}';

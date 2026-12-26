@@ -21,11 +21,13 @@ import { REFINED_SAID } from "../../../../lib/calc/paths";
 import { angle, dihedral, distance } from "../../../../lib/steps/measure";
 import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
+import { BONDS_CHANGED, bondsChanged, changedText } from "../../../../lib/chem/bondsChanged";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
-import { ASIDE, asks, EVERY, type Open } from "./asked";
-import { inputOf, type Flow } from "./flow";
+import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
+import { inputOf, repeatHolding, type Flow } from "./flow";
 import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { hydrogensAsked } from "./hydrogensAsked";
 import { matchAsks, type LeftAsked, type MatchAsks } from "./matchAsked";
 import type { OptionValues } from "../../../../lib/options";
 import type { WorkflowStep } from "../store/types";
@@ -169,7 +171,13 @@ const KIND_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const texts = (v: unknown, most: number) => (Array.isArray(v) && v.length <= most && v.every((t) => typeof t === "string") ? (v as string[]) : null);
 
 /** An entry a plugin would not prepare a job for, by its place among those sent - and why, its kind one of core's (`refused` where it names none). */
-export type Refusal = { entry: number; kind: FailureKind; why: string };
+export type Refusal = { entry: number; kind: FailureKind; why: string; aside?: true };
+/** One refused before anything is sent - or, `aside`, set aside by the chemist's answer, which is no failure - as its run keeps it. */
+export const refusalOf = (u: { entry: number; why: string; aside?: true }): Refusal => ({ entry: u.entry, kind: "refused", why: u.why, ...(u.aside ? { aside: true as const } : {}) });
+/** How many the chemist's answers set aside, as a step's line says it: "2 set aside"; none, nothing. */
+export const asideSaid = (n: number): string[] => (n ? [`${n} set aside`] : []);
+/** What a run keeps of it, of `all` out of its *Failed* exit: all of them, or some - which that exit is named by (doers `setName`). */
+export const asideOf = (n: number, all: number): { aside?: "all" | "some" } => (n ? { aside: n < all ? "some" : "all" } : {});
 
 /**
  * The entries a plugin refused as it prepared the others' jobs (`refused`
@@ -398,6 +406,39 @@ const anewWithoutEnergy = (entry: SetEntry): SetEntry => {
 
 /** A failed run's entry as a step starts from it (docs/WORKFLOWS.md, *Runs again*): its geometry alone - worked out anew, and without the energy it came with, as no result. */
 const startOnly = anewWithoutEnergy;
+
+/** The kinds of step that give back the compound that went in, its atoms moved: one bonded otherwise says so. */
+const SAME_BONDING: ReadonlySet<StepKind> = new Set<StepKind>(["conformers", "optimise", "minimise"]);
+/** Those whose geometry is between two bondings, or goes from one to the other, as it was asked to: nothing said of it. */
+const BETWEEN_BONDINGS: ReadonlySet<StepKind> = new Set<StepKind>(["saddle-point", "path-search", "reaction-path"]);
+
+/**
+ * What a step's program made of an entry, saying on itself what of its
+ * bonding changed (lib/chem/bondsChanged; docs/WORKFLOWS.md, *Bonds that
+ * changed in a calculation*): its geometry against the bonds the entry came
+ * with, which stay as they are. Whatever program it was: asked of every
+ * result alike, once, where it comes in. `rows`: the restraints it was held
+ * by - what the chemist held is no change. A single point and frequencies,
+ * which move no atom, leave what an entry says already.
+ */
+export function bondsSaidOn(kind: StepKind, entry: SetEntry, made: Worked, rows: readonly Restraint[] = []): Worked {
+  if (!SAME_BONDING.has(kind) && !BETWEEN_BONDINGS.has(kind)) return made;
+  const said = entry.properties?.[BONDS_CHANGED];
+  const lines = SAME_BONDING.has(kind)
+    ? bondsChanged({
+        els: entry.atoms.map((a) => a.el),
+        bonds: entry.bonds,
+        xyz: made.xyz,
+        held: { pairs: rows.flatMap((r) => (r.kind === "distance" ? [r.atoms] : [])), fixed: fixedAtoms(rows) },
+        ...(said ? {} : { start: entry.xyz }),
+      })
+    : [];
+  const { [BONDS_CHANGED]: _was, ...others } = made.properties ?? {};
+  if (!lines.length && !_was) return made;
+  const properties = { ...others, ...(lines.length ? { [BONDS_CHANGED]: { value: changedText(lines), unit: "none" as const, status: "computed" as const } } : {}) };
+  const { properties: _all, ...rest } = made;
+  return Object.keys(properties).length ? { ...rest, properties } : rest;
+}
 
 /** What an entry worked out anew says where its bonds are no longer those it came with: no longer the structure drawn it was made from. */
 export const UNLINKED_WHY = "its bonds or charge changed in the calculation: no longer the structure drawn it was made from";
@@ -899,7 +940,7 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
 }
 
 /** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said; and, of one that asks, how many wait and what was asked. */
-type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[]; paired?: string; waits?: number; left?: LeftAsked };
+type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string; aside?: true }[]; paired?: string; waits?: number; left?: LeftAsked };
 
 /**
  * What a program step takes as its entries now, from the flow `d`: what
@@ -908,11 +949,13 @@ type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: n
  * as its options say (workflow/pairs), those that cannot be worked out
  * refused, with why; or why nothing can be taken. None where nothing comes in.
  * Of a step that asks which of several is meant, with the answers it has
- * (`answers`): how many wait, in none of its entries, and what was asked.
+ * (`answers`): how many wait, in none of its entries, and what was asked -
+ * how each without its hydrogens is protonated too (workflow/hydrogensAsked),
+ * unless a run that asked nothing is taken again as it was (`hydrogens`).
  */
-export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"]): ProgramEntries | { why: string } | null {
+export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"], hydrogens = true): ProgramEntries | { why: string } | null {
   const ports = inputsOf(kind);
-  const matching = matchAsks(asks(kind, options) ? { answers } : undefined);
+  const matching = matchAsks(asks(kind, options, SEVERAL) ? { answers } : undefined);
   if (kind === "saddle-point") return guessesWithSides(d, step, options, matching);
   if (kind === "path-search") {
     const [start, end] = ports.map((p) => inputOf(d, step, p.id));
@@ -934,7 +977,10 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
   }
   const input = inputOf(d, step);
   if (!input || input.holds === "structures") return null;
-  return { entries: jobEntries(kind, setEntries(input.molecules, input.holds), input.holds), holds: input.holds, refused: [] };
+  const entries = jobEntries(kind, setEntries(input.molecules, input.holds), input.holds);
+  // (inside a Repeat nothing is asked: refused, as every skeleton was)
+  const asking = hydrogens && asksHydrogens(kind) && repeatHolding(d, step) == null;
+  return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds };
 }
 
 /**
@@ -963,7 +1009,7 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues, matching
   if (!("ends" in p)) return p;
   // (each guess with each reactant side and each product side it is paired with - one of each, but each with each)
   const entries: SetEntry[] = [];
-  const refused: { entry: number; why: string }[] = [];
+  const refused: { entry: number; why: string; aside?: true }[] = [];
   // (asked about, those alone that wait for no more than an answer: one with no side to pair with on the other hand is refused, whatever is answered)
   const waiting = new Set<string>();
   let waits = 0;
@@ -976,7 +1022,8 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues, matching
     }
     const none = r.why[k] ?? p.why[k] ?? (!r.ends[k].length ? "it is paired with no reactant side" : !p.ends[k].length ? "it is paired with no product side" : undefined);
     if (none) {
-      refused.push({ entry: entries.length, why: none });
+      const aside = r.why[k] ? r.aside?.[k] : p.why[k] ? p.aside?.[k] : false;
+      refused.push({ entry: entries.length, why: none, ...(aside ? { aside: true as const } : {}) });
       entries.push({ ...guess });
       return;
     }
@@ -987,7 +1034,7 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues, matching
         entries.push({ ...sidesChosen(guess, [reactants[i], r.chosen?.[k]], [products[j], p.chosen?.[k]]), sides: { reactant: reactants[i], product: products[j] } });
       }
   });
-  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), met: new Set([...r.left.met, ...p.left.met]) } : undefined;
+  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), answered: [...r.left.answered, ...p.left.answered], met: new Set([...r.left.met, ...p.left.met]) } : undefined;
   return { entries, holds: "molecules", refused, ...(left ? { waits, left } : {}) };
 }
 

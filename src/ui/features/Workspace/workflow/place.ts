@@ -7,7 +7,7 @@
  * (`placeCard`) - where a wire was let go, kept clear (`placeNearest`), for a
  * card a wire from an exit or a set brought.
  */
-import { unanswered } from "./asked";
+import { answeredOnes, unanswered } from "./asked";
 import { ASKED_GAP, ASKED_W, askedHigh, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
@@ -93,13 +93,14 @@ type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
 
-/** Where the questions a step's run left waiting stand (workflow/askedCard): under the step's card, as tall as they are closed; none where none waits. */
+/** Where the questions a step's run left waiting stand, and those answered (workflow/askedCard): under the step's card, as tall as they are closed, those answered folded; none where there are neither. */
 function askedFrame(s: WorkflowStep): Frame[] {
   const n = unanswered(s).length;
-  if (!n) return [];
+  const had = answeredOnes(s).length > 0;
+  if (!n && !had) return [];
   // (and what is proposed in the rows it shows, at its tallest, and its foot)
   const proposed = Object.values(s.proposed ?? {}).map(proposedHigh).sort((a, b) => b - a).slice(0, ROWS_SHOWN);
-  const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0);
+  const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0) + (had ? FOOT.line : 0);
   return [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n, more))];
 }
 

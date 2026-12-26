@@ -618,6 +618,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     }
     const u = x.unsure as Partial<Unsure> | undefined;
     if (!u || !Array.isArray(u.said) || !u.said.length || u.said.length > 8 || !u.said.every((t) => typeof t === "string" && t.length <= 400) || typeof u.as !== "string" || u.as.length > 4000) delete out.unsure;
+    // (the others that could carry its H, by id: only where they read as such)
+    else if ("or" in u && !(Array.isArray(u.or) && u.or.length && u.or.every((id) => Number.isInteger(id)))) {
+      const { or: _not, ...kept } = u as Unsure;
+      out.unsure = kept;
+    }
     return out;
   };
   // (of a stack of drawings, its stack and record where they read - and only what of them does: utils/stacks)

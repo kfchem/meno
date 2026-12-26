@@ -16,6 +16,7 @@ import { chainRuns, isWater, withAdded, type Biopolymer } from "../../../../lib/
 import { bareOf, chainsHaveHydrogens, type Bare } from "../../../../lib/chem/chainHydrogens";
 import { residueKind, standardName } from "../../../../lib/chem/chainResidues";
 import { chainResidues, isCap } from "../../../../lib/chem/residueBonds";
+import { BONDS_CHANGED, changedLines } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
@@ -67,6 +68,31 @@ export function entriesMark(entries: number, frames: number, why?: Unmarked, las
 }
 /** What a molecule says of the atoms its file has and it leaves out, their element not read: "1 atom left out", "3 atoms left out". */
 export const atomsLeftOutMark = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "atom" : "atoms"} left out`;
+
+/** The most conformers named by their numbers in one of its lines, the rest counted. */
+const NUMBERS_SAID = 6;
+
+/**
+ * What a calculation changed of a molecule's bonding, as each of its
+ * geometries says (lib/chem/bondsChanged `BONDS_CHANGED`), a line to each
+ * change: "H moved from N to O" - of an optimisation's path that of its
+ * end, whichever frame is shown; of conformers, where not all changed
+ * alike, with whose it is: "Conformers 3, 7: H moved from N to O".
+ */
+export function bondsChangedMarks(m: Pick<Molecule3D, "properties" | "numbers" | "conformerSet" | "frames">): string[] {
+  const by = new Map<string, number[]>();
+  (m.properties ?? []).forEach((p, f) => {
+    const said = p?.[BONDS_CHANGED];
+    if (said?.status !== "computed" || typeof said.value !== "string") return;
+    for (const line of changedLines(said.value)) by.set(line, [...(by.get(line) ?? []), m.numbers?.[f] ?? f + 1]);
+  });
+  const all = 1 + (m.frames?.length ?? 0);
+  return [...by].map(([line, of]) => {
+    if (!m.conformerSet || of.length === all) return line;
+    const more = of.length - NUMBERS_SAID;
+    return `Conformer${of.length > 1 ? "s" : ""} ${of.slice(0, NUMBERS_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}: ${line}`;
+  });
+}
 
 /** The most atoms a molecule's bond orders are sought for from its shape, at once: more, and they are left unknown. */
 export const MOST_PERCEIVED = 400;
@@ -271,6 +297,12 @@ export function skeletonsWritten(ms: readonly (Known & Pick<Molecule3D, "wholeWi
 /** Whether some of the molecule, or of `atoms`, has hydrogens: bond orders are sought from its shape only then. */
 export function hasHydrogens(m: Pick<Molecule3D, "atoms">, atoms?: readonly number[]): boolean {
   return (atoms ?? m.atoms.map((_, i) => i)).some((i) => m.atoms[i]?.el === "H");
+}
+
+/** Whether a part of a molecule (`atoms`) can be given its hydrogens: its bond orders known, it has none yet, and the molecule has one frame. */
+export function canAddHydrogens(m: Molecule3D, atoms: readonly number[] | null): boolean {
+  if (!atoms?.length || m.frames?.length || hasHydrogens(m, atoms)) return false;
+  return !stillUnknown(m).includes(atoms[0]);
 }
 
 /**

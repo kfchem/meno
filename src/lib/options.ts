@@ -14,6 +14,8 @@ type OptionBase = {
   label: string;
   /** What a step's line calls it, where its label is too long to say there ("Radicals" for "A structure with radicals"); none, its label without what it says in brackets. */
   brief?: string;
+  /** Left out of a step's line while it has its default, or what a choice made fills it in with (`sets`): what the step does then is said by the rest of the line. */
+  quiet?: true;
   /** Shown only while another option of the role has one of these values (`shownOptions`): a part that applies to one choice only. */
   when?: { id: string; in: readonly (string | number | boolean)[] };
   /** Shown folded, under this name, with those beside it that say the same: a choice's parts, which it fills in (`sets`). */

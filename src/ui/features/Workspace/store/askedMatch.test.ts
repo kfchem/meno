@@ -208,7 +208,7 @@ describe("several entries of the other input match on a property", () => {
   it("asks nothing where two of those that match are one geometry, which no answer tells apart", () => {
     const [one, two, three] = [ozone(1, 0, "A", [1, 2]), ozone(4, 60, "A", [1, 2], 0.03), ozone(5, 60, "A", [1, 2], 0.03)].map((m) => setEntries([m], "molecules")[0]);
     const found = [{ why: "2 entries of Bonding have its species, A", found: [0, 1] }];
-    expect(matchesAsked(found, [one], [two, three], { answers: undefined })).toEqual({ matched: found, left: { asked: [], met: new Set() } });
+    expect(matchesAsked(found, [one], [two, three], { answers: undefined })).toEqual({ matched: found, left: { asked: [], answered: [], met: new Set() } });
   });
 
   it("an answer is undone, and is in the file with its question", async () => {

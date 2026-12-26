@@ -105,9 +105,9 @@ export default function ProtonationCard({
         ))}
         {charged.map((o) => (
           <label key={`atom-${o.atom}`} className="flex items-center gap-2 py-1" onMouseEnter={() => onMark([p.atoms[o.atom]])} onMouseLeave={() => onMark(null)}>
-            <span className="w-36 shrink-0 truncate text-xs">Atom {o.label}</span>
+            <span className="w-36 shrink-0 truncate text-xs">{o.label}</span>
             <Select
-              label={`Atom ${o.label}`}
+              label={o.label}
               value={String(charges.get(o.atom))}
               options={o.charges.map((c) => ({ value: String(c), label: c ? `Charge ${chargeText(c)}` : "No charge" }))}
               onChange={(v) => setCharges((was) => new Map(was).set(o.atom, Number(v)))}

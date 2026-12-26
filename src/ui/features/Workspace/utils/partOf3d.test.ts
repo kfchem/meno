@@ -5,12 +5,12 @@ import { byResidue, inventedChain, listedEntry, wholeChain, type InventedResidue
 import { chainLayers, chainRuns } from "../../../../lib/chem/biopolymer";
 import { atomSaid, partsNamed } from "../../../../lib/chem/entryParts";
 import { readStructures } from "../../../../lib/io/structures";
-import { canAddHydrogens, canGiveOrders } from "../chem/bondOrders";
+import { canGiveOrders } from "../chem/bondOrders";
 import { addChainHydrogens, chainsAsked, saidOfChains } from "../chem/chainProtonation";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
-import { ligandGroups, stillUnknown } from "./completeness";
+import { canAddHydrogens, ligandGroups, stillUnknown } from "./completeness";
 import { partCopied, withoutParts } from "./partOf3d";
 import { pdbFileText } from "../fileActions";
 import { WORLD_PER_ANGSTROM } from "./molecule3d";

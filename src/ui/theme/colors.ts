@@ -72,3 +72,13 @@ export function colourHex(r: number, g: number, b: number): string {
   const c = (v: number) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
   return `#${c(r)}${c(g)}${c(b)}`;
 }
+
+/** How far two colours "#rrggbb" stand out from each other: WCAG 2's contrast ratio, from their relative luminances - 1, alike, to 21, black on white; letters are read from 4.5 on. */
+export function contrastOf(a: string, b: string): number {
+  const light = (hex: string) => {
+    const [r, g, u] = rgbOf(hex).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * u;
+  };
+  const [p, q] = [light(a), light(b)];
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+}

@@ -83,7 +83,7 @@ describe("a molecule whose orders were estimated from distances, protonated as c
     const p = protonationOf(before, null)!;
     short = 1;
     try {
-      await expect(addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() })).rejects.toThrow(/^[NCO]\d would not have the hydrogens chosen for it: nothing was added\.$/);
+      await expect(addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() })).rejects.toThrow(/^Atom \d would not have the hydrogens chosen for it: nothing was added\.$/);
     } finally {
       short = 0;
     }
@@ -202,7 +202,7 @@ describe("a molecule whose file gives its rings as aromatic", () => {
     const { store, molecule } = editor(ring(["N", "C", "N", "C", "C"]));
     const p = protonationOf(molecule(), null)!;
     expect(p.aromatic).toBe(true);
-    expect(p.sites.map((s) => [s.kind, s.forms.map((f) => `${f.name}: ${f.where}`)])).toEqual([["azole", ["Imidazolium: H on N1, H on N3", "Imidazole: H on N1", "Imidazole: H on N3", "Imidazolate: no H"]]]);
+    expect(p.sites.map((s) => [s.kind, s.forms.map((f) => `${f.name}: ${f.where}`)])).toEqual([["azole", ["Imidazolium: H on atom 1, H on atom 3", "Imidazole: H on atom 1", "Imidazole: H on atom 3", "Imidazolate: no H"]]]);
     expect(p.start).toEqual([null]);
     await addHydrogensAsChosen(store, p, { forms: [1], charges: new Map() });
     const m = molecule();
@@ -214,7 +214,7 @@ describe("a molecule whose file gives its rings as aromatic", () => {
   it("is not given hydrogens where its aromatic bonds cannot be drawn with single and double ones, and says where", async () => {
     const { store, molecule } = editor(ring(["C", "C", "C", "C", "C"]));
     const p = protonationOf(molecule(), null)!;
-    expect(p.why).toMatch(/^C\d cannot be drawn with single and double bonds as its aromatic bonds are: nothing can be added\.$/);
+    expect(p.why).toMatch(/^Atom \d cannot be drawn with single and double bonds as its aromatic bonds are: nothing can be added\.$/);
     expect(protonatedSpecies(p, { forms: p.start, charges: new Map() })).toEqual({ why: p.why });
     const before = molecule();
     await expect(addHydrogensAsChosen(store, p, { forms: p.start, charges: new Map() })).rejects.toThrow(p.why!);
@@ -241,7 +241,7 @@ describe("a molecule bonded to a metal", () => {
   it("an amine on it given an amine's hydrogens where its bond is chosen dative - not an amido's", async () => {
     const { store, molecule } = editor(onMetal("Zn", "N"));
     const p = protonationOf(molecule(), null)!;
-    expect(p.sites.map((s) => s.forms.map((f) => `${f.name}: ${f.where}`))).toEqual([["Covalent bond to Zn: H on N2", "Dative bond to Zn: 2 H on N2"]]);
+    expect(p.sites.map((s) => s.forms.map((f) => `${f.name}: ${f.where}`))).toEqual([["Covalent bond to Zn: H on atom 2", "Dative bond to Zn: 2 H on atom 2"]]);
     expect(p.start).toEqual([null]);
     await addHydrogensAsChosen(store, p, { forms: [1], charges: new Map() });
     const m = molecule();
@@ -263,13 +263,13 @@ describe("a molecule bonded to a metal", () => {
     });
     const thiolate = editor(between("Zn", "S", 2.35, true));
     const p = protonationOf(thiolate.molecule(), null)!;
-    expect([p.start, p.sites[0].title, p.sites[0].forms.map((f) => f.where)]).toEqual([[null], "Bond to Zn", ["no H", "H on S1"]]);
+    expect([p.start, p.sites[0].title, p.sites[0].forms.map((f) => f.where)]).toEqual([[null], "Bond to Zn", ["no H", "H on atom 1"]]);
     await expect(addHydrogensAsChosen(thiolate.store, p, { forms: p.start, charges: new Map() })).rejects.toThrow("Choose how each site is protonated.");
     await addHydrogensAsChosen(thiolate.store, p, { forms: [0], charges: new Map() });
     expect(thiolate.molecule().bonds.filter((b) => b.a2 > 3).map((b) => b.a1)).toEqual([3, 3, 3]);
     const hydroxide = editor(between("Cu", "O", 1.95, false));
     const q = protonationOf(hydroxide.molecule(), null)!;
-    expect([q.start, q.sites[0].forms.map((f) => f.where)]).toEqual([[null], ["no H", "H on O1", "2 H on O1"]]);
+    expect([q.start, q.sites[0].forms.map((f) => f.where)]).toEqual([[null], ["no H", "H on atom 1", "2 H on atom 1"]]);
     await addHydrogensAsChosen(hydroxide.store, q, { forms: [1], charges: new Map() });
     const m = hydroxide.molecule();
     expect(m.atoms.length).toBe(4);
@@ -360,13 +360,13 @@ describe("a molecule bonded to a metal", () => {
       ],
       at: { x: 0, y: 0 },
     });
-    expect(protonationOf(molecule(), null)!.others).toEqual([{ atom: 1, label: "O2", charges: [-1, 0, 1], now: -1 }]);
+    expect(protonationOf(molecule(), null)!.others).toEqual([{ atom: 1, label: "Oxygen, atom 2", charges: [-1, 0, 1], now: -1 }]);
   });
 
   it("an oxygen on it charged as it is drawn, offered the charges its other bonds leave room for", () => {
     const { molecule } = editor(onMetal("Fe", "O", -1));
     const p = protonationOf(molecule(), null)!;
-    expect(p.others).toEqual([{ atom: 1, label: "O2", charges: [-1, 0, 1], now: -1 }]);
+    expect(p.others).toEqual([{ atom: 1, label: "Oxygen, atom 2", charges: [-1, 0, 1], now: -1 }]);
   });
 });
 
@@ -695,7 +695,7 @@ describe("a PDB entry's ligand bonded to a residue of a chain", () => {
     const { store, molecule } = editor(boundEntry([["CB", [4.3, 1.45, 0], "CA"]], [["N1", [5.8, 1.5, 0], "CB"], ["C1", [6.4, 2.8, 0], "N1"], ["C2", [6.4, 0.8, 1.1], "N1"], ["C3", [6.4, 0.8, -1.1], "N1"]]));
     const p = protonationOf(molecule(), 3)!;
     expect(protonatedSpecies(p, { forms: [], charges: new Map() })).toMatchObject({ why: expect.stringMatching(/^N1 has 4 bonds with the one to CB of ASN 2 \(A\), and can have 3 with no charge\./) });
-    expect(p.others).toEqual([{ atom: 0, label: "N1", charges: [0, 1], now: 0 }]);
+    expect(p.others).toEqual([{ atom: 0, label: "Atom N1", charges: [0, 1], now: 0 }]);
     const charged = { forms: [], charges: new Map([[0, 1]]) };
     expect(protonatedSpecies(p, charged)).toEqual({ charge: 1, multiplicity: 1 });
     await addHydrogensAsChosen(store, p, charged);

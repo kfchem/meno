@@ -88,7 +88,7 @@ describe("a conversation handed the questions of a step that pairs two inputs", 
     const { reactants, products } = esterHydrolysis();
     const p = await handed("atom-map", ["molecules", "reference"], { moleculesAre: "each", referenceIs: "each", bonds: "change", reference: "one", maps: "ask" }, [at3d(together(products), 1, 0, 0)], [at3d(together(reactants), 2, 0, 60)]);
     const q = readOf((await p.read()).answer);
-    expect([q.open, q.choices.slice(0, 1).map((c) => c.is), q.choices.slice(3)]).toEqual(["3 maps, each changing other bonds", ["Map 1: C2-O12 formed, O4-H14 formed, C2-O4 broken, O12-H14 broken"], [{ choice: "every", makes: 3 }, { choice: "aside" }]]);
+    expect([q.open, q.choices.slice(0, 1).map((c) => c.is), q.choices.slice(3)]).toEqual(["3 maps, each changing other bonds", ["Map 1: C-O (2-12) and O-H (4-14) formed, C-O (2-4) and O-H (12-14) broken"], [{ choice: "every", makes: 3 }, { choice: "aside" }]]);
     expect((await p.answer(q.question, String(q.choices[0].choice), "Hydrolysis breaks the acyl C-O bond")).ok).toBe(true);
     p.keep();
     await p.run();

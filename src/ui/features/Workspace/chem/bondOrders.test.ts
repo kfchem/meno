@@ -5,13 +5,13 @@ import type { ChemClient } from "../../../../lib/roles/client";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
-import { stillUnknown } from "../utils/completeness";
+import { canAddHydrogens, stillUnknown } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
 import type { Component } from "../../../../lib/chem/ccd";
 import { protonated } from "../../../../lib/chem/protonation";
 import { byLengths } from "../../../../testing/byLengths";
 import { addHydrogensAsChosen, protonatedSpecies, protonationOf } from "./protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
+import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
 import { offeredWords, takeOffered } from "./ordersOffered";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */

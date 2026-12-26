@@ -65,7 +65,7 @@ A workflow step that [asks which stereoisomer you mean](steps#asks) can have its
 2. On the card *Which stereoisomer?*, click *Hand to a conversation* and choose the conversation.
 3. Ask, for example: *Answer the step's questions from the names beside the structures.*
 
-The assistant sees the questions, their choices and what lies in its frame. It can choose only among the choices on the card, and it can leave a question open and say why. Its answers are proposals: no step runs on them until you choose *Keep*, on the conversation's card for all of them or on the step's card one by one. An answer you gave yourself is never replaced. Check each proposal against your source before you keep it.
+The assistant sees the questions, their choices and what lies in its frame. It can choose only among the choices on the card, and it can leave a question open and say why. Its answers are proposals: no step runs on them until you choose *Keep*, on the conversation's card for all of them or on the step's card one by one. It also sees the answers already given, and cannot change them: you change one on the step's card. Check each proposal against your source before you keep it.
 
 ## What leaves the computer {#sending}
 

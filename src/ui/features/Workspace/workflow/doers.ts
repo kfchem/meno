@@ -186,12 +186,14 @@ export const stepValues = (step: Pick<WorkflowStep, "kind" | "by" | "options">, 
 
 /**
  * A set's name, as its frame says it: a step's first exit's, as the kind
- * names what it makes, as it was set; another exit's, by its own name; a
- * chemist's, theirs, or "Input".
+ * names what it makes, as it was set; another exit's, by its own name - a
+ * program's *Failed* by what stands there: *Set aside*, where the chemist's
+ * answers put all of it there -; a chemist's, theirs, or "Input".
  */
 export function setName(set: Pick<WorkflowSet, "made" | "name">, steps: readonly WorkflowStep[]): string {
   const made = set.made ? steps.find((s) => s.id === set.made!.step) : undefined;
   const exit = made && set.made ? exitOf(made.kind, set.made.exit) : undefined;
+  if (made?.ran?.aside && exit?.of === "failed") return made.ran.aside === "all" ? "Set aside" : `${exit.name} and set aside`;
   // (any exit but the first by its own name: an Atom map's Bond changes, as much as what a step set aside)
   return made && exit ? (exit.id !== exitsOf(made.kind)[0].id ? exit.name : madeName(made.kind, stepOptions(made), made.options)) : (set.name ?? "Input");
 }

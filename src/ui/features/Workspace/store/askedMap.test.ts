@@ -48,9 +48,9 @@ const ester = esterHydrolysis();
 const hydrolysis = (options: Record<string, string>) => page([at3d(oneOf(ester.products), 1, 0, 0), at3d(oneOf(ester.reactants), 2, 40, 0)], [at3d(oneOf(ester.reactants), 3, 0, 60)], options);
 /** What each of its maps is called on the card. */
 const NAMES = [
-  "Map 1: C2-O12 formed, O4-H14 formed, C2-O4 broken, O12-H14 broken",
-  "Map 2: O3-H14 formed, C5-O12 formed, O4-C5 broken, O12-H14 broken, C2-O3 changed, C2-O4 changed",
-  "Map 3: O4-H14 formed, C5-O12 formed, O4-C5 broken, O12-H14 broken",
+  "Map 1: C-O (2-12) and O-H (4-14) formed, C-O (2-4) and O-H (12-14) broken",
+  "Map 2: O-H (3-14) and C-O (5-12) formed, O-C (4-5) and O-H (12-14) broken, C-O (2-3) and C-O (2-4) changed",
+  "Map 3: O-H (4-14) and C-O (5-12) formed, O-C (4-5) and O-H (12-14) broken",
 ];
 
 describe("an Atom map set to ask which map", () => {
