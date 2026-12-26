@@ -32,6 +32,8 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/shapesOfDrawing.ts": 1,
   // (the layout's own input, its atoms made through readAs: a metal of six whose chelates are given their room - chelatesRoom)
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
+  // (the structure a name reads as, the dictionary's, each of its atoms an element: isKept)
+  "ui/features/Workspace/chem/complexesKept.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked
@@ -68,6 +70,8 @@ const LABEL_AS_TEXT: Record<string, number> = {
   "ui/features/Workspace/chem/facesDrawn.ts": 1,
   // (the drawing read, `drawingOf`, made through readAs: a palladium precatalyst's donors - withChelatePairs)
   "ui/features/Workspace/chem/chelatePairs.ts": 1,
+  // (the drawing read, `drawingOf`, made through readAs, its letters beside `reads`: a label on a bond - liesOnItself)
+  "ui/features/Workspace/chem/namedWhereCrossed.ts": 1,
   // (a SMILES's own atom's element, given to the atom it makes; the drawing read, `drawingOf`, made through readAs - its centres placed anew: rewritten)
   "ui/features/Workspace/conversation/rewriteDraft.ts": 2,
 };

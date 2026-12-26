@@ -3,6 +3,7 @@
  * structures set as a table*): the one text the structures table, and what
  * a conversation is told of a structure, take of a drawing.
  */
+import { allylEndsSet } from "../../../../lib/chem/perception/allylEnds";
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
 import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
@@ -45,7 +46,8 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * across tell something, centres drawn in an AND or OR group
  * (a SMILES would state one configuration of them), wedges that do not
  * read or state nothing - a tert-butyl's carbon drawn with a wedge and a
- * hash, two of its groups alike (`statingNothing`) -, and any centre or double bond the writer cannot state
+ * hash, two of its groups alike (`statingNothing`) -, the side a group is on
+ * of an allyl's end on a metal, syn or anti (lib/chem/perception/allylEnds), and any centre or double bond the writer cannot state
  * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
  * is written with its map number in its bracket ([CH3:1]). A repeat unit
  * is written as often as its count says (chem/repeatUnits); where that is
@@ -144,6 +146,9 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     ...notRead.map(shownAs),
     ...ringsLeft.flat().map(shownAs),
   ]);
+  // (which side of an allyl's end its group is on: no mark of a text says it of an allyl on a metal)
+  const endsLeft = [...allylEndsSet(input, new Map(input.bonds.flatMap((b, k) => (b.allyl ? [[k, b.allyl] as const] : []))))].filter((i) => input.bonds.some((b) => b.allyl && (b.a === i || b.b === i)));
+  for (const i of endsLeft) leftAtoms.add(shownAs(drawn.atoms[i].id));
   const leftBonds = new Set<number>();
   const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
   for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
@@ -151,6 +156,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const left =
     notRead.length > 0 ||
     ringsLeft.length > 0 ||
+    endsLeft.length > 0 ||
     input.atoms.some((a, i) => a.tetra && (grouped.has(i) || !atoms[i].tetra)) ||
     centresLeft.length > 0 ||
     standingLeft.length > 0 ||

@@ -21,6 +21,10 @@ import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
+import { allylEndsOpen, allylsBound } from "../../../../lib/chem/perception/allylEnds";
+import { elementOf } from "../../../../lib/chem/perception/chalcogenEnds";
+import { transitionMetal } from "../../../../lib/chem/perception/elements";
+import { allylEndsDrawn } from "./allylEnds";
 import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
@@ -64,6 +68,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
   const quadruple = new Set(part.bonds.filter(isQuadruple).map((b) => `${drawing.index.get(b.a)},${drawing.index.get(b.b)}`));
   const shaped = shapesOfDrawing(part, drawing);
+  // (which side of an allyl on a metal each group on its ends is, by the group's bond: lib/chem/perception/allylEnds)
+  const sides = allylEndsDrawn(part, drawing, pi);
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
@@ -84,7 +90,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     bonds: drawing.bonds.flatMap((b, k) => {
       if (!ofTheStructure(b)) return [];
       const ct = stereo.cisTrans.get(k);
-      return [{ a: b.a, b: b.b, order: b.order, ...(quadruple.has(`${b.a},${b.b}`) ? { quadruple: true as const } : {}), ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) }];
+      return [{ a: b.a, b: b.b, order: b.order, ...(quadruple.has(`${b.a},${b.b}`) ? { quadruple: true as const } : {}), ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}), ...(sides.has(k) ? { allyl: sides.get(k)! } : {}) }];
     }),
     ...(stereo.axes.length ? { axes: stereo.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(stereo.cumulated.length ? { cumulated: stereo.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
@@ -113,6 +119,18 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
       return (perspective ??= new Map([...recognisedSaid(drawing.atoms, drawing.bonds, cageViews)].filter(([i]) => !drawing.bonds.some((b) => b.wedge?.narrow === i))));
     },
   };
+}
+
+/** The end carbons, by id, of the allyls on a metal in `part` whose group is drawn on neither side, syn nor anti, where that sets something (lib/chem/perception/allylEnds). */
+export const allylEndsNotGiven = (part: Model): number[] => allylsLeft(part).ends;
+
+/** Those ends, and the bonds of every allyl on a metal in `part`, by id: which one is drawn double says nothing, so none has a cis or trans of its own to be given. */
+export function allylsLeft(part: Model): { ends: number[]; bonds: Set<number> } {
+  const out = labelsDrawnOut(part);
+  if (!out.atoms.some((a) => transitionMetal.has(elementOf(a.el)))) return { ends: [], bonds: new Set() };
+  const { input } = identityInputOf(out);
+  const chains = allylsBound(input).map(({ chain }) => new Set(chain.map((i) => out.atoms[i].id)));
+  return { ends: allylEndsOpen(input).map((i) => out.atoms[i].id), bonds: new Set(part.bonds.filter((b) => chains.some((c) => c.has(b.a) && c.has(b.b))).map((b) => b.id)) };
 }
 
 /**

@@ -10,6 +10,7 @@ import { configuredIn3d, unreadIn3d } from "./cip/in3d";
 import { electronsNear } from "./electronsNear";
 import { elementOf } from "./elements";
 import { arrangementsIn3d, shapedIn3d } from "./arrangement";
+import { allylDoubles, allylSides } from "./perception/allylEnds";
 import { ACROSS, boundThrough, degreesAt, facesOf, heldAxes, metalsIn, type Around, type Bound, type FaceApart } from "./heldIn3d";
 import { identity, type IdentityInput } from "./identity";
 import { disagreement, lengthsOff } from "./lengthsOff";
@@ -409,7 +410,11 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   });
   const standing = new Map(clearlyConfiguredFrom(read.list, all.map((_, i) => place(i)), [], moving).doubles.map((d) => [d.bond, { refs: d.ends, cis: d.cis }]));
   const saying = new Set([...byH].flatMap(([k, h]) => (standing.has(k) ? [h] : [])));
-  const told: IdentityInput = { ...solid.input, bonds: solid.input.bonds.map((b, k) => ({ ...b, ...(standing.has(k) ? { stereo: standing.get(k)! } : {}), ...(read.list[k].quadruple ? { quadruple: true as const } : {}) })), ...(arranged.pairs.length ? { arrangements: arranged.pairs } : {}), ...(shaped.length ? { shaped } : {}) } as IdentityInput;
+  // (and the side of each group on an allyl's end: perception/allylEnds)
+  const allylGraph = { atoms: all, bonds: read.list };
+  const allylEnds = allylSides(allylGraph, (i) => ({ x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] }));
+  for (const [k, ct] of allylDoubles(allylGraph, allylEnds)) standing.set(k, { refs: [ct.refs[0], ct.refs[1]], cis: ct.cis });
+  const told: IdentityInput = { ...solid.input, bonds: solid.input.bonds.map((b, k) => ({ ...b, ...(allylEnds.has(k) ? { allyl: allylEnds.get(k)! } : {}), ...(standing.has(k) ? { stereo: standing.get(k)! } : {}), ...(read.list[k].quadruple ? { quadruple: true as const } : {}) })), ...(arranged.pairs.length ? { arrangements: arranged.pairs } : {}), ...(shaped.length ? { shaped } : {}) } as IdentityInput;
   // (each hydrogen an atom of the drawing's own where it is no plain one, or says such a side: kept by the fold as a mapped one is, the mark then taken off)
   const own = { ...told, atoms: told.atoms.map((a, i) => ({ ...a, ...(all[i].radical ? { radical: all[i].radical } : {}), ...(saying.has(i) ? { mapped: true as const } : {}) })) };
   const plain = plainHydrogenAtoms(own);

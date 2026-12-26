@@ -16,17 +16,22 @@ import type { Model } from "../store/types";
  */
 export const ON_EACH_OTHER = 0.1;
 
+/** A drawing's own middle bond, by length: what how near its atoms lie is a share of. */
+export function middleBond(at: Map<number, { x: number; y: number }>, bonds: readonly (readonly [number, number])[]): number {
+  const lengths = bonds
+    .map(([a, b]) => (at.has(a) && at.has(b) ? ownMath.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) : 0))
+    .filter((l) => l > 0)
+    .sort((p, q) => p - q);
+  return lengths[lengths.length >> 1] || NOMINAL_BOND_LENGTH;
+}
+
 /**
  * Atoms on each other, and atoms on bonds, in a drawing (chem/engineLayout `overlapsMade`): within ON_EACH_OTHER of its own middle
  * bond - each two atoms so close ("a|b", the smaller id first), and each atom so close to a bond it is not an end of, along its middle
  * ("a@b-c").
  */
 export function onEachOther(at: Map<number, { x: number; y: number }>, bonds: readonly (readonly [number, number])[]): string[] {
-  const lengths = bonds
-    .map(([a, b]) => (at.has(a) && at.has(b) ? ownMath.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) : 0))
-    .filter((l) => l > 0)
-    .sort((p, q) => p - q);
-  const bond = lengths[lengths.length >> 1] || NOMINAL_BOND_LENGTH;
+  const bond = middleBond(at, bonds);
   const near = ON_EACH_OTHER * bond;
   // (atoms by cells a bond wide: each looked for only near where it is)
   const cell = (v: number) => Math.floor(v / bond);

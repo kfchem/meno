@@ -526,12 +526,15 @@ export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()
  * trifluorotoluene's phenyl are drawn, their OMe and CF3 written; cyclohexylbenzene is drawn, each ring a group of the other's;
  * 4-cyclohexylpiperidine is built on its piperidine, and its Cy written - but for a protecting group doing its work, written whatever
  * it holds (OTs on ethanol).
+ *
+ * `staysDrawn`: how many atoms are to stay drawn beside the labels, where not two - a complex's metal alone, its four PPh3 written.
  */
 export function namedContractions(
   g: ContractGraph,
   keep: ReadonlySet<number> = new Set(),
   written: ReadonlySet<number> = new Set(),
   alkylsDrawn = false,
+  staysDrawn = 2,
 ): Contraction[] {
   const P = prepared(g);
   const was = (f: Found) => (f.atoms.every((a) => P.isH(a) || written.has(a)) ? 1 : 0);
@@ -556,8 +559,8 @@ export function namedContractions(
     const taken = new Set(chosen.flatMap((c) => c.atoms));
     if (taken.has(f.p) || f.atoms.some((a) => taken.has(a) || keep.has(a)) || holdsKept(g, f.atoms)) continue;
     const next = [...chosen, f];
-    if (left(merged(g, P, next, apart)) >= 2) chosen = next;
-    else if (left(merged(g, P, next, new Set([...apart, f.p]))) >= 2) {
+    if (left(merged(g, P, next, apart)) >= staysDrawn) chosen = next;
+    else if (left(merged(g, P, next, new Set([...apart, f.p]))) >= staysDrawn) {
       chosen = next;
       apart.add(f.p);
     }

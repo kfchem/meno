@@ -4,7 +4,7 @@
  * the groups a chemist would write by name written so (lib/chem/contract),
  * as one undo step.
  */
-import { contractGraph, hiddenIn, labelTrials, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
+import { contractGraph, hiddenIn, labelTrials, namedContractions, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
@@ -17,7 +17,8 @@ import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
-import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
+import { inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
@@ -26,7 +27,7 @@ import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/dr
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
-import { LetGo } from "../../../../lib/work/keptWorker";
+import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -265,8 +266,10 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: Readonl
  * on or an orbital is on, each of a ring filled with a colour or given a circle, each with such a mark, each single one drawn bold, hashed
  * or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or whose
  * atoms are not all bold or numbered alike, so that a group written is of one look, which its label takes. A label on the page with any of these goes into no larger one.
+ * `edges`: a front edge of two bold bonds, a ring of a PPh3 seen from its corner, taken for Clean-up's own too - where the fewest names
+ * of a complex are looked for, or its PPh3 drawn out so could not be written again.
  */
-function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): { atoms: Map<number, Stayed["why"]>; bonds: Map<number, Stayed["why"]> } {
+function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined, edges: boolean): { atoms: Map<number, Stayed["why"]>; bonds: Map<number, Stayed["why"]> } {
   const atoms = new Map<number, Stayed["why"]>();
   const bonds = new Map<number, Stayed["why"]>();
   const at = new Map(m.atoms.map((a) => [a.id, a]));
@@ -280,7 +283,8 @@ function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): 
   const drawnOut = new Map(out.flatMap((l) => [...l.ids].map((id) => [id, l.atom] as const)));
   const numbered = (a: Atom) => (drawnOut.get(a.id) ?? a).numberShown;
   // (the front edge of a ring drawn in perspective: bold, a wedge widening to it at either end - Clean-up's own, as a phenyl's on a phosphine)
-  const widens = (b: Model["bonds"][number], id: number) => m.bonds.some((w) => w !== b && w.display === "wedge" && w.narrow !== id && (w.a === id || w.b === id));
+  const widens = (b: Model["bonds"][number], id: number, along = edges): boolean =>
+    m.bonds.some((w) => w !== b && (w.a === id || w.b === id) && ((w.display === "wedge" && w.narrow !== id) || (along && w.display === "bold" && widens(w, w.a === id ? w.b : w.a, false))));
   for (const b of m.bonds) {
     const [p, q] = [at.get(b.a)!, at.get(b.b)!];
     if (p.el === "H" || q.el === "H") continue;
@@ -637,6 +641,10 @@ export type From = ({ kind: "drawn"; ids: FreeIds } | { kind: "new"; ids?: undef
   referred?: ReadonlySet<number>;
   /** What the page's arrows, orbitals, filled rings and atom maps name of it (./tiedTo): in no label written, and a label a map was made of left as it is. */
   tied?: Tied;
+  /** Which of its groups that have a name are written by it, every other drawn out (./namedWhereCrossed `fewestNamed`): put down, and cleaned up where the key's own drawing lies on itself. */
+  named?: NamedOf;
+  /** The labels on its drawing drawn out, once for all the drawings tried of it with groups named (`named`): each names them by the same ids. */
+  labelsOut?: { page?: ReturnType<typeof labelsOut> };
   /** Aborted once nobody waits for it any more - the drawing changed, the paste undone: what is asked of the engine is let go of, and it is refused (`LetGo`). */
   signal?: AbortSignal;
 };
@@ -726,12 +734,43 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * ("asItLies", `groupsLaid`); a structure with none of these as ever. `shape`: that drawing as it comes ("asItComes"),
  * or folded toward a width by a height, with the way round asked for its frame (chem/toShape); one that comes no nearer, refused.
  *
+ * A complex on the page, *Labels* *Auto*: where the drawing so made lies on itself (./namedWhereCrossed `liesOnItself`), it is drawn as one
+ * put down is (`laidOut`) - its groups drawn out but for the fewest names that show it well, by the same `fewestNamed` - if that lies on
+ * itself at fewer places.
+ *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
  * rewrite of some atoms (conversation/rewriteDraft) is ruled to move no atom it keeps; a record read from a file without coordinates
  * (lib/io/unplaced) is the pure library's, which cannot call this; a group is laid onto its bond (document `expandAbbreviation`,
  * lib/chem/abbreviationPlace); *Draw as chair* is the chemist's own projection.
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
+  if (from.kind === "new" || from.named || options.labels !== "auto" || !part.atoms.some((a) => isMetal(readAs(a)))) return drawnAsAsked(part, from, options, style);
+  const own = await drawnAsAsked(part, from, options, style);
+  const lying = liesOnItself(drawnModel(own)).length;
+  if (!lying) return own;
+  // (a complex the key's own way lays over itself: as it is put down - its groups drawn out but for the fewest names that show it well)
+  const { signal } = from;
+  const over = (e: unknown) => !!signal?.aborted || e instanceof LetGo;
+  const made = new Map<Model, Cleaned>();
+  const once: From = { ...from, labelsOut: {} };
+  const fewest = await fewestNamed(
+    async (named) => {
+      const done = await drawnAsAsked(part, { ...once, named }, { ...options, labels: "drawnOut" }, style);
+      const drawn = drawnModel(done);
+      made.set(drawn, done);
+      return drawn;
+    },
+    () => true,
+    (e) => over(e) || e instanceof NotInTime,
+  ).catch((e: unknown) => {
+    if (over(e)) throw e;
+    return null;
+  });
+  return fewest && liesOnItself(fewest).length < lying ? made.get(fewest)! : own;
+}
+
+/** `drawnAfresh`, by the groups `options.labels` asks for, or `from.named` names, whether or not a complex so drawn lies on itself. */
+async function drawnAsAsked(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   const was = configurationStated(part, from);
   const faces = facesStated(part, from);
   const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
@@ -864,7 +903,10 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     const why = from.tied?.mapped.has(a.id) ? "map" : from.tied?.atoms.has(a.id) && a.unsure ? "mark" : null;
     return why ? [{ atoms: [a.id], label: true, why }] : [];
   });
-  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)), options.labels === "drawnOut");
+  // (every group drawn out as asked: by the chemist, or put down - not where the key looks for the fewest names)
+  const allOut = options.labels === "drawnOut" && !(from.named && from.kind === "drawn");
+  const drawOut = () => labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)), allOut);
+  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await (from.labelsOut ? (from.labelsOut.page ??= drawOut()) : drawOut());
   const m = page.model;
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
@@ -874,7 +916,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   // (each atom's H not drawn as the page counts them, so that no label written loses or adds one)
   const undrawn = undrawnHydrogens(m);
   // (what an arrow or a map on the page names, or what is put on part of a group: drawn)
-  const held = heldDrawn(m, page.out, from.tied);
+  const held = heldDrawn(m, page.out, from.tied, !!from.named);
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge, hs: undrawn.get(a.id) ?? 0 })),
     m.bonds.map((b) => ({
@@ -911,7 +953,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   const labelsOf = labelsThatHold(m, saying);
   // (asked for every group by its name, or for every one drawn out: those left as they were, each with why)
   const stayed = [
-    ...(options.labels === "drawnOut" ? stays : []),
+    ...(allOut ? stays : []),
     ...(options.labels === "byName" || options.labels === "byNameAlkylsDrawn"
       ? groupsHeld(m, held, labelsOf(labelTrials(unheld(graph), others, options.labels, written).next().value || []), labelsOf(labelTrials(graph, keep, options.labels, written).next().value || []))
       : []),
@@ -922,6 +964,16 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   // (and, a shape asked for, the drawing so made folded toward it, the way round asked for its frame: chem/toShape. One asked flat that has
   //  no flat drawing is folded no further: `takenOn` says so)
   const shaped = async (t: Trial): Promise<Trial> => (ratio && !t.laid.notFlat ? { ...t, laid: await laidToShape(m, t, ratio, wayRound, signal) } : t);
+  const placed = from.kind === "new";
+  const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
+  // (some of a complex's groups by name, and no other: laid out so, once - one of them a label of the drawing's as it was, that label)
+  const byName = options.labels !== "drawnOut" ? null : from.named?.(m, labelsOf(namedContractions(graph, keep, written, false, 1)));
+  if (byName?.length) {
+    const t = await trialLaying(m, [...byName], read, flat, layingNow, page.out)();
+    await breathFor(signal);
+    const same = writtenBack(t.labels, page.out);
+    return turned({ labels: t.labels.filter((l) => !same.has(l.at)), drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))), part: t.part, change: takenOn(await shaped(t), style, flat, placed) });
+  }
   let best: Trial | null = null;
   let bare: Trial | null = null;
   // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
@@ -940,9 +992,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     trial = trials.next(t.hidden);
   }
   await breathFor(signal);
-  const placed = from.kind === "new";
   const change = takenOn(await shaped(best!), style, flat, placed);
-  const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
     return turned({
@@ -1120,7 +1170,7 @@ function trialLaying(
     ? { atoms: written0.atoms.map((a) => own.get(a.id) ?? a), bonds: written0.bonds.map((b) => (b.order === 2 && marks.has(b.id) && marks.get(b.id) !== b.stereo ? { ...b, stereo: marks.get(b.id) } : b)) }
     : written0;
   const job = jobOf(written, m, read, flat);
-  const laying = lay(job.input, read.signal);
+  const laying = lay(inputLaid(job, written), read.signal);
   let trial: Promise<Trial> | null = null;
   return () => (trial ??= laying().then((laid) => ({ labels, part: written, job, laid, hidden: hiddenIn(job.input, laid) })));
 }
@@ -1265,6 +1315,7 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
     ...(configuration ? { configuration } : {}),
     ...(given.own ? { own: given.own.flatMap(centreOnto) } : {}),
     ...(given.shaped ? { shaped: given.shaped.flatMap((x) => renumbered(x, atom) ?? []) } : {}),
+    ...(given.ends ? { ends: given.ends.flatMap((x) => ((a) => (a ? [{ ...x, atoms: [a[0], a[1]] as const }] : []))(atoms(x.atoms))) } : {}),
   };
 }
 
@@ -1782,7 +1833,9 @@ function withGiven(read: LayoutJob, model: Model, given: Given, ungivenDoubles: 
   const own = given.own ?? [];
   // (and which face of a ring bound face-on its metal is on, where a molecule in 3D says it, or the text's marks at the ring's atoms: chem/facesDrawn)
   const faces = given.faces ?? facesGiven(job.input, [...(c?.centres ?? []), ...own]);
-  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
+  const side = (b: { a: number; b: number }) => given.ends?.find((x) => x.atoms.includes(b.a) && x.atoms.includes(b.b))?.side;
+  const sided = given.ends?.length ? { bonds: job.input.bonds.map((b) => (side(b) ? { ...b, allyl: side(b)! } : b)) } : {};
+  const input = { ...job.input, ...sided, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
   if (!c && !own.length) return { ...job, given: true, stated: true, input };
   const n = job.ids.length;
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
@@ -1897,7 +1950,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * has them, and not marked as not given. `unplaced`: a structure nobody has drawn yet - Meno's own reading of a SMILES, its atoms not laid
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
  * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
- * form is known only from its first layout. `signal`: `From.signal`.
+ * form is known only from its first layout. `signal`: `From.signal`. A complex keeps by name those of its groups that drawn out would lie on
+ * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`).
  */
 export async function laidOut(
   model: Model,
@@ -1908,14 +1962,51 @@ export async function laidOut(
   arranged: ReadonlySet<number> = new Set(),
   unplaced = false,
   signal?: AbortSignal,
-  options: CleanUpOptions = PLACED,
+  shows: (drawn: Model) => boolean = () => true,
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, options, style));
+  const from: From = { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) };
+  if (!model.atoms.some((a) => isMetal(readAs(a)))) return laidOutOnce(model, from, style);
+  return fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime);
+}
+
+/**
+ * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
+ * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
+ * (`laidOut`) where that lies on itself at fewer places. Dropped with `signal`.
+ */
+export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  if (!complexToLay(drawn)) return drawn;
+  const laid = await laidOut(drawn, style, undefined, undefined, true, undefined, undefined, signal).catch((e: unknown) => {
+    if (signal?.aborted) throw e;
+    return drawn;
+  });
+  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : drawn;
+}
+
+/** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */
+const complexToLay = (drawn: Model): boolean => drawn.bonds.length > 0 && drawn.atoms.some((a) => isMetal(readAs(a))) && liesOnItself(drawn).length > 0;
+
+/** `model` laid out as `laidOut` says, with the groups `from.named` writes by name, if any: once whole, then each of its pieces, or a complex, once more as the key lays it out. */
+async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promise<Model> {
+  const { signal } = from;
+  let options = PLACED;
+  const named = from.named && ((m: Model, groups: readonly WrittenAsLabel[]) => {
+    const chosen = from.named!(m, groups);
+    // (what is written by name here stays so when it is laid out once more)
+    if (chosen?.length) options = { ...PLACED, labels: "kept" };
+    return chosen;
+  });
+  const whole = drawnModel(await drawnAfresh(model, { ...from, ...(named ? { named } : {}) }, PLACED, style));
   // (a complex too, though it is one piece: a metal's four bonds, as they grew, are nearer the X or the upright cross, and the key lays it
   //  out in that form - so what is put down is what the key gives. Where the key refuses it, it stays as laid out)
+  if (piecesOf(whole).length < 2 && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
+  return eachAgain(whole, options, style, signal);
+}
+
+/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out; a structure of one piece the key refuses, as it is. */
+async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const alone = piecesOf(whole).length < 2;
-  if (alone && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
   const ids = freeIdsOf({ nextId: nextFree(whole) });
   const again = (atoms: Set<number>) =>
@@ -1927,6 +2018,12 @@ export async function laidOut(
   if (!pieces.length) return whole;
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
+
+/**
+ * A complex laid out ahead by `complexPlaced`, its groups by name chosen (./complexesKept), in `style`: laid out once more, those names
+ * kept, so that its bonds have the room this style's letters take.
+ */
+export const complexInStyle = (kept: Model, style: DrawingStyle, signal?: AbortSignal): Promise<Model> => eachAgain(kept, { ...PLACED, labels: "kept" }, style, signal);
 
 /**
  * The double bonds a structure's own text leaves without a configuration that could have one, by the drawing's indices (layout/drawn

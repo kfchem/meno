@@ -1386,7 +1386,9 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
   try {
     const linked = (drawn: Model) => {
       const link: (number | null)[] = m.atoms.map(() => null);
-      read.atoms.forEach((a, k) => (link[a.from] = drawn.atoms[k]?.id ?? null));
+      // (by its atoms' ids: a complex's group written by its name has only the atom the name stands at)
+      const there = new Set(drawn.atoms.map((a) => a.id));
+      read.atoms.forEach((a, k) => (link[a.from] = there.has(model.atoms[k].id) ? model.atoms[k].id : null));
       return link;
     };
     const faces = facesGivenIn3d(m, frame, model, linked(model));
@@ -1489,7 +1491,8 @@ async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, sty
   const open = faces.filter((f) => !facesHeld([f], model)).map((f) => ({ el: drawn.atoms.find((a) => a.id === f.metal)!.el, metal: f.metal, atoms: f.ring }));
   // (a charge it is read with that neither the file nor its run gives, said as of Meno's own reading)
   const charge = ordersUnknown || m.calc?.charge != null || m.atoms.some((a) => metal.has(a.el)) ? null : netCharge(m.atoms, model.atoms);
-  return { model, link, ordersUnknown, unsaid: unsaidWords({ axes: 0, metals: [], hands: [], faces: open, ions: [], charge, oxygen: false, ran: null }), doubtful: [] };
+  const there = new Set(model.atoms.map((a) => a.id));
+  return { model, link: link.map((id) => (id != null && there.has(id) ? id : null)), ordersUnknown, unsaid: unsaidWords({ axes: 0, metals: [], hands: [], faces: open, ions: [], charge, oxygen: false, ran: null }), doubtful: [] };
 }
 
 /** A molecule's bonds in a frame, each of its bonds from a metal to the middle of a ring, a chain or a double bond (`centres`) as one to each of its atoms, as a file of coordinates has them: what the reading of it takes (lib/chem/heldIn3d `boundThrough`). */

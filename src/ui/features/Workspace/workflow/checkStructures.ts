@@ -17,6 +17,7 @@ import { adductOf } from "../../../../lib/chem/abbreviations";
 import { electronsOf, type PieceElectrons } from "../../../../lib/chem/electrons";
 import { countedDrawn, type CountedDrawn } from "../../../../lib/chem/molWriter";
 import { alwaysIonic, ionic, metal } from "../../../../lib/chem/perception/elements";
+import { allylEndsNotGiven } from "../chem/identityOf";
 import { partsAsked } from "../chem/make3d";
 import { marksOf } from "../chem/marks";
 import type { AskedAnswer, Model } from "../store/types";
@@ -50,12 +51,13 @@ export const CHECK_OPTIONS: readonly Option[] = [
  * number all the same, and those whose hydrogens the drawing leaves open
  * (`hydrogens`: a ring's N on a metal), and whether a C=C on a metal in it
  * was read as an alkyne's complex and may have been meant for an alkene
- * (`alkyne`) - or set aside with why and its kind; one whose electrons the
+ * (`alkyne`), and whether a group on the end of an allyl on a metal is
+ * drawn neither syn nor anti (`ends`) - or set aside with why and its kind; one whose electrons the
  * drawing does not say are paired, with the atoms drawn that hold them, by
  * id, and what it is once they are said to be (`open`).
  */
 export type Checked = Kept | { aside: string; kind: string; open?: { atoms: number[]; paired: Checked } };
-type Kept = { as: "drawn"; untold?: string[]; odd?: string[]; hydrogens?: string[]; alkyne?: true };
+type Kept = { as: "drawn"; untold?: string[]; odd?: string[]; hydrogens?: string[]; alkyne?: true; ends?: true };
 
 /** Atoms said as a chemist reads them: their elements, each once, in the order met - "C, O". */
 export function described(atoms: readonly { el: string }[]): string {
@@ -81,7 +83,7 @@ export type ReadAtom = { el: string; charge: number };
 export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: (ReadAtom & { id?: number })[]; beyond: ReadAtom[]; multiplicity: number | null; oxygen?: true };
 
 /** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; its atoms on a metal whose hydrogens the drawing leaves open (`open`), and whether a C=C on one is read as an alkyne's complex (`alkyne`; lib/chem/perception/faceOn); where it has no part, what is drawn in place of one (`alone`). */
-export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; open?: { el: string }[]; alkyne?: true; alone?: { el: string }[] };
+export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; open?: { el: string }[]; alkyne?: true; ends?: true; alone?: { el: string }[] };
 
 /** A structure drawn as the step reads it. A label that is no structure alone - an R, one Meno does not know - is none of its parts. */
 export function readOf(drawn: Model): ReadStructure {
@@ -97,6 +99,7 @@ export function readOf(drawn: Model): ReadStructure {
     pieces,
     ...(open.length ? { open } : {}),
     ...(faceOnAsAlkyne(atoms, bonds).length ? { alkyne: true as const } : {}),
+    ...(allylEndsNotGiven(drawn).length ? { ends: true as const } : {}),
   };
 }
 
@@ -176,7 +179,8 @@ function compoundOf({ atoms, bonds, stars }: CountedDrawn, of: readonly number[]
  * (lib/chem/electrons), but that there is one is known, and is said.
  * One with no part to check, a label alone, is set aside, saying so.
  * Of one kept, the atoms whose hydrogens the drawing leaves open are named,
- * and a C=C on a metal read as an alkyne's complex is told of.
+ * and a C=C on a metal read as an alkyne's complex is told of, and an allyl
+ * on a metal with a group on its end neither syn nor anti.
  */
 export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const found = judged(read, keep);
@@ -184,10 +188,10 @@ export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked 
   return withLeftOpen(found, read);
 }
 
-/** One kept, with the atoms whose hydrogens the drawing leaves open, and whether a C=C on a metal in it was read as an alkyne's complex. */
+/** One kept, with the atoms whose hydrogens the drawing leaves open, and whether a C=C on a metal in it was read as an alkyne's complex, and whether an allyl's end is given no side. */
 function withLeftOpen(found: Checked, read: ReadStructure): Checked {
   if (!("as" in found)) return found;
-  return { ...found, ...(read.open?.length ? { hydrogens: [...new Set(read.open.map((a) => a.el))] } : {}), ...(read.alkyne ? { alkyne: true as const } : {}) };
+  return { ...found, ...(read.open?.length ? { hydrogens: [...new Set(read.open.map((a) => a.el))] } : {}), ...(read.alkyne ? { alkyne: true as const } : {}), ...(read.ends ? { ends: true as const } : {}) };
 }
 
 const ODD = "a radical: an odd number of electrons, so at least one unpaired";
@@ -263,7 +267,8 @@ export function* checkedInTurns(drawn: readonly Model[], keep: ReadonlySet<Check
  * kept with an odd number of electrons (Cu)" - and how many hold a ligand
  * whose hydrogens it does not tell: "1 with hydrogens the drawing leaves
  * open (N)" - and how many have a C=C on a metal read as an alkyne's
- * complex, and how the alkene is drawn.
+ * complex, and how the alkene is drawn, and how many have a group on the
+ * end of an allyl on a metal that is drawn neither syn nor anti.
  */
 export function untoldSaid(answers: readonly Checked[]): string | null {
   const line = (of: "untold" | "odd" | "hydrogens", words: string) => {
@@ -275,7 +280,9 @@ export function untoldSaid(answers: readonly Checked[]): string | null {
   };
   const alkynes = answers.filter((a) => "as" in a && a.alkyne).length;
   const asAlkyne = alkynes ? [`${alkynes} with a C=C on a metal read as an alkyne complex (an alkene: one line to the middle of the C=C, or dashed lines)`] : [];
-  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons"), ...line("hydrogens", "with hydrogens the drawing leaves open"), ...asAlkyne].join(" \u00b7 ") || null;
+  const ends = answers.filter((a) => "as" in a && a.ends).length;
+  const noSide = ends ? [`${ends} with an allyl's syn or anti not given`] : [];
+  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons"), ...line("hydrogens", "with hydrogens the drawing leaves open"), ...asAlkyne, ...noSide].join(" \u00b7 ") || null;
 }
 
 /** How many of the atoms that leave it open the step's line names. */

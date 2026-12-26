@@ -23,6 +23,7 @@ import { AROMATIC_BOND, kekuleOrders } from "./kekulize";
 import { isMetal, type Arranged } from "../layout/perceive";
 import { lonePairsIn3d } from "./lonePairsIn3d";
 import { acrossOfFive, cornersOf, standingOf, type Direction } from "./donorShape";
+import { allylSides } from "./perception/allylEnds";
 import { arrangedCentre, cagesCorner, shapedCentre } from "./perception/elements";
 import { fiveEndsAlike } from "./perception/fold";
 import type { Polyhedral } from "./perception/polyhedral";
@@ -210,7 +211,8 @@ export function shapedIn3d(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[
  * their metals' donors across (`arrangementsIn3d`) are, and how the donors
  * of a centre of five or six stand (`shapedIn3d`: the two hands of an
  * octahedron, the axial and equatorial places of a bipyramid), with the
- * configurations of their ligands where those are (`configurationsIn3d`),
+ * configurations of their ligands where those are (`configurationsIn3d`)
+ * and the side of each group on an allyl's end (./perception/allylEnds),
  * whatever order their atoms are in: lib/chem/identity's key of the
  * molecule with those pairs and those configurations, a metal whose places give none filled
  * in where every pairing would write it the same (NiCl4 2- tetrahedral and
@@ -233,9 +235,11 @@ export function arrangementKey(atoms: readonly AtomIn3d[], bonds: readonly BondI
   //  compounds, which a key of the pairs beside a key of the hands would make one)
   const { tetra, sides } = configurationsIn3d(atoms, bonds, xyz, around, written);
   const { shaped, unread } = shapedIn3d(atoms, bonds, xyz, arrangements);
+  // (a group on the end of an allyl on a metal: syn or anti, two compounds)
+  const ends = allylSides({ atoms, bonds: bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: written[k] })) }, (i) => ({ x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] }));
   const input: IdentityInput = {
     atoms: atoms.map((a, i): IdentityAtom => ({ el: a.el, hs: 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(tetra.has(i) ? { tetra: tetra.get(i)! } : {}) })),
-    bonds: bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: written[k], ...(sides.has(k) ? { stereo: sides.get(k)! } : {}) })),
+    bonds: bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: written[k], ...(sides.has(k) ? { stereo: sides.get(k)! } : {}), ...(ends.has(k) ? { allyl: ends.get(k)! } : {}) })),
     ...(arrangements.length ? { arrangements } : {}),
     ...(shaped.length ? { shaped } : {}),
   };

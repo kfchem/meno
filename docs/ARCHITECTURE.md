@@ -199,6 +199,8 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
                           frames/ holds the app's pictures its story steps through
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
+scripts/complexes         the finished drawings of the dictionary's complexes, made ahead by the app's own
+                          code (npm run complexes; docs/LAYOUT-2D.md, *A complex put down*)
 scripts/figure/draw, scripts/figure/still, scripts/document
                           figures as SVG, pictures in 3D as PNG and a workspace, each made from a manifest
                           by the app's own code, without the app (docs/MANIFESTS.md)
@@ -406,6 +408,12 @@ Meno's log too (*Meno's log*).
 | The column | `Workspace.tsx`, `ColumnBoundary` round `TextColumn` | at the column's top right; **Hide** closes the column, its texts and PDFs kept | slides the column back in |
 | A tab | `ui/views/Deck.tsx`, round each tab's view | at the top of the tab | lets go of what its canvas was in the middle of |
 | The window | `App.tsx`, round all it draws | at the top of the window, which can be dragged by any of it meanwhile; **Close Meno** | lets go of what every canvas was in the middle of |
+
+What is laid over the drawing and is not it fails by itself: the selection
+and the marks on the drawing are each in a boundary of their own inside the
+canvas (`components/DrawnAlone`). Nothing is in their place then, the rest of
+the page is drawn and worked with as before, a notice says which cannot be
+shown, and it is drawn anew once the drawing or what is selected changes.
 
 Each part is caught by the nearest of them: the canvas's scene (react-three-
 fiber passes an error inside its `<Canvas>` out to the tree round it) and

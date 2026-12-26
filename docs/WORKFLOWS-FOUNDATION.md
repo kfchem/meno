@@ -1221,6 +1221,26 @@ drawn, aromatic rings as one form.* What that means, plainly:
   Br on it and its own sense given. A metal elsewhere in the drawing says
   nothing of a cage. A bridge of four atoms or more keeps bridgeheads in and
   out apart, with a metal on it as without;
+- **an allyl on a metal** (eta-3, `perception/allylEnds`) is compared in one
+  form, however it is drawn: on one bond to its middle, with a line to each of
+  its three carbons, or with a line to one end and a bond to the double bond of
+  the other two; its two C-C bonds of one kind, and a charge drawn on an end the
+  middle carbon's. So a 1-methylallyl is one ligand from whichever end it is
+  written. A group on an end carbon is **syn** (on the side of the middle
+  carbon's hydrogen) or **anti** (on the other end's side), read from where it is
+  drawn, flat or with depth, and the two are two compounds; the text says it at
+  the group's bond (`:1syn`, `:1anti`). A molecule in 3D is read the same way,
+  so its drawing has that side, and conformers whose groups stand on two sides
+  are two configurations (`lib/chem/arrangement` `arrangementKey`). A group on a wavy bond, wherever it
+  is, one drawn on the line of the end's bond, or two on one side of it, says
+  neither: a third structure, its side not given, as a double bond with a wavy
+  bond beside it or drawn straight on is; the ways of drawing it are one. Nothing is said where it sets
+  nothing: the end's two groups alike (3-methylbut-2-enyl), or its bond in a
+  ring of seven or fewer (cyclohexenyl, anti by its ring). An allyl with a
+  wedge read at one of its carbons is compared as drawn. A
+  cyclopentadienyl, an arene and a diene are as they were. The key a file
+  keeps of a structure with such an allyl is another than it was, so a step's
+  values for one are asked for again;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
   - two octahedra that share an edge drawn in plain lines, their axial

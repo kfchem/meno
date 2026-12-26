@@ -354,10 +354,10 @@ export default function QuickAdd({
   onOrbital?: (form: OrbitalForm, press: React.PointerEvent) => void;
   /** A table's icon pressed: it comes along from there. */
   onTable?: (press: React.PointerEvent) => void;
-  /** A SMILES drawn where Quick Add was opened: done, or failing with what to say - or let go of as `drawing` ends, by Stop in the field. */
+  /** A SMILES drawn where Quick Add was opened: done, or failing with what to say - or let go of as `drawing` ends, by Stop in the field or by another text typed. */
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
-  /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
-  onNamed?: (label: string) => void;
+  /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label, waited for and let go of as a SMILES is. */
+  onNamed?: (label: string, drawing: AbortController) => Promise<void>;
   /**
    * A compound found by its name through a plugin filling the names role (`service`, its name), chosen to be drawn: done, or
    * failing with what to say (chem/nameLookup) - put down where Quick Add was opened, should it have closed meanwhile by anything but
@@ -636,7 +636,7 @@ function SmilesField({
   /** The words it was opened with not drawn as they were entered: something of them is said, or there is a choice to make. */
   onWaits?: () => void;
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
-  onNamed?: (label: string) => void;
+  onNamed?: (label: string, drawing: AbortController) => Promise<void>;
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
   onSaid?: (words: string) => void;
   /** The Quick Add it is in, as a look-up sent from it hears of it: let go by Escape, or closed otherwise and going on. */
@@ -652,7 +652,7 @@ function SmilesField({
   // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
   const [needs, setNeeds] = useState<RoleId | null>(null);
   const [busy, setBusy] = useState(false);
-  // (what is being laid out for the field, said under it once it takes longer than a moment, with Stop: a protein's chain takes minutes)
+  // (what is being laid out for the field - typed as a SMILES or by its name, or found - said under it once it takes longer than a moment, with Stop: a protein's chain takes minutes)
   const layingSince = useSinceAMoment(busy);
   // (where chemistry stands while it is got ready or started: one line under the field - a SMILES typed meanwhile is drawn all the same, Meno reading it itself)
   const chem = useChem();
@@ -721,17 +721,36 @@ function SmilesField({
     setError(null);
     setNeeds(null);
   }, [seed]);
-  /** The SMILES read and drawn; or why not - the characters at fault selected in the field, where Meno's reader says where (./quickAddSmiles). */
-  const read = (smiles: string) => {
-    foundAgain.current = null;
+  /** Something begun to be laid out for the field - a SMILES, a name of the dictionary's, a compound found - said and let go of alike, whichever it is. */
+  const drawingBegun = (): AbortController => {
     reading.current = true;
     setBusy(true);
     setError(null);
+    return (ask.drawing = new AbortController());
+  };
+  /** It drawn, or not; unless it was let go of since, and another may be under way. */
+  const drawingDone = (drawing: AbortController) => {
+    if (ask.drawing !== drawing) return;
+    ask.drawing = null;
+    reading.current = false;
+    setBusy(false);
+  };
+  /** What is being laid out for the field let go of - Stop pressed, or the text changed: nothing of it comes, and the field stays, ready for what stands in it. */
+  const letGoDrawing = () => {
+    const drawing = ask.drawing;
+    if (!drawing) return;
+    drawing.abort();
+    drawingDone(drawing);
+  };
+  /** The SMILES read and drawn, or a name of the dictionary's (`by`: `onNamed`); or why not - the characters at fault selected in the field, where Meno's reader says where (./quickAddSmiles). */
+  const read = (smiles: string, by = onSmiles) => {
+    foundAgain.current = null;
     setNeeds(null);
-    const drawing = (ask.drawing = new AbortController());
-    void readSmiles(smiles, (s) => onSmiles(s, drawing), rolePlugin("smiles")?.name ?? "Its plugin")
+    const drawing = drawingBegun();
+    void readSmiles(smiles, (s) => by(s, drawing), rolePlugin("smiles")?.name ?? "Its plugin", by === onSmiles ? "SMILES" : "compound")
       .then((r) => {
-        if (!r) return;
+        // (let go of: nothing went wrong)
+        if (!r || drawing.signal.aborted) return;
         setError(r.error);
         setNeeds(r.needs);
         const field = input.current;
@@ -741,19 +760,13 @@ function SmilesField({
           field.setSelectionRange(fault[0], fault[1]);
         }
       })
-      .finally(() => {
-        reading.current = false;
-        setBusy(false);
-      });
+      .finally(() => drawingDone(drawing));
   };
   /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
   const draw = (found: FoundBy, name: string): Promise<void> => {
     if (!onFound) return Promise.resolve();
     foundAgain.current = null;
-    reading.current = true;
-    setBusy(true);
-    setError(null);
-    const drawing = (ask.drawing = new AbortController());
+    const drawing = drawingBegun();
     return onFound(found.f, found.by.name, ask, drawing)
       .catch((e: unknown) => {
         // (let go of: nothing went wrong)
@@ -768,10 +781,7 @@ function SmilesField({
         setError(r.error);
         setNeeds(r.needs);
       })
-      .finally(() => {
-        reading.current = false;
-        setBusy(false);
-      });
+      .finally(() => drawingDone(drawing));
   };
   /** The text looked up at the plugins that take it, in turn, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
   const lookUp = (name: string) => {
@@ -822,7 +832,7 @@ function SmilesField({
     else if (does === "beside" && chosen?.as === "label") onGroup!.draw(chosen);
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
     else if (does === "look up") lookUp(smiles);
-    else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
+    else if (does === "named" && chosen?.as === "label") read(chosen.label, onNamed!);
     // (a peptide's line: its SMILES, laid out and put down as one typed is)
     else if (does === "peptide" && chosen?.as === "peptide") read(chosen.smiles);
     else read(smiles);
@@ -866,8 +876,9 @@ function SmilesField({
           setChoice(null);
           setError(null);
           setNeeds(null);
-          // (another text: a lookup under way for the last is let go, and what it found with it)
+          // (another text: what was asked for by the last is let go - a lookup under way, and what it found, and what is being laid out)
           letGo();
+          letGoDrawing();
         }}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -949,7 +960,7 @@ function SmilesField({
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => ask.drawing?.abort()}
+              onClick={letGoDrawing}
               className="h-6 shrink-0 rounded-full px-2 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
             >
               Stop

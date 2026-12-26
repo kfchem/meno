@@ -1,6 +1,8 @@
 import type { Drawn, EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
-import { styleOf } from "../../../../lib/chem/style";
+import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
+import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
+import type { Layout2D } from "../../../../lib/layout/engine";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
@@ -10,7 +12,9 @@ import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
-import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
+import { complexPlaced, drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
+import { complexKept } from "../chem/complexesKept";
+import { layOut } from "../chem/layOut";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
 import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
@@ -314,9 +318,25 @@ export function templateTyped(store: { getState(): EditorState }, asked: NonNull
  * labelled, drawn out where it is (`expandAbbreviation`), one function for
  * both. Given its `group`, that structure drawn out so: a group typed put
  * down on its own, whole (`putDownGroup`). No plugin is asked: the
- * dictionary has its structure.
+ * dictionary has its structure. `laid`: its layout, where that was made
+ * already (`namedArriving`).
  */
-export function namedDrawn(label: string, group?: GroupStructure): Model {
+export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2D): Model {
   const doc = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: label }], bonds: [] }, nextId: 2 };
-  return expandAbbreviation(doc, 1, group).model;
+  return expandAbbreviation(doc, 1, group, undefined, laid).model;
+}
+
+/**
+ * What the dictionary has by the name `label`, as it is put down by Quick
+ * Add, in `style`: a complex's finished drawing, where that is kept
+ * (chem/complexesKept); else as `namedDrawn` draws it, laid out off the
+ * thread the page is drawn on, and a complex whose groups lie on something
+ * so as one typed as a SMILES is (chem/cleanUp `complexPlaced`). Let go of
+ * with `signal`.
+ */
+export async function namedArriving(label: string, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  const s = labelRead(label, []);
+  if (!s) return namedDrawn(label);
+  const kept = await complexKept(s, style, signal);
+  return kept ?? complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal);
 }

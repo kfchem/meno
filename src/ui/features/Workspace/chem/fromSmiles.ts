@@ -3,7 +3,6 @@ import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
-import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -17,7 +16,7 @@ import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type NotShown as MarkNotShown, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
 import { octahedronUnshownSaid } from "../../../../lib/chem/smilesMeaning";
 import { drawingOf as drawingOfModel } from "./drawing";
-import { identityInputOf, labelsDrawnOut } from "./identityOf";
+import { allylsLeft, identityInputOf, labelsDrawnOut } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
@@ -78,8 +77,13 @@ export async function smilesArriving(text: string, style?: DrawingStyle, after: 
     const block = blockOf(withoutStereoOpen(drawn));
     await turn();
     const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
-    const own = (open: { atoms: number[] }) => ({ ...open, atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])) });
-    return opensOf(block.molblock, own, stop);
+    const allyls = allylsLeft(drawn);
+    const own = (open: { atoms: number[]; bonds?: number[] }) => ({
+      ...open,
+      atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])),
+      bonds: (open.bonds ?? []).filter((i) => !allyls.bonds.has(block.bonds[i])),
+    });
+    return opensOf(block.molblock, own, allyls.ends.length, stop);
   };
   return { ...drawn, opens };
 }
@@ -98,21 +102,22 @@ export function opensAt(model: Model, atoms: readonly number[]): Opens {
     const block = blockOf(part);
     await turn();
     const ends = new Map(part.bonds.map((b) => [b.id, [b.a, b.b]]));
+    const allyls = allylsLeft(part);
     const mine = (i: number) => (ends.get(block.bonds[i]) ?? [NaN]).every((id) => place.has(id));
     const own = (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => ({
       atoms: open.atoms.flatMap((i) => (place.has(block.atoms[i]) ? [place.get(block.atoms[i])!] : [])),
-      bonds: (open.bonds ?? []).filter(mine),
+      bonds: (open.bonds ?? []).filter((i) => mine(i) && !allyls.bonds.has(block.bonds[i])),
       cumulated: (open.cumulated ?? []).filter((run) => run.every(mine)),
     });
-    return opensOf(block.molblock, own, stop);
+    return opensOf(block.molblock, own, allyls.ends.filter((id) => place.has(id)).length, stop);
   };
 }
 
-/** What a structure's MOL block leaves open (chem/openStereo), its atoms told as `own` tells them: no answer in time is `OPEN_NOT_TOLD`. */
-async function opensOf(molblock: string, own: (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => object, signal?: AbortSignal): ReturnType<Opens> {
+/** What a structure's MOL block leaves open (chem/openStereo), its atoms told as `own` tells them, and the `ends` of its allyls, which a block does not say: no answer in time is `OPEN_NOT_TOLD`. */
+async function opensOf(molblock: string, own: (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => object, ends: number, signal?: AbortSignal): ReturnType<Opens> {
   const asked = openStereo(null, [molblock], undefined, undefined, undefined, STEREO_ASK_MS, signal).then((o) => o.left);
   return withinTime(asked, STEREO_ASK_MS).then(
-    (open) => stereoOpenOf(own(open)),
+    (open) => stereoOpenOf({ ...own(open), ends }),
     () => OPEN_NOT_TOLD,
   );
 }
@@ -216,7 +221,12 @@ async function asItCame(smiles: string, style: DrawingStyle | undefined, failed:
  * (`Arrived.opens`; no plugin asked). Nothing is set up or asked for it. Dropped with `signal`.
  */
 export async function molblockArriving(molblock: string, style?: DrawingStyle, signal?: AbortSignal): Promise<Arrived> {
-  return { ...(await drawingOf(molblock, style, undefined, undefined, signal)), opens: (signal) => opensOf(molblock, (open) => open, signal) };
+  const drawn = await drawingOf(molblock, style, undefined, undefined, signal);
+  const opens: Opens = (stop) => {
+    const allyls = allylsLeft(drawn);
+    return opensOf(molblock, (open) => ({ ...open, bonds: (open.bonds ?? []).filter((i) => !allyls.bonds.has(drawn.bonds[i]?.id)) }), allyls.ends.length, stop);
+  };
+  return { ...drawn, opens };
 }
 
 /** How long the stereo a SMILES leaves open is waited for, in ms - and worked out no longer either. */
@@ -236,9 +246,9 @@ function withinTime<T>(p: Promise<T>, ms: number): Promise<T> {
 /**
  * How many stereocentres, double bonds and axes a structure read from text leaves without a configuration, from
  * what the plugin says it leaves open: each run of cumulated double bonds one element - an allene's axis, of two or
- * four; cis or trans, of three - never as many as its bonds. None where nothing is open, or the answer is no answer.
+ * four; cis or trans, of three - never as many as its bonds; and of how many `ends` of its allyls syn or anti is not given. None where nothing is open, or the answer is no answer.
  */
-export function stereoOpenOf(open: { atoms?: unknown; bonds?: unknown; cumulated?: unknown } | null | undefined): StereoOpen | undefined {
+export function stereoOpenOf(open: { atoms?: unknown; bonds?: unknown; cumulated?: unknown; ends?: number } | null | undefined): StereoOpen | undefined {
   const centres = Array.isArray(open?.atoms) ? open.atoms.length : 0;
   const all = Array.isArray(open?.bonds) ? open.bonds.length : 0;
   const runs = Array.isArray(open?.cumulated) ? open.cumulated.filter((r): r is number[] => Array.isArray(r) && r.length > 0) : [];
@@ -246,7 +256,8 @@ export function stereoOpenOf(open: { atoms?: unknown; bonds?: unknown; cumulated
   const axes = runs.filter((r) => r.length % 2 === 0).length;
   const bonds = Math.max(0, all - inRuns) + runs.filter((r) => r.length % 2 === 1).length;
   const at = Array.isArray(open?.atoms) ? open.atoms.filter((i): i is number => Number.isInteger(i)) : [];
-  return centres || bonds || axes ? { centres, bonds, axes, at } : undefined;
+  const ends = open?.ends ?? 0;
+  return centres || bonds || axes || ends ? { centres, bonds, axes, ...(ends ? { ends } : {}), at } : undefined;
 }
 
 /** How many stereocentres, double bonds and axes a structure read from text leaves without a configuration. */
@@ -254,6 +265,8 @@ export type StereoOpen = {
   centres: number;
   bonds: number;
   axes?: number;
+  /** The ends of allyls on a metal with a group neither syn nor anti (lib/chem/perception/allylEnds). */
+  ends?: number;
   /** The stereocentres, by their place in the structure's atoms (the plugin's block lists them in the order of the drawing's own). */
   at?: readonly number[];
 };
@@ -271,17 +284,19 @@ export function openCentresAmong(open: StereoOpen | undefined, added: readonly {
 /**
  * What a structure read from text is told to be, where it leaves stereo
  * open - "1 stereocentre not specified", "2 stereocentres and 1 double
- * bond not specified", "1 axis not specified" - drawn as it is, plain or
+ * bond not specified", "1 axis not specified", "1 allyl end not
+ * specified" - drawn as it is, plain or
  * of either configuration, nothing chosen for it; none where nothing is
  * open.
  */
 export function stereoOpenSaid(open: StereoOpen | undefined): string | null {
-  if (!open || (!open.centres && !open.bonds && !open.axes)) return null;
+  if (!open || (!open.centres && !open.bonds && !open.axes && !open.ends)) return null;
   const of = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const parts = [
     ...(open.centres ? [of(open.centres, "stereocentre", "stereocentres")] : []),
     ...(open.bonds ? [of(open.bonds, "double bond", "double bonds")] : []),
     ...(open.axes ? [of(open.axes, "axis", "axes")] : []),
+    ...(open.ends ? [of(open.ends, "allyl end", "allyl ends")] : []),
   ];
   return `${parts.length > 2 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts.join(" and ")} not specified`;
 }
@@ -343,7 +358,7 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  */
 async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): ReturnType<typeof unplacedLaidOut> {
   const { atoms, ...unplaced } = smilesUnplaced(smiles);
-  const laid = await unplacedLaidOut(unplaced, style, signal, true);
+  const laid = await unplacedLaidOut(unplaced, style, signal);
   // (`shown`, by the SMILES's atoms: a plain H it writes on a marked centre is none of the drawing's)
   return { ...laid, shown: new Set([...laid.shown].map((i) => atoms[i])) };
 }
@@ -353,7 +368,7 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSi
  * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom; and `faces`, which face of its rings bound face-on
  * their metals are on, where the molecule in 3D shows it (a SMILES says it by its marks: chem/facesDrawn). One path, so that a compound has one drawing.
  */
-export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal, byName = false): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
+export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
   if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null, shown: new Set(), across: true };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
@@ -365,24 +380,18 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   );
   const doubles = input.bonds.flatMap((b, bond) => (b.stereo ? [{ bond, ends: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis }] : []));
   const shaped = shapesGiven(input);
-  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}), ...(shaped.length ? { shaped } : {}) };
+  const ends = input.bonds.flatMap((b) => (b.allyl ? [{ atoms: [b.a, b.b] as const, side: b.allyl }] : []));
+  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}), ...(shaped.length ? { shaped } : {}), ...(ends.length ? { ends } : {}) };
   const open = openDoubleBonds(input);
   const opened = open.straight.length || open.either.length ? open : undefined;
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
-  // (before that, `byName`: with the groups a chemist writes by name written so, as Clean-up writes them - two triphenylphosphines side by
-  //  side on a palladium have no room drawn out, and as PPh3 they do: what the text gives is drawn, rather than said not to be given)
+  // (before that, with some of its groups by name - two triphenylphosphines side by side on a palladium have no room drawn out, and as
+  //  PPh3 they do: what the text gives is drawn, rather than said not to be given. cleanUp `laidOut`, `shows`)
   let across = true;
-  const asSet = (options?: CleanUpOptions) => laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, options);
   const over = (e: unknown) => !marks.length || e instanceof LetGo || e instanceof NotInTime;
-  const named = async (e: unknown) => {
-    if (!byName || over(e)) throw e;
-    const drawn = await asSet(CLEAN_UP_DEFAULTS);
-    if (marksKept(drawn, marks) !== drawn) throw e;
-    return drawn;
-  };
-  const laid = await asSet().catch(named).catch((e: unknown) => {
+  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, (m) => !marksKept(m, marks).atoms.some((a) => arranged.has(a.id) && a.unsure?.said.includes(arrangementSaid(a.el)))).catch((e: unknown) => {
     if (over(e)) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
     across = false;

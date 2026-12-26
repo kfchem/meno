@@ -11,6 +11,7 @@ import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./u
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import type { Layout2D } from "../../../lib/layout/engine";
 import { openAtLabel } from "../../../lib/chem/openAtLabel";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import { ligandTyped } from "../../../lib/chem/labelOnBonds";
@@ -1152,9 +1153,11 @@ const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weight ? { 
  * atoms and bonds take the label's colour and highlight, its atoms its
  * weight (`asBold`), and the atom it
  * is attached by its number shown; all of them stay a part of the
- * structure the label was a part of.
+ * structure the label was a part of. `alone`: the layout of a label
+ * bonded to nothing, made already (lib/chem/abbreviationPlace
+ * `aloneInput`).
  */
-export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
+export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
@@ -1169,7 +1172,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
   // (one held as it was drawn, as it lies now: turned with its bond out)
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end);
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
   if (!s || !s.atoms.length) return doc;
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;

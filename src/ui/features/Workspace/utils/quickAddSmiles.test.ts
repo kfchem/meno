@@ -10,6 +10,8 @@ import { inScope } from "../conversation/scope";
 import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
+import { layout2D } from "../../../../lib/layout/engine";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -292,6 +294,14 @@ describe("a SMILES typed in Quick Add at a point the chemist chose", () => {
 });
 
 describe("a molecule the dictionary has, typed in Quick Add", () => {
+  it("is drawn from a layout made already where it is given one, not laid out again", () => {
+    const laid = layout2D(aloneInput(labelRead("DMF", [])!));
+    const as = (m: Model) => m.atoms.map((a) => [a.x, a.y].map((v) => Math.round(v * 1e6) / 1e6 + 0));
+    const over = { ...laid, y: laid.y.map((y) => -y) };
+    expect(as(namedDrawn("DMF", undefined, laid))).toEqual(as(namedDrawn("DMF")));
+    expect(as(namedDrawn("DMF", undefined, over))).toEqual(as(namedDrawn("DMF")).map(([x, y]) => [x, -y + 0]));
+  });
+
   it("is drawn out as the canvas draws its label out: its atoms, each an element, none left a label", () => {
     for (const [label, atoms, bonds] of [["DMF", 5, 4], ["Et3N", 7, 6], ["THF", 5, 5], ["PdCl2", 3, 2]] as const) {
       const m = namedDrawn(label);

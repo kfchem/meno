@@ -732,7 +732,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 - **It behaves as a slide does** on the page: selected, moved, copied,
   cut, pasted, deleted and undone with the rest of a selection; moved by
   the arrow keys; snapped as it is dragged; taken hold of by a long press;
-  taken by a box or a lasso by its middle; grown and shrunk with the page
+  taken by a box or a lasso that holds the whole of it, a journal's column
+  too (`utils/selection.ts` `slidesIn`): a box round a structure in it takes
+  that alone; grown and shrunk with the page
   as the view zooms. Its edge over a PDF is drawn as a slide's is.
 - **Its menu**: *Print…*, *Cut*, *Copy*, Delete; *Paper*, one row saying
   the paper it has - *A4 portrait* - that eases open to the four (A4 and

@@ -77,7 +77,8 @@ function bondType(b: WriterBond): number {
 /**
  * The bonds as a MOL file lists them: 1-based atoms, the first of a wedge its
  * narrow end - the stereocentre, as the drawing has it - the first of a
- * wavy bond or a dative one where the drawing starts it, and the first of a
+ * wavy bond the atom it starts at, where the drawing says so (`narrow`), of
+ * a dative one where the drawing starts it, and the first of a
  * coordination bond between a metal and an atom of no metal that atom, the
  * one that lends the pair (molecule `ParsedBond`), whichever way it was
  * drawn - a multi-centre one (ENDPTS) as it is made.
@@ -104,7 +105,8 @@ function rows(model: WriterModel, index: Map<number, number>): Row[] {
         deg,
       );
     } else if (stereo === "wavy") {
-      first = (deg.get(i) ?? 0) >= (deg.get(j) ?? 0) ? i : j;
+      // (where the drawing says it starts, an allyl's end; else at the atom with more bonds)
+      first = (b.narrow == null ? undefined : [i, j].find((k) => k === index.get(b.narrow!))) ?? ((deg.get(i) ?? 0) >= (deg.get(j) ?? 0) ? i : j);
     } else if (b.coordination && !b.dative && !b.endpoints?.length && metal.has(model.atoms[i].el) !== metal.has(model.atoms[j].el)) {
       first = metal.has(model.atoms[i].el) ? j : i;
     }

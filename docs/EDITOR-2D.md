@@ -188,7 +188,24 @@ and in particular:
     end carbons across the metal's, and as far out as gives the metal's line
     0.7 of the allyl's bond seen between the metal's label and the curve,
     measured as the style draws it, however the label is set (Pd's "d"
-    reaches further right than its "P" left). Only the drawing: the file keeps the multi-centre bond
+    reaches further right than its "P" left). A group on an end carbon stays
+    on the side it was drawn on, syn or anti (lib/chem/perception/allylEnds,
+    `chem/allylEnds` `allylEndsKept`): turned about the end carbon where the
+    layout put it on the other, an anti group of more than one atom 30 degrees
+    off the end's bond, clear of the metal. A group drawn on the line of that
+    bond, or on a wavy bond wherever it is, has no side given, as a double
+    bond's has none. Clean-up, a typed SMILES that states none and a file with
+    no coordinates draw it at 120 degrees, where a syn one goes, on a wavy bond
+    from the end carbon (`allylEndsWavy`; Brecher 2006, ST-4.4) - the one bond
+    of an end with one group, its hydrogen drawn or not; both of an end with
+    two unlike groups. A wavy bond says as much of the atom at its other end:
+    where that is a stereocentre given, or an end of a double bond given, the
+    group is drawn straight on instead. A wavy bond the chemist drew stays as
+    it is. The notice of a typed SMILES counts the end: *1 allyl end not
+    specified* - never as a double bond too, whichever of the allyl's two
+    bonds is drawn double. A drawing made from 3D has the side its places
+    show. *Copy as SMILES* has no mark for it, and says the end's atom is left
+    out. Only the drawing: the file keeps the multi-centre bond
     (ENDPTS, ATTACH=ALL) as it is; a ring - Cp, an arene, a cyclopropenyl -
     keeps its line to its centre; nothing changes in 3D.
   - **An alkene bound through both its carbons** (eta2; 2026-10-17) may be
@@ -7385,8 +7402,10 @@ second. A chain of ninety residues takes half a minute or more, one of a
 hundred some minutes, so a layout a person asked for has ten
 (`LAYOUT_MOST_MS`), and the page stays free meanwhile.
 
-- *It is said.* From a quarter of a second on: for a structure typed, under
-  Quick Add's field - "Laying out the structure…", how long, and *Stop*; for
+- *It is said.* From a quarter of a second on: for a structure typed, as a
+  SMILES or by a name the dictionary has, under Quick Add's field - "Laying
+  out the structure…", how long, and *Stop*, one way for both (QuickAdd
+  `drawingBegun`); for
   a paste and a compound found by its name once Quick Add has closed, on a
   line at the bottom right of the page, "Laying out 2 structures…", with the
   same two. A Clean-up and *Draw flat*, whose drawing stands on the page
@@ -7397,6 +7416,11 @@ hundred some minutes, so a layout a person asked for has ten
 - *Stop lets it go, and says nothing more.* The page is as it was; a
   structure typed stays in the field, to be changed or tried again. Escape
   and a press elsewhere let a typed one go with the field, as before.
+- *Another text typed lets it go*, as it does a name being looked up: what
+  was asked for is no longer what stands in the field, which stays open with
+  what is typed, for the next Enter (`letGoDrawing`).
+- *The dictionary's complexes come at once*: their finished drawings are made
+  ahead (docs/LAYOUT-2D.md, *A complex put down*).
 - *An undo takes the latest thing.* A bond drawn while a paste is being laid
   out goes first, and the paste still comes; the undo after that, or the
   first where nothing was done since, takes the paste - of several, the last

@@ -49,7 +49,7 @@ const isSeen = () => card().pointerEvents !== "none";
 
 /** The field opened with `given`: what it drew by a SMILES, what by a name of the dictionary, and what it shows. */
 async function opened(given?: string, refuse?: string, drawing?: Promise<void>) {
-  const [smiles, named] = [vi.fn(async (_: string) => (refuse ? Promise.reject(new Error(refuse)) : drawing)), vi.fn((_: string) => {})];
+  const [smiles, named] = [vi.fn(async (_: string) => (refuse ? Promise.reject(new Error(refuse)) : drawing)), vi.fn(async (_: string) => {})];
   await act(async () => {
     root.render(<QuickAdd x={400} y={300} within={{ width: 800, height: 600 }} steps={[]} typed given={given} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={smiles} onNamed={named} onFound={online.takes ? async () => {} : undefined} onStep={none} onClose={none} />);
   });

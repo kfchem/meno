@@ -3047,7 +3047,13 @@ round, as elements either).
   with the metal being how a metallacyclopropane is drawn as well; an
   η3-allyl, once laid out, posed with its middle carbon away from the
   metal and its delocalisation curve inside it, one whose three carbons
-  came out in a line posed square to them, EDITOR-2D.md *An η3-allyl*):
+  came out in a line, or at 150 degrees or more, bent to 120 degrees first, EDITOR-2D.md *An
+  η3-allyl*, an end no side is given of laid out as a syn one
+  (`inputLaid`) and its group's bond drawn wavy; where a group on its end then lies within 0.8 of a bond of
+  what else the metal holds - cinnamyl's phenyl, of a phosphine - the
+  allyl is turned over about the metal's line, unless a wedge or a depth
+  is on it, and the metal's two other ligands are set back from it by up
+  to 40 degrees each, whichever gives room with the least turned):
   the metal on its axis, a bond
   from its centre, the ring seen from a little above its plane (about 24
   degrees), so that it is drawn as deep as 0.4 of its width - a flattened
@@ -3542,7 +3548,8 @@ differ: a structure placed keeps every group drawn out.
   not either, it is refused.
 
 - **What a placement and the key share: the drawing.** The key writes the
-  groups by name. A placement never makes a label: it draws each of those
+  groups by name. A placement makes no label but in a complex (*A complex
+  put down*, below): it draws each of those
   groups out where the key would write it, onto its bond as a label is
   drawn out, and moves no other atom. So the key, pressed on a structure
   just placed, writes its labels and moves nothing else; pressed again,
@@ -3561,6 +3568,58 @@ differ: a structure placed keeps every group drawn out.
   came and says why - but where its layout only lays an atom on another,
   every configuration kept, it is put down so, marked (*When the layout
   cannot draw it right*, below).
+- **A complex put down** is drawn out, but for those of its ligands'
+  groups that so drawn would lie on another part of it, or keep the cis or
+  trans given from showing: these are written by name (the maintainer's
+  ruling), as cis-PdCl2(PPh3)2 is with two PPh3 and XPhos Pd G2 with two
+  Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
+  `fewestNamed`). It is first drawn out whole, and stays so where that
+  lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
+  another or on a bond, two atoms not bound to each other nearer than half
+  of the drawing's own middle bond, a label's letters on a bond) and shows
+  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
+  with those of its groups by name that lie on something there - where
+  none does but the rest has no room beside them (an isopropyl of
+  BrettPhos on its own ring), or it could not be laid out drawn out at
+  all, with each of its groups in turn -, like ones on a like atom
+  together, the fewest names first, and the first such drawing that shows
+  well is taken; where none does in eight, the one that lies on itself at
+  the fewest places. A group is a name of the dictionary's, of three atoms
+  or more, on the metal or on a heteroatom of a ligand: an aryl's
+  isopropyl is its ligand's skeleton. What no name would change does not
+  count: a place of metals and the atoms bound to them alone, as in a
+  cluster. A complex typed by its name in the dictionary stands as the
+  dictionary draws it, and is laid out as above where that drawing lies on
+  itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
+  from an allyl's end beside it reads as joined to it;
+  the complexes that show well drawn out keep 0.51 and more.
+  To find which go by name takes seconds and comes out the same each
+  time, so the finished drawings of the dictionary's complexes of twenty
+  atoms or more, of the precatalysts it reads by a phosphine and a
+  generation, and of some often written by formula are kept in the app
+  (`chem/complexesKept`): put down with nothing laid out. Each is found by
+  the structure its name reads as, so by any of its names, and never for a
+  name that reads as another structure. `npm run complexes` draws them, in
+  about three minutes (scripts/complexes; its `names.ts` says which), and is
+  run again when the layout or the dictionary changes one: a test draws a
+  few anew, and says so. They stand as they were made in every style whose
+  letters take no more of a bond than Meno's own styles' do; in one of
+  larger letters, one that was laid out so is laid out once more, its names
+  as they were found.
+- **A complex cleaned up.** The key keeps its own rule, and writes what a
+  chemist would write by name whether it crosses or not - trans-PdCl2(PPh3)2
+  with its two PPh3 - where the drawing so made lies on itself nowhere.
+  Where it does, the complex is drawn as one put down is, by the same
+  `fewestNamed`: its groups drawn out but for the fewest names that show it
+  well, if that lies on itself at fewer places (`drawnAfresh`). So
+  (1,1-diphenylallyl)PdCl(PPh3), put down with its PPh3 by name, stays as it
+  was put down, and cleaned twice is cleaned once. Several cleaned up
+  together are each drawn as alone: what stands beside one, and where on the
+  page it stands, has no say in it. A label on the page is judged as
+  any group, whoever wrote it, and one that stays is that label, its colour
+  with it. This is *Labels*, *Auto*, alone: *Kept as written* keeps every
+  label and writes no other, and *Drawn out* draws every group out, on
+  itself or not. A structure without a metal is cleaned up as before.
 - **A SMILES comes in with no drawing.** Meno's own reading of it goes
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid
