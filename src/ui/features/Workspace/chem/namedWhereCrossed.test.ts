@@ -132,7 +132,7 @@ describe("a complex put down and then cleaned up", () => {
   });
   it("and where it does, with the fewest names that show it well, others than the key would write", async () => {
     // (the key's own: the isopropyl by name, and a mesityl's methyl bond through a chloride's letters)
-    const once = await cleaned(namedDrawn("Zhan catalyst-1B"));
+    const once = await cleaned(await typed("Cl[Ru]1(Cl)(=Cc2ccccc2O->1C(C)C)=C1N(c2c(C)cc(C)cc2C)CCN1c1c(C)cc(C)cc1C"));
     expect(names(once)).toEqual({ Mes: 2 });
     expect(liesOnItself(once)).toEqual([]);
   });
@@ -147,10 +147,10 @@ describe("a complex put down and then cleaned up", () => {
     const cinnamyl = await typed(CINNAMYL);
     expect(places(await cleaned(await cleaned(cinnamyl, { labels: "drawnOut" })))).toEqual(places(cinnamyl));
   });
-  it("and stays by the key's own way where no names are better: a chloride's letters on a mesityl either way", async () => {
-    const m = await cleaned(await typed("Cl[Ru]1(Cl)(=Cc2ccccc2O->1C(C)C)=C1N(c2c(C)cc(C)cc2C)CCN1c1c(C)cc(C)cc1C"));
+  it("and stays by the key's own way where its chlorides, turned about the metal, stand clear of the mesityls' methyls", async () => {
+    const m = await cleaned(namedDrawn("Zhan catalyst-1B"));
     expect(names(m)).toEqual({ iPr: 1 });
-    expect(liesOnItself(m)).toHaveLength(1);
+    expect(liesOnItself(m)).toEqual([]);
   });
   it("a label that stays is the one on the page, all it holds with it", async () => {
     const put = await typed(DIPHENYLALLYL);

@@ -5,8 +5,9 @@
  * atom apart, which is trimmed to it - and on another label where it comes as near to one of that label's glyphs. Everything at
  * bond length 1.
  */
-import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond, type LayoutOptions, type TextItem } from "../chem/layout2d";
+import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, placeLabel, runFont, SUP_RISE, type Atom, type Bond, type LayoutOptions, type TextItem } from "../chem/layout2d";
 import { doubleBondSides } from "../chem/doubleSides";
+import { labelFont, letterPlaces } from "../chem/labelFonts";
 import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import type { LabelSide } from "./names";
@@ -66,6 +67,62 @@ export function labelsLandingIn(
   const labels = buildTextLabels([...atoms], as, tagged);
   const drawn = buildAllPrimitives([...atoms], tagged, as, ZOOM, labels);
   return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a1, b.a2] as const])), id, within, of, onLabels, as);
+}
+
+/**
+ * How far apart two labels' letters on one height must stand, in the labels' own font size, not to read as one word. Two letters of one
+ * word stand 0.13 of it apart (the middle one of the labels a complex has, in Meno's five styles; 0.03 to 0.19), and a letter is 0.5 of it
+ * wide: a letter's gap, and half a letter more.
+ */
+export const WORDS_APART = 0.4;
+/** How much of a letter's height two labels' lines may share and still not be on one height: past it, the H2 of an NH2 and the Pd beside it read as H2Pd. */
+export const LINES_SHARE = 1 / 3;
+
+/** A line of a label as it is drawn, in bond lengths: from where to where across, its baseline, and whether its atom's symbol is on it. */
+type Line = { x0: number; x1: number; base: number; symbol: boolean };
+
+/** The lines of a label: its symbol's, and the one its H stand on over or under that. */
+function linesOf(t: TextItem, as: LayoutOptions, set: ReturnType<typeof labelSetOf>): Line[] {
+  const L = NOMINAL_BOND_LENGTH;
+  const runs = t.runs ?? [{ text: t.text }];
+  const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
+  const out: Line[] = [];
+  for (const [k, run] of placeLabel(t, as.fontPx, set).entries()) {
+    const raised = runs[k].sub ? -set.subscriptDrop : runs[k].sup || run.mark ? (set.superscriptRise ?? SUP_RISE) : 0;
+    const base = (run.y - raised * as.fontPx) / L;
+    const face = runFont(run, set);
+    const letters = [...run.text];
+    const ends = run.mark ? [] : [face.hull(letters[0] ?? " "), face.hull(letters[letters.length - 1] ?? " ")];
+    const last = run.mark ? 0 : letterPlaces(face, run.text)[letters.length - 1];
+    const x0 = (run.x + (ends[0]?.length ? Math.min(...ends[0].map((p) => p.x)) * run.size : 0)) / L;
+    const x1 = (run.x + (run.mark ? run.size : (last + (ends[1]?.length ? Math.max(...ends[1].map((p) => p.x)) : 0)) * run.size)) / L;
+    const line = out.find((l) => Math.abs(l.base - base) < 1e-6);
+    if (!line) out.push({ x0, x1, base, symbol: k === anchor });
+    else Object.assign(line, { x0: Math.min(line.x0, x0), x1: Math.max(line.x1, x1), symbol: line.symbol || k === anchor });
+  }
+  return out;
+}
+
+/**
+ * Each two labels that read as one word, by atom, as `labelsLandingIn` names them (`a~b`): a line of the one on the height of a line of the
+ * other (`LINES_SHARE`) and nearer it than `WORDS_APART`. Two symbols with a bond between them do not: the bond parts them.
+ */
+export function labelsReadingOn(atoms: readonly Atom[], bonds: readonly Bond[], as: LayoutOptions, id: (i: number) => string = String): Set<string> {
+  const out = new Set<string>();
+  const set = labelSetOf(as);
+  const font = as.fontPx / NOMINAL_BOND_LENGTH;
+  const labels = buildTextLabels([...atoms], as, [...bonds]).flatMap((t) => (t.atom == null || t.beside ? [] : [{ atom: t.atom, lines: linesOf(t, as, set) }]));
+  const bound = new Set(bonds.flatMap((b) => [`${b.a1} ${b.a2}`, `${b.a2} ${b.a1}`]));
+  const near = font * WORDS_APART;
+  const high = font * labelFont(set.fontFamily).capHeight * (1 - LINES_SHARE);
+  labels.forEach((p, i) => {
+    for (const q of labels.slice(i + 1)) {
+      const joined = bound.has(`${p.atom} ${q.atom}`);
+      const on = p.lines.some((l) => q.lines.some((k) => !(joined && l.symbol && k.symbol) && Math.abs(l.base - k.base) < high && Math.max(k.x0 - l.x1, l.x0 - k.x1) < near));
+      if (on) out.add([id(p.atom), id(q.atom)].sort().join("~"));
+    }
+  });
+  return out;
 }
 
 /**

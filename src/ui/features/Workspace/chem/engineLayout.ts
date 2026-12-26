@@ -844,7 +844,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
-  if (input.atoms.some((a) => isMetal(a.el))) clearAtMetals(part, change, style, placed);
+  if (part.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(part, change, style, placed);
   // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
   //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
   //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
@@ -1258,8 +1258,8 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
   }
 }
 
-/** The labels round each metal of `part`, laid out by `change`, clear of each other and of the other ligands' bonds (./labelsAtMetals): the edits the same, with each label it turns and each ligand it sets elsewhere. `placed`: laid out between atoms that stay, no atom is moved. */
-export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false): void {
+/** The labels round each metal of `part`, laid out by `change`, clear of each other and of the other ligands' bonds (./labelsAtMetals): the edits the same, with each label it turns and each ligand it sets elsewhere. `placed`: laid out between atoms that stay, no atom is moved. `middle`: the atoms whose middle stays where it was, as a layout keeps its own - else Clean-up done again would move the whole by as much. */
+export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false, middle?: ReadonlySet<number>): void {
   const free = nextFree(part);
   const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: free }, change).model;
   const clear = labelsClearAtMetals(after, style, placed);
@@ -1273,6 +1273,10 @@ export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyl
     if (k != null) change.atoms[k] = { ...change.atoms[k], x: a.x, y: a.y, ...(a.reads ? { reads: a.reads } : {}) };
     else if (h != null && change.added?.[h]) change.added[h] = { ...change.added[h], x: a.x, y: a.y };
   });
+  if (!middle) return;
+  const [was, now] = [after, clear].map((m) => m.atoms.filter((a) => middle.has(a.id)));
+  const shift = (k: "x" | "y") => was.reduce((s, a, i) => s + a[k] - now[i][k], 0) / (was.length || 1);
+  movedBy(change, shift("x"), shift("y"));
 }
 
 /**

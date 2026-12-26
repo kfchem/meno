@@ -1,10 +1,11 @@
-// The labels round a metal, put down and cleaned up: none on another, none under another ligand's bond, in each of Meno's styles - read the
-// other way first, and the ligand turned about its metal only where that does not do it. What a complex is stays as it was.
+// The labels round a metal, put down and cleaned up: none on another, none reading on into another, none under another ligand's bond, in
+// each of Meno's styles - read the other way first, and the ligand turned about its metal, or the metal set out from its chelate, only where
+// that does not do it. What a complex is stays as it was.
 import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { MENO, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
-import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
+import { labelsLandingIn, labelsReadingOn } from "../../../../lib/layout/labelsRead";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { createWorkspaceDocument } from "../document";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
@@ -38,14 +39,17 @@ const cleaned = async (m: Model, options: Partial<CleanUpOptions> = {}): Promise
   return store.getState().model;
 };
 
-/** Each label at a metal of `m` that lies on another label, or on a line not its own, as `style` draws it: `O~N`, `N/Pd-O`. */
+/** Each label at a metal of `m` that lies on another label, or on a line not its own, or reads on into another label, as `style` draws it: `O~N`, `N/Pd-O`. */
 const lying = (m: Model, style: DrawingStyle): string[] => {
   const metals = new Set(m.atoms.filter((a) => isMetal(readAs(a))).map((a) => a.id));
   const round = new Set([...metals, ...m.bonds.flatMap((b) => (metals.has(b.a) ? [b.b] : metals.has(b.b) ? [b.a] : []))]);
   const drawn = [m.atoms.map((a) => layoutAtomOf(a)), layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])))] as const;
-  return [...labelsLandingIn(...drawn, editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }))]
+  const as = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
+  return [...new Set([...labelsLandingIn(...drawn, as), ...labelsReadingOn(...drawn, as)])]
     .filter((k) => k.split("/")[0].split("~").some((i) => round.has(m.atoms[Number(i)].id)))
-    .map((k) => k.replace(/\d+/g, (i) => m.atoms[Number(i)].el));
+    .map((k) => k.replace(/\d+/g, (i) => m.atoms[Number(i)].el))
+    // (dppf's own iron beside a phenyl's name on its phosphorus: a ligand held by a ring's face, drawn as it is)
+    .filter((k) => k !== "Ph~Fe");
 };
 const inEveryStyle = (m: Model) => STYLE_PRESETS.map((p) => [p.id, lying(m, p.style)]);
 const NOWHERE = STYLE_PRESETS.map((p) => [p.id, []]);
@@ -63,11 +67,14 @@ const put = async (name: string): Promise<Model> =>
 const label = (m: Model, of: RegExp): Atom => m.atoms.find((a) => of.test(a.el))!;
 
 describe("the labels round a metal", () => {
-  it.each(["PPh3", "XPhos", "SPhos", "dppf"].flatMap((l) => ["G2", "G3", "G4"].map((g) => `${l} Pd ${g}`)))("lie on nothing as it is put down and cleaned up, in every style: %s", async (name) => {
+  // (and those whose NH2 or NHMe had its H on the palladium's height, right beside it: H2Pd, PdH)
+  const SEEN = [...["PPh3", "XPhos", "SPhos", "dppf"].flatMap((l) => ["G2", "G3", "G4"].map((g) => `${l} Pd ${g}`)), "PCy3 Pd G3", "DavePhos Pd G2", "PhDavePhos Pd G4", "GPhos Pd G4", "tBuXPhos Pd G3"];
+  it.each(SEEN)("lie on nothing and read into nothing as it is put down and cleaned up, in every style: %s", async (name) => {
     const down = await put(name);
     expect(inEveryStyle(down)).toEqual(NOWHERE);
     // (dppf's four phenyls drawn out have no room beside the biaryl: Clean-up says so and leaves it as it was)
-    for (const options of name.startsWith("dppf") ? [{}] : [{}, { labels: "drawnOut" } as const]) {
+    // (nor GPhos Pd G4's; and PCy3 Pd G3's mesylate, drawn out as Clean-up does it, has none off the palladium)
+    for (const options of name.startsWith("dppf") || ["PCy3 Pd G3", "GPhos Pd G4"].includes(name) ? [{}] : [{}, { labels: "drawnOut" } as const]) {
       const m = await cleaned(down, options);
       expect([options, inEveryStyle(m)]).toEqual([options, NOWHERE]);
       // (the same compound, and nothing more moved by a second Clean-up)
@@ -91,14 +98,25 @@ describe("the labels round a metal", () => {
     expect(inEveryStyle(await cleaned(await put("TFP Pd G3"), { labels: "drawnOut" }))).toEqual(NOWHERE);
   });
 
-  // (PCy3 Pd G3's NH2 has its H over the N, off the ring beside it, and no atom is moved: the label first)
-  it("are read the other way where that does it, and nothing is moved", async () => {
+  // (the H2 over the N would read H2Pd, and under it a cyclohexyl stood: the PCy3 goes a little way off, and the H2 stands under)
+  it("are not read on into the metal: PCy3 Pd G3's NH2 has its H under the N, the PCy3 off it", async () => {
     const drawn = namedDrawn("PCy3 Pd G3");
     const m = await complexPlaced(drawn, MENO);
     expect(inEveryStyle(drawn)).not.toEqual(NOWHERE);
+    const over = { ...drawn, atoms: drawn.atoms.map((a) => (a.el === "N" ? { ...a, reads: "above" as const } : a)) };
+    expect(lying(over, MENO)).toContain("Pd~N");
     expect(inEveryStyle(m)).toEqual(NOWHERE);
-    expect(m.atoms.map(({ reads: _reads, ...a }) => a)).toEqual(drawn.atoms);
-    expect(m.atoms.filter((a) => a.reads).map((a) => [a.el, a.reads])).toEqual([["N", "above"]]);
+    expect(m.atoms.filter((a) => a.reads === "above")).toEqual([]);
+  });
+
+  // (HN there would set the H right under the palladium, before its bond)
+  it("have an N's H on the side away from the metal: DavePhos Pd G4 is NH, its palladium up on the left", async () => {
+    const m = await complexPlaced(namedDrawn("DavePhos Pd G4"), MENO);
+    const pd = label(m, /^Pd$/);
+    const n = m.atoms.find((a) => a.el === "N" && m.bonds.some((b) => b.coordination && b.a === a.id && b.b === pd.id))!;
+    expect([pd.x < n.x, pd.y > n.y]).toEqual([true, true]);
+    expect(n.reads).toBe("right");
+    expect(inEveryStyle(m)).toEqual(NOWHERE);
   });
 });
 
@@ -142,9 +160,11 @@ describe("a ligand set where there is room", () => {
     const under = chelate([["PMe3", -45], ["OMs", -90]]);
     const reads = (m: Model) => labelsClearAtMetals(m, MENO).atoms.find((a) => a.id === 3)!.reads;
     expect(reads(under)).toBe("above");
+    // (that alone, and nothing moved)
+    expect(labelsClearAtMetals(under, MENO).atoms.map((a) => [a.x, a.y])).toEqual(under.atoms.map((a) => [a.x, a.y]));
     expect(reads({ ...under, atoms: under.atoms.map((a) => (a.id === 3 ? { ...a, labelSide: "below" as const } : a)) })).toBeUndefined();
   });
-  it("not so far that its donor stands by another's: with a carbon 45 degrees off on either side, neither is moved", () => {
+  it("not so far that its donor stands by another's: with a carbon 45 degrees off on either side, neither is turned", () => {
     // (the two carbons one ligand's, its chain round behind the metal)
     const chain = [50, 100, 150, 200].map((d, i) => atom(4 + i, "C", ...deg(d, 1.9)));
     const between: Model = {
@@ -152,7 +172,8 @@ describe("a ligand set where there is room", () => {
       bonds: [bond(21, 1, 2), bond(22, 1, 3), bond(23, 2, 4), bond(24, 4, 5), bond(25, 5, 6), bond(26, 6, 7), bond(27, 7, 3), bond(30, 1, 10), bond(31, 1, 11)],
     };
     expect(lying(between, MENO)).not.toEqual([]);
-    expect(labelsClearAtMetals(between, MENO).atoms.map((a) => [a.x, a.y])).toEqual(between.atoms.map((a) => [a.x, a.y]));
+    const ways = (m: Model) => m.atoms.map((a) => Math.round((Math.atan2(a.y, a.x) * 180e6) / Math.PI));
+    expect(ways(labelsClearAtMetals(between, MENO))).toEqual(ways(between));
   });
   it("nor a part of a ligand held by a ring's face elsewhere too, as dppf's is by its iron", () => {
     // (a phosphorus on a carbon each way round; that carbon and another a ring's bound face-on, by the star at its middle)
@@ -173,6 +194,58 @@ describe("a ligand set where there is room", () => {
     const cross: Model = { atoms: [atom(1, "Pd", 0, 0), ...["OMs", "PMe3", "OMs", "PMe3"].map((el, i) => atom(10 + i, el, ...deg(20 + 50 * i)))], bonds: [0, 1, 2, 3].map((i) => bond(30 + i, 1, 10 + i)) };
     expect(lying(cross, MENO)).not.toEqual([]);
     expect(labelsClearAtMetals(cross, MENO).atoms.map((a) => [a.x, a.y])).toEqual(cross.atoms.map((a) => [a.x, a.y]));
+  });
+  /** A palladium with a chelate alone, its two N at `first` and `second`, each giving its pair; on the first a methyl at `methyl`, where given. */
+  const biting = (first: number, second: number, more: Partial<Atom> = {}, methyl?: number, ends: readonly (readonly [string, number])[] = []): Model => {
+    const s = Math.sign(second - first);
+    const [n, c1, c2] = [deg(first), deg(first + 20 * s, 1.9), deg(second - 20 * s, 1.9)];
+    const on = methyl == null ? null : [n[0] + deg(methyl)[0], n[1] + deg(methyl)[1]];
+    return {
+      atoms: [atom(1, "Pd", 0, 0), atom(2, "N", n[0], n[1], more), atom(3, "N", ...deg(second)), atom(4, "C", ...c1), atom(5, "C", ...c2), ...(on ? [atom(6, "C", on[0], on[1])] : []), ...ends.map(([el, d], i) => atom(10 + i, el, ...deg(d)))],
+      bonds: [bond(21, 2, 1, { coordination: true }), bond(22, 3, 1, { coordination: true }), bond(23, 2, 4), bond(24, 4, 5), bond(25, 5, 3), ...(on ? [bond(26, 2, 6)] : []), ...ends.map((_, i) => bond(30 + i, 1, 10 + i))],
+    };
+  };
+  const apart = (m: Model, a: number, b: number) => {
+    const [p, q] = [a, b].map((id) => m.atoms.find((x) => x.id === id)!);
+    return Math.hypot(p.x - q.x, p.y - q.y) / L;
+  };
+  const movedIn = (m: Model, was: Model) => m.atoms.filter((a, i) => a.x !== was.atoms[i].x || a.y !== was.atoms[i].y).map((a) => a.id);
+
+  it("a donor's methyl is turned about it, for its H to stand in line on the far side: NH, and not PdH", () => {
+    const m = biting(40, 120, {}, 330);
+    expect(inEveryStyle(m)).toEqual(STYLE_PRESETS.map((p) => [p.id, ["Pd~N"]]));
+    const now = labelsClearAtMetals(m, MENO);
+    expect(inEveryStyle(now)).toEqual(NOWHERE);
+    expect(movedIn(now, m)).toEqual([6]);
+    expect(apart(now, 2, 6)).toBeCloseTo(1, 9);
+  });
+  it("where no ligand's turn does it, the metal is set out from its chelate, both bonds alike, all else on it with it", () => {
+    // (the H set over its N by the chemist, on the palladium's height)
+    const m = biting(220, 140, { labelSide: "above" }, undefined, [["Cl", 30], ["Cl", -30]]);
+    expect(inEveryStyle(m)).toEqual(STYLE_PRESETS.map((p) => [p.id, ["Pd~N"]]));
+    const now = labelsClearAtMetals(m, MENO);
+    expect(inEveryStyle(now)).toEqual(NOWHERE);
+    expect(movedIn(now, m)).toEqual([1, 10, 11]);
+    expect([apart(now, 1, 2), apart(now, 1, 3), apart(now, 1, 10), apart(now, 1, 11)].map((d) => Math.round(d * 1e3) / 1e3)).toEqual([1.2, 1.2, 1, 1]);
+  });
+  it("and so where the H is further from the metal than labels need stand from a line, yet reads as its own", () => {
+    const m = biting(215, 135, { labelSide: "above" });
+    expect(lying(m, MENO)).toEqual(["Pd~N"]);
+    expect(inEveryStyle(labelsClearAtMetals(m, MENO))).toEqual(NOWHERE);
+  });
+  it("a ligand that may not be turned is set out along its bond", () => {
+    // (a carbon of the other ligand 45 degrees off on either side)
+    const chain = [50, 100, 150, 200].map((d, i) => atom(4 + i, "C", ...deg(d, 1.9)));
+    const between: Model = {
+      atoms: [atom(1, "Pd", 0, 0), atom(2, "C", ...deg(20)), atom(3, "C", ...deg(-115)), ...chain, atom(10, "Cl", ...deg(-25)), atom(11, "OMs", ...deg(-70))],
+      bonds: [bond(21, 1, 2), bond(22, 1, 3), bond(23, 2, 4), bond(24, 4, 5), bond(25, 5, 6), bond(26, 6, 7), bond(27, 7, 3), bond(30, 1, 10), bond(31, 1, 11)],
+    };
+    expect(inEveryStyle(between)).not.toEqual(NOWHERE);
+    const now = labelsClearAtMetals(between, MENO);
+    expect(inEveryStyle(now)).toEqual(NOWHERE);
+    expect(movedIn(now, between)).toEqual([11]);
+    expect(apart(now, 1, 11)).toBeGreaterThan(1.1);
+    expect(apart(now, 1, 11)).toBeLessThan(1.4);
   });
   it("a drawing with nothing on anything is the drawing itself", () => {
     const free = chelate([["Cl", 5], ["Cl", -85]]);

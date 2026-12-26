@@ -1010,7 +1010,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   //  across a bond)
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) {
     // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
-    if (m.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(m, out, style);
+    if (m.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id)));
     return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   }
   const whole = bare ?? (await trialLaid(m, [], read, flat));
