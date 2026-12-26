@@ -1542,7 +1542,8 @@ small mark at its corner, each opening a row of its own below the first,
 with no heading (the maintainer, 2026-10-29, layout A): *Scheme* - a "+",
 an electron-pushing arrow (from the first atom or bond pressed,
 *Electron-pushing arrows* below), an arrow between atoms (from the first
-atom pressed, *Arrows between atoms* below), a catalytic cycle, an orbital
+atom pressed, *Arrows between atoms* below), a table (*A table* below), a
+catalytic cycle, an orbital
 (its icon opens a row of the kinds, *Orbital lobes* below), a slide of what
 is seen (docs/PRESENTING.md) and a print frame, A4 standing (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
@@ -5975,6 +5976,26 @@ All hover-based, as above.
   undo and pictures are the words'. A column is as wide as its widest cell, a
   row as tall as its tallest, their first lines level; cells are centred, or
   lie as the words are aligned.
+  - *Put down from Quick add* (*Table*, in *Scheme*; components/tableFrom): three
+    rows of three cells come along under the pointer, lined up with what is
+    near, by a drag from the icon or with the button up until a click. Put down,
+    it is one step, and is written in at once, the caret in its first cell;
+    Escape lets it go. A table with no letter in it stays as it was put down,
+    on the page and in a file; written in, it keeps the rows it had.
+  - *Rows and columns*: *Table* in its menu, a row that opens in place (*Row
+    above*, *Row below*, *Column left*, *Column right*, *Delete row*, *Delete
+    column*; utils/tableMenu), about the cell right-clicked. Each is one step,
+    and the top left corner stays where it is. Letters keep their styles, a
+    number its compound, a column its width; the head's line stays under what
+    it was under. The only row, or column, is not deleted.
+  - *A column's width* (components/TableEdges2D, utils/tableEdge): the edge at
+    its right, seen only while the pointer is on it, is dragged. Its words
+    break in the width it is given, the columns after it go along, and the
+    table's left edge and its top stay. No narrower than a letter's size; as
+    wide as another column of the table, or something near, where it comes
+    near that width (docs/PRESENTING.md, *Guides*). One step a drag.
+    Double-clicked, the column is as wide as its cells again. The width is in
+    the page's units, and goes with the letters as the style changes.
   - *Its lines*: over it, under its head and at its foot; round every cell;
     or none - *Lines* in its menu, one row that opens in place (*Three*,
     *All*, *None*). The default stands in one place (`DEFAULT_TABLE_LINES`).
@@ -5990,12 +6011,21 @@ All hover-based, as above.
     Empty rows at its foot go as it is kept; emptied whole, it goes.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
-    they are to be at once (`MOST_EASED`).
-  - It is over no arrow, and has no edge to drag: it is as wide as its columns.
+    they are to be at once (`MOST_EASED`). With an edge in the hand, what is
+    across goes with the pointer at once; a word that goes to another line,
+    and the rows under it, go there eased. The letters of a row or a column
+    taken out fade where they stood.
+  - It is over no arrow.
+  - *In a picture for Office* (EMF, by itself and in Office's own form): each
+    cell's words are text of their own, a broken cell's lines one each, and its
+    lines are lines - not a table of Office's.
   - A paste of more than 2,000 cells, or 20,000 letters of words, puts nothing
     down and says so. Measured here, the layout alone, of 200 rows by 8
-    columns: 34 ms as it is first set, 0.7 ms for a letter typed, under 0.1 ms
-    for a step of a drag; 20,000 letters of words, 57 ms.
+    columns with words of their own in every row: 46 ms as it is first set,
+    0.6 ms for a letter typed, under 0.1 ms for a step of a move, 0.6 ms for a
+    step of a column's edge - 22 to 31 ms at the one where all two hundred
+    cells of the column break anew, each kept for the next time. 20,000 letters
+    of words, as they were first measured: 57 ms.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or

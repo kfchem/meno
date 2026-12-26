@@ -7,7 +7,7 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { apartAtCounts, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { apartAtCounts, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -63,7 +63,7 @@ export const WORDS_STEPS: readonly number[] = [6, 7, 8, 9, 10, 11, 12, 14, 16, 1
  * like one (`AS_TYPED_WORDS`), and an element's symbol with a number after
  * it alone (P450, H1, C18) but for an element's own molecules (H2, S8).
  */
-function wordRuns(word: string): TextRun[] {
+function readWord(word: string): TextRun[] {
   if (!/\p{L}/u.test(word) || AS_TYPED_WORDS.has(word) || /^pH[\d.]+$/.test(word)) return [{ text: word }];
   // (a name of the list within brackets, before a stop or a comma, or before a hyphen - (SN2), SN2., SN2-type: as typed, what follows the hyphen as any word)
   const [, open, inner, close] = /^([([]*)(.*?)([)\].,:;!?]*)$/u.exec(word)!;
@@ -116,6 +116,22 @@ function captionUnits(word: string): string[] {
   const end = (word.includes("(") ? /[.:!?]+$/ : /[.:!?)]+$/).exec(word)?.[0] ?? "";
   const body = word.slice(0, word.length - end.length);
   return [...(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)).flatMap(apartAtCounts), ...end];
+}
+
+// (each word read once for as long as the chemist's own groups stay as they are: the same words are set again and again, as their lines are broken
+//  anew and as a table is typed in)
+const wordsRead = { groups: null as ReturnType<typeof customAbbreviations> | null, by: new Map<string, readonly TextRun[]>() };
+const MOST_WORDS_READ = 20000;
+
+/** `readWord`, or what it read before. */
+function wordRuns(word: string): readonly TextRun[] {
+  if (wordsRead.groups !== customAbbreviations() || wordsRead.by.size >= MOST_WORDS_READ) {
+    wordsRead.groups = customAbbreviations();
+    wordsRead.by.clear();
+  }
+  let runs = wordsRead.by.get(word);
+  if (!runs) wordsRead.by.set(word, (runs = readWord(word)));
+  return runs;
 }
 
 /** What a caption's brackets hold as it is set: split as its words are, in brackets within them too. */

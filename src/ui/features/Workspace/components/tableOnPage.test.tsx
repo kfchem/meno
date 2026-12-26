@@ -13,17 +13,22 @@ import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } f
 import { editorLayoutOptions } from "../layoutOptions";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import type { TextItem } from "../../../../lib/chem/layout2d";
-import { tableText } from "../../../../lib/chem/tableWords";
+import { columnGap, tableLaid, tableText } from "../../../../lib/chem/tableWords";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { pageEvents } from "../utils/pageEvents";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawingSvg } from "../fileActions";
+import { changeTable } from "../utils/tableMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import CaptionTyping2D from "./CaptionTyping2D";
 import Captions2D from "./Captions2D";
+import { heard } from "./pressHeld";
+import { EDGE_STRENGTH } from "./TableEdges2D";
 
 type Opened = { ed: WordsEditor; keep: () => void; letGo: () => void };
-const io = vi.hoisted(() => ({ fields: [] as unknown[] }));
+// (`waits`: what is told once letters are drawn, kept, where a test has them drawn later)
+const io = vi.hoisted(() => ({ fields: [] as unknown[], waits: null as (() => void)[] | null }));
 // (the words' own text field is a box in the browser's document, which this page has none of: what it is given kept)
 vi.mock("./pageField", async (original) => ({
   ...(await original<typeof import("./pageField")>()),
@@ -36,10 +41,10 @@ vi.mock("./pageField", async (original) => ({
 vi.mock("./Labels2D", async () => {
   const { useLayoutEffect, createElement } = await import("react");
   return {
-    WholeTexts2D: ({ texts, onDrawn }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void }) => {
+    WholeTexts2D: ({ texts, opacity, onDrawn }: { texts: readonly TextItem[]; opacity?: { current: number }; onDrawn?: (t: readonly TextItem[]) => void }) => {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
-      useLayoutEffect(() => onDrawn?.(texts), [JSON.stringify(texts)]);
-      return createElement("group", { userData: { texts } });
+      useLayoutEffect(() => void (io.waits ? io.waits.push(() => onDrawn?.(texts)) : onDrawn?.(texts)), [JSON.stringify(texts)]);
+      return createElement("group", { userData: { texts, opacity } });
     },
   };
 });
@@ -54,6 +59,7 @@ const gone: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   for (const f of gone.splice(0).reverse()) await f();
   io.fields.length = 0;
+  io.waits = null;
   vi.restoreAllMocks();
 });
 
@@ -87,6 +93,8 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
     return pageEvent(type, init);
   };
   gone.push(() => void Object.assign(g, before));
+  // (the button held, heard first, as the window of the app hears it)
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) win.addEventListener(type, (e) => heard(e as never), true);
   Object.assign(win, { setTimeout: () => 0, clearTimeout: () => undefined, setInterval: () => 0, clearInterval: () => undefined });
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
@@ -112,6 +120,31 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
   gone.push(() => act(async () => void root.unmount()));
   const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(el)!.store.getState();
   let t = 0;
+  await act(async () => three.events.connect?.(canvas));
+  /** A pointer event at a place on the page: the main button held but as it is brought there (`over`) or let go. */
+  const pointer = async (type: string, x: number, y: number, fields: Record<string, unknown> = {}) => {
+    three.scene.updateMatrixWorld(true);
+    clock += 16;
+    await act(async () => void win.pointer(type, canvas, 400 + 20 * x, 300 - 20 * y, fields));
+  };
+  const over = (x: number, y: number) => pointer("pointermove", x, y, { buttons: 0 });
+  /** How strongly each of the columns' edges is seen. */
+  const edges = () => {
+    const out: number[] = [];
+    three.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.renderOrder === 6) out.push((o.material as THREE.Material).visible ? (o.material as THREE.Material).opacity : 0);
+    });
+    return out;
+  };
+  /** How far the lines drawn reach on the page: left, right, top and foot. */
+  const reach = () => {
+    const box = new THREE.Box3();
+    three.scene.updateMatrixWorld(true);
+    three.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry.getAttribute("middle")) box.expandByObject(o);
+    });
+    return { x0: box.min.x, x1: box.max.x, y1: box.max.y, y0: box.min.y };
+  };
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) {
       clock += 1000 / 60;
@@ -139,6 +172,12 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
     });
     return out;
   };
+  /** How strong the letters on their way out are. */
+  const fading = () => {
+    const out: number[] = [];
+    three.scene.traverse((o) => void (o.userData.opacity && out.push((o.userData.opacity as { current: number }).current)));
+    return out;
+  };
   /** Where the middle of the light round a table being typed in is. */
   const lit = () => {
     let at: number[] | null = null;
@@ -147,7 +186,7 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
     });
     return at as number[] | null;
   };
-  return { doc, st, id, frames, lit, strengths, texts, table: () => st().captions.find((c) => c.id === id)!, field: () => io.fields[io.fields.length - 1] as Opened & { key: (e: object) => boolean } };
+  return { doc, st, id, store, frames, lit, fading, pointer, over, edges, reach, strengths, texts, table: () => st().captions.find((c) => c.id === id)!, field: () => io.fields[io.fields.length - 1] as Opened & { key: (e: object) => boolean } };
 }
 
 describe("a table on the page", () => {
@@ -208,6 +247,204 @@ describe("a table on the page", () => {
     const count = (s: string) => (s.match(/<(line|polyline|path)\b/g) ?? []).length;
     expect([count(svg("none")), count(svg("three")), count(svg("all"))]).toEqual([0, 3, 8]);
     expect(svg("three")).toContain(">entry<");
+  });
+});
+
+describe("a column's edge on the page", () => {
+  const SAID = [["entry", "what was seen of it"], ["1", "a pale yellow oil"]];
+  /** Where the table's columns' and rows' edges are on the page now, and how wide its columns are given. */
+  const now = (p: Awaited<ReturnType<typeof page>>) => {
+    const c = p.table();
+    const laid = tableLaid({ ...c, grid: c.grid! }, opts.fontPx, labelSetOf(opts));
+    return { xs: laid.xs.map((x) => c.x - laid.w / 2 + x), top: c.y + laid.h / 2, foot: c.y - laid.h / 2, middle: c.y, widths: c.grid!.widths };
+  };
+  const opened = async () => {
+    const p = await page(SAID);
+    await p.frames(60);
+    const was = now(p);
+    await p.over(2, 1);
+    await p.over(was.xs[2], was.middle);
+    return { ...p, was };
+  };
+  const steps = (p: { doc: ReturnType<typeof createWorkspaceDocument>; table: () => Caption }) => {
+    let n = 0;
+    for (; p.table().grid!.widths; n++) p.doc.undo();
+    return n;
+  };
+
+  it("is seen while the pointer is on it, eased, and no other; none once it is off", async () => {
+    const p = await opened();
+    await p.frames(1);
+    const [first, second] = p.edges();
+    expect(first).toBe(0);
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(EDGE_STRENGTH);
+    await p.frames(30);
+    expect(p.edges()).toEqual([0, EDGE_STRENGTH]);
+    await p.over(p.was.xs[1], p.was.middle);
+    await p.frames(30);
+    expect(p.edges()).toEqual([EDGE_STRENGTH, 0]);
+    // (on the words between them, then off the table: none left to take hold of either)
+    await p.over((p.was.xs[1] + p.was.xs[2]) / 2, p.was.middle);
+    await p.frames(30);
+    expect(p.edges()).toEqual([0, 0]);
+    await p.over(p.was.xs[2], p.was.middle);
+    await p.over(p.was.xs[2] + 8, p.was.middle + 8);
+    await p.frames(30);
+    expect(p.edges()).toEqual([]);
+  });
+
+  it("dragged, makes its column as wide as to the pointer, one step: its words broken, the left edge and the top where they were", async () => {
+    const p = await opened();
+    const { xs, middle, top } = p.was;
+    const y = () => p.texts().find((t) => t.text === "1")!.y;
+    const [before, room] = [y(), xs[2] - xs[1]];
+    await p.pointer("pointerdown", xs[2], middle);
+    // (a hand not quite still sets nothing)
+    await p.pointer("pointermove", xs[2] - 0.1, middle);
+    expect(p.table().grid).toEqual({});
+    await p.pointer("pointermove", xs[2] - 0.2 * room, middle);
+    await p.pointer("pointermove", xs[2] - 0.45 * room, middle);
+    const soon = now(p);
+    expect(soon.widths![0]).toBeNull();
+    expect(soon.widths![1]).toBeCloseTo(0.55 * room - columnGap(opts.fontPx), 6);
+    expect(soon.xs[0]).toBeCloseTo(xs[0], 6);
+    expect(soon.top).toBeCloseTo(top, 6);
+    expect(soon.foot).toBeLessThan(p.was.foot - 0.5 * opts.fontPx);
+    // (its lines: across with the pointer at once, down on their way; the row under them too)
+    const [width, drawn] = [opts.lineWidthPx / 2, p.reach()];
+    expect(drawn.x0).toBeCloseTo(xs[0] - width, 4);
+    expect(drawn.x1).toBeCloseTo(soon.xs[2] + width, 4);
+    expect(drawn.y1).toBeCloseTo(top, 1);
+    expect(drawn.y0).toBeGreaterThan(p.was.foot - 0.1);
+    expect(y()).toBeCloseTo(before, 6);
+    // (seen as it goes, however far off the pointer)
+    await p.pointer("pointermove", xs[2] - 0.45 * room, middle + 9);
+    await p.frames(60);
+    expect(p.edges()).toEqual([0, EDGE_STRENGTH]);
+    expect(p.reach().y0).toBeCloseTo(soon.foot, 1);
+    expect(y()).toBeLessThan(before - 0.4 * opts.fontPx);
+    await p.pointer("pointerup", xs[2] - 0.45 * room, middle);
+    expect(now(p).xs[2]).toBeCloseTo(soon.xs[2], 6);
+    expect(steps(p)).toBe(1);
+    expect(now(p)).toMatchObject({ top, middle });
+  });
+
+  it("takes the columns after its own along at once, their words with them", async () => {
+    const p = await opened();
+    const [x, { xs, middle }] = [() => p.texts().find((t) => t.text === "a pale yellow oil")!.x, p.was];
+    const was = x();
+    await p.pointer("pointerdown", xs[1], middle);
+    await p.pointer("pointermove", xs[1] + 1.5, middle);
+    expect(x()).toBeCloseTo(was + 1.5, 6);
+    await p.pointer("pointerup", xs[1] + 1.5, middle);
+    // (taken back: eased)
+    await act(async () => p.doc.undo());
+    expect(x()).toBeCloseTo(was + 1.5, 6);
+    await p.frames(60);
+    expect(x()).toBeCloseTo(was, 6);
+  });
+
+  it("goes no narrower than a letter's room, and comes to another column's width near it, the guides held off by their key", async () => {
+    const p = await opened();
+    const { xs, middle } = p.was;
+    const first = xs[1] - xs[0];
+    await p.pointer("pointerdown", xs[2], middle);
+    await p.pointer("pointermove", xs[0] - 5, middle);
+    expect(p.table().grid!.widths![1]).toBeCloseTo(opts.fontPx, 6);
+    await p.pointer("pointermove", xs[1] + first + 0.1, middle);
+    expect(now(p).xs[2] - xs[1]).toBeCloseTo(first, 6);
+    expect(p.st().guides?.marks).toHaveLength(1);
+    await p.pointer("pointermove", xs[1] + first + 0.1, middle, { altKey: true, metaKey: true });
+    expect(now(p).xs[2] - xs[1]).toBeCloseTo(first + 0.1, 6);
+    await p.pointer("pointerup", xs[1] + first + 0.1, middle);
+    expect(p.st().guides ?? null).toBeNull();
+  });
+
+  it("double-clicked, lets its column fit again, eased, as one step; clicked once, or where nothing was given, does nothing", async () => {
+    const p = await opened();
+    const { xs, middle, top } = p.was;
+    const click = async (x: number) => (await p.pointer("pointerdown", x, middle), await p.pointer("pointerup", x, middle));
+    await click(xs[2]);
+    await click(xs[2]);
+    expect(p.table().grid).toEqual({});
+    // (nor is it a click on the words under it)
+    expect([p.st().selCaptions.size, p.st().captionEdit]).toEqual([0, null]);
+    await p.pointer("pointerdown", xs[2], middle);
+    await p.pointer("pointermove", xs[2] + 3, middle);
+    await p.pointer("pointerup", xs[2] + 3, middle);
+    await p.frames(60);
+    const wide = now(p).xs[2];
+    expect(wide).toBeCloseTo(xs[2] + 3, 1);
+    await p.over(wide, middle);
+    await p.over(wide, middle);
+    await p.frames(30);
+    expect(p.edges()).toEqual([0, EDGE_STRENGTH]);
+    await click(wide);
+    expect(now(p).xs[2]).toBe(wide);
+    // (long after: another click)
+    await p.frames(60);
+    await click(wide);
+    expect(now(p).xs[2]).toBe(wide);
+    await click(wide);
+    expect(p.table().grid).toEqual({});
+    expect(now(p).xs[2]).toBeCloseTo(xs[2], 6);
+    expect(now(p).top).toBeCloseTo(top, 6);
+    // (its lines on their way, from where they were; then there. Its edge no longer under the pointer, and not seen)
+    expect(p.reach().x1).toBeCloseTo(wide, 1);
+    expect(p.reach().x0).toBeCloseTo(xs[0], 1);
+    await p.frames(60);
+    expect(p.reach().x1).toBeCloseTo(xs[2], 1);
+    expect(p.edges()).toEqual([0, 0]);
+    await act(async () => p.doc.undo());
+    expect(now(p).xs[2]).toBeCloseTo(wide, 6);
+  });
+});
+
+describe("a row or a column taken out", () => {
+  it("leaves its letters where they stood, fading as the rest goes over; they are gone at the end, and stand on the page whatever the table does", async () => {
+    const p = await page();
+    await p.frames(60);
+    const of = (t: string) => p.texts().filter((x) => x.text === t);
+    const [ph, below] = [of("Ph")[0], of("88")[0]];
+    await act(async () => void changeTable(p.store, p.id, "deleteRow", { row: 1, column: 0 }));
+    await p.frames(2);
+    expect(of("Ph")).toHaveLength(1);
+    expect(of("Ph")[0].x).toBeCloseTo(ph.x, 6);
+    expect(of("Ph")[0].y).toBeCloseTo(ph.y, 6);
+    expect(of("88")[0].y).toBeGreaterThan(below.y);
+    const [k] = p.fading();
+    expect(k).toBeGreaterThan(0);
+    expect(k).toBeLessThan(1);
+    // (the table moved meanwhile: they stay)
+    await act(async () => p.st().updateCaption(p.id, { x: p.table().x + 3 }));
+    expect(of("Ph")[0].x).toBeCloseTo(ph.x, 6);
+    await p.frames(90);
+    expect(of("Ph")).toEqual([]);
+    expect(p.fading()).toEqual([]);
+    expect(of("88")).toHaveLength(1);
+    expect(p.texts()).toHaveLength(6);
+  });
+});
+
+describe("letters taken out, not drawn by themselves yet", () => {
+  it("are drawn where they were among the rest, none of which goes before", async () => {
+    const p = await page();
+    await p.frames(60);
+    const said = () => p.texts().map((t) => t.text).sort();
+    const [all, below] = [said(), p.texts().find((t) => t.text === "88")!.y];
+    io.waits = [];
+    await act(async () => void changeTable(p.store, p.id, "deleteRow", { row: 1, column: 0 }));
+    await p.frames(5);
+    expect(said()).toEqual([...all, ...ROWS[1]].sort());
+    expect(p.texts().find((t) => t.text === "88")!.y).toBeCloseTo(below, 6);
+    expect(p.fading()).toEqual([1]);
+    const due = io.waits;
+    io.waits = null;
+    await act(async () => due.forEach((f) => f()));
+    await p.frames(2);
+    expect(said()).toEqual(all);
+    expect(p.fading()[0]).toBeLessThan(1);
   });
 });
 

@@ -4,7 +4,7 @@
  * as wide as the widest of their cells or as they are given, its rows as tall as the tallest of theirs, and lines drawn between them as its
  * grid says. Pure: no React, no canvas.
  */
-import { CAPTION_LINE, captionPlaces, captionSet, marksOf, stylesOf, wordsFontPx, wordsLabelSet, wordsLineEms, type CaptionPlaces, type CaptionSet, type Words, type WordsMark, type WordsStyle } from "./captions";
+import { CAPTION_LINE, captionPlaces, captionSet, captionWords, listItem, marksOf, stylesOf, wordsFontPx, wordsLabelSet, wordsLineEms, type CaptionPlaces, type CaptionSet, type Words, type WordsMark, type WordsStyle } from "./captions";
 import { labelFont } from "./labelFonts";
 import { ACS_LABEL_SET, type LabelSet, type TextItem } from "./layout2d";
 
@@ -29,6 +29,8 @@ const COLUMN_GAP = 1.6;
 const ROW_GAP = 0.5;
 /** The narrowest a column is, in ems: an empty one is still seen, and still pressed. */
 const LEAST_COLUMN = 1;
+/** How much wider a column is on the page than its words, `fs` their letters' size: from its one edge to its other. */
+export const columnGap = (fs: number): number => COLUMN_GAP * fs;
 
 /** A cell of a table's text: from where to where, before the tab or the line end after it. */
 export type CellSpan = { row: number; column: number; from: number; to: number };
@@ -141,6 +143,13 @@ export function tableChanged(c: Pick<Words, "text" | "marks"> & { grid: WordsGri
   };
 }
 
+/** A table's grid with its column `k` of `wide` as wide as `width` - no narrower than one may be, `fs` its letters' size -, or, none given, as wide as its cells again. */
+export function columnWidened(grid: WordsGrid, k: number, wide: number, width: number | null, fs: number): WordsGrid {
+  const widths = Array.from({ length: wide }, (_, i) => (i === k ? (width == null ? null : Math.max(LEAST_COLUMN * fs, width)) : (grid.widths?.[i] ?? null)));
+  const { widths: _was, ...rest } = grid;
+  return widths.some((w) => w != null) ? { ...rest, widths } : rest;
+}
+
 /** A grid as a file or a copy has it, where it reads; none where it is none. */
 export function gridRead(v: unknown): WordsGrid | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -159,31 +168,75 @@ type Pt = { x: number; y: number };
 /** A line of a table, from end to end, and which it is - so that one that stays is known again as the table changes. */
 export type Rule = { x1: number; y1: number; x2: number; y2: number; key: string };
 
-/** A cell set: about its own first line's start edge - its words, where each place in them lies, how wide it is and how many lines it has. */
-type CellSet = { items: readonly TextItem[]; places: CaptionPlaces; wide: number; lines: number; over: number };
-/** A table laid out from its top left corner, the page's y going up: its columns' and rows' edges, its cells' words and its lines. */
-export type TableLaid = { xs: number[]; ys: number[]; cells: { set: CellSet; x: number; y: number; items: readonly TextItem[] }[][]; items: TextItem[]; rules: Rule[]; w: number; h: number };
+/**
+ * A cell set about its middle: its words, where each place in them lies, how wide it is and how many lines it has; `ways`, the same words
+ * set alike in each lines they have been broken into, this one among them; each word of it by itself, as it is asked for (`words`); and the
+ * widths its lines are broken so at (`within`).
+ */
+type CellSet = { items: readonly TextItem[]; places: CaptionPlaces; wide: number; lines: number; over: number; ways: readonly CellSet[]; words: () => readonly TextItem[]; within: readonly [number, number] };
+/** A table laid out from its top left corner, the page's y going up: its columns' and rows' edges, what each column's cells lie by (`anchors`: its one edge, its other or its middle), its cells' words and its lines. */
+export type TableLaid = { xs: number[]; ys: number[]; anchors: number[]; cells: { set: CellSet; x: number; y: number; items: readonly TextItem[] }[][]; items: TextItem[]; rules: Rule[]; w: number; h: number };
 
 // (each cell's words set once for as long as they stay as they are - a letter typed in one of sixteen hundred sets that one: by the typeface as
-//  it is read now, which another comes in place of as its letters come in)
-const setCells = new WeakMap<object, Map<string, CellSet>>();
+//  it is read now, which another comes in place of as its letters come in. First as they are with no width given, then in each lines they have
+//  been broken into: a column made wider or narrower sets anew only the cells whose lines change)
+type CellsKept = Map<string, CellSet[]>;
+const setCells = new WeakMap<object, { by: Map<string, CellsKept>; count: number }>();
 const MOST_KEPT = 20000;
 
-function cellSet(text: string, marks: readonly WordsMark[] | undefined, fs: number, set: LabelSet, how: string, width: number | null, align: "left" | "center" | "right", lineEms: number): CellSet {
+/** The cells set so before: in the typeface as it is read now, and `how` besides. */
+function cellsKept(set: LabelSet, how: string): CellsKept {
   const font = labelFont(set.fontFamily);
   let kept = setCells.get(font);
-  if (!kept) setCells.set(font, (kept = new Map()));
-  const key = `${how}|${width ?? ""}|${align}|${marks?.length ? JSON.stringify(marks) : ""}|${text}`;
-  const was = kept.get(key);
-  if (was) return was;
+  if (!kept || kept.count >= MOST_KEPT) setCells.set(font, (kept = { by: new Map(), count: 0 }));
+  let cells = kept.by.get(how);
+  if (!cells) kept.by.set(how, (cells = new Map()));
+  return cells;
+}
+
+/** The widths from which to which words set in `width`, `said` at `places`, are in the same lines - each of which takes all the words that fit: no narrower than the longest of them, and too narrow for any to take the next line's first word (that word alone, the space before it let go of: a little less than there is). A list, which hangs by its width, and a word broken in itself: no wider than it is. */
+function sameLines(said: string, places: CaptionPlaces, longest: number, width: number, fs: number): [number, number] {
+  if (said.split("\n").some((l) => listItem(l))) return [width, width];
+  let [to, line] = [Infinity, 0];
+  for (let b = 1; b < places.at.length; b++) {
+    if (places.at[b].line === line) continue;
+    line = places.at[b].line;
+    if (said[b - 1] === "\n") continue;
+    const end = b + (/^\S*/.exec(said.slice(b))![0].length);
+    if (/\S/.test(said[b - 1]) || places.at[end].line !== line) return [Math.min(width, longest + 1e-6 * fs), width];
+    const before = places.lines[line - 1];
+    to = Math.min(to, before.x1 - before.x0 + places.at[end].x - places.at[b].x);
+  }
+  return [Math.min(width, longest + 1e-6 * fs), Math.max(width, to)];
+}
+
+function cellSet(text: string, marks: readonly WordsMark[] | undefined, fs: number, set: LabelSet, kept: CellsKept, width: number | null, align: "left" | "center" | "right", lineEms: number): CellSet {
+  const key = marks?.length ? `${JSON.stringify(marks)}|${text}` : `|${text}`;
+  let all = kept.get(key);
+  if (!all) kept.set(key, (all = []));
   const said = text.split(CELL_BREAK).join("\n");
-  const { items, halfH } = captionSet(said, 0, 0, fs, set, width ?? undefined, align, marks, lineEms);
-  const places = captionPlaces(said, 0, 0, fs, set, width ?? undefined, align, marks, lineEms);
-  const wide = width ?? places.lines.reduce((most, l) => Math.max(most, l.x1 - l.x0), 0);
-  const made = { items, places, wide, lines: places.lines.length, over: Math.max(0, halfH - ((places.lines.length - 1) / 2) * fs * lineEms - fs / 2) };
-  if (kept.size >= MOST_KEPT) kept.clear();
-  kept.set(key, made);
-  return made;
+  const make = (within: number | null): CellSet => {
+    const { items, halfH } = captionSet(said, 0, 0, fs, set, within ?? undefined, align, marks, lineEms);
+    const places = captionPlaces(said, 0, 0, fs, set, within ?? undefined, align, marks, lineEms);
+    const longest = places.lines.reduce((most, l) => Math.max(most, l.x1 - l.x0), 0);
+    let words: readonly TextItem[] | null = null;
+    const made: CellSet = {
+      items,
+      places,
+      wide: within ?? longest,
+      lines: places.lines.length,
+      over: Math.max(0, halfH - ((places.lines.length - 1) / 2) * fs * lineEms - fs / 2),
+      ways: all!,
+      words: () => (words ??= captionWords(said, 0, 0, fs, set, within ?? undefined, align, marks, lineEms).items),
+      within: within == null ? [longest, Infinity] : sameLines(said, places, longest, within, fs),
+    };
+    all!.push(made);
+    setCells.get(labelFont(set.fontFamily))!.count++;
+    return made;
+  };
+  const free = all[0] ?? make(null);
+  if (width == null || free.wide <= width) return free;
+  return all.find((c, i) => i > 0 && c.within[0] <= width && width <= c.within[1]) ?? make(width);
 }
 
 type Kept = { text: string; marks: readonly WordsMark[] | undefined; how: string; font: object; laid: TableLaid };
@@ -203,17 +256,21 @@ export function tableLaid(c: Pick<Words, "text" | "marks" | "align" | "lines"> &
   const spans = cellsOf(c.text);
   const wide = spans.reduce((most, r) => Math.max(most, r.length), 0);
   const styles = c.marks?.length ? stylesOf(c.text.length, c.marks) : null;
+  const lies = Array.from({ length: wide }, (_, k) => grid.aligns?.[k] ?? lie);
+  // (the cells kept, looked up by their words alone: as many as sixteen hundred for each letter typed)
+  const kept = lies.map((align) => cellsKept(set, `${how}|${align}`));
   const sets = spans.map((r) =>
     Array.from({ length: wide }, (_, k) => {
       const s = r[k];
       const marks = s && styles ? marksOf(styles.slice(s.from, s.to)) : undefined;
-      return cellSet(s ? c.text.slice(s.from, s.to) : "", marks, fs, set, how, grid.widths?.[k] ?? null, grid.aligns?.[k] ?? lie, lineEms);
+      return cellSet(s ? c.text.slice(s.from, s.to) : "", marks, fs, set, kept[k], grid.widths?.[k] ?? null, lies[k], lineEms);
     }),
   );
   const [gap, pad, line] = [COLUMN_GAP * fs, ROW_GAP * fs, fs * lineEms];
-  const columns = Array.from({ length: wide }, (_, k) => sets.reduce((most, r) => Math.max(most, r[k].wide), grid.widths?.[k] ?? LEAST_COLUMN * fs));
+  const columns = Array.from({ length: wide }, (_, k) => grid.widths?.[k] ?? sets.reduce((most, r) => Math.max(most, r[k].wide), LEAST_COLUMN * fs));
   const xs = [0];
   for (const w of columns) xs.push(xs[xs.length - 1] + w + gap);
+  const anchors = columns.map((w, k) => xs[k] + gap / 2 + (lies[k] === "left" ? 0 : lies[k] === "right" ? w : w / 2));
   const ys = [0];
   // (a row: its lines, half the room between rows over and under them, and what a formula's figures reach past a line's own height)
   const overs = sets.map((r) => r.reduce((most, s) => Math.max(most, s.over), 0));
@@ -222,16 +279,14 @@ export function tableLaid(c: Pick<Words, "text" | "marks" | "align" | "lines"> &
   const last = before[0]?.laid.cells;
   const cells = sets.map((r, i) =>
     r.map((s, k) => {
-      const middle = xs[k] + gap / 2 + columns[k] / 2;
-      const align = grid.aligns?.[k] ?? lie;
-      const x = align === "left" ? middle - columns[k] / 2 + s.wide / 2 : align === "right" ? middle + columns[k] / 2 - s.wide / 2 : middle;
+      const x = anchors[k] + (lies[k] === "left" ? s.wide / 2 : lies[k] === "right" ? -s.wide / 2 : 0);
       const y = ys[i] - pad / 2 - overs[i] - (fs * CAPTION_LINE) / 2 - ((s.lines - 1) / 2) * line;
       const was = last?.[i]?.[k];
       if (was && was.set === s && was.x === x && was.y === y) return was;
       return { set: s, x, y, items: s.items.map((t) => ({ ...t, x: t.x + x, y: t.y + y })) };
     }),
   );
-  const laid: TableLaid = { xs, ys, cells, items: cells.flatMap((r) => r.flatMap((s) => s.items)), rules: rulesOf(xs, ys, grid), w: xs[xs.length - 1], h: -ys[ys.length - 1] };
+  const laid: TableLaid = { xs, ys, anchors, cells, items: cells.flatMap((r) => r.flatMap((s) => s.items)), rules: rulesOf(xs, ys, grid), w: xs[xs.length - 1], h: -ys[ys.length - 1] };
   laidOf.set(grid, [{ text: c.text, marks: c.marks, how, font, laid }, ...before].slice(0, 4));
   return laid;
 }
@@ -320,22 +375,70 @@ function stoodAt(was: number, now: number, same: (was: number, now: number) => b
   return (i) => (i < first ? i : i < first + more ? null : i - more);
 }
 
-/** The cells of `now` on their way from where those of `was` with the same words stand, `u` of it gone - both from their corners, `from` and `to` on the page; null where none has another place, or more than `MOST_EASED` texts have. */
-export function cellsOnWay(was: TableLaid, now: TableLaid, from: Pt, to: Pt): ((u: number) => TextItem[]) | null {
+/** How far what is drawn in a cell has still to go to its place: all of it alike, each word by itself - its lines broken elsewhere -, or nothing. */
+export type CellLeft = Pt | readonly Pt[] | null;
+/** A table's cells on their way to their places, `u` of it gone: their texts then (`at`), how far each cell has still to go (`left`); and the letters of a row or a column taken out, where they stood (`gone`). */
+export type CellsWay = { at: (u: number) => TextItem[]; left: (row: number, column: number, u: number) => CellLeft; gone: readonly TextItem[] };
+
+/**
+ * The cells of `now` on their way from where those of `was` with the same words stand - both from their corners, `from` and `to` on the
+ * page -, or, on a way to there themselves, from where they are drawn (`left`); a cell whose lines are broken elsewhere word by word.
+ * `held`, a column's edge in the hand: what is across follows it at once, and only what goes to another line or row, or away from what its
+ * column lies by, is on a way. Null where none has another place, or more than `MOST_EASED` texts have.
+ */
+export function cellsOnWay(was: TableLaid, now: TableLaid, from: Pt, to: Pt, { left, held = false }: { left?: (row: number, column: number) => CellLeft; held?: boolean } = {}): CellsWay | null {
   // (a row or a column put in or taken away: those after it are the ones that were there, each going over from its own place)
   const [a, b] = [was.cells, now.cells];
   const [wasWide, nowWide] = [a[0]?.length ?? 0, b[0]?.length ?? 0];
   const rowOf = stoodAt(a.length, b.length, (p, q) => a[p].every((c, k) => c.set === b[q][k]?.set));
   const columnOf = stoodAt(wasWide, nowWide, (p, q) => a.every((r, i) => r[p]?.set === b[i]?.[q]?.set));
+  const still = (d: Pt) => Math.abs(d.x) + Math.abs(d.y) <= 1e-9;
+  const one = (l: CellLeft, j: number): Pt => (l && "length" in l ? l[j] : l) ?? { x: 0, y: 0 };
   const ways = now.cells.map((r, i) =>
-    r.map((c, k) => {
+    r.map((c, k): CellLeft => {
       const [row, column] = [rowOf(i), columnOf(k)];
       const p = row == null || column == null ? undefined : a[row]?.[column];
-      const d = p && p.set === c.set ? { x: p.x + from.x - (c.x + to.x), y: p.y + from.y - (c.y + to.y) } : { x: 0, y: 0 };
-      return Math.abs(d.x) + Math.abs(d.y) > 1e-9 ? d : null;
+      if (!p || p.set.ways !== c.set.ways) return null;
+      const yet = left?.(row!, column!) ?? null;
+      const d = { x: held ? p.x - was.anchors[column!] - (c.x - now.anchors[k]) : p.x + from.x - (c.x + to.x), y: p.y + from.y - (c.y + to.y) };
+      const byWord = p.set !== c.set || (yet && "length" in yet);
+      if (byWord) {
+        const [ps, qs] = [p.set.words(), c.set.words()];
+        // (a word itself broken: the cell as one, from where its first letter was)
+        if (ps.length !== qs.length) return { x: d.x + ps[0].x - qs[0].x, y: d.y + ps[0].y - qs[0].y };
+        const each = qs.map((q, j) => ({ x: d.x + ps[j].x - q.x + one(yet, j).x, y: d.y + ps[j].y - q.y + one(yet, j).y }));
+        return each.every(still) ? null : each;
+      }
+      const all = { x: d.x + one(yet, 0).x, y: d.y + one(yet, 0).y };
+      return still(all) ? null : all;
     }),
   );
-  const moved = now.cells.reduce((n, r, i) => n + r.reduce((m, c, k) => m + (ways[i][k] ? c.items.length : 0), 0), 0);
-  if (!moved || moved > MOST_EASED) return null;
-  return (u) => now.cells.flatMap((r, i) => r.flatMap((c, k) => movedItems(c.items, to.x + (ways[i][k]?.x ?? 0) * (1 - u), to.y + (ways[i][k]?.y ?? 0) * (1 - u))));
+  const moved = now.cells.reduce((n, r, i) => n + r.reduce((m, c, k) => { const w = ways[i][k]; return m + (!w ? 0 : "length" in w ? w.length : c.items.length); }, 0), 0);
+  const stay = { rows: new Set(b.map((_, i) => rowOf(i))), columns: new Set((b[0] ?? []).map((_, k) => columnOf(k))) };
+  const gone = a.flatMap((r, i) =>
+    r.flatMap((p, k) => {
+      if ((b.length >= a.length || stay.rows.has(i)) && (nowWide >= wasWide || stay.columns.has(k))) return [];
+      const yet = left?.(i, k) ?? null;
+      return (yet && "length" in yet ? p.set.words() : p.set.items).map((t, j) => ({ ...t, x: t.x + p.x + from.x + one(yet, j).x, y: t.y + p.y + from.y + one(yet, j).y }));
+    }),
+  );
+  if (!(moved + gone.length) || moved + gone.length > MOST_EASED) return null;
+  const by = (d: Pt, u: number): Pt => ({ x: d.x * (1 - u), y: d.y * (1 - u) });
+  const at = (u: number) =>
+    now.cells.flatMap((r, i) =>
+      r.flatMap((c, k) => {
+        const w = ways[i][k];
+        if (w && "length" in w) return c.set.words().map((t, j) => ({ ...t, x: t.x + c.x + to.x + by(w[j], u).x, y: t.y + c.y + to.y + by(w[j], u).y }));
+        const d = w ? by(w, u) : { x: 0, y: 0 };
+        return movedItems(c.items, to.x + d.x, to.y + d.y);
+      }),
+    );
+  return {
+    at,
+    left: (row, column, u) => {
+      const w = ways[row]?.[column] ?? null;
+      return w && "length" in w ? w.map((d) => by(d, u)) : w && by(w, u);
+    },
+    gone,
+  };
 }

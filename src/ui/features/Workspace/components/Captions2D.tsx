@@ -32,8 +32,9 @@ import { WholeTexts2D } from "./Labels2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
+import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
-import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type TableLaid } from "../../../../lib/chem/tableWords";
+import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type CellsWay, type TableLaid } from "../../../../lib/chem/tableWords";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { numbersAlone } from "../utils/mentions";
@@ -52,16 +53,14 @@ const MARGIN = 0.3;
 const TO_ARROW = 0.1;
 /** How strongly the light behind a caption under the pointer shows. */
 const LIT = 0.16;
-/** A caption's edges, taken hold of to make it wider or narrower: how wide each is seen, on the page in page pixels, and held, on the screen in pixels; and how narrow it may be made, in ems. */
-const EDGE_PX = 3;
-const EDGE_HOLD_PX = 10;
+/** How narrow a caption may be made by its edges, in ems. */
 const NARROWEST_EMS = 2;
 
 /** The selection's shade, as a colour to go over to from the page's white. */
 const SHADE_COLOR = new THREE.Color(SELECTION_SHADE);
 /** A caption's edges, as they are held and as they are seen: the same for all. */
 const EDGE_HELD = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
-const EDGE_SEEN = new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0.7, depthTest: false, depthWrite: false, toneMapped: false });
+const EDGE_SEEN = new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: EDGE_STRENGTH, depthTest: false, depthWrite: false, toneMapped: false });
 
 /** A caption as it is set about its middle, and the room it takes. */
 type Laid = { c: InLines; fs: number } & CaptionSet;
@@ -81,7 +80,8 @@ type Laid = { c: InLines; fs: number } & CaptionSet;
  * and selected, as one thing; a drag then moves them as above.
  * Their edges, shown as they are lit, are dragged to make them wider or
  * narrower: their words broken into lines as wide as they are made, the
- * other edge staying where it was. Those being written are not drawn once
+ * other edge staying where it was; a table's columns by theirs
+ * (TableEdges2D). Those being written are not drawn once
  * what is written is drawn in their place; nor are words carried out of a
  * PDF until they have settled.
  */
@@ -228,10 +228,11 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
         />
       ))}
       {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
-      {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} />}
+      {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} at={c} />}
       {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}
       <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
       {relaid.way}
+      {cells.fading}
       {anew?.way}
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
       {going && (
@@ -288,20 +289,57 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
   return { items, way };
 }
 
-/** A table's cells as they go over from the places they had to those they have now - on the page: a table is kept by its middle, which moves as it grows - and what moves them on; `useRelaid`'s, for a table. */
-function useCellsOver(c: InLines, laid: Laid, fs: number, set: LabelSet): { items: readonly TextItem[]; way: ReactNode } {
+/** A table's cells as they go over from the places they had to those they have now - on the page: a table is kept by its middle, which moves as it grows - and what moves them on; `useRelaid`'s, for a table. The letters of a row or a column taken out fade where they stood (`fading`), as a number's do that is written anew (`useNumbersOver`). */
+function useCellsOver(c: InLines, laid: Laid, fs: number, set: LabelSet): { items: readonly TextItem[]; way: ReactNode; fading: ReactNode } {
   const now = c.grid ? { laid: tableLaid({ ...c, grid: c.grid }, fs, wordsLabelSet(c, set)), at: { x: c.x, y: c.y }, text: c.text } : null;
   const [was, setWas] = useState(now);
-  const [going, setGoing] = useState<{ at: (u: number) => TextItem[]; k: number; n: number } | null>(null);
+  // (begun once the letters that go are drawn on their own: nothing missing for a frame)
+  const [going, setGoing] = useState<{ way: CellsWay; k: number; n: number; begun: boolean } | null>(null);
+  // (those that go, and where the table's middle was then: they stay there, whatever the table does)
+  const [gone, setGone] = useState<{ items: readonly TextItem[]; at: Pt; n: number }[]>([]);
+  const count = useRef(0);
   if (now && was?.laid !== now.laid) {
     const corner = (l: TableLaid) => ({ x: -l.w / 2, y: l.h / 2 });
     const [from, to] = [was && corner(was.laid), corner(now.laid)];
     setWas(now);
-    const at = was && from ? cellsOnWay(was.laid, now.laid, { x: from.x + was.at.x - now.at.x, y: from.y + was.at.y - now.at.y }, to) : null;
-    setGoing(at ? { at, k: 0, n: (going?.n ?? 0) + 1 } : null);
+    // (on their way still: on from where each is. A column's edge in the hand: what is across goes with it)
+    const left = going ? (row: number, column: number) => going.way.left(row, column, going.k) : undefined;
+    const way = was && from ? cellsOnWay(was.laid, now.laid, { x: from.x + was.at.x - now.at.x, y: from.y + was.at.y - now.at.y }, to, { left, held: pressHeld() }) : null;
+    const n = way ? (count.current += 1) : 0;
+    setGoing(way ? { way, k: 0, n, begun: !way.gone.length } : null);
+    if (way?.gone.length) setGone((g) => [...g, { items: way.gone, at: now.at, n }]);
   } else if (now && was && (was.at.x !== now.at.x || was.at.y !== now.at.y)) setWas(now);
-  const items = useMemo(() => (going ? going.at(going.k).map((t) => (c.font ? { ...t, family: c.font } : t)) : laid.items), [going, laid.items, c.font]);
-  return { items, way: going ? <Eased key={`cells-${going.n}`} from={0} to={1} onStep={(k) => setGoing((g) => (g && k < 1 ? { ...g, k } : null))} /> : null };
+  const items = useMemo(() => (going ? [...going.way.at(going.k), ...(going.begun ? [] : going.way.gone)].map((t) => (c.font ? { ...t, family: c.font } : t)) : laid.items), [going, laid.items, c.font]);
+  return {
+    items,
+    way: going?.begun ? <Eased key={`cells-${going.n}`} from={0} to={1} onStep={(k) => setGoing((g) => (g && k < 1 ? { ...g, k } : null))} /> : null,
+    fading: gone.map((f) => (
+      <group key={f.n} position={[f.at.x - c.x, f.at.y - c.y, 0]}>
+        <Fading items={f.items} family={c.font} drawn={() => setGoing((g) => (g?.n === f.n ? { ...g, begun: true } : g))} gone={() => setGone((g) => g.filter((o) => o !== f))} />
+      </group>
+    )),
+  };
+}
+
+/** Letters taken away: once they are drawn by themselves (`drawn`), they fade where they are; `gone` told as none is seen. */
+function Fading({ items, family, drawn, gone }: { items: readonly TextItem[]; family?: string; drawn: () => void; gone: () => void }) {
+  const opacity = useRef(1);
+  const [begun, setBegun] = useState(false);
+  return (
+    <>
+      <WholeTexts2D texts={items} family={family} opacity={opacity} onDrawn={() => (setBegun(true), drawn())} />
+      {begun && (
+        <Eased
+          from={1}
+          to={0}
+          onStep={(v) => {
+            opacity.current = v;
+            if (v === 0) gone();
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 /**
@@ -395,6 +433,9 @@ function CaptionHold({ laid, selected, hovered, writes, numberUnder }: { laid: L
   if ((hovered || selected) && !glowing) setGlowing(true);
   // (its edges stay shown while one is dragged, the pointer off it)
   const [resizing, setResizing] = useState(false);
+  // (a table's columns', there until the last seen has gone)
+  const [edges, setEdges] = useState(false);
+  if (c.grid && (hovered || resizing) && !edges) setEdges(true);
   // taken hold of by a press held on it: where, from its middle, lit from there
   const [held, setHeld] = useState<(Held & Pt) | null>(null);
   useEffect(() => invalidate(), [held, invalidate]);
@@ -689,7 +730,9 @@ function CaptionHold({ laid, selected, hovered, writes, numberUnder }: { laid: L
       ))}
       {glowing && <LitAndShaded boxes={pressedIn(c, laid, margin, TO_ARROW * fs)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
-      {/* (a table is as wide as its columns) */}
+      {edges && c.grid && (
+        <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} gone={() => setEdges(false)} />
+      )}
       {(hovered || resizing) && !c.grid && (
         <>
           <CaptionEdge side={-1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} />

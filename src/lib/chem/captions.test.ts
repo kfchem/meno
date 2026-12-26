@@ -88,6 +88,18 @@ describe("a caption's words", () => {
     }
   });
 
+  it("are read anew as the user's own groups change, and as before once there are none", () => {
+    const words = () => ["Qz2O", "H2O"].map(shown);
+    expect(words()).toEqual(["Qz2O", "H|_2|O"]);
+    setCustomAbbreviations([{ label: "Qz", smiles: "*CCCCCCCCCCC", name: "undecyl" }]);
+    try {
+      expect(words()).toEqual(["Qz|_2|O", "H|_2|O"]);
+    } finally {
+      setCustomAbbreviations([]);
+    }
+    expect(words()).toEqual(["Qz2O", "H|_2|O"]);
+  });
+
   it("keep a name's digits as typed: only a word of element symbols and groups Meno knows is a formula", () => {
     // (worked from the rule first: A is no element's symbol and _ is in no formula; T, Fig, Run, G and Cat name nothing a formula counts, and an L alone is a name)
     expect(shown("AB1_CD002")).toBe("AB1_CD002");

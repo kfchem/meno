@@ -13,7 +13,7 @@ How to draw structures on the page with the pointer: bonds out of atoms, chains 
 Double-click empty space. A row of icons opens there, one for each thing that can be put on the page, and each says its name as the pointer rests on it. Choose one, and it is put down where you double-clicked. Escape, or a click anywhere else, closes the row.
 
 - *Bond*, *Chain*, *SMILES*, *Text* and *Arrow*.
-- *Scheme* opens a second row: *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Orbital* ([below](#orbitals)) and *Slide*.
+- *Scheme* opens a second row: *Plus*, *Electron-pushing arrow*, *Table* ([how it is used](slides#table)), *Catalytic cycle*, *Orbital* ([below](#orbitals)) and *Slide*.
 - *Marks on the page* opens *Rectangle*, *Ellipse*, *Line* and *Pen*, which draw on the page and say nothing chemical.
 - *Projections* opens *Chair*, *Haworth ring* and *Newman projection* ([below](#projections)).
 - *Conversation* puts down a conversation with an assistant.

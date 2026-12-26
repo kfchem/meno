@@ -12,6 +12,7 @@ import { devicePx } from "../pageGl/units";
 import { pairMiddles, ThinStrokes } from "./drawnInk";
 import { rulesEasing } from "./rulesEasing";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { pressHeld } from "./pressHeld";
 import { NO_RAYCAST, usePartFrames } from "./partFrames";
 
 /** Under the letters, over what lies under them. */
@@ -68,17 +69,21 @@ export function RulesInk({ rules }: { rules: readonly RuleSeen[] }) {
   );
 }
 
-/** A table's lines at `rules`, eased there. `fadeIn`: they come as its letters do. */
-export function TableRules2D({ rules, fadeIn = false }: { rules: readonly Rule[]; fadeIn?: boolean }) {
+/** A table's lines at `rules`, eased there. `fadeIn`: they come as its letters do. `at`: where on the page they are drawn about, where that moves as the table changes. */
+export function TableRules2D({ rules, fadeIn = false, at }: { rules: readonly Rule[]; fadeIn?: boolean; at?: { x: number; y: number } }) {
   const invalidate = useThree((st) => st.invalidate);
   const easing = useRef<ReturnType<typeof rulesEasing> | null>(null);
   easing.current ??= rulesEasing(rules, fadeIn);
   const e = easing.current;
   const [seen, setSeen] = useState(e.seen);
+  const [x, y] = [at?.x ?? 0, at?.y ?? 0];
+  const stood = useRef({ x, y });
   useLayoutEffect(() => {
-    e.to(rules);
+    // (seen from the new place on in this same frame: none in one frame where they would be from the old)
+    if (e.to(rules, { x: stood.current.x - x, y: stood.current.y - y }, pressHeld())) setSeen(e.seen);
+    stood.current = { x, y };
     invalidate();
-  }, [e, rules, invalidate]);
+  }, [e, rules, x, y, invalidate]);
   useFrame((_, dt) => {
     if (!e.step(dt)) return;
     setSeen(e.seen);

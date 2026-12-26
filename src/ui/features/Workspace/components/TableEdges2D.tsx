@@ -1,0 +1,150 @@
+/**
+ * The edges of a table's columns (docs/EDITOR-2D.md, *A table*), each at its column's far side: one is seen only while the pointer is on
+ * it, or has it in the hand. Dragged, its column is as wide as to there (utils/tableEdge); double-clicked, as wide as its cells again.
+ */
+import * as THREE from "three";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useThree } from "@react-three/fiber";
+import { wordsLabelSet, type Words } from "../../../../lib/chem/captions";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { columnGap, tableLaid, type WordsGrid } from "../../../../lib/chem/tableWords";
+import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { COLORS } from "../../../theme/colors";
+import { holdCursor } from "../../../theme/cursors";
+import { TAU, follow } from "../../../theme/motion";
+import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
+import { OVER_ALL } from "../pageGl/levels";
+import { useEditorStore } from "../store";
+import { pageLength, reachAt } from "../utils/pageScale";
+import { columnDrag, columnFits } from "../utils/tableEdge";
+import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { NO_RAYCAST, SQUARE, UNSEEN, usePartFrame } from "./partFrames";
+
+/** An edge of words, taken hold of to make them wider or narrower: how wide it is seen, on the page in page pixels, and held, on the screen in pixels. */
+export const EDGE_PX = 3;
+export const EDGE_HOLD_PX = 10;
+/** How strongly it is seen. */
+export const EDGE_STRENGTH = 0.7;
+
+type Pt = { x: number; y: number };
+
+export function TableEdges2D({
+  c,
+  fs,
+  halfW,
+  halfH,
+  margin,
+  active,
+  toWorld,
+  onResizing,
+  onPointer,
+  gone,
+}: {
+  c: Words & { id: number; grid: WordsGrid };
+  fs: number;
+  halfW: number;
+  halfH: number;
+  margin: number;
+  /** Whether the pointer is on the table, or has one of them in the hand: they are taken hold of only then. */
+  active: boolean;
+  toWorld: (cx: number, cy: number) => Pt;
+  onResizing: (on: boolean) => void;
+  /** The pointer come onto an edge, or gone from it. */
+  onPointer: (on: boolean) => void;
+  /** Told once none is seen, the pointer off the table. */
+  gone: () => void;
+}) {
+  const store = useEditorStore();
+  const { opts } = useDrawnLayout();
+  const invalidate = useThree((st) => st.invalidate);
+  const zoom = useDrawnZoom();
+  const { xs } = tableLaid(c, fs, wordsLabelSet(c, labelSetOf(opts)));
+  const columns = xs.length - 1;
+  // (the column whose edge the pointer is on - not seen where its column has just been let fit, the edge gone from under the pointer -, and the one in the hand)
+  const [on, setOn] = useState<{ k: number; seen: boolean } | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const lit = held ?? (on?.seen ? on.k : null);
+  // (a press on an edge takes the pointer from the table until it moves: the edge is there still for a second click)
+  const live = active || on != null;
+  const inks = useMemo(() => Array.from({ length: columns }, () => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, visible: false, depthTest: false, depthWrite: false, toneMapped: false })), [columns]);
+  useEffect(() => () => inks.forEach((m) => m.dispose()), [inks]);
+  useEffect(() => invalidate(), [lit, live, invalidate]);
+  usePartFrame((_, dt) => {
+    let moving = false;
+    inks.forEach((m, k) => {
+      const to = k === lit ? EDGE_STRENGTH : 0;
+      if (m.opacity === to) return;
+      m.opacity = Math.abs(m.opacity - to) < 1e-2 ? to : follow(m.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+      m.visible = m.opacity > 0;
+      moving = true;
+    });
+    if (moving) invalidate();
+    else if (!live && lit == null) gone();
+  });
+  // (gone, the pointer off the table: no longer under it)
+  useEffect(() => () => onPointer(false), [live, onPointer]);
+  // (an edge clicked, and when: clicked again soon, its column fits)
+  const clicked = useRef<{ k: number; t: number } | null>(null);
+  const press = (k: number, e: PointerEvent) => {
+    const from = { x: e.clientX, y: e.clientY };
+    const drag = columnDrag(store, c.id, k, toWorld, from);
+    if (!drag) return;
+    store.getState().beginPanHold(e.pointerId);
+    onResizing(true);
+    setHeld(k);
+    const letCursorGo = holdCursor("sideways");
+    let moved = false;
+    const onMove = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < MOV_PX) return;
+      moved = true;
+      drag.step(ev);
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp, true);
+      letCursorGo();
+      drag.end();
+      const s = store.getState();
+      s.endPanHold(ev.pointerId);
+      s.suppressDoubleClick(DOUBLE_CLICK_MS);
+      setHeld(null);
+      onResizing(false);
+      const t = performance.now();
+      const twice = !moved && clicked.current?.k === k && t - clicked.current.t < DOUBLE_CLICK_MS;
+      clicked.current = moved || twice ? null : { k, t };
+      if (!twice) return;
+      setOn({ k, seen: false });
+      columnFits(store, c.id, k);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, true);
+  };
+  // (held as far on the screen at any zoom, but never over the words on either side)
+  const reach = Math.min(reachAt(EDGE_HOLD_PX, zoom, pageLength(EDGE_PX)), columnGap(fs));
+  return (
+    <>
+      {inks.map((ink, k) => (
+        <group key={k} position={[xs[k + 1] - halfW, 0, 0.001]} userData={OVER_ALL}>
+          {live && (
+            <mesh
+              args={[SQUARE, UNSEEN]}
+              scale={[reach, 2 * (halfH + margin), 1]}
+              onPointerOver={() => onPointer(true)}
+              onPointerMove={() => setOn((o) => (o?.k === k && o.seen ? o : { k, seen: true }))}
+              onPointerOut={() => {
+                setOn(null);
+                onPointer(false);
+              }}
+              onPointerDown={(e) => {
+                if (e.nativeEvent.button !== 0 || asksForMenu(e.nativeEvent, IS_MAC)) return;
+                e.stopPropagation();
+                press(k, e.nativeEvent);
+              }}
+            />
+          )}
+          <mesh args={[SQUARE, ink]} renderOrder={6} scale={[pageLength(EDGE_PX), 2 * halfH, 1]} raycast={NO_RAYCAST} />
+        </group>
+      ))}
+    </>
+  );
+}
