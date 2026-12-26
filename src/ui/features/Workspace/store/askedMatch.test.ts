@@ -5,12 +5,12 @@ import type { Molecule3D, WorkflowStep } from "./types";
 import { ASIDE, asks, waitingAt } from "../workflow/asked";
 import { entryRow } from "../workflow/entryRows";
 import { setEntries, setMolecules } from "../workflow/entries";
-import { inputsOf, type StepKind } from "../workflow/kinds";
+import { inputsOf, ONE_EXIT, type StepKind } from "../workflow/kinds";
 import { readWorkflow } from "../workflow/saved";
 import { inputKey, resultOf, stateOf } from "../workflow/flow";
 import { programEntries } from "../workflow/programs";
 import { matchesAsked } from "../workflow/matchAsked";
-import { MATCH_CHOSEN } from "../workflow/structureSteps";
+import { MATCH_CHOSEN, torsionsSet } from "../workflow/structureSteps";
 
 /** Ozone's three atoms, numbered alike in every entry: bonded as `orders` says, its last atom moved by `off`, its `species` as given. */
 const ozone = (id: number, y: number, species: string, orders: [1 | 2, 1 | 2], off = 0): Molecule3D => ({
@@ -21,14 +21,14 @@ const ozone = (id: number, y: number, species: string, orders: [1 | 2, 1 | 2], o
   properties: [{ species: { value: species, unit: "none", status: "computed" } }],
 });
 
-/** Three geometries, of A, B and A, into a step's first input; two bondings of A and one of B into its second. */
-function page(kind: StepKind, options: Record<string, string>) {
+/** Three geometries, of A, B and A, into a step's first input; two bondings of A and one of B into its second - or those given. */
+function page(kind: StepKind, options: Record<string, string>, ownMine?: Molecule3D[], ownOthers?: Molecule3D[]) {
   const doc = createWorkspaceDocument();
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
-  const mine = [ozone(1, 0, "A", [1, 2]), ozone(2, 0, "B", [1, 2], 0.01), ozone(3, 0, "A", [2, 1], 0.02)];
-  const others = [ozone(4, 60, "A", [1, 2], 0.03), ozone(5, 60, "A", [2, 1], 0.04), ozone(6, 60, "B", [1, 2], 0.05)];
+  const mine = ownMine ?? [ozone(1, 0, "A", [1, 2]), ozone(2, 0, "B", [1, 2], 0.01), ozone(3, 0, "A", [2, 1], 0.02)];
+  const others = ownOthers ?? [ozone(4, 60, "A", [1, 2], 0.03), ozone(5, 60, "A", [2, 1], 0.04), ozone(6, 60, "B", [1, 2], 0.05)];
   doc.edit("add", (d) => ({ ...d, molecules3d: [...mine, ...others], nextMolecule3dId: 100 }));
   const step = st().addStep(kind, "meno", 120, 0);
   const [p, q] = inputsOf(kind);
@@ -94,6 +94,52 @@ describe("several entries of the other input match on a property", () => {
       expect([p.at().ran!.asked, results()[1].length]).toEqual([undefined, kind === "barrier" ? 3 : 2]);
     });
 
+  const HELD = { on: "id", torsions: "reference", at: "own", reference: "property", hold: "exact" };
+  it("torsion-restraints: set to ask, those wait with no row; one answered is held as the reference chosen, and the line says so", async () => {
+    // (azomethane's four atoms, its torsion at `phi`: trans references of A and B, a second of A turned to 170)
+    const azo = (id: number, y: number, phi: number, species: string): Molecule3D => {
+      const r = (phi * Math.PI) / 180;
+      const at = [[-0.7, 1.2, 0], [0, 0, 0], [1.25, 0, 0], [1.95, 1.2 * Math.cos(r), 1.2 * Math.sin(r)]];
+      return {
+        id,
+        atoms: ["C", "N", "N", "C"].map((el, i) => ({ el, x: at[i][0], y: at[i][1], z: at[i][2] })),
+        bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 2, a2: 3, order: 1 }],
+        at: { x: 6 * id, y },
+        properties: [{ species: { value: species, unit: "none", status: "computed" }, id: { value: `p${id}`, unit: "none", status: "computed" } }],
+      };
+    };
+    const p = page("torsion-restraints", { ...HELD, several: "ask" }, [azo(1, 0, 20, "A"), azo(2, 0, 25, "B"), azo(3, 0, 30, "A")], [azo(4, 60, 180, "A"), azo(5, 60, 170, "A"), azo(6, 60, 180, "B")]);
+    // (each row's entry, and the angle it is held at)
+    const rows = () => {
+      const t = resultOf(p.doc.getState(), p.step, ONE_EXIT)!.table!;
+      const at = (name: string) => t.columns.findIndex((c) => c.name === name);
+      return t.rows.map((x) => [x[at("for")], Math.abs(Math.round(Number(x[at("target angle")])))]);
+    };
+    await p.run();
+    expect([p.at().ran!.said, p.wait().waiting.map((w) => [w.place, w.question.kind, w.question.said])]).toEqual(["1 row for 1 entry \u00b7 2 to answer", [[0, "match", "2 entries of Reference have its species, A"], [2, "match", "2 entries of Reference have its species, A"]]]);
+    expect(rows()).toEqual([["p2", 180]]);
+    p.answer(p.row(1));
+    await p.run();
+    expect(p.at().ran!.said).toBe("2 rows for 2 entries \u00b7 1 entry against the reference chosen for it \u00b7 1 to answer");
+    expect(rows()).toEqual([["p1", 170], ["p2", 180]]);
+    p.answer(ASIDE);
+    await p.run();
+    expect([p.at().ran!.said, p.wait().waiting]).toEqual(["2 rows for 2 entries \u00b7 1 entry against the reference chosen for it \u00b7 1 failed", []]);
+    // (not set to: both failed, saying how many match, as before)
+    p.st().updateStep(p.step, { options: { property: "species", ...HELD } });
+    await p.run();
+    expect([p.at().ran!.said, p.at().ran!.asked]).toEqual(["1 row for 1 entry \u00b7 2 failed", undefined]);
+    // (one that no row could be made for, whichever it is matched with, is refused and not asked about: it has no ID)
+    p.st().updateStep(p.step, { options: { property: "species", ...HELD, on: "name", several: "ask" } });
+    await p.run();
+    expect([p.at().ran!.said, p.at().ran!.asked]).toEqual(["0 rows for 0 entries \u00b7 3 failed", undefined]);
+    // (nor one whose strength, from a property it has not, cannot be taken)
+    const unheld = torsionsSet(setEntries([azo(1, 0, 20, "A")], "molecules"), setEntries([azo(4, 60, 180, "A"), azo(5, 60, 170, "A")], "molecules"), "molecules", { property: "species", ...HELD, hold: "strength", several: "ask" }, { strength: "k" }, { answers: undefined });
+    expect(unheld.ok && [unheld.left!.asked, unheld.aside.length]).toEqual([[], 1]);
+    // (torsions typed match nothing, whatever was chosen before)
+    expect([asks("torsion-restraints", { ...HELD, several: "ask" }), asks("torsion-restraints", { ...HELD, torsions: "typed", several: "ask" })]).toEqual([true, false]);
+  });
+
   it("a saddle point's guess waits on each side several match, each asked about apart; one with no side to pair with on the other is refused, and not asked about", () => {
     const [a, b] = [ozone(1, 0, "A", [1, 2]), ozone(2, 0, "B", [1, 2], 0.01)];
     const sides = [ozone(4, 60, "A", [1, 2], 0.03), ozone(5, 60, "A", [2, 1], 0.04), ozone(6, 60, "B", [1, 2], 0.05), ozone(7, 60, "B", [2, 1], 0.06)];
@@ -124,7 +170,7 @@ describe("several entries of the other input match on a property", () => {
     expect([both.waits, entryRow(both.entries[0].sides!.reactant), entryRow(both.entries[0].sides!.product), both.entries[0].properties![MATCH_CHOSEN].value]).toEqual([0, r.choices[0], q.choices[1], "a #1, chosen by you; b #1, chosen by you"]);
   });
 
-  for (const [kind, options] of [...ASKING.map(([kind, by]) => [kind, { [by]: "property" }] as const), ...PAIRING.map(([kind, options]) => [kind, options] as const)])
+  for (const [kind, options] of [...ASKING.map(([kind, by]) => [kind, { [by]: "property" }] as const), ...PAIRING.map(([kind, options]) => [kind, options] as const), ["torsion-restraints", HELD] as const])
     it(`${kind}: inside a Repeat it asks nothing, and says why`, async () => {
       const p = page(kind, { ...options, several: "ask" });
       p.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 100, y: 0, holds: [p.step] } as WorkflowStep] }));

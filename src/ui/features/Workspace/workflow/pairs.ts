@@ -37,6 +37,8 @@ export const MATCH_CHOSEN = "match_chosen";
 /** `e` with that written on it, where it was chosen: `with_`, what it was matched with. */
 export const matchChosen = (e: SetEntry, with_: SetEntry, chosen: string | undefined): SetEntry =>
   chosen ? { ...e, properties: { ...e.properties, [MATCH_CHOSEN]: { value: `${named(with_)}, ${chosen}`, unit: "none", status: "computed" } } } : e;
+/** The property that says which of a side's maps an *Atom map* took, and who chose it. */
+export const MAP_CHOSEN = "map_chosen";
 const speciesOf = (e: SetEntry) => {
   const s = entryOfSet(e, "").species;
   return s ? `${s.charge}|${s.multiplicity}` : "none";

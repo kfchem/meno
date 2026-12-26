@@ -1140,7 +1140,11 @@ stereoisomer is meant, and only of the structures that leave something open.
   is set aside, as without the option. A question one of whose entries comes
   in no more asks nothing till the next run. *Atom map*, *Path search*,
   *Barrier* and *Optimise to a saddle point* with its sides have the same
-  choice, matching on a property (workflow/pairs `matchesOf`). An entry that
+  choice, matching on a property (workflow/pairs `matchesOf`), and
+  *Torsion restraints* with its torsions *From the reference*: its rows are
+  a table, so its line says for how many a reference was chosen, and one
+  refused for another reason - no ID, a strength it cannot take - is not
+  asked about. An entry that
   waits is in no exit and no job is started for it; it is not counted among
   those mapped. A guess that several match on both sides is asked about each
   apart, and goes on once both are answered; one with nothing to pair with on
@@ -1150,6 +1154,25 @@ stereoisomer is meant, and only of the structures that leave something open.
   (`StepRunning.asks`), so that an answer given meanwhile loses none of its
   results. The choice left at *Set aside* is no part of what a step ran on, so
   a run made before there was a choice is not said to have changed.
+- **Several maps of one side.** *Atom map* set to *Maps: Ask* asks which of a
+  side's maps is taken (workflow/matchAsked `mapsAsked`); *First map* stays
+  the default, and what the step does by itself. Maps that make the same
+  reaction are one choice, the first of them in the mapper's order: those
+  that differ only in which of atoms alike is which, an ethylene's two ends
+  or a methyl's hydrogens (lib/chem/reactionMap `reactionText`: the
+  structure before with each bond's order before and after, compared whole).
+  So the 64 maps of butadiene and ethylene onto cyclohexene ask nothing, and
+  the 6 of methyl acetate and water onto acetic acid and methanol leave
+  three to choose from. Atoms alike in their bonds but not in space, a CH2's
+  two hydrogens beside a stereocentre, count as alike: which of them moves is
+  not asked. The card, *Which map?*, shows one pair to a line, each atom with
+  its map number, called by the bonds the map changes, then *Every map*, one
+  of each choice, and *Set aside*. A side that waits is in no exit and not
+  counted among those mapped; one answered says which map of how many and who
+  chose it (`map_chosen`), and keeps the numbers the card showed. A
+  conformer goes in one compound with the first of its compound whose map
+  makes the same reaction. Matched on a property too, a step can ask which
+  entry and, that answered, which map.
 - **What a choice is drawn as**: a stereoisomer is laid out from its SMILES;
   an entry, and a map on its pair, are drawn from the entries that come in
   now (workflow/entryRows `choicesDrawn`), by the same layers, so that a file

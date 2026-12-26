@@ -539,7 +539,8 @@ conformers, case F, F2).
 
   *Against* is *The one reference* (the default), *In order*, or *Matched
   on* a property - a Tag's *reaction* or *species*. *Maps* is *First map*
-  (the default) or *Every map*. Two rules say which side goes onto which:
+  (the default), *Every map*, or *Ask*, which waits with a side whose maps
+  change different bonds (docs/WORKFLOWS.md, *A step that asks*). Two rules say which side goes onto which:
   - *Matched on* a property, *One side together* is one side for each
     value of it: the entries of a set holding several reactions, each
     reaction's products as one side onto its reactants as one side (after

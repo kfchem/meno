@@ -26,6 +26,8 @@ export const ASIDE = "aside";
 export const LEAVE = "leave";
 /** The option of a step that matches on a property that says what it does where several match (workflow/kinds `severalMatch`). */
 export const SEVERAL = "several";
+/** The option of *Atom map* that says which of a side's maps is taken. */
+export const MAPS = "maps";
 /** The kinds that can ask, each with the options that say so - or that ask whenever something is not known, where they would else do nothing at all. */
 const ASKS: Partial<Record<StepKind, readonly string[] | true>> = {
   stereoisomers: ["open"],
@@ -33,7 +35,8 @@ const ASKS: Partial<Record<StepKind, readonly string[] | true>> = {
   rebond: [SEVERAL],
   "compare-bonding": [SEVERAL],
   "compare-torsions": [SEVERAL],
-  "atom-map": [SEVERAL],
+  "torsion-restraints": [SEVERAL],
+  "atom-map": [SEVERAL, MAPS],
   "path-search": [SEVERAL],
   "saddle-point": [SEVERAL],
   barrier: [SEVERAL],
@@ -44,10 +47,12 @@ export const asks = (kind: StepKind, options: OptionValues | undefined, of?: str
   const by = ASKS[kind];
   if (by == null || by === true) return by === true;
   const { options: its = [], own = [] } = kindInfo(kind);
-  return by.some((id) => {
+  // (an option that hangs on another, itself hung on a third: *Torsion restraints* matches nothing where its torsions are typed)
+  const shown = (id: string): boolean => {
     const when = [...its, ...own].find((o) => o.id === id)?.when;
-    return (of == null || id === of) && options?.[id] === ASK && (!when || when.in.includes(options[when.id] as string));
-  });
+    return !when || (when.in.includes(options?.[when.id] as string) && shown(when.id));
+  };
+  return by.some((id) => (of == null || id === of) && options?.[id] === ASK && shown(id));
 };
 
 /** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
@@ -79,8 +84,13 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
 
 /** What is asked, by the kind of question, as the card's head says it. */
 export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?" };
-/** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer. */
-export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): string => ASKED_AS[questions.every((q) => q.kind === questions[0].kind) ? (questions[0]?.kind ?? "stereo") : "stereo"];
+/** Whether stereoisomers are all that is asked about, left open or an OR group's. */
+const ofStereo = (questions: readonly Pick<AskedQuestion, "kind">[]): boolean => questions.every((q) => q.kind === "stereo" || q.kind === "half");
+/** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer; of others together, each kind's. */
+export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): string => {
+  const kinds = [...new Set(questions.map((q) => q.kind))];
+  return kinds.length > 1 && !ofStereo(questions) ? kinds.map((k) => ASKED_AS[k]).join(" ") : ASKED_AS[kinds.length === 1 ? kinds[0] : "stereo"];
+};
 /** What `Every` makes of a question's row, by its name on the card. */
 const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
 /** The answers a question has in words, after those it draws: each with its name on the card. */
@@ -88,6 +98,7 @@ export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [ch
   q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : q.kind === "match" ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
 /** Those that mean the same for every one of `questions`, for the row that answers them all. */
 export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
+  if (!ofStereo(questions) && questions.some((q) => q.kind !== questions[0].kind)) return [[ASIDE, "Set aside"]];
   if (questions[0]?.kind === "isomer") return [[LEAVE, "Leave all out"], [ASIDE, "Set aside"]];
   if (questions[0]?.kind === "match") return [[ASIDE, "Set aside"]];
   const n = everyOf(questions);

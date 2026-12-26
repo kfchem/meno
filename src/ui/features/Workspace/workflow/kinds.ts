@@ -1083,6 +1083,7 @@ export const KINDS: readonly KindInfo[] = [
         when: { id: "torsions", in: ["reference"] },
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         id: "hold",
         label: "Each held",
@@ -1251,6 +1252,7 @@ export const KINDS: readonly KindInfo[] = [
         choices: [
           { value: "first", label: "First map" },
           { value: "every", label: "Every map" },
+          { value: "ask", label: "Ask" },
         ],
         default: "first",
       },
@@ -1486,7 +1488,7 @@ export function atomMapHow(v: OptionValues): string {
     ...(v.moleculesAre === "together" ? [`molecules as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     ...(v.referenceIs === "together" ? [`reference as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     v.bonds === "same" ? "bonds stay the same" : "bonds may change",
-    ...(v.maps === "every" ? ["every map"] : []),
+    ...(v.maps === "every" ? ["every map"] : v.maps === "ask" ? ["asks which map"] : []),
     ...(v.reference === "order" ? ["in order"] : []),
     ...(v.reference === "property" ? [`matched on ${String(v.property).trim()}`] : []),
   ].join(", ");

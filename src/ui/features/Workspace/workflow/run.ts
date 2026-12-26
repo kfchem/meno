@@ -34,7 +34,8 @@ export { frameAt, placeFor } from "./place";
 export { LEAST_W, ROW_MOST } from "./look";
 import { keptNames, takeFrames, type Which } from "./takeFrames";
 import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMenoPair, type CalcLevel, type Outcome, type Outcome3D } from "./meno";
-import { asks, askedKept } from "./asked";
+import { asks, askedKept, MAPS, SEVERAL } from "./asked";
+import type { OptionValues } from "../../../../lib/options";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
@@ -107,7 +108,7 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
     const entriesOf = (x: typeof p) => ({ entries: setEntries(x.molecules, x.holds as Holds3D), holds: x.holds as Holds3D });
     // (a question inside a Repeat would be asked anew in every pass)
     const asking = asks(step.kind, values);
-    if (asking && repeatHolding(doc, id) != null) return fail(asksNotInRepeat("Set aside"));
+    if (asking && repeatHolding(doc, id) != null) return fail(asksNotInRepeat(elseThanAsk(step.kind, values)));
     const out = runMenoPair(step.kind, entriesOf(p), entriesOf(q), values, asking ? { answers: step.answers } : undefined);
     return withAsked(doc, id, key, (input) => ranAs(doc, id, out, input, w), out.ok ? out.left : undefined);
   }
@@ -116,7 +117,10 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
     const [p, q] = ["molecules", "reference"].map((port) => inputOf(doc, id, port));
     if (!p) return fail("Nothing comes into Molecules");
     const of = (x: NonNullable<typeof p>) => setEntries(x.molecules, x.holds as Holds3D);
-    return ranAs(doc, id, torsionsSet(of(p), q ? of(q) : null, p.holds as Holds3D, values, step.bound), key, w);
+    const asking = asks(step.kind, values);
+    if (asking && repeatHolding(doc, id) != null) return fail(asksNotInRepeat(elseThanAsk(step.kind, values)));
+    const out = torsionsSet(of(p), q ? of(q) : null, p.holds as Holds3D, values, step.bound, asking ? { answers: step.answers } : undefined);
+    return withAsked(doc, id, key, (input) => ranAs(doc, id, out, input, w), out.ok ? out.left : undefined);
   }
   // (structures drawn, each with what the 3D set wired in holds made of it, by its lasting id: workflow/ontoStructures)
   if (step.kind === "onto-structures") {
@@ -177,6 +181,8 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
 
 /** What a step inside a Repeat says that is set to ask (workflow/asked): `else_`, what to choose. */
 export const asksNotInRepeat = (else_: string): string => `Inside a Repeat it cannot ask: choose ${else_}`;
+/** That for a step that pairs two inputs, for each option by which it asks. */
+export const elseThanAsk = (kind: StepKind, values: OptionValues): string => [...(asks(kind, values, SEVERAL) ? ["Set aside"] : []), ...(asks(kind, values, MAPS) ? ["First map or Every map"] : [])].join(", and ");
 
 /** A step's run put in (`ran`, on the key it is given), with what it left waiting and its answers settled by the questions it met (workflow/asked `askedKept`); without `left`, a step that asked nothing, the run alone. */
 export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }, by = "meno"): WorkspaceDocument {

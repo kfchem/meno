@@ -34,10 +34,11 @@ import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
-import { matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MatchedNow } from "./matchAsked";
-import { ATOM_MAP_PAIR, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
+import { asks, MAPS, SEVERAL } from "./asked";
+import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
+import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
 
-export { MATCH_CHOSEN };
+export { MAP_CHOSEN, MATCH_CHOSEN };
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
 
@@ -514,9 +515,12 @@ function strengthOf(e: Entry, name: string): { strength: number } | { why: strin
  * reference's double bonds unlike here - at 180° where trans there, or at
  * the reference's own angle. Each held by its strength, or exactly. One it
  * cannot make rows for - no ID, an ID another has too, no reference, three
- * atoms on a line - out of *Failed*, saying why.
+ * atoms on a line - out of *Failed*, saying why. `asking`, of a step that
+ * asks which of several references is meant (workflow/matchAsked): one that
+ * waits has no rows and is in no exit, and one refused for another reason
+ * is not asked about.
  */
-export function torsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound): Outcome3D {
+export function torsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound, asking?: Asking): Outcome3D {
   const r = torsionsRead(v, bound);
   if ("why" in r) return { ok: false, said: r.why };
   if ("from" in r && !references) return { ok: false, said: "Nothing comes into Reference: wire the reference, or type the torsions" };
@@ -532,13 +536,20 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
   let none = 0;
   let notHeld = 0;
   const nothing: NothingRow[] = [];
+  const left: LeftAsked | undefined = asking && { asked: [], met: new Set() };
+  let waits = 0;
+  let chosen = 0;
   entries.forEach((e, i) => {
     const refuse = (why: string) => aside.push({ ...e, failed: { kind: "refused", why } });
     const id = ids[i];
     if (id == null) return refuse(`It has no ${r.on} to make its rows for: give it one (Tag)`);
     if (shared.has(id)) return refuse(`Its ${r.on}, ${id}, is another entry's here too: rows made for it would be both's`);
-    const m = matched[i];
+    const found = matched[i];
+    const held = !("strengthFrom" in r.hold) || "strength" in strengthOf(es[i], r.hold.strengthFrom);
+    const m: MatchedNow = asking && left && references && held && "why" in found && found.found ? oneMatchAsked({ why: found.why, found: found.found }, [e], references, asking, left) : found;
+    if ("waits" in m) return void waits++;
     if ("why" in m) return refuse(m.why);
+    if (m.chosen) chosen++;
     // (its strength taken from its own property, where the step's is: lib/boundOptions - one it cannot take refused, saying why)
     const hold = "strengthFrom" in r.hold ? strengthOf(es[i], r.hold.strengthFrom) : r.hold;
     if ("why" in hold) return refuse(hold.why);
@@ -552,15 +563,18 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
     }
     for (const x of made.rows) rows.push({ ...x, for: id, on: r.on, numbering: numberingOf(e) });
   });
-  const made = entries.length - aside.length;
+  const made = entries.length - aside.length - waits;
   const said = [`${plural(rows.length, "row")} for ${plural(made, "entry", "entries")}`];
   // (one given no row - its torsions all as the reference's, or, at 180°, unlike only across a double bond cis there, not held:
   //  none to hold - said; a step holding these refuses it, as one no row is for)
   if (none) said.push(`${plural(none, "entry", "entries")} with none to hold`);
   // (a double bond with no trans torsion in its reference, unlike here: 180° where trans cannot hold it - said, with what can)
   if (notHeld) said.push(`${plural(notHeld, "entry", "entries")} with a double bond cis in the reference not held: choose Held at: the reference's own angle`);
+  // (no entry comes out to say it on: how many are held as a reference that was chosen for them)
+  if (chosen) said.push(`${plural(chosen, "entry", "entries")} against the reference chosen for ${chosen === 1 ? "it" : "them"}`);
   if (aside.length) said.push(`${aside.length} failed`);
-  return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) } };
+  if (waits) said.push(`${waits} to answer`);
+  return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) }, ...(left ? { left } : {}) };
 }
 
 /** The properties *Compare torsions* writes on each entry: how many torsions are unlike its reference's, and which. */
@@ -712,7 +726,7 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
     }
     if ("why" in to && to.found) {
       const { why, found } = to;
-      const m: MatchedNow = asking && left && found.length > 1 ? oneMatchAsked({ why, found: found.map((k) => refSides[k][0]) }, side.map((i) => entries[i]), references, asking, left) : { why };
+      const m: MatchedNow = asking && left && found.length > 1 && asks("atom-map", v, SEVERAL) ? oneMatchAsked({ why, found: found.map((k) => refSides[k][0]) }, side.map((i) => entries[i]), references, asking, left) : { why };
       if ("waits" in m) {
         waits++;
         continue;
@@ -762,22 +776,29 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
  * one, in the places the map set them in, carrying none of their own
  * values.
  * `mapped`, where the mapping was worked out already (in a worker): for each
- * of `atomMapPlan`'s groups, its sides mapped, in order.
+ * of `atomMapPlan`'s groups, its sides mapped, in order - by every map,
+ * unless the first alone is wanted. Set to ask which of several maps is
+ * taken (workflow/matchAsked `mapsAsked`), a side that waits is in no exit
+ * and is not counted among those mapped or not.
  */
 export function atomMapSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, mapped?: readonly EntriesMapped[], asking?: Asking): Outcome3D {
   const plan = atomMapPlan(entries, references, v, asking);
   if ("refused" in plan) return { ok: false, said: plan.refused };
-  const every = v.maps === "every";
+  const every = v.maps === "every" || v.maps === "ask";
+  const picks = asking && plan.left && asks("atom-map", v, MAPS) ? { asking, left: plan.left } : undefined;
   const bonds = v.bonds === "same" ? "same" : "change";
   // (a mapped side as its rows and it name it: its entries' names or places - and its map, where every map is given; two of one name told apart by their places)
   const base = entries.map((e) => e.name ?? named(e));
   const nameOf = (i: number) => (base.filter((b) => b === base[i]).length > 1 ? `${base[i]} (${named(entries[i])})` : base[i]);
-  const sideKey = (side: readonly number[], map: number) => `${side.map(nameOf).join(" + ")}${every ? `, map ${map + 1}` : ""}`;
+  const sideKey = (side: readonly number[], map: number | undefined) => `${side.map(nameOf).join(" + ")}${map != null ? `, map ${map + 1}` : ""}`;
   const kept: SetEntry[] = [];
   const asideWhy = new Map<number, string[]>();
   const why = (side: readonly number[], said: string) => side.forEach((i) => asideWhy.set(i, [...(asideWhy.get(i) ?? []), said]));
   plan.aside.forEach((a) => why([a.entry], a.why));
-  const done: { map: number; changes: BondChangeRow[]; side: number[] }[] = [];
+  const done: { map: number; changes: BondChangeRow[]; name: string }[] = [];
+  const waiting = new Set<number[]>();
+  // (every map of a side among others with one: a compound of its own, past them all)
+  const past = entries.reduce((n, e) => Math.max(n, e.compound + 1), 0);
   const mappedSides = new Set<number[]>();
   let replaced = 0;
   let calc = 0;
@@ -787,12 +808,21 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   const firsts = new Map<number, NumberedAs[]>();
   plan.groups.forEach((g, k) => {
     const reference = g.reference.length === 1 ? references[g.reference[0]] : undefined;
-    const asReference = reference && !every ? { reference: k, entry: reference, order: orderedLike(reference), changes: [] } : undefined;
+    const asReference = reference && (!every || picks) ? { reference: k, entry: reference, order: orderedLike(reference), changes: [] } : undefined;
     const out = mapped?.[k] ?? mapOnto(g.reference.map((i) => moleculeOfEntry(references[i])), g.sides.map((side) => side.map((i) => moleculeOfEntry(entries[i]))), { bonds, every });
     for (const n of out.notMapped) why(g.sides[n.product], n.map != null && every ? `map ${n.map + 1}: ${n.reason}` : n.reason);
     const maps = new Map<number[], number>();
-    for (const m of out.mapped) {
-      const side = g.sides[m.product];
+    // (each map a side goes on by, which of several it is, and how many the side has: every one that was made, or as was answered)
+    const taken = !picks
+      ? out.mapped.map((m) => ({ m, side: g.sides[m.product], is: every ? m.map : undefined, many: every, text: undefined, chosen: undefined }))
+      : g.sides.flatMap((side, product) => {
+          const mine = out.mapped.filter((m) => m.product === product);
+          const now: MapsNow = mapsAsked(mine, side.map((i) => entries[i]), g.reference.map((i) => references[i]), picks.asking, picks.left);
+          if ("waits" in now) waiting.add(side);
+          if ("why" in now) why(side, now.why);
+          return "maps" in now ? now.maps.map(({ m, is, text }) => ({ m, side, is, many: now.maps.length > 1, text, chosen: now.chosen })) : [];
+        });
+    for (const { m, side, is, many, text, chosen } of taken) {
       const first = entries[side[0]];
       // (one entry, as it was; several, as one entry - its parts' own values none of its)
       const whole = side.length === 1 ? entryOfSet(first, String(side[0])) : combinedOf(side.map((i) => entries[i]));
@@ -802,22 +832,24 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       }
       const r = renumberedEntry(whole, m.order, `${side.join("+")}:${m.map}`);
       if ("failed" in r) {
-        why(side, `${every ? `map ${m.map + 1}: ` : ""}${r.failed}`);
+        why(side, `${is != null ? `map ${is + 1}: ` : ""}${r.failed}`);
         continue;
       }
       // (several entries as one: in the places the map set them in, side by side)
       const placed = side.length === 1 ? r : { ...r, geometry: { kind: "3d" as const, xyz: m.molecule.atoms.flatMap((a) => [a.x, a.y, a.z]) } };
       // (its own place - every map of it, where every one is given, numbered on in its compound)
-      const number = every ? (maps.get(side) ?? 0) + 1 : first.number;
-      let e = setEntryOfEntry(placed, { compound: every ? side[0] : first.compound, number }, side.length === 1 ? first : undefined);
+      const number = many ? (maps.get(side) ?? 0) + 1 : first.number;
+      let e = setEntryOfEntry(placed, { compound: !many ? first.compound : picks ? past + side[0] : side[0], number }, side.length === 1 ? first : undefined);
       if (!e) continue;
       // (a map is of one geometry, its equivalent atoms where it put them there. Those of a species' conformers are frames of one
       //  molecule: the first of them as the reference has them, where no bond changes, and each other as the first - a CH2's
       //  hydrogens, a ring's faces, the hydrogen a reaction moves - lib/chem/atomOrder)
-      const frames = holds === "conformers" && !every ? (firsts.get(first.compound) ?? []) : null;
+      // (asked which map: as one of them whose map makes the same reaction alone - and one chosen that is the first, as the card
+      //  numbered it)
+      const frames = holds === "conformers" && !many ? (firsts.get(first.compound) ?? []) : null;
       const mine = entryPlaced(e);
-      const before = frames?.find((f) => f.reference === k || inOneOrder(entryPlaced(f.entry), mine));
-      const as = before ?? (m.changes.length ? undefined : asReference);
+      const before = frames?.find((f) => f.text === text && (f.reference === k || inOneOrder(entryPlaced(f.entry), mine)));
+      const as = before ?? (m.changes.length || many ? undefined : asReference);
       const again = as?.order(mine);
       if (before && again && "why" in again) {
         why(side, `Its atoms and those of its compound's first conformer mapped: which is which is not certain, ${again.why}`);
@@ -833,7 +865,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       const changes = other ? as!.changes : m.changes;
       maps.set(side, number);
       mappedSides.add(side);
-      done.push({ map: m.map, changes, side });
+      done.push({ map: is ?? 0, changes, name: sideKey(side, is) });
       const moved = order.some((j, at) => j !== at);
       let held = e;
       if (side.length === 1 && !moved) held = { ...first, compound: e.compound, number: e.number };
@@ -852,20 +884,24 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       // (numbered anew - its atoms in another order, or several made one: said in a label that rides on, each such map after the
       //  last, so that a restraint made in the numbering it had is never held on what are now other atoms - lib/steps NUMBERING)
       if (moved || side.length > 1) held = numberedAnew(held, first, g.reference.map((i) => references[i]));
-      if (frames && !before) firsts.set(first.compound, [...frames, { reference: k, entry: held, order: orderedLike(held), changes }]);
+      if (frames && !before) firsts.set(first.compound, [...frames, { reference: k, entry: held, order: orderedLike(held), changes, ...(text != null ? { text } : {}) }]);
       const matchedWith = plan.chosen.get(side);
-      kept.push(withSaid(matchedWith ? matchChosen(held, references[matchedWith.onto], matchedWith.by) : held, MAPPED_ENTRY, sideKey(side, m.map)));
+      if (matchedWith) held = matchChosen(held, references[matchedWith.onto], matchedWith.by);
+      if (chosen) held = withSaid(held, MAP_CHOSEN, `map ${is! + 1} of ${chosen.of}, ${chosen.by}`);
+      kept.push(withSaid(held, MAPPED_ENTRY, sideKey(side, is)));
     }
   });
   // (a side of which no map went through, aside with why - each map's that did not, said on it - each entry of it as it came)
   const allSides = plan.groups.flatMap((g) => g.sides);
-  const unmapped = allSides.filter((side) => !mappedSides.has(side)).flat();
+  const unmapped = allSides.filter((side) => !mappedSides.has(side) && !waiting.has(side)).flat();
   const asideEntries = [...new Set([...plan.aside.map((a) => a.entry), ...unmapped])].sort((p, q) => p - q);
   const aside = asideEntries.map((i) => withSaid(entries[i], SET_ASIDE, (asideWhy.get(i) ?? []).join(" ")));
-  const changes = bondChangesTable(done, (d) => sideKey(d.side, d.map));
-  const line = [`${mappedSides.size} of ${plan.sides} mapped`];
-  if (plan.sides > mappedSides.size) line.push(`${plan.sides - mappedSides.size} not mapped`);
-  if (plan.waits) line.push(`${plan.waits} to answer`);
+  const changes = bondChangesTable(done, (d) => d.name);
+  const sides = plan.sides - waiting.size;
+  const waits = plan.waits + waiting.size;
+  const line = [`${mappedSides.size} of ${sides} mapped`];
+  if (sides > mappedSides.size) line.push(`${sides - mappedSides.size} not mapped`);
+  if (waits) line.push(`${waits} to answer`);
   if (calc) line.push(`part of ${calc === 1 ? "its calculation" : "their calculations"} not carried`);
   if (partsOwn) line.push("the parts' own values not carried");
   line.push(...matchedSaid(matched));
@@ -876,7 +912,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
 }
 
 /** What a conformer's atoms are numbered as: an entry - a reference, or one mapped onto it - how another's are matched with its, and the bonds its map changed. */
-type NumberedAs = { reference: number; entry: SetEntry; order: ReturnType<typeof orderedLike>; changes: BondChangeRow[] };
+type NumberedAs = { reference: number; entry: SetEntry; order: ReturnType<typeof orderedLike>; changes: BondChangeRow[]; text?: string };
 
 /**
  * The entries of a conformer set, a compound's those whose atoms are in one

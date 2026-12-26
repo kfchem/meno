@@ -39,6 +39,7 @@ import {
 import { type Molecule, type ParsedAtom, type ParsedBond } from "./molecule";
 import { hydrogenCounts } from "./perception/hydrogens";
 import { aromaticForm } from "./identity";
+import { canonicalText } from "./perception/symmetry";
 import { AROMATIC_BOND } from "./kekulize";
 
 export type ReactionMapInput = {
@@ -288,6 +289,48 @@ export function bondChangeRows(reactant: Molecule, product: Molecule, map: reado
     change,
   });
   return [...c.formed.map((b) => row(b, "formed")), ...c.broken.map((b) => row(b, "broken")), ...c.orderChanged.map((b) => row(b, "order"))];
+}
+
+/**
+ * The reaction a map makes of the reactant, written in an order of its own
+ * (perception/symmetry `canonicalText`): its atoms, each with its charge
+ * before and after, and its bonds, each with its order before and after - an
+ * aromatic ring's as aromatic, whichever Kekule structure it is drawn in.
+ * `product` is in the reactant's numbering, as the map writes it. The same
+ * text for two maps that differ only in which of atoms alike is which - the
+ * two ends of an ethylene, a methyl's hydrogens -, and another for any that
+ * makes or breaks bonds of other atoms. Atoms alike in their bonds and not in
+ * space (a CH2's two hydrogens beside a stereocentre) are alike here.
+ */
+export function reactionText(reactant: Molecule, product: Molecule): string {
+  const typed = (m: Molecule) => {
+    const ring = aromaticBonds(m);
+    return new Map([...bondTypes(m)].map(([k, b]) => [k, ring.has(k) ? AROMATIC_BOND : b.type]));
+  };
+  const [before, after] = [typed(reactant), typed(product)];
+  const bonds = [...new Set([...before.keys(), ...after.keys()])].map((k) => {
+    const [a, b] = k.split(",").map(Number);
+    return { a, b, was: before.get(k) ?? 0, is: after.get(k) ?? 0 };
+  });
+  // (a hydrogen that stays where it is, one of its atom's: counted there, not told from the others)
+  const bondsOf = reactant.atoms.map((): number[] => []);
+  bonds.forEach((b, i) => [b.a, b.b].forEach((at) => bondsOf[at].push(i)));
+  const plain = (i: number) => reactant.atoms[i].el === "H" && !reactant.atoms[i].isotope && !(reactant.atoms[i].charge ?? 0) && !(product.atoms[i].charge ?? 0);
+  const stays = reactant.atoms.map((_a, i) => {
+    const b = bondsOf[i].length === 1 ? bonds[bondsOf[i][0]] : undefined;
+    return !!b && plain(i) && b.was === 1 && b.is === 1 && reactant.atoms[b.a === i ? b.b : b.a].el !== "H";
+  });
+  const places = reactant.atoms.flatMap((_a, i) => (stays[i] ? [] : [i]));
+  const at = new Map(places.map((i, k) => [i, k]));
+  const text = canonicalText({
+    atoms: places.map((i) => ({
+      el: `${reactant.atoms[i].el}${reactant.atoms[i].isotope ? `^${reactant.atoms[i].isotope}` : ""}>${product.atoms[i].charge ?? 0}`,
+      charge: reactant.atoms[i].charge ?? 0,
+      hs: bondsOf[i].filter((k) => stays[bonds[k].a === i ? bonds[k].b : bonds[k].a]).length,
+    })),
+    bonds: bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ a: at.get(b.a)!, b: at.get(b.b)!, order: 10 * b.was + b.is }] : [])),
+  } as Parameters<typeof canonicalText>[0]);
+  return text;
 }
 
 /**

@@ -979,6 +979,18 @@ describe("a step that runs a plugin's program", () => {
     doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [only] } as WorkflowStep] }));
     await st().runStep(only);
     expect(st().steps.find((x) => x.id === only)!.ran).toMatchObject({ ok: false, said: "Inside a Repeat it cannot ask: choose Set aside" });
+    // (a saddle point's sides alike: asked about each apart, and inside a Repeat not at all)
+    const saddle = st().addStep("saddle-point", "quanta", 40, 80);
+    st().updateStep(saddle, { options: { pairs: "property", property: "species", several: "ask" } });
+    st().connect({ set: st().addSet({ x0: -3, y0: -3, x1: 3, y1: 3 }) }, saddle, "guesses");
+    for (const port of ["reactant", "product"]) st().connect({ set: ends }, saddle, port);
+    const jobsBefore = worker.prepare.mock.calls.length;
+    await st().runStep(saddle);
+    expect(st().steps.find((x) => x.id === saddle)!.ran).toMatchObject({ ok: true, said: "1 to answer", asked: [{ kind: "match", said: "2 entries of Reactant side have its species, A" }, { kind: "match", said: "2 entries of Product side have its species, A" }] });
+    doc.edit("put in a Repeat", (d) => ({ ...d, steps: d.steps!.map((x) => (x.id === 900 ? { ...x, holds: [saddle] } : x)) }));
+    await st().runStep(saddle);
+    const refused = st().steps.find((x) => x.id === saddle)!.ran!;
+    expect([refused.ok, refused.said, refused.asked, worker.prepare.mock.calls.length]).toEqual([false, "Inside a Repeat it cannot ask: choose Set aside", undefined, jobsBefore]);
   });
 
   it("runs a path search on conformer sets, each conformer an entry - paired in order, a job each, each sent its end - and refuses each with each past its most pairs", async () => {

@@ -66,7 +66,7 @@ import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
-import { asksNotInRepeat, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
@@ -808,7 +808,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const references = setEntries(r.molecules, r.holds as Holds3D);
     const v = stepValues(step);
     // (a question inside a Repeat would be asked anew in every pass)
-    if (asks(step.kind, v) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
+    if (asks(step.kind, v) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat(elseThanAsk(step.kind, v)), at, key);
     const asking = asks(step.kind, v) ? { answers: step.answers } : undefined;
     const plan = atomMapPlan(entries, references, v, asking);
     if ("refused" in plan) return void fail(id, plan.refused, at, key);
@@ -830,7 +830,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         const job = mapOntoOff(
           g.reference.map((i) => moleculeOfEntry(references[i])),
           g.sides.map((side) => side.map((i) => moleculeOfEntry(entries[i]))),
-          { bonds: v.bonds === "same" ? "same" : "change", every: v.maps === "every" },
+          { bonds: v.bonds === "same" ? "same" : "change", every: v.maps === "every" || v.maps === "ask" },
           (done) => working({ done: before + done }),
         );
         menoKills.set(id, job.stop);

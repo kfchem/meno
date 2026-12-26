@@ -65,7 +65,7 @@ export type EntryIn = { entry: Entry; name: string; drawn: () => Model };
 export type ChoiceDrawn = { name: string; drawn: () => Model };
 
 /** Entries side by side as one structure: their atoms and bonds one after another. */
-function asOne(entries: readonly Entry[]) {
+export function asOne(entries: readonly Entry[]) {
   let from = 0;
   const all = { atoms: [] as { el: string; charge?: number; x: number; y: number; z: number }[], bonds: [] as Entry["bonds"][number][] };
   for (const e of entries) {
