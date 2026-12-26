@@ -7,9 +7,9 @@ How to make a picture of what is on the page, and how to render molecules in 3D 
 Choose what the picture should hold - ⌘A (Ctrl+A on Windows) chooses everything - and then:
 
 - Copy it (⌘C, or Ctrl+C) and paste it into Word, PowerPoint or another program ([Into Word and PowerPoint](drawing#office)).
-- Or right-click it, choose *Export…*, and choose *SVG picture* on the *Export* card and press *Export…*; Meno then asks where to save it ([Writing other formats](files#export)).
+- Or right-click it, choose *Export…*, choose *SVG picture*, *PNG picture* or *PDF* on the *Export* card, set its *Width* if it is for a journal's column, and press *Export…*; Meno then asks where to save it ([Writing other formats](files#export)).
 
-A drawing goes into these as lines. Molecules in 3D go in as a picture made of pixels, as the page shows them, never as lines: Settings, *Files*, *Copied pictures*, *Resolution* sets how sharp - *300 dpi*, *600 dpi* or *1200 dpi*.
+A drawing goes into these as lines. Molecules in 3D go in as a picture made of pixels, as the page shows them, never as lines: Settings, *Files*, *Copied pictures*, *Resolution* sets how sharp in a copy and an SVG - *300 dpi*, *600 dpi* or *1200 dpi*. In a PDF they are at 600 dpi. A PNG is pixels throughout, and has a *Resolution* of its own on the *Export* card.
 
 ## What a render needs {#needs}
 

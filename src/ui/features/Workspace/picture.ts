@@ -31,7 +31,8 @@ import { levelParts, pictureSvg, type PictureLayout } from "../../../lib/chem/le
 import { style3dOf } from "./style3dOf";
 import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
 import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
-import { drawingLayout, type PictureState } from "./fileActions";
+import { drawingLayout, seenAsDrawn, type PictureState } from "./fileActions";
+import type { PictureLaid } from "./utils/pictureShown";
 import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { withoutRuns } from "./workflow/parts";
@@ -270,6 +271,32 @@ export async function solidsPng(
     widthPt: (frame.width * 72) / frame.dpi,
     heightPt: (frame.height * 72) / frame.dpi,
   };
+}
+
+/** What an Export to PNG says where a picture so large cannot be drawn; the card it is asked in says what can be (ExportSize). */
+export const PNG_TOO_LARGE = "The picture is too large to draw at this width and resolution, so nothing was saved.";
+
+/**
+ * `part` as a PNG file (Export), `dpi` dots to the inch of the size it is
+ * written at - its own, or as much smaller as `wide` asks, in millimetres
+ * (lib/picture/askedWidth) - which the file says, so that it opens at that
+ * size. Drawn as a copy's PNG is: molecules in 3D alone the canvas they are
+ * drawn on (`solidsPng`), all else its SVG, its letters shapes
+ * (`rasterized`) - with the `pictures` on the page under it, as Export's SVG
+ * has them - and with no record of Meno's in it. Refused where its molecules
+ * in 3D cannot be drawn (`SolidsNotDrawn`), or where it is too large: never
+ * at a lower resolution than asked.
+ */
+export async function drawnPng(part: Drawn, aromatic: PictureState, style: DrawingStyle, dpi: number, pictures: readonly PictureLaid[], wide: number | null): Promise<Uint8Array> {
+  const { layout, opts, drawn, factor } = await seenAsDrawn(part, aromatic, style, "drawn", dpi, pictures, wide);
+  if (levelParts(layout).some((p, i) => !drawn[i] && solidsHeld(p.layout))) throw new SolidsNotDrawn();
+  // (the drawing at its own size with so many dots fewer to the inch is the smaller one at `dpi`; a hair under, so that one a whole
+  //  number of pixels wide is not a pixel wider)
+  const at = factor === 1 ? dpi : dpi * factor * (1 - 1e-12);
+  const made = onlySolids(layout) && !layout.pictures?.length ? await solidsPng(layout, opts, drawn, at) : await rasterized(pictureSvg(layout, opts, "drawn"), at);
+  if (!made) throw new Error("the picture could not be drawn");
+  if (made.dpi < at) throw new Error(PNG_TOO_LARGE);
+  return withDpi(made.png, dpi);
 }
 
 /** The structure a picture on the clipboard carries, if it carries one. */

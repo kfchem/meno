@@ -47,14 +47,14 @@ async function pixelsOf(bytes: Uint8Array, media: string): Promise<PageImage> {
   return { width, height, rgba: ctx.getImageData(0, 0, width, height).data };
 }
 
-/** What the slides' PDF is made with in the app. */
-function pdfDeps(st: EditorState, style: DrawingStyle): PageDeps & PagesDeps {
+/** What a PDF of the page is made with in the app: the slides', or - its drawing drawn as Export draws it (`drawing`) - what is exported (./partPdf). */
+export function pdfDeps(st: EditorState, style: DrawingStyle, drawing: PageDeps["drawing"] = slideDrawing(st, style)): PageDeps & PagesDeps {
   // (each image once, by the bytes it is: a picture on ten slides is in the file once)
   const held = new Map<string, { bytes: Uint8Array; media: string }>();
   const names = new Map<Uint8Array, string>();
   return {
     ...pageDeps(st, style, []),
-    drawing: slideDrawing(st, style),
+    drawing,
     hold: (bytes, media) => {
       const name = names.get(bytes) ?? `held:${names.size}`;
       names.set(bytes, name);

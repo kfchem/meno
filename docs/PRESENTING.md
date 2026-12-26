@@ -814,6 +814,8 @@ The talk to send round, hand in, or give from a machine without Meno.
   a print has one paper for all its pages, and what a print to a PDF
   makes of the words is the system's own affair. It is the same file on
   every system.
+- **A PDF of what is selected**, one page as large as it is and no slide
+  round it, is *Export…*'s, *PDF* (docs/FILE-IO.md, *Save and Export*).
 
 ## Later
 
@@ -1312,6 +1314,9 @@ on the page shows there).
   `pageDpi` (what molecules in 3D are drawn at), `leftOutSaid` (what is
   said), `suggestedPdfPath`, and `slideDrawing`, Export's drawing without
   a molecule's own notes.
+- `presenting/partPdf.ts`: Export's PDF of what is selected, by the same
+  `printPage` and `pdfOfPages`, its frame just as large as what is in it
+  (`partDrawn`).
 - `presenting/notDrawn.ts` `ON_A_SLIDE`: for every kind of thing the
   document holds, whether a slide's page draws it, or what it is called
   where it does not (`notDrawnOn`, for the PDF and for the presenter's

@@ -24,7 +24,8 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, svgSize, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { breath } from "./utils/breath";
 import { withLetters } from "./utils/withLetters";
 import { levelParts, pictureByLevel, pictureSvg, svgOfLevels, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { levelOf } from "../../../lib/doc/level";
@@ -36,7 +37,8 @@ import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
 import { reactionArrows, reactionFileText } from "./chem/reactionFile";
-import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
+import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
+import { factorFor, mmOfPx, sizedSvg, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
@@ -83,6 +85,7 @@ import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
+import type { Box } from "./utils/extent";
 import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
@@ -129,15 +132,18 @@ export const holdsOfDrawn = (part: Drawn): Holds => ({
  * file, which keeps them; a structure, as a MOL file first. Molecules in 3D
  * as a PDB file too, which holds them and no drawing; always as a picture.
  * Only what would not come out empty: with no structure drawn and no
- * molecule in 3D - words, pictures, arrows alone - a picture alone.
+ * molecule in 3D - words, pictures, arrows alone - as a picture alone.
  */
 export function exportKinds(what: Holds): WriterId[] {
-  if (!what.drawn && !what.solid) return ["svg"];
+  if (!what.drawn && !what.solid) return [...PICTURE_KINDS];
   const pdb: WriterId[] = what.solid ? ["pdb", "xyz"] : [];
-  if (what.reaction && what.drawn) return ["rxn", "mol", "sdf", ...pdb, "svg"];
-  if (what.solid && !what.drawn) return ["sdf", ...pdb, "svg"];
-  return ["mol", "sdf", ...pdb, "svg"];
+  if (what.reaction && what.drawn) return ["rxn", "mol", "sdf", ...pdb, ...PICTURE_KINDS];
+  if (what.solid && !what.drawn) return ["sdf", ...pdb, ...PICTURE_KINDS];
+  return ["mol", "sdf", ...pdb, ...PICTURE_KINDS];
 }
+
+/** The kinds that are a picture of what is exported, as wide as asked (lib/picture/askedWidth). */
+const PICTURE_KINDS = ["svg", "png", "pdf"] as const satisfies readonly WriterId[];
 
 /** `path` with the extension `ext` in place of its own (lib/io/beside `withEnding`). */
 const withExtension = withEnding;
@@ -212,7 +218,8 @@ export function suggestedSavePath(state: Pick<EditorState, "savedPath" | "opened
 /** The kind of the file the canvas was saved to or opened from, where the canvas can be exported as it. */
 export function exportKindOf(state: Pick<EditorState, "savedPath" | "openedName">, what: Holds): WriterId | undefined {
   const from = (state.savedPath ?? state.openedName ?? "").toLowerCase();
-  return exportKinds(what).find((k) => from.endsWith(`.${k}`));
+  // (a PNG or a PDF opened lies on the page, and is not what the page is written as)
+  return exportKinds(what).find((k) => k !== "png" && k !== "pdf" && from.endsWith(`.${k}`));
 }
 
 /**
@@ -1063,11 +1070,31 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle, p
  * copied pictures are made at (or `dpi`: a print frame's, the printer's), a
  * step at a time, the page drawn between steps. Where they cannot be drawn,
  * refused (`SolidsNotDrawn`). The `pictures` handed in lie under the drawing
- * of their level (utils/pictureShown).
+ * of their level (utils/pictureShown). Asked for as `wide` as so many
+ * millimetres, it is made as much smaller where it is wider (lib/picture/askedWidth),
+ * its molecules in 3D drawn for that size.
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi, pictures: readonly PictureLaid[] = []): Promise<string> {
-  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, pictures);
-  return pictureSvg(layout, opts, letters);
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi, pictures: readonly PictureLaid[] = [], wide: number | null = null): Promise<string> {
+  const { layout, opts, factor } = await seenAsDrawn(model, aromatic, style, letters, dpi, pictures, wide);
+  return sizedSvg(pictureSvg(layout, opts, letters), factor);
+}
+
+/** How a part of the page is drawn as a picture of itself, before any is made (lib/picture/askedWidth `PictureDrawn`): how large, the style's sizes for what it holds, and its smallest letters; and the box of the page it shows. */
+export async function pictureDrawn(part: Drawn, aromatic: PictureState, style: DrawingStyle): Promise<PictureDrawn & { box: Box }> {
+  // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
+  await plexReady();
+  const { laid } = await picturesInSvg(part.pictures ?? [], false);
+  // (the card that asks for it drawn first, a large page laid out after)
+  await breath();
+  const { layout, opts } = seenLayout(part, aromatic, style, laid);
+  const letters = [...layout.texts, ...(layout.solidsTexts ?? [])].map((t) => (textSize(t, opts, layout.zoom) * layout.zoom * 72) / 96);
+  return {
+    ...svgSize(layout, opts),
+    bond: part.bonds.length ? style.bondLengthPt : null,
+    letters: letters.length ? inPoints(style.fontSize, style) : null,
+    smallest: letters.length ? least(letters) : null,
+    line: part.bonds.length || part.arrows?.length ? inPoints(style.lineThickness, style) : null,
+  };
 }
 
 /**
@@ -1080,15 +1107,16 @@ export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, styl
   return svgOfLevels(layout, opts, letters);
 }
 
-/** The drawing laid out, its molecules in 3D drawn. */
-async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = []) {
+/** The drawing laid out, and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
+export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null) {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
   const lay = () => seenLayout(model, aromatic, style, pictures);
   const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
-  const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach);
+  const factor = factorFor(wide, mmOfPx(svgSize(layout, opts).width));
+  const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi * factor, reach);
   for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
-  return { layout, opts };
+  return { layout, opts, drawn, factor };
 }
 
 /**
@@ -1356,23 +1384,37 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         }
         const kind = writer.id as WriterId;
         // (the part, or everything on the canvas - the molecules in 3D as they are seen)
-        if (kind === "svg") {
+        if (kind === "svg" || kind === "png" || kind === "pdf") {
           // The style the canvas is drawn in: the document's own, or the app's.
           const style = styleOf(state.docStyle);
+          const wide = widthAsked(options);
+          const drawn = part ?? { ...drawnOf(state), molecules3d: carriedOf(state) };
+          if (kind === "pdf") {
+            const [{ partPdf }, { pdfDeps }] = await Promise.all([import("./presenting/partPdf"), import("./presenting/useSlidesPdf")]);
+            const all = part ?? { ...drawn, pictures: state.pictures, pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) };
+            // (its words are of the typefaces' own letters, which the file carries itself: only named in the drawing)
+            const deps = pdfDeps(state, style, (p, dpi) => seenDrawingSvgs(p, state, style, false, dpi));
+            const { bytes, said } = await partPdf(all, state, style, wide, deps, path).catch((e: unknown) => {
+              throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
+            });
+            await writeDocument(path, bytes);
+            if (said) useNotices.getState().show({ id: `not-in-the-pdf ${path}`, title: "Not in the PDF", text: said });
+            return;
+          }
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
-          let svg: string;
-          // (the faces it carries the letters of, ready to be cut)
-          await embeddableFacesReady();
+          let made: string | Uint8Array;
+          // (the faces an SVG carries the letters of, ready to be cut)
+          if (kind === "svg") await embeddableFacesReady();
           const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true, undefined, laid);
+            made = kind === "svg" ? await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
-          await writeDocument(path, svg);
+          await writeDocument(path, made);
           // (what lies there and is not in it: said)
           const left = notInSvg({ ...(part ?? { pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) }), missing });
-          if (left) useNotices.getState().show({ id: `not-in-the-svg ${path}`, title: "Not in the SVG", text: left });
+          if (left) useNotices.getState().show({ id: `not-in-the-${kind} ${path}`, title: `Not in the ${kind.toUpperCase()}`, text: left });
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)

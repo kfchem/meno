@@ -7,6 +7,9 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
+import type { PictureDrawn } from "../../../lib/picture/askedWidth";
+import ExportSize from "./ExportSize";
+import { tooLarge } from "./utils/pictureTooLarge";
 import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 
 /** Meno's writers that write molecules in 3D: their atoms as they are, with no hydrogens added. */
@@ -22,7 +25,8 @@ const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
  * system, where several are: Export is for the selection (the maintainer,
  * 2026-10-10), and a plugin's writer is offered only where it holds some.
  * Options that start from what is written (lib/options `Known`) start from
- * those. A card over the canvas, as Ask3D is, so that what is written stays
+ * those. A picture's are how large it is written, with what that makes of the
+ * drawing (./ExportSize). A card over the canvas, as Ask3D is, so that what is written stays
  * in view - or, asked for by a button outside it, under that button.
  */
 export default function ExportCard({
@@ -34,6 +38,7 @@ export default function ExportCard({
   skeletons,
   bare,
   said,
+  measure,
   beside,
   onExport,
   onCancel,
@@ -54,6 +59,8 @@ export default function ExportCard({
   bare: (ids: readonly number[], marked: boolean) => string | null;
   /** What a kind of file does not say of what is written as it is, in plain words over its options, a sentence for each thing; none where it says it all. */
   said?: (writerId: string) => readonly string[];
+  /** How a kind of picture draws what is written, before it is made: how large, and the sizes on it. */
+  measure?: (writerId: string) => Promise<PictureDrawn>;
   /** Where it stands beside the button that asked for it, over other words than the page's: solid there. None: over the middle of the canvas. */
   beside?: CardBeside;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
@@ -73,7 +80,21 @@ export default function ExportCard({
   // (skeletons among what is written: a writer given one molecule - its charge and spin - takes none; Meno's write them as they are)
   const lacking = writer.takes === "molecule" ? skeletons(given) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
   const refused = writer.takes === "molecule" && lacking > 0;
-  const ready = (writer.takes !== "molecule" || given.length > 0) && !refused;
+  // (a picture's size, measured once as its kind is first chosen: said once it is known)
+  const picture = writer.options.some((o) => o.id === "width");
+  const [measured, setMeasured] = useState<Partial<Record<string, PictureDrawn>>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!picture || !measure || asked.current.has(writer.id)) return;
+    asked.current.add(writer.id);
+    measure(writer.id).then(
+      (d) => setMeasured((m) => ({ ...m, [writer.id]: d })),
+      // (what it cannot be drawn for is said as it is exported)
+      () => undefined,
+    );
+  }, [picture, measure, writer.id]);
+  const drawn = measured[writer.id];
+  const ready = (writer.takes !== "molecule" || given.length > 0) && !refused && !tooLarge(writer, values, drawn);
   const notes = refused ? [] : (said?.(writer.id) ?? []);
 
   const exportRef = useRef<HTMLButtonElement>(null);
@@ -151,7 +172,11 @@ export default function ExportCard({
       )}
       {shown.length > 0 && !refused && (
         <motion.div key={`${writer.id}:${given.join(",")}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="mb-3">
-          <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          {picture ? (
+            <ExportSize writer={writer} values={values} drawn={drawn} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          ) : (
+            <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          )}
         </motion.div>
       )}
       {/* (kept in view at the card's foot, however many options there are above) */}
