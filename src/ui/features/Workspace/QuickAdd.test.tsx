@@ -254,6 +254,11 @@ describe("what is pasted in the SMILES field", () => {
     expect(pastedAs(water, all)).toMatchObject({ structures: [{ atoms: [{ el: "O" }, { el: "H" }, { el: "H" }] }] });
     expect(pastedAs("c1ccccc1O", all)).toBeNull();
   });
+
+  it("is a SMILES broken over two lines, joined; two on two lines, or words, as they are", () => {
+    expect(pastedAs("CC(=O)Oc1ccc\ncc1C(=O)O", all)).toEqual({ smiles: "CC(=O)Oc1ccccc1C(=O)O" });
+    for (const two of ["CCO\nCCN", "CC(=O)Oc1ccc\ncc1C(=O)O\nCCO", "acetic\nacid", "C1CC\n\nCC1"]) expect(pastedAs(two, all)).toBeNull();
+  });
 });
 
 describe("how the calculations' list stands", () => {

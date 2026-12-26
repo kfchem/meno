@@ -859,6 +859,16 @@ function SmilesField({
   const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
   const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
+  /** The field's text is `value` now. */
+  const typed = (value: string) => {
+    setText(value);
+    setChoice(null);
+    setError(null);
+    setNeeds(null);
+    // (another text: what was asked for by the last is let go - a lookup under way, and what it found, and what is being laid out)
+    letGo();
+    letGoDrawing();
+  };
   return (
     <form
       className={alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"}
@@ -871,15 +881,7 @@ function SmilesField({
       <input
         ref={input}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setChoice(null);
-          setError(null);
-          setNeeds(null);
-          // (another text: what was asked for by the last is let go - a lookup under way, and what it found, and what is being laid out)
-          letGo();
-          letGoDrawing();
-        }}
+        onChange={(e) => typed(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
           const step = e.key === "ArrowDown" ? 1 : -1;
@@ -897,7 +899,12 @@ function SmilesField({
           const as = pastedAs(e.clipboardData.getData("text/plain"), { output: !!onOutput, coordinates: !!onCoordinates });
           if (!as) return;
           e.preventDefault();
-          if ("output" in as) onOutput!(as.output);
+          if ("smiles" in as) {
+            // (put in where the caret stands, as the paste itself would have been)
+            const field = e.currentTarget;
+            field.setRangeText(as.smiles, field.selectionStart ?? 0, field.selectionEnd ?? 0, "end");
+            typed(field.value);
+          } else if ("output" in as) onOutput!(as.output);
           else onCoordinates!(as.structures);
         }}
         placeholder={finders.length ? (onCoordinates ? "SMILES, name or coordinates" : "SMILES or name") : onCoordinates ? "SMILES or coordinates" : "SMILES"}

@@ -111,8 +111,9 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   let perspective: ReadonlyMap<number, string> | null = null;
   return {
     input: arrangements.length ? { ...input, arrangements } : input,
-    // (wedges that say how a centre of five or six has its donors are read, as that)
-    unread: unreadWedges(drawing, read).flatMap((i) => (shaped.some((x) => x.metal === i) ? [] : [part.atoms[i].id])),
+    // (wedges that say how a centre of five or six has its donors are read, as that; and a square's two wedges and two hashes, where
+    //  they are read as how its donors stand)
+    unread: unreadWedges(drawing, read).flatMap((i) => (shaped.some((x) => x.metal === i) || (squareByWedges(drawing, i) && arrangements.some((x) => x.metal === i)) ? [] : [part.atoms[i].id])),
     bondAt,
     get perspective() {
       // (a centre with a wedge of its own, as one of a cage on a ring that looks flat takes it, is read from that, not from the ring)

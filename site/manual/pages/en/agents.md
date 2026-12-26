@@ -13,7 +13,7 @@ Where the person turns *Sees the whole page* while a session is joined, a cautio
 ## Setting it up {#setting-up}
 
 1. In Settings, *Plugins*, add *Sessions outside Meno* ([Plugins](plugins#adding)).
-2. In Settings, *Conversations*, press *Copy the command*. It copies one line: the command that starts Meno's tools for a program.
+2. In Settings, *Conversations*, press *Copy the command*; the button says *Copied* for a moment. It copies one line: the command that starts Meno's tools for a program.
 3. In the program whose sessions you want to join, add that line once, as the command of a server of tools that the program starts. Where the program keeps this setting, and how to give the line where it asks for the command and its arguments apart, is on the plugin's own page, [Sessions outside Meno](https://github.com/kfchem/meno-plugins/blob/main/docs/mcp.md). It is done once, not for each session.
 4. In the column of the conversation you want the session in, press *Join a session*. Meno shows a code, such as `K7Q2-M9XD`, and what it gives: the conversation's frame, or the whole page.
 5. Press *Copy*, and paste the line into the session you choose. The session joins with the code.

@@ -2907,6 +2907,10 @@ V, as everywhere, and the same from the menus.
   SMILES whose first value reads as one. A number after the SMILES on each
   line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said.
+  One SMILES broken over two lines, as mail or a PDF breaks it, is read as
+  one, pasted here or in Quick Add's SMILES field: each line one word,
+  neither a SMILES of its own, the two joined one. Two SMILES on two lines
+  stay two.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
   a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex
@@ -3745,7 +3749,8 @@ All hover-based, as above.
   so: "NMe takes two bonds, and this atom has one: draw the other, or
   write NHMe" - the second only where the label with its H reads there as
   the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
-  HP(=O)Me. The mark stops no file, no calculation and no conversation.
+  HP(=O)Me; and none for POPh, as PHOPh is read by its letters as an O
+  between the P and the phenyl. The mark stops no file, no calculation and no conversation.
   A piece of a chain - OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CONH - between two
   atoms is bonded to each by one of its ends (`lib/chem/labelBetween.ts`):
   on two neighbours of a benzene OCH2O is the methylenedioxy. The end
@@ -4668,7 +4673,9 @@ All hover-based, as above.
   (ST-2.10). The form is turned as it fits best, each bond within 30 degrees
   of its place; where a form that says otherwise fits nearly as well (within
   8 degrees), and where wedges are in none of them, nothing is read and the
-  wedges are said to be unread, as at a carbon. What is read is the whole
+  wedges are said to be unread, as at a carbon. A square planar metal's two
+  wedges and two hashes (ST-2.6), read as how its donors stand, are not
+  listed as unread. What is read is the whole
   arrangement (`lib/chem/perception/polyhedral.ts`): which of its two mirror
   images an octahedron is, which donors are on the axis, which is at the
   apex. Plain bonds alone state no mirror image, and five of them no shape.

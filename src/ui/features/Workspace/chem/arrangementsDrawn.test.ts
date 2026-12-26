@@ -210,6 +210,11 @@ describe("a metal's donors across, read from a drawing", () => {
     const read = arrangementsDrawn(drawingOf(drawn("Pt", spokes)));
     expect(read).toHaveLength(1);
     expect(identityOfDrawn(drawn("Pt", spokes)).text).toBe(identityOfDrawn(drawn("Pt", square(["Cl", "N", "Cl", "N"], 45))).text);
+    // (read, so its wedges are none left unread)
+    expect(identityInputOf(drawn("Pt", spokes)).unread).toEqual([]);
+    // (three wedges and one hash are no square's form: still listed where the drawing is no X either)
+    const odd = spokes.map((s, k) => (k === 2 ? { ...s, at: 90, wedge: "up" as const } : s));
+    expect(identityInputOf(drawn("Pt", odd)).unread).toEqual([1]);
   });
 
   it("six donors as six spokes: fac and mer two structures", () => {

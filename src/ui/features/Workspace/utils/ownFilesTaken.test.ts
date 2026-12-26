@@ -59,7 +59,7 @@ vi.mock("../../../../lib/jobs", async (real) => ({
 
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { notKeptSaid, readKept, readWorkspace, workspaceFile, workspaceText, type KeptWays } from "./workspace";
+import { notKeptUnsaved, readKept, readWorkspace, workspaceFile, workspaceText, type KeptWays } from "./workspace";
 import { menoFileBytes, readMenoFile, type KeptData } from "../../../../lib/doc/menoFile";
 import { zipEntries } from "../../../../lib/binary/zip";
 import { workspaceOfFile } from "../../../views/openFile";
@@ -67,6 +67,10 @@ import type { FoundKeptFile, KeptFilesWhere } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { jobsToKeep, sendPieces } from "../workflow/keptJobs";
 import { keepsOld } from "../fileActions";
+import { savedSaid } from "./savedSaid";
+
+// (what a save says of this one thing alone)
+const notKeptSaid = (...a: Parameters<typeof notKeptUnsaved>) => savedSaid([notKeptUnsaved(...a)]);
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 

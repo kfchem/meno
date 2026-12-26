@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ClearedSaved, JobFolderFiles, KeptJobFile } from "../../../../lib/jobs";
 import type { WorkflowStep } from "../store/types";
-import { clearableJobs, clearSavedJobs, heldJobFile, heldJobPacked, heldJobSource, holdJobFilesOf, jobFilesNotHadSaid, jobsToKeep, dropNotedSources, noteJobFilesSaved, recordOf, sizeAsk, type JobsKept } from "./keptJobs";
+import { clearableJobs, clearSavedJobs, heldJobFile, heldJobPacked, heldJobSource, holdJobFilesOf, jobFilesNotHadUnsaved, jobsToKeep, dropNotedSources, noteJobFilesSaved, recordOf, sizeAsk, type JobsKept } from "./keptJobs";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../../lib/binary/sha256";
+import { savedSaid } from "../utils/savedSaid";
+
+// (what a save says of this one thing alone)
+const jobFilesNotHadSaid = (...a: Parameters<typeof jobFilesNotHadUnsaved>) => savedSaid([jobFilesNotHadUnsaved(...a)]);
 
 // A job's folder moved to the Trash once a workspace's file holds all of it, read back (docs/WORKFLOWS.md, *A job's
 // folder*) - and the next save keeping its files all the same, from the file just written. The backend that reads the

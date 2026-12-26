@@ -10,6 +10,7 @@
  * calculations' outputs its molecules were read from, its texts, its PDFs
  * and its pictures.
  */
+import { keptAsSaid, type Unsaved } from "./savedSaid";
 import type { Conversation } from "../conversation/types";
 import { tieRenumbered } from "./tiedCaptions";
 import { numberTextOff } from "./atomNumbers";
@@ -50,7 +51,7 @@ import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
 import { picturesKept } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
-import { inRoom, jobFilesNamed, jobFilesNotHadSaid, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
+import { inRoom, jobFilesNamed, jobFilesNotHadUnsaved, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
 import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
@@ -148,11 +149,14 @@ export function lyingNowhere(model: Pick<Drawn, "atoms" | "bonds">): number[][] 
 }
 
 /** What Save says of structures left out of the file because they lie nowhere (`lyingNowhere`); null where there are none. */
-export function nowhereSaid(n: number): string | null {
+export function nowhereUnsaved(n: number): Unsaved | null {
   if (!n) return null;
-  return n === 1
-    ? "Saved, but 1 structure is not in the file: it has no place on the page, where nothing of it is seen."
-    : `Saved, but ${n.toLocaleString("en-US")} structures are not in the file: they have no place on the page, where nothing of them is seen.`;
+  return {
+    not:
+      n === 1
+        ? "1 structure is not in the file: it has no place on the page, where nothing of it is seen"
+        : `${n.toLocaleString("en-US")} structures are not in the file: they have no place on the page, where nothing of them is seen`,
+  };
 }
 
 /**
@@ -480,16 +484,16 @@ async function pdfHeld(sha256: string): Promise<Uint8Array | null> {
  * one, as what (`kept`, its name) - the same words whichever it could not
  * keep.
  */
-export function notKeptSaid(names: readonly string[], kept?: string | null, jobFiles = 0): string | null {
+export function notKeptUnsaved(names: readonly string[], kept?: string | null, jobFiles = 0): Unsaved | null {
   const jobs = jobFilesNamed(jobFiles);
+  const beside = kept ? { kept: keptAsSaid(kept) } : {};
   if (!names.length) {
-    const said = jobFilesNotHadSaid(jobFiles);
-    return said && kept ? `${said} The file as it was is kept beside it as ${kept}.` : said;
+    const said = jobFilesNotHadUnsaved(jobFiles);
+    return said && { ...said, ...beside };
   }
   const all = jobs ? [...names, jobs] : names;
   const listed = all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
-  const said = all.length === 1 ? `Saved, but ${listed} is not in the file: it could not be read.` : `Saved, but ${listed} are not in the file: they could not be read.`;
-  return kept ? `${said} The file as it was is kept beside it as ${kept}.` : said;
+  return { not: all.length === 1 ? `${listed} is not in the file: it could not be read` : `${listed} are not in the file: they could not be read`, ...beside };
 }
 
 /**

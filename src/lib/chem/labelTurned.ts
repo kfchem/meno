@@ -14,6 +14,7 @@ import { signWritten } from "./labelOnBonds";
 import { sameStructure } from "./ligands";
 import { isElementSymbol } from "../roles/molblock";
 import { residueWays } from "./residueTable";
+import { transitionMetal } from "./perception/elements";
 
 /** The texts a label typed as on a bond's left may be kept as, the first the likeliest. */
 export function turnedRound(label: string): string[] {
@@ -93,12 +94,19 @@ function turnedByAtom(label: string): string {
  * The two ways of writing a label that says two compounds, both usual, so that it is read as neither: typed as on a bond's left, a P or an
  * As with its groups before it and an O or an S after - Ph2PO, OPPh2 or P(O)Ph2. An alkyl written out is given by its name: (CH3O)2PO is
  * OP(OMe)2 or P(O)(OMe)2. And a residue's symbol, which says neither side it is bonded on: Cys is -Cys, by its N, or Cys-, by its C=O;
- * Asx, Asp or Asn (./residueTable). Null for any other label.
+ * Asx, Asp or Asn (./residueTable). And a metal's oxo groups with an S, an Se or a P in no brackets after them - MoO2SPh -, its
+ * thiolate or the sulfinate, MoO2(SPh) or Mo(O2SPh). Null for any other label.
  */
 export function twoWays(label: string): [string, string] | null {
   const known = abbreviationOf(label);
   const residue = !known || readsAsResidue(label) ? residueWays(label) : null;
   if (residue) return residue;
+  const oxo = known ? null : /^([A-Z][a-z]?)O([23])((?:Se?|P)(?![a-z]).*)$/.exec(label);
+  if (oxo && transitionMetal.has(oxo[1])) {
+    const [, metal, n, rest] = oxo;
+    const ways: [string, string] = [`${metal}O${n}(${rest})`, `${metal}${n === "3" ? "O" : ""}(O2${rest})`];
+    if (ways.every((one) => abbreviationOf(one))) return ways;
+  }
   const ended = /(P|As)([OS])$/.exec(label);
   if (!ended || known) return null;
   const ways = [label, alkylsNamed(label)].map((l): [string, string] => {

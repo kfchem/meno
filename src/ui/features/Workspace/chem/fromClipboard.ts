@@ -4,7 +4,7 @@ import { structureInPicture } from "../picture";
 import type { Drawn } from "../store/types";
 import { readRecord } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
-import { looksLikeSmiles } from "../utils/looksLikeSmiles";
+import { joinedSmiles, looksLikeSmiles } from "../utils/looksLikeSmiles";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
@@ -79,8 +79,8 @@ async function structureIn(
   // added reads named so, to be added)
   const kind = (await kindOfFile("", text)) ?? (item.flavor === "mol" ? MENO_KINDS.mol : null);
   if (kind) return asKind(text, kind, "clipboard");
-  if (looksLikeSmiles(text)) return arriving(text.trim());
-  return null;
+  const smiles = looksLikeSmiles(text) ? text.trim() : joinedSmiles(text);
+  return smiles ? arriving(smiles) : null;
 }
 
 /** A calculation's output in a text (lib/calc/probe `outputKindIn`) - pasted, or a text's in the column - read as a file of its kind opened is, named as where it came from is (`from`: "Pasted text", the text's own name): its reader's, or, where only a plugin not added reads it, failing with what says which, by that name. */
@@ -102,10 +102,12 @@ export const SEVERAL_SMILES = "The clipboard holds more than one SMILES; copy on
  * A SMILES given as one (the `smiles` flavour): read as a SMILES typed in,
  * by Meno's own reader - a name after it, past a space, its own, as SMILES
  * writes one, and left unread; none where it is empty; refused, saying so,
- * where it holds more than one line.
+ * where it holds more than one line - but for one SMILES broken over two
+ * (utils/looksLikeSmiles `joinedSmiles`).
  */
 async function smilesGiven(text: string, arriving: (smiles: string) => Promise<Arrived>): Promise<Arrived | null> {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length > 1) throw new Error(SEVERAL_SMILES);
-  return lines.length ? arriving(lines[0]) : null;
+  const one = lines.length > 1 ? joinedSmiles(text) : lines[0];
+  if (lines.length > 1 && !one) throw new Error(SEVERAL_SMILES);
+  return one ? arriving(one) : null;
 }

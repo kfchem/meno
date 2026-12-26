@@ -4,7 +4,12 @@ import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
 import { readWorkflow } from "./saved";
-import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsNotFoundSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierUnsaved, jobsNamedBy, jobsNotFoundUnsaved, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { savedSaid } from "../utils/savedSaid";
+
+// (what a save says of this one thing alone)
+const jobFilesEarlierSaid = (...a: Parameters<typeof jobFilesEarlierUnsaved>) => savedSaid([jobFilesEarlierUnsaved(...a)]);
+const jobsNotFoundSaid = (...a: Parameters<typeof jobsNotFoundUnsaved>) => savedSaid([jobsNotFoundUnsaved(...a)]);
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";

@@ -66,7 +66,11 @@ function writtenFull(a: Model["atoms"][number], read: OnBonds, by: number, ways:
     a.el.replace(new RegExp(`${el}$`), h(by) + el),
   ];
   const wanted = withHydrogens(read, by);
+  // (never an H put before the O of an oxide with a group after it: PHOPh, written for POPh, is read by its letters as P-O-Ph)
+  const oxide = read.s.bonds.some((b) => b.order === 2 && [b.a1, b.a2].includes(read.s.attach[0] ?? 0) && [b.a1, b.a2].some((i) => read.s.atoms[i].el === "O"));
+  const overOxide = new RegExp(`^${el}H\\d*O(?=[A-Z(])`);
   const full = texts.find((text) => {
+    if (oxide && overOxide.test(text)) return false;
     const as = { ...a, el: text };
     const on = text === a.el ? null : labelOnBonds(as, ways);
     return on && !shortOfBonds(as, on, ways) && sameStructure(withHydrogens(on, 0), wanted);
