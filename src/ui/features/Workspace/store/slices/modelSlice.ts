@@ -14,7 +14,7 @@ import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
 import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
-import { bondPtOf, labelPtOf, wordsKept } from "../../restyle";
+import { bondPtOf, labelPtOf, wordsBy } from "../../restyle";
 import { centredAt, restyledDrawn } from "../../utils/copyPaste";
 import { chairDrawing, FIRST_FORM } from "../../projections/chair";
 import { projectionBond } from "../../projections/extend";
@@ -76,7 +76,7 @@ import { flowLeaves, runningSteps } from "../../workflow/leaves";
 import { selectionHeld, type SelectionHeld } from "../oneSelection";
 import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
 import { editAtTrueSize } from "../../utils/trueSize";
-import { extentIn, style3dOf } from "../../style3dOf";
+import { extentIn } from "../../style3dOf";
 import { hapticStars } from "../../chem/eta";
 import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
@@ -1125,10 +1125,12 @@ export const createModelSlice = (
   pasteModel: (asked: Drawn, step?: string, gesture?: string) => {
     // (of a part of the page put down as it was taken - a copy dragged - nothing of an atom map that did not go whole with it: utils/mapsCopied)
     const given = withoutMapsLeft(asked);
+    const ratio = given.bondPt ? given.bondPt / bondPtOf(get().docStyle) : 1;
     // (from a workspace in another style: converted by its bond over this one's, about its middle - a record that says none, as it is)
-    const converted = given.bondPt ? restyledDrawn(given, given.bondPt / bondPtOf(get().docStyle), style3dOf(get())) : given;
-    // (and its words as large in print: those given no size at the labels' size it was copied in)
-    const next = converted.labelPt && converted.captions?.length ? { ...converted, captions: wordsKept(converted.captions, converted.labelPt, labelPtOf(get().docStyle)) } : converted;
+    const converted = restyledDrawn(given, ratio);
+    // (and its words' sizes by the same ratio: those given none from the labels' size it was copied in - a record that says none, they stay at the labels')
+    const label = labelPtOf(get().docStyle);
+    const next = converted.captions?.length ? { ...converted, captions: wordsBy(converted.captions, ratio, converted.labelPt ?? label * ratio, label) } : converted;
     const carried = next.molecules3d ?? [];
     const flow = next.flow ?? NO_PARTS;
     // (pictures pasted only where they are held: a copy carries them by what they are known by)

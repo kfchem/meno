@@ -1,24 +1,23 @@
 /**
  * A workspace's drawing style changed, and the page with it (docs/WORKSPACE.md,
  * *Drawing style*). A bond is 1.8 units in every style and the style says
- * how long it prints, so a point is 1.8 / `bondLengthPt` units: with k the
- * old bond's length in pt over the new one's, everything on the page whose
- * place and size are its own - slides, words, pictures, PDFs, shapes, ink,
- * arrows, "+" - is scaled by k about a point, keeping its printed size and
- * its place; a structure keeps its size in units, so that it prints at the
- * new bond, and only its middle moves by k. What is given in points (words'
- * sizes, weights, ink widths, a PDF's pages) is drawn at the new point and
- * so prints as before.
+ * how long it prints, so the page's unit is the bond: what keeps its places
+ * and sizes in units grows or shrinks by the one ratio the structures do -
+ * the new bond's length in pt over the old one's. So a page with anything
+ * drawn on it is left as it stands, all of it, and looks the same at another
+ * size; and what is given in points on it is changed by that ratio - words'
+ * sizes, a rectangle's rounded corners. A print frame alone is as large as
+ * its paper before and after.
+ * A page with nothing drawn on it - PDFs being read, pictures, texts,
+ * handwriting - has nothing the style draws: all on it keeps its printed
+ * size and its place.
+ * `k` is the old bond's length over the new one's: units in a point, after
+ * over before.
  */
 import { inPoints, styleOf, type StyleChoice } from "../../../lib/chem/style";
-import { acrossBy } from "../../../lib/chem/arrowBranches";
 import { POINT, pointFor, pointOf } from "../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "./document";
-import type { Model, PictureItem, WorkflowSet } from "./store/types";
-import { restyled3d } from "./utils/restyle3d";
-import { setMembers, type Frame } from "./workflow/entries";
-import type { Style3D } from "../../../lib/chem/style3d";
-import { style3dOf } from "./style3dOf";
+import type { Slide } from "./store/types";
 import { isFree } from "../../../lib/chem/relation";
 
 type Pt = { x: number; y: number };
@@ -26,7 +25,7 @@ const ORIGIN: Pt = { x: 0, y: 0 };
 
 /** The page's parts a change of style converts: a whole document's, or a copy's - those that are there. */
 export type Restylable = Partial<
-  Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "sets" | "steps" | "relations">
+  Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "sets" | "steps" | "relations" | "conversations">
 >;
 
 /** How long a style prints a bond, in pt. */
@@ -40,29 +39,61 @@ export function pointOfStyle(style: StyleChoice | undefined): number {
 }
 
 /**
- * `parts` as a change of style that prints a bond k times shorter leaves
- * them, about `about`: each structure's middle (and a stack's, its records
- * as one) and each molecule in 3D's body's moved by k, keeping their size in
- * units; everything else on the page scaled by k; a workflow's sets fitted
- * round what they hold. Where k is 1, `parts` itself.
+ * Whether anything the style draws is among `parts`: a structure, an arrow,
+ * a "+", words, a cycle, an orbital, a shape, a molecule in 3D, a workflow's
+ * step or set. With one there, all the rest - slides, pictures, PDFs, texts,
+ * handwriting - is part of the scheme it stands beside, and goes with it.
  */
-export function restyled<T extends Restylable>(parts: T, k: number, about: Pt = ORIGIN, style3d?: Style3D): T {
+export function holdsDrawn(parts: Restylable): boolean {
+  return !!(
+    parts.model?.atoms.length ||
+    parts.arrows?.length ||
+    parts.pluses?.length ||
+    parts.captions?.length ||
+    parts.cycles?.length ||
+    parts.relations?.some(isFree) ||
+    parts.shapes?.length ||
+    parts.molecules3d?.length ||
+    parts.steps?.length ||
+    parts.sets?.length
+  );
+}
+
+/**
+ * `parts` as a change of style that prints a bond k times shorter leaves
+ * them. With anything drawn among them, all keep their places and sizes in
+ * units - so by one ratio in print - but a print frame, as large as its
+ * paper about the middle of its top edge, and a rectangle's corners, their
+ * radius held in points. With nothing drawn, all are scaled in units about
+ * `about`, and so keep their printed sizes and places. (Words' sizes:
+ * `wordsBy`, which has the labels' sizes to go by.) Where k is 1, `parts`
+ * itself.
+ */
+export function restyled<T extends Restylable>(parts: T, k: number, about: Pt = ORIGIN): T {
   if (k === 1 || !(k > 0) || !Number.isFinite(k)) return parts;
+  if (!holdsDrawn(parts)) return keptInPrint(parts, k, about);
+  const out: Restylable = { ...parts };
+  if (parts.slides?.some((s) => s.paper)) out.slides = parts.slides.map((s) => (s.paper ? onItsPaper(s, k) : s));
+  if (parts.shapes?.some((s) => s.radius)) out.shapes = parts.shapes.map((s) => (s.radius ? { ...s, radius: s.radius / k } : s));
+  return out as T;
+}
+
+/**
+ * What stays where it is on the screen as the page's style is changed, seen
+ * from `middle`: with anything drawn on it, that middle of the view - the
+ * scheme grows or shrinks about what is looked at - and with nothing, the
+ * page's origin, which its places are scaled about: all of it stays.
+ */
+export const stillPoint = (parts: Restylable, middle: Pt): Pt => (holdsDrawn(parts) ? { x: middle.x, y: middle.y } : ORIGIN);
+
+/** A print frame as large as its paper where a point is k times as many units: the middle of its top edge stays where it lies, as what is on a paper is laid from its top. */
+const onItsPaper = (s: Slide, k: number): Slide => ({ ...s, y: s.y + (s.h / 2) * (1 - k), w: s.w * k, h: s.h * k });
+
+/** Parts with nothing drawn among them, their printed sizes and places kept where a point is k times as many units, about `about`. */
+function keptInPrint<T extends Restylable>(parts: T, k: number, about: Pt): T {
   const x = (v: number) => about.x + (v - about.x) * k;
   const y = (v: number) => about.y + (v - about.y) * k;
   const out: Restylable = { ...parts };
-  if (parts.model) out.model = structuresMoved(parts.model, k, about);
-  if (parts.molecules3d) out.molecules3d = restyled3d(parts.molecules3d, k, about, style3d);
-  if (parts.arrows)
-    out.arrows = parts.arrows.map((a) => ({
-      ...a,
-      x: x(a.x),
-      y: y(a.y),
-      length: a.length * k,
-      ...acrossBy(a, k),
-    }));
-  if (parts.pluses) out.pluses = parts.pluses.map((p) => ({ ...p, x: x(p.x), y: y(p.y) }));
-  if (parts.captions) out.captions = parts.captions.map((c) => ({ ...c, x: x(c.x), y: y(c.y), ...(c.width != null ? { width: c.width * k } : {}), ...(c.grid?.widths ? { grid: { ...c.grid, widths: c.grid.widths.map((w) => w && w * k) } } : {}) }));
   // (a text's sheet laid at a point k times larger in units, printed as before - where it lies on the page, and where it will)
   if (parts.texts) out.texts = parts.texts.map((t) => ({ ...t, ...(t.at ? { at: { x: x(t.at.x), y: y(t.at.y) } } : {}), point: pointOf(t) * k }));
   if (parts.pdfs)
@@ -76,11 +107,7 @@ export function restyled<T extends Restylable>(parts: T, k: number, about: Pt = 
     }));
   if (parts.pictures) out.pictures = parts.pictures.map((p) => ({ ...p, x: x(p.x), y: y(p.y), w: p.w * k, h: p.h * k }));
   if (parts.slides) out.slides = parts.slides.map((s) => ({ ...s, x: x(s.x), y: y(s.y), w: s.w * k, h: s.h * k }));
-  if (parts.cycles) out.cycles = parts.cycles.map((c) => ({ ...c, x: x(c.x), y: y(c.y), r: c.r * k }));
-  // (an orbital free on the page: its lobes are so many bonds long, as those on the drawing are)
-  if (parts.relations) out.relations = parts.relations.map((r) => (isFree(r) ? { ...r, at: { x: x(r.at.x), y: y(r.at.y) } } : r));
-  if (parts.shapes)
-    out.shapes = parts.shapes.map((s) => ({ ...s, x0: x(s.x0), y0: y(s.y0), x1: x(s.x1), y1: y(s.y1) }));
+  if (parts.conversations) out.conversations = parts.conversations.map((c) => ({ ...c, x0: x(c.x0), y0: y(c.y0), x1: x(c.x1), y1: y(c.y1) }));
   if (parts.inks)
     out.inks = parts.inks.map((ink) => ({
       ...ink,
@@ -94,8 +121,6 @@ export function restyled<T extends Restylable>(parts: T, k: number, about: Pt = 
         return { ...s, points };
       }),
     }));
-  if (parts.steps) out.steps = parts.steps.map((s) => ({ ...s, x: x(s.x), y: y(s.y) }));
-  if (parts.sets) out.sets = parts.sets.map((set) => setFollowing(set, parts, out, k, about));
   return out as T;
 }
 
@@ -109,10 +134,9 @@ export function restyledDocument(doc: WorkspaceDocument, style: StyleChoice): Wo
   // (the style it has: no change, and no step to undo)
   if (doc.style && (doc.style === style || JSON.stringify(doc.style) === JSON.stringify(style))) return doc;
   const k = doc.style ? bondPtOf(doc.style) / bondPtOf(style) : 1;
-  // (its molecules in 3D in its own styles in 3D: how far each reaches)
-  const out = restyled({ ...doc, style }, k, ORIGIN, style3dOf({ docStyle3d: doc.style3d }));
+  const out = restyled({ ...doc, style }, k);
   if (!doc.style || !out.captions?.length) return out;
-  const captions = wordsKept(out.captions, labelPtOf(doc.style), labelPtOf(style));
+  const captions = wordsBy(out.captions, k, labelPtOf(doc.style), labelPtOf(style));
   return captions === out.captions ? out : { ...out, captions };
 }
 
@@ -123,121 +147,24 @@ export function labelPtOf(style: StyleChoice): number {
 }
 
 /**
- * Words as large in print where the labels' size goes from `from` pt to
- * `to` - a change of style, or a paste from a workspace in another (the
- * maintainer's rule: a style changes no words' size). Those given no size
- * were at the labels' size, and keep it as their own; those whose own size
- * is the new labels' size are given none again, so that going over and back
- * leaves them as they were. Where the labels are as large, the very words.
+ * Words' sizes changed by the ratio their page is, 1 / k, where the labels
+ * go from `from` pt to `to` - a change of style, or a paste from a workspace
+ * in another. A style gives a size to its labels and none to words, whose
+ * lengths the arrows and gaps were drawn to: taken to the new labels' size
+ * they would grow by another ratio than the arrow they stand over. So words
+ * given a size of their own have it times the ratio, and words given none
+ * were at the labels' size `from`, and are at that times the ratio. Any that
+ * come to the new labels' size are given none, so that going over and back
+ * leaves them as they were. Where neither the bond nor the labels change,
+ * the very words.
  */
-export function wordsKept<C extends { size?: number }>(words: C[], from: number, to: number): C[] {
-  if (Math.abs(from - to) < 1e-9) return words;
+export function wordsBy<C extends { size?: number }>(words: C[], k: number, from: number, to: number): C[] {
+  if (k === 1 && Math.abs(from - to) < 1e-9) return words;
   return words.map((c) => {
-    if (c.size == null) return { ...c, size: from };
-    if (Math.abs(c.size - to) < 1e-9) {
-      const { size: _, ...rest } = c;
-      return rest as C;
-    }
-    return c;
+    const size = (c.size ?? from) / k;
+    if (Math.abs(size - to) >= 1e-9) return { ...c, size };
+    if (c.size == null) return c;
+    const { size: _, ...rest } = c;
+    return rest as C;
   });
-}
-
-/**
- * The structures moved as a change of style moves them: each set of atoms
- * joined by bonds - and a stack's records, which stand in one place, as
- * one - by its middle (of its box), from `about`, times k less one; its
- * atoms keep their offsets from it, and everything drawn from them (bonds,
- * abbreviations, brackets, a ring's circle, electron arrows, a mark put by
- * hand, in ems from its atom) goes with them.
- */
-function structuresMoved(model: Model, k: number, about: Pt): Model {
-  if (!model.atoms.length) return model;
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const up = model.atoms.map((_, i) => i);
-  const root = (i: number): number => {
-    while (up[i] !== i) {
-      up[i] = up[up[i]];
-      i = up[i];
-    }
-    return i;
-  };
-  const join = (i: number, j: number) => {
-    const a = root(i);
-    const b = root(j);
-    if (a !== b) up[a] = b;
-  };
-  for (const b of model.bonds) {
-    const i = index.get(b.a);
-    const j = index.get(b.b);
-    if (i != null && j != null) join(i, j);
-  }
-  const stacks = new Map<number, number>();
-  model.atoms.forEach((a, i) => {
-    if (!a.stack) return;
-    const first = stacks.get(a.stack.id);
-    if (first == null) stacks.set(a.stack.id, i);
-    else join(i, first);
-  });
-  const boxes = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
-  model.atoms.forEach((a, i) => {
-    const r = root(i);
-    const b = boxes.get(r);
-    if (!b) boxes.set(r, { x0: a.x, y0: a.y, x1: a.x, y1: a.y });
-    else {
-      if (a.x < b.x0) b.x0 = a.x;
-      if (a.x > b.x1) b.x1 = a.x;
-      if (a.y < b.y0) b.y0 = a.y;
-      if (a.y > b.y1) b.y1 = a.y;
-    }
-  });
-  const atoms = model.atoms.map((a, i) => {
-    const b = boxes.get(root(i))!;
-    return { ...a, x: a.x + ((b.x0 + b.x1) / 2 - about.x) * (k - 1), y: a.y + ((b.y0 + b.y1) / 2 - about.y) * (k - 1) };
-  });
-  return { ...model, atoms };
-}
-
-/**
- * A workflow's set as a change of style leaves it: round what it held - its
- * structures, molecules in 3D and pictures, as they lay before - with the
- * same room about them as before, in units (their own sizes are kept, a
- * picture's scaled); scaled by k, as the page is, where it held nothing.
- */
-function setFollowing(set: WorkflowSet, before: Restylable, after: Restylable, k: number, about: Pt): WorkflowSet {
-  const page = { model: before.model ?? { atoms: [], bonds: [] }, molecules3d: before.molecules3d, pictures: before.pictures };
-  const held = setMembers(page, set);
-  const was = heldBox(held, before);
-  const now = heldBox(held, after);
-  if (!was || !now) {
-    const x = (v: number) => about.x + (v - about.x) * k;
-    const y = (v: number) => about.y + (v - about.y) * k;
-    return { ...set, x0: x(set.x0), y0: y(set.y0), x1: x(set.x1), y1: y(set.y1) };
-  }
-  return { ...set, x0: now.x0 - (was.x0 - set.x0), y0: now.y0 - (was.y0 - set.y0), x1: now.x1 + (set.x1 - was.x1), y1: now.y1 + (set.y1 - was.y1) };
-}
-
-/** The box round what a set holds, as `parts` have it: its structures' atoms, its molecules' places, its pictures' boxes. */
-function heldBox(held: ReturnType<typeof setMembers>, parts: Restylable): Frame | null {
-  let b: Frame | null = null;
-  const take = (x0: number, y0: number, x1: number, y1: number) => {
-    if (!b) b = { x0, y0, x1, y1 };
-    else b = { x0: Math.min(b.x0, x0), y0: Math.min(b.y0, y0), x1: Math.max(b.x1, x1), y1: Math.max(b.y1, y1) };
-  };
-  const atoms = new Map((parts.model?.atoms ?? []).map((a) => [a.id, a]));
-  for (const ids of held.structures)
-    for (const id of ids) {
-      const a = atoms.get(id);
-      if (a) take(a.x, a.y, a.x, a.y);
-    }
-  const molecules = new Map((parts.molecules3d ?? []).map((m) => [m.id, m]));
-  for (const id of held.molecules) {
-    const m = molecules.get(id);
-    if (m) take(m.at.x, m.at.y, m.at.x, m.at.y);
-  }
-  const pictures = new Map((parts.pictures ?? []).map((p): [number, PictureItem] => [p.id, p]));
-  for (const id of held.pictures) {
-    const p = pictures.get(id);
-    if (p) take(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2);
-  }
-  return b;
 }

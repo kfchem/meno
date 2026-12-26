@@ -48,8 +48,10 @@ export function wordsFontPx(c: { size?: number }, opts: { fontPx: number; pointP
 
 /** The sizes words on the page are offered in, in points: points alone, no names by purpose (the maintainer's ruling). */
 export const WORDS_SIZE_CHIPS: readonly number[] = [8, 10, 12, 14, 18, 24];
-/** The least and the most a size of their own may be, in points. */
+/** The least and the most a size of their own may be given as, in points. */
 export const WORDS_SIZE_RANGE: readonly [number, number] = [4, 288];
+/** The least and the most one is read back as: past those that are given, as a change of the drawing style's bonds changes it by their ratio (Workspace/restyle `wordsBy`). */
+export const WORDS_SIZE_READ: readonly [number, number] = [WORDS_SIZE_RANGE[0] / 10, WORDS_SIZE_RANGE[1] * 10];
 /** The sizes Ctrl/Cmd+Shift+> and < go up and down through, in points. */
 export const WORDS_STEPS: readonly number[] = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 44, 54, 66, 80, 96];
 

@@ -1666,71 +1666,89 @@ what it converts, the style's place and its card, and the molecules in
   twice (Workspace/style3d `styleGoesOver`). A change of style on a
   canvas with molecules on it is eased as before.
 - **A change of style is one command,** from the canvas's Drawing style
-  card. It sets the style and converts the page with it, so that every
-  object on the page keeps its printed size and its place, and only the
-  structures grow or shrink. With k = old bond pt / new bond pt:
+  card, and it changes the whole scheme by one ratio (the maintainer,
+  2026-12-26: the gaps, the arrows and the words grow or shrink by the same
+  ratio as the structures, so that a scheme looks the same at another
+  size; in place of the ruling of 2026-10-14 that they keep their size in
+  pt). The ratio is the new bond's length in pt over the old one's: Nature
+  to ACS 1996, 14.4 / 10.8. The page's unit is the bond, so a page with
+  anything drawn on it - a structure, an arrow, a "+", words, a cycle, an
+  orbital, a shape, a molecule in 3D, a workflow's step or set
+  (`holdsDrawn`) - keeps every place and size it has in units, and what it
+  has in points is changed by the ratio:
 
-  | On the page | Kept in units | How it converts |
+  | On the page | What it does | Why |
   |---|---|---|
-  | A structure in 2D: atoms joined by bonds, a stack's records as one | atoms' x, y | its middle (of its box) times k; its atoms keep their offsets from it, so it keeps its size in units and its bonds print at the new length. Bonds, abbreviations, brackets, ring circles and electron arrows go with its atoms |
-  | A molecule in 3D | `at`, `turn` | bodies - molecules whose spheres (each its look's reach, about its place and height) touch or overlap, turned together or not - move by their middle times k, keeping their offsets, heights and turns; a molecule keeps its size in units (1.5 Å is a drawn bond in every style) |
-  | A reaction arrow | x, y, length, the `across` of its corners and of its branches' corners and points | times k; its heads, weight and stroke are the style's as it is drawn |
-  | A "+" | x, y | times k; its size is the style's |
-  | Words | x, y, `width` | times k; their size in pt is kept - words given none, at the old style's labels' size, keep that as their own where the new style's labels differ |
-  | A slide, a picture | x, y, w, h | times k; a picture's turn is kept |
-  | A PDF | x, y; its own pages' places; `point` | times k, and the point its pages are laid at times k (below); ink on its pages is in its own points and kept |
-  | A text's sheet on the page | `at`; `point` | times k, and its point times k |
-  | A shape | x0, y0, x1, y1 | times k; its corners' radius and its line's width in pt are kept - a line as wide as the bonds' as wide as the new style's |
-  | Ink | its strokes' points | x and y times k (not the pressure); its width in pt is kept |
-  | A workflow step | x, y | times k |
-  | A workflow set | its frame | fitted round what it holds once that has moved (`framesFitted`) |
-  | A print frame | x, y, w, h; its paper | its place times k; its paper never changes - as many points as before, its w and h its paper's at the new point (which is times k) |
+  | A structure in 2D, a stack's records, abbreviations, electron arrows | its places in units kept: by the ratio; its labels and lines are the style's own | the bond is the unit |
+  | A molecule in 3D | its place, height and turn kept: by the ratio | 1.5 Å is a drawn bond in every style |
+  | A reaction arrow | its place, length and bends kept: by the ratio; its head, weight and stroke are the style's as it is drawn, or its own where it was given them | it is as many bonds long as it was |
+  | A "+", a cycle, an arrow between atoms, an orbital | kept: by the ratio | part of the scheme |
+  | Words, captions, compounds' numbers, a table | their place, the width given them and a table's columns kept: by the ratio; their size in pt times the ratio (below) | they fill as much of their arrow or their column as before |
+  | A shape | its corners kept: by the ratio; a rectangle's rounded corners, held in pt, times the ratio; a line 1 or 2 pt wide stays so, one as wide as the bonds is as wide as the new style's | the scheme's box fits it as before; a line's width is a pen, as the bonds' is |
+  | Handwriting | its strokes kept: by the ratio; its pen as wide as before | it lies on what it was written over |
+  | A picture, a PDF, a text's sheet | kept: by the ratio | beside a scheme they are part of it: with their own size in print they would run into it, or into each other, as it shrinks |
+  | A slide, a conversation's frame | kept: by the ratio | it frames what it framed |
+  | A workflow's step and set | kept: by the ratio | its cards are drawn in units |
+  | A print frame | as large as its paper, in units times old over new, under the same middle of its top edge | paper is paper; what is on it is laid from its top, so a scheme at the top of a page stays there |
 
-  What is given in points - words' sizes, shapes' weights, ink widths, a
-  PDF's page sizes - is kept as it is: drawn at the new point, it prints
-  as before. A structure's labels and lines are the style's own.
-- **The page holds still on the screen.** The view follows every change of
-  the bond's printed length - the command, its undo, its redo: the camera's
-  place times k and its zoom divided by k. Slides, words and pictures stay
-  where they are on the screen while the structures grow or shrink about
-  their middles.
+  On a page with nothing drawn on it - PDFs being read, pictures, texts,
+  slides of them, handwriting - there is nothing the style draws, and all
+  of it keeps its printed size and its place: a PDF is read at the size it
+  is printed.
+- **Which size words have.** A style states a size for its labels, and none
+  for words. Words given a size by hand have it times the ratio. Words
+  given none were at the old style's labels' size, and are at that times
+  the ratio, as their own - Nature's 6 pt, 8 pt in ACS 1996, whose labels
+  are 10 pt: at 10 they would be a quarter longer for their arrows than
+  they were drawn to be, and go into more lines or over what stands beside
+  them. Words that come to the new labels' size are given none again, so
+  that going back leaves them as they were (`wordsBy`). A label's letters
+  are always the style's.
+- **About the middle of the view.** A point is as large on the screen before
+  and after, so the scheme grows or shrinks there by the ratio it prints
+  by. In the document nothing moves; the view alone has a middle to choose,
+  and it is the view's own: what is looked at stays where it is, wherever
+  on the page that is, and the camera's zoom alone is changed - with the
+  command, its undo and its redo (`FollowStyle`, `stillPoint`). On a page
+  with nothing drawn the view goes with the page, and all of it holds still.
 - **PDFs and texts at their own point.** A PDF's pages and a text's sheet
   were drawn at ACS 1996's point in every style (`POINT`, 1.8 / 14.4). Each
   now keeps the point it was laid at (`point`, units in a point: lib/pdf/layout
   `pointOf`): one put on the page takes the workspace's (`pointFor`), and a
-  change of style multiplies it by k with the rest of the page, so a PDF
-  prints at its own size in any style and keeps it through a change. Its
+  change of style on a page with nothing drawn on it multiplies it by old
+  over new, so a PDF being read keeps its own size in print; beside a scheme
+  it keeps its point, and is larger or smaller with the scheme. Its
   icon, its name's room, the gaps between its pages and what is carried out
   of it (a picture, words) are laid at it too. A PDF or a text from before
   keeps none and stays at `POINT`, as large as it was.
 - **One undo step.** The style and the converted page go together, in one
   edit ("drawing style"). A preset chosen is one step and does not jump:
-  the new style is taken at once but its bond length eases from the old one
+  the new style is taken at once but its bond's length and its labels' size
+  ease from the old ones, the words' sizes with them, as one movement,
   over `DURATION.move` (`EASE`), each frame converting from the page as it
   was, coalesced, the preset itself set as the ease ends (the command
   centre, 2026-10-14). A slider in the card
   converts live at every tick, always from the page as it was when the drag
   began (the starting style to the current one, never tick upon tick, so no
   error builds up), and the ticks coalesce into one step as it is let go.
-  Slides and words stay still while the structures change, with no jump on
-  release; undo gives the page back exactly as it was.
+  Nothing jumps on release; undo gives the page back exactly as it was.
 - **Pasted from a workspace in another style.** A copy's record
   (`meno-structure`, version 2 since electron-pushing arrows became
   relations) carries its style's bond in pt.
-  Pasted where that differs, what it carries converts as above by k = its
-  bond pt / this workspace's, about its middle, before it is put down: its
-  structures keep their size in units, so they print at this workspace's
-  bond, and words, shapes and pictures with them keep their size in pt. A
+  Pasted where that differs, what it carries is changed as above by the
+  ratio of this workspace's bond to its own: a scheme, or a part of one, by
+  that ratio whole, its words' sizes too; pictures, PDFs and texts copied
+  alone keep their printed size, about their middle. A template put down
+  and a drawing opened again from an Office document go the same way. A
   record without it pastes as it is.
-- **Structures can come closer.** In a style of longer bonds, the middles
-  of structures come closer in units while the structures keep their size,
-  so structures drawn close together may overlap after a change. Meno does
-  not push them apart, which would be a jump; the chemist can, or undo.
+- **Labels are the style's.** Of a page changed so, a structure's labels
+  alone go by another ratio than the bonds - 6 pt on 10.8 in Nature, 10 on
+  14.4 in ACS 1996 - as a journal states them: a label may come up to a
+  quarter of its size closer to an arrow drawn right up to it.
 - **Exports.** `exportPxPerWorld(style)` stays the style's bond at 96 px to
   the inch over 1.8. A unit prints `bondLengthPt` / 1.8 pt, so page objects
   export at their sizes in pt and structures at the style's bond: after a
-  change, a slide or a picture exports as large as before, its structures
-  at the new bond.
+  change, a scheme exports larger or smaller by the bonds' ratio, all of it.
 - **Office re-edit.** A structure placed in Word or PowerPoint keeps its
   record, now with its style. Opened from the document again, it opens in
   that style - not Settings' - so its picture comes back as it was. A
@@ -1748,22 +1766,21 @@ what it converts, the style's place and its card, and the molecules in
   after `solidOf` in 3D that never enters the document's units, Å readouts
   or writers. A change of style keeps each object's magnification: the
   conversion moves an object's middle and leaves its factor alone.
-- **The functions.** `restyle.ts`: `bondPtOf(style: StyleChoice)`, and
-  `restyled(parts, k, about = { x: 0, y: 0 })`, which converts whatever
-  page parts it is given - a whole document or a copy's parts, the fields
-  of `WorkspaceDocument` that are there - and gives them back unchanged
-  where k is 1. Molecules in 3D go through A's
-  `restyled3d(molecules, k, about)`, called from it. `setDocumentStyle(doc,
-  style)` (document.ts) converts by k = `bondPtOf(doc.style)` /
-  `bondPtOf(style)`; the store's action keeps the document as a slider's
-  drag began and converts from it at each tick (C).
-- **Tested by** a change and back giving the same page (to 1e-9, where no
-  molecules in 3D came to touch on the way: those then go back as one body;
-  undo, a snapshot, is exact all the same); every
-  page object's box in pt kept, and every structure's middle in pt kept and
-  its size in units; undo exact; a slider's ticks converting from the
-  start; a paste across styles; bodies in 3D kept together; page objects
-  exporting at the same size.
+- **The functions.** `restyle.ts`: `bondPtOf(style)`; `restyled(parts, k,
+  about = { x: 0, y: 0 })`, which changes whatever page parts it is given -
+  a whole document or a copy's - with k the old bond over the new, units in
+  a point after over before, and gives them back unchanged where k is 1;
+  `wordsBy(words, k, from, to)`, words' sizes, the labels' going from `from`
+  pt to `to`; `restyledDocument(doc, style)`, both, for the command. The
+  store's action keeps the document as a slider's drag began and converts
+  from it at each tick.
+- **Tested by** a scheme of four rows from each built-in style to each
+  other, nothing lying on what it did not before, and back (to 1e-9;
+  `styleScheme.test.ts`); its gaps and arrows as many bonds long as
+  before; a print frame as large as its paper; a page with nothing drawn on
+  it printed as it was; undo exact; a slider's ticks converting from the
+  start; the ease's bond, labels and words going together; a paste across
+  styles.
 
 ## Magnified display
 

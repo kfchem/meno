@@ -6008,7 +6008,10 @@ All hover-based, as above.
       written, Ctrl/Cmd+Shift+> and < take them a size up or down (6, 7,
       8 ... 28, 32, 36, 44 ... 96). One undo step; saved, copied and drawn
       so in pictures (SVG, EMF and PNG). Without one, they are the labels'
-      size, as the drawing style says.
+      size, as the drawing style says. The page's drawing style changed,
+      words go by the ratio of the bonds, a size of their own or none, so
+      that they are as long for their arrow as before (docs/WORKSPACE.md,
+      *Drawing style*); such a size may be under 4 points.
     - *Line spacing of their own* (the maintainer, 2026-10-27), in the same
       menu, on its row, *Line spacing*: *1* (single, as words have had: 1.25 ems baseline to
       baseline), *1.15*, *1.5* and *2*, the one they have in the accent

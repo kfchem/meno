@@ -31,7 +31,7 @@ import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/style
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
-import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
 import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
@@ -52,7 +52,6 @@ import { drawnSheetBox } from "./textSheets";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { magnificationWithin } from "./magnified";
 import { isSkeleton } from "./completeness";
-import type { Style3D } from "../../../../lib/chem/style3d";
 import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
@@ -527,7 +526,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         ...(c.align === "left" || c.align === "right" || c.align === "justify" ? { align: c.align } : {}),
         ...(from ? { from } : {}),
         // (its own size, within reason; its letters' marks where they read, inside its text - colours only as colours)
-        ...(isNum(c.size) && c.size >= WORDS_SIZE_RANGE[0] && c.size <= WORDS_SIZE_RANGE[1] ? { size: c.size } : {}),
+        ...(isNum(c.size) && c.size >= WORDS_SIZE_READ[0] && c.size <= WORDS_SIZE_READ[1] ? { size: c.size } : {}),
         // (its own typeface, where it is a typeface's name; its own line spacing, within reason)
         ...(typeof c.font === "string" && isTypefaceName(c.font) ? { font: c.font } : {}),
         ...(isNum(c.lines) && c.lines !== 1 && c.lines >= WORDS_SPACING_RANGE[0] && c.lines <= WORDS_SPACING_RANGE[1] ? { lines: c.lines } : {}),
@@ -1373,12 +1372,13 @@ export function middleOf(drawn: Drawn): Pt | null {
 /**
  * What a copy carries, converted as a change of style converts a page
  * (../restyle `restyled`) by k = the bond's printed length where it was
- * copied over this workspace's, about its middle: its structures keep their
- * size in units, so they print at this workspace's bond, and its words,
- * shapes and pictures keep their size in pt (docs/WORKSPACE.md, *Drawing
- * style*). As it is, where k is one.
+ * copied over this workspace's: with anything drawn in it, it keeps its
+ * places and sizes in units, so that all of it prints by the ratio its
+ * bonds do; pictures, PDFs and texts copied alone keep their printed size,
+ * about their middle (docs/WORKSPACE.md, *Drawing style*). Its words' sizes
+ * are for `wordsBy`. As it is, where k is one.
  */
-export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn {
+export function restyledDrawn(drawn: Drawn, k: number): Drawn {
   const about = middleOf(drawn);
   if (k === 1 || !about) return drawn;
   const parts = restyled(
@@ -1401,7 +1401,6 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
     },
     k,
     about,
-    style3d,
   );
   return {
     ...drawn,

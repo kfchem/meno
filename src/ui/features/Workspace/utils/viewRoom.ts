@@ -130,9 +130,14 @@ export function roomGone(held: RoomHeld, now: Room): RoomHeld {
   return { ...held, ours: viewInRoom(held.from, held.at, now, held.keep) };
 }
 
-/** What is held, the page laid again at a scale `k` times as large in its own units (components/FollowStyle): the same to the eye. */
-export function roomScaled(held: RoomHeld, k: number): RoomHeld {
-  const view = (v: View): View => ({ x: v.x * k, y: v.y * k, zoom: v.zoom / k });
+/** `v` where a point is `k` times as many of the page's units: zoomed by 1 / k, so that a point is as large on the screen, what lies at `about` staying where it is on it. */
+export const zoomedAbout = <V extends View>(v: V, k: number, about: { x: number; y: number }): V => ({ ...v, x: about.x + (v.x - about.x) * k, y: about.y + (v.y - about.y) * k, zoom: v.zoom / k });
+
+/** What is held, a point become `k` times as many of the page's units (components/FollowStyle): each view zoomed by 1 / k about `about`, and what is kept whole as it is seen in them. */
+export function roomScaled(held: RoomHeld, k: number, about: { x: number; y: number } = { x: 0, y: 0 }): RoomHeld {
+  const x = (v: number) => about.x + (v - about.x) * k;
+  const y = (v: number) => about.y + (v - about.y) * k;
+  const view = (v: View): View => zoomedAbout(v, k, about);
   const { keep, under } = held;
-  return { ...(under ? { under: roomScaled(under, k) } : {}), from: view(held.from), at: held.at, ours: view(held.ours), keep: keep && { x0: keep.x0 * k, x1: keep.x1 * k, y0: keep.y0 * k, y1: keep.y1 * k } };
+  return { ...(under ? { under: roomScaled(under, k, about) } : {}), from: view(held.from), at: held.at, ours: view(held.ours), keep: keep && { x0: x(keep.x0), x1: x(keep.x1), y0: y(keep.y0), y1: y(keep.y1) } };
 }
