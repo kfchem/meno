@@ -4,7 +4,10 @@ import { createWorkspaceDocument } from "../document";
 import { headSides } from "../chem/atomMap";
 import { arrowDrop } from "../utils/arrowDrop";
 import { selectionMover } from "../utils/dragSelection";
-import { putDownSmiles } from "../utils/quickAddSmiles";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { openedBySpace } from "../hooks/useSpaceTwice";
+import { putDownSmiles, putDownTemplate } from "../utils/quickAddSmiles";
+import * as templates from "../utils/templates";
 import { addStep, movedOn, stepDropped, stepPlace } from "../utils/stepPutIn";
 import { drawnStructureBox } from "../utils/tiedCaptions";
 import type { Arrow } from "./types";
@@ -182,6 +185,57 @@ describe("a structure put down on an arrow", () => {
       expect(stepDropped(f.store, drawn(p.x, p.y), p)).toBe(false);
       expect(f.st().arrows).toHaveLength(3);
     }
+  });
+
+  it("is a step by what is typed after Space twice with the pointer over the arrow, the field in the middle of the view", () => {
+    // (a view of 1000 by 600, ten to a unit, its middle at (50, 30): the pointer at (8, 0.45) of the page, over the first arrow's head half)
+    const [r, toWorld] = [{ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }, (x: number, y: number) => ({ x: x / 10, y: y / 10 })];
+    const middle = { at: { x: 50, y: 30 }, x: 500, y: 300, within: { width: 1000, height: 600 }, typed: true };
+    const typed = (pointer: { x: number; y: number } | null) => {
+      const e = scheme();
+      const before = e.doc.getState();
+      e.st().setQuickAdd(openedBySpace(e.st(), r, toWorld, pointer));
+      const opened = e.st().quickAdd!;
+      // (where it is first drawn, to go to its place from there: at the pointer)
+      const { pasteModel } = e.st();
+      let first: { x: number; y: number }[] = [];
+      e.store.setState({ pasteModel: (part, ...rest) => (first = [...part.atoms], pasteModel(part, ...rest)) });
+      expect(opened).toMatchObject(middle);
+      expect(putDownSmiles(e.store, opened, drawn(0, 0))).toBe(true);
+      expect(e.st().quickAdd).toBeNull();
+      return { ...e, before, opened, first, ...madeIn(e) };
+    };
+    const over = typed({ x: 80, y: 4.5 });
+    expect(over.opened.over).toEqual({ x: 8, y: 0.45 });
+    expect(sides(over.st(), over.a1)).toEqual([[over.at(0)], [over.put]]);
+    expect(sides(over.st(), over.arrow.id)).toEqual([[over.put], [over.at(1)]]);
+    expect([(over.first[0].x + over.first[1].x + over.first[2].x) / 3, over.first[0].y]).toEqual([expect.closeTo(8, 1), expect.closeTo(0, 1)]);
+    over.doc.undo();
+    expect([over.doc.getState().model, over.doc.getState().arrows]).toEqual([over.before.model, over.before.arrows]);
+    // (elsewhere, off the page seen, or not known: in the middle of the view, the scheme as it was)
+    for (const pointer of [{ x: 80, y: 30 }, { x: -5, y: 4.5 }, null]) {
+      const off = typed(pointer);
+      expect([off.opened.over, off.count]).toEqual([undefined, 0]);
+      const [a, b] = off.put.slice(1).map((id) => off.st().model.atoms.find((q) => q.id === id)!);
+      expect([(a.x + b.x) / 2, off.put.length]).toEqual([expect.closeTo(50.78, 1), 3]);
+    }
+  });
+
+  it("is a step by a template's name typed so too", () => {
+    const e = scheme();
+    const kept = { id: "t1", name: "my acid", atoms: (drawn(0, 0) as { atoms: object[] }).atoms, bonds: (drawn(0, 0) as { bonds: object[] }).bonds };
+    vi.spyOn(templates, "templateDrawing").mockReturnValue({ atoms: kept.atoms, bonds: kept.bonds } as never);
+    const had = useAppSettings.getState().templates;
+    useAppSettings.setState({ templates: [kept] } as never);
+    const put = (quickAdd: object) => {
+      e.store.setState({ quickAdd } as never);
+      expect(putDownTemplate(e.store, e.st().quickAdd, { id: "t1" } as never)).toBe(true);
+      return madeIn(e).count;
+    };
+    expect(put({ at: { x: 50, y: 30 }, typed: true })).toBe(0);
+    expect(put({ at: { x: 50, y: 60 }, typed: true, over: { x: 8, y: 0.45 } })).toBe(1);
+    useAppSettings.setState({ templates: had });
+    vi.restoreAllMocks();
   });
 
   it("is a step only for one structure: two, or one with an arrow, are put down as ever", () => {

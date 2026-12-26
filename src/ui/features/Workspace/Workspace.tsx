@@ -201,6 +201,7 @@ import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
 import { DrawnLayoutProvider } from "./components/DrawnLayout";
+import ThingWays2D from "./components/ThingWays2D";
 import { recordsOf } from "./utils/stacks";
 import { startTurnOnce } from "./utils/turnOnce";
 import { useOfficeLink } from "./hooks/useOfficeLink";
@@ -4166,6 +4167,8 @@ function WorkspaceContent({
           <Suspense fallback={null}>
             <Captions2D />
           </Suspense>
+          {/* All of these on their way to where an undo or an edit put them, with the structures */}
+          <ThingWays2D />
           {/* A workflow on the page: its sets, steps and wires (within the drawing's layout: an input set is made round its labels) */}
           <Workflow2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}

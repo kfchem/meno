@@ -14,7 +14,7 @@ import { selectedOf } from "../store/slices/selectionSlice";
 import type { EditorState } from "../store/types";
 import type { selectionCarried } from "./dragSelection";
 import { goTogether, together } from "./lineUpMove";
-import { arrowLike, carriedAlone, movedOn, overRow, placeOver, sideAt, type StepPlace } from "./stepPutIn";
+import { arrowLike, carriedAlone, movedOn, overRow, placeOver, sayStep, sideAt, type MovedOn, type StepPlace } from "./stepPutIn";
 import { drawnStructureBox, structureOf } from "./tiedCaptions";
 
 type Pt = { x: number; y: number };
@@ -67,7 +67,7 @@ export function arrowDrop(store: EditorStore) {
   const began = store.getState();
   const framed = began.writing();
   /** The room opened: worked out once, as the arrow is come upon; how far it is open, and how far the arrow with its words has gone over to the other side of it. */
-  let room: { place: StepPlace; on: Carried; arrow: Carried; by: Pt; foot: ReturnType<typeof roomTaken>; open: Eased; past: Eased; put: [number, number]; gesture: string } | null = null;
+  let room: (MovedOn & { place: StepPlace; by: Pt; foot: ReturnType<typeof roomTaken>; open: Eased; past: Eased; put: [number, number]; gesture: string }) | null = null;
   let over = false;
   const light = (id: number | null) => {
     if (id != null || (room && store.getState().hoveredArrow === room.place.arrow.id)) store.setState({ hoveredArrow: id });
@@ -137,7 +137,7 @@ export function arrowDrop(store: EditorStore) {
     drop(gesture: string, atoms: ReadonlySet<number>): boolean {
       if (!room || room.gesture !== gesture) return false;
       const now = performance.now();
-      const { place, on, arrow, by, open, past } = room;
+      const { place, on, arrow, by, open, past, parted } = room;
       const [e, t] = [open.at(now), past.at(now)];
       light(null);
       room = null;
@@ -155,6 +155,7 @@ export function arrowDrop(store: EditorStore) {
       const words = new Set(st.captions.flatMap((c) => (c.of && "atom" in c.of && atoms.has(c.of.atom) ? [c.id] : [])));
       const own = carriedAlone(store.getState(), { sel: { atoms: new Set(atoms), bonds: new Set() }, selCaptions: words });
       goTogether(store, gesture, [onFrom(on, by, e, 1), onFrom(arrow, by, e * t, tail ? 1 : 0), { of: own, by: roomTaken(place.row, box).compound }], framed);
+      sayStep(st, { parted });
       return true;
     },
     /** The drag taken back: nothing lit. */

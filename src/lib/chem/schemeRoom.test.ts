@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { furtherAlong, halfAt, roomTaken, rowOfArrow, type RoomBox } from "./schemeRoom";
+import { furtherAlong, goneWith, halfAt, roomTaken, rowOfArrow, type RoomBox } from "./schemeRoom";
 
 /** Room for one more step in a scheme (lib/chem/schemeRoom): worked by hand. */
 
@@ -88,5 +88,43 @@ describe("the room taken", () => {
   });
   it("puts a compound before the arrow's words over its tail half, after them over the other", () => {
     expect([halfAt(row, { x: 5.9, y: 2 }), halfAt(row, { x: 6.1, y: -2 })]).toEqual(["tail", "head"]);
+  });
+});
+
+describe("what goes on with the row, by the arrows' sides", () => {
+  const step = (arrow: number, tail: number[], heads: number[]) => ({ arrow, tail, heads });
+  const from = (compounds: number[], arrows: number[] = []) => ({ compounds: new Set(compounds), arrows: new Set(arrows) });
+  const ids = ({ arrows, compounds, parted }: ReturnType<typeof goneWith>) => ({ arrows: [...arrows].sort(), compounds: [...compounds].sort(), parted: parted.map((s) => s.arrow) });
+  const never = () => false;
+
+  it("is every compound at an arrow that goes, and every arrow at one of those, on to the end", () => {
+    // (1 to 2 has the step put in: 2 goes on. 2 gives 3 and 4; 4 gives 5; 8 gives 9, a scheme of its own)
+    const steps = [step(10, [2], [3, 4]), step(11, [4], [5]), step(12, [8], [9])];
+    expect(ids(goneWith(steps, from([2]), new Set([1]), never))).toEqual({ arrows: [10, 11], compounds: [2, 3, 4, 5], parted: [] });
+    // (an arrow in the row takes its own along though none of them is in it)
+    expect(ids(goneWith(steps, from([2], [12]), new Set([1]), never)).compounds).toEqual([2, 3, 4, 5, 8, 9]);
+  });
+
+  it("is all of what is on one catalytic cycle with any of it", () => {
+    expect(ids(goneWith([step(10, [2], [3])], from([2]), new Set([1]), never, [[3, 6, 7], [8, 9]])).compounds).toEqual([2, 3, 6, 7]);
+  });
+
+  it("is, on a way round to where the step begins, what lies past it, an arrow with what it starts from; the arrow that parts is said", () => {
+    // (1 gives 2, the step put in there, and 3; both give 4, and 4 gives 5: 3 beside the new step, 4 and 5 past it)
+    const steps = [step(10, [1], [3]), step(11, [2], [4]), step(12, [3], [4]), step(13, [4], [5])];
+    const beyond = (c: number) => c >= 4;
+    expect(ids(goneWith(steps, from([2]), new Set([1]), beyond))).toEqual({ arrows: [11, 13], compounds: [2, 4, 5], parted: [12] });
+    // (3 past it as well: gone, and the arrow from 1, which stands, is the one that parts)
+    expect(ids(goneWith(steps, from([2]), new Set([1]), () => true))).toEqual({ arrows: [11, 12, 13], compounds: [2, 3, 4, 5], parted: [10] });
+  });
+
+  it("leaves an arrow with the one of its two starting compounds that stays", () => {
+    // (1 gives 3 and, by way of the new step, 2; 2 gives 4; 3 and 4 give 5: 3 beside the new step)
+    const steps = [step(10, [1], [3]), step(11, [2], [4]), step(12, [3, 4], [5])];
+    expect(ids(goneWith(steps, from([2]), new Set([1]), (c) => c >= 4))).toEqual({ arrows: [11], compounds: [2, 4], parted: [12] });
+  });
+
+  it("never moves what holds its place, further along or not", () => {
+    expect(ids(goneWith([step(10, [2], [3])], from([2, 3]), new Set([3]), () => true))).toEqual({ arrows: [10], compounds: [2], parted: [10] });
   });
 });

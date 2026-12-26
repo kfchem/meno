@@ -1262,7 +1262,8 @@ of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
 Add's own field for a SMILES or a name alone, without the row of icons,
 in the middle of the view (of what the column leaves seen), easing in as
 Quick Add does, its highlight whole round it as in Quick Add's own; what is
-typed is put down there - a group typed, a ring's size among them, on the
+typed is put down there, or into a scheme where the pointer is over one
+of its arrows (*A step put in*, below) - a group typed, a ring's size among them, on the
 atom or the bond selected or at the pointer (*A group typed in the field*,
 below). Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
@@ -5486,8 +5487,26 @@ All hover-based, as above.
       the row, the arrow's length, and the two gaps the arrow has to its
       sides (where one side is empty, the other's gap twice). What the
       arrow lies in - a frame round the scheme, a picture behind it - stays,
-      as does what stands on another slide, a document, and everything
-      outside the band.
+      as does what stands on another slide, and a document.
+    - *Whatever row it lies in*, what the arrows ask for goes too, so that
+      each has on its sides what it had (`goneWith`, the sides read by
+      `lib/chem/arrowSides`): the compounds at each arrow that goes, the
+      arrows from and to each compound that goes, one after another, and
+      the whole of a catalytic cycle one of them is on - what stands past
+      the second head of an arrow, a row that goes on down the page and
+      back. With them go the structures written over those arrows, and the
+      words, "+" signs, marks and frames by them and by nothing nearer
+      (within a bond and a half, a "+" two and a half). A row that begins
+      anew under another, going on from its last compound, stays: it is
+      read as before.
+    - What the new step starts from holds its place, and so does what
+      stands past another head of the arrow. Where the arrows come round to
+      it - two that part before the new step and whose compounds meet
+      again past it - not all can go: compounds beside the new step stay,
+      those past it go, an arrow goes with what it starts from, and the
+      compounds one arrow now has on the row and off it are named once, in
+      a notice, with what to do. So is a compound on another slide.
+    - Everything else outside the band stays.
     - The arrow there was keeps its words, its map and its place. The new
       one has its kind, heads, line, look and colour, and no words, no map
       and no corners. Every side stands as far from its arrow as before,
@@ -5506,9 +5525,20 @@ All hover-based, as above.
       own words; one of the arrow's own compounds is moved as ever. The room
       is worked out once, as the arrow is come upon, and every frame is an
       edit of the drag's own step: Escape and one undo take back all.
-    - A structure pasted with the pointer over an arrow's line, or typed in
-      Quick Add opened there, is put in the same way, on the half it is
-      over.
+    - A structure pasted with the pointer over an arrow's line is put in
+      the same way, on the half it is over; and so is one typed - a SMILES,
+      a name, a template's name - after Space pressed twice with the pointer
+      there (`quickAdd.over`), its field in the middle of the view as ever,
+      or in Quick Add opened there. A group, a ring's size or an orbital
+      typed is no compound of its own, and is drawn as ever.
+    - *Undone and done again* it goes as it went: the arrows, words, "+"
+      signs, shapes, writing, pictures and cycles are as far along as the
+      structures in every frame, on their curve and by their one clock
+      (`utils/thingWays`, `components/ThingWays2D`), and the step's own
+      arrow comes out of the one it stands on from. So does whatever of
+      these an undo, a redo or an edit moves whole with no hand on it;
+      dragged, moved by the arrow keys or changed otherwise than moved, it
+      is where it is put, at once.
     - Of an arrow with several heads, the row is that of the head whose own
       line was pointed at: what lies past the others stays. The menu has no
       such row on the line they share, at an arrow with a corner (it is in

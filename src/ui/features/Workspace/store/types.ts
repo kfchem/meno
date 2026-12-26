@@ -2455,6 +2455,8 @@ export type EditorState = {
     had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
+    /** Opened by Space pressed twice with the pointer over a reaction arrow's line, there: a whole compound typed in its field is a step put into the scheme at that point (utils/stepPutIn), wherever the field stands. */
+    over?: { x: number; y: number };
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;

@@ -11,6 +11,7 @@ import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { useEditorStoreIfAny } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { refPageOf } from "../utils/relations";
+import { thingGroupsOf } from "../utils/thingWays";
 import { structureNames } from "./slideSteps";
 import type { OnItsWay } from "./moleculesBetween";
 import { sameAway, type Away } from "./talkMotion";
@@ -236,5 +237,22 @@ export function putPlaced(group: THREE.Object3D, at: THREE.Matrix4 | undefined):
   group.matrixWorldNeedsUpdate = true;
 }
 
-/** For the group of one thing a step can name - `plus:3`, by its kind and its id -: not drawn while it is not there in a talk, and drawn where it is while it is on its way to being another. */
-export const useThingRef = (thing: string) => useAwayRef((now) => now.has(thing), (now) => now.placed.get(thing));
+/** For the group of one thing a step can name - `plus:3`, by its kind and its id -: not drawn while it is not there in a talk, and drawn where it is while it is on its way to being another, or to where it was put. */
+export function useThingRef(thing: string): RefObject<THREE.Group | null> {
+  const store = useEditorStoreIfAny();
+  const never = useContext(NeverAway);
+  const groups = store && !never ? thingGroupsOf(store) : null;
+  const group = useAwayRef((now) => now.has(thing), (now) => now.placed.get(thing));
+  // (and, moved by an undo or an edit with no hand on it, on its way to where it lies: components/ThingWays2D. In a talk the talk has it)
+  const put = useRef(() => {});
+  put.current = () => {
+    if (!group.current || (store && talkAwayOf(store).now.placed.size)) return;
+    const off = groups?.of(thing);
+    putPlaced(group.current, off && new THREE.Matrix4().makeTranslation(off.x, off.y, 0));
+  };
+  useLayoutEffect(() => {
+    if (groups?.of(thing)) put.current();
+  });
+  useLayoutEffect(() => groups?.on(thing, () => put.current()), [groups, thing]);
+  return group;
+}

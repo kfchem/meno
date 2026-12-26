@@ -72,16 +72,85 @@ export function rowOfArrow(arrow: SchemeArrow, tail: readonly RoomBox[], head: r
  * the `frames` (slides) than the arrow does: that is not of its row.
  */
 export function furtherAlong<K>(row: Row, things: readonly RowThing<K>[], frames: readonly RoomBox[] = []): K[] {
-  const holds = (b: RoomBox, p: P) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
-  const arrow = { x: row.from.x + (row.u.x * row.length) / 2, y: row.from.y + (row.u.y * row.length) / 2 };
-  const others = frames.filter((f) => !holds(f, arrow));
+  const elsewhere = elsewhereThan(row, frames);
   return things
     .filter(({ box }) => {
-      const m = middleOf(box);
-      const { along, across } = onRow(row, m);
-      return along > row.length && across >= row.low && across <= row.high && !holds(box, arrow) && !others.some((f) => holds(f, m));
+      const { along, across } = onRow(row, middleOf(box));
+      return along > row.length && across >= row.low && across <= row.high && !holds(box, midArrow(row)) && !elsewhere(box);
     })
     .map((t) => t.key);
+}
+
+const holds = (b: RoomBox, p: P) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
+const midArrow = (row: Row): P => ({ x: row.from.x + (row.u.x * row.length) / 2, y: row.from.y + (row.u.y * row.length) / 2 });
+
+/** Whether a thing stands on another of the `frames` (slides) than the row's arrow does. */
+export function elsewhereThan(row: Row, frames: readonly RoomBox[]): (box: RoomBox) => boolean {
+  const others = frames.filter((f) => !holds(f, midArrow(row)));
+  return (box) => others.some((f) => holds(f, middleOf(box)));
+}
+
+/** An arrow as its sides are read (./arrowSides `headSides`): the arrow's id, and by their keys the compounds at its tail and past its heads. */
+export type StepRead = { arrow: number; tail: readonly number[]; heads: readonly number[] };
+
+/**
+ * What goes on with what lies further along the row (`on`), so that every
+ * arrow has on its sides what it had: the compounds on the sides of each
+ * arrow that goes, and each arrow a compound that goes is on a side of, one
+ * after another, whatever row they lie in; and all of a group (`held`: what
+ * is on one catalytic cycle) with any one of it. `steps`: the page's arrows
+ * but for the one the new step is put in at; `stays`: the compounds that hold
+ * their places, those the step is put in after among them.
+ *
+ * Where that comes round to one of `stays` - two arrows part before the new
+ * step, and what they give meets again past it - not all can go: of the
+ * compounds none but those further along than the step does (`past`), and an
+ * arrow goes with what it starts from. `parted`: the arrows that then have a
+ * compound that goes and one that does not, to be said.
+ */
+export function goneWith(
+  steps: readonly StepRead[],
+  on: { arrows: ReadonlySet<number>; compounds: ReadonlySet<number> },
+  stays: ReadonlySet<number>,
+  past: (compound: number) => boolean,
+  held: readonly (readonly number[])[] = [],
+): { arrows: Set<number>; compounds: Set<number>; parted: StepRead[] } {
+  const gone = (all: boolean) => {
+    const arrows = new Set(on.arrows);
+    const compounds = new Set([...on.compounds].filter((c) => !stays.has(c)));
+    let whole = true;
+    let grown = true;
+    const take = (c: number) => {
+      if (compounds.has(c)) return;
+      if (stays.has(c)) whole = false;
+      else if (all || past(c)) {
+        compounds.add(c);
+        grown = true;
+      }
+    };
+    while (grown) {
+      grown = false;
+      for (const { arrow, tail, heads } of steps) {
+        if (!arrows.has(arrow)) {
+          if (![...tail, ...heads].some((c) => compounds.has(c))) continue;
+          tail.forEach(take);
+          if (!all && !(tail.length ? tail : heads).every((c) => compounds.has(c))) continue;
+          arrows.add(arrow);
+          grown = true;
+        }
+        [...tail, ...heads].forEach(take);
+      }
+      for (const group of held) if (group.some((c) => compounds.has(c))) group.forEach(take);
+    }
+    return { arrows, compounds, whole };
+  };
+  const all = gone(true);
+  const { arrows, compounds } = all.whole ? all : gone(false);
+  const parted = steps.filter(({ tail, heads }) => {
+    const sides = [...tail, ...heads];
+    return sides.some((c) => compounds.has(c)) && !sides.every((c) => compounds.has(c));
+  });
+  return { arrows, compounds, parted };
 }
 
 /**
