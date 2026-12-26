@@ -97,8 +97,12 @@ const SAID_AS_PASTED = [
   "ui/features/Workspace/configuration/corpusCheck.ts",
   // (in a conversation's own step, said by it)
   "ui/features/Workspace/conversation/change.ts",
+  // (the arrow of a structure let go over an arrow: in the drag's own step, named by its gesture)
+  "ui/features/Workspace/utils/arrowDrop.ts",
   // (a copy dragged, named by its gesture)
   "ui/features/Workspace/utils/dragSelection.ts",
+  // (a reaction step added, named by its gesture)
+  "ui/features/Workspace/utils/stepPutIn.ts",
 ];
 
 const said = (name: string) => (MOVES.has(name) ? "Move" : (OTHERWISE[name] ?? (AS_THEY_ARE.has(name) ? name.charAt(0).toUpperCase() + name.slice(1) : undefined)));

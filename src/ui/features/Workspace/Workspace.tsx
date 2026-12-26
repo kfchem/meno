@@ -380,6 +380,7 @@ import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { cycleCompounds, numberedFrom, schemeArrows } from "./utils/compoundNumbers";
+import { addStep, stepPlace } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
@@ -3803,6 +3804,8 @@ function WorkspaceContent({
             return {
               branched: headsOf(a) > 1,
               ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
+              // (one more step in its scheme: a copy of its starting material, and room for it on the row - utils/stepPutIn)
+              ...(stepPlace(st, a.id, menu.at)?.tail.length ? { onAddStep: () => addStep(store, a.id, menu.at) } : {}),
               ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),

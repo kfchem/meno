@@ -4,6 +4,7 @@ import { setMembers } from "../workflow/entries";
 import { selectionScheme, wordsLeft } from "./selectionScheme";
 import { guideMove, type Held } from "./guiding";
 import { shapePlace, type MarkPlaces } from "../document";
+import { arrowDrop } from "./arrowDrop";
 import { spreadSheets } from "../../../../lib/pdf/layout";
 import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
@@ -87,6 +88,8 @@ export function dragSelection(
   const p0 = toWorld(from.x, from.y);
   // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
   const guide = guideMove(store, toWorld, from);
+  // (a structure carried over a reaction arrow: a step put in there - ./arrowDrop)
+  const onArrow = arrowDrop(store);
   let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
   selectionMoving.active = true;
   let frame: number | null = null;
@@ -146,12 +149,13 @@ export function dragSelection(
       put = d;
       going.mover.to(d.x, d.y);
     }
+    if (onArrow.step(going.gesture, last, going.mover.atoms) && !ended) frame = window.requestAnimationFrame(apply);
     if (!c) return;
     // (what the copy is of, on its way: back where it began, or on to under the pointer)
     const e = glide(c, c.on ? d : { x: 0, y: 0 });
     // (come under the pointer: the copy, which it covers, gone - a move)
     if (e >= 1 && c.on) return intoMove(d);
-    if (e < 1 && !ended) frame = window.requestAnimationFrame(apply);
+    if (e < 1 && !ended && frame == null) frame = window.requestAnimationFrame(apply);
   };
   /** The copy let go of, what it is of moved `at` the pointer, in a step of its own: a move. */
   const intoMove = (at: Pt) => {
@@ -219,6 +223,7 @@ export function dragSelection(
     // (back where it was; the button's release still ends the press)
     letGo = true;
     stop();
+    onArrow.end();
     store.getState().dropMoveAtoms(going.gesture);
     if (going.copy) store.setState(was);
     step?.letGo?.();
@@ -255,7 +260,7 @@ export function dragSelection(
     else if (c && (c.now.x || c.now.y)) c.home.to(0, 0);
     const moved = last.x !== p0.x || last.y !== p0.y;
     if (moved) {
-      going.mover.ontoCycle();
+      if (!onArrow.drop(going.gesture, going.mover.atoms)) going.mover.ontoCycle();
       // (and its end: a mark between two bonds it has left apart taken away, in its own step - chem/crossings)
       going.mover.settle();
     } else if (going.copy) {
@@ -408,5 +413,5 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: Leav
       t.caption != null ? { captions: s.captions.filter((c) => c.id === t.caption).map((c) => ({ id: c.id, x: c.x + by.x, y: c.y + by.y })) } : {},
     );
   };
-  return { to, ontoCycle, settle: () => store.getState().settleMove(gesture, takenAtoms) };
+  return { atoms: takenAtoms as ReadonlySet<number>, to, ontoCycle, settle: () => store.getState().settleMove(gesture, takenAtoms) };
 }

@@ -5442,6 +5442,53 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
+  - **A step put in** (`utils/stepPutIn`, `lib/chem/schemeRoom`): *Add a
+    reaction step* in a reaction arrow's menu puts a copy of its starting
+    material past its point - of several, of the first along the arrow - and an
+    arrow on from there, and all that lies further along the row goes on
+    by just the room they take. The copy, no further from the row's line
+    than what it is of, comes out from where that stands, everything going
+    together on one clock, and is left selected, to be changed. One step
+    to undo.
+    - *The row* is a band along the arrow as tall as the taller of the
+      drawn boxes of its two sides, its line always in it; *further along*
+      is what has its middle in the band past the arrow's point:
+      structures with their words and the brackets round them, arrows with
+      the words over them, "+" signs, words, shapes, pictures, writing by
+      hand, catalytic cycles, orbitals and molecules in 3D. It goes as one
+      block, every distance in it kept, by the new compound's width along
+      the row, the arrow's length, and the two gaps the arrow has to its
+      sides (where one side is empty, the other's gap twice). What the
+      arrow lies in - a frame round the scheme, a picture behind it - stays,
+      as does what stands on another slide, a document, and everything
+      outside the band.
+    - The arrow there was keeps its words, its map and its place. The new
+      one has its kind, heads, line, look and colour, and no words, no map
+      and no corners. Every side stands as far from its arrow as before,
+      so the steps are read as they were, with the one more.
+    - The new compound has no number, and the numbers there are stay as
+      they are until *Number compounds* is asked for. A row that grows past
+      its slide or print frame runs on past it, as one moved by hand does.
+    - *A structure carried over an arrow's line* (`utils/arrowDrop`) -
+      dragged, or a copy of it dragged - lights the arrow, and the row
+      eases open to show the room it takes; let go there, it is put in, on
+      the row's line, with an arrow of its own. Over the tail half it comes
+      before the arrow's words, and the arrow goes over to the far side of
+      the room with them; over the other half, after them. Carried off the
+      line - more than a bond to a side of it, or past an end - the row
+      eases shut, all where it was. One structure alone does so, with its
+      own words; one of the arrow's own compounds is moved as ever. The room
+      is worked out once, as the arrow is come upon, and every frame is an
+      edit of the drag's own step: Escape and one undo take back all.
+    - A structure pasted with the pointer over an arrow's line, or typed in
+      Quick Add opened there, is put in the same way, on the half it is
+      over.
+    - Of an arrow with several heads, the row is that of the head whose own
+      line was pointed at: what lies past the others stays. The menu has no
+      such row on the line they share, at an arrow with a corner (it is in
+      no one row), at one that is no step of a scheme (no head, two heads,
+      a dipole's), at one with nothing at its tail, or on a catalytic
+      cycle.
   - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
     `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
     compounds*, where the scheme it is in has compounds by its arrows.

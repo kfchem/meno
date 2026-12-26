@@ -1,3 +1,4 @@
+import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
 import { notStatedIn } from "./chem/make3d";
@@ -377,7 +378,9 @@ export function useClipboardActions(
         }
         pastes.current = now;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
-        store.getState().pasteModel(centredAt(withoutStereoOpen(found), at));
+        // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
+        const placed = centredAt(withoutStereoOpen(found), at);
+        if (!stepDropped(store, placed, at)) store.getState().pasteModel(placed);
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)

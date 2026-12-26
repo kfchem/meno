@@ -4,7 +4,9 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
+import type { EditorStore } from "../store";
 import { onceFree } from "../store/gesture";
+import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
@@ -33,6 +35,8 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);
+  // (opened over a reaction arrow's line: a step put in there - ./stepPutIn)
+  if ("setState" in store && stepDropped(store as EditorStore, drawn, asked.at)) return true;
   const shown = placedAt(st, asked.at, drawn, step);
   // (put further off, it is brought into view where it is not seen whole, as a conversation's frame is)
   if (shown) st.requestShow(shown);
