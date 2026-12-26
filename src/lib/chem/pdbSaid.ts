@@ -11,8 +11,8 @@ import { residueKind } from "./chainResidues";
 import { mostInFigures } from "./pdbNumbers";
 import { chainLetters, itsEntry, NoLetters, pdbLeavesOut, type PdbWriteMolecule } from "./pdbWriter";
 
-/** A molecule to be written as it is spoken of: by its name, and with the hydrogens it was given (Molecule3D `hydrogensAdded`). */
-export type PdbSpokenOf = Pick<PdbWriteMolecule, "atoms" | "biopolymer"> & { name?: string; hydrogensAdded?: readonly { by: "chosen" | "dictionary"; atoms: readonly number[] }[] };
+/** A molecule to be written as it is spoken of: by its name, with the hydrogens it was given (Molecule3D `hydrogensAdded`), and its bonds with their orders. */
+export type PdbSpokenOf = Pick<PdbWriteMolecule, "atoms" | "biopolymer"> & { name?: string; hydrogensAdded?: readonly { by: "chosen" | "dictionary"; atoms: readonly number[] }[]; bonds?: readonly { a1: number; a2: number; order: number; quadruple?: true }[] };
 
 /** Most of a kind named one by one in a sentence: more are counted. */
 const MOST_NAMED = 4;
@@ -113,6 +113,20 @@ function hydrogensSaid(molecules: readonly PdbSpokenOf[], entries: readonly (Bio
   ];
 }
 
+/**
+ * What is said of bond orders: the format has none, its CONECT records saying which atoms are bonded and no more - with how many bonds that
+ * are not single ones lose theirs. None is lost of those within a chain's own residues, which every reader knows by their names.
+ */
+function ordersSaid(molecules: readonly PdbSpokenOf[]): string[] {
+  const lost = (m: PdbSpokenOf) => {
+    const bp = itsEntry(m);
+    const known = (i: number) => !!bp && residueKind(bp.residues[bp.residueOf[i]]?.name ?? "") !== undefined;
+    return m.bonds?.filter((b) => (b.order > 1 || b.quadruple) && !(known(b.a1) && known(b.a2))).length ?? 0;
+  };
+  const n = molecules.reduce((all, m) => all + lost(m), 0);
+  return n ? [`A PDB file holds no bond orders: ${n === 1 ? "1 bond's order is" : `${n.toLocaleString("en")} bonds' orders are`} not written.`] : [];
+}
+
 /** What a PDB file of these molecules does not say as they are, a sentence for each thing. */
 export function pdbSaid(molecules: readonly PdbSpokenOf[]): string[] {
   const entries = molecules.map(itsEntry);
@@ -124,6 +138,7 @@ export function pdbSaid(molecules: readonly PdbSpokenOf[]): string[] {
   const [whole, none] = [field(WHOLE), field(NO_FACTOR)];
   return [
     ...(cannot ? [cannot] : []),
+    ...ordersSaid(molecules),
     ...(before ? [`${sentence(before)} occupancies and B factors are not known, as an earlier version of Meno kept none: ${whole} and ${none} are written. Open the file again to have them.`] : []),
     ...(blank ? [`${sentence(blank)} file gives no occupancy or B factor for some atoms, so they are not known: ${whole} and ${none} are written.`] : []),
     ...placesSaid(entries),

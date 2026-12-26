@@ -152,3 +152,28 @@ describe("what the chemist reads of a PDB file before it is written", () => {
     expect(pdbSaid([{ ...given([0], "chosen"), hydrogensAdded: undefined }])).toEqual([]);
   });
 });
+
+describe("what the card says of bond orders", () => {
+  const atoms = [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.2, y: 0, z: 0 }];
+
+  it("says that a PDB file holds none, with how many bonds lose theirs", () => {
+    expect(pdbSaid([{ atoms, bonds: [{ a1: 0, a2: 1, order: 2 }] }])).toEqual(["A PDB file holds no bond orders: 1 bond's order is not written."]);
+    expect(pdbSaid([{ atoms, bonds: [{ a1: 0, a2: 1, order: 3 }, { a1: 0, a2: 1, order: 1 }] }, { atoms, bonds: [{ a1: 0, a2: 1, order: 4 }, { a1: 0, a2: 1, order: 1, quadruple: true }] }])).toEqual(["A PDB file holds no bond orders: 3 bonds' orders are not written."]);
+  });
+
+  it("counts a ligand's and none of a chain's own residues, whose orders their names give", () => {
+    const m = listedEntry([
+      { name: "C", res: "ALA", seq: 1, at: at(0), el: "C" },
+      { name: "O", res: "ALA", seq: 1, at: at(1.2), el: "O" },
+      { record: "HETATM", name: "C1", res: "FOR", seq: 2, at: at(9), el: "C" },
+      { record: "HETATM", name: "O1", res: "LIG", seq: 3, at: at(10.2), el: "O" },
+    ]);
+    const spoken = (bonds: PdbSpokenOf["bonds"]): PdbSpokenOf => ({ atoms: m.atoms, biopolymer: m.fileResidues!, bonds });
+    expect(pdbSaid([spoken([{ a1: 0, a2: 1, order: 2 }])])).toEqual([]);
+    expect(pdbSaid([spoken([{ a1: 0, a2: 1, order: 2 }, { a1: 2, a2: 3, order: 2 }])])).toEqual(["A PDB file holds no bond orders: 1 bond's order is not written."]);
+  });
+
+  it("says nothing where every bond is single", () => {
+    expect(pdbSaid([{ atoms, bonds: [{ a1: 0, a2: 1, order: 1 }] }])).toEqual([]);
+  });
+});

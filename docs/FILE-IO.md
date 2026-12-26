@@ -61,7 +61,7 @@ built* below.
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
 | `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). So is each group held under a label by the atoms its bonds out leave by, in the order of those bonds (docs/EDITOR-2D.md, *A group held under its label*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. An orbital, on an atom or a bond or by itself, is one of the page's relations, of the kind `orbital` (docs/EDITOR-2D.md, *Orbital lobes*), written since version 6 too: a Meno that reads up to version 5 refuses the file and says that a newer one saved it, so none opens it without its orbitals and saves it so. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 4: its electron-pushing arrows held as relations, its atoms' numbers of their kinds, its cages' centres marked as a workspace's - a record of versions 1 to 3, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
-| PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT, the residues' kinds and distances | Export: molecules in 3D only (`writePdb`, `lib/chem/pdbWriter.ts`), an entry's atoms in their residues by their names, with the records still true of them (*What is written*, below); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each, and what else a chemist would not expect of the file (`pdbSaid`; *What the card says*, below) | wwPDB Format v3.3; see *As step 7 was built* |
+| PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT, the residues' kinds and distances | Export: molecules in 3D only (`writePdb`, `lib/chem/pdbWriter.ts`), an entry's atoms in their residues by their names, with the records still true of them (*What is written*, below); bond orders are not written (the format has none), and a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each, and what else a chemist would not expect of the file (`pdbSaid`; *What the card says*, below) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
 
 ### Where Meno's reading goes beyond the specification
@@ -1825,6 +1825,12 @@ work.meno (zip)
   workspace's JSON is kept - by what it is known by, which the file then
   does not hold, nor list - so that, opened again, it is named again,
   never taken for a file that is there.
+- **A save says it in one sentence.** However many things the new file does
+  not have, "Saved, but" is said once, each thing its clause - "Saved, but
+  figure.png is not in the file: it could not be read; and 1 structure is
+  not in the file: it has no place on the page, where nothing of it is
+  seen." -; then what is said of a job's files (where they are, what makes
+  room), and last the file kept beside the new one (`utils/savedSaid`).
 - **A structure that lies nowhere on the page is not written.** An atom's
   place that is no number has no word in JSON: written as nothing, it kept
   the whole file from opening, with everything else in it. So a structure
@@ -2997,7 +3003,10 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     model, the first frame's bonds. END.
   - **What the card says** before the file is written (`pdbSaid`,
     `lib/chem/pdbSaid.ts`), a sentence for each, where there is anything to
-    say: how many atoms lose a mass number or a charge; that occupancies and
+    say: how many atoms lose a mass number or a charge; that the file holds no
+    bond orders, with how many bonds other than single ones lose theirs (its
+    CONECT records say which atoms are bonded and no more; those within a
+    chain's own residues are not counted, whose names give them); that occupancies and
     B factors are not known, where a workspace saved by an earlier Meno has
     none, or the file opened leaves them out, and that 1.00 and 0.00 are
     written for them; that atoms given in more than one place are written in

@@ -38,6 +38,7 @@ Some groups are drawn shorter than a bond so that they do not run into something
 - Pause while dragging a group, and from then on it goes exactly where the pointer is; hold ⌘ (Alt on Windows), and it does so as long as you hold it. Let go, it stays there, and no groups change places. A group so placed counts as drawn by hand.
 - On a Newman projection, drag a group's bond round the circle to turn all three groups of its carbon together, with what hangs from them. They come to rest staggered or eclipsed; eclipsed groups are drawn a little apart so that both show. The compound stays the same.
 - A group drawn by hand off the places, dragged without a pause and let go, goes to the nearest free place.
+- Pause while dragging a group and it goes wherever the pointer is. Left about half way between its two places, on either side of the atom, it stands at neither: that atom's configuration is not given, and a mark on it says so until the group is back at a place. On a bridged ring such as norbornane's, a group led over to the other side is not read there either: draw it with a wedge or hashes.
 
 ## Axial and equatorial: Flip chair {#flip}
 

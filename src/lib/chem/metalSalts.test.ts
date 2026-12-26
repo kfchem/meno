@@ -1,3 +1,4 @@
+import { twoWays } from "./labelTurned";
 import { describe, expect, it } from "vitest";
 import { abbreviationOf, abbreviationStructure, bondsUnwrittenOO, labelRefused } from "./abbreviations";
 import { structureFormula, type GroupStructure } from "./ligands";
@@ -249,5 +250,17 @@ describe("a metal oxoacid, as HnMOm or with its hydroxo written out", () => {
     for (const label of ["HNO3", "H3PO4", "HO", "OH"]) {
       expect([abbreviationOf(label) ?? null, labelRefused(label) ?? null], label).toEqual([null, null]);
     }
+  });
+});
+
+describe("a metal's oxo groups and an S or a P in no brackets", () => {
+  it("is said to be either of two, both of which are read", () => {
+    expect(twoWays("MoO2SPh")).toEqual(["MoO2(SPh)", "Mo(O2SPh)"]);
+    expect(twoWays("ReO3SPh")).toEqual(["ReO3(SPh)", "ReO(O2SPh)"]);
+    expect(twoWays("MoO2PPh2")).toEqual(["MoO2(PPh2)", "Mo(O2PPh2)"]);
+    for (const one of ["MoO2(SPh)", "Mo(O2SPh)", "ReO3(SPh)", "ReO(O2SPh)"]) expect(abbreviationOf(one), one).toBeDefined();
+    // (no two where one of them is not read, nor of what is no metal)
+    expect(twoWays("MoO3SMe")).toBeNull();
+    expect(twoWays("CO2SPh")).toBeNull();
   });
 });

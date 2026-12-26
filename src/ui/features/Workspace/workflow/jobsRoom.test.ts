@@ -10,8 +10,12 @@ import { ENTRY_BYTES, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, readMenoFile }
 import type { JobFolderFiles, KeptJobFile, KeptRole } from "../../../../lib/jobs";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { MOST_COUNTED, workspaceFile } from "../utils/workspace";
-import { clearableJobs, goneOf, inRoom, jobFilesNoRoomSaid, jobsToKeep, noRoomWhere, roomAsk, type JobsKept, type NoRoom } from "./keptJobs";
+import { clearableJobs, goneOf, inRoom, jobFilesNoRoomUnsaved, jobsToKeep, noRoomWhere, roomAsk, type JobsKept, type NoRoom } from "./keptJobs";
 import { readWorkflow } from "./saved";
+import { savedSaid } from "../utils/savedSaid";
+
+// (what a save says of this one thing alone)
+const jobFilesNoRoomSaid = (...a: Parameters<typeof jobFilesNoRoomUnsaved>) => savedSaid([jobFilesNoRoomUnsaved(...a)]);
 
 vi.mock("../../../../lib/doc/menoFileWriter", async () => {
   const { menoFileBytes } = await import("../../../../lib/doc/menoFile");

@@ -116,6 +116,10 @@ describe("an onium's salt typed as one label", () => {
     for (const [turned, label] of [["TfOPh3P", "PPh3OTf"], ["F4BPh3P", "PPh3BF4"], ["IMe3N", "NMe3I"], ["ClH3N", "NH3Cl"], ["TfOMe2S", "SMe2OTf"], ["ClMe3NH2C", "CH2NMe3Cl"]]) expect(typed(turned, "left")).toMatchObject({ el: label, smiles: typed(label).smiles });
   });
 
+  it("stays words where the letters do not say one structure: half a calcium, and an O between a group and an S, a sulfoxide's or a sulfenate's", () => {
+    for (const [label, side] of [["CO2Ca", "right"], ["CO2HNa", "right"], ["MeOS", "left"], ["PhOS", "left"]] as const) expect(typed(label, side), label).toMatchObject({ el: label, formula: null });
+  });
+
   it("is on one bond to an atom of a compound only: on a palladium, between two carbons and on a double bond the letters stay words", () => {
     for (const label of ["PPh3Br", "PPh3OTf", "NMe3I", "NH3Cl", "SMe2OTf"]) {
       expect(readOnBonds(label, [{ order: 1, to: { el: "C" } }])).toMatchObject({ takes: 1 });

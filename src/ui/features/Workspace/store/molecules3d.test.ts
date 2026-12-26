@@ -640,6 +640,21 @@ describe("a measurement on a molecule in 3D set to a value", () => {
     expect(state().molecules3d[0].atoms[2]).toEqual({ el: "C", x: 2, y: 1.4, z: 0 });
   });
 
+  it("takes a ring bound by its middle along with its metal, as the bond beside is turned", () => {
+    const ring = [0, 1, 2, 3, 4].map((k) => ({ el: "C", x: 1.2 * Math.cos((72 * k * Math.PI) / 180), y: 1.2 * Math.sin((72 * k * Math.PI) / 180), z: 1.7 }));
+    const atoms = [{ el: "Fe", x: 0, y: 0, z: 0 }, ...ring, { el: "Cl", x: 1.4, y: 0, z: -1.7 }, { el: "P", x: -1.4, y: 1, z: -1.3 }, { el: "C", x: -3.1, y: 0.6, z: -1.5 }];
+    const bonds = [...[1, 2, 3, 4, 5].map((k) => ({ a1: k, a2: (k % 5) + 1, order: 1 })), { a1: 0, a2: 6, order: 1 }, { a1: 0, a2: 7, order: 1 }, { a1: 7, a2: 8, order: 1 }];
+    const { state } = store({ ...propane(), atoms, bonds, centres: [{ metal: 0, atoms: [1, 2, 3, 4, 5] }], measures: [{ id: 1, atoms: [8, 7, 0, 6] }] });
+    state().setMeasure3d(1, 1, 90);
+    const now = state().molecules3d[0].atoms;
+    const far = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    expect(far(now[6], atoms[6])).toBeGreaterThan(0.5);
+    for (const k of [1, 2, 3, 4, 5]) {
+      expect(far(now[k], now[0])).toBeCloseTo(far(atoms[k], atoms[0]), 6);
+      expect(far(now[k], now[6])).toBeCloseTo(far(atoms[k], atoms[6]), 6);
+    }
+  });
+
   it("never edits a result: the edit is a copy beside it, saying what it was made from - one undo step with it", () => {
     const frames = [[0, 0, 0, 1.5, 0, 0, 2.1, 1.3, 0, 3.1, 1.4, 0.3]];
     const { doc, state } = store(propane({ conformerSet: true, frames, energies: [-1, -1.001], numbers: [4, 9] }));

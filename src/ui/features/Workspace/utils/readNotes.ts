@@ -7,6 +7,8 @@
  * for it: what reads is opened, and only what does not is left out.
  */
 
+import { keptAsSaid, type Unsaved } from "./savedSaid";
+
 /** Each kind of thing that can be left out, as it is said: one, and several. */
 const NOUNS = {
   arrow: ["arrow", "arrows"],
@@ -149,13 +151,12 @@ export function leftOutSaid(left: LeftOut | null | undefined, what: "file" | "co
 }
 
 /** What Save says, each time, of what was left out as the workspace opened - and, where the file as it was is kept beside the new one, as what (`kept`, its name); null where nothing was. */
-export function leftOutSavedSaid(left: LeftOut | null | undefined, kept?: string | null): string | null {
+export function leftOutUnsaved(left: LeftOut | null | undefined, kept?: string | null): Unsaved | null {
   const list = leftOutList(left);
   if (!list && !left?.earlier) return null;
   const said = [
     ...(list ? [`${list} that could not be read when it opened ${howMany(left!) === 1 ? "is" : "are"} not in the file`] : []),
     ...(left?.earlier ? ["part of it, saved by an earlier version, could not be updated when it opened"] : []),
   ].reduce((all, one) => `${all}, and ${one}`);
-  const whole = `Saved, but ${said}.`;
-  return kept ? `${whole} The file as it was is kept beside it as ${kept}.` : whole;
+  return { not: said, ...(kept ? { kept: keptAsSaid(kept) } : {}) };
 }

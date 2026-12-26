@@ -4,6 +4,7 @@
  */
 import { backDrawn, depthAgainstEdge, frontDrawn, ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
+import { readStereo } from "../../../../lib/layout/drawn";
 import { isMetal, type LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { greatest } from "../../../../lib/chem/lists";
@@ -184,6 +185,14 @@ export function facesHeld(was: readonly FaceHand[], now: Model): boolean {
   });
 }
 
+/** Whether a wedge or hashes on `ring`'s own bonds state the axis of a bond out of it, as the drawing is read. */
+function statesAxis(m: Model, ring: readonly number[]): boolean {
+  const { atoms, bonds, index } = drawingOf(m);
+  const own = new Set(ring.map((id) => index.get(id)!));
+  const at = new Set(bonds.flatMap((b) => (b.wedge && own.has(b.a) && own.has(b.b) ? [b.wedge.narrow] : [])));
+  return at.size > 0 && readStereo(atoms, bonds).axes.some((x) => x.atoms.some((e) => at.has(e)) && !x.atoms.every((e) => own.has(e)));
+}
+
 /** How a bond of a ring's edge is drawn once the ring is turned over: its front edge, and its own wedge or hashes taken off where it had any. */
 type EdgeOver = Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow" | "stereo">>;
 
@@ -191,7 +200,8 @@ type EdgeOver = Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow" | "st
  * The bonds of each ring bound face-on and drawn with its front edge, as they are drawn once `turned` is turned over: what was behind is in
  * front, so that the edge drawn bold is the other one, and the drawing the same compound seen from its other side. An edge drawn by hand,
  * of wedges, is one as well (faceHands `frontDrawn`), and hashes in the ring are its edge behind (`backDrawn`). One at the ring's end,
- * neither toward the metal nor away from it, shows no face, and shows none turned over: it stays on its bonds.
+ * neither toward the metal nor away from it, shows no face, and shows none turned over: it stays on its bonds, but where it states the axis
+ * of the ring's bond to another (lib/chem/perception/stereo/from2d `heldByGroups`): turned over as any axis's wedge, the axis is what it was.
  */
 export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): EdgeOver[] {
   const out = new Map<number, EdgeOver>();
@@ -225,7 +235,8 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): EdgeOver[
     if ((frontDrawn(ring, edges) ?? backDrawn(ring, edges)) && senseDrawn(ring, m.atoms[metal].id, place, edges) == null) {
       // (its wedges and hashes drawn by hand too. With no depth to speak, one in a ring bound by a line to each atom is turned as a centre's)
       const byLines = m.bonds.some((b) => ring.includes(b.a) !== ring.includes(b.b) && [b.a, b.b].includes(m.atoms[metal].id));
-      if (!byLines || senseDrawn(ring, m.atoms[metal].id, place, []) != null) for (const b of edges) if ((b.stereo === "up" || b.stereo === "down") && ofEdge(b)) out.set(b.id, { id: b.id, stereo: b.stereo, narrow: b.narrow });
+      // (nor is one of the edge that states the axis of the ring's bond to another, held by the groups beside it: turned over as an axis's is)
+      if ((!byLines || senseDrawn(ring, m.atoms[metal].id, place, []) != null) && !statesAxis(m, ring)) for (const b of edges) if ((b.stereo === "up" || b.stereo === "down") && ofEdge(b)) out.set(b.id, { id: b.id, stereo: b.stereo, narrow: b.narrow });
       continue;
     }
     const mid = { x: ring.reduce((s, a) => s + at.get(a)!.x, 0) / ring.length, y: ring.reduce((s, a) => s + at.get(a)!.y, 0) / ring.length };

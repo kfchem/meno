@@ -6,6 +6,7 @@
  */
 import { wedgeNarrowAtom } from "../chem/layout2d";
 import { setValenceOrder, type AtomChem, type BondChem } from "../chem/molecule";
+import { ringsFaceOn, senseDrawn } from "../chem/perception/faceHands";
 import { boundAt } from "../chem/perception/faceOn";
 import { groupSymbols, type SymbolAtom, type SymbolBond } from "../chem/symbolOnBonds";
 import { hydrogenCounts } from "../chem/perception/hydrogens";
@@ -94,6 +95,16 @@ export function undrawnHydrogens(model: DrawingModel): Map<number, number> {
   return new Map(model.atoms.map((a, i) => [a.id, !isElementSymbol(el(a)) ? 0 : counted[i]]));
 }
 
+const isWedge = (b: { stereo?: string }) => b.stereo === "up" || b.stereo === "down";
+
+/** Whether a wedge or hashes of `model` are of the edge that shows which face of a ring bound face-on, by its atoms `faceOn`, its metal is on (../chem/perception/faceHands). */
+function edgesOfFaces(model: DrawingModel, index: ReadonlyMap<number, number>, el: ReturnType<typeof readIn>, faceOn: ReadonlySet<number>): (b: { a: number; b: number }) => boolean {
+  if (!model.bonds.some((b) => isWedge(b) && faceOn.has(b.a) && faceOn.has(b.b))) return () => false;
+  const bonds = model.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ ...b, a: index.get(b.a)!, b: index.get(b.b)!, narrow: index.get(b.narrow!), ...boundAt(b, index) }] : []));
+  const shown = ringsFaceOn(model.atoms.map((a) => ({ el: el(a) })), bonds).filter(({ ring, metal }) => senseDrawn(ring, metal, (i) => model.atoms[i], bonds) != null);
+  return (b) => shown.some(({ ring }) => ring.includes(index.get(b.a)!) && ring.includes(index.get(b.b)!));
+}
+
 /** The structure as ./drawn reads it, atoms in the model's order. */
 export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: DrawnBond[]; index: Map<number, number> } {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
@@ -101,6 +112,7 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
   const degree = degrees(model.bonds);
   const el = readIn(model);
   const faceOn = new Set(model.bonds.flatMap((b) => (b.attach === "all" ? (b.endpoints ?? []) : [])));
+  const ofFace = edgesOfFaces(model, index, el, faceOn);
   const atoms: DrawnAtom[] = model.atoms.map((a) => ({
     x: a.x,
     y: a.y,
@@ -117,13 +129,14 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
     const a = index.get(b.a);
     const c = index.get(b.b);
     if (a == null || c == null) return [];
-    const wedged = b.stereo === "up" || b.stereo === "down";
+    const wedged = isWedge(b);
     return [
       {
         a,
         b: c,
         order: b.order,
         ...(wedged ? { wedge: { narrow: index.get(narrowEnd(b, degree))!, stereo: b.stereo as "up" | "down" } } : {}),
+        ...(wedged && ofFace(b) ? { ofFace: true } : {}),
         // (either configuration: a wavy bond's at its ends, and a double bond's own - a MOL file's crossed one, V2000's 3, V3000's
         //  CFG=2 - whose cis or trans is not known, however its ends happen to lie)
         ...(b.stereo === "wavy" || (b.order === 2 && b.stereo === "either") ? { either: true } : {}),

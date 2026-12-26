@@ -43,7 +43,10 @@
  *   the same test, and `unreadWhy` says so. An amide's N-C(=O) bond (an
  *   amide's, a carbamate's, a urea's, an imide's) is read as an axis only
  *   where a wedge and hashes are both drawn at its ends, stating one sense:
- *   one wedge alone there is about the ring or cage its N is in.
+ *   one wedge alone there is about the ring or cage its N is in. A wedge on
+ *   the own bond of a ring bound face-on is of that ring's edge, and states
+ *   an axis only where it shows no face of the ring by it and the groups
+ *   beside the bond hold it (`heldByGroups`): a biferrocene's turns freely.
  *
  * The rules it follows (Brecher 2006, by rule number):
  * - ST-0.3: a wedge is narrow at its stereocentre, and is read there only
@@ -243,6 +246,8 @@ export type DrawnBond = {
   order: number;
   /** A wedge (up) or hashes (down), narrow at `narrow`, the stereocentre. */
   wedge?: { narrow: number; stereo: "up" | "down" };
+  /** Its wedge or hashes are of the edge, in front or behind, that shows which face of a ring bound face-on its metal is on (../faceHands): no axis's. */
+  ofFace?: boolean;
   /** A wavy bond: either configuration, so none is read at its ends. */
   either?: boolean;
   /**
@@ -795,6 +800,27 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     const orders = neighbours[i].reduce((sum, n) => sum + kekuleOrder(bondOf.get(key(i, n))!), 0);
     return !(keepsPyramid(i) || pyramidal(atoms[i].el ?? "C", atoms[i].charge ?? 0, 3, orders, atoms[i].hs));
   };
+  /**
+   * Whether the groups in the four places beside the bond of `i` and `j`, each in a ring, hold it from turning: a large one at each end; or,
+   * between two rings of six, a group of any size but F in three of the four. Round a ring of five a group leans away from the other ring - one bond
+   * long and all in the page, two such groups pass each other 2.2 A apart, where two rings of six have them pass at 1.4 (worked out from
+   * regular rings) - so there small ones pass, however many. Large: its first atom no flat one, with two atoms or more on it other than H (a
+   * phosphino, a silyl, a tert-butyl; not a methyl, a carbonyl, a phenyl). An atom of words is taken for large: what it is, is not known.
+   */
+  const heldByGroups = (i: number, j: number): boolean => {
+    const heavy = (n: number, but: number) => neighbours[n].filter((o) => o !== but && atoms[o].el !== "H");
+    const flat = (o: number) =>
+      !!atoms[o].faceOn ||
+      (["B", "N"].includes(atoms[o].el ?? "C") ? neighbours[o].length + atoms[o].hs < 4 : (atoms[o].el ?? "C") === "C" && neighbours[o].some((k) => kekuleOrder(bondOf.get(key(o, k))!) > 1));
+    const large = (o: number, n: number) => ofWords(atoms[o].el) || (!flat(o) && heavy(o, n).length > 1);
+    const ends = [[i, j], [j, i]].map(([e, f]) => neighbours[e].filter((n) => n !== f).map((n) => ({ ringed: inRingUnder(e, n, AXIS_RING), five: inRingUnder(e, n, 6), n, on: heavy(n, e) })));
+    if (!ends.flat().every((p) => p.ringed)) return false;
+    // (the ring's own next atom is among them, a flat one)
+    if (ends.every((e) => e.some(({ n, on }) => on.some((o) => large(o, n))))) return true;
+    return !ends.flat().some((p) => p.five) && ends.flat().filter((p) => p.on.filter((o) => atoms[o].el !== "F").length > 1).length > 2;
+  };
+  // (whether the mark from the end `i` of the bond to `j` on that to `n` can be the axis's: on a ring bound face-on, only where `heldByGroups`)
+  const ofAxis = (i: number, j: number, n: number) => !(atoms[i].faceOn && atoms[n].faceOn) || (!bondOf.get(key(i, n))!.ofFace && heldByGroups(i, j));
   // (an amide's N-C(=O) bond - an amide's, a carbamate's, a urea's, an imide's: an N bonded to a C that carries =O)
   const isN = (k: number) => atoms[k].el === "N";
   const carbonyl = (k: number) => (atoms[k].el ?? "C") === "C" && neighbours[k].some((n) => atoms[n].el === "O" && kekuleOrder(bondOf.get(key(k, n))!) === 2);
@@ -831,7 +857,7 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
       const near = neighbours[i].filter((n) => n !== j);
       const far = neighbours[j].filter((n) => n !== i);
       if (!axisEnd(i, j)) continue;
-      const lifted = near.find((n) => lift(i, n) !== 0);
+      const lifted = near.find((n) => lift(i, n) !== 0 && ofAxis(i, j, n));
       // (an axis in a ring only where the ring is of seven atoms or more - a 2,2'-bridged biphenyl's, a BINOL phosphoric
       // acid's: in five or six the rings are held all but flat, or turn over fast - fluorene, 9,10-dihydrophenanthrene)
       // (a metal counted as any ring atom: BINAP's chelate ring through its axis is of seven, read; a 2,2'-bipyridine's on a
@@ -1498,6 +1524,11 @@ function volumeInSpace(
       const ld = ownMath.hypot(d[0], d[1]);
       return ld < 1e-9 ? 0 : (vx * d[0] + vy * d[1]) / (lv * ld);
     };
+    /** How far `m` and `n` are drawn, together, from the first and the second of two free ways, as seen. */
+    const turnsTo = (m: number, n: number, [d, e]: V3[]) => [[m, d], [n, e]].reduce((sum, [k, w]) => {
+      const { x, y } = atoms[k as number];
+      return sum + apart(ownMath.atan2(y - at[1], x - at[0]), ownMath.atan2((w as V3)[1], (w as V3)[0]));
+    }, 0);
     if (unknown.length === 1) {
       const [n] = unknown;
       // (drawn half way between its two nearest free ways, as seen, or between two seen close together: neither is said)
@@ -1512,12 +1543,14 @@ function volumeInSpace(
           if (apart(near[0], near[1]) < 2 * within && between) return none(BETWEEN_WHY);
           if (apart(group, mid) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
           // (and straight across from the middle, as far from the one as from the other)
-          if (apart(group, mid + Math.PI) < BETWEEN_IN_CAGE && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
+          if (apart(group, mid + Math.PI) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
         }
       }
       dirs.set(n, free.reduce((best, d) => (fitTo(n, d) > fitTo(n, best) ? d : best)));
     } else if (unknown.length === 2 && free.length === 2) {
       const [m, n] = unknown;
+      // (a ring alone: led past the other, or the two of them as far from the one way round as from the other - which is at which is not said)
+      if (!cage && Math.abs(turnsTo(m, n, free) - turnsTo(n, m, free)) < 2 * BETWEEN) return none(BETWEEN_WHY);
       const straight = fitTo(m, free[0]) + fitTo(n, free[1]);
       const crossed = fitTo(m, free[1]) + fitTo(n, free[0]);
       dirs.set(m, straight >= crossed ? free[0] : free[1]);

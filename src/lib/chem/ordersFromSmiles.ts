@@ -55,7 +55,7 @@ import { COORDINATION_BOND } from "./molecule";
 import { lengthsOff, type Lengths } from "./lengthsOff";
 import { bondAt, metalCost, oxidesAt, oxideTold, shortestOf, sitesOf, type Shortest, type Written } from "./metalSites";
 import { orderFromLength } from "./ordersFromGeometry";
-import { hydrogensOf } from "./protonation";
+import { hydrogensOf, valenceSums } from "./protonation";
 import { readSmiles, type SmilesRead } from "./smiles";
 import { pageCounts } from "./smilesCounts";
 import { SmilesError, type Place } from "./smilesError";
@@ -435,6 +435,13 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     const sum = covalent[i] + (sharing.has(atom) && s.el[i] === "C" ? 1 : 0);
     if ((lending.has(atom) || byLine.has(s.of[i])) && !outside[k] && hydrogensOf({ el: s.el[i], charge: charges[atom], radical: radicals[atom] }, sum) !== s.hs[i]) valences[atom] = sum + s.hs[i];
   });
+  // (a metal's hydrides, which nothing else says of it, where the molecule has no hydrogens and is to be given them: its bonds, as its
+  //  hydrogens are counted by, and those of the SMILES; where it has some, none can be put on, and they are said - `barer`)
+  const hydrides = hasHydrogens ? [] : laidOn.flatMap((k, i) => (metal.has(s.el[i]) && s.hs[i] > 0 && !outside[k] ? [{ atom: m.of[k], h: s.hs[i] }] : []));
+  if (hydrides.length) {
+    const sums = valenceSums(atoms.map((a, i) => ({ el: a.el, charge: charges[i], radical: radicals[i] })), given.filter((b) => b.order !== NO_BOND && b.order !== HYDROGEN_BOND));
+    for (const { atom, h } of hydrides) valences[atom] = Math.round(sums[atom]) + h;
+  }
   // (an atom that is not bonded to the metal it lies near is no other place at a metal)
   const apartFrom = new Set(leftOut.flatMap(({ atom }) => (lending.has(atom) || sharing.has(atom) ? [] : [atom])));
   const elsewhere = others.flatMap((x) => {
@@ -724,7 +731,8 @@ function moleculesOf(m: Folded, count: (b: Folded["joined"][number]) => boolean 
 /**
  * The N, O, S and P with fewer hydrogens than the SMILES gives them, in a molecule that shows some on such atoms - or all of its carbons':
  * a file that leaves out those on carbon alone would have them. Each molecule by its own, as the water of a crystal often has none where
- * the compound beside it has; and each ligand of a metal by its own. In the order the SMILES has them.
+ * the compound beside it has; and each ligand of a metal by its own. And a metal without the hydrides the SMILES gives it, in a molecule
+ * that has hydrogens anywhere: none can be put on it then. In the order the SMILES has them.
  */
 function barer(s: Folded, m: Folded, match: Match, outside: readonly number[]): Bare[] {
   const ligand = moleculesOf(m, (b) => !metal.has(m.el[b.a1]) && !metal.has(m.el[b.a2]));
@@ -732,7 +740,8 @@ function barer(s: Folded, m: Folded, match: Match, outside: readonly number[]): 
   const shows = new Set(ligand.filter((_, k) => PROTONATED.has(m.el[k]) && m.hs[k] > 0));
   const onCarbon = match.atoms.flatMap((k, i) => (s.el[i] === "C" && s.hs[i] > 0 ? [{ of: ligand[k], lacks: less[i] > 0 }] : []));
   for (const { of } of onCarbon) if (!onCarbon.some((c) => c.of === of && c.lacks)) shows.add(of);
-  return match.atoms.flatMap((k, i) => (PROTONATED.has(s.el[i]) && less[i] > 0 && shows.has(ligand[k]) ? [{ atom: m.of[k], has: m.hs[k], given: s.hs[i] }] : []));
+  const some = m.hs.some((h) => h > 0);
+  return match.atoms.flatMap((k, i) => (less[i] > 0 && (metal.has(s.el[i]) ? some : PROTONATED.has(s.el[i]) && shows.has(ligand[k])) ? [{ atom: m.of[k], has: m.hs[k], given: s.hs[i] }] : []));
 }
 
 /**

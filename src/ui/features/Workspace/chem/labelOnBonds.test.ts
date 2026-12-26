@@ -136,6 +136,11 @@ const AT_AN_END: [string, string, string][] = [
   ["OSO3Na", "CCOS(=O)(=O)[O-].[Na+]", "C2H5NaO4S"],
   ["PO3Na2", "CCP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O3P"],
   ["OPO3Na2", "CCOP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O4P"],
+  ["OP(O)(ONa)2", "CCOP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O4P"],
+  ["P(O)(ONa)2", "CCP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O3P"],
+  ["OPO3HNa", "CCOP(=O)([O-])O.[Na+]", "C2H6NaO4P"],
+  ["CS2Na", "CCC(=S)[S-].[Na+]", "C3H5NaS2"],
+  ["OCS2K", "CCOC(=S)[S-].[K+]", "C3H5KOS2"],
   ["SO2Na", "CCS(=O)[O-].[Na+]", "C2H5NaO2S"],
   ["9-BBN", "CCB1C2CCCC1CCC2", "C10H19B"],
   ["SSMe", "CCSSC", "C3H8S2"],
@@ -453,8 +458,6 @@ describe("typed on an atom", () => {
       ["Pt-Bu", "PHt-Bu", "CCPC(C)(C)C", "C6H15P", "CCP(C)C(C)(C)C"],
       ["NHex", "NHHex", "CCNCCCCCC", "C8H19N", "CCN(C)CCCCCC"],
       ["CHiPr", "CH2iPr", "CCCC(C)C", "C6H14", "CCC(C)C(C)C"],
-      ["POPh", "PHOPh", "CC[PH](=O)c1ccccc1", "C8H11OP", "CCP(C)(=O)c1ccccc1"],
-      ["PONMe2", "PHONMe2", "CC[PH](=O)N(C)C", "C4H12NOP", "CCP(C)(=O)N(C)C"],
     ] as const) {
       const { s } = page(chain("C", "C", "C"));
       s().writeLabel([3], label);
@@ -462,8 +465,9 @@ describe("typed on an atom", () => {
       is(chain("C", "C", full), smiles, formula);
       expect(read(chain("C", "C", label, "C")).key, label).toBe(keyOf(drawnOut(bonded)));
     }
-    // (PHOMe is HP(=O)Me, and POMe an ester's)
-    for (const label of ["POMe", "PSMe"]) {
+    // (PHOMe is HP(=O)Me, and POMe an ester's; PHOPh and PHONMe2, the same compounds with their H, are written as an O between P and
+    //  the group, so are not offered)
+    for (const label of ["POMe", "PSMe", "POPh", "PONMe2"]) {
       const { s } = page(chain("C", "C", "C"));
       s().writeLabel([3], label);
       expect(said(), label).toEqual([`One bond too few: ${label} takes two bonds, and this atom has one: draw the other.`]);

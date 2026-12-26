@@ -41,11 +41,20 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
   const rows = heldAlong(useRef(new Map<string, (typeof pairs)[number]>()).current, pairs, (p) => `${p.tab}:${p.conversation}`);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // (the button says it was copied, for a moment)
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
   const copy = async () => {
+    setCopied(false);
     setBusy(true);
     setProblem(null);
     try {
       await writeClipboard([{ flavor: "text", text: await commandToCopy(plugin) }]);
+      setCopied(true);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     } finally {
@@ -59,8 +68,8 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
         <p className="text-gh-gray">A session is joined to one conversation, by a code you give it there.</p>
         <div className="flex items-center gap-3">
           <span className="flex-1 text-gh-gray">Paste it once into the program&apos;s settings, as the command for its tools.</span>
-          <button type="button" className={BUTTON} disabled={busy} onClick={() => void copy()}>
-            Copy the command
+          <button type="button" className={`${BUTTON} min-w-[9.5rem]`} disabled={busy} onClick={() => void copy()}>
+            {copied ? "Copied" : "Copy the command"}
           </button>
         </div>
         {problem && <p className="text-accel-accent">{problem}</p>}

@@ -19,8 +19,12 @@ import { drawnBox, layoutOf } from "../../../../utils/importers";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { lyingNowhere, nowhereSaid, readWorkspace, workspaceFile, workspaceText } from "../utils/workspace";
+import { lyingNowhere, nowhereUnsaved, readWorkspace, workspaceFile, workspaceText } from "../utils/workspace";
 import { structuresOf } from "./entries";
+import { savedSaid } from "../utils/savedSaid";
+
+// (what a save says of this one thing alone)
+const nowhereSaid = (...a: Parameters<typeof nowhereUnsaved>) => savedSaid([nowhereUnsaved(...a)]);
 
 type Drawing = { atoms: { el: string; x: number; y: number }[]; bonds: { a: number; b: number; order: 1 | 2; ends?: number[] }[] };
 

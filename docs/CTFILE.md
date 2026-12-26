@@ -564,7 +564,8 @@ Read by rule, besides, as whole molecules:
   not read: MoO2NO3 is no compound, and read across it would be three
   O-O-N=O. Nor is a metal of oxo groups with an O2 or O3 and then an S, an
   Se or a P in no brackets: MoO2SPh is as well the dioxido's thiolate as
-  the sulfinate's, and MoO2(O2SPh)2 says which. A peroxide or a peracid
+  the sulfinate's, and MoO2(O2SPh)2 says which; typed on an atom, the notice
+  names both ways, MoO2(SPh) and Mo(O2SPh). A peroxide or a peracid
   from the tables (H2O2, mCPBA, TBHP) is never such a reading. An oxo formula that would take its metal past its
   highest oxidation state, two for each oxo and one for each other group
   by a single bond (Ti, Zr, Hf +4; V, Nb, Ta +5; Cr, Mo, W +6; Mn, Tc, Re

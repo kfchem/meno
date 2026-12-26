@@ -451,11 +451,15 @@ const OXO_FIRST: ReadonlySet<string> = new Set(["O", "S"]);
 const ALKALI: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs"]);
 
 /**
- * A salt of a group's acid, its metal written last - CO2Na, COONa, SO3K, PO3Na2, CO2Ag -: the group the acid's label is, each OH a metal takes
- * the place of an O-, and the metals beside it as their ions, as ONa has them. Null where the acid is no group Meno reads.
+ * A salt of a group's acid, its metal written last - CO2Na, COONa, SO3K, PO3Na2, CO2Ag, CS2Na -: the group the acid's label is, each OH a metal
+ * takes the place of an O-, and the metals beside it as their ions, as ONa has them; an H written before the metal stays the acid's (OPO3HNa),
+ * and a phosphorus with its two O- written out is the same salt (OP(O)(ONa)2, OPO3Na2). Null where the acid is no group Meno reads. A metal of
+ * two charges is none of these: the calcium of CO2Ca would be half an ion on one carboxylate, which no structure can hold.
  */
 function saltWritten(text: string): { smiles: string; takes: number } | null {
-  const m = /^(.*O\d?)(Li|Na|K|Rb|Cs|Ag|Tl)(\d?)$/.exec(text);
+  const out = /^(.*P)\(=?O\)\(O(Li|Na|K|Rb|Cs|Ag|Tl)\)2$/.exec(text);
+  if (out) return saltWritten(`${out[1]}O3${out[2]}2`);
+  const m = /^(.*(?:O\d?|CS2)|.*PO3H)(Li|Na|K|Rb|Cs|Ag|Tl)(\d?)$/.exec(text);
   if (!m) return null;
   const n = m[3] ? Number(m[3]) : 1;
   // (an alkoxide's silver, as ./abbreviations has an alkali metal's: OAg)

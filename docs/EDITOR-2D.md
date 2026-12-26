@@ -2308,7 +2308,16 @@ on a page), and the **Newman projection** (`newman`).
   says are the same, and none is left open, before and after two groups are exchanged or one is moved (`chairMiddleAtoms.test.ts`).
 - **What a chair states.** A projection always states a configuration (Brecher 2008, ST-3.2: every centre without a wavy bond): a group led out
   "wherever it fits" has drawn one, meant or not, and its R and S, shown where asked for (*Show R/S*), are the check. To leave a centre open, make its bond wavy. An atom dragged by
-  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so.
+  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so. But a group led, held still, to where it is near
+  no one of its atom's places states nothing: its centre is open and has the page's mark, never given the configuration of the place that
+  happens to be the nearer. On a ring alone - a chair, a Haworth ring - that is within 12 degrees of half way between the two places, or of straight
+  across from there, in the ring, and, with another group at the atom, wherever the two stand as far from the one way round as from
+  the other to within 12 degrees each: led onto that group or past it (`volumeInSpace`; read again as soon as it is back). On a cage it is within
+  12 degrees of half way, and, at an atom whose places have no word, wherever the drawing would be read otherwise than before the drag: a bond
+  drawn there by hand says nothing either (`centresMovedShown`, as the drag ends; `Atom.stereoCentre` false). Led about its own place it says
+  what it said. The angles are conventions; no text gives a number. Known answers (`groupLedOff.test.ts`), each group led all the way round in
+  steps of 4 degrees: 2-methylcyclohexanol's axial methyl is read as before from -24 to 128 degrees, as the other compound from 156 to -52, and
+  not at all between; exo-norborneol, borneol, isoborneol and a bicyclo[2.2.2]octenol are never read as their epimers.
 - **The Haworth ring** (Quick Add, *Projections*: one icon - a ring of six, a pyranose's; the icon chosen again from Quick Add opened on the ring it put
   down, while that ring is as it was with nothing done since, makes it a ring of five, a furanose's, in its place as one step, and again back
   (opened anywhere else, another ring is put down there) - `putHaworth`, the icon's tip saying
@@ -2898,6 +2907,10 @@ V, as everywhere, and the same from the menus.
   SMILES whose first value reads as one. A number after the SMILES on each
   line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said.
+  One SMILES broken over two lines, as mail or a PDF breaks it, is read as
+  one, pasted here or in Quick Add's SMILES field: each line one word,
+  neither a SMILES of its own, the two joined one. Two SMILES on two lines
+  stay two.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
   a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex
@@ -3736,7 +3749,8 @@ All hover-based, as above.
   so: "NMe takes two bonds, and this atom has one: draw the other, or
   write NHMe" - the second only where the label with its H reads there as
   the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
-  HP(=O)Me. The mark stops no file, no calculation and no conversation.
+  HP(=O)Me; and none for POPh, as PHOPh is read by its letters as an O
+  between the P and the phenyl. The mark stops no file, no calculation and no conversation.
   A piece of a chain - OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CONH - between two
   atoms is bonded to each by one of its ends (`lib/chem/labelBetween.ts`):
   on two neighbours of a benzene OCH2O is the methylenedioxy. The end
@@ -3757,7 +3771,14 @@ All hover-based, as above.
   makes it. A label typed for a bond on
   its right that reads only turned round - NaO2C, D3C - is kept as it
   reads from the bond, CO2Na, CD3, and drawn as it was typed
-  (`typedOutward`). *Clean up* leaves a salt's label on a bond as it is
+  (`typedOutward`). An acid salt's H, OPO3HNa, and a phosphate or a
+  phosphonate with its ONa written out, OP(O)(ONa)2 and P(O)(ONa)2, are the
+  salts they say, and so are a dithiocarboxylate and a xanthate, CS2Na and
+  OCS2K. Words still, since the letters do not say one structure: CO2Ca (on
+  one carboxylate the calcium would be half an ion), MeOS and PhOS on a
+  bond's left (a sulfoxide turned round, or an O between the group and the
+  S), and CHNOMe on a single bond (an oxime's ether only with its double
+  bond written). *Clean up* leaves a salt's label on a bond as it is
   written, unless every label is asked drawn out: its Na+ would stand
   apart, and 3D made of the structure would be without it. A page an
   earlier version saved opens as it was drawn, and its labels are read by
@@ -4652,7 +4673,9 @@ All hover-based, as above.
   (ST-2.10). The form is turned as it fits best, each bond within 30 degrees
   of its place; where a form that says otherwise fits nearly as well (within
   8 degrees), and where wedges are in none of them, nothing is read and the
-  wedges are said to be unread, as at a carbon. What is read is the whole
+  wedges are said to be unread, as at a carbon. A square planar metal's two
+  wedges and two hashes (ST-2.6), read as how its donors stand, are not
+  listed as unread. What is read is the whole
   arrangement (`lib/chem/perception/polyhedral.ts`): which of its two mirror
   images an octahedron is, which donors are on the axis, which is at the
   apex. Plain bonds alone state no mirror image, and five of them no shape.
@@ -6529,6 +6552,9 @@ lipids each have their own way of being drawn, which it should know.
        centre, never given the nearer by a hair; the unread centre says why
        (`unreadWhy`: its bond is drawn between its two free positions).
        Applies to a ring alone; a cage's near-hair test is the engine's.
+       On a ring alone a group within `BETWEEN` of straight across from half
+       way is unread too, and so are two groups that stand, together, within
+       twice `BETWEEN` as far from the places one way round as the other.
      - A stereocentre shown by its place alone, no wedge and no wavy bond at
        it, and not read has the page's mark for what is drawn unsure, with
        why: "No R or S:" and "its bond is drawn between its two free
@@ -6573,9 +6599,11 @@ lipids each have their own way of being drawn, which it should know.
        meant and are open too.
        A wedge or hashes at such a centre say it, read flat, as Clean-up's
        there are. Its group dragged to a place with a word is read there
-       (`centresMovedShown`, as the drag ends). Asked only of what a bond by
-       hand makes: a centre Clean-up shows by its place keeps saying so, its
-       group dragged too. Open, it stays open and marked till one of these
+       (`centresMovedShown`, as the drag ends). Asked of what a bond by
+       hand makes; a centre Clean-up shows by its place keeps saying so, its
+       group dragged about that place too, and is open once it is led
+       between the two or to where it would be read otherwise with no word
+       for it (*What a chair states*, above). Open, it stays open and marked till one of these
        says it: Clean-up, *Draw flat* and the drawing back in depth, a flat
        drawing given back beside it, a label written out, and another group
        or element on it or beside it all keep the mark (`stereoCentre` false).
@@ -7015,7 +7043,35 @@ lipids each have their own way of being drawn, which it should know.
      who means that axis draws both. One wedge there alone is most often
      about the ring or cage the N is in (an N-Cbz azacage wedged from its
      N into the cage), and states no axis; nor do wedges alone, hashes
-     alone, or a wedge and hashes that say opposite turns. A wedge out of an
+     alone, or a wedge and hashes that say opposite turns.
+
+     **An axis beside a ring on a metal.** The wedges and hashes on the own
+     bonds of a ring bound to a metal face-on (a ferrocene's, an
+     arene-Cr(CO)3's) are of that ring's edge, in front or behind: they say
+     which face its metal is on (docs/LAYOUT-2D.md, section 7), and no axis
+     is read from an edge that says it. An edge at the ring's end shows no
+     face, and is read as an axis only where the groups beside the bond out
+     of the ring hold it from turning (`from2d.ts` `heldByGroups`): both its
+     ends in rings, and either a large group beside it on each ring - its
+     first atom no flat one, with two atoms or more on it other than H:
+     PPh2, SiMe3, tert-butyl; not methyl, an ester, phenyl -, or, between
+     two rings of six, groups of any size but F in three of the four places
+     beside it. Round a ring of five a group leans away from the other ring:
+     all in the page, two groups one bond long pass 2.2 A from each other,
+     where two rings of six have them pass at 1.4 (worked out from regular
+     rings), so there small ones pass, however many. So 1,1''-biferrocene
+     and its 2,2''-dimethyl compound have no axis, nor has the bond to an
+     acyl's C=O, and
+     2,2''-bis(diphenylphosphino)-1,1''-biferrocene keeps the one its
+     drawing states. A group written by its label is taken for a large one,
+     what the drawing states standing; drawn out, as identity, a SMILES and
+     the files have it, it is what it is. *Turn over* leaves the edge that
+     states such an axis saying the same turn. A bond between two rings on
+     no metal is not asked this: BINAP's, BINOL's and any biaryl's axis is
+     there where a wedge states it (ST-1.7: how far a bond is hindered is a
+     matter of degree).
+
+     A wedge out of an
      allene's end - narrow there, on either of its groups - states the
      allene's axis (IUPAC 2006 ST-1.6) and nothing else, so it is read as
      no axis's end about the end's bond to an aryl or a carbonyl: that
@@ -7281,7 +7337,10 @@ lipids each have their own way of being drawn, which it should know.
        bond and each centre says what it said. Where the label stands at
        another atom of the group than the bond leaves by, the page does
        not show on which side of that bond a thing lies, and what was said
-       holds.
+       holds. That is so while the page shows the bonds at its other end clear
+       of its line: one in line with it as the page draws it, or both to one
+       side of it, leave it neither E nor Z and marked, as at any other
+       label (below), until it is off the line again.
      - A move is read from the page before it and the page after it, and
        from nothing else (`sightOf`): what a label says does not hang on
        what was done in between, on the page being saved and opened again,

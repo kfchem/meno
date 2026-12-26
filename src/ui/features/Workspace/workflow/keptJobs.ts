@@ -17,6 +17,7 @@
  * a job was given, what was read back of it, and its logs; what it leaves
  * out, or what is not to be had, each job's record names, with its size.
  */
+import { keptAsSaid, type Unsaved } from "../utils/savedSaid";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, openedKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles, type NamedJobFile, type WrittenBack } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
@@ -38,13 +39,13 @@ export type JobsKept = {
   pending: Piece[];
   /** The jobs whose folder is here but did not give every file last kept of them: one thrown away there, or one there not to be read. No such folder is taken away for this save (`clearableJobs`). */
   short: Set<string>;
-  /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadSaid`). */
+  /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadUnsaved`). */
   notHad: number;
-  /** How many it kept as they were last kept though the folder's could not be read and are others - by their size: each kept still, and said (`jobFilesEarlierSaid`). */
+  /** How many it kept as they were last kept though the folder's could not be read and are others - by their size: each kept still, and said (`jobFilesEarlierUnsaved`). */
   earlier: number;
   /** Those, each by its SHA-256. */
   earlierOf: string[];
-  /** The jobs it keeps nothing of: no folder of theirs found that can be read, and none of their files kept before - each with the names of the steps that have it, and said (`jobsNotFoundSaid`). Each has a record of no files, by which a later save knows that it was said. */
+  /** The jobs it keeps nothing of: no folder of theirs found that can be read, and none of their files kept before - each with the names of the steps that have it, and said (`jobsNotFoundUnsaved`). Each has a record of no files, by which a later save knows that it was said. */
   notFound: { steps: string[] }[];
   /** Those it could have from nowhere, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
   lost: string[];
@@ -810,24 +811,22 @@ export function withKeptJobs(steps: readonly WorkflowStep[], records: ReadonlyMa
 /** The job files a save could have from nowhere (`JobsKept`'s `notHad`), counted, as Save names them: none where it had them all. */
 export const jobFilesNamed = (n: number): string | null => (n === 0 ? null : n === 1 ? "1 file of a step's job" : `${n.toLocaleString("en")} files of steps' jobs`);
 
-/** What Save says of the job files a save could have from nowhere, alone (utils/workspace `notKeptSaid` says them with the rest): none where it had them all. */
-export const jobFilesNotHadSaid = (n: number): string | null =>
-  n === 0 ? null : n === 1 ? "Saved, but 1 file of a step's job is not in the file: it could not be read." : `Saved, but ${jobFilesNamed(n)} are not in the file: they could not be read.`;
-
-/** What Save says of a file it was saved over that was kept beside the new one (`kept`, its name) for job files that will be nowhere else (`goneOf`), where nothing else it says names it. */
-export const keptBesideSaid = (kept: string): string => `Saved. The file as it was is kept beside it as ${kept}: it may have files of steps' jobs that this one does not.`;
+/** What Save says of the job files a save could have from nowhere, alone (utils/workspace `notKeptUnsaved` says them with the rest): none where it had them all. */
+export const jobFilesNotHadUnsaved = (n: number): Unsaved | null =>
+  n === 0 ? null : { not: n === 1 ? "1 file of a step's job is not in the file: it could not be read" : `${jobFilesNamed(n)} are not in the file: they could not be read` };
 
 /** What Save says of the job files it kept as they were last kept, those in their folders others that could not be read (`JobsKept`'s `earlier`): none where there is none. */
-export const jobFilesEarlierSaid = (n: number): string | null => (n === 0 ? null : `Saved, but ${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}.`);
+export const jobFilesEarlierUnsaved = (n: number): Unsaved | null =>
+  n === 0 ? null : { not: `${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}` };
 
 /** What Save says of the jobs it keeps nothing of (`JobsKept`'s `notFound`), by the steps that have them, the first three named: none where there is none. */
-export function jobsNotFoundSaid(jobs: JobsKept["notFound"]): string | null {
+export function jobsNotFoundUnsaved(jobs: JobsKept["notFound"]): Unsaved | null {
   if (!jobs.length) return null;
   const names = [...new Set(jobs.flatMap((j) => j.steps))];
   const last = names.length > 3 ? `${names.splice(3).length} more` : names.pop()!;
   const listed = names.length ? `${names.join(", ")} and ${last}` : last;
   const one = jobs.length === 1;
-  return `Saved, but the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder was" : "their folders were"} not found or could not be read.`;
+  return { not: `the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder was" : "their folders were"} not found or could not be read` };
 }
 
 /** The size a save past which says the workspace is large, by default (docs/WORKFLOWS-FOUNDATION.md, answer Q), in MB. */
@@ -921,7 +920,7 @@ export function sizeAsk(steps: readonly WorkflowStep[], jobs: Pick<JobsKept, "st
  * no job's folder has and the file saved over has - each time where that is
  * another file than the one last saved to - unless as many were agreed to
  * for this save already (`agreed`; none, where it was not asked). Else none:
- * those left out are said (`jobFilesNoRoomSaid`), and the file saved over
+ * those left out are said (`jobFilesNoRoomUnsaved`), and the file saved over
  * is kept beside the new, never over a copy kept before.
  */
 export function roomAsk(
@@ -955,20 +954,19 @@ export function noRoomWhere({ files: n, only, more }: NoRoom): string {
  * over was kept beside the new one, as what (`kept`, its name). None where
  * all found room.
  */
-export function jobFilesNoRoomSaid(noRoom: NoRoom | null, raw: boolean, kept?: string | null): string | null {
+export function jobFilesNoRoomUnsaved(noRoom: NoRoom | null, raw: boolean, kept?: string | null): Unsaved | null {
   if (!noRoom) return null;
   const { files: n, more, earlier } = noRoom;
-  if (!n) return "Saved, but not every file of a step's job is in the file: its folder holds more than Meno looks through.";
+  if (!n) return { not: "not every file of a step's job is in the file: its folder holds more than Meno looks through" };
   const one = n === 1 && !more;
-  return [
-    `Saved, but ${more ? "more than " : ""}${jobFilesNamed(n)} ${one ? "is" : "are"} not in the file: ${mostSaid(noRoom.most)}.`,
-    noRoomWhere(noRoom),
-    earlier > 0 && (one ? "It changed since it was last saved: the file keeps the earlier one." : `${earlier.toLocaleString("en")} of them changed since ${earlier === 1 ? "it was" : "they were"} last saved: the file keeps the earlier ${earlier === 1 ? "one" : "ones"}.`),
-    raw && "Don't keep raw outputs on a step makes room.",
-    kept && `The file as it was is kept beside it as ${kept}.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const changed = one
+    ? "It changed since it was last saved: the file keeps the earlier one."
+    : `${earlier.toLocaleString("en")} of them changed since ${earlier === 1 ? "it was" : "they were"} last saved: the file keeps the earlier ${earlier === 1 ? "one" : "ones"}.`;
+  return {
+    not: `${more ? "more than " : ""}${jobFilesNamed(n)} ${one ? "is" : "are"} not in the file: ${mostSaid(noRoom.most)}`,
+    then: [noRoomWhere(noRoom), ...(earlier > 0 ? [changed] : []), ...(raw ? ["Don't keep raw outputs on a step makes room."] : [])],
+    ...(kept ? { kept: keptAsSaid(kept) } : {}),
+  };
 }
 
 /** A size in bytes as Meno says it of a workspace: whole megabytes, or gigabytes to a tenth from one up. */

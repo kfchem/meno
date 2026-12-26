@@ -6,7 +6,9 @@
  * the room the atom's neighbours leave. What turns about a single bond is
  * staggered, or lies in the plane of a flat group it is conjugated with; of
  * the places a hydroxyl's hydrogen or an amine's could have, those with
- * room. No atom that is there is moved, and how many hydrogens an atom has
+ * room. A metal's hydrides stand where its other atoms leave the most room
+ * (`hydridesOn`): no geometry of the metal's is known here, nor made up.
+ * No atom that is there is moved, and how many hydrogens an atom has
  * is not asked here: it is told.
  *
  * Pure: over points and bonds.
@@ -72,6 +74,12 @@ function atAngle(at: Point, near: readonly [Point, Point], angle: number, length
   return [1, -1].map((s) => plus(at, [a, along * length], [b, along * length], [unit(side), s * Math.sqrt(up) * length]));
 }
 
+/** Two hydrogens half way between two pairs of places for them, each from the nearer of the other pair. */
+function bentFrom(at: Point, pair: readonly Point[], other: readonly Point[], length: number): Point[] {
+  const crossed = between(pair[0], other[0]) + between(pair[1], other[1]) > between(pair[0], other[1]) + between(pair[1], other[0]);
+  return pair.map((p, k) => plus(at, [unit(plus(sub(p, at), [sub(other[crossed ? 1 - k : k], at), 1])), length]));
+}
+
 /** Points spread evenly over a sphere of radius 1, along a spiral. */
 function overSphere(n: number): Point[] {
   return Array.from({ length: n }, (_, k) => {
@@ -95,6 +103,43 @@ function whereRoom(at: Point, near: readonly Point[], count: number, length: num
     ways.push(best);
   }
   return ways.slice(near.length).map((w) => plus(at, [w, length]));
+}
+
+/** How far from a metal, in ångströms, an atom still takes room from its hydrides: past a ring's or a phosphine's own atoms. */
+const ROUND_METAL = 4.5;
+
+/**
+ * `count` hydrides on a metal, where the atoms about it (`about`, bonded to it or not) leave the most room: each is pushed off by every
+ * one of them, the harder the nearer it would stand, and moved in turn until all of them rest. So a place left open - an octahedron's
+ * sixth, a square's fourth, the one between two rings that lean apart - is taken, and hydrides alone stand as far apart as they can. It
+ * is a start for an optimisation, and says nothing of where a hydride is.
+ */
+function hydridesOn(at: Point, about: readonly Point[], count: number, length: number): Point[] {
+  const near = about.filter((p) => between(p, at) < ROUND_METAL);
+  const all = overSphere(200);
+  const put: Point[] = [];
+  const push = (way: Point, k: number) => {
+    const p = plus(at, [way, length]);
+    const off = (q: Point) => 1 / Math.max(between(p, q), 0.1) ** 6;
+    return near.reduce((sum, q) => sum + off(q), 0) + put.reduce((sum, q, j) => (j === k ? sum : sum + off(plus(at, [q, length]))), 0);
+  };
+  const roomiest = (ways: readonly Point[], k: number) => {
+    let [best, least] = [ways[0], push(ways[0], k)];
+    for (const w of ways) {
+      const p = push(w, k);
+      if (p < least) [best, least] = [w, p];
+    }
+    return best;
+  };
+  const settle = (from: readonly Point[], k: number) => {
+    let best = roomiest(from, k);
+    for (let step = 0.3; step > 0.001; step *= 0.7) best = roomiest([best, ...all.map((p) => unit(plus(best, [p, step])))], k);
+    return best;
+  };
+  for (let k = 0; k < count; k++) put.push(settle(all, k));
+  // (the first of several stood before the others were there)
+  for (let round = 0; count > 1 && round < 12; round++) for (let k = 0; k < count; k++) put[k] = settle([put[k]], k);
+  return put.map((w) => plus(at, [w, length]));
 }
 
 /** The hydrogens of an atom with nothing else on it, every way it is tried: a pyramid's, a bent molecule's, a tetrahedron's, turned about the atom. */
@@ -176,6 +221,7 @@ export function hydrogensByShape(atoms: readonly ShapedAtom[], bonds: readonly S
     const shape = shapes[i];
     const length = lengthAt(i);
     const its = near[i].map((n) => all[n.j]);
+    if (metal.has(at.el)) return { sets: [hydridesOn(at, [...all.filter((_, j) => j !== i), ...others], count, length)] };
     if (!its.length) return { sets: alone(at, count, hydrideAngle(at.el, count, at.charge ?? 0), length) };
     if (shape === "linear" && count === 1 && its.length === 1) return { sets: [[opposite(at, its, length)]] };
     const rightAngled = NEAR_RIGHT.has(at.el) && bondsOf(i) <= 3;
@@ -201,7 +247,12 @@ export function hydrogensByShape(atoms: readonly ShapedAtom[], bonds: readonly S
       const ref = end.others[0]?.j ?? over[i][0];
       const first = (end.doubles && end.doubles % 2 === 0) || (!end.others.length && over[i].length) ? 90 : 0;
       const put = by(ref == null ? null : all[ref]);
-      return count === 1 ? { sets: [[put(first + 180)], [put(first)]] } : { sets: [[put(first), put(first + 180)]] };
+      if (count === 1) return { sets: [[put(first + 180)], [put(first)]] };
+      const pair = [put(first), put(first + 180)];
+      // (an allyl's or a diene's end on a metal: half way from flat to a tetrahedron's, the metal at its fourth corner - its anti hydrogen
+      //  bent away from the metal, its syn one turned a little to it)
+      if (over[i].length && end.others.some((n) => all[n.j].el !== "H")) return { sets: [bentFrom(at, pair, pairOn(at, [next, all[over[i][0]]], length), length)] };
+      return { sets: [pair] };
     }
     if (count === 1 && endFlat && (double || atoms[end.at].el === "B")) {
       // (over its C=O as an acid's stands, or its C=C, an enol's and a phenol's; away from its C=N, an oxime's)

@@ -9,7 +9,7 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsNotFoundSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierUnsaved, jobFilesNoRoomUnsaved, jobsNotFoundUnsaved, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
@@ -50,8 +50,9 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, type KeptWays } from "./utils/workspace";
-import { leftOutSavedSaid } from "./utils/readNotes";
+import { savedSaid } from "./utils/savedSaid";
+import { carriedOf, isWorkspaceFile, notKeptUnsaved, nowhereUnsaved, workspaceFile, type KeptWays } from "./utils/workspace";
+import { leftOutUnsaved } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
 import { withHydrogensOneWay } from "./chem/hydrogensOneWay";
@@ -676,7 +677,7 @@ export function pdbFileText(molecules: readonly Carried3D[], options: OptionValu
 
 /** What a PDB file of these molecules does not say as they are, a sentence for each thing (lib/chem/pdbSaid): said on the card before it is written. */
 export const pdbNotes = (molecules: readonly Carried3D[]): string[] =>
-  pdbSaid(molecules.map((m) => ({ atoms: m.atoms, biopolymer: m.biopolymer ?? m.fileResidues, name: m.title || (m.name ? stem(m.name) : undefined), hydrogensAdded: m.hydrogensAdded })));
+  pdbSaid(molecules.map((m) => ({ atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer ?? m.fileResidues, name: m.title || (m.name ? stem(m.name) : undefined), hydrogensAdded: m.hydrogensAdded })));
 
 /** A molecule in 3D's atoms in one of its frames, where its file had them, in ångströms. */
 function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {
@@ -1307,17 +1308,13 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier), jobsNotFoundSaid(at.jobs.notFound)].filter(Boolean);
+        const unsaved = [notKeptUnsaved(notKept, keptAs, at.jobs.notHad), leftOutUnsaved(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierUnsaved(at.jobs.earlier), jobsNotFoundUnsaved(at.jobs.notFound)];
         // (and those the file had no room for: still in their jobs' folders, which stay)
         const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
-        const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);
-        if (noRoom) said.push(noRoom);
-        // (a file kept beside it is always named)
-        if (keptAs && !said.some((x) => x!.includes(keptAs))) said.push(keptBesideSaid(keptAs));
-        // (and the structures left out of it: they lie nowhere on the page)
-        const lost = nowhereSaid(nowhere);
-        if (lost) said.push(lost);
-        setError(said.length ? said.join(" ") : null);
+        const noRoom = jobFilesNoRoomUnsaved(at.jobs.noRoom, raw, unsaved.some(Boolean) ? null : keptAs);
+        // (said in one sentence, the structures left out of it with the rest - they lie nowhere on the page; those there was no
+        //  room for last, where they are being said after the sentence. A file kept beside it is always named)
+        setError(savedSaid([...unsaved, nowhereUnsaved(nowhere), noRoom], keptAs));
         return true;
       } finally {
         for (const back of putBack.reverse()) back();

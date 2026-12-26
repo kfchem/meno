@@ -23,6 +23,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { groupPlaces, type GroupPlace } from "../../../../lib/chem/perception/projection/cageWords";
 import { stereocentresIn } from "../../../../lib/chem/perception/stereo/from2d";
+import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { identityInputOf } from "../chem/identityOf";
 import type { Atom, Model } from "../store/types";
@@ -43,6 +44,9 @@ function unwedgedIn(part: Model): Atom[] {
   return part.atoms.filter((a, i) => a.z != null && !wedged.has(a.id) && sizeAt(i) > 0 && is(i));
 }
 
+
+/** Whether a plain bond drawn there by hand says nothing: at a place that has no word, or between two. */
+const wordless = (at: GroupPlace | null): boolean => at === "unnamed" || at === "between";
 
 /** At what place an atom of `part`, by id, has its groups (lib/chem/perception/projection/cageWords `groupPlaces`). */
 function placeIn(part: Model): (id: number) => GroupPlace | null {
@@ -101,16 +105,37 @@ function madeShown(model: Model, before: Model, at: readonly number[], drawn: bo
   if (!made.length) return model;
   const place = placeIn(part);
   // (at the end of a bond no hand drew: its one free place, or an atom of a ring the tool put down, which says so of every group)
-  const says = (x: Atom, at = place(x.id)) => (drawn || !ends.has(x.id) ? at !== "unnamed" : at === "only" || (at === null && x.stereoCentre === true));
+  const says = (x: Atom, at = place(x.id)) => (drawn || !ends.has(x.id) ? !wordless(at) : at === "only" || (at === null && x.stereoCentre === true));
   const said = new Map(made.map((x) => [x.id, says(x)]));
   return { ...model, atoms: model.atoms.map((x) => (said.has(x.id) ? { ...x, stereoCentre: said.get(x.id)! } : x)) };
 }
 
-/** `model`, its atoms `moved` put elsewhere just now: a centre said to be shown by nothing, a group of it led away from where it was drawn, is shown by its place where that has a word. */
-export function centresMovedShown(model: Model, moved: ReadonlySet<number>): Model {
-  const open = new Set(model.atoms.flatMap((x) => (x.stereoCentre === false ? [x.id] : [])));
-  if (!open.size) return model;
-  const led = new Set(model.bonds.flatMap((b) => (moved.has(b.a) === moved.has(b.b) ? [] : [b.a, b.b].filter((id) => open.has(id)))));
-  const shown = new Set([...led].filter((id) => placeIn(structureWith(model, id))(id) !== "unnamed"));
-  return shown.size ? { ...model, atoms: model.atoms.map((x) => (shown.has(x.id) ? { ...x, stereoCentre: true } : x)) } : model;
+/**
+ * `model`, its atoms `moved` put elsewhere just now, `before` the drawing as it was: a centre said to be shown by nothing, a group of it led
+ * away from where it was drawn, is shown by its place where that has a word. And one shown by its place, a group of it led off, is shown by
+ * nothing where it stands between two places now, or at one with no word that says otherwise than the drawing did before: no bond drawn there
+ * by hand says anything either. Led about the place it was at, it says what it said.
+ */
+export function centresMovedShown(model: Model, moved: ReadonlySet<number>, before: Model): Model {
+  const ends = new Set(model.bonds.flatMap((b) => (moved.has(b.a) === moved.has(b.b) ? [] : [b.a, b.b])));
+  const now = new Map<number, boolean>();
+  for (const x of model.atoms) {
+    if (!ends.has(x.id) || x.stereoCentre == null || (x.stereoCentre && x.z == null)) continue;
+    const part = structureWith(model, x.id);
+    if (x.stereoCentre && !unwedgedIn(part).some((c) => c.id === x.id)) continue;
+    const at = placeIn(part)(x.id);
+    if (!x.stereoCentre) {
+      if (!wordless(at)) now.set(x.id, true);
+    } else if (at === "between" || (at === "unnamed" && !saysAsBefore(part, before, x.id))) now.set(x.id, false);
+  }
+  return now.size ? { ...model, atoms: model.atoms.map((x) => (now.has(x.id) ? { ...x, stereoCentre: now.get(x.id)! } : x)) } : model;
+}
+
+/** Whether the centre `id` of `part` is read as it was in the drawing `before`. */
+function saysAsBefore(part: Model, before: Model, id: number): boolean {
+  const [now, was] = [part, structureWith(before, id)].map((m) => {
+    const { atoms, bonds, index } = drawingOf(m);
+    return { read: readStereo(atoms, bonds).tetra.get(index.get(id)!), ids: m.atoms.map((x) => x.id).join() };
+  });
+  return !!now.read && !!was.read && now.ids === was.ids && sameConfiguration(now.read, was.read);
 }

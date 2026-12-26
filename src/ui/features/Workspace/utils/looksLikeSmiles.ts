@@ -21,6 +21,17 @@ export function looksLikeSmiles(text: string): boolean {
   return reads(t) || [...t.matchAll(/\[\d*([A-Z][a-z]?)/g)].some(([, el]) => metal.has(el));
 }
 
+/**
+ * A SMILES broken over two lines, as mail or a PDF breaks one, joined: two lines of one word each, neither a SMILES of its own, the two
+ * together one. None else: two SMILES on two lines are two.
+ */
+export function joinedSmiles(text: string): string | null {
+  const lines = text.trim().split(/\r\n?|\n/).map((l) => l.trim());
+  if (lines.length !== 2 || lines.some((l) => !l || /\s/.test(l) || reads(l))) return null;
+  const joined = lines.join("");
+  return looksLikeSmiles(joined) && reads(joined) ? joined : null;
+}
+
 /** Whether a word is names in letters alone with an arrow between them: I->II, CO->CN. */
 export const namesByArrows = (word: string): boolean => /^[A-Za-z]+((->|<-)[A-Za-z]+)+$/.test(word);
 

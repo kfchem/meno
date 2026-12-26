@@ -7,7 +7,11 @@ import { entryOfSet, MARKS_UNREAD, setEntries } from "../workflow/entries";
 import { runMeno } from "../workflow/meno";
 import { sharesOf } from "./molecule3d";
 import { readRecord } from "./copyPaste";
-import { leftOutSaid, leftOutSavedSaid, noting, readEach } from "./readNotes";
+import { leftOutSaid, leftOutUnsaved, noting, readEach } from "./readNotes";
+import { savedSaid } from "./savedSaid";
+
+// (what a save says of this one thing alone)
+const leftOutSavedSaid = (...a: Parameters<typeof leftOutUnsaved>) => savedSaid([leftOutUnsaved(...a)]);
 
 const SHA = (c: string) => c.repeat(64);
 const atoms = [

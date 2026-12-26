@@ -2562,7 +2562,13 @@ the rest is for later, through a plugin.
   anything just put down. Undone, it slides back into the result and is
   gone, and the view goes back where it was, unless it has been moved
   since; a redo splits it off again.
-- **Stereo labels follow.** A centre turned inside out has its R and S
+- **A metal's ring goes with it.** A ring, a chain or a C=C bound face-on to
+  a metal, by a bond to its middle or to each of its atoms, is on the
+  metal's side of a bond turned; where an angle or a distance at the metal
+  is set to one of its atoms, it goes whole, no atom out of it.
+- **Stereo labels follow.** A turn about a bond keeps the hand of every
+  centre; one of four neighbours is judged by those four, whatever the
+  angles between them. A centre turned inside out has its R and S
   swapped, and a double bond turned past square its E and Z (the
   priorities round them are as they were). The drawing is not told: a 3D
   turned to the other configuration no longer matches it, which the link
@@ -4138,13 +4144,35 @@ that draws a molecule in 3D as a formula). Pure logic in
       a bond - bonded to two carbons that are bonded to each other, as a
       cyclopentadienyl ring's or an ethene's - takes none: the hydrogens
       stand in the plane of the ring.
+      The CH2 at the end of an allyl or a diene on a metal stands half way
+      from flat to a tetrahedron's with the metal at its fourth corner: its
+      anti hydrogen is bent some 25° out of the ligand's plane, away from
+      the metal, and its syn one some 6° to it, both past 2.4 Å from the
+      metal (flat, the anti one would be at 2.05 to 2.12).
+    - *A metal's hydrides.* A metal's element does not say that it has any:
+      a SMILES given for the bond orders does ([CoH], [AlH4-]), and the
+      metal keeps what it is to have in all (`valence`) until they are put
+      on with the other hydrogens. Till then the molecule lacks hydrogens,
+      as a skeleton does. Each stands where the atoms about the metal,
+      bonded to it or not, within 4.5 Å, leave the most room, and several
+      as far apart as they can: the open place of an octahedron or a
+      square, the one between two rings that lean apart. That is a start
+      for an optimisation, and no claim of where the hydride is: nothing
+      here knows the metal's geometry. A hydride that bridges two metals,
+      or two that are one H2, are not known either. Where the molecule has
+      hydrogens and only the hydride is missing, none can be put on: the
+      SMILES is refused, or, where the file leaves out those on carbon,
+      the line under it names the metal.
     - *The lengths* are those of *Where a hydrogen stands*, and an alkyne's
       C-H 1.06 Å; for the other elements those measured in their simplest
       hydrides: B-H 1.19 Å, Si-H 1.48, P-H 1.42, Ge-H 1.52, As-H 1.52,
       Se-H 1.46, Sb-H 1.71, Te-H 1.65, and the hydrogen halides' 0.92,
       1.27, 1.41 and 1.61. An atom by itself has the shape measured too:
       water 0.96 Å and 104.5°, ammonia 106.7°, phosphine and hydrogen
-      sulfide near 92°. A hydrogen on any other element is not guessed at:
+      sulfide near 92°. A hydride on a metal is as long as the two
+      elements' single-bond radii together (`lib/chem/elements.ts`: Co-H
+      1.43 Å, Ru-H 1.57, Zr-H 1.86, Sn-H 1.72), within 0.15 Å of what is
+      measured, short on the later metals of the first row. A hydrogen on any other element is not guessed at:
       the card says that no length is known, and nothing is added.
     - *Time.* A drug's are placed in one or two milliseconds, 500 atoms'
       in 5 to 17, 4,000 atoms' in 90 to 130, and 1,000 waters', each

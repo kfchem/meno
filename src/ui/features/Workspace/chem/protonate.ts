@@ -27,6 +27,7 @@ import { heldAt } from "../utils/molecule3d";
 import { atomCalled, boundAmong, bondedOut, HYDROGEN_BOND, roundOf } from "./bondedOut";
 import { hydrogensPlaced } from "./hydrogensOff";
 import { hydrogensByShape } from "../../../../lib/chem/hydrogensByShape";
+import { metal } from "../../../../lib/chem/perception/elements";
 
 /** An atom outside every site that the chemist may charge: its place in the part, its name, the charges it can take, and its own now. */
 export type OtherAtom = { atom: number; label: string; charges: number[]; now: number };
@@ -356,8 +357,11 @@ function withForms(m: Molecule3D, p: Protonation, r: Drawn, placed: ReturnType<t
   const orderOf = new Map(p.part.bonds.flatMap((b, k) => (b.a1 < p.atoms.length && b.a2 < p.atoms.length ? [[`${all[b.a1]},${all[b.a2]}`, r.orders[k]] as const] : [])));
   const drawn: Molecule3D = {
     ...m,
-    atoms: m.atoms.map((a, i) => {
+    atoms: m.atoms.map((was, i) => {
       const j = at.get(i);
+      // (what a SMILES said a metal has in all was for its hydrides, which are there now)
+      const { valence, ...without } = was;
+      const a = j != null && r.hydrogens[j] && valence != null && metal.has(was.el) ? without : was;
       if (j == null || r.charges[j] === (a.charge ?? 0)) return a;
       const { charge: _was, ...rest } = a;
       return r.charges[j] ? { ...rest, charge: r.charges[j] } : rest;

@@ -1196,7 +1196,7 @@ describe("a workspace saved again and again in one session", () => {
         if (shut) io.shut.add(other);
         const { said } = await save([], "saveAs");
         expect(io.disk.get(`${other}.bak`)?.bytes).toBe(keeps ? there.bytes : undefined);
-        if (!shut) expect(said).toBe(keeps ? `${kept ? "" : `${NOTHING_OF_IT} `}Saved. ${beside}` : null);
+        if (!shut) expect(said).toBe(keeps ? (kept ? `Saved. ${beside}` : `${NOTHING_OF_IT} ${beside}`) : null);
       });
 
       it.each<[string, (kept: KeptJob[] | undefined) => KeptJob[] | undefined]>([
