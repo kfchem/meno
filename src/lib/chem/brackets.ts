@@ -14,8 +14,9 @@ import * as ownMath from "../ownMath";
 
 export type Pt = { x: number; y: number };
 
-/** How far a repeat unit's bracket reaches either side of its bond, in bonds' lengths. */
+/** How far a repeat unit's bracket reaches either side of its bond, in bonds' lengths: and how far at the most, where what is written by its end would stand on a label (lib/chem/layout2d `bracketedGroups`). */
 export const UNIT_HALF = 0.5;
+export const UNIT_HALF_MOST = 1.2;
 /** How far a bracket's ends turn in, as a share of its height: never less, nor more, than these, in bonds' lengths. */
 const TURNED = 0.15;
 const TURNED_LEAST = 0.12;
@@ -82,10 +83,10 @@ function runOf(ends: readonly { c: Pt; inward: Pt }[]): [Pt, Pt] | null {
 /**
  * The brackets of a group of atoms: one across each bond out of it - `out`,
  * each the end within and the one without - at its middle, two of them
- * square to the chain (`runOf`), any others each to its bond; or, with no bond out, one either side of `at`, the atoms' own places,
+ * square to the chain (`runOf`), any others each to its bond, each reaching `half` bonds' lengths either way; or, with no bond out, one either side of `at`, the atoms' own places,
  * `pad` clear of them.
  */
-export function groupBrackets(out: readonly { inside: Pt; outside: Pt }[], at: readonly Pt[], L: number, pad: number, round: boolean): Bracket[] {
+export function groupBrackets(out: readonly { inside: Pt; outside: Pt }[], at: readonly Pt[], L: number, pad: number, round: boolean, half = UNIT_HALF): Bracket[] {
   const ends = out.flatMap(({ inside, outside }) => {
     const d = { x: inside.x - outside.x, y: inside.y - outside.y };
     const len = ownMath.hypot(d.x, d.y);
@@ -94,7 +95,7 @@ export function groupBrackets(out: readonly { inside: Pt; outside: Pt }[], at: r
   const run = runOf(ends);
   const across = ends.map(({ c, inward }, i): Bracket => {
     const way = run ? run[i] : inward;
-    return { c, n: { x: -way.y, y: way.x }, inward: way, half: UNIT_HALF * L, depth: bracketDepth(2 * UNIT_HALF * L, L, round) };
+    return { c, n: { x: -way.y, y: way.x }, inward: way, half: half * L, depth: bracketDepth(2 * half * L, L, round) };
   });
   if (across.length || !at.length) return across;
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];

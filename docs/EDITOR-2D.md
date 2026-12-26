@@ -3702,7 +3702,11 @@ All hover-based, as above.
   - **How they stand**: both square to the way the chain runs, from the
     middle of the one bond to the middle of the other; where the chain
     leaves the unit at more than 45 degrees to that, each square to its
-    own bond. One bond long, square or round.
+    own bond. One bond long, square or round - or both as much longer as it
+    takes for the count by the end of one to stand clear of the labels and
+    the bonds there (`layout2d` `bracketedGroups`): a group written by its
+    name at the unit's end has the count below it by the bracket, not under
+    its letters.
   - **They belong to the atoms**, and are worked out from their bonds: they
     move, turn, copy and are laid out with them, and are neither dragged
     nor sized. An edit that takes the unit's atoms away takes them away.
