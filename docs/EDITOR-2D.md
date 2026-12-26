@@ -2923,6 +2923,10 @@ V, as everywhere, and the same from the menus.
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
   stay two.
+  *Copy as SMILES* of several structures selected together writes each as it is
+  written alone, in the order of their first atoms, a dot between them: each is
+  worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
+  that sixteen complexes take about as long as the few unlike among them.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
   a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex

@@ -6,6 +6,7 @@
 import { allylEndsSet } from "../../../../lib/chem/perception/allylEnds";
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
 import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { partsOf } from "../../../../lib/chem/perception/parts";
 import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
 import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -167,13 +168,33 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
 
+/**
+ * What `ask` says of each structure of `input` alone (lib/chem/perception/parts), with the structure's atoms by their places in `input`:
+ * what a configuration tells, it tells of its own structure, whatever stands beside it - and asked of several at once, the search for
+ * which of them is which grows with every one alike. Structures alike, by what is said of them and by `also`, are asked once.
+ */
+function eachAlone<T>(input: IdentityInput, ask: (own: IdentityInput, atoms: readonly number[]) => T, also: (atoms: readonly number[]) => unknown = () => null): { atoms: number[]; said: T }[] {
+  const known = new Map<string, T>();
+  return partsOf(input).map(({ atoms, own }) => {
+    const key = JSON.stringify([own.atoms, own.bonds, own.axes, own.cumulated, own.arrangements, own.shaped, also(atoms)]);
+    if (!known.has(key)) known.set(key, ask(own, atoms));
+    return { atoms, said: known.get(key)! };
+  });
+}
+
 /** The centres of `input` whose configuration states nothing (utils/centresStated): two groups alike, and the structure the same without it. Asked only where one has groups its constitution does not part. */
 function statingNothing(input: IdentityInput): Set<number> {
+  if (!input.atoms.some((a) => a.tetra)) return new Set();
+  return new Set(eachAlone(input, statingNothingAlone).flatMap(({ atoms, said }) => said.map((k) => atoms[k])));
+}
+
+/** `statingNothing`, of one structure. */
+function statingNothingAlone(input: IdentityInput): number[] {
   const parted = groupsParted(input);
   const asked = input.atoms.flatMap((a, i) => (a.tetra && !parted(i) ? [i] : []));
-  if (!asked.length) return new Set();
+  if (!asked.length) return [];
   const stated = centresStatingNothingDropped(input, input.atoms).atoms;
-  return new Set(asked.filter((i) => !stated[i].tetra));
+  return asked.filter((i) => !stated[i].tetra);
 }
 
 /**
@@ -181,11 +202,28 @@ function statingNothing(input: IdentityInput): Set<number> {
  * of two that tell only together, both (`tells`) - and how the donors of each stand for a SMILES's mark (`stands`): as stated whole; four
  * by which lie across, at a metal that is `square` planar beyond doubt (./identityOf `squareStated`); and six of which only that is stated,
  * in the one hand or the other where the two are one compound, as cis-[CoCl2(NH3)4]+'s are. Where they are two, neither is stated, and
- * it has no mark.
+ * it has no mark. Each structure's are asked of it alone (`eachAlone`).
  */
 function standings(input: IdentityInput, square: (metal: number) => boolean): { tells: number[]; stands: Map<number, Standing> } {
+  const squares = new Set(metalsStated(input).filter(square));
+  const each = eachAlone(input, (own, atoms) => standingsAlone(own, (m) => squares.has(atoms[m])), (atoms) => atoms.flatMap((a, k) => (squares.has(a) ? [k] : [])));
+  return {
+    tells: each.flatMap(({ atoms, said }) => said.tells.map((m) => atoms[m])),
+    stands: new Map(each.flatMap(({ atoms, said }) => [...said.stands].map(([m, x]) => [atoms[m], standingAt(x, atoms)] as const))),
+  };
+}
+
+/** The metals of `input` whose donors' places it states, each once. */
+const metalsStated = (input: IdentityInput): number[] => [...new Set([...(input.arrangements ?? []), ...(input.shaped ?? [])].map((x) => x.metal))];
+
+/** `stands`, said of a structure alone, by its atoms' places in the whole. */
+const standingAt = (stands: Standing, atoms: readonly number[]): Standing =>
+  "pairs" in stands ? { ...stands, metal: atoms[stands.metal], pairs: stands.pairs.map(([p, q]) => [atoms[p], atoms[q]] as const) } : { ...stands, metal: atoms[stands.metal], sites: stands.sites.map((d) => (d < 0 ? d : atoms[d])) };
+
+/** `standings`, of one structure. */
+function standingsAlone(input: IdentityInput, square: (metal: number) => boolean): { tells: number[]; stands: Map<number, Standing> } {
   const stands = new Map<number, Standing>();
-  const metals = [...new Set([...(input.arrangements ?? []), ...(input.shaped ?? [])].map((x) => x.metal))];
+  const metals = metalsStated(input);
   const without = (of: IdentityInput, left: readonly number[]): IdentityInput => ({
     ...of,
     arrangements: of.arrangements?.filter((x) => !left.includes(x.metal)),
