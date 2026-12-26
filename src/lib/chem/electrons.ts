@@ -18,6 +18,8 @@
  *   `dElectrons`, an oxo's two bonds two charges: OsO4 is d0): d0 and d10, and the d8 of a second- or third-row metal of four donors,
  *   square planar and low spin (Pd(II), Pt(II), Rh(I), Ir(I), Au(III)). Any other - Fe(II) high or low spin - is not said (`beyond`).
  *   Zinc, cadmium and mercury keep their d10, and are counted as a main-group metal is.
+ * - **O=O**: oxygen's ground state has two unpaired electrons, a triplet's, in orbitals no line drawn shows; alone, uncharged and unmarked it
+ *   is told of (`oxygen`), and its multiplicity not said: singlet oxygen is drawn so too.
  * - **Odd all told**: a piece of an odd number of electrons with none of them found on an atom has one unpaired all the same (Na, Me2Al).
  *
  * A transition metal's unpaired d electrons are never called a radical's (IUPAC, *Compendium of Chemical Terminology*, "radical":
@@ -46,9 +48,15 @@ export type PieceElectrons = {
   either: number[];
   /** Its atoms whose own electrons a drawing does not tell: a transition metal, an atom that is no element's. */
   beyond: number[];
+  /** Whether it is oxygen, O2, drawn O=O and nothing marked on it (`isOxygen`). */
+  oxygen?: true;
   /** Its spin multiplicity as drawn, one more than its unpaired electrons; null where the drawing does not say it. */
   multiplicity: number | null;
 };
+
+/** Whether the atoms of one molecule are oxygen, O2, with nothing said of its electrons: two O bonded to each other alone, no charge, no electron marked, no hydrogen. */
+export const isOxygen = (atoms: readonly Pick<CountedAtom, "el" | "charge" | "radical" | "hs">[]): boolean =>
+  atoms.length === 2 && atoms.every((a) => a.el === "O" && !a.charge && !a.radical && !a.hs);
 
 /** The metals that keep an s2 pair in their lower valence, whose bonds are counted as a nonmetal's are: tin(II), lead(II), bismuth(III). */
 const KEEPS_PAIR = new Set(["Sn", "Pb", "Bi"]);
@@ -251,9 +259,10 @@ export function electronsOf(
     }
     // (an odd count that no other atom answers for: a transition metal's own are not all paired, whatever its d count was read as)
     if (metals.length && electrons != null && (electrons - alone) % 2 !== 0) beyond.push(...metals);
-    const said = electrons != null && !beyond.length && !either.length;
+    const oxygen = !unpaired.length && isOxygen(at.map((i) => ({ ...atoms[i], hs: hs[i] })));
+    const said = electrons != null && !beyond.length && !either.length && !oxygen;
     // (an electron left over, all told, that no atom was found to have: one more unpaired)
     const multiplicity = said ? alone + ((electrons - alone) % 2 !== 0 ? 1 : 0) + 1 : null;
-    return { atoms: at, charge, electrons, unpaired, either, beyond, multiplicity };
+    return { atoms: at, charge, electrons, unpaired, either, beyond, multiplicity, ...(oxygen ? { oxygen } : {}) };
   });
 }

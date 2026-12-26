@@ -63,7 +63,7 @@ export type ReadAtom = { el: string; charge: number };
  * A connected piece of a structure as the step judges it (lib/chem/electrons
  * `PieceElectrons`), its atoms themselves in place of their indices.
  */
-export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: ReadAtom[]; beyond: ReadAtom[]; multiplicity: number | null };
+export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: ReadAtom[]; beyond: ReadAtom[]; multiplicity: number | null; oxygen?: true };
 
 /** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; its atoms on a metal whose hydrogens the drawing leaves open (`open`), and whether a C=C on one is read as an alkyne's complex (`alkyne`; lib/chem/perception/faceOn); where it has no part, what is drawn in place of one (`alone`). */
 export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; open?: { el: string }[]; alkyne?: true; alone?: { el: string }[] };
@@ -103,6 +103,7 @@ function partOf(part: Model): { pieces: ReadPiece[]; count: number } {
     either: p.either.map(said),
     beyond: p.beyond.map(said),
     multiplicity: p.multiplicity,
+    ...(p.oxygen ? { oxygen: p.oxygen } : {}),
   });
   const found = counted();
   const pieces = found.map(read);
@@ -152,7 +153,7 @@ function compoundOf({ atoms, bonds, stars }: CountedDrawn, of: readonly number[]
  * it can have (those Meno's rule marks in the structure drawn, by their
  * elements);
  * a part with no electrons (H+); a radical - an atom with an electron
- * unpaired, or a part of an odd number of electrons; an atom with electrons
+ * unpaired, a part of an odd number of electrons, or O2; an atom with electrons
  * in no bond that the drawing does not say are paired - else kept as drawn,
  * the atoms that leave open whether it is a radical named with it. One with
  * a transition metal and an odd number of electrons - Cu(II), Fe(III) - is
@@ -181,6 +182,7 @@ function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   if (keep.has("radicals")) return { as: "drawn" };
   const unpaired = pieces.flatMap((p) => p.unpaired);
   if (unpaired.length) return { aside: `a radical: unpaired electrons on ${described(unpaired)}`, kind: "radical" };
+  if (pieces.some((p) => p.oxygen)) return { aside: "a radical: O2 has two unpaired electrons, which O=O does not say", kind: "radical" };
   if (pieces.some((p) => p.multiplicity != null && p.multiplicity > 1)) return { aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" };
   const either = pieces.flatMap((p) => p.either);
   if (either.length) return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not" };

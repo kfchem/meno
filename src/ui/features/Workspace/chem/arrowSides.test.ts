@@ -1119,3 +1119,36 @@ describe("an arrow's starting materials and products: what they take as they alw
     }
   });
 });
+
+describe("two arrows give B and C, one above the other, and B + C give D", () => {
+  /** A at the left, B and C `dy` bonds above and below its line, D past a third arrow; the "+" midway between B and C. */
+  const apart = (dy: number, x: number, plus: boolean, [b, c] = ["CC(=O)O", "OCCO"]) =>
+    drawn([["CC(=O)OCCO", 0, 0], [b, x + 3, dy], [c, x + 3, -dy], ["OC(=O)CCCO", x + 13, 0]], [[3, 0.6, x, dy - 0.4], [3, -0.6, x, 0.4 - dy], [x + 5.5, 0, x + 9.5, 0]], plus ? [[x + 3, 0]] : []);
+
+  it("the last step takes both, however far above and below they stand, and each other arrow what it points at", () => {
+    for (const [dy, x] of [[1.8, 5], [3, 6], [4, 6], [6, 8], [8, 9]])
+      for (const pair of [["CC(=O)O", "OCCO"], ["CCO", "CC(=O)Cl"], ["Brc1ccccc1", "CB(O)O"]] as [string, string][]) {
+        const p = apart(dy, x, true, pair);
+        expect(taken(p), `${dy} ${pair}`).toEqual(["A > B", "A > C", "B + C > D"]);
+        expect(saidOf(p)).toEqual(["", "", ""]);
+      }
+  });
+
+  it("so do one arrow's two products, a plus midway between them at its point", () => {
+    for (const dy of [3.5, 6]) expect(taken(drawn([["CC(=O)OCCO", 0, 0], ["CC(=O)O", 9, dy], ["OCCO", 9, -dy]], [[3, 0, 7, 0]], [[9, 0]])), `${dy}`).toEqual(["A > B + C"]);
+  });
+
+  it("with no plus, the last step has the nearer, and the other is said; with neither near its tail, it has none", () => {
+    for (const [dy, x] of [[3, 6], [4, 6]]) {
+      expect(taken(apart(dy, x, false))).toEqual(["A > B", "A > C", "B > D"]);
+      expect(saidOf(apart(dy, x, false))).toEqual(["", "", "left C"]);
+    }
+    expect(taken(apart(6, 8, false))).toEqual(["A > B", "A > C", " > D"]);
+  });
+
+  it("a plus midway between two rows, each with an arrow of its own, joins neither to the other's; nor one with a structure nearer it", () => {
+    expect(taken(drawn([["CC(=O)O", 0, 4], ["OCCO", 11, 4], ["CCO", 0, -4], ["CC=O", 11, -4]], [[3, 4, 7, 4], [3, -4, 7, -4]], [[0, 0]]))).toEqual(["A > B", "C > D"]);
+    const rows = drawn([["CC(=O)O", 0, 5], ["OCCO", 14, 5], ["CCO", 0, 0], ["CC(=O)Cl", 5, 0], ["CC=O", 14, 0], ["CCN", 0, -5], ["CCC", 14, -5]], [[4, 5, 9, 5], [7, 0, 10, 0], [4, -5, 9, -5]], [[2.5, 0]]);
+    expect(taken(rows)).toEqual(["A > B", "C + D > E", "F > G"]);
+  });
+});

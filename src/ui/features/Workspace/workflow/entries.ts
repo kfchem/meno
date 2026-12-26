@@ -28,6 +28,8 @@ import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/r
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
 import { readRef } from "../../../../lib/chem/reference";
 import { kindInfo, type SetHolds, type StepKind } from "./kinds";
+import { isOxygen } from "../../../../lib/chem/electrons";
+import { fragmentsOf } from "../../../../lib/chem/fragments";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { PATH_FRAME, REFINED_SAID, STARTED_SAID } from "../../../../lib/calc/paths";
 
@@ -899,6 +901,18 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
   if (!kindInfo(kind).whole) return null;
   const skeletons = new Set(entries.flatMap((e, i) => (e.skeleton ? [e.from ?? `#${i}`] : [])));
   return skeletons.size ? skeletonWhy(skeletons.size) : null;
+}
+
+/**
+ * Why a step of `kind`, whose program is told a multiplicity (KindInfo `whole`), is not run on an entry none was given, or null: one with O2
+ * in it. Its atoms' electrons count as a singlet's, all paired, and oxygen in its ground state is a triplet: never set in silence. Conformers of O2 alone are looked for as they come: it has one shape in
+ * either state.
+ */
+export function spinUnsaidWhy(kind: StepKind, e: Pick<SetEntry, "atoms" | "bonds" | "charge" | "multiplicity" | "skeleton">): string | null {
+  if (!kindInfo(kind).whole || e.skeleton || (Number.isInteger(e.multiplicity) && e.multiplicity! > 0) || (kind === "conformers" && e.atoms.length === 2)) return null;
+  // (given a charge, two O alone are superoxide or another ion, not O2)
+  if (e.charge && e.atoms.length === 2) return null;
+  return fragmentsOf(e.atoms.length, e.bonds).some((of) => isOxygen(of.map((i) => e.atoms[i]))) ? "O2 has two unpaired electrons, which O=O does not say. Give its multiplicity with a Species step: 3 for its ground state, 1 for singlet oxygen" : null;
 }
 
 /**

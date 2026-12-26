@@ -415,7 +415,9 @@ arrow in its frame has no properties added and nothing said.
   is nearer by more than a bond.
 - A structure the drawing gives to no one arrow - as near one as another, no
   "+" saying whose it is - has no role, said: "1 structure that could be one
-  arrow's or another's: join it to its own with a plus". One between two steps
+  arrow's or another's: join it to its own with a plus". A reaction with no
+  structure of the page near its arrow's tail is said too: "1 reaction with no
+  starting material near its arrow's tail". One between two steps
   that the first may have made and the next uses is the next reaction's
   reactant, said too.
 - A plain, dashed or bent arrow gives roles; an equilibrium too, as drawn (its
@@ -562,7 +564,12 @@ the step's options do not keep sets it aside:
   no dots whose valence electrons, less its charge, leave an odd number outside
   its bonds (Me3Sn, the O of an alkoxyl, ClO2); and a part of an odd number of
   electrons with no such atom to name (Na, Me2Al, HgMe): *a radical: an odd
-  number of electrons, so at least one unpaired*. Charge-separated and lent
+  number of electrons, so at least one unpaired*. O2, whose ground state is a
+  triplet: *a radical: O2 has two unpaired electrons, which O=O does not say*.
+  So a step whose program is told a multiplicity (Optimise, Energy,
+  Frequencies and the like) does not take O2 as a singlet in silence: with
+  none given it goes out of *Failed*, saying to give one with a *Species* step.
+  Conformers of O2 alone are looked for as they come. Charge-separated and lent
   bonds count as they are drawn, so a nitro group, an N-oxide, a zwitterion, a
   sulfoxide written either way, a hypervalent P, S or halogen, an amine-borane
   and an ion alone are none. A singlet carbene's two electrons are a pair: kept.

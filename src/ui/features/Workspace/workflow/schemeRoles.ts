@@ -54,6 +54,7 @@ function madeBefore(how: readonly (HowTaken | null)[]): string {
  *   that are on no arrow's side and stand no nearer another arrow's words;
  * - a structure that could be one arrow's or another's, which neither has, is said; and one between two steps that the next has and the
  *   first may have made;
+ * - a reaction whose products are read and no starting material, none standing near its arrow's tail, is said;
  * - arrows are numbered from 1 in the order they lie: top to bottom, left to
  *   right;
  * - an arrow with several heads is as many reactions, one to each head, each
@@ -162,6 +163,10 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   const perhapsMade = drawn.flatMap((s) => (s.either.length ? s.how().map((how, k) => ({ ids: s.either[k], how })) : []));
   const doubted = structures.flatMap((s, i) => (claims[i].length ? perhapsMade.filter(({ ids }) => ids.some((id) => s.includes(id))).slice(0, 1) : []));
   if (doubted.length) said.push(`${plural(doubted.length, "structure")} read as the next arrow's that the one before may have made${madeBefore(doubted.map(({ how }) => how))}`);
+  // (what it gives stands past its point, and nothing on the page near enough its tail: a reaction all the same, its starting material not read)
+  const startsOnPage = (a: Arrow) => reactionsRead(page.model, a, page.pluses ?? [], page.arrows ?? []).some((s) => s.reactants.length > 0);
+  const startless = drawn.filter((s) => reactionMeant(s.arrow) === true && !s.reactants.length && s.products.length && !startsOnPage(s.arrow)).length;
+  if (startless) said.push(`${plural(startless, "reaction")} with no starting material near ${startless === 1 ? "its arrow's tail" : "their arrows' tails"}`);
   if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);
   if (none) said.push(`${plural(none, "structure")} on no arrow`);
   return { roles, said };

@@ -410,7 +410,12 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   tail and those standing on from it, each within four bonds of the last
   (room for a "+"); the products, likewise from its point. Reagents written
   over or under the arrow are not of the reaction. The menu offers the map
-  only where something stands on either side.
+  only where something stands on either side. Two drawn one above and one
+  below the arrow's line may stand farther apart, up to eight bonds each from
+  a "+" midway between them: A gives B and C by two aslant arrows, and B + C,
+  the "+" at the tail of a third, give D. Each of the first two arrows has
+  what it points at alone. With no "+", as near the tail the one as the
+  other, the nearer is taken and Meno names the other.
 - **Beside the page's other arrows** (`reactionOf`). An arrow is never read
   as if it stood alone:
   - A structure beyond another arrow is not this one's: in A -> B -> C drawn

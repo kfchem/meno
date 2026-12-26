@@ -347,8 +347,7 @@ function elementWithHydrogens(text: string): { el: string; h: number } | null {
 
 /**
  * How far, in degrees, each of a four-donor metal's bonds may lie from a diagonal of the page for the X to be read, and from
- * the page's axes for the upright cross (`arrangementsDrawn`): half of the 45 between them, so that every drawing nearer the
- * diagonals is the X and every one nearer the axes the cross - none falls between.
+ * its own two lines for a cross (`arrangementsDrawn`): half of the 45 between the page's diagonals and its axes.
  */
 const X_SLACK = 22.5;
 
@@ -361,9 +360,10 @@ const X_SLACK = 22.5;
  * wedge form, two bonds wedged and two hashed, each narrow at the metal -
  * or where it is surely square planar (lib/layout/perceive
  * `squarePlanarMetal`: Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and drawn as
- * the upright cross (ST-2.6's acceptable form) by the chemist: not still
+ * a cross (upright, ST-2.6's acceptable form, or turned any way: `crossDrawn`)
+ * by the chemist: not still
  * marked "Which donors are next to each other is not given", as Meno lays
- * one out where nothing gave its arrangement. Any other upright cross
+ * one out where nothing gave its arrangement. Any other metal's upright cross
  * states no geometry, and is read as none; so is any metal still carrying
  * that mark, of four donors or six. A main-group atom of six bonds
  * (lib/chem/perception/elements `arrangedCentre`: SF4Cl2's S) is read as a
@@ -434,12 +434,16 @@ export function squareStated(part: Model, m: number): boolean {
   return squareByWedges(drawing, m) || surelySquare(drawing, m, around, true);
 }
 
-/** Whether a four-donor metal's bonds, at `angle`, are the upright cross: each within `X_SLACK` degrees of the page's axes. */
+/**
+ * Whether a four-donor metal's bonds, at `angle`, are a cross whichever way it is turned: each within `X_SLACK` degrees of two lines at
+ * right angles, the drawing's own and not the page's - so that a complex turned on the page says what it said.
+ */
 function crossDrawn(angle: readonly number[]): boolean {
-  return angle.every((t) => {
-    const q = (((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2));
-    return (Math.min(q, Math.PI / 2 - q) * 180) / Math.PI <= X_SLACK;
-  });
+  const quarter = Math.PI / 2;
+  const off = angle.map((t) => ((t % quarter) + quarter) % quarter).sort((p, q) => p - q);
+  // (the widest space between them, round the quarter turn: what is left is where all four lie)
+  const space = Math.max(...off.map((t, i) => (i + 1 < off.length ? off[i + 1] : off[0] + quarter) - t));
+  return ((quarter - space) * 180) / Math.PI <= 2 * X_SLACK;
 }
 
 /**

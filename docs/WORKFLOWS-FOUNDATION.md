@@ -1138,11 +1138,11 @@ drawn, aromatic rings as one form.* What that means, plainly:
   cisplatin and transplatin, fac and mer, the cis and trans forms of
   [Co(en)2Cl2]+ (Brecher 2006, ST-2.6 and ST-2.11). A drawing states
   them for a metal of six donors however drawn, and for a metal of four
-  drawn as the X or in ST-2.6's wedge form, or as the upright cross where
-  it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and
+  drawn as the X or in ST-2.6's wedge form, or as a cross, upright or turned
+  any way on the page, where it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and
   not marked "Which donors are next to each other is not given", as Meno
-  marks one it laid out with nothing given. Any other upright cross states
-  no geometry and is read as none, and so is any metal, of four donors or
+  marks one it laid out with nothing given. Any other metal's upright cross
+  states no geometry and is read as none, and so is any metal, of four donors or
   six, that still carries that mark. A drawing nearer the diagonals is the
   X, one nearer the page's axes the cross. A surely square-planar metal held
   to another by bridges - [Pt2Cl4(NH3)2]'s, its donors joined only through

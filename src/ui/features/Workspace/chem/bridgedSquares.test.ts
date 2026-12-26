@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
-import type { Model } from "../types";
+import type { Model } from "../store/types";
 import { drawnSmiles } from "./drawnSmiles";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
