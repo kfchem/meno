@@ -4,7 +4,9 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
+import type { EditorStore } from "../store";
 import { onceFree } from "../store/gesture";
+import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
@@ -33,10 +35,20 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);
+  if (inScheme(store, asked, drawn)) return true;
   const shown = placedAt(st, asked.at, drawn, step);
   // (put further off, it is brought into view where it is not seen whole, as a conversation's frame is)
   if (shown) st.requestShow(shown);
   return true;
+}
+
+/**
+ * `drawn` put into the scheme as a step (./stepPutIn), where Quick Add was opened over a reaction arrow's line - Space pressed twice with
+ * the pointer over it (`over`), its field wherever it stands. Whether it was: false of anything but one structure, or by no arrow.
+ */
+function inScheme(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>, drawn: Drawn): boolean {
+  const at = asked.over ?? asked.at;
+  return "setState" in store && stepDropped(store as EditorStore, centredAt(drawn, at), at);
 }
 
 /**
@@ -262,8 +274,8 @@ export const TEMPLATE_STEP = "draw template";
 
 /**
  * The template `r` typed by its name in Quick Add's field put down exactly as it was laid (./templates `templateDrawing`), selected, as
- * one step to undo: whole, on its own, whatever the field is aimed at - at the point aimed at, else where Quick Add puts what it
- * draws - never over what is there, and brought into view where it went further off, as a SMILES read is. Unless that Quick Add has
+ * one step to undo: whole, on its own, whatever the field is aimed at - as a step of a scheme, by Space pressed twice with the pointer
+ * over its arrow (`inScheme`); at the point aimed at, else where Quick Add puts what it draws - never over what is there, and brought into view where it went further off, as a SMILES read is. Unless that Quick Add has
  * gone (`putDownSmiles`), or the template has. Whether it was put down.
  */
 export function putDownTemplate(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: TemplateReading): boolean {
@@ -274,6 +286,7 @@ export function putDownTemplate(store: { getState(): EditorState }, asked: Edito
   if (!drawing) return false;
   const aim = aimOf(asked);
   st.setQuickAdd(null);
+  if (asked.over && inScheme(store, asked, drawing)) return true;
   const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing);
   // (converted to this page's style where it was saved in another, as a paste is)
   st.pasteModel(placed, TEMPLATE_STEP);

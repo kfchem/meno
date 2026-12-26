@@ -1,4 +1,3 @@
-import { greatest, least } from "./lists";
 import {
   arrowPath,
   branchPaths,
@@ -9,7 +8,7 @@ import {
   type ArrowCorner,
   type ArrowForm,
 } from "./reactionArrow";
-import { ARROW_STEP, arrowEnds, inReadingOrder, stepSides, steppedAngle, wordsLine, type SchemeArrow } from "./reactionScheme";
+import { ARROW_STEP, arrowEnds, inReadingOrder, steppedAngle, wordsLine, type SchemeArrow } from "./reactionScheme";
 
 /**
  * An arrow with several heads (docs/EDITOR-2D.md, *Arrows*, *Several
@@ -593,38 +592,6 @@ export function headArrows<A extends LaidArrow & { id: number }>(a: A): A[] {
 export function headsInOrder(a: LaidArrow, rowGap: number): number[] {
   const { line, branches } = arrowLines(a);
   return inReadingOrder([line, ...branches].map((l, head) => ({ head, at: l[l.length - 1] })), (h) => h.at, rowGap).map((h) => h.head);
-}
-
-/** The compounds on an arrow's sides (lib/chem/reactionScheme `stepSides`): at its tail, and past each of its heads, those in reading order. */
-export function headSides(
-  model: { atoms: readonly ReadAtom[]; bonds: readonly ReadBond[] },
-  a: LaidArrow,
-  pluses: readonly P[],
-  bondLength: number,
-): { reactants: number[][]; heads: { head: number; products: number[][] }[] } {
-  const reactions = reactionsOf(model, a, pluses);
-  if (reactions.length === 1) {
-    const { reactants, products } = stepSides(model, a, pluses, bondLength);
-    return { reactants, heads: [{ head: 0, products }] };
-  }
-  const at = new Map(model.atoms.map((p) => [p.id, p]));
-  // (in reading order where they are drawn, not where they were moved to be read)
-  const inOrder = (side: number[][]) =>
-    inReadingOrder(
-      side,
-      (ids) => {
-        const [xs, ys] = [ids.map((id) => at.get(id)!.x), ids.map((id) => at.get(id)!.y)];
-        return { x: (least(xs) + greatest(xs)) / 2, y: (least(ys) + greatest(ys)) / 2 };
-      },
-      bondLength / 2,
-    );
-  const sides = new Map(reactions.map((r) => [r.head, stepSides(r.model, r.arrow, r.pluses, bondLength)]));
-  // (what stands at the tail is before every head; read from any of them, it is once)
-  const reactants = new Map([...sides.values()].flatMap((s) => s.reactants).map((ids) => [[...ids].sort((p, q) => p - q).join(), ids]));
-  return {
-    reactants: inOrder([...reactants.values()]),
-    heads: headsInOrder(a, bondLength / 2).map((head) => ({ head, products: inOrder(sides.get(head)!.products) })),
-  };
 }
 
 // --- drawn as it changes --------------------------------------------------------

@@ -6,9 +6,9 @@
   "scripts": {
     "postinstall": "node scripts/patch-troika.mjs && node scripts/patch-three-react.mjs",
     "dev": "vite",
-    "build": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc && vite build",
+    "build": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc && tsc -p scripts/depiction/tsconfig.json && tsc -p scripts/fonts/tsconfig.json && tsc -p scripts/layout/tsconfig.json && tsc -p scripts/figure/roundtrip/tsconfig.json && tsc -p scripts/figure/draw/tsconfig.json && tsc -p scripts/figure/still/tsconfig.json && tsc -p scripts/page/tsconfig.json && tsc -p scripts/figure/written/tsconfig.json && tsc -p scripts/templates/tsconfig.json && tsc -p scripts/document/tsconfig.json && tsc -p scripts/site/tsconfig.json && tsc -p scripts/browser/tsconfig.json",
+    "typecheck": "node scripts/typecheck.mjs",
     "font-metrics": "tsx scripts/fonts/labelMetrics.ts",
     "lint": "eslint .",
     "test": "vitest run",

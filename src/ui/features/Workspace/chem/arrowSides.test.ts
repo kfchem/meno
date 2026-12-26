@@ -15,7 +15,8 @@ import type { Arrow, Model, Plus } from "../store/types";
 import { noting } from "../utils/readNotes";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { schemeRoles } from "../workflow/schemeRoles";
-import { type HowTaken, keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
+import { keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
+import type { HowTaken } from "../../../../lib/chem/arrowSides";
 import { reactionForSmiles } from "./reactionFile";
 import { drawnAt, heldMap } from "./testdata/reactionStep";
 
@@ -1153,9 +1154,9 @@ describe("two arrows give B and C, one above the other, and B + C give D", () =>
     expect(schemeRoles(doc, { x0: 6 * L, y0: -1e6, x1: 1e6, y1: 1e6 }, [of("B"), of("C"), of("D")])!.roles.map((r) => r?.role)).toEqual(["reactant", "reactant", "product"]);
     const last = { atoms: p.model.atoms.filter((x) => letter(x.id) !== "A"), bonds: p.model.bonds.filter((b) => letter(b.a) !== "A") };
     expect((reactionForSmiles({ ...last, arrows: [p.arrows[2]], pluses: p.pluses }) as { smiles: string }).smiles.split(">").map((side) => side.split(".").filter(Boolean).length)).toEqual([2, 0, 1]);
-    // (a third arrow that starts under the one and over the other has neither, and each of the first two still its own alone)
+    // (a third arrow that starts under the one and over the other, at the plus, has both, and each of the first two still its own alone)
     const under = drawn([["Oc1ccccc1", 0, 0], [AMINE, 8, 3.5], [THIOL, 8, -2.5], ["Fc1ccccc1", 16, 0]], [[2.2, 0.6, 5.8, 2.25], [2.2, -0.6, 5.8, -2.25], [7.7, 0, 12, 0]], [[7.4, 0]]);
-    expect(taken(under)).toEqual(["A > B", "A > C", " > D"]);
+    expect(taken(under)).toEqual(["A > B", "A > C", "B + C > D"]);
     // (two reagents over an arrow with a plus between them are that arrow's, the one by the next arrow's starting material too)
     const over2 = drawn([["CC(=O)OCCO", 0, 0], ["CCO", 11, 0], ["CC=O", 20, 0], ["CCN", 4.5, 1.6], ["CB(O)O", 8.6, 1.6]], [[3, 0, 9.3, 0], [13, 0, 17, 0]], [[6.5, 1.6]]);
     expect(taken(over2)).toEqual(["A > B", "B > C"]);

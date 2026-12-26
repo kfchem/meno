@@ -1,3 +1,4 @@
+import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
 import { notStatedIn } from "./chem/make3d";
@@ -9,7 +10,7 @@ import { quotedTables } from "../../../lib/io/kinds";
 import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
-import { reactionForSmiles } from "./chem/reactionFile";
+import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
 import { middleWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
@@ -377,7 +378,9 @@ export function useClipboardActions(
         }
         pastes.current = now;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
-        store.getState().pasteModel(centredAt(withoutStereoOpen(found), at));
+        // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
+        const placed = centredAt(withoutStereoOpen(found), at);
+        if (!stepDropped(store, placed, at)) store.getState().pasteModel(placed);
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)
@@ -450,8 +453,9 @@ export function useClipboardActions(
           const { smiles, left } = reaction ?? smilesToCopy(p);
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
           await putNow([{ flavor: "text", text: smiles }]);
-          // (stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
-          if (left?.length) onError(`Copy as SMILES: ${STEREO_NOT_WRITTEN}.`, left);
+          // (what stands apart from the reaction's arrow, and stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
+          const apart = reaction && notInReaction(p);
+          if (apart || left?.length) onError(`Copy as SMILES: ${[apart?.said, left?.length ? `${STEREO_NOT_WRITTEN}.` : ""].filter(Boolean).join(" ")}`, [...(apart?.atoms ?? []), ...(left ?? [])]);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }

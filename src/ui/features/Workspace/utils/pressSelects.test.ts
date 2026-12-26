@@ -65,7 +65,6 @@ function thing(over: Partial<PressedThing> & Pick<PressedThing, "selected" | "al
   const t: PressedThing = {
     drag: (first) => told.push(`drag ${first.clientX}`),
     holdsView: true,
-    movesSelected: false,
     ...over,
     alone: () => (told.push("alone"), over.alone()),
     toggle: () => (told.push("toggle"), over.toggle()),
@@ -223,7 +222,7 @@ describe("a press on a mark selected", () => {
     const key = `charge:${n}`;
     st().selectStructure(c);
     st().toggleMarkSel(key);
-    const { t, told } = thing({ selected: () => st().selMarks.has(key), alone: () => st().selectMarkAlone(key), toggle: () => st().toggleMarkSel(key), movesSelected: true });
+    const { t, told } = thing({ selected: () => st().selMarks.has(key), alone: () => st().selectMarkAlone(key), toggle: () => st().toggleMarkSel(key) });
     const depth = doc.history().undoDepth;
     pressSelects(store, toWorld, event("pointerdown", 0, 0), { x: 0, y: 0 }, t, false);
     fire("pointermove", 0, 100);

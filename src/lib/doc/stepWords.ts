@@ -25,7 +25,7 @@ const SAID: Readonly<Record<string, string>> = {
 };
 
 /** What a gesture that puts the selection anywhere made, by the word its name begins with ("copy-123"): any other moved it. */
-const MADE_BY: Readonly<Record<string, string>> = { copy: "copy", turn: "turn", newman: "turn", line: "line up", cycle: "resize cycle" };
+const MADE_BY: Readonly<Record<string, string>> = { copy: "copy", turn: "turn", newman: "turn", line: "line up", cycle: "resize cycle", step: "add a reaction step" };
 
 /** The name of the step a gesture of moves makes: a copy dragged is a copy, a turn a turn - each frame of it, and its end, under the one name. */
 export function gestureLabel(gesture: string): string {

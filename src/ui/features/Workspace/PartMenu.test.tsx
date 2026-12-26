@@ -879,6 +879,12 @@ describe("an arrow's menu and its scheme's numbers", () => {
     expect(listed({})).not.toContain("Number compounds");
   });
 
+  it("offers one more step among what the arrow itself is given, after its heads; none where it has no starting material", () => {
+    const offered = listed({ onAddHead: none, onAddStep: none });
+    expect(offered.indexOf("Add a reaction step")).toBe(offered.indexOf("Add a head") + 1);
+    expect(listed({ onAddHead: none })).not.toContain("Add a reaction step");
+  });
+
   it("opens no field for the first number until the item is pressed: none as the menu opens", () => {
     const html = menu(target({ kind: "arrow", id: 1 }), { arrow: { ...arrow, numberCompounds: { from: 5, run: none } } as never }).html;
     expect(html).not.toContain('aria-label="Start at"');

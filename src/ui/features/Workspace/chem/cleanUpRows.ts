@@ -1,3 +1,4 @@
+import type { Cycle } from "../../../../lib/chem/cycle";
 import { rowsFor, type CleanUpRow } from "../../../../lib/chem/cleanUpOptions";
 import type { Arrow, Model, Plus } from "../store/types";
 import { mappedSteps } from "./alikeAcross";
@@ -49,13 +50,13 @@ export function cleanUpRowsAt(
   model: Model,
   around: number | Iterable<number> | null,
   asked: { part?: boolean; bond?: number } = {},
-  scheme: { arrows: readonly Arrow[]; pluses: readonly Plus[] } = { arrows: [], pluses: [] },
+  scheme: { arrows: readonly Arrow[]; pluses: readonly Plus[]; cycles?: readonly Cycle[] } = { arrows: [], pluses: [] },
 ): CleanUpRow[] {
   const parts = piecesAsked(model, around, true);
   if (!parts.length) return [];
   const bond = asked.bond != null && parts.some((p) => p.bonds.some((b) => b.id === asked.bond));
   const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
   // (the maps first: a page whose arrows keep none is read no further)
-  const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
+  const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses, scheme.cycles).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
   return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH), foldable: !asked.part && parts.some(foldable), bridged: !asked.part && parts.some(holdsBridged), groups: !asked.part && parts.some(groupsOnSkeleton) });
 }

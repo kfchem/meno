@@ -1238,7 +1238,7 @@ Shift+Enter, since Enter keeps the words, as it did before.
   across). Shapes line up and are sized by the box their line runs round
   (`shapeFrame`), an arrow's heads not counted. An
   atom dragged alone keeps its own snapping to the drawing's lengths and
-  angles.
+  angles, and the key that holds the guides off lets it go of that too.
 - Alt (⌘ on a Mac) held during the drag holds them off (`holdsGuidesOff`);
   Shift keeps the move across or up and down, the way it has gone most.
 - `components/Guides2D.tsx`: the lines and marks in Meno's attention

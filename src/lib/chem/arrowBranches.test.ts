@@ -11,7 +11,6 @@ import {
   headRemoved,
   headRoom,
   headsOf,
-  headSides,
   headTaken,
   laid,
   leaveTaken,
@@ -24,10 +23,13 @@ import {
   type EndTaken,
   type LaidArrow,
 } from "./arrowBranches";
-import { stepSides } from "./reactionScheme";
+import { headSides as sidesRead, type AtomsCounted } from "./arrowSides";
 
 type P = { x: number; y: number };
 const L = 1.8;
+/** An arrow's sides, it alone on the page. */
+const counted: AtomsCounted = ({ atoms }) => new Map([...new Set(atoms.map((a) => a.el))].map((el) => [el, atoms.filter((a) => a.el === el).length]));
+const headSides = (model: Parameters<typeof sidesRead>[0], a: LaidArrow, pluses: readonly { x: number; y: number }[] = []) => sidesRead(model, { ...a, id: 1 }, pluses, [{ ...a, id: 1 }], counted);
 /** An arrow pointing right from (-6, 0) to (6, 0). */
 const PLAIN: LaidArrow = { x: 0, y: 0, angle: 0, length: 12 };
 /** The same with a second head, four bonds below its own. */
@@ -220,7 +222,8 @@ describe("what a branched arrow says: a reaction to each head", () => {
 
   it("is the one starting structure to each head's own product", () => {
     const each = reactionsOf(scheme, FORKED).map((r) => {
-      const { reactants, products } = stepSides(r.model, r.arrow, r.pluses, L);
+      const { reactants, heads } = headSides(r.model, r.arrow, r.pluses);
+      const { products } = heads[0];
       return { head: r.head, reactants: idsOf(reactants), products: idsOf(products) };
     });
     expect(each).toEqual([
@@ -240,10 +243,10 @@ describe("what a branched arrow says: a reaction to each head", () => {
     // (the second head straight down from the fork, its product under it)
     const down = { ...FORKED, ...headTaken(FORKED, 1, { x: -2, y: -7.2 }, HOW) };
     const below = drawn(KETONE, CYCLOHEXANOL, ring(21, -2, -7.2 - 5.4, [{ el: "O", order: 1 }]));
-    expect(headSides(below, down, [], L)).toMatchObject({ heads: [{ head: 0, products: [expect.arrayContaining([11])] }, { head: 1, products: [expect.arrayContaining([21])] }] });
+    expect(headSides(below, down, [])).toMatchObject({ heads: [{ head: 0, products: [expect.arrayContaining([11])] }, { head: 1, products: [expect.arrayContaining([21])] }] });
     const back = { ...FORKED, ...headTaken(FORKED, 1, { x: -7, y: -9 }, HOW) };
     const left = drawn(KETONE, CYCLOHEXANOL, ring(21, -12, -9, [{ el: "O", order: 1 }]));
-    const { reactants, heads } = headSides(left, back, [], L);
+    const { reactants, heads } = headSides(left, back, []);
     expect(idsOf(reactants)).toEqual([1]);
     expect(heads.map((h) => [h.head, idsOf(h.products)])).toEqual([[0, [11]], [1, [21]]]);
   });
@@ -251,14 +254,14 @@ describe("what a branched arrow says: a reaction to each head", () => {
   it("has the products of one reaction at one head, by the '+' between them", () => {
     const water = { atoms: [{ id: 31, el: "O", x: 17, y: 0 }], bonds: [] };
     const both = { atoms: [...scheme.atoms, ...water.atoms], bonds: scheme.bonds };
-    const { heads } = headSides(both, FORKED, [{ x: 14.4, y: 0 }], L);
+    const { heads } = headSides(both, FORKED, [{ x: 14.4, y: 0 }]);
     expect(heads.map((h) => [h.head, idsOf(h.products)])).toEqual([[0, [11, 31]], [1, [21]]]);
   });
 
   it("has the heads in reading order: the higher first, whichever is the arrow's own", () => {
     const up = laid(PLAIN, headAdded(PLAIN, 7.2));
     const above = drawn(KETONE, CYCLOHEXANOL, ring(21, 10, 7.2, [{ el: "O", order: 1 }]));
-    expect(headSides(above, up, [], L).heads.map((h) => [h.head, idsOf(h.products)])).toEqual([[1, [21]], [0, [11]]]);
+    expect(headSides(above, up, []).heads.map((h) => [h.head, idsOf(h.products)])).toEqual([[1, [21]], [0, [11]]]);
   });
 
   it("carries no atom map to a head: a map is of an arrow with one", () => {

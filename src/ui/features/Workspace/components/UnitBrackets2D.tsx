@@ -147,7 +147,6 @@ const UnitItem = memo(function UnitItem({ g }: { g: BracketedGroup }) {
             toggle: () => store.getState().toggleMarkSel(key),
             drag: () => undefined,
             holdsView: false,
-            movesSelected: false,
           });
         }}
       />

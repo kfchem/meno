@@ -436,7 +436,7 @@ function wordsRead(s: InScope, c: Caption) {
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows) : [];
+  const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows, d.cycles) : [];
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there; and the next arrow's, before whose
   //  tail they stand, this one's product perhaps)

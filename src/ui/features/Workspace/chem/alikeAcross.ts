@@ -15,6 +15,7 @@
  * Which atoms are which: the atom map kept on the step's arrow (*Atom map*, chem/atomMap `mapStanding`), where it stands for the drawing
  * as it is - a partial map by the atoms it pairs. Where none is kept, there is no step to draw alike.
  */
+import type { Cycle } from "../../../../lib/chem/cycle";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -58,11 +59,11 @@ const IN_LINE = 0.05;
 export type MappedStep = { arrow: number; before: number[][]; after: number[][]; pairs: ReadonlyMap<number, number> };
 
 /** The steps on the page whose arrows keep an atom map standing for the drawing as it is (`MappedStep`), in reading order. */
-export function mappedSteps(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[]): MappedStep[] {
+export function mappedSteps(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[], cycles?: readonly Cycle[]): MappedStep[] {
   const steps = arrows.flatMap((arrow): (MappedStep & { at: Pt })[] => {
     const map = arrow.atomMap;
     if (!map || !mapShows(mapStanding(arrow, model))) return [];
-    const { reactants, products } = reactionOf(model, arrow, pluses, arrows);
+    const { reactants, products } = reactionOf(model, arrow, pluses, arrows, cycles);
     if (!reactants.length || !products.length) return [];
     const [before, after] = [new Set(reactants.flat()), new Set(products.flat())];
     const mapping = map.maps[map.chosen] ?? map.maps[0] ?? [];

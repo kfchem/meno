@@ -17,6 +17,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
+import BondsPick2D from "./BondsPick2D";
 import PushArrows2D from "./PushArrows2D";
 import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
@@ -66,6 +67,8 @@ const heard = new Map<string, Set<(e: unknown) => void>>();
 (globalThis as { window?: unknown }).window = {
   addEventListener: (kind: string, f: (e: unknown) => void) => heard.set(kind, (heard.get(kind) ?? new Set()).add(f)),
   removeEventListener: (kind: string, f: (e: unknown) => void) => heard.get(kind)?.delete(f),
+  setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms),
+  clearTimeout: (id?: ReturnType<typeof setTimeout>) => clearTimeout(id),
 };
 const onWindow = (kind: string, e: unknown) => [...(heard.get(kind) ?? [])].forEach((f) => f(e));
 
@@ -81,9 +84,10 @@ const REACH = ATOM_PICK_RADIUS_RATIO * B;
  * Ethanol's heavy atoms - O, C, C - and an arrow from the O's lone pair to
  * the C-C bond, each atom with a stand-in under it taking the pointer as an
  * atom does; where `beside` is given, one more atom drawn where it says from
- * the arrow's tail, as far again from the O.
+ * the arrow's tail, as far again from the O; where `under` is given, one more
+ * bond, of a structure of its own, between where it says from the arrow's ends.
  */
-async function drawn(beside?: (tail: P, o: P) => P) {
+async function drawn(beside?: (tail: P, o: P) => P, under?: (ends: { from: P; to: P }) => [P, P]) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   const st = () => store.getState();
@@ -111,6 +115,8 @@ async function drawn(beside?: (tail: P, o: P) => P) {
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={laid}>
           <DrawnZoomContext.Provider value={zoom}>
+            {/* (with a bond of its own put down, the bonds' own strips: before the arrows, as the page has them) */}
+            {under && <BondsPick2D />}
             <PushArrows2D />
             {atoms.map((at) => (
               <mesh
@@ -165,25 +171,43 @@ async function drawn(beside?: (tail: P, o: P) => P) {
       render();
     });
   }
+  if (under) {
+    const [p, q] = under(await ends());
+    await act(async () => {
+      st().addBond(st().addAtom(p.x, p.y, "C"), st().addAtom(q.x, q.y, "C"), 1);
+      render();
+    });
+  }
   const { from, to } = await ends();
   // (a pointer at a page point, as the page hears it - where everything is placed as a frame drawn would place it)
-  const pointer = (kind: "onPointerMove" | "onPointerDown", p: P) =>
+  const pointer = (kind: "onPointerMove" | "onPointerDown" | "onPointerUp", p: P) =>
     act(async () => {
       state.scene.updateMatrixWorld(true);
-      const e = { offsetX: 400 + p.x * PX, offsetY: 300 - p.y * PX, clientX: 400 + p.x * PX, clientY: 300 - p.y * PX, pointerId: 1, button: 0, type: kind === "onPointerMove" ? "pointermove" : "pointerdown", target: { setPointerCapture: () => undefined } };
+      const e = { offsetX: 400 + p.x * PX, offsetY: 300 - p.y * PX, clientX: 400 + p.x * PX, clientY: 300 - p.y * PX, pointerId: 1, button: 0, type: kind.slice(2).toLowerCase(), target: { setPointerCapture: () => undefined } };
       state.events.handlers![kind](e);
+      // (one release, heard by the page and then by the window)
+      if (kind === "onPointerUp") onWindow("pointerup", e);
     });
   const screen = (p: P) => ({ clientX: 400 + p.x * PX, clientY: 300 - p.y * PX, pointerId: 1, button: 0 });
   /**
    * A press at `p`, the pointer come there first: whose it is - an atom's
    * (its id), the arrow's end taken hold of ("end": the arrow not bent as
-   * the pointer goes on), the arrow bent ("bend"), or nothing's.
+   * the pointer goes on), the arrow bent ("bend"), a bond's, selected by the
+   * click ("bond", where the bonds' own strips are there), or nothing's.
    */
   const press = async (p: P) => {
     await pointer("onPointerMove", p);
     const before = pressed.length;
     await pointer("onPointerDown", p);
     if (pressed.length > before) return pressed[pressed.length - 1];
+    if (under && st().hovered.bondId != null) {
+      // (the bond's: let go where it was pressed, a click, which selects it)
+      const lit = st().hovered.bondId!;
+      await pointer("onPointerUp", p);
+      const chosen = [...st().sel.bonds];
+      await act(async () => st().clearSel());
+      return chosen.length === 1 && chosen[0] === lit ? "bond" : null;
+    }
     if (!st().panHold.active) return null;
     const was = st().relations[0];
     await act(async () => onWindow("pointermove", screen({ x: p.x + 20 / PX, y: p.y + 20 / PX })));
@@ -277,6 +301,50 @@ describe("an arrow's head on a bond's middle", () => {
     await d.light(true);
     expect(await d.press(onLine)).toBe("end");
   });
+});
+
+describe.each(["head", "tail"] as const)("an arrow's %s over the middle of a bond it is not on", (which) => {
+  /** A bond level across the page, its middle 5 pixels under the end's tip: its atoms 33 pixels either side, out of reach. */
+  const across = ({ from, to }: { from: P; to: P }): [P, P] => {
+    const tip = which === "head" ? to : from;
+    return [-1, 1].map((s) => ({ x: tip.x + (s * B) / 2, y: tip.y - 5 / PX })) as [P, P];
+  };
+
+  it("leaves the bond a press on its line, the arrow neither lit nor selected; its own tip it takes", async () => {
+    // (the bond's middle, and 6 pixels along it: within the handle's 12, nearer the line)
+    for (const x of [0, 6, -6]) {
+      const d = await drawn(undefined, across);
+      const tip = which === "head" ? d.to : d.from;
+      expect(await d.press({ x: tip.x + x / PX, y: tip.y - 5 / PX }), `${x} pixels along`).toBe("bond");
+      expect(d.st().hoveredPush).toBeNull();
+      expect(d.st().selPushes.size).toBe(0);
+    }
+    const d = await drawn(undefined, across);
+    expect(await d.press(which === "head" ? d.to : d.from)).toBe("end");
+  });
+
+  it("takes it there once the arrow is lit, or selected with the pointer come from elsewhere", async () => {
+    const d = await drawn(undefined, across);
+    const tip = which === "head" ? d.to : d.from;
+    const middle = { x: tip.x, y: tip.y - 5 / PX };
+    await d.light(true);
+    expect(await d.press(middle)).toBe("end");
+    await act(async () => d.st().selectAlone("push", d.id));
+    await d.light(false);
+    expect(d.st().hoveredPush).toBeNull();
+    expect(await d.press(middle)).toBe("end");
+  });
+});
+
+it("an arrow's head on a bond's middle, the arrow selected and not lit: a press on the bond's line there is the head's", async () => {
+  const d = await drawn();
+  const [a, u] = [{ x: B, y: 0 }, { x: 0.5, y: Math.sqrt(3) / 2 }];
+  const middle = { x: a.x + (B / 2) * u.x, y: a.y + (B / 2) * u.y };
+  expect(Math.hypot(d.to.x - middle.x, d.to.y - middle.y)).toBeLessThan(12 / PX);
+  await d.light(false);
+  expect(await d.press(middle)).toBeNull();
+  await act(async () => d.st().selectAlone("push", d.id));
+  expect(await d.press(middle)).toBe("end");
 });
 
 describe("Escape during a drag on an arrow's handles", () => {

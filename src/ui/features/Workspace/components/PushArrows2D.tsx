@@ -61,8 +61,8 @@ const CHOSEN = ALPHA.highlight * SHADE;
  * clicks on it bend it as Meno does again. Where its middle or an end lies
  * near an atom, the two share the place: the nearer centre takes the pointer
  * (utils/pushHandle) - each handle is taken hold of there lit or not, but an
- * end beside the atom it is on leaves that atom its whole disc, and one on a
- * bond that bond's line, until the arrow is lit.
+ * end leaves the atom it is on its whole disc, and a bond under it that bond's
+ * line, until the arrow is lit or selected and its handles are seen.
  *
  * A click on one selects it, as a click selects anything (docs/EDITOR-2D.md, *Selecting*); Ctrl (⌘) with it adds it to the
  * selection or takes it out; held still, it is taken hold of. Selected, it is shaded as all that is selected is, and shows its
@@ -254,7 +254,8 @@ export default function PushArrows2D() {
    * A press on an arrow's line, or on its middle where the middle takes it
    * (`handleTakes`, `held`): a click selects it, held still it is taken hold
    * of (utils/pressSelects); dragged, it bends through the pointer as it
-   * goes, one step.
+   * goes, one step - or, on its line, selected with what has a place of its
+   * own, the selection goes.
    */
   const startBend = (id: number, e: { nativeEvent: PointerEvent; stopPropagation: () => void }, held = false) => {
     const ev = e.nativeEvent;
@@ -314,7 +315,7 @@ export default function PushArrows2D() {
       toggle: () => store.getState().togglePushSel(id),
       drag: bend,
       holdsView: true,
-      movesSelected: false,
+      handle: held,
       held: { kind: "push", id },
     });
   };
@@ -428,11 +429,14 @@ export default function PushArrows2D() {
   const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const ringR = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const atomOf = (e: Ref) => ("atom" in e ? atoms.filter((a) => a.id === e.atom) : []);
-  // (and one on a bond, what is nearer that bond's line, as wide as it is taken hold of: components/BondsPick2D)
-  const bondOf = (e: Ref) => {
-    const b = "bond" in e ? model.bonds.find((x) => x.id === e.bond) : undefined;
-    const ends = b && [b.a, b.b].map((id) => atoms.find((a) => a.id === id));
-    return ends?.[0] && ends[1] ? { ends: [ends[0], ends[1]] as const, half: (BOND_PICK_THICKNESS_RATIO / 2) * NOMINAL_BOND_LENGTH } : undefined;
+  // (and every bond it lies over, what is nearer that bond's line, as wide as it is taken hold of: components/BondsPick2D)
+  const bondHalf = (BOND_PICK_THICKNESS_RATIO / 2) * NOMINAL_BOND_LENGTH;
+  const bondLines = () => {
+    const at = new Map(atoms.map((a) => [a.id, a]));
+    return model.bonds.flatMap((b) => {
+      const [p, q] = [at.get(b.a), at.get(b.b)];
+      return p && q ? [[p, q] as const] : [];
+    });
   };
   // (an arrow between atoms under the pointer says what it ties - a drawn H, which of the two on its atom it is, once that is worked
   //  out for the drawing as it is: until then its tip waits, never changing its words as they come)
@@ -480,10 +484,10 @@ export default function PushArrows2D() {
           onBend={(e) => startBend(push.id, e)}
           takes={(p, at, key) => {
             const s = store.getState();
-            const litNow = s.hoveredPush === push.id || moving?.of === push.id;
-            if (key === "middle" || litNow) return handleTakes(p, at, atoms, reach);
-            const end = push.ends[key === "from" ? 0 : 1];
-            return handleTakes(p, at, atoms, reach, atomOf(end), bondOf(end));
+            // (its handles seen: lit, or selected)
+            const seen = s.hoveredPush === push.id || moving?.of === push.id || s.selPushes.has(push.id);
+            if (key === "middle" || seen) return handleTakes(p, at, atoms, reach);
+            return handleTakes(p, at, atoms, reach, atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
           }}
           onTake={(key) => {
             const s = store.getState();

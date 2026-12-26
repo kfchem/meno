@@ -206,10 +206,12 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         };
       }),
 
-    setBondDragKeys: (shift: boolean, free: boolean) =>
+    setMoveKeys: (shift: boolean, free: boolean) =>
       set((prev: EditorState) => {
-        const bond = prev.moveDrag.active ? prev.moveDrag.bond : null;
-        if (!bond || (bond.shift === shift && bond.free === free)) return prev;
+        if (!prev.moveDrag.active) return prev;
+        const bond = prev.moveDrag.bond;
+        if (!bond) return !!prev.moveDrag.keyFree === free ? prev : { ...prev, moveDrag: { ...prev.moveDrag, keyFree: free } };
+        if (bond.shift === shift && bond.free === free) return prev;
         return { ...prev, moveDrag: { ...prev.moveDrag, bond: { ...bond, shift, free } } };
       }),
 

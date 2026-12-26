@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import type { Model } from "../store/types";
-import { alike, goesOn, heavyAtoms, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
+import { alike, goesOn, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "../../../../lib/chem/betweenSteps";
+import { heavyAtoms } from "./heavyAtoms";
 import { drawnAt } from "./testdata/reactionStep";
 
 const of = (...smiles: string[]): HeavyAtoms => together(...smiles.map((s) => heavyAtoms(drawnAt(fromSmiles(s), 1, 0, 0))));

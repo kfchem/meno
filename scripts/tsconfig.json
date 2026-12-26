@@ -1,0 +1,6 @@
+{
+  "//": "The scripts that run the app's own code (figures, still pictures, templates, documents, the site's structures, the browser page's check) and the one that watches the page at rest: typechecked with the app, against its settings, all of them at once, since each reads the whole app. Drift there breaks the check, not a figure. The tools with settings of their own (depiction, fonts, layout) have their own.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "tsBuildInfoFile": "../.cache/tsc/scripts.tsbuildinfo" },
+  "include": ["browser", "document", "figure", "page", "site", "templates", "../src"]
+}

@@ -35,7 +35,7 @@ export function dragBond(
   let free = false;
   let hold: number | null = null;
   let letGo = false;
-  const keysOf = (k: Held) => store.getState().setBondDragKeys(!!k.shiftKey, !!holdsGuidesOff(k, mac));
+  const keysOf = (k: Held) => store.getState().setMoveKeys(!!k.shiftKey, !!holdsGuidesOff(k, mac));
   const pause = () => {
     if (hold != null) window.clearTimeout(hold);
     hold = window.setTimeout(() => {

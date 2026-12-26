@@ -201,6 +201,7 @@ import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
 import { DrawnLayoutProvider } from "./components/DrawnLayout";
+import ThingWays2D from "./components/ThingWays2D";
 import { recordsOf } from "./utils/stacks";
 import { startTurnOnce } from "./utils/turnOnce";
 import { useOfficeLink } from "./hooks/useOfficeLink";
@@ -379,7 +380,8 @@ import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { cycleCompounds, numberedFrom, schemeArrows } from "./utils/compoundNumbers";
+import { cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme } from "./utils/compoundNumbers";
+import { addStep, stepPlace } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
@@ -1618,14 +1620,14 @@ function WorkspaceContent({
     const lone = sel.bonds.size === 1 ? model.bonds.find((b) => sel.bonds.has(b.id)) : undefined;
     const bond = menu.kind === "bond" && menu.id != null ? menu.id : menu.selection === "here" && lone && [...sel.atoms].every((a) => a === lone.a || a === lone.b) ? lone.id : undefined;
     const named = bond != null ? { bond } : {};
-    const { arrows, pluses } = store.getState();
+    const { arrows, pluses, cycles } = store.getState();
     if (partAtMenu != null) {
-      const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named }, { arrows, pluses });
+      const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named }, { arrows, pluses, cycles });
       return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(partAtMenu, options, { part: store.getState().sel }) } : undefined;
     }
     const around = menu.selection === "here" ? atomsTaken(model, sel) : structureAt(menu.kind, menu.id);
     if (around == null) return undefined;
-    const rows = cleanUpRowsAt(model, around, named, { arrows, pluses });
+    const rows = cleanUpRowsAt(model, around, named, { arrows, pluses, cycles });
     return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
   }, [menu, model, store, structureAt, runCleanUp, partAtMenu]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
@@ -3803,6 +3805,8 @@ function WorkspaceContent({
             return {
               branched: headsOf(a) > 1,
               ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
+              // (one more step in its scheme: a copy of its starting material, and room for it on the row - utils/stepPutIn)
+              ...(stepPlace(st, a.id, menu.at)?.tail.length ? { onAddStep: () => addStep(store, a.id, menu.at) } : {}),
               ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),
@@ -3821,11 +3825,15 @@ function WorkspaceContent({
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
                 // (from the number they start at now: the lowest of its numbers, or 1)
-                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => store.getState().numberCompounds(scheme, from) } } : {};
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => {
+                  store.getState().numberCompounds(scheme, from);
+                  const said = notNumberedInScheme(store.getState(), scheme);
+                  if (said) useNotices.getState().show({ id: "number-compounds", title: "Number compounds", text: said });
+                } } } : {};
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
-                const sides = reactionOf(st.model, a, st.pluses, st.arrows);
+                const sides = reactionOf(st.model, a, st.pluses, st.arrows, st.cycles);
                 const standing = mapStanding(a, st.model, sides);
                 // (a map that shows keeps its rows, whatever stands beside the arrow now)
                 if (!mapOffered(a, sides) && !mapShows(standing)) return {};
@@ -3900,7 +3908,7 @@ function WorkspaceContent({
             const notNumbered = said((n) => notNumberedSaid(n.notNumbered, sideWords));
             // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
             //  together onto the products together - chem/atomMap `reactionSelected`)
-            const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
+            const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked, st.cycles) : null;
             return {
               ...(makes
                 ? {
@@ -4159,6 +4167,8 @@ function WorkspaceContent({
           <Suspense fallback={null}>
             <Captions2D />
           </Suspense>
+          {/* All of these on their way to where an undo or an edit put them, with the structures */}
+          <ThingWays2D />
           {/* A workflow on the page: its sets, steps and wires (within the drawing's layout: an input set is made round its labels) */}
           <Workflow2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}

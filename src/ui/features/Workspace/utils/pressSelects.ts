@@ -1,7 +1,7 @@
 /**
  * A press on a thing a click selects whose drag, unselected, is its own (docs/EDITOR-2D.md, *Selecting*): an electron-pushing arrow
- * or an arrow between atoms (its drag bends it), a mark - a charge, an R or S, an E or Z - (its drag moves it) and a workflow's wire
- * (its drag moves the view, as on the page beside it).
+ * or an arrow between atoms (its drag bends it), a mark - a charge, an R or S, an E or Z - (its drag moves it), a repeat unit's brackets
+ * and a workflow's wire (its drag moves the view, as on the page beside it).
  */
 import type { EditorStore } from "../store";
 import { selectionMoves } from "../store/slices/selectionSlice";
@@ -25,8 +25,8 @@ export type PressedThing = {
   drag: (first: PointerEvent) => void;
   /** Whether its own drag holds the view still from the press (`beginPanHold`) - else the view moves under a drag of it, until it is taken hold of. */
   holdsView: boolean;
-  /** Whether, selected, a drag of it moves the selection: a mark's does; an arrow on the atoms or a wire has no place of its own. */
-  movesSelected: boolean;
+  /** Whether it is taken hold of by a handle of its own: its drag is its own then, selected or not. */
+  handle?: boolean;
   /** Whether, selected with nothing else that moves, its own drag is how it is moved, taken hold of as before: an orbital free on the page catches on what it is carried to. */
   ownAlone?: () => boolean;
   /**
@@ -40,7 +40,9 @@ export type PressedThing = {
  * A press on `thing`, from its pointerdown `ev`, at `at` on the page:
  * - let go before it went past a click's wobble (`MOV_PX`): with Ctrl (⌘) held, added to the selection or taken out; else selected
  *   alone - a click on one thing of a larger selection selects it alone, on the whole selection it changes nothing;
- * - selected, where a drag of it moves the selection (`movesSelected`), and no key held: the selection dragged at once;
+ * - moved first, it in a selection that holds anything with a place of its own (`selectionMoves`): the selection dragged, whichever of it
+ *   is pressed - what is selected goes together, whatever its kinds. An arrow on the atoms or a wire has no such place: selected with
+ *   nothing that has one, its drag is its own. So is a handle's (`handle`), and that of what is its own alone (`ownAlone`);
  * - else moved first: its own drag;
  * - held still (`longPressMs`), with no key held, a ring opening at the press as it is held (`pressHold`): selected - the selection
  *   kept where it holds it already, else it alone - and taken hold of: a drag from there moves the selection, where the selection holds
@@ -51,7 +53,11 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
   const from = { x: ev.clientX, y: ev.clientY };
   const keyed = addsToSelection(ev, mac);
   const plain = !keyed && !ev.shiftKey && !ev.altKey;
-  let viewHeld = thing.holdsView;
+  /** Whether a drag of the selection moves anything, this thing's own drag not being how it is moved. */
+  const goes = () => selectionMoves(store.getState()) && !thing.ownAlone?.();
+  /** Whether its drag is the selection's: it is in it, and not taken hold of by its handle. */
+  const withSelection = () => !thing.handle && thing.selected() && goes();
+  let viewHeld = thing.holdsView || withSelection();
   if (viewHeld) store.getState().beginPanHold(ev.pointerId);
   const letGo = (u: PointerEvent) => {
     const s = store.getState();
@@ -59,24 +65,12 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
     // (the button coming up here is no click on the atom under it, nor on empty space)
     s.suppressDoubleClick(DOUBLE_CLICK_MS);
   };
-  /** The selection dragged from the press: let go where it was pressed, a click - it alone (`clicks`; not once taken hold of). */
-  const moveSelection = (clicks: boolean) => {
+  /** The selection dragged from the press - `first`, the move that made it a drag; none, it taken hold of. */
+  const moveSelection = (first?: PointerEvent) => {
     if (!viewHeld) store.getState().beginPanHold(ev.pointerId);
     viewHeld = true;
-    dragSelection(
-      store,
-      toWorld,
-      from,
-      (u, moved) => {
-        letGo(u);
-        if (clicks && !moved) thing.alone();
-      },
-    );
+    dragSelection(store, toWorld, from, letGo, first && { first });
   };
-  if (plain && thing.movesSelected && thing.selected()) {
-    moveSelection(true);
-    return;
-  }
   let held = false;
   let dragged = false;
   const hold = plain
@@ -86,9 +80,9 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
         // (taken hold of: the selection kept where it holds it already, else it alone - by the rule of every long press: utils/smartSelect)
         if (thing.held) store.getState().holdSelect(thing.held);
         else if (!thing.selected()) thing.alone();
-        if (selectionMoves(store.getState()) && !thing.ownAlone?.()) {
+        if (goes()) {
           stop();
-          moveSelection(false);
+          moveSelection();
           return;
         }
         if (!viewHeld) store.getState().beginPanHold(ev.pointerId);
@@ -98,6 +92,10 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
   if (plain) store.getState().setPressHold({ at, start: performance.now() });
   const onMove = (m: PointerEvent) => {
     if (Math.hypot(m.clientX - from.x, m.clientY - from.y) < MOV_PX) return;
+    if (!held && withSelection()) {
+      stop();
+      return moveSelection(m);
+    }
     // (its own drag from here: the button's coming up still heard here, to let the view go)
     dragged = true;
     if (hold != null) clearTimeout(hold);

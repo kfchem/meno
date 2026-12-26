@@ -4,7 +4,7 @@ import { createWorkspaceDocument } from "../document";
 import { centredAt, partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf } from "../fileActions";
-import { compoundNumbers, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { compoundNumbers, notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { enterGives } from "../utils/menuKeys";
 import { namedDrawn } from "../utils/quickAddSmiles";
 import { compoundNumberTyped } from "../../../../lib/chem/reactionScheme";
@@ -310,5 +310,38 @@ describe("compounds' numbers with letters, and numbers typed", () => {
     expect(numberOf(st, B)).toMatchObject({ text: "10a", marks: [{ from: 0, to: 2, bold: true }, { from: 2, to: 3, italic: true }] });
     doc.undo();
     expect([B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["2a", "2b"]);
+  });
+});
+
+describe("a compound a plus well off the middle leaves out of a step", () => {
+  // (ethanol, a plus, ethanal, an arrow and ethyl acetate's acid: the plus midway, or by the ethanal)
+  const page = (plus: number) => {
+    const e = editor();
+    const atoms = [C(-12, 0), C(-10.44, 0.9), O(-8.88, 0), C(4, 0), C(5.56, 0.9), O(7.12, 0), C(18, 0), C(19.56, 0.9), O(21.12, 0)].map((a, i) => ({ id: i + 1, ...a }));
+    const bonds = [[1, 2], [2, 3], [4, 5], [5, 6], [7, 8], [8, 9]].map(([a, b], i) => ({ id: 100 + i, a, b, order: 1 }));
+    e.st().putRead({ atoms, bonds } as never, { arrows: [{ x: 12.5, y: 0, angle: 0, length: 6 }], pluses: [{ x: plus, y: 0.45 }], captions: [] });
+    const arrow = e.st().arrows[0].id;
+    return { numbered: compoundNumbers(e.st(), [arrow]).length, said: notNumberedSaid(e.st(), [arrow]) };
+  };
+
+  it("has a number where it is joined; where it is not, it has none, and is named", () => {
+    expect(page(-2.4)).toEqual({ numbered: 3, said: null });
+    const off = page(1.5);
+    expect(off.numbered).toBe(2);
+    expect(off.said).toMatch(/^C2H6O could be one arrow's or another's, so it has no number\./);
+  });
+});
+
+describe("a salt drawn as its ions, more than a bond apart", () => {
+  it("has one number, under both", () => {
+    // (acetate and sodium, an arrow, and chloroethane and chloride and sodium: sodium acetate 1, chloroethane 2, sodium chloride 3)
+    const e = editor();
+    const atoms = [C(0, 0), C(1.56, 0.9), O(3.12, 0), { ...O(1.56, 2.7), charge: -1 }, { x: 7, y: 0.9, r: 0.9, el: "Na", charge: 1 }, C(18, 0), C(19.56, 0.9), { ...C(21.12, 0), el: "Cl" }, { x: 27, y: 0.9, r: 0.9, el: "Cl", charge: -1 }, { x: 30.6, y: 0.9, r: 0.9, el: "Na", charge: 1 }].map((a, i) => ({ id: i + 1, ...a }));
+    const bonds = [[1, 2, 1], [2, 3, 2], [2, 4, 1], [6, 7, 1], [7, 8, 1]].map(([a, b, order], i) => ({ id: 100 + i, a, b, order }));
+    e.st().putRead({ atoms, bonds } as never, { arrows: [{ x: 12, y: 0.9, angle: 0, length: 6 }], pluses: [{ x: 24, y: 0.9 }], captions: [] });
+    const ids = e.st().model.atoms.map((a) => a.id);
+    e.st().numberCompounds([e.st().arrows[0].id]);
+    expect(e.st().captions.map((c) => c.text)).toEqual(["1", "2", "3"]);
+    expect([ids.slice(0, 5), ids.slice(5, 8), ids.slice(8)].map((of) => numberOf(e.st, of)?.text)).toEqual(["1", "2", "3"]);
   });
 });

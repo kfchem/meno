@@ -319,7 +319,7 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
       drag,
       // (several selected, none of which a drag turns: the view's)
       holdsView: grip || !several || turnable(d.orbital.shape!.form!, free),
-      movesSelected: free && !grip && more(),
+      handle: grip,
       ownAlone: () => free && !more(),
       held: { kind: "push", id },
     });

@@ -984,9 +984,10 @@ one of the kinds of calculation it does (decided: 16):
   takes - the step it goes into, and the set it comes out of or the step
   that made that set; Select All takes every wire. Selected, it is in the
   colour of what is picked, and Delete takes it away with the rest of the
-  selection, one undo step. A drag from a wire moves the view, selected
-  or not, and the arrow keys do not move one selected alone: a wire goes
-  where its ends are.
+  selection, one undo step. A drag from a wire moves the view, and the
+  arrow keys do not move one selected alone: a wire goes where its ends
+  are. Selected with a step, a set or anything else that has a place, a drag
+  from it moves the selection.
 
 ### Several wires into one input
 

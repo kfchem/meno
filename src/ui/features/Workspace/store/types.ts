@@ -2455,6 +2455,8 @@ export type EditorState = {
     had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
+    /** Opened by Space pressed twice with the pointer over a reaction arrow's line, there: a whole compound typed in its field is a step put into the scheme at that point (utils/stepPutIn), wherever the field stands. */
+    over?: { x: number; y: number };
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;
@@ -2755,6 +2757,8 @@ export type EditorState = {
     atomId: number | null;
     pointer: { x: number; y: number } | null;
     mode?: "snap" | "free";
+    /** The key that holds the guides off (`holdsGuidesOff`) held now, an atom dragged: it goes as the pointer goes while it is. (A bond's: `bond.free`.) */
+    keyFree?: boolean;
     /**
      * Where the dragged atom is actually previewed (after snapping), published
      * by MovePreview2D so other layers - the label, for one - can follow it.
@@ -3084,7 +3088,8 @@ export type EditorState = {
   /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
   beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
   /** Shift, and the key that holds the guides off, as held now during a bond's drag. */
-  setBondDragKeys: (shift: boolean, free: boolean) => void;
+  /** The keys held during the drag of an atom or a bond alone, as they are pressed and let go: Shift (a bond's), and the one that holds the guides off. */
+  setMoveKeys: (shift: boolean, free: boolean) => void;
   /**
    * The file this canvas was last saved to, which Save writes to again; none
    * until it has been saved once.

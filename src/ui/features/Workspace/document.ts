@@ -35,8 +35,8 @@ import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/ch
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { branchable, pathLength, pointAlong, type ArrowForm, type ArrowLook } from "../../../lib/chem/reactionArrow";
 import { arrowPoints, betweenStructures, reactionMeant } from "../../../lib/chem/reactionScheme";
-import { arrowLines, headAdded, headLines, headRemoved, headRoom, headsOf, headSides, laid, straightened, wordsHead, wordsLines } from "../../../lib/chem/arrowBranches";
-import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
+import { arrowLines, headAdded, headLines, headRemoved, headRoom, headsOf, laid, straightened, wordsHead, wordsLines } from "../../../lib/chem/arrowBranches";
+import { headSides, mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
 import { schemeWalks, type MapNumbers } from "./chem/schemeNumbers";
 import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type PageMapAt, type StructureMap } from "./chem/structureMaps";
 import { freshJoined, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
@@ -2563,9 +2563,11 @@ export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocum
   const { atoms } = doc.model;
   const lines = doc.arrows.filter((a) => a.id !== id).flatMap((a) => [arrowLines(a).line, ...arrowLines(a).branches]);
   const others = [...words, ...lines.flatMap((l) => [0, 0.25, 0.5, 0.75, 1].map((s) => pointAlong(l, s * pathLength(l)).at))];
-  // (what stands at an arrow's tail or past a head of it: this one's, or another's)
-  const sides = doc.arrows.filter(betweenStructures).map((a) => headSides(doc.model, a, doc.pluses, NOMINAL_BOND_LENGTH));
-  const ofReactions = new Set(sides.flatMap((s) => [...s.reactants, ...s.heads.flatMap((h) => h.products)]).flat());
+  // (what stands at an arrow's tail or past a head of it: this one's, or another's - but for what only stands by its product, no "+" between
+  // them, which the new head may be for)
+  const sides = doc.arrows.filter(betweenStructures).map((a) => headSides(doc.model, a, doc.pluses, doc.arrows, doc.cycles));
+  const loose = new Set(sides.flatMap((s) => s.heads.flatMap((h) => h.loose)).flat());
+  const ofReactions = new Set(sides.flatMap((s) => [...s.reactants, ...s.heads.flatMap((h) => h.products)]).flat().filter((atom) => !loose.has(atom)));
   return withArrowLaid(doc, id, headAdded(made, headRoom(made, [...atoms, ...others], [...atoms.filter((a) => ofReactions.has(a.id)), ...others], NOMINAL_BOND_LENGTH)));
 }
 

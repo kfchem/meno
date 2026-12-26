@@ -65,8 +65,10 @@ before building, and a build on a computer of one's own needs it once.
 
 The type check of the whole app needs more memory than Node allows itself
 on a computer with little of it (about 2 GB where there are 8 or fewer):
-`npm run build` and `npm run typecheck` give it 4 GB
-(`--max-old-space-size`), so that a build does not stop there.
+`npm run build` and `npm run typecheck` give it 6 GB
+(`--max-old-space-size`), so that a build does not stop there. The type
+check gives as much to the scripts that run the app's own code, which it
+reads all at once (`scripts/typecheck.mjs`, `scripts/tsconfig.json`).
 
 ### Before the tag
 
