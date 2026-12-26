@@ -38,7 +38,7 @@ function nothingDrawn(dom: Part): object {
   return new Proxy({ render: none, getPixelRatio: () => 1, domElement: dom, xr }, handler);
 }
 
-/** Three slides beside each other, 20 px of the screen to a unit: the first, second and third at 160, 400 and 640 px across. */
+/** Three slides beside each other, 20 px of the screen to a unit: the first, second and third at 160, 400 and 640 px across, their numbers at 80, 320 and 560, 255 down. */
 async function talk() {
   const win = new PointerPage(800, 600);
   const g = globalThis as Record<string, unknown>;
@@ -71,7 +71,7 @@ async function talk() {
   const number = (k: number) => presses[(presses.length / ids.length) * (k + 1) - 1];
   const press = (k: number) =>
     act(() => number(k)({ button: 0, stopPropagation: () => undefined, nativeEvent: pageEvent("pointerdown", { button: 0, buttons: 1, pointerId: 1, clientX: 100, clientY: 250, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }) }));
-  const send = (type: string, x: number) => act(() => void win.pointer(type, canvas, x, 300));
+  const send = (type: string, x: number, y = 255) => act(() => void win.pointer(type, canvas, x, y));
   const escape = () => {
     const e = pageEvent("keydown", { key: "Escape" });
     act(() => void canvas.dispatchEvent(e));
@@ -80,13 +80,13 @@ async function talk() {
   return { doc, ids, press, send, escape, order: () => store.getState().slides.map((s) => s.id), st: () => store.getState() };
 }
 
-describe("a slide's number dragged onto another slide", () => {
+describe("a slide's number dragged onto another slide's", () => {
   it("puts it there in the talk's order, in one step", async () => {
     const t = await talk();
     const depth = t.doc.history().undoDepth;
     t.press(0);
-    t.send("pointermove", 640);
-    t.send("pointerup", 640);
+    t.send("pointermove", 560);
+    t.send("pointerup", 560);
     expect(t.order()).toEqual([t.ids[1], t.ids[2], t.ids[0]]);
     expect(t.doc.history().undoDepth).toBe(depth + 1);
   });
@@ -95,18 +95,35 @@ describe("a slide's number dragged onto another slide", () => {
     const t = await talk();
     const depth = t.doc.history().undoDepth;
     t.press(0);
-    t.send("pointermove", 640);
+    t.send("pointermove", 560);
     expect(t.escape()).toBe(true);
-    t.send("pointermove", 400);
-    t.send("pointerup", 400);
+    t.send("pointermove", 320);
+    t.send("pointerup", 320);
     expect(t.order()).toEqual(t.ids);
     expect(t.doc.history().undoDepth).toBe(depth);
     expect(t.st().selSlides.size).toBe(0);
     // (nothing held: Escape is the page's own again)
     expect(t.escape()).toBe(false);
     t.press(0);
-    t.send("pointermove", 400);
-    t.send("pointerup", 400);
+    t.send("pointermove", 320);
+    t.send("pointerup", 320);
     expect(t.order()).toEqual([t.ids[1], t.ids[0], t.ids[2]]);
+  });
+
+  it("leaves the order as it was, and no step, let go anywhere else on a slide - and takes the place from a little way off the number", async () => {
+    const t = await talk();
+    const depth = t.doc.history().undoDepth;
+    // (the third slide's middle, its lower right corner, and 20 px in from its number)
+    for (const [x, y] of [[640, 300], [718, 343], [574, 269]]) {
+      t.press(0);
+      t.send("pointermove", x, y);
+      t.send("pointerup", x, y);
+      expect(t.order()).toEqual(t.ids);
+    }
+    expect(t.doc.history().undoDepth).toBe(depth);
+    t.press(0);
+    t.send("pointermove", 570, 265);
+    t.send("pointerup", 570, 265);
+    expect(t.order()).toEqual([t.ids[1], t.ids[2], t.ids[0]]);
   });
 });

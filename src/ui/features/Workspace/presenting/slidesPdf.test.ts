@@ -219,7 +219,6 @@ describe("the slides as a PDF", () => {
   });
 
   it("make pages alike of slides alike, however far a drag left them apart in the last figures", () => {
-    const point = pointOfStyle(undefined);
-    expect(pageSize({ w: 32.0000001, h: 18 }, point)).toEqual(pageSize(WIDE, point));
+    expect(pageSize({ w: 32.0000001, h: 18 })).toEqual(pageSize(WIDE));
   });
 });

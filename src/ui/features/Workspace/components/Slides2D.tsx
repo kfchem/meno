@@ -13,9 +13,9 @@
  *   and selected, and the drag then moves it. A click selects it alone;
  *   Ctrl (Cmd on a Mac) and a click adds it to the selection or takes it
  *   out. Selected, a drag on its edge moves the selection.
- * - Its number dragged onto another slide puts it there in the talk's
- *   order, the others moving up or down one, Escape before it is let go
- *   leaving the order as it was; held still and let go, it selects it as
+ * - Its number dragged onto another slide's number puts it there in the
+ *   talk's order, the others moving up or down one; let go anywhere else,
+ *   and at Escape, the order is as it was; held still and let go, it selects it as
  *   the edge does.
  * - Selected, a handle at each corner makes it larger or smaller, its
  *   proportions kept and the opposite corner where it was.
@@ -50,11 +50,11 @@ import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
 import { heldShows, type Held } from "./held";
 import { JOIN, Join } from "./joinLine";
-import { FIGURES_PX, PartFrames, SlideNumber, usePartFrame, useScreenSize, type PartFrame } from "./slideNumber";
+import { FIGURES_PX, NUMBER_PX, PartFrames, SlideNumber, usePartFrame, useScreenSize, type PartFrame } from "./slideNumber";
 import StepMarks2D from "./StepMarks2D";
 import { useStyleOptions } from "../useDrawingStyle";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
-import { boxOf, joinOf } from "../presenting/slides";
+import { boxOf, joinOf, markScale } from "../presenting/slides";
 import { PAPERS, talkOf } from "../presenting/printFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { thinLine } from "../pageGl/units";
@@ -78,6 +78,9 @@ const CLICK_PX = 4;
 const PAN_PX = 3;
 
 type Pt = { x: number; y: number };
+
+/** How near another slide's number one dragged is let go to take its place, in screen pixels at least. */
+const NUMBER_REACH_PX = 16;
 
 export default function Slides2D() {
   const slides = useEditor((s) => s.slides);
@@ -109,7 +112,7 @@ export default function Slides2D() {
     const px = 1 / ((camera as THREE.OrthographicCamera).zoom || 1);
     for (const part of parts) part(px, dt);
   });
-  // a number being dragged onto another slide: where it is, and the slide it is over
+  // a number being dragged onto another slide's: where it is, and the slide whose number it is over
   const [carried, setCarried] = useState<{ id: number; at: Pt; over: number | null } | null>(null);
 
   const toWorld = (cx: number, cy: number): Pt => {
@@ -117,13 +120,15 @@ export default function Slides2D() {
     const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
     return { x: p.x, y: p.y };
   };
-  // the slide of the talk a point lies in, other than `not`: the smallest that holds it (a print frame is in no talk)
-  const slideAt = (p: Pt, not: number): number | null => {
-    let best: Slide | null = null;
+  // the slide of the talk whose number a point is on, or a little way off - the nearest, other than `not`; none anywhere else on a slide,
+  // so that a number let go there leaves the talk's order as it was (a print frame is in no talk)
+  const numberAt = (p: Pt, not: number): number | null => {
+    let best: { id: number; d: number } | null = null;
     for (const s of talkOf(store.getState().slides)) {
       if (s.id === not) continue;
-      const b = boxOf(s);
-      if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && (!best || s.w * s.h < best.w * best.h)) best = s;
+      const drawn = pageLength(NUMBER_PX * markScale(s.h, 2 * NUMBER_PX));
+      const d = Math.hypot(p.x - (s.x - s.w / 2), p.y - (s.y + s.h / 2));
+      if (d <= reachAt(NUMBER_REACH_PX, (camera as THREE.OrthographicCamera).zoom || 1, 1.5 * drawn) && (!best || d < best.d)) best = { id: s.id, d };
     }
     return best?.id ?? null;
   };
@@ -135,7 +140,7 @@ export default function Slides2D() {
       if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < CLICK_PX) return;
       moved = true;
       const at = toWorld(m.clientX, m.clientY);
-      setCarried({ id, at, over: slideAt(at, id) });
+      setCarried({ id, at, over: numberAt(at, id) });
       invalidate();
     };
     const end = (pointerId: number) => {
@@ -163,7 +168,7 @@ export default function Slides2D() {
         s.selectSlides([id]);
         return;
       }
-      const over = slideAt(toWorld(u.clientX, u.clientY), id);
+      const over = numberAt(toWorld(u.clientX, u.clientY), id);
       const to = over == null ? -1 : talkOf(s.slides).findIndex((x) => x.id === over);
       if (to >= 0) s.orderSlide(id, to);
     };

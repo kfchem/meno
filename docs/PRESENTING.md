@@ -62,8 +62,10 @@ page; a talk is a way through it.
   the rest of a selection, and a box or a lasso takes it by its middle.
   Selected, a handle at each corner makes it larger or smaller, its
   proportions kept.
-- **Its number dragged onto another slide** puts it there in the talk, the
-  others moving up or down one. Its menu has *Earlier in the talk* and
+- **Its number dragged onto another slide's number** puts it there in the
+  talk, the others moving up or down one; that slide is lit while it would.
+  Let go anywhere else, on a slide or off one, it goes back and the order is
+  as it was. Its menu has *Earlier in the talk* and
   *Later in the talk*.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
   it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
