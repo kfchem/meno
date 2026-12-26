@@ -19,6 +19,7 @@ import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { labelsDrawnOut } from "./identityOf";
 import { labelsClearAtMetals } from "./labelsAtMetals";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -112,7 +113,7 @@ describe("the labels round a metal", () => {
     const named = await complexPlaced(namedDrawn(name), MENO);
     const pasted = withoutStereoOpen(await structureFromSmiles(smilesToCopy(named).smiles, MENO));
     expect(STYLE_PRESETS.map((p) => [p.id, lying(pasted, p.style, true)])).toEqual(NOWHERE);
-  }, 20_000);
+  }, measured(3800));
   it("and those laid out alike are one drawing by either way: PhDavePhos Pd G4, XPhos Pd G3", async () => {
     // (how far apart its atoms stand, each two: the two texts name them in another order)
     const between = (m: Model) => m.atoms.flatMap((a, i) => m.atoms.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))).sort((p, q) => p - q);

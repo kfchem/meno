@@ -57,7 +57,7 @@ describe("a complex put down from a SMILES", () => {
     const m = await typed(smiles);
     expect(names(m)).toEqual(want);
     expect(liesOnItself(m)).toEqual([]);
-  });
+  }, measured(2500));
   it("a given cis and trans are both shown, and are two compounds", async () => {
     const [cis, trans] = [await typed(out[1][1]), await typed(out[0][1])];
     expect([notGiven(cis), notGiven(trans)]).toEqual([false, false]);
@@ -89,7 +89,7 @@ it("with its phenyls by name where those leave the two dppf clear of each other"
   expect(names(m)).toEqual({ Ph: 8 });
   expect(liesOnItself(m)).toEqual([]);
   expect(identity(m)).toBe(identity(drawn));
-}, 60000);
+}, measured(14_600));
 
 it("a dictionary's drawing no name makes better stays as it lies", async () => {
   const drawn = namedDrawn("[Ir(cod)Cl]2");

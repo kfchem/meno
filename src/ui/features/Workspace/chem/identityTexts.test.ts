@@ -12,6 +12,7 @@ import { namedDrawn } from "../utils/quickAddSmiles";
 import { structureInputOf } from "../workflow/entries";
 import { complexesKept, unpacked } from "./complexesKept";
 import { IDENTITY_CASES } from "./testdata/identityCases";
+import { measured } from "../../../../testing/timeouts";
 
 const ROOT = resolve(__dirname, "../../../../..");
 const KEPT = resolve(__dirname, "testdata/identityTexts.json");
@@ -49,7 +50,7 @@ const FACE_ON = "bound face-on";
 const openShell = ({ input }: Named): boolean => input.atoms.some((a) => a.radical);
 
 describe("the texts identity writes", () => {
-  it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: 120_000 }, async () => {
+  it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: measured(15_600) }, async () => {
     const all = await corpora();
     const others = Object.values(all).flat().filter(boundFaceOn);
     if (process.env.WRITE_IDENTITY_TEXTS || !existsSync(KEPT)) {
