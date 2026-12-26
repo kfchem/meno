@@ -76,7 +76,6 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { arrowsBeside } from "./components/drawnArrows";
 import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
 import { opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
@@ -3749,7 +3748,7 @@ function WorkspaceContent({
             if (!a) return undefined;
             const set = (patch: ArrowFormPatch) => store.getState().setArrowForm(ofKind(menu, st.selArrows, a.id), patch);
             // (the head whose own line was right-clicked, where it has several, as it is drawn with its words: lib/chem/arrowBranches)
-            const head = headsOf(a) > 1 ? headBy(arrowsBeside({ arrows: [a], captions: st.captions }, layoutOpts, labelSetOf(layoutOpts))[0], menu.at) : null;
+            const head = headsOf(a) > 1 ? headBy(a, menu.at) : null;
             return {
               branched: headsOf(a) > 1,
               ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),

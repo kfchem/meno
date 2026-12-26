@@ -29,7 +29,7 @@ import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
-import type { ArrowWords, WordsMark } from "../../../../lib/chem/captions";
+import type { WordsMark } from "../../../../lib/chem/captions";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
 export type { Cycle } from "../../../../lib/chem/cycle";
@@ -2343,14 +2343,9 @@ export type EditorState = {
    */
   leaveCaptionEdit: (n: number, id: number | null) => void;
   captionLeft: { id: number; n: number; at: { x: number; y: number } } | null;
-  /**
-   * Words being written over an arrow, or to go over one as they are kept -
-   * where they stand and how far they reach, the writing's `n` - so that the
-   * arrow is drawn as long as they need as they are written.
-   */
-  wordsWriting: (ArrowWords & { arrow: number; n: number }) | null;
-  /** The words being written over an arrow, or (null) none - those of writing `n` gone. */
-  setWordsWriting: (words: EditorState["wordsWriting"], n?: number) => void;
+  /** Words being written over an arrow, or to go over one as they are kept (`captionEdit` of the same `n`), as they would be kept - a new one's id none's -, for the arrow's others to be laid among: utils/arrowWords. */
+  wordsWriting: { n: number; words: Caption } | null;
+  setWordsWriting: (words: EditorState["wordsWriting"]) => void;
   /** The caption's own words drawn again: what was written no longer drawn over them. */
   captionShown: (id: number) => void;
   /** Words added, as one step - taken out of a PDF, where they came from, as wide as their lines were and lying as they did; their id. */

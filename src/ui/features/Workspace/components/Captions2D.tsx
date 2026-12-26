@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { holdsWith, longPressMs } from "../longPress";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
-import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
+import { captionPlace, captionPlaces, captionWords, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
+import { labelSetOf, type LabelSet, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragCopy";
@@ -14,7 +14,6 @@ import { TAU, easeOut, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import { useConversationLit } from "./conversationLit";
-import type { Caption } from "../store/types";
 import { guideMove, guideWidth } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
 import { holdLight } from "../utils/holdPress";
@@ -24,7 +23,8 @@ import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContex
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
-import { arrowsBeside } from "./drawnArrows";
+import { useWordsAsLaid } from "./drawnArrows";
+import { asTyped, pressedIn, type Laid as InLines } from "../utils/arrowWords";
 import { branchDropped } from "../utils/cycles";
 import { type Held } from "./held";
 import { HeldGlow } from "./HeldLight";
@@ -55,7 +55,7 @@ const EDGE_HELD = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, d
 const EDGE_SEEN = new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0.7, depthTest: false, depthWrite: false, toneMapped: false });
 
 /** A caption as it is set about its middle, and the room it takes. */
-type Laid = { c: Caption; fs: number } & CaptionSet;
+type Laid = { c: InLines; fs: number } & CaptionSet;
 
 /**
  * The words on the page (lib/chem/captions), set as the drawing sets its
@@ -91,6 +91,9 @@ export default function Captions2D() {
   const alone = useEditor(wordsSelectedAlone);
   const { opts } = useDrawnLayout();
   const set = useMemo(() => labelSetOf(opts), [opts]);
+  // (those over an arrow in lines, where they are too long for the room there; and where each is kept, for them to go over to new lines from)
+  const inLines = useWordsAsLaid(opts);
+  const kept = useMemo(() => new Map(captions.map((c) => [c.id, c])), [captions]);
   // (words that belong to a structure travel as it eases to a new place - an undo, a redo, a clean-up - on its curve and in its time,
   //  rather than arrive at once; with a button held - dragged, turned by the handle - at once, as it is: DrawnLayout, utils/markGlide)
   const glides = useRef<MarkGlides>(new Map());
@@ -109,17 +112,17 @@ export default function Captions2D() {
   // (each caption's work at each frame done from this one callback: partFrames)
   const parts = usePartFrames();
   const drawnAt = useMemo(() => new Map(glided.marks.map((m) => [m.id, m])), [glided]);
-  const shownOf = (c: Caption): Caption => {
+  const shownOf = (c: InLines): InLines => {
     const m = drawnAt.get(c.id);
     return m && (m.x !== c.x || m.y !== c.y) ? { ...c, x: m.x, y: m.y } : c;
   };
   return (
     <PartFramesProvider value={parts}>
       <group>
-        {captions
+        {inLines
           .filter((c) => c.id !== hidden && c.id !== landing)
           .map((c) => (
-            <CaptionWords key={c.id} c={shownOf(c)} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} />
+            <CaptionWords key={c.id} c={shownOf(c)} out={c.arrow != null ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} />
           ))}
       </group>
     </PartFramesProvider>
@@ -128,7 +131,7 @@ export default function Captions2D() {
 
 /** One caption: its words - each set drawn whole, about its middle - and where it is taken hold of. */
 // (drawn again only as it changes: a pointer coming onto one caption leaves the others as they were)
-const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, writes }: { c: Caption; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean }) {
+const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, hovered, writes }: { c: InLines; /** How far it is laid from where it is kept, up the page and across. */ out: number; aside: number; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean }) {
   const store = useEditorStore();
   const there = useThingRef(`caption:${c.id}`);
   const { opts } = useDrawnLayout();
@@ -153,6 +156,8 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
     return { c: shown, fs, ...at, ...(lift ? { items: at.items.map((t) => ({ ...t, y: t.y + lift })) } : {}) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: set again as its typeface's letters come in
   }, [shown, fs, opts, set, fonts, ending]);
+  // set in other lines - the arrow made longer, a neighbour gone or come nearer, let go of its arrow: each word goes over from where it was (TAU.quick)
+  const relaid = useRelaid(c, out, aside, laid, opts, set);
   // its typeface changed: the words in the one it had fading out as those in its new one fade in (TAU.quick)
   const [face, setFace] = useState(c.font);
   const [going, setGoing] = useState<{ font: string | undefined; items: readonly TextItem[] } | null>(null);
@@ -171,7 +176,7 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
   // (given back by what was written in their place: seen at once, as that was - else faded in, as they come)
   const [fadeIn] = useState(() => store.getState().captionLeft?.id !== c.id);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
-  const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: laid.items, opacity: going ? coming : undefined }];
+  const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: relaid.items, opacity: going ? coming : undefined }];
   return (
     <group ref={there} position={[c.x, c.y, 0]} userData={atLevel(c.level)}>
       {faces.map((f) => (
@@ -185,6 +190,7 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
         />
       ))}
       <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} />
+      {relaid.way}
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
       {going && (
         <Eased
@@ -201,6 +207,44 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
     </group>
   );
 });
+
+type Set = { c: InLines; out: number; aside: number };
+
+/** Where each word of `c` begins in its text - one a line begins in, from there too. */
+const wordStarts = (c: InLines) => [...c.text.matchAll(/\S+/g)].flatMap((m) => [m.index, ...(c.breaks ?? []).filter((b) => b > m.index && b < m.index + m[0].length)]);
+
+/** The words of a caption as they go over from the lines they were in to those they are laid in now, and what moves them on: its own (`laid`), and nothing, where they are there. */
+function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: LayoutOptions, set: LabelSet): { items: readonly TextItem[]; way: ReactNode } {
+  const [now, setNow] = useState<Set>({ c, out, aside });
+  // (where each letter of them was as they were set in other lines, and how far they have come from there)
+  const [from, setFrom] = useState<{ at: Pt[]; k: number; n: number } | null>(null);
+  const [fs, own] = [wordsFontPx(c, opts), wordsLabelSet(c, set)];
+  const lettersAt = (w: Set): Pt[] => {
+    const p = captionPlaces(c.text, 0, 0, fs, own, c.width, c.align, c.marks, wordsLineEms(c), w.c.breaks, w.c.apart);
+    return p.at.map((a) => ({ x: a.x + w.aside, y: p.lines[a.line].y + w.out }));
+  };
+  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && now.out === out && now.aside === aside;
+  if (now.c !== c || !same) {
+    // (the same words set in other lines: from where they are drawn; written anew, or their size or marks changed: there at once)
+    const again = !same && now.c.text === c.text && now.c.size === c.size && now.c.width === c.width;
+    setNow({ c, out, aside });
+    // (on their way still: on from where each is)
+    if (again) setFrom({ at: lettersAt(now).map((q, i) => (from ? { x: from.at[i].x + (q.x - from.at[i].x) * from.k, y: from.at[i].y + (q.y - from.at[i].y) * from.k } : q)), k: 0, n: (from?.n ?? 0) + 1 });
+    else if (from && now.c.text !== c.text) setFrom(null);
+  }
+  const items = useMemo(() => {
+    if (!from) return laid.items;
+    const to = lettersAt({ c, out, aside });
+    const starts = wordStarts(c);
+    return captionWords(c.text, 0, 0, fs, own, c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).items.map((t, i) => {
+      const [p, q] = [from.at[starts[i] ?? 0], to[starts[i] ?? 0]];
+      return { ...t, x: t.x + (p.x - q.x) * (1 - from.k), y: t.y + (p.y - q.y) * (1 - from.k), ...(c.font ? { family: c.font } : {}) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- where the letters are, by the same words, options and lines as here
+  }, [from, laid.items, c, out, aside, opts, set]);
+  const way = from ? <Eased key={`lines-${from.n}`} from={0} to={1} onStep={(k) => setFrom((f) => (f && k < 1 ? { ...f, k } : null))} /> : null;
+  return { items, way };
+}
 
 /** A number going from `from` to `to`, eased (TAU.quick): there only as long as it goes - `onStep` told each frame's, the last `to`. */
 function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: number) => void }) {
@@ -364,7 +408,9 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
           return { ...o, halfW: r.halfW, halfH: r.halfH };
         });
       // (words that belong to a structure stay its, put down near an arrow or not)
-      const placed = captionPlace(q, { w: halfW, h: halfH }, c.of ? [] : arrowsBeside(s, opts, labelSetOf(opts), c.id), opts.fontPx, others);
+      // (put down as they were typed, whatever lines they were laid in over the arrow they came from)
+      const typed = wordsSet(asTyped(c), opts, labelSetOf(opts));
+      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of ? [] : s.arrows, opts.fontPx, others);
       // (the words of a cycle's arrow stay its, put down near where it sets them; taken well away, free - and free words put down there, those of an arrow with none, its)
       const branch = c.of || placed.arrow != null ? null : branchDropped(s.cycles, s.captions, c, placed, { w: halfW, h: halfH });
       s.updateCaption(c.id, { x: placed.x, y: placed.y, arrow: placed.arrow ?? null, ...(c.of ? {} : { branch }) }, gesture);
@@ -514,8 +560,10 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       }}
       onPointerDown={onDown}
     >
-      {/* (what a press takes: the room round its words, never drawn) */}
-      <mesh args={[SQUARE, UNSEEN]} scale={[box.x1 - box.x0, box.y1 - box.y0, 1]} />
+      {/* (what a press takes: the room round its words, never drawn - over an arrow and under it, that of each part: the arrow's line between them is the arrow's) */}
+      {pressedIn(c, laid, margin).map((b, i) => (
+        <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
+      ))}
       {glowing && <LitAndShaded w={box.x1 - box.x0} h={box.y1 - box.y0} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
       {(hovered || resizing) && (
@@ -622,8 +670,12 @@ function CaptionEdge({
         // (the other edge stays where it is; this one follows the pointer)
         const fixed = c.x - side * halfW;
         const narrowest = NARROWEST_EMS * laid.fs;
-        // (a box keeps its top as its lines are broken again; words over an arrow, their middle)
+        // (a box keeps its top as its lines are broken again; words over an arrow, their middle - or, laid in lines there, their edge by it, below)
         const top = c.arrow == null ? c.y + halfH : null;
+        // (on the side of the arrow they were put, all of them from now on, as wide as they are made)
+        const kept = c.breaks ? store.getState().captions.find((o) => o.id === c.id) : undefined;
+        const out = c.apart || (kept && c.y > kept.y) ? 1 : -1;
+        const by = kept ? kept.y - out * wordsSet(kept, opts, labelSetOf(opts)).halfH : null;
         const set = labelSetOf(opts);
         const gesture = `resize-${performance.now()}`;
         const st = store.getState();
@@ -638,7 +690,7 @@ function CaptionEdge({
           const like = guide.step({ x0: Math.min(edge, fixed), x1: Math.max(edge, fixed), y0: c.y - halfH, y1: c.y + halfH }, ev);
           if (like != null && like >= narrowest) edge = fixed + side * like;
           const width = Math.abs(edge - fixed);
-          const y = top != null ? top - wordsSet({ ...c, width }, opts, set).halfH : c.y;
+          const y = top == null && by == null ? c.y : (by ?? top!) + (by != null ? out : -1) * wordsSet({ ...asTyped(c), width }, opts, set).halfH;
           store.getState().updateCaption(c.id, { width, x: (edge + fixed) / 2, y }, gesture);
         };
         const onUp = (ev: PointerEvent) => {

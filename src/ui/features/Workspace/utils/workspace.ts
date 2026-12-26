@@ -32,6 +32,7 @@ import { picturesSaved } from "./entryMarks";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
+import { arrowsAsDrawn } from "./arrowsOpened";
 import { signedAnew } from "./drawnLink";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
@@ -593,7 +594,9 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const given = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
   if (!given) return null;
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
-  const mapped = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  // (and of one: its arrows as long as their words drew them - utils/arrowsOpened)
+  const long = data.arrowsDrawnOut === true ? arrowsAsDrawn(given, { style }) : given;
+  const mapped = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(long) : long;
   // (what its molecules in 3D and its maps say of their drawings said whole, where it was saved before they did: utils/drawnLink)
   const signed = signedAnew({ atoms: mapped.atoms, bonds: mapped.bonds }, mapped.molecules3d ?? [], mapped.arrows ?? []);
   const drawn = { ...mapped, ...(mapped.molecules3d ? { molecules3d: signed.molecules } : {}), ...(mapped.arrows ? { arrows: signed.arrows } : {}) };

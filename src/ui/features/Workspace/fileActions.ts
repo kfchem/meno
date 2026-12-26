@@ -29,7 +29,8 @@ import { withLetters } from "./utils/withLetters";
 import { levelParts, pictureByLevel, pictureSvg, svgOfLevels, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { levelOf } from "../../../lib/doc/level";
 import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
-import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
+import { wordsAsLaid } from "./utils/arrowWords";
+import { wordsSet } from "../../../lib/chem/captions";
 import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -702,7 +703,7 @@ export function exportPxPerWorld(style: DrawingStyle): number {
  * What a picture of the drawing takes of the page's state besides the drawing. `names`: each atom's name drawn beside it, as its
  * number (chem/marks `atomNameItems`) - what a conversation sees of its frame (conversation/look), never a picture the person takes.
  */
-export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">> & { notes?: boolean; names?: boolean };
+export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks" | "model" | "arrows" | "captions" | "pluses" | "shapes" | "pictures" | "cycles" | "pdfs" | "texts">> & { notes?: boolean; names?: boolean };
 
 /**
  * The drawing exactly as the canvas lays it out, at the style's own size,
@@ -802,9 +803,8 @@ export function drawingLayout(
       pts.map((p) => p.y),
     );
   }
-  // (each arrow as long as the words over it and under it need, as on the canvas)
   const set = labelSetOf(opts);
-  const arrows = arrowsWithWords(model.arrows ?? [], model.captions ?? [], opts.fontPx, set, opts.pointPx);
+  const arrows = model.arrows ?? [];
   // (and the catalytic cycles' arrows, as reaction arrows are drawn: lib/chem/cycle)
   const onCycles = model.cycles?.length ? cycleThings(model, model.captions ?? [], style, model.cycles) : [];
   const pieces = [
@@ -889,7 +889,15 @@ export function drawingLayout(
       );
   }
   // and the words on the page, set as the canvas sets them
-  const words = (model.captions ?? []).flatMap((c) => {
+  // (over an arrow, in the lines the page has them in: in a picture of a part of it too, by all that stands beside them there)
+  const { model: seen, arrows: seenArrows, captions: seenWords } = aromatic;
+  const page = seen && seenArrows && seenWords ? { ...aromatic, model: seen, arrows: seenArrows, captions: seenWords } : { ...model, model, arrows };
+  const laidThere = wordsAsLaid(page, opts);
+  const inLines = (c: NonNullable<Drawn["captions"]>[number]) => {
+    const i = page.captions?.findIndex((o) => o.id === c.id && o.text === c.text && o.x === c.x && o.y === c.y) ?? -1;
+    return i < 0 ? c : { ...c, x: laidThere[i].x, y: laidThere[i].y, breaks: laidThere[i].breaks, apart: laidThere[i].apart };
+  };
+  const words = (model.captions ?? []).map(inLines).flatMap((c) => {
     const { items } = wordsSet(c, opts, set);
     parts.put(levelOf(c), { texts: items });
     return items;

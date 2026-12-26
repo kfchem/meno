@@ -1895,6 +1895,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 5 | 6 | after that, each group held under a label: the atoms its bonds out leave by (`attach`, and the electrons they lend, `lends`) in the order of the label's bonds, and which way the first of those went (`toward`), as the lengths of the bonds out tell them; what they leave open - turned over or not, another order that fits as well - and how the file had it, said beside it for the opening (`since`), and not in the file once it is saved again (docs/EDITOR-2D.md, *A group held under its label*); each label with no group under it said to come from that version (`labelSince`), for the opening to ask whether it reads otherwise now; so too in the structures a workflow keeps off the page, a large set's (`drawnCollection`) and those an earlier run of a step gave |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
+  | Workspace | 7 | 8 | nothing in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
@@ -2018,6 +2019,16 @@ opens: it is converted to the form this build saves as it is read, once.
   arrow's map is its own, and opens with every map as it was saved: gone
   through again, two reactions close together would be in doubt at every
   opening.
+
+  The same step marks a page with words over or under a reaction arrow. Up
+  to form 7 an arrow was saved as long as it was made and drawn longer for
+  its words; from form 8 on it is drawn as long as it is made, and long
+  words are laid in lines. How long an arrow lay is measured by its words in
+  the page's style - a copy's, by the labels' size it says - so
+  `utils/arrowsOpened` does so as the page opens or the copy is read, once,
+  and gives the arrow that length: the page opens as it was left, its words
+  on the lines they were typed in, and the arrow is made shorter by hand
+  like any other. The mark is not kept.
 
 ### A step's jobs
 

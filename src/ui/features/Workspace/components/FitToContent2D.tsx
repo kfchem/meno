@@ -17,6 +17,7 @@ import { besideColumn, setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
+import { wordsAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { atomsTaken, cornersOf } from "../utils/selection";
@@ -121,7 +122,7 @@ export default function FitToContent2D({
       bounds.max = { x: Math.max(bounds.max.x, scheme.x1), y: Math.max(bounds.max.y, scheme.y1) };
     }
     // and the words on the page, as they are set
-    for (const c of captions) {
+    for (const c of wordsAsLaid({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts }, opts)) {
       const set = wordsSet(c, opts, labelSetOf(opts));
       bounds.min = { x: Math.min(bounds.min.x, c.x - set.halfW), y: Math.min(bounds.min.y, c.y - set.halfH) };
       bounds.max = { x: Math.max(bounds.max.x, c.x + set.halfW), y: Math.max(bounds.max.y, c.y + set.halfH) };

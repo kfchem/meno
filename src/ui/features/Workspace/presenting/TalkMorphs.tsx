@@ -5,7 +5,7 @@ import type * as THREE from "three";
 import { useEditor, useEditorStore } from "../store";
 import type { Arrow, EditorState, Shape, Slide, Thing } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { labelSetOf, type LayoutOptions, type Vec2 } from "../../../../lib/chem/layout2d";
+import { type LayoutOptions, type Vec2 } from "../../../../lib/chem/layout2d";
 import { pushMeasures } from "../../../../lib/chem/pushArrow";
 import { arrowMeasures } from "../../../../lib/chem/reactionArrow";
 import type { Relation } from "../../../../lib/chem/relation";
@@ -14,7 +14,7 @@ import { asBonds, bondLinePtOf, moved } from "../../../../lib/chem/shapes";
 import { resolveStyle, type DrawingStyle } from "../../../../lib/chem/style";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import { Becoming2D } from "../components/Becoming2D";
-import { drawnArrows } from "../components/drawnArrows";
+import { wordsAsLaid } from "../utils/arrowWords";
 import { useDrawnLayout } from "../components/drawnLayoutContext";
 import { POINT_FALLBACK, SHAPES_STEP, SHAPES_Z } from "../components/shapeLayer";
 import { useStyle3D } from "../style3d";
@@ -60,13 +60,13 @@ function betweenOf(st: EditorState, { from, into, slides }: Morph, { opts, laidA
   };
   switch (from.thing) {
     case "arrow": {
-      const two = both(drawnArrows(st, null, opts, labelSetOf(opts)));
+      const two = both(st.arrows);
       if (!two) return null;
       const seen = (a: Arrow, by: Vec2) => ({ arrow: { ...a, x: a.x - by.x, y: a.y - by.y }, measures: arrowMeasures(resolveStyle(style, a.look), NOMINAL_BOND_LENGTH), color: a.color ?? opts.bondColor ?? "black" });
       return { between: { arrows: [seen(two[0], d), seen(two[1], e)] }, as: ofOne(oneForm(...two)) };
     }
     case "caption": {
-      const two = both(st.captions);
+      const two = both(wordsAsLaid(st, opts));
       if (!two) return null;
       const [p, q] = two;
       return { between: { words: [{ ...p, x: p.x - d.x, y: p.y - d.y }, { ...q, x: q.x - e.x, y: q.y - e.y }] }, as: "one" };

@@ -51,6 +51,7 @@ import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type La
 import { labelSidesKept } from "./utils/labelSide";
 import { newOnTop } from "./utils/newOnTop";
 import { flatKeptLetGo } from "./utils/flatMemory";
+import { wordsAsLaid } from "./utils/arrowWords";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
@@ -60,7 +61,7 @@ import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
-import { arrowsWithWords, inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -2525,7 +2526,7 @@ function withWordsByHeads(doc: WorkspaceDocument, was: Arrow, now: Arrow, wordsB
 
 /**
  * `doc` with one more head on the arrow `id`, on a branch of its line (lib/chem/arrowBranches `headAdded`), on the side with room for
- * it: a reaction's arrow with a head at its point (`branchable`), as it is drawn with its words. A structure of no reaction yet may
+ * it: a reaction's arrow with a head at its point (`branchable`), among its words as they are laid. A structure of no reaction yet may
  * stand past where it goes: what it is for. Nothing else moves, its words neither.
  */
 export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocument {
@@ -2533,8 +2534,7 @@ export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocum
   if (!made || !branchable(made) || headsOf(made) >= HEADS_MOST) return doc;
   const opts = editorLayoutOptions(styleOf(doc.style));
   const set = labelSetOf(opts);
-  const [drawn] = arrowsWithWords([made], doc.captions ?? [], opts.fontPx, set, opts.pointPx);
-  const words = (doc.captions ?? []).flatMap((c) => {
+  const words = wordsAsLaid(doc, opts).flatMap((c) => {
     const { halfW, halfH } = wordsSet(c, opts, set);
     return [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => ({ x: c.x + i * halfW, y: c.y + j * halfH })));
   });
@@ -2544,7 +2544,7 @@ export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocum
   // (what stands at an arrow's tail or past a head of it: this one's, or another's)
   const sides = doc.arrows.filter(betweenStructures).map((a) => headSides(doc.model, a, doc.pluses, NOMINAL_BOND_LENGTH));
   const ofReactions = new Set(sides.flatMap((s) => [...s.reactants, ...s.heads.flatMap((h) => h.products)]).flat());
-  return withArrowLaid(doc, id, headAdded(made, headRoom(drawn, [...atoms, ...others], [...atoms.filter((a) => ofReactions.has(a.id)), ...others], NOMINAL_BOND_LENGTH)));
+  return withArrowLaid(doc, id, headAdded(made, headRoom(made, [...atoms, ...others], [...atoms.filter((a) => ofReactions.has(a.id)), ...others], NOMINAL_BOND_LENGTH)));
 }
 
 /** The most heads an arrow is given. */

@@ -4,13 +4,13 @@
  * page and its selection, and changes nothing.
  */
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
-import { arrowsWithWords } from "../../../../lib/chem/captions";
 import { labelFont } from "../../../../lib/chem/labelFonts";
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import type { LayoutOptions } from "../../../../lib/chem/layout2d";
 import { refAtoms } from "../../../../lib/chem/reference";
 import { isFree } from "../../../../lib/chem/relation";
-import { editorLayoutOptions } from "../layoutOptions";
 import type { EditorState, Slide, SlideStep, Thing, ThingKind } from "../store/types";
+import { editorLayoutOptions } from "../layoutOptions";
+import { wordsAsLaid, type Laid } from "../utils/arrowWords";
 import { selectedBox, type Box } from "../utils/extent";
 import { noneSelected } from "../utils/guiding";
 import { freeOrbitalBox } from "../utils/orbitals";
@@ -85,12 +85,6 @@ export function groupOfThings(page: Pick<GroupPage, "model">, things: readonly T
   return joined(structures(page, atoms), ...things.flatMap((t) => ("thing" in t ? [{ [SELECTED[t.thing].group]: [t.id] }] : [])));
 }
 
-/** Arrows as long as they are drawn: their words may need more than they were made. */
-function asDrawn(captions: EditorState["captions"], arrows: EditorState["arrows"], style: DrawingStyle) {
-  const opts = editorLayoutOptions(style);
-  return arrowsWithWords(arrows, captions, opts.fontPx, labelSetOf(opts), opts.pointPx);
-}
-
 type Part = Pick<EditorState["model"], "atoms" | "bonds">;
 const parted = new WeakMap<object, Map<number, Part>>();
 
@@ -111,6 +105,17 @@ export function partsOf(model: EditorState["model"]): Map<number, Part> {
   parted.set(model, parts);
   return parts;
 }
+
+/** The style's layout options, the same object while the style and the letters to be had are: words laid with them are laid once a page. */
+const optsOf = (style: DrawingStyle): LayoutOptions => {
+  const font = labelFont(undefined);
+  const had = optsHad.get(style);
+  if (had?.font === font) return had.opts;
+  const opts = editorLayoutOptions(style);
+  optsHad.set(style, { font, opts });
+  return opts;
+};
+const optsHad = new WeakMap<DrawingStyle, { font: unknown; opts: LayoutOptions }>();
 
 const boxes = new WeakMap<object, { of: readonly unknown[]; box: Box | null }>();
 
@@ -153,8 +158,8 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
   const g = groupOfThings(st, [t]);
   const arrow = t.thing === "arrow" ? st.arrows.find((x) => x.id === t.id) : undefined;
   const caption = t.thing === "caption" ? st.captions.find((x) => x.id === t.id) : undefined;
-  // (an arrow as long as its own words need)
-  const words = arrow ? st.captions.filter((c) => c.arrow === arrow.id) : [];
+  // (words over an arrow in the lines they lie in there, by all that is on the page)
+  const words: Laid | undefined = caption?.arrow != null ? (wordsAsLaid(st, optsOf(style)).find((c) => c.id === caption.id) ?? caption) : caption;
   const work = () =>
     selectedBox(
       {
@@ -169,14 +174,14 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
         selArrows: new Set(g.arrows),
         selPluses: new Set(g.pluses),
         selCaptions: new Set(g.captions),
-        arrows: arrow ? asDrawn(words, [arrow], style) : [],
+        arrows: arrow ? [arrow] : [],
         pluses: st.pluses.filter((p) => g.pluses.includes(p.id)),
-        captions: caption ? [caption] : [],
+        captions: words ? [words] : [],
       },
       style,
     );
   const lettered = arrow ?? caption;
-  if (lettered) return boxKept(lettered, words, style, work);
+  if (lettered) return boxKept(lettered, words?.breaks ? [words.x, words.y, String(words.breaks), words.apart?.over, words.apart?.x, words.apart?.y] : [], style, work);
   // (a molecule as it is turned and shown: all its atoms are asked for)
   const solid = t.thing === "molecule" ? st.molecules3d.find((x) => x.id === t.id) : undefined;
   return solid ? boxKept(solid, [st.turns3d[solid.id], st.frames3d[solid.id], st.docStyle3d], style, work) : work();

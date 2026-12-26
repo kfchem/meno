@@ -11,10 +11,11 @@
  * stay apart from the arrow they stand by: deleting or moving the arrow alone leaves them, as on the page. The workspace's style is
  * never changed: only single atoms, bonds, arrows and words in the frame are coloured.
  */
+import { wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { setArrowForm as arrowFormSet, type WorkspaceDocument } from "../document";
 import type { ArrowFormPatch, Caption } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { captionPlace, captionSet, drawnOutForWords, stylesOf, wordsSet } from "../../../../lib/chem/captions";
+import { captionPlace, captionSet, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowReach, headsOf } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
@@ -197,13 +198,6 @@ export function makeOrbital(d: () => WorkspaceDocument, calls: PageCalls, p: Orb
 /** Words put down, planned: what they say, where their middle goes, and the arrow they are over, or the structure they belong to. */
 export type WordsPlan = { text: string; x: number; y: number; arrow?: number; of?: number };
 
-/** The reaction arrows as they are drawn: each as long as its words need (lib/chem/captions `drawnOutForWords`), as the canvas draws them. */
-function arrowsDrawn(d: WorkspaceDocument) {
-  const { opts, set } = sizesOf(d);
-  const words = (d.captions ?? []).filter((c) => c.arrow != null).map((c) => ({ arrow: c.arrow, x: c.x, y: c.y, ...halves(wordsSet(c, opts, set)) }));
-  return drawnOutForWords(d.arrows, words, opts.fontPx);
-}
-
 const halves = (r: { halfW: number; halfH: number }) => ({ halfW: r.halfW, halfH: r.halfH });
 
 /** What words are kept clear of where they are put at a place: each bond's line, each label, each arrow, "+" and words, and what else lies there. */
@@ -225,13 +219,13 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   }
   for (const a of d.model.atoms) out.push({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
   out.push(...labelBoxes(labelledPart(d.model), style));
-  for (const a of arrowsDrawn(d)) {
+  for (const a of d.arrows) {
     const pts = arrowReach(a);
     out.push({ x0: Math.min(...pts.map((q) => q.x)) - pad, y0: Math.min(...pts.map((q) => q.y)) - pad, x1: Math.max(...pts.map((q) => q.x)) + pad, y1: Math.max(...pts.map((q) => q.y)) + pad });
   }
   const r = opts.fontPx / 2;
   for (const p of d.pluses) out.push({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
-  for (const c of d.captions ?? []) out.push(captionBox(c, opts));
+  for (const c of wordsAsLaid(d, opts)) out.push(captionBox(c, opts));
   // (the arrows between atoms and electron arrows, along their curves)
   for (const pts of laidRelations(d).values()) for (const q of pts) out.push({ x0: q.x - pad, y0: q.y - pad, x1: q.x + pad, y1: q.y + pad });
   // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it; a PDF by all it covers)
@@ -272,7 +266,7 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const id = "problem" in read || !("thing" in read.ref) || read.ref.thing !== "arrow" ? null : read.ref.id;
     if (id == null) return no("Words go over or under a reaction arrow", `Name one, as arrow:2 - not ${name.slice(0, 40)}`, '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
     if (!s.arrow.includes(id)) return notThere(name.slice(0, 60), '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
-    const a = arrowsDrawn(page).find((x) => x.id === id)!;
+    const a = page.arrows.find((x) => x.id === id)!;
     // (which of its heads they are for is not said by the arrow's name)
     if (headsOf(a) > 1) return no("That arrow has several heads, and words go by one of them", "Put them at a place, over the line to the head they are for", WORDS_EXAMPLE);
     // (on the side asked: over it, the side up the page - an upright arrow's left - under it the other)
@@ -282,11 +276,10 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const side = place === "over" ? up : -up;
     const others = (page.captions ?? []).map((c) => ({ ...c, ...halves(wordsSet(c, opts, set)) }));
     const at = captionPlace({ x: a.x + nx * side * 1e-3, y: a.y + ny * side * 1e-3 }, half, [a], opts.fontPx, others);
-    // (nor on a PDF, the words or the arrow, drawn as long as they need)
-    const drawn = arrowReach(arrowsDrawn({ ...page, captions: [...(page.captions ?? []), { id: -1, text, x: at.x, y: at.y, arrow: id }] }).find((x) => x.id === id)!);
-    const line = { x0: Math.min(...drawn.map((q) => q.x)), x1: Math.max(...drawn.map((q) => q.x)), y0: Math.min(...drawn.map((q) => q.y)), y1: Math.max(...drawn.map((q) => q.y)) };
-    if (at.arrow !== id || onPdf(page, box(at.x, at.y)) || onPdf(page, line)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
-    if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
+    // (nor on a PDF, laid as they will be: in lines, where they are too long for the room there)
+    const lies = captionBox(wordsLaidAmong(page, { id: -1, text, x: at.x, y: at.y, arrow: id }, opts), opts);
+    if (at.arrow !== id || onPdf(page, lies)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
+    if (frame && !within(lies, frame)) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: at.x, y: at.y, arrow: id } };
   }
   if (place === "of") {

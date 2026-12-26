@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { wordsAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
@@ -133,7 +134,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
     ];
     // (its words, each set as the page sets it)
     const set = labelSetOf(opts);
-    const words = (was.captions ?? []).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
+    const words = wordsAsLaid(was, opts).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
     const lobes = orbitalShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
     return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words, lobes };
   }, [gone, left, opts, laidAt, style]);

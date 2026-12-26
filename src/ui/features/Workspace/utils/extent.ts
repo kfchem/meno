@@ -13,6 +13,7 @@ import { bondLinePtOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
 import { shapeExtent } from "../../../../lib/chem/shapeWords";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
+import { wordsAsLaid } from "./arrowWords";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 
 /** The box round an arrow's line: its ends and the corners it turns at. */
@@ -84,9 +85,11 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const p of among.pluses) take(p.x - opts.fontPx / 2, p.y - opts.fontPx / 2, p.x + opts.fontPx / 2, p.y + opts.fontPx / 2);
+  // (words over an arrow in the lines they lie in, on both sides of it)
+  const lying = among.captions.some((c) => c.arrow != null) ? new Map(wordsAsLaid(st, opts).map((c) => [c.id, c])) : null;
   for (const c of among.captions) {
     // (at their own size, their letters as they are marked)
-    const b = captionBox(c, opts);
+    const b = captionBox(lying?.get(c.id) ?? c, opts);
     take(b.x0, b.y0, b.x1, b.y1);
   }
   // the molecules in 3D, as each is turned and shown now
@@ -190,7 +193,7 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
     out.push(arrowBox(a));
   }
   for (const p of st.pluses) if (!taken(among.pluses, p.id)) out.push({ x0: p.x - opts.fontPx / 2, y0: p.y - opts.fontPx / 2, x1: p.x + opts.fontPx / 2, y1: p.y + opts.fontPx / 2 });
-  for (const c of st.captions) {
+  for (const c of wordsAsLaid(st, opts)) {
     if (taken(among.captions, c.id) || c.id === leave?.caption) continue;
     out.push(captionBox(c, opts));
   }

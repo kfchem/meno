@@ -5,6 +5,7 @@ import { addFallbackGlyphs } from "../../../../lib/chem/labelFonts";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { selectedBox } from "../utils/extent";
 import { smallPicture, thingName } from "./stepPicture";
 import { boxOfThing, groupOfThings, pairsLit, slideUnder, stepsLit, stepTargets, thingsOnPage, thingsSelected, thingUnderPointer } from "./stepThings";
 
@@ -110,7 +111,7 @@ describe("what a step names, on the page", () => {
     expect(box({ ...st, captions: [{ id: 1, x: -7, y: 0, text: "among its atoms" }] as unknown as typeof st.captions }, 1)).toEqual(propane);
   });
 
-  it("the box of words, and of an arrow with its words, follows them, and is not worked out again for others", () => {
+  it("the box of words follows them, an arrow's stays, and neither is worked out again for others", () => {
     const st = page([], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux", arrow: 1 }, { id: 2, x: 0, y: 9, text: "\u2603" }] })();
     const box = (s: typeof st, thing: "arrow" | "caption", id: number) => boxOfThing(s, { thing, id }, ACS_1996)!;
     const [arrow, words, other] = [box(st, "arrow", 1), box(st, "caption", 1), box(st, "caption", 2)];
@@ -118,7 +119,7 @@ describe("what a step names, on the page", () => {
     const moved = set(2, { x: 3 });
     expect([box(moved, "arrow", 1) === arrow, box(moved, "caption", 1) === words, box(moved, "caption", 2).x1 > other.x1]).toEqual([true, true, true]);
     const longer = set(1, { text: "reflux for a long while" });
-    expect([box(longer, "arrow", 1).x1 > arrow.x1, box(longer, "caption", 1).x1 > words.x1]).toEqual([true, true]);
+    expect([box(longer, "arrow", 1), box(longer, "caption", 1).x1 > words.x1]).toEqual([arrow, true]);
     // (a letter no typeface had, come since)
     addFallbackGlyphs({ has: (ch) => ch === "\u2603", advance: () => 9, hull: () => [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 1 }], capHeight: 0.7 });
     expect(box(st, "caption", 2).x1).toBeGreaterThan(other.x1);
@@ -160,12 +161,22 @@ describe("what a step names, on the page", () => {
     expect(propane.x1).toBeLessThan(4);
   });
 
-  it("an arrow's box is as long as it is drawn: longer than it was made, where its words need more", () => {
+  it("an arrow's box is as long as it is made, and its words' goes round their lines on both sides of it, as something comes near", () => {
     const long = { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux for a long while", arrow: 1 }] };
     const arrow = (c: Partial<WorkspaceDocument>) => boxOfThing(page([], c)(), { thing: "arrow", id: 1 }, ACS_1996)!;
     expect(arrow({ ...long, captions: [] })).toMatchObject({ x0: -2, x1: 2 });
-    expect(arrow(long).x0).toBeLessThan(-4);
-    expect(arrow(long).x1).toBeCloseTo(-arrow(long).x0, 9);
+    expect(arrow(long)).toEqual(arrow({ ...long, captions: [] }));
+    const st = page([], { ...long, model: { atoms: [], bonds: [] }, pictures: [] })();
+    const words = (s: typeof st) => boxOfThing(s, { thing: "caption", id: 1 }, ACS_1996)!;
+    const typed = words(st);
+    expect(typed.y0).toBeGreaterThan(0);
+    // (a "+" put at either end of the arrow, the words' own object the same)
+    const near = words({ ...st, pluses: [{ id: 1, x: -3, y: 1 }, { id: 2, x: 3, y: 1 }] });
+    expect([near.x1 < typed.x1, near.x0 > typed.x0, near.y0 < 0, near.y1 > 0]).toEqual([true, true, true, true]);
+    expect(words(st)).toEqual(typed);
+    // (chosen, the box round them is the same)
+    const chosen = { ...st, pluses: [{ id: 1, x: -3, y: 1 }, { id: 2, x: 3, y: 1 }], selCaptions: new Set([1]) };
+    expect(selectedBox(chosen, ACS_1996)).toEqual(near);
   });
 });
 

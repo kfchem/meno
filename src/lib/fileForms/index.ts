@@ -9,6 +9,7 @@
  * Kept apart from the rest of Meno: this folder works on the data as JSON reads it and imports nothing from outside itself.
  */
 import { arrangementsUntold, savedUnmarked } from "./arrangementsUntold";
+import { arrowsDrawnOut } from "./arrowsDrawnOut";
 import { cageCentresMarked } from "./cageCentresMarked";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
@@ -44,6 +45,9 @@ const ELECTRONS_MARKED: Step = [electronsAsRelations, savedUnmarked];
  */
 const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn];
 
+/** Each arrow's atom map of its own structures, and each arrow as long as its words drew it: marked, for the page that opens it. */
+const ARROWS_MARKED: Step = [mapsOfEarlierForm, arrowsDrawnOut];
+
 /**
  * Each kind's forms: the first a file of it may be in - a file that says no form is in it - and the converters, in order, each step from
  * one form to the next. The form written now is the one the last comes to.
@@ -57,13 +61,13 @@ export const FORMS: Readonly<Record<SavedKind, { readonly first: number; readonl
     // hashes, then a group under a label bound by its own atoms, one to a bond, and turned over with its label;
     // 6 to 7: what the file leaves unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H
     // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form); 7 to 8: each
-    // arrow's atom map of its own structures
-    converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, mapsOfEarlierForm],
+    // arrow's atom map of its own structures, and each arrow as long as it is drawn
+    converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, ARROWS_MARKED],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4, from what version 0.1.37 wrote: a cage's
   // stereocentre on a ring that looks flat, then a group under a label, as a workspace's; 4 to 5: what it leaves unsaid of the arrangement
-  // round such a centre; 5 to 6: each arrow's atom map of its own structures
-  [RECORD]: { first: 1, converters: [ELECTRONS_MARKED, numbersAsKinds, FROM_0_1_37, arrangementsUntold, mapsOfEarlierForm] },
+  // round such a centre; 5 to 6: each arrow's atom map of its own structures, and each as long as it is drawn
+  [RECORD]: { first: 1, converters: [ELECTRONS_MARKED, numbersAsKinds, FROM_0_1_37, arrangementsUntold, ARROWS_MARKED] },
 };
 
 /** The form a kind is written in by this Meno. */

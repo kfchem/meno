@@ -538,8 +538,9 @@ function piecesWide(w: { text: string; src: readonly number[] }, styles: readonl
   };
 }
 
-/** A caption's lines as they are laid: as typed - or, given a `width`, each typed line broken into lines no wider than it - and each letter's style, by its place in the text. */
-function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[]): Laid[] {
+/** A caption's lines as they are laid: as typed - or, given a `width`, each typed line broken into lines no wider than it, or given `breaks`, where lines begin besides the typed ones - and each letter's style, by its place in the text. */
+function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[], breaks?: readonly number[]): Laid[] {
+  if (breaks?.length && !(width != null && width > 0)) return linesBroken(text, fontSize, breaks);
   const out: Laid[] = [];
   const runsOf = (t: string, src: readonly number[]) => captionRuns(t, src.map((i) => styles[i]));
   let at = 0;
@@ -637,6 +638,27 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
   return out;
 }
 
+/** A caption's typed lines, each broken where a line begins (`breaks`): what is on each, without the spaces at its ends. */
+function linesBroken(text: string, fontSize: number, breaks: readonly number[]): Laid[] {
+  const out: Laid[] = [];
+  let at = 0;
+  for (const typed of text.split("\n")) {
+    const indent = (listItem(typed)?.level ?? 0) * LIST_INDENT * fontSize;
+    const starts = [0, ...breaks.map((b) => b - at).filter((b) => b > 0 && b < typed.length)];
+    starts.forEach((from, k) => {
+      const part = typed.slice(from, starts[k + 1]);
+      const first = at + from + (part.length - part.trimStart().length);
+      const said = part.trim();
+      out.push({ ...spacesSet(said, first), ends: k === starts.length - 1, indent });
+    });
+    at += typed.length + 1;
+  }
+  return out;
+}
+
+/** Letters as they are set - a tab as a space - each with its place, the first at `first`. */
+const spacesSet = (said: string, first: number) => ({ text: said.replace(/[^\S ]/g, " "), src: Array.from({ length: said.length }, (_, k) => first + k) });
+
 /**
  * A caption's lines: as typed - or, given a `width`, each typed line broken
  * at its spaces into lines no wider than it, as many words on each as fit,
@@ -645,8 +667,8 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
  * comma or a closing bracket, or before an opening one, where one fits
  * (breakIn).
  */
-export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number): string[] {
-  return linesOf(text, fontSize, set, width, []).map((l) => l.text);
+export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: readonly number[]): string[] {
+  return linesOf(text, fontSize, set, width, [], breaks).map((l) => l.text);
 }
 
 /** A caption set: its lines - or words - each a text the drawing draws as it draws a label, and how far its ink reaches either way of its middle. */
@@ -662,7 +684,7 @@ export type CaptionWords = CaptionSet & { words: { x: number; y: number; w: numb
  * in, broken into lines as wide as `width` where it is given one; each line
  * lying in that width - or the widest line's - as `align` says, a list's
  * lines in from its edge; its letters set as `marks` mark them. Blank lines
- * keep their room.
+ * keep their room. Without a width, lines begin where `breaks` say, too.
  */
 export function captionSet(
   text: string,
@@ -674,8 +696,10 @@ export function captionSet(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
+  breaks?: readonly number[],
+  apart?: Apart,
 ): CaptionSet {
-  const { items, halfW, halfH } = setWords(text, x, y, fontSize, set, width, align, false, marks, lineEms);
+  const { items, halfW, halfH } = setWords(text, x, y, fontSize, set, width, align, false, marks, lineEms, breaks, apart);
   return { items, halfW, halfH };
 }
 
@@ -695,8 +719,10 @@ export function captionWords(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
+  breaks?: readonly number[],
+  apart?: Apart,
 ): CaptionWords {
-  return setWords(text, x, y, fontSize, set, width, align, true, marks, lineEms);
+  return setWords(text, x, y, fontSize, set, width, align, true, marks, lineEms, breaks, apart);
 }
 
 /** Each laid line's letters across: where each place in it lies - before each letter, and at its end - and where it begins, as `align` lays it in `box` about `x`. */
@@ -750,6 +776,22 @@ function boxOf(laid: readonly Laid[], fontSize: number, set: LabelSet, width: nu
   return laid.reduce((most, l) => Math.max(most, l.indent + runsWidth(captionRuns(l.text, l.src.map((i) => styles[i]), l.cut), fontSize, set)), 0);
 }
 
+/**
+ * A caption's lines in two parts, as words over an arrow go on under it (ui/features/Workspace/utils/arrowWords): the first `over`
+ * lines, and the rest, `x` further across and `y` further down than they would follow - the caption's middle still halfway between its
+ * first line's and its last's.
+ */
+export type Apart = { over: number; x: number; y: number };
+
+/** Where the lines of a caption lie, `step` apart, about `y`: how far up from it the first of `n` is, and each line. */
+function linesAt(y: number, n: number, step: number, apart?: Apart): { top: number; at: (i: number) => number } {
+  const top = ((n - 1) / 2) * step + (apart?.y ?? 0) / 2;
+  return { top, at: (i) => y + top - i * step - (apart && i >= apart.over ? apart.y : 0) };
+}
+
+/** The lines' letters across (`across`), each part's (`Apart`) about its own middle. */
+const acrossApart = (xs: number[][], apart?: Apart): number[][] => (apart?.x ? xs.map((l, i) => l.map((x) => x + (i < apart.over ? -apart.x : apart.x) / 2)) : xs);
+
 function setWords(
   text: string,
   x: number,
@@ -761,15 +803,16 @@ function setWords(
   byWord: boolean,
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
+  breaks?: readonly number[],
+  apart?: Apart,
 ): CaptionWords {
   const styles = stylesOf(text.length, marks);
-  const lines = linesOf(text, fontSize, set, width, styles);
-  const step = fontSize * lineEms;
-  const top = ((lines.length - 1) / 2) * step;
+  const lines = linesOf(text, fontSize, set, width, styles, breaks);
+  const { top, at: lineAt } = linesAt(y, lines.length, fontSize * lineEms, apart);
   const box = boxOf(lines, fontSize, set, width, styles);
-  const xs = across(lines, x, box, fontSize, set, align, styles);
+  const xs = acrossApart(across(lines, x, box, fontSize, set, align, styles), apart);
   // (how far it reaches: half a line's height at the least, half its width, and its ink - a subscript's drop, a capital's height)
-  let halfW = box / 2;
+  let halfW = (box + Math.abs(apart?.x ?? 0)) / 2;
   let halfH = fontSize / 2 + top;
   const items: TextItem[] = [];
   const words: { x: number; y: number; w: number }[] = [];
@@ -789,7 +832,7 @@ function setWords(
     items.push(item);
   };
   lines.forEach((line, i) => {
-    const lineY = y + top - i * step;
+    const lineY = lineAt(i);
     const ms = [...line.text.matchAll(/\S+/g)];
     // spread to both edges, or word by word: each word where it falls
     if ((align === "justify" && !line.ends && ms.length > 1) || byWord) {
@@ -801,8 +844,13 @@ function setWords(
   return { items, halfW, halfH, words };
 }
 
-/** Words on the page as a caption keeps them: their text, where their middle is, how wide and how they lie, their own size, typeface and line spacing, and their letters' marks. */
-export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[] };
+/**
+ * Words on the page as a caption keeps them: their text, where their middle is, how wide and how they lie, their own size, typeface and
+ * line spacing, and their letters' marks. `breaks`: where lines begin besides the typed ones, as words over an arrow are laid in the
+ * room they have (ui/features/Workspace/utils/arrowWords), and `apart`, those that go on under it - worked out as they are drawn, in no
+ * caption kept.
+ */
+export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[]; breaks?: readonly number[]; apart?: Apart };
 
 /** The way words are set: the drawing's labels' (`set`), in their own typeface where they have one. */
 export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
@@ -818,7 +866,7 @@ export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
  * `TextItem.fontPx`, `TextItem.family`).
  */
 export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET, at?: { x: number; y: number }): CaptionSet {
-  const s = captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c));
+  const s = captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
   return c.font ? { ...s, items: s.items.map((t) => ({ ...t, family: c.font })) } : s;
 }
 
@@ -865,14 +913,15 @@ export function captionPlaces(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
+  breaks?: readonly number[],
+  apart?: Apart,
 ): CaptionPlaces {
   const styles = stylesOf(text.length, marks);
-  const laid = linesOf(text, fontSize, set, width, styles);
-  const step = fontSize * lineEms;
-  const top = ((laid.length - 1) / 2) * step;
+  const laid = linesOf(text, fontSize, set, width, styles, breaks);
+  const { at: lineAt } = linesAt(y, laid.length, fontSize * lineEms, apart);
   const box = boxOf(laid, fontSize, set, width, styles);
-  const xsOf = across(laid, x, box, fontSize, set, align, styles);
-  const lines = laid.map((l, i) => ({ y: y + top - i * step, x0: xsOf[i][0], x1: xsOf[i][l.text.length] }));
+  const xsOf = acrossApart(across(laid, x, box, fontSize, set, align, styles), apart);
+  const lines = laid.map((l, i) => ({ y: lineAt(i), x0: xsOf[i][0], x1: xsOf[i][l.text.length] }));
   // (each letter set: on its line, where its place is)
   const before = new Map<number, { line: number; j: number }>();
   laid.forEach((l, li) => l.src.forEach((s, j) => before.set(s, { line: li, j })));
@@ -942,7 +991,7 @@ export function inArrowReach(at: { x: number; y: number }, half: { w: number; h:
   return Math.abs(along) <= a.length / 2 && Math.abs(across) <= ARROW_REACH * fontSize + half.h;
 }
 
-/** How far either way of an arrow's middle its middle part reaches, as a share of the length it was made: words standing there draw it out (`wordsNeed`). */
+/** How far either way of an arrow's middle its middle part reaches, as a share of the length it was made: words standing there are laid in the room by it (ui/features/Workspace/utils/arrowWords). */
 export const MIDDLE_SHARE = 1 / 6;
 
 /**
@@ -998,7 +1047,7 @@ export function captionPlace(
   return { x: a.x + nx * out, y: a.y + ny * out, arrow: a.id };
 }
 
-/** How far an arrow reaches past the words over it or under it, at either end, in ems. */
+/** How far an arrow drawn out for its words reaches past those over it or under it, at either end, in ems. */
 export const ARROW_PAST_WORDS = 0.75;
 
 /** Words over or under an arrow (`arrow`), where their middle is and how far they reach either way of it. */
@@ -1033,9 +1082,10 @@ export function wordsNeed(
 }
 
 /**
- * The arrows as they are drawn: each as long as it was made, or - its
- * words needing more - as long as they need (`wordsNeed`), its middle where
- * it is (the maintainer, 2026-10-11).
+ * The arrows drawn out for their words, as pages of an earlier form had them
+ * (ui/features/Workspace/utils/arrowsOpened) and a drawing laid out anew may:
+ * each as long as it was made, or - its words needing more - as long as they
+ * need (`wordsNeed`), its middle where it is.
  */
 export function withWordsNeed<A extends LaidArrow & { id: number }>(arrows: readonly A[], need: ReadonlyMap<number, number>): A[] {
   return arrows.map((a) => {
@@ -1047,7 +1097,7 @@ export function withWordsNeed<A extends LaidArrow & { id: number }>(arrows: read
 }
 
 /**
- * The arrows as they are drawn with `words` over them and under them: each
+ * The arrows drawn out for `words` over them and under them: each
  * as long as they need (`wordsNeed`, `withWordsNeed`), and one with several
  * heads drawn out along its shaft for the words of each of its lines
  * (lib/chem/arrowBranches `drawnOutFor`), by the same rule.
@@ -1076,6 +1126,23 @@ export function arrowsWithWords<A extends LaidArrow & { id: number }>(
       return { arrow: c.arrow, x: c.x, y: c.y, halfW: s.halfW, halfH: s.halfH };
     });
   return drawnOutForWords(arrows, words, fontSize);
+}
+
+/** Words in lines as two parts, each by itself about the same middle: the first `over` of their lines, and the rest. */
+export function wordsParts(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet, over: number): [CaptionSet, CaptionSet] {
+  const typed = [...c.text.matchAll(/\n/g)].map((m) => m.index + 1);
+  const cut = [...typed, ...(c.breaks ?? [])].sort((p, q) => p - q)[over - 1];
+  const styles = stylesOf(c.text.length, c.marks);
+  const part = (from: number, to: number) =>
+    wordsSet({ ...c, text: c.text.slice(from, to), marks: marksOf(styles.slice(from, to)), breaks: c.breaks?.filter((b) => b > from && b < to).map((b) => b - from), apart: undefined }, sizes, set, { x: 0, y: 0 });
+  return [part(0, typed.includes(cut) ? cut - 1 : cut), part(cut, c.text.length)];
+}
+
+/** How wide the part of words from one place in their text up to another is, set as they are (`wordsSet`), on a line of its own. */
+export function partWide(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET): (from: number, to: number) => number {
+  const styles = stylesOf(c.text.length, c.marks);
+  const [fs, own] = [wordsFontPx(c, sizes), wordsLabelSet(c, set)];
+  return (from, to) => runsWidth(captionRuns(c.text.slice(from, to), styles.slice(from, to)), fs, own);
 }
 
 /** Words' marks with all their letters set as `r` says: bold, italics, a colour, raised or lowered - or (toggled) off where all have it. */
