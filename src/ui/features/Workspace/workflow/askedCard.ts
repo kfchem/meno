@@ -66,6 +66,8 @@ export const answersHigh = (lines: readonly number[]): number => lines.reduce((s
 /** An open row's answers, as they are offered: those to be drawn - each called as `called` says, a stereoisomer nothing; `wide`, one to a line - then those in words; `of`, what is asked, which says what one drawn and called nothing is (asked `drawnNamed`). */
 export type Offered = { of?: AskedQuestion["kind"]; pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
 /** How tall each line of them is. */
+/** The one answer a question offers, in words, where it has no other: its row's line is that answer, pressed at once - nothing to choose among. */
+export const soleAnswer = (o: Offered | undefined): readonly [choice: string, name: string] | undefined => (o && !o.pictures.length && o.words.length === 1 ? o.words[0] : undefined);
 export const linesOf = (o: Offered): number[] => [...(o.wide ? o.pictures.map(() => ANSWERS.pair as number) : []), ...answerLines(o.wide ? 0 : o.pictures.length, o.words.map(([, name]) => name))];
 
 /** Where each answer's box lies, all of them open, in the order they are offered: right of the choices' left edge and below their closed row, in page px. */

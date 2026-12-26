@@ -41,7 +41,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
-import { bringingNow, leftNow, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
+import { arrowsLeft, bringingNow, leftNow, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
@@ -312,7 +312,8 @@ export function connectStoreToDocument(
       const at = performance.now();
       const left = change === "edit" || through ? leftNow(prev.leaving, prev.model, mirrored.model, at, prev.appeared, prev.sel, through) : prev.leaving;
       const ringed = ringsLeft(left, prev.leaving, { circles: prev.aromaticRings, fills: prev.ringFills }, { circles: mirrored.aromaticRings, fills: mirrored.ringFills });
-      const leaving = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
+      const related = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
+      const leaving = arrowsLeft(related, prev.leaving, prev.arrows, mirrored.arrows);
       const appeared = through ? returnedNow(prev.appeared, prev.model, mirrored.model, at) : prev.appeared;
       // (the slides a talk is given from, by their place in it: print frames not among them)
       const talkSlides = talkOf(mirrored.slides).length;

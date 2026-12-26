@@ -67,11 +67,13 @@ describe("the card of a set's rows to check", () => {
     expect(hitAt([card.regions], 30 * PX, -20 * PX, 1)?.part).toBe(HEAD);
   });
 
-  it("out, has one row under its figure, how many more, and none that answers them all; its answers under it all, open", () => {
+  it("out, has one row under its figure, how many more, and none that answers them all; its one answer a button on it, with nothing to choose among", () => {
     const [w] = rowsOf(1);
-    const card = rest(w, 1, true);
+    const card = rest(w, 1);
     const said = card.texts.map((t) => t.text);
-    expect(said).toEqual(expect.arrayContaining(["1 \u00b7 p. 1", "Choose...", "Checked against the", "figure", "Later \u00b7 4 more"]));
+    expect(said).toEqual(expect.arrayContaining(["1 \u00b7 p. 1", "Checked against the figure", "Later \u00b7 4 more"]));
+    expect(said).not.toContain("Choose...");
+    expect(card.icons.some((i) => i.key.endsWith("choice:q0:chevron"))).toBe(false);
     expect(said.some((t) => t.startsWith("All"))).toBe(false);
     const [figure] = card.figures.get("q0")!;
     const [drawing, choice] = [card.drawings.get("q0")!, card.shapes.find((b) => b.key.endsWith("choice:q0")) as { y1: number }];
@@ -79,7 +81,7 @@ describe("the card of a set's rows to check", () => {
     expect((figure.x1 - figure.x0) / PX).toBeCloseTo(130, 6);
     expect([figure.y1 < -ASKED.head * PX, drawing.y1 < figure.y0, choice.y1 < drawing.y0]).toEqual([true, true, true]);
     const chip = (card.regions.find((r) => r.part === "later") as unknown as { rect: { y0: number; y1: number } }).rect;
-    const answer = card.shapes.find((b) => b.key.endsWith("answer0:q0")) as { y0: number };
+    const answer = card.shapes.find((b) => b.key.endsWith("choice:q0")) as unknown as { y0: number };
     expect([chip.y1 <= answer.y0, chip.y0 > card.rect.y0]).toEqual([true, true]);
   });
 
@@ -89,7 +91,7 @@ describe("the card of a set's rows to check", () => {
     expect(card.drawings.size).toBe(0);
     const said = card.texts.map((t) => t.text);
     expect(said.filter((t) => t === "This one" || t === "That one")).toHaveLength(4);
-    expect(said).toEqual(expect.arrayContaining(["9", "Which structure is 9?", "Both"]));
+    expect(said).toEqual(expect.arrayContaining(["9", "Which structure is 9?", "Both", "Choose..."]));
   });
 
   it("shows what a conversation proposes for a row under its choices, whole beside Keep and Discard, and at its foot whom it is handed to", () => {
@@ -132,6 +134,7 @@ describe("the card of a set's rows to check", () => {
     const gl = { domElement: el, render: () => undefined, setPixelRatio: () => undefined, setSize: () => undefined, dispose: () => undefined, forceContextLoss: () => undefined, xr: { addEventListener: () => undefined, removeEventListener: () => undefined }, shadowMap: {}, capabilities: { getMaxAnisotropy: () => 1 }, getPixelRatio: () => 2, getContext: () => ({}), renderLists: { dispose: () => undefined } };
     const root = createRoot(canvas);
     let state!: () => { advance: (t: number) => void };
+    const answers: unknown[] = [];
     const page: DrawnLayout = { atoms: [], bonds: [], opts, layout: lay({ atoms: [], bonds: [] }), laidAt: 20 };
     await act(async () => {
       await root.configure({ gl: gl as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
@@ -140,7 +143,7 @@ describe("the card of a set's rows to check", () => {
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
             <DrawnLayoutContext.Provider value={page}>
               <PageHits>
-                <QuestionCard2D set={1} rows={3} x={0} y={0} waiting={rowsOf(3)} of={40} order={106} onAnswer={() => {}} />
+                <QuestionCard2D set={1} rows={3} x={0} y={0} waiting={rowsOf(3)} of={40} order={106} onAnswer={(a) => void answers.push(a)} />
               </PageHits>
             </DrawnLayoutContext.Provider>
           </DrawnZoomContext.Provider>
@@ -160,5 +163,14 @@ describe("the card of a set's rows to check", () => {
     // (the first row's alone, at two pixels of the screen to each of the page's)
     expect([...new Set(drawnParts.map((p) => JSON.stringify(p.slice(0, 3))))]).toEqual([JSON.stringify([sha, 0, [0, 0, 100, 60]])]);
     expect(drawnParts[0][3]).toBe(192);
+    // (its one answer, pressed: answered at once, nothing opened first)
+    const line = 46 + figuresLaid(rowsOf(1)[0].figures, ASKED_W / PX - 2 * ASKED.side).high;
+    expect(answers).toEqual([]);
+    for (let y = line; y < line + ASKED.row + 24 && !answers.length; y += 6) {
+      const on = { ...at, clientY: 300 + y * PX };
+      await act(async () => heard.get("pointerdown")!(on));
+      await act(async () => [...up].forEach((f) => f(on)));
+    }
+    expect(answers).toEqual([[{ key: "q0", choice: "checked" }]]);
   });
 });

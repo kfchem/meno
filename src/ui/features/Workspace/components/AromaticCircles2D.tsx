@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { useEditor, useEditorStore } from "../store";
 import { ringRested, ringUnder } from "./ringUnder";
 import { circlePoints, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { endsDrag, movePress, startPress, type Press } from "../utils/press";
 import { circlesToGive } from "../utils/rings";
 import CapJoinLine from "./CapJoinLine";
 import { drawnInk } from "./drawnInk";
@@ -118,6 +119,9 @@ export default function AromaticCircles2D() {
   const hoverCenterRef = useRef<typeof hoverCenter>(null);
   const hoverStartRef = useRef<number | null>(null);
   const pendingToggleRef = useRef(false);
+  // (the press the button is down for: one that goes further than a click's wobble drags the view, and the click it ends in turns no
+  //  circle, though the ring it began in lies under it still, moved along with the view)
+  const press = useRef<Press | null>(null);
   // where the pointer last was on the canvas, and the look for the ring under it again: a change of the drawing under a still pointer
   const pointerAt = useRef<{ x: number; y: number } | null>(null);
   const restedAgain = useRef<() => void>(() => {});
@@ -192,6 +196,7 @@ export default function AromaticCircles2D() {
       }
     };
     const onMove = (e: PointerEvent) => {
+      if (press.current) press.current = movePress(press.current, e.clientX, e.clientY);
       pointerAt.current = { x: e.clientX, y: e.clientY };
       rested(e.clientX, e.clientY);
     };
@@ -206,6 +211,12 @@ export default function AromaticCircles2D() {
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
+      const dragged = endsDrag(press.current, e.clientX, e.clientY);
+      press.current = null;
+      if (dragged) {
+        pendingToggleRef.current = false;
+        return;
+      }
       // recompute hit at click time
       const found = circleAt(e);
       if ((pendingToggleRef.current && found) || (found && dwelt())) {
@@ -216,6 +227,8 @@ export default function AromaticCircles2D() {
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
+      press.current = startPress(e.clientX, e.clientY);
+      pendingToggleRef.current = false;
       // (the right button's opens the menu or moves the view, here as elsewhere)
       if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once

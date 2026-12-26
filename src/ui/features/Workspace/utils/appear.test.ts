@@ -22,7 +22,7 @@ import {
   fadedLeft,
   fadedOf,
   grownIn,
-  leaveLevel,
+  arrowsLeft, shrunkAbout, leaveLevel,
   leftNow,
   leftOnClock,
   returnedNow,
@@ -555,5 +555,27 @@ describe("leftOnClock: a structure's way out counted from the frame that first d
     const out = leftOnClock([gone(0)], new WeakMap(), 50, LEAVE_MS, () => undefined);
     expect(out.fresh).toEqual([]);
     expect(stillLeaving(out.left, 50)).toBe(false);
+  });
+});
+
+describe("the reaction arrows that go with a structure", () => {
+  const structure = (id: number, x: number) => ({ atoms: [{ id, x, y: 0 }], bonds: [], at: 0, from: 1 });
+  const arrow = (id: number, x: number) => ({ id, x, y: 0, angle: 0, length: 4 });
+  it("leave with the one that left in the same step, each with the nearest of them", () => {
+    const [early, a, b] = [structure(1, 0), structure(2, 10), structure(3, 30)];
+    const arrows = [arrow(1, 5), arrow(2, 13), arrow(3, 26), arrow(4, 1)];
+    const left = arrowsLeft([early, a, b], [early], arrows, [arrows[0]]);
+    // (the one gone before them takes none, though the last stood nearest it)
+    expect(left.map((l) => l.arrows?.map((x) => x.id))).toEqual([undefined, [2, 4], [3]]);
+    // (nothing left with it, or nothing went: as it was)
+    const [was, none] = [[early], [early, a]];
+    expect(arrowsLeft(was, was, arrows, [])).toBe(was);
+    expect(arrowsLeft(none, was, arrows, arrows)).toBe(none);
+    expect(arrowsLeft([early], [early, a], arrows, []).map((l) => l.arrows)).toEqual([undefined]);
+  });
+
+  it("are as large and strong as it, about their own middle; with one that goes by its strength alone, at their own size", () => {
+    expect(shrunkAbout({ x: 10, y: -4 }, 0.25, false)).toEqual({ size: 0.25, at: { x: 7.5, y: -3 }, strength: 0.5 });
+    expect(shrunkAbout({ x: 10, y: -4 }, 0.25, true)).toEqual({ size: 1, at: { x: 0, y: -0 }, strength: 0.5 });
   });
 });

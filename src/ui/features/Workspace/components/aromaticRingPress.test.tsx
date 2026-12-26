@@ -79,7 +79,16 @@ async function restedInRing() {
   await act(async () => void win.pointer("pointermove", canvas, 400, 300, { buttons: 0 }));
   await act(async () => void vi.advanceTimersByTime(600));
   const rings = () => JSON.stringify([st().aromaticRings, st().aromaticEnabled]);
-  return { win, canvas, heard, rings, press: (as: PressedAs) => act(async () => void win.press(canvas, 400, 300, as)) };
+  /** The button down in the ring, the pointer taken along `by` px of the screen and back `back` of them, and let go there: the click a browser makes of it with it. */
+  const drag = (by: number, back = 0) =>
+    act(async () => {
+      win.pointer("pointerdown", canvas, 400, 300, { button: 0, buttons: 1 });
+      win.pointer("pointermove", canvas, 400 + by, 300, { buttons: 1 });
+      if (back) win.pointer("pointermove", canvas, 400 + by - back, 300, { buttons: 1 });
+      win.pointer("pointerup", canvas, 400 + by - back, 300, { button: 0, buttons: 0 });
+      win.pointer("click", canvas, 400 + by - back, 300, { button: 0, buttons: 0 });
+    });
+  return { win, canvas, heard, rings, drag, press: (as: PressedAs) => act(async () => void win.press(canvas, 400, 300, as)) };
 }
 
 it("a click in a ring rested in turns its circle on, and its press is heard by nothing else", async () => {
@@ -98,3 +107,16 @@ for (const as of ["right", "ctrl"] as const)
     expect(p.heard).toEqual([2]);
     expect(p.rings()).toBe(was);
   });
+
+it("a drag of the view begun in a ring rested in turns no circle, let go in the ring or back where it began - and a hand that shook is a click", async () => {
+  const p = await restedInRing();
+  const was = p.rings();
+  await p.drag(20);
+  expect(p.rings()).toBe(was);
+  await p.drag(30, 30);
+  expect(p.rings()).toBe(was);
+  // (nor does the drag leave a turn behind for the next click, wherever in a ring it comes)
+  await act(async () => void vi.advanceTimersByTime(600));
+  await p.drag(3);
+  expect(p.rings()).not.toBe(was);
+});

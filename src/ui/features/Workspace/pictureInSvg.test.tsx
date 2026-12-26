@@ -208,7 +208,7 @@ describe("a picture on the page, in the page's SVG", () => {
     expect(images(svg)).toEqual([]);
     expect(svg).toContain("<line ");
     expect(JSON.stringify(useNotices.getState())).toContain("A picture could not be read.");
-    expect(notInSvg({ missing: [] })).toBeNull();
+    expect(notInSvg({ left: [], missing: [] })).toBeNull();
     expect(picturesNotHad([{ media: "image/png" }, { media: "video/mp4" }, { media: "video/mp4" }])).toBe("A picture and 2 films could not be read.");
   });
 

@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { OptionValues } from "../../../../lib/options";
-import { foundIn3d } from "../workflow/beside3d";
+import { beside3dSaid, foundIn3d } from "../workflow/beside3d";
 import type { Check } from "../workflow/checkStructures";
 import { setEntries, setMolecules } from "../workflow/entries";
 import { wireRefusal, resultsOf } from "../workflow/flow";
@@ -105,6 +105,15 @@ describe("every entry that goes into a step", () => {
           : ["energy-window", "duplicates", "filter", "rank", "take-frames", "tag", "species", "combine", "measure", "merge", "fewer-side", "rebond", "compare-bonding", "barrier", "displace"],
       );
     }, 20_000);
+
+  it("of molecules in 3D beside drawings, says each something was found in first, with what, then those with nothing", () => {
+    const step = { kind: "check-structures" as const, options: {} };
+    const methanol = (name: string): Molecule3D => ({ ...in3d(name, METHANOL, "0-1 0-2 0-3 0-4 1-5"), id: 1 });
+    const methyl = (name: string): Molecule3D => ({ ...in3d(name, "C 0 0 0; H 1.08 0 0; H -0.54 0.94 0; H -0.54 -0.94 0", "0-1 0-2 0-3"), id: 1 });
+    expect(beside3dSaid(step, [methanol("a")])).toBe("1 in 3D checked and left in the set, nothing found: a");
+    expect(beside3dSaid(step, [methanol("a"), methyl("m"), methanol("b")])).toBe("3 in 3D checked and left in the set: m, a radical: unpaired electrons on C; nothing found in 2: a, b");
+    expect(beside3dSaid(step, "abcdefg".split("").map(methanol))).toBe("7 in 3D checked and left in the set, nothing found: a, b, c, d, e and 2 more");
+  });
 
   it("of a molecule in 3D, is checked by its own bonds, no hydrogen counted that is not there", () => {
     const found = (name: string, atoms: string, bonds = "", more: Partial<Molecule3D> = {}, keep: Check[] = []) => foundIn3d({ ...in3d(name, atoms, bonds, more), id: 1 }, new Set(keep));

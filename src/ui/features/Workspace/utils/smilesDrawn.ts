@@ -162,10 +162,12 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   //  or an S's valence chosen by its bonds to non-metals - and its bonds' orders summed: an atom whose written H's are the page's own
   //  count keeps no valence, one whose are not keeps the sum and its H's - as does one written without brackets whose line to a metal the
   //  page's count takes for a face-on ligand's (perception/faceOn), where it would give it an H the SMILES does not: read as it is written)
+  // (what a bond of it is besides its order: a quadruple one, or a pair lent, `->`, drawn as a plain line, its donor kept - as a MOL file's)
+  const kindOf = (k: number) => bondChem({ quadruple: s.bonds[k].quadruple, coordination: s.bonds[k].coordination });
   const counts = pageCounts(
     s,
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    read.bonds.map((b, k) => ({ a: b.a, b: b.b, order: b.order, ...bondChem({ quadruple: s.bonds[k].quadruple }) })),
+    read.bonds.map((b, k) => ({ a: b.a, b: b.b, order: b.order, ...kindOf(k) })),
   );
   const written = (i: number) => {
     const { hs } = s.atoms[i];
@@ -185,7 +187,7 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   // - and which donors of a metal its mark puts across, for the engine to lay a chelated metal out so, where it can (lib/layout/ringSystem),
   //  and the donors of an octahedron or a trigonal bipyramid by their corners, for identity: a centre may be one only through them
   const marked: SmilesInput = centresStatingNothingDropped({ ...read, ...(s.arrangements ? { arrangements: s.arrangements } : {}), ...(s.shaped ? { shaped: s.shaped } : {}) }, atoms);
-  const model: Model = { atoms, bonds: marked.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
+  const model: Model = { atoms, bonds: marked.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...kindOf(k) })) };
   const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
   // (a metal its mark gives the arrangement of is not marked as one nobody gave: chem/engineLayout `relayoutFrom`)
   const arranged = new Set((s.arrangements ?? []).map((x) => x.metal + 1));

@@ -14,6 +14,7 @@ import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
 import type { Converged } from "../workflow/converged";
+import type { RunGoing } from "../workflow/runOrder";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
 import type { EntryAim } from "../utils/entryTyped";
@@ -1563,6 +1564,8 @@ export type Drawn = Model & {
   mapsLeft?: MapsLeft;
   /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
   pdfNames?: Record<string, string>;
+  /** Of what is exported or copied from the page, what went with it, or lies on the slide it is, that no picture of it has a drawing of, by name ("a text", "2 tables": presenting/notDrawn): said once it is written. Never kept or pasted. */
+  undrawn?: string[];
 };
 
 /** What a copy took of the page: the part, the molecules in 3D that went with it, and the page as it was then (utils/partTaken `partTaken`). */
@@ -2679,6 +2682,8 @@ export type EditorState = {
   jobsSeen: Record<string, JobSeen>;
   /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it. Not the document's. */
   repeatPasses: Record<number, { pass: number; of?: number; stopping?: true }>;
+  /** The runs of steps under way in this window (workflow/runOrder): a step of one answered meanwhile waits for it. Not the document's. */
+  runsGoing: readonly RunGoing[];
   /** Meno's steps working in turns (Duplicates and As conformers, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
   menoWorking: Record<number, { since: number; done: number; total: number }>;
   /** A wire picked up off its step and let go on another's port: into that one instead, as one step. */

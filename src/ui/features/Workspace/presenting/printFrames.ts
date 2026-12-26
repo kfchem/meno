@@ -16,6 +16,22 @@ import type { Paper, PaperSize, Slide } from "../store/types";
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
+/** A frame's box on the page. */
+export const boxOfFrame = (f: Pick<Slide, "x" | "y" | "w" | "h">): Box => ({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
+
+/** Whether two boxes share more than an edge. */
+export const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** One thing's name, and that of more of them. */
+export type Name = readonly [one: string, more: string];
+
+/** Things left out, by name, each name once: "a table", "2 tables". */
+export function named(names: readonly Name[]): string[] {
+  const all = new Map<string, { more: string; n: number }>();
+  for (const [one, more] of names) all.set(one, { more, n: (all.get(one)?.n ?? 0) + 1 });
+  return [...all].map(([one, { more, n }]) => (n > 1 ? `${n} ${more}` : one));
+}
+
 /** Points in a millimetre. */
 const MM = 72 / 25.4;
 

@@ -90,7 +90,7 @@ import type { Box } from "./utils/extent";
 import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
-import { sheetRoom } from "./utils/textSheets";
+import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
@@ -1399,10 +1399,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           // The style the canvas is drawn in: the document's own, or the app's.
           const style = styleOf(state.docStyle);
           const wide = widthAsked(options);
-          const drawn = part ?? { ...drawnOf(state), molecules3d: carriedOf(state) };
+          const drawn = part ?? { ...drawnOf(state), molecules3d: carriedOf(state), undrawn: notDrawnOn(state, EVERYWHERE) };
           if (kind === "pdf") {
             const [{ partPdf }, { pdfDeps }] = await Promise.all([import("./presenting/partPdf"), import("./presenting/useSlidesPdf")]);
-            const all = part ?? { ...drawn, pictures: state.pictures, pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) };
+            const all = part ?? { ...drawn, pictures: state.pictures, pdfs: state.pdfs };
             // (its words are of the typefaces' own letters, which the file carries itself: only named in the drawing)
             const deps = pdfDeps(state, style, (p, dpi) => seenDrawingSvgs(p, state, style, false, dpi));
             const { bytes, said } = await partPdf(all, state, style, wide, deps, path).catch((e: unknown) => {
@@ -1424,7 +1424,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           }
           await writeDocument(path, made);
           // (what lies there and is not in it: said)
-          const left = notInSvg({ ...(part ?? { pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) }), missing });
+          const left = notInSvg({ left: leftOutOf(part ?? { ...drawn, pdfs: state.pdfs }, kind), missing });
           if (left) useNotices.getState().show({ id: `not-in-the-${kind} ${path}`, title: `Not in the ${kind.toUpperCase()}`, text: left });
           return;
         }

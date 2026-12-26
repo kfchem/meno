@@ -24,8 +24,8 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 const { connectStoreToDocument, documentOf, storeOf } = await import("../store");
 const { createWorkspaceDocument } = await import("../document");
 const { compoundsAsSet, forgetCompoundFills } = await import("./compoundSetFill");
-const { fillOf, fillPictures, fillReading, useCompoundFills } = await import("./compoundFills");
-const { forgetIndex, labelsRead } = await import("./compoundIndex");
+const { fillOf, fillPictures, fillWide, fillReading, useCompoundFills } = await import("./compoundFills");
+const { forgetIndex, labelsRead, wideRead } = await import("./compoundIndex");
 
 const SHA = "e".repeat(64);
 const A4: [number, number] = [595, 842];
@@ -88,6 +88,17 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     documentOf(store)!.undo();
     expect(store.getState().model.atoms).toEqual([]);
     expect(store.getState().leaving.flatMap((l) => l.atoms.map((a) => a.id)).sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it("says a drawing as wide as its page that a page's reading left out, once that page has been gone through", async () => {
+    readPage = async (p) => {
+      if (p === 1) wideRead(SHA, p, 1);
+      return [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    };
+    const { store, pdf, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    expect(fill(id).wide).toEqual([1]);
   });
 
   it("goes through a page that could not be read again when asked for again, and fills to the end", async () => {
@@ -230,6 +241,12 @@ describe("what a set's head says of its PDF being read", () => {
     expect(fillReading(fill(9, 9, true))).toBeNull();
     expect(fillReading(fill(9, 9, false))).toBeNull();
     expect(fillReading(undefined)).toBeNull();
+  });
+
+  it("says how many drawings as wide as their page were left out, and on which pages - and nothing where none was", () => {
+    expect(fillWide({ ...fill(9, 9, false), wide: [0] })).toEqual({ said: "1 drawing as wide as the page left out", pages: "p. 1" });
+    expect(fillWide({ ...fill(9, 9, false), wide: [0, 0, 3] })).toEqual({ said: "3 drawings as wide as the page left out", pages: "p. 1, p. 4" });
+    expect(fillWide(fill(9, 9, false))).toBeNull();
   });
 
   it("says how many of its figures are pictures, and on which pages - and nothing where none is", () => {

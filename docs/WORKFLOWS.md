@@ -997,9 +997,11 @@ drawings alone. Every molecule in 3D that came with them is named in the
 step's line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own
 line): "2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name,
 the rest counted. *Check structures* checks them all the same, each by its own
-atoms and bonds - no hydrogen is counted that is no atom of it - and says what
-it found in each: "aspirin, nothing found; ferrocene, not checked: its bond
-orders are not known". It sets none of them aside and passes none on: its
+atoms and bonds - no hydrogen is counted that is no atom of it - and says
+what it found, those with something found first, each with what: "2 in 3D
+checked and left in the set: ferrocene, not checked: its bond orders are not
+known; nothing found in 1: aspirin" - read on the card itself once the step has
+ended, whose state then has up to four lines. It sets none of them aside and passes none on: its
 exits hold drawings, and the molecules stay in the set they are in. A step that
 takes molecules in 3D alone refuses such a set as it is wired, and *Remove
 duplicates* as it runs, each in words. No entry of a set is ever passed over
@@ -1147,7 +1149,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   earlier runs; each is its own step of the history. Nothing goes again where
   a step of the run was stopped, or where something else of the step answered
   has changed as well - an option, what comes into it: it says *Changed*, and
-  waits for *Run*. Two runs under way that share the step send it once. An
+  waits for *Run*. Till its turn comes the step's card says *Waiting*, not that it changed (`stateInRuns`):
+  nothing is left for the chemist to press. Two runs under way that share the step send it once. An
   answer to a step that was not in the run waits for *Run*, as one does after
   the file is opened again.
 - **Handed to a conversation**, by the person and on the card: *Hand to a
@@ -1635,9 +1638,13 @@ first, and those a Repeat among them holds - the sets those steps made
 are shown as what is put down is shown (WORKSPACE.md,
 *Putting things down*): where they are not seen whole - past the window's
 edge in a small window - the view eases along to take them in, or out as
-little as needed; seen whole, it stays. It moves only where the chemist
-has done nothing on the page since they pressed: no press anywhere, no
-key (an edit, a menu, a card opened, a text written each take one), no
+little as needed; seen whole, it stays. Where a step of the run still
+asks (*A step that asks*), its card and its questions are kept in sight
+with what the run made, if the view takes both in at the scale it has;
+if not, the view stays with the questions, which are answered next -
+moved along only where they are not seen whole, and never out. It moves
+only where the chemist has done nothing on the page since they pressed:
+no press anywhere, no key (an edit, a menu, a card opened, a text written each take one), no
 command chosen from the app's menu bar, no cut, copy, paste or drop, the
 same things selected, the same tab in front, the view where it stood -
 and nothing held or being written as the run ends. Anything done, and
@@ -3751,7 +3758,10 @@ own port - 6 px above its wire, nearer it than the port above, so that a
 name never reads as the one beside the other (2026-11-11; it stood half a
 port's step up, between two ports) - between the wire that leaves the
 port level and the line above it, through neither - in the quiet words an
-input's name is in.
+input's name is in. The wire of the port above that turns down there, to a
+set put below or beside, passes under it: a piece of the page as long and
+as high as its letters lies between them (`nameBacks`), and the wire is
+whole again past it.
 
 - **The first is cut** with an ellipsis short of where its set's frame
   would stand (`GAP` out from the card): a wire leaves its port level
@@ -4303,7 +4313,8 @@ page could not be read after one run.
     place (place `placeNearest`, *A step added from an exit*). A card is kept clear of, and put down,
     as tall as its words can draw it closed (look `CARD_TALL`, 167 px:
     what it does on four lines and its state on two, what its program said,
-    its bar) - not as tall as its ports reach (`CARD_H`), which its words
+    its bar - the room of these last two its state's, where that names what
+    a check found) - not as tall as its ports reach (`CARD_H`), which its words
     can outgrow. A card the chemist drags lands
     where they let it go, lined up as it goes with what is near - other
     cards, sets and all else on the page (docs/PRESENTING.md, *Guides*);
@@ -5151,7 +5162,9 @@ in.
   those not compared and those without the property after it. Where the
   whole line does not fit its card, the card shows its counts without the
   whys in parentheses, as every step's line does ("45 of 52 entries kept ·
-  rest 7 · 2 not compared"); the tip on its state says the whole line.
+  rest 7 · 2 not compared"), on two lines at most - a line that names molecules
+  a check found something in on up to four, once the step has ended; the tip on
+  its state says the whole line.
 - **Done in turns**, as on molecules in 3D: the page goes on meanwhile, its
   card says how far it is, and it is stopped as any step is.
 

@@ -69,9 +69,11 @@ export function picturesNotHad(missing: readonly Pick<PictureItem, "media">[]): 
   return couldNotBeRead([...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")]);
 }
 
-/** What an SVG leaves out of what it was made of: the PDFs and the texts' sheets lying there, which it has no drawing of, and the pictures that cannot be read. Null where nothing is. */
-export function notInSvg(of: { pdfs?: readonly unknown[]; sheets?: readonly unknown[]; missing: readonly Pick<PictureItem, "media">[] }): string | null {
-  const lying = [...some(of.pdfs?.length ?? 0, "PDF", "PDFs"), ...some(of.sheets?.length ?? 0, "text", "texts")];
-  const said = [...(lying.length ? [sentence(`${lying.join(" and ")} on the page`)] : []), ...(of.missing.length ? [picturesNotHad(of.missing)] : [])];
-  return said.length ? said.join(" ") : null;
+/** What is said of things, by name, that lie on the page and have no drawing in a file, a print or a copy (presenting/notDrawn): "A PDF, 2 texts and a workflow on the page." Null where there are none. */
+export const onPageAlone = (names: readonly string[]): string | null =>
+  names.length ? sentence(`${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} on the page`) : null;
+
+/** What an SVG or a PNG leaves out of what it was made of: what lies there that it has no drawing of, by name, and the pictures that cannot be read. Null where nothing is. */
+export function notInSvg(of: { left: readonly string[]; missing: readonly Pick<PictureItem, "media">[] }): string | null {
+  return [onPageAlone(of.left), of.missing.length ? picturesNotHad(of.missing) : null].filter(Boolean).join(" ") || null;
 }

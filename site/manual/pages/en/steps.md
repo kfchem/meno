@@ -56,7 +56,7 @@ Some files give the bonds of an aromatic ring without saying which nitrogen carr
 
 A conversation can propose the answers. Draw its frame round the step, click *Hand to a conversation* at the foot of the card, and choose it. Then ask it in words, as in [Conversations with an assistant](conversations#questions). What it proposes appears under each structure, with a reason. *Keep* makes it your answer and *Discard* removes it; at the foot of the card, *Keep all* and *Discard all* do so for every structure. You can still choose another answer yourself. *Take back* ends the conversation's access to the questions.
 
-An answer you give while a run is still going is taken up by it: once the steps under way have ended, the step you answered runs again by itself, then the steps after it. If you stopped a step of that run, nothing runs again until you press *Run*. Each answer is one undo. Questions and answers are saved with the workspace. A structure you redraw as another one is asked about again at the next run. A step inside a *Repeat* cannot ask.
+An answer you give while a run is still going is taken up by it: once the steps under way have ended, the step you answered runs again by itself, then the steps after it. Until then its card says *Waiting*. If you stopped a step of that run, nothing runs again until you press *Run*. Each answer is one undo. Questions and answers are saved with the workspace. A structure you redraw as another one is asked about again at the next run. A step inside a *Repeat* cannot ask.
 
 ### Labels, charge and complexes {#labels}
 

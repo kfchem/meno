@@ -113,7 +113,7 @@ import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
-import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
+import { ranBy, shownAfterRun, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
 import { wholeFlow } from "./workflow/wholeFlow";
 import { stepEnterOpens } from "./workflow/clickAgain";
@@ -385,7 +385,7 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { addStep, stepPlace } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
-import { shownWith } from "./utils/viewShow";
+import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
 
 function WorkspaceContent({
@@ -710,7 +710,8 @@ function WorkspaceContent({
   }, [camRef, domRef]);
   // A run - Run, Run from here, Run all alike - and the sets its steps made shown once all have ended, where they are not seen
   // whole - as what is put down is shown (utils/viewShow) - only where the chemist has done nothing on the page since they asked
-  // for it: no press, no key, the same selection, tab and view; else nothing moves and nothing is said (workflow/runShown)
+  // for it: no press, no key, the same selection, tab and view; else nothing moves and nothing is said (workflow/runShown). Where a
+  // step still asks, its questions are kept in sight with them, or are what is shown
   const frontNow = useRef(active);
   frontNow.current = active;
   const pageNow = useCallback((): PageNow => {
@@ -723,10 +724,10 @@ function WorkspaceContent({
       const began = pageNow();
       await run();
       if (!untouchedSince(began, pageNow())) return;
-      const box = madeByRun(store.getState(), ran);
+      const box = shownAfterRun(store.getState(), ran, viewBox(), SHOWN_MARGIN / (camRef.current?.zoom || 1));
       if (box) store.getState().requestShow(box);
     },
-    [store, pageNow],
+    [store, pageNow, viewBox, camRef],
   );
   const runAllShown = () => runShown(allToRun(wholeFlow(store.getState())), () => store.getState().runAll());
   // a talk given from the slide that is most nearly what is seen (docs/PRESENTING.md)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figureAt, figuresOf, pageObjectsOf, setAtomLabel, type Box, type PageObject } from "./figures";
+import { figureAt, figuresOf, shapesAcross, pageObjectsOf, setAtomLabel, type Box, type PageObject } from "./figures";
 
 const path = (box: Box): PageObject => ({ kind: "path", box });
 const text = (box: Box): PageObject => ({ kind: "text", box });
@@ -305,6 +305,17 @@ describe("page furniture is no figure: a journal's logo, its banner, its cover t
     // (the band 20 of 400: a logo ending at 18)
     expect(figuresOf(pageOf(400, { kind: "image", box: [60, 2, 140, 18] }))).toEqual([]);
     expect(figuresOf(pageOf(399, { kind: "image", box: [60, 2, 140, 18] }))).toEqual([[60, 2, 140, 18]]);
+  });
+
+  it("gives the shapes across the page that it leaves out and no figure meets, for one may be a chain drawn in one line", () => {
+    const wide: PageObject = { kind: "path", box: [60, 260, 546, 267] };
+    const words = [50, 62, 74].map((y) => text([60, y, 530, y + 9]));
+    expect(figuresOf([...words, wide])).toEqual([]);
+    expect(shapesAcross([...words, wide], [])).toEqual([wide.box]);
+    // (a figure on it - a panel's ground -, a rule, and one less wide, which is a figure itself)
+    expect(shapesAcross([...words, wide], [[100, 200, 200, 300]])).toEqual([]);
+    expect(shapesAcross([...words, { kind: "path", box: [60, 260, 546, 262] }], [])).toEqual([]);
+    expect(shapesAcross([...words, { kind: "path", box: [60, 260, 440, 267] }], [])).toEqual([]);
   });
 
   it("is a banner only as a path - an image round words is a picture - and where the words are a quarter of it, at the least", () => {

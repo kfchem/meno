@@ -1575,7 +1575,7 @@ const GROUP_LETTER = /^(R|Ar|X)[\d'\u2032\u00b9\u00b2\u00b3]{0,2}$/;
 export const GROUP_IN_RING = "A group's letter stands in the ring and is not read: which atom it is bonded to is not drawn.";
 
 /** How far an ion is set from the structure at most - or from the ion before it, in a row of them - in bonds, the gap between them. */
-const ION_BY = 2.5;
+export const ION_BY = 2.5;
 /** How far a charge in a ring is drawn from the letters it is set by at most, in bonds. */
 const CHARGE_BY = 0.3;
 /** How short of the bond its labels' letters say the drawing's lines may measure, at the most, for a label's reach to be taken from the letters. */
@@ -1798,6 +1798,10 @@ export function repeatsRead(pairs: RepeatBrackets["pairs"], atoms: ReadAtom[], b
 
 /** The words cut in two by `readFigure`, and the pieces' boxes: to see, once the atoms and bonds are read, that each piece is an atom with a bond of its own. */
 const CUTS = new WeakMap<FigureRead, { key: string; boxes: [Box, Box] }[]>();
+/** The letters each ion read as an atom alone was written with, by its label's box: for one that is a word after all (./scheme `conditionsOf`). */
+const ION_LETTERS = new WeakMap<Box, readonly FigureLetter[]>();
+/** The letters an atom was written with, where it is an ion standing alone; else none. */
+export const ionLetters = (a: ReadAtom): readonly FigureLetter[] => (a.box && ION_LETTERS.get(a.box)) ?? [];
 
 /**
  * A figure read: the shapes its paths make (or `given`: those a scheme's
@@ -2580,6 +2584,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     if (ions.has(k)) {
       const c = centre(w.letters.find((l) => /[A-Z]/.test(l.c))?.box ?? w.box);
       atoms.push({ x: c.x, y: c.y, ...labelOf(w, reads), box: w.box });
+      ION_LETTERS.set(w.box, w.letters);
     } else left.push(...w.letters);
   });
   // (each charge drawn in a ring, the nearest atom's - a labelled one's measured from its label, as the ring is set by it)

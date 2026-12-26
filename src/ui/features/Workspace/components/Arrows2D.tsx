@@ -21,6 +21,7 @@ import { holdOrMove, watchHold } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
 import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
+import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useConversationLit } from "./conversationLit";
 import { wordsKeptBy } from "./drawnArrows";
@@ -85,6 +86,7 @@ export default function Arrows2D() {
   const litArrows = useConversationLit().arrows;
   // (one being drawn from Quick Add, as it will be made)
   const draft = useEditor((s) => s.arrowDraft);
+  const leaving = useEditor((s) => s.leaving);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const canvas = gl.domElement as HTMLCanvasElement;
@@ -543,7 +545,7 @@ export default function Arrows2D() {
   for (const id of [...shownLength.current.keys()]) if (!seen.has(id)) shownLength.current.delete(id);
   for (const id of [...lastMade.current.keys()]) if (!seen.has(id)) lastMade.current.delete(id);
   for (const id of [...glides.current.keys()]) if (!seen.has(id)) glides.current.delete(id);
-  for (const id of [...lastDrawn.current.keys()]) if (!seen.has(id)) lastDrawn.current.delete(id);
+  for (const id of [...lastDrawn.current.keys()]) if (!seen.has(id) && !leaving.some((l) => l.arrows?.some((a) => a.id === id))) lastDrawn.current.delete(id);
   for (const id of [...goesTo.current.keys()]) if (!seen.has(id)) goesTo.current.delete(id);
   // (one that comes to be an equilibrium, or is first seen, as its form says at once)
   const equilibria = new Set(arrows.filter((a) => a.kind === "equilibrium").map((a) => a.id));
@@ -571,6 +573,7 @@ export default function Arrows2D() {
   }
   return (
     <group>
+      <ArrowsLeaving2D last={(a) => lastDrawn.current.get(a.id)?.drawn ?? a} />
       {draft && <ReactionArrow2D x1={draft.from.x} y1={draft.from.y} x2={draft.to.x} y2={draft.to.y} z={0.02} />}
       {arrows.map((made) => {
         const glide = glides.current.get(made.id);

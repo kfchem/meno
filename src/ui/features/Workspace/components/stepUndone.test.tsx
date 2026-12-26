@@ -13,6 +13,7 @@ import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { ThingGroup } from "../presenting/AwayGroup";
 import type { EditorState } from "../store/types";
+import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ThingWays2D from "./ThingWays2D";
 
 // A step put into a scheme undone and done again, through the real provider: in every frame drawn, the arrows and the words over them as
@@ -104,6 +105,12 @@ async function page() {
     scene.updateMatrixWorld(true);
     const groups = scene.children[0]?.children ?? [];
     const now = new Map(drawn);
+    // (each arrow leaving: how large it is drawn, and how strong)
+    (scene.getObjectByName("leaving")?.children ?? []).forEach((g) => {
+      now.set("leaving", g.scale.x);
+      now.set("leaving at", new THREE.Vector3(7, 0.45, 0).applyMatrix4(g.matrixWorld).x);
+      now.set("leaving strength", ((g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity);
+    });
     keys().forEach((key, i) => now.set(key, new THREE.Vector3().setFromMatrixPosition(groups[i].children[0].matrixWorld).x));
     frames.push(now);
   };
@@ -114,6 +121,7 @@ async function page() {
         <DrawnLayoutProvider>
           <group><Things /></group>
           <ThingWays2D />
+          <group name="leaving"><ArrowsLeaving2D last={(a) => a} /></group>
         </DrawnLayoutProvider>
       </EditorProvider>,
     );
@@ -163,6 +171,38 @@ describe("a step put into a scheme, undone and done again", () => {
       for (const f of seen) expect(f.get(`arrow:${a1}`)).toBeCloseTo(7, 6);
       if (!undone) for (const [n, f] of seen.entries()) expect((f.get(`arrow:${made}`)! - 7) / by, `frame ${n}`).toBeCloseTo(shareOf(f, `atom ${second}`), 5);
     }
+  });
+
+  it("undone, takes its own arrow with its copy: in every frame the one shrunk as the other, and both gone at once", async () => {
+    const { doc, store, st, after } = await page();
+    const [a1] = st().arrows.map((a) => a.id);
+    const had = new Set(st().model.atoms.map((a) => a.id));
+    const there = new Set(st().arrows.map((a) => a.id));
+    await after(30, () => addStep(store, a1, { x: 7.2, y: 0.45 }));
+    const copy = st().model.atoms.filter((a) => !had.has(a.id));
+    const made = st().arrows.find((a) => !there.has(a.id))!;
+    const wide = copy[2].x - copy[0].x;
+    const seen = await after(40, () => void doc.undo());
+    expect(st().arrows.some((a) => a.id === made.id)).toBe(false);
+    const drawn = seen.filter((f) => f.has("leaving"));
+    expect(drawn.length).toBeGreaterThan(4);
+    expect(drawn.length).toBeLessThan(40);
+    expect(seen.indexOf(drawn[0])).toBe(0);
+    for (const [n, f] of drawn.entries()) {
+      const size = (f.get(`atom ${copy[2].id}`)! - f.get(`atom ${copy[0].id}`)!) / wide;
+      expect(f.get("leaving"), `frame ${n}`).toBeCloseTo(size, 5);
+      expect(f.get("leaving strength"), `frame ${n}`).toBeLessThanOrEqual(1);
+      // (about its own middle)
+      expect(f.get("leaving at"), `frame ${n}`).toBeCloseTo(made.x + (7 - made.x) * size, 4);
+    }
+    expect(drawn[0].get("leaving")).toBeGreaterThan(0.6);
+    expect(drawn[drawn.length - 1].get("leaving")).toBeLessThan(0.5);
+    expect(drawn[drawn.length - 1].get("leaving strength")).toBeLessThan(drawn[0].get("leaving strength")!);
+    // (done again it is the page's own at once, and nothing leaves)
+    expect((await after(3, () => void doc.redo())).some((f) => f.has("leaving"))).toBe(false);
+    // (an arrow deleted by itself goes as it did: no structure leaves with it)
+    doc.edit("delete", (d) => ({ ...d, arrows: d.arrows!.filter((a) => a.id !== made.id) }));
+    expect((await after(2, () => {})).some((f) => f.has("leaving"))).toBe(false);
   });
 
   it("does so for a compound dropped on the arrow, which goes back to where it was picked up and in again with the rest", async () => {

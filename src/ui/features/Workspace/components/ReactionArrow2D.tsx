@@ -26,6 +26,7 @@ import { devicePx, thinLine } from "../pageGl/units";
  * lines each as long as it has got to (`halves`), while they go over to what
  * its form says. `measures`, those it is drawn by whatever the style and its
  * look have: one on its way to being another (presenting/drawnBetween).
+ * `strength`: how strong it is drawn, 0 to 1 (./ArrowsLeaving2D).
  */
 export default function ReactionArrow2D({
   x1,
@@ -39,6 +40,7 @@ export default function ReactionArrow2D({
   headScale = 1,
   halves,
   z = 0,
+  strength = 1,
 }: {
   x1: number;
   y1: number;
@@ -51,6 +53,7 @@ export default function ReactionArrow2D({
   headScale?: number;
   halves?: ArrowHalves;
   z?: number;
+  strength?: number;
 }) {
   const style = useDrawingStyle();
   const { opts } = useDrawnLayout();
@@ -65,7 +68,7 @@ export default function ReactionArrow2D({
   const thin = useDrawnZoom((z) => thinLine(measures.thickness, devicePx(z, dpr)).ink);
   const thickness = measures.thickness / thin;
   // (its material at its strength as it is drawn)
-  const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin));
+  const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin * strength));
   const [ahead, back] = halves ?? [];
   const geometry = useMemo(() => {
     const pieces = arrowPieces(

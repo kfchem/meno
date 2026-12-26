@@ -752,8 +752,11 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   Under the drawing: the PDFs' pages, then the pictures - and where things
   were brought to the front or sent to the back, all of them in that order
   (docs/EDITOR-2D.md, *Front and back*). Nothing else of
-  the page is printed: no slide or other print frame, text's sheet,
-  workflow or conversation.
+  the page is printed: no slide's frame or other print frame, text's sheet,
+  workflow, conversation or set's table, chart or number. What of these lies
+  in the frame is said in the same notice, by kind and count: "A text and 2
+  tables on the page." (`presenting/notDrawn`; docs/FILE-IO.md, *What is in
+  an SVG, and in a PNG*).
 - **One frame is printed at a time.** Several print frames printed as one
   document, a page each, come later.
 - **Saved** in the workspace's file among the slides, with its paper

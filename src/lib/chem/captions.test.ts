@@ -297,6 +297,18 @@ describe("a caption made as wide as something", () => {
     expect(captionLines("• Pneumonoultramicroscopic", 1, undefined, 4)[0].startsWith("• P")).toBe(true);
   });
 
+  it("begins no line with the comma after a closing bracket, at any width it fits in: (5 mol%),", () => {
+    let broken = 0;
+    for (const text of ["Pd2(dba)3 (5 mol%), XPhos (10 mol%), toluene", "NaOAc (2 equiv.), Pd(dba), 80 \u00b0C", "(R)-3-(4-hydroxyphenyl), dioxane"])
+      for (let width = 1.5; width < 9; width += 0.05) {
+        const lines = captionLines(text, 1, undefined, width);
+        expect(lines.filter((l) => l.startsWith(",")), `${text} at ${width.toFixed(2)}`).toEqual([]);
+        expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+        broken += lines.length > 4 ? 1 : 0;
+      }
+    expect(broken).toBeGreaterThan(100);
+  });
+
   it("breaks a word of thousands of letters - formulas among its pieces - as it breaks a short one", () => {
     const piece = "CH3,C12H22O11,NH4+;Cl−/(S)-BINAP-";
     const long = piece.repeat(120);

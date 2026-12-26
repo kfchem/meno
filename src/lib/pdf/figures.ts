@@ -149,6 +149,17 @@ const RULE_LONG_PT = 150;
 const MOST_OF_PAGE = 0.8;
 /** A shape this much of the width of all on the page, or more - a panel's ground behind a column of words and a figure, across the page - is no part of a figure. */
 const ACROSS_PAGE = 0.95;
+const acrossPage = ({ kind, box: [x0, y0, x1, y1] }: PageObject, page: Box): boolean => kind === "path" && x1 - x0 >= ACROSS_PAGE * (page[2] - page[0]) && y1 - y0 > RULE_THICK_PT;
+
+/**
+ * The shapes left out of a page's `figures` as grounds across it, that meet none of them, each its box: one may be a drawing all the same -
+ * a chain drawn in one line from edge to edge of the page - which only its reading tells (utils/pdfStructures `wideDrawings`).
+ */
+export function shapesAcross(objects: readonly PageObject[], figures: readonly Box[]): Box[] {
+  if (!objects.length) return [];
+  const page = objects.map((o) => o.box).reduce(union);
+  return objects.filter((o) => acrossPage(o, page) && Math.min(o.box[2] - o.box[0], o.box[3] - o.box[1]) >= LEAST_THICK_PT && area(o.box) < MOST_OF_PAGE * area(page) && !figures.some((f) => meet(f, o.box))).map((o) => o.box);
+}
 /** How far apart a scanned page's strips may lie, in points, to be one picture of it. */
 const SCAN_GAP_PT = 1;
 /**
@@ -283,7 +294,7 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
     const h = y1 - y0;
     if (w <= 0 && h <= 0) return false;
     if (Math.min(w, h) <= RULE_THICK_PT && Math.max(w, h) >= RULE_LONG_PT) return false;
-    if (o.kind === "path" && w >= ACROSS_PAGE * (page[2] - page[0]) && h > RULE_THICK_PT) return false;
+    if (acrossPage(o, page)) return false;
     return w * h < MOST_OF_PAGE * pageArea;
   });
   const pictures = drawn.filter((o) => o.kind === "image").map((o) => o.box);

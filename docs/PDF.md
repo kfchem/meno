@@ -2224,7 +2224,8 @@ it where it lies out of view.
   not an H by another atom's label (an element's ion set close by one is
   still an ion), is an ion (Na+, Br-, PF6-), as is one in parentheses,
   counted ((Cl-)2), and several set in a
-  row each by the one before (three K+). A word written as a compound's
+  row each by the one before (three K+). In a scheme, one over or under an
+  arrow is a word of its conditions (below). A word written as a compound's
   number - 1, 12b, 3', (4) - is no atom's label, however close under a
   bond it is set.
 - **A dative bond** (`dativeArrows`, lib/figure/read; 2026-11-20): an
@@ -2571,7 +2572,10 @@ that is further), and that reads as a whole molecule is that
 molecule: a reagent Meno reads it as (H2O, HCl, NaCl), or an element its
 hydrogens and charge leave nothing to bond (I-, Na+, NH3). It is marked
 ("Written as words beside a "+": read as a molecule."). Words over or
-under an arrow stay words, and so does any word that is no whole
+under an arrow stay words, charged or not - the H+ of "MeOH, H+", a K+,
+as an HCl (`conditionsOf`) - unless it is an ion within two and a half
+bonds of a structure drawn over that arrow and charged the other way: its
+counter-ion. So does any word that is no whole
 molecule (decided 2026-10-14). Its bonds' length is its
 lines' (above) where three or more of them that long meet another long
 line at an end - a structure's joints; else, where its lines are more
@@ -3169,7 +3173,11 @@ certainty from the set's own port, those to check from its *To check*.
   read, and no more once none is: a page that could not be read is left,
   not said to be reading. A figure that is a picture gives no structure,
   and the head says how many there are ("3 figures are pictures"), their
-  pages where the pointer rests on it. Chosen again, the same set is
+  pages where the pointer rests on it. A shape drawn across the whole page
+  is a ground behind it, no figure; but one that reads as a structure from
+  edge to edge, of bonds each at most a tenth of its width - a chain of
+  forty carbons drawn in one line - is counted, and said as the pictures
+  are ("1 drawing as wide as the page left out"; `wideDrawings`). Chosen again, the same set is
   opened, any page left gone through again, and filled on from where it
   was. On the page, too, its structures lie in the PDF's order, by page and
   then down and across it, in whatever order the pages were read: one found
@@ -3257,7 +3265,9 @@ certainty from the set's own port, those to check from its *To check*.
     PDF taken off the page has none.
   - *A structure read with a doubt*: its drawing, the part in doubt lit, why
     in the words of its mark, and *Checked against the figure*, the same
-    edit as that line of its menu.
+    edit as that line of its menu. Its only answer, it is a button on the
+    row at once, with nothing to open first (`workflow/askedCard`
+    `soleAnswer`), as any question's is that has one answer alone.
   - *One number under two structures* is one question for both rows, *Which
     structure is 3?*, the two figures and the two drawings called *This one*
     and *That one*, and *Both* (of three, *All of them*). The one chosen has

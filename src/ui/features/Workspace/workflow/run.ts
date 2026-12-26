@@ -18,7 +18,7 @@ import { calcProperties, compoundLetter, drawnEntries, entryOfSet, holdsOf, numb
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
 import { isHeld } from "./onPage";
-import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, setsAside, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, tablesJoined, wiresInto } from "./flow";
+import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, setsAside, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, type Flow, tablesJoined, wiresInto } from "./flow";
 import { chartOfTable, chartSaid, type ChartValue } from "../../../../lib/chart";
 import { diagramOf, diagramSaid, levelNamer, propertiesTyped, type DiagramValue, type RowCompound } from "../../../../lib/energyDiagram";
 import { ONE_EXIT, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind } from "./kinds";
@@ -201,7 +201,7 @@ export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (i
 }
 
 /** Whether a step has been answered since its last run asked, or answered otherwise than that ran on, and nothing else of what it runs on has changed: run again, it takes up those answers, and those alone. */
-export function answeredSince(doc: WorkspaceDocument, step: WorkflowStep, by: string): boolean {
+export function answeredSince(doc: Flow, step: WorkflowStep, by: string): boolean {
   if (!step.ran?.ok) return false;
   const then = answersRan(step.answers, step.ran);
   return answeredOnes(step).some(({ question: { key }, answer }) => then?.[key]?.choice !== answer.choice) && asks(step.kind, stepValues(step, by)) && stateOf(doc, { ...step, answers: then }, by) === "done";

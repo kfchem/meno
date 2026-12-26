@@ -12,6 +12,7 @@
  */
 import type { Ref } from "../../../../lib/chem/reference";
 import type { Relation } from "../../../../lib/chem/relation";
+import type { Arrow } from "../store/types";
 import { DURATION, easeOut } from "../../../theme/motion";
 
 /** How long a structure takes to come into view, in ms: as long as the drawing takes to go to a new shape. */
@@ -273,7 +274,7 @@ export const LEAVE_MOST = APPEAR_MOST;
 /**
  * A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then
  * (below 1 where it was still coming into view), what of it was selected - and its rings' circles and fills, by the rings' keys, where the
- * step that took it took those from the document too (`ringsLeft`), and the arrows and orbitals on it (`relationsLeft`): they leave with it.
+ * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), and the reaction arrows that went in the same step (`arrowsLeft`): they leave with it.
  */
 export type Left<A extends { id: number }, B> = {
   atoms: readonly A[];
@@ -284,6 +285,7 @@ export type Left<A extends { id: number }, B> = {
   circles?: readonly string[];
   fills?: Readonly<Record<string, string>>;
   relations?: readonly Relation[];
+  arrows?: readonly Arrow[];
 };
 
 /** How large a structure that left at `left` is, `from` to `LEAVE_TO` of its size, at `now`: the time-reverse of `appearLevel`, so eased in; 0 once its time is up. */
@@ -465,6 +467,35 @@ export function relationsLeft<A extends { id: number }, B>(
     for (const r of own) taken.add(r);
     return own.length ? { ...l, relations: own } : l;
   });
+}
+
+/**
+ * How what leaves with a structure at `k` of its size is drawn, about its own `middle`: its size, where its group then lies, and its
+ * strength - and with one too large to be laid out at each size (`faded`: `LEAVE_MOST`), at its own size as that is, by its strength alone.
+ */
+export function shrunkAbout(middle: { x: number; y: number }, k: number, faded: boolean): { size: number; at: { x: number; y: number }; strength: number } {
+  const size = faded ? 1 : k;
+  return { size, at: { x: middle.x * (1 - size), y: middle.y * (1 - size) }, strength: strengthAt(k) };
+}
+
+/**
+ * `left` with the reaction arrows that went in the step that took its structures - those of `before` not in `after`: the arrow of a step
+ * put in, undone (utils/stepPutIn) - each with the one of them it stood nearest: gone from view as it goes, not a frame before it.
+ */
+export function arrowsLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Arrow[], after: readonly Arrow[]): readonly Left<A, B>[] {
+  if (left === was || before === after) return left;
+  const had = new Set(was);
+  const fresh = left.filter((l) => !had.has(l));
+  const there = new Set(after.map((a) => a.id));
+  const gone = fresh.length ? before.filter((a) => !there.has(a.id)) : [];
+  if (!gone.length) return left;
+  const far = (l: Left<A, B>, a: Arrow) => Math.min(...l.atoms.map((p) => Math.hypot(p.x - a.x, p.y - a.y)));
+  const by = new Map<Left<A, B>, Arrow[]>();
+  for (const a of gone) {
+    const l = fresh.reduce((n, o) => (far(o, a) < far(n, a) ? o : n));
+    by.set(l, [...(by.get(l) ?? []), a]);
+  }
+  return left.map((l) => (by.has(l) ? { ...l, arrows: by.get(l) } : l));
 }
 
 /**

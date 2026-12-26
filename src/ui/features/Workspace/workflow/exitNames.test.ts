@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { checkName, exitChip, exitNames, EXIT_CHIP_OUT, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE } from "./exitNames";
+import { checkName, exitChip, exitNames, nameBacks, EXIT_CHIP_OUT, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE } from "./exitNames";
 import { pagePx } from "../pageGl/units";
-import { CARD_W, GAP, PORT_STEP, portDown, PX } from "./look";
+import { textWidth } from "../pageGl/texts";
+import { CARD_W, GAP, PORT_STEP, portDown, PX, wirePath } from "./look";
 
 describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () => {
   // (an Atom map - three exits - and an Optimise - two - and a Number - one)
@@ -32,6 +33,36 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     expect([first.anchor, first.baseline, first.sizePx, first.color, EXIT_NAME_PX]).toEqual(["start", "middle", 10, COLORS.quiet, 10]);
     expect(first.maxWidthPx).toBe(GAP / PX - 2 * EXIT_NAME_OUT);
     expect(second.maxWidthPx).toBeUndefined();
+  });
+
+  it("is read where the wire of the exit above runs through it, to a set put below or beside: a piece of the page under its letters, over the wires - and clear of its own port's wire", () => {
+    const s = { id: 2, x: 0, y: 0, kind: "stereoisomers" as const };
+    const names = exitNames([s], (_, exit) => (exit === "out" ? null : "Set aside"));
+    expect(names).toHaveLength(1);
+    const [back] = nameBacks(names);
+    // (as long as its letters, and as high)
+    expect(back.x0).toBeLessThan(names[0].x);
+    expect((back.x1 - names[0].x) / PX).toBeGreaterThanOrEqual(textWidth("Set aside", EXIT_NAME_PX));
+    expect([back.fill, back.fillAlpha]).toEqual([COLORS.background, 1]);
+    // (its own wire, level with its port, and the one level above: neither touched, a wire a page pixel and a half wide)
+    const own = s.y - portDown(1);
+    expect((back.y0 - own) / PX).toBeGreaterThan(0.75);
+    expect((s.y - portDown(0) - back.y1) / PX).toBeGreaterThan(0.75);
+    // (the wire to a set below, and to one beside it that stands lower: each runs through the name, and what of it does is under the back)
+    const card = { x0: 0, x1: CARD_W, y0: -76 * PX, y1: 0 };
+    const p = { x: CARD_W, y: s.y - portDown(0) };
+    for (const to of [
+      { x0: 0, x1: 300 * PX, y0: -400 * PX, y1: -140 * PX },
+      { x0: CARD_W + GAP, x1: CARD_W + GAP + 200 * PX, y0: -260 * PX, y1: 0 },
+    ]) {
+      const wire = wirePath(p, { x: to.x0, y: (to.y0 + to.y1) / 2 }, { from: card, to }, []);
+      const letters = { x0: names[0].x, x1: names[0].x + textWidth("Set aside", EXIT_NAME_PX) * PX, y0: names[0].y - 4 * PX, y1: names[0].y + 4 * PX };
+      const inside = (f: typeof letters) => wire.filter((q) => q.x > f.x0 && q.x < f.x1 && q.y > f.y0 && q.y < f.y1);
+      expect(inside(letters).length).toBeGreaterThan(0);
+      expect(inside(letters).every((q) => inside(back).includes(q))).toBe(true);
+    }
+    const layer = readFileSync(join(__dirname, "..", "components", "Workflow2D.tsx"), "utf8");
+    expect(layer).toMatch(/shapes: \[\.\.\.nameBacks\(items\)/);
   });
 
   it("is drawn by WebGL, as the page's words are, from the sets on the page (Workflow2D)", () => {

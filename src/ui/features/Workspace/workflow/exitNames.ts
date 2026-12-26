@@ -6,7 +6,8 @@ import type { WorkflowStep } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { CHIP, chipLine } from "../pageGl/chips";
 import type { Drawn } from "../pageGl/PagePlaced";
-import type { PageText } from "../pageGl/texts";
+import type { Box } from "../pageGl/shapes";
+import { fitted, textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
 import { exitsOf } from "./kinds";
 import { CARD_W, GAP, portDown, PX } from "./look";
@@ -25,7 +26,7 @@ export const EXIT_NAME_RISE = 6;
  * names). Outside the card's right side, just above its own port - nearer
  * it than the port above, so that no name reads as the one beside the other
  * - between the wire that leaves its port level and the line above, through
- * neither. In the quiet
+ * neither, and over any that turns down past it (`nameBacks`). In the quiet
  * words an input's name is in. The first cut with an ellipsis short of
  * where its set's frame would stand (`GAP` out), as a wire leaves it level
  * there; those under it whole.
@@ -52,6 +53,21 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
           ]
         : [];
     });
+  });
+}
+
+/** The page kept clear about a name, in page px: beside its letters, over them and under them - short of its own port's wire, `EXIT_NAME_RISE` under their middle. */
+export const NAME_CLEAR = { side: 2, over: 6, under: 4.5 } as const;
+
+/**
+ * What lies under each name, over the wires: a box of the page's own colour as long as its letters. The wire from the port above that turns
+ * down to a set put below or beside runs through where the name stands, whichever way it goes; it is let go for the name's height and is
+ * whole again past it, and the name is read.
+ */
+export function nameBacks(names: readonly PageText[]): Box[] {
+  return names.map((t) => {
+    const w = textWidth(fitted(t.text, t.sizePx, 400, t.maxWidthPx), t.sizePx);
+    return { kind: "box", key: `back:${t.key}`, x0: t.x - NAME_CLEAR.side * PX, x1: t.x + (w + NAME_CLEAR.side) * PX, y0: t.y - NAME_CLEAR.under * PX, y1: t.y + NAME_CLEAR.over * PX, radiusPx: 0, fill: COLORS.background, fillAlpha: 1 };
   });
 }
 

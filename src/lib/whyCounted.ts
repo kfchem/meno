@@ -17,3 +17,6 @@ const WHYS_IN_PARENTHESES = / \(\d+: [^();]+(?:; \d+: [^();]+)*\)/g;
 
 /** The line without its whys in parentheses: its counts only. */
 export const countsOnly = (line: string): string => line.replace(WHYS_IN_PARENTHESES, "");
+
+/** What stands before the names of what a check found, in a step's line: the card gives such a line the room to be read (pageGl/cardFace `cardLines`). */
+export const LEFT_WITH = "left in the set: ";

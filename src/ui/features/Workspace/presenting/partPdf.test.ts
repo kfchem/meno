@@ -11,7 +11,7 @@ import { ACS_1996 } from "../../../../lib/chem/style";
 import type { PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { factorFor, mmOfPx, widthSaid } from "../../../../lib/picture/askedWidth";
 import { exportKindOf, exportPxPerWorld, seenDrawingSvg, seenDrawingSvgs } from "../fileActions";
-import type { Drawn, PdfItem, PictureItem, WorkspaceText } from "../store/types";
+import type { Drawn, PdfItem, PictureItem } from "../store/types";
 import { PART_DPI, partDrawn, partPdf } from "./partPdf";
 import type { PageDeps } from "./printPage";
 
@@ -119,8 +119,7 @@ describe("a PDF of what is selected", () => {
     const at = (id: number, sha: string, media: PictureItem["media"] = "image/png") => ({ id, name: "p", sha256: sha.repeat(64), media, px: [4, 2], x: 4, y: 0, w: 4, h: 2 }) as PictureItem;
     const part = row(2, {
       pictures: [at(1, "a"), at(2, "0"), at(3, "0", "video/mp4")],
-      sheets: [{}, {}] as WorkspaceText[],
-      flow: { sets: [], steps: [{}], wires: [] } as unknown as Drawn["flow"],
+      undrawn: ["2 texts", "a workflow"],
     });
     const { bytes, said } = await partPdf(part, PAGE, STYLE, null, deps, "a.pdf");
     expect(read(bytes).ops.match(/ Do$/gm)).toHaveLength(1);

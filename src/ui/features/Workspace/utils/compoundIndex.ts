@@ -28,6 +28,8 @@ type Index = {
   read: Set<string>;
   /** Each figure read, numbering anything or not - and whether it is a picture - in the order they were read. */
   figures: { page: number; figure: Box; picture: boolean }[];
+  /** How many drawings as wide as their page were left out of its figures, by page. */
+  wide: Map<number, number>;
   /** The pages gone through whole. */
   pages: Set<number>;
   /** How many pages it has, once it is being gone through. */
@@ -35,7 +37,7 @@ type Index = {
 };
 
 const indexes = new Map<string, Index>();
-const indexOf = (sha256: string): Index => indexes.get(sha256) ?? indexes.set(sha256, { places: new Map(), read: new Set(), figures: [], pages: new Set() }).get(sha256)!;
+const indexOf = (sha256: string): Index => indexes.get(sha256) ?? indexes.set(sha256, { places: new Map(), read: new Set(), figures: [], wide: new Map(), pages: new Set() }).get(sha256)!;
 
 /** Those told each time a PDF's index grows - a figure read, numbering anything or not, or a page gone through: by PDF. */
 const listeners = new Map<string, Set<() => void>>();
@@ -91,6 +93,16 @@ export function labelsRead(sha256: string, page: number, figure: Box, labels: re
 export function figuresRead(sha256: string): readonly { page: number; figure: Box; picture: boolean }[] {
   const all = indexes.get(sha256)?.figures ?? [];
   return [...all].sort((a, b) => a.page - b.page || a.figure[1] - b.figure[1] || a.figure[0] - b.figure[0]);
+}
+
+/** The drawings as wide as their page that its figures leave out (./pdfStructures `wideDrawings`), `n` on `page`: kept in its PDF's index, to be said. */
+export function wideRead(sha256: string, page: number, n: number): void {
+  if (n) indexOf(sha256).wide.set(page, n);
+}
+
+/** The pages of a PDF with a drawing left out as wide as the page (`wideRead`), one for each, in their order. */
+export function wideLeft(sha256: string): number[] {
+  return [...(indexes.get(sha256)?.wide ?? [])].sort((a, b) => a[0] - b[0]).flatMap(([page, n]) => Array.from({ length: n }, () => page));
 }
 
 /** Every number of a PDF's index with each structure it is set by, as far as its figures have been read: in the order of its pages, and down and across each. */
