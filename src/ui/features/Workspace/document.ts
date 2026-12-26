@@ -193,6 +193,31 @@ export type PageHeld = Pick<
   "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps" | "relations"
 >;
 
+/**
+ * What becomes of each kind of thing on the page as a file's drawing takes the place of the page's (`replaceModel`): what is drawn, and
+ * what is made of it, goes; what was put beside it - its texts, PDFs, pictures, handwriting, slides and conversations - stays. A kind the
+ * page comes to hold is said here too, or this does not compile.
+ */
+export const AS_REPLACED = {
+  model: "goes",
+  arrows: "goes",
+  pluses: "goes",
+  captions: "goes",
+  relations: "goes",
+  cycles: "goes",
+  shapes: "goes",
+  molecules3d: "goes",
+  sets: "goes",
+  steps: "goes",
+  texts: "stays",
+  textsLost: "stays",
+  pdfs: "stays",
+  pictures: "stays",
+  inks: "stays",
+  slides: "stays",
+  conversations: "stays",
+} as const satisfies Record<keyof PageHeld, "goes" | "stays">;
+
 /** Whether it holds nothing: no structure, arrow, "+" sign or words drawn, no molecule in 3D, no text, no conversation, no workflow. */
 export function isBlankDocument(doc: PageHeld): boolean {
   return (
@@ -1573,24 +1598,19 @@ export function replaceModel(
   return {
     // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
     ...page,
+    ...Object.fromEntries(Object.entries(AS_REPLACED).flatMap(([kind, how]) => (how === "goes" ? [[kind, []]] : []))),
     // (which record each stack of drawings shows is the view's, not the document's)
     // (a structure of several parts whose number holds one piece only - read so from a file - is that piece alone: utils/joinedParts)
     model: joinsSettled({ atoms: unmarked(next.atoms), bonds: next.bonds.slice() }),
-    arrows: [],
     nextArrowId: 1,
-    pluses: [],
     nextPlusId: 1,
     ...relationsOpened(next.relations, next),
-    captions: [],
     nextCaptionId: 1,
-    shapes: [],
+    nextCycleId: 1,
     nextShapeId: 1,
-    molecules3d: [],
     nextMolecule3dId: 1,
     structureMaps: [],
     nextStructureMapId: 1,
-    sets: [],
-    steps: [],
     wires: [],
     nextWorkflowId: 1,
     aromaticEnabled: false,

@@ -187,4 +187,14 @@ describe("a family's drawing with a number's groups filled in", () => {
     // (S and i-propyl run together are no silicon)
     expect(made(family(ring, "SR"), { R: "iPr" })).toBeNull();
   });
+
+  it("puts a group stated in place of a number's R though a hydrogen bond is drawn to it", () => {
+    // (ROH read as phenol, its label OR held to a water)
+    const ring = drawnFromSmiles("Cc1ccccc1");
+    const m: Model = { atoms: [...ring.atoms.map((a, i) => (i ? a : { ...a, el: "OR" })), { id: 900, el: "O", x: ring.atoms[0].x + 3, y: ring.atoms[0].y, r: 0.3 }], bonds: ring.bonds };
+    const held: Model = { ...m, bonds: [...m.bonds, { id: 901, a: ring.atoms[0].id, b: 900, order: 1, hydrogen: true }] };
+    const labelOf = (x: Model) => withGroupsStated(x, new Map([["R", "H"]]), 1)?.atoms[0].el;
+    expect(labelOf(m)).toBe("O");
+    expect(labelOf(held)).toBe("O");
+  });
 });

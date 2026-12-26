@@ -5346,6 +5346,9 @@ All hover-based, as above.
     opens round what comes on to it and closes after what goes off it,
     eased. The arrows take the drawing style's reaction arrows' look, and
     the cycle's colour, from its menu.
+  - **A file's drawing that takes the page's place** takes away its
+    cycles, as its arrows and words, and the slides' steps on them. What becomes of every kind of thing on the page then is one table
+    (`document.ts` `AS_REPLACED`).
   - **Arrows coming in and going out**, from the menu a right-click on
     its line opens, where it was right-clicked: one coming in curves in
     from outside and joins the circle along the way it goes; one going out

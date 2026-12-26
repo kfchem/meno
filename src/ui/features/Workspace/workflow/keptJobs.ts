@@ -22,6 +22,7 @@ import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, openedKept, stageJo
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile } from "../../../../lib/doc/menoFile";
 import { kindInfo } from "./kinds";
+import { keptName } from "./saved";
 import type { KeptJob, KeptJobEntry, LeftJobEntry, StepRan, WorkflowStep } from "../store/types";
 
 /** What a save keeps of the steps' jobs. */
@@ -644,7 +645,8 @@ export async function jobsToKeep(
       const files: KeptJobEntry[] = [];
       const left: LeftJobEntry[] = [];
       const was = keptTogether(saved.get(job), recordOf(step, job));
-      const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name)).catch(() => null);
+      // (a note may be of a name no kept file can have: its file could be kept by none, and so is not asked for)
+      const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name).filter(keptName)).catch(() => null);
       const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
       out.given.set(job, { files: here?.files ?? [], raw });
       if (!here && !was) {

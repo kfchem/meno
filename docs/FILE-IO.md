@@ -2229,7 +2229,10 @@ left out, with its size.
   tell from a path of another kind: a name with a backslash in it on Linux
   or macOS, or one that begins as a drive's does (`c:run.out`). Any other
   name is kept and read back, up to 4,096 characters with the folders it is
-  in (`workflow/saved.ts` `keptName`). Renamed in the folder, the file is
+  in (`workflow/saved.ts` `keptName`). The record of what was not had is read
+  back whatever its name, and so is that of the work folder itself (`work`:
+  not looked through, or with more in it than Meno looks at): `notedName`.
+  Renamed in the folder, the file is
   kept by the next save.
 - **Room for them.** A workspace's file keeps at most 10,000 files, and
   comes to 1 GB at most (above). A job may write more, and a job's file
