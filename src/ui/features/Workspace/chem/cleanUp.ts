@@ -1529,7 +1529,7 @@ export async function cleanUp(
   //  one of those, cleaned up - chem/alikeAcross; the steps read off the page as it is shown, where its arrows are)
   const steps =
     options.reaction === "alike" && !asked.part
-      ? stepsHolding(mappedSteps(held, store.getState().arrows, store.getState().pluses), aroundIds && piecesAsked(held, aroundIds, true).flatMap((p) => p.atoms.map((a) => a.id)))
+      ? stepsHolding(mappedSteps(held, store.getState().arrows, store.getState().pluses, store.getState().cycles), aroundIds && piecesAsked(held, aroundIds, true).flatMap((p) => p.atoms.map((a) => a.id)))
       : [];
   const asking = aroundIds && steps.length ? [...aroundIds, ...steps.flatMap((s) => [...s.before, ...s.after].flat())] : aroundIds;
   // (each piece as it is: a structure of several parts is laid out piece by piece, its parts keeping where they stand; a label alone
@@ -1630,7 +1630,7 @@ export async function cleanUp(
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
 export type CleanUpPage = {
-  getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations" | "structureMaps" | "ringFills" | "aromaticRings">;
+  getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations" | "structureMaps" | "ringFills" | "aromaticRings"> & Partial<Pick<EditorState, "cycles">>;
   subscribe?: (told: (now: { model: Model }) => void) => () => void;
 };
 

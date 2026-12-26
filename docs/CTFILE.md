@@ -899,10 +899,15 @@ drawing:
 
 - a molecule is the atoms its bonds join - a haptic bond's to the atoms it
   reaches, an Sgroup's atoms to one another - and two of those in one role
-  are one molecule, a salt drawn as its ions, where they lie less than a
-  bond apart with no "+" between them;
-- a molecule before the arrow's tail, along the arrow, is a reactant; past
-  its point, a product; alongside it, above or below, a reagent;
+  are one molecule where they lie less than a bond apart with no "+" between
+  them, a salt drawn as its ions also where they stand farther apart;
+- the reactants and the products are what the arrow's atom map has at its
+  tail and past its point (docs/ATOM-MAPPING.md, *On a drawn scheme*); a
+  molecule over or under the arrow, within five bonds of the line its words
+  are over, is a reagent;
+- a molecule that is none of these stands apart, and is not in the file: it
+  is named once the file is written (*Not in the RXN file*), with how to take
+  it in. A reaction copied as SMILES is read the same, and says the same;
 - each in the order drawn along the arrow, reagents above it before those
   below.
 

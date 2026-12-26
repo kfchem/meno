@@ -404,7 +404,8 @@ ACCeL gives for them, and the Python behaviours above.
 ## On a drawn scheme
 
 A reaction drawn on the page is mapped from its arrow's right-click menu,
-*Atom map* (`ui/features/Workspace/chem/atomMap.ts`, `useAtomMaps.ts`):
+*Atom map* (`ui/features/Workspace/chem/atomMap.ts`, `useAtomMaps.ts`; which
+structures stand at an arrow's two sides, `lib/chem/arrowSides.ts`):
 
 - **Which structures.** The reactants are the structure nearest the arrow's
   tail and those standing on from it, each within four bonds of the last (room
@@ -417,6 +418,22 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   has what it points at alone; that B stands level with the arrow drawn aslant to C
   makes it no reagent of that one. With no "+", as near the tail the one as the
   other, the nearer is taken and Meno names the other.
+  The "+" may stand up to a bond off the middle, and the third arrow's tail
+  between the two; where the "+" is farther off, it joins nothing, and what the
+  arrow leaves out for it is named.
+  Beside a row written as a sum, A + B, a structure above or below it with only
+  space between is another row's: left out, and named; a "+" takes it in. Where
+  the row is no sum, one starting material under the other is taken as it was.
+- **Beside a catalytic cycle.** What stands on a cycle's circle
+  (`lib/chem/cycle` `onCycle`) is the cycle's: no reactant, product or reagent
+  of an arrow beside it, however near, and not said to be left out. An arrow
+  that leads to one of its compounds, or from one - in that arrow's line, and
+  the nearest its end - has that one alone.
+- **A row that begins with an arrow.** A level arrow to the right with
+  nothing before it in its row, no compound and no arrow, starts from the last
+  compound of the row above (`fromAbove`): where that row ends in one compound
+  that no arrow starts from, past where this row begins, and stands no farther
+  above than it is long. Else the arrow has no starting material, as drawn.
 - **Beside the page's other arrows** (`reactionOf`). An arrow is never read
   as if it stood alone:
   - A structure beyond another arrow is not this one's: in A -> B -> C drawn
@@ -427,7 +444,7 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     Where a small structure is written before the product - the next step's
     carbon monoxide or methanol - the one that holds far more of what went in
     goes on. Of the rest the heavy atoms drawn say whose it is
-    (`chem/betweenSteps.ts`):
+    (`lib/chem/betweenSteps.ts`):
     - In A + B -> C + W -> D, W is the first arrow's product: what went in is
       C and W, atom for atom, and D needs none of W. So are the salt of an
       exchanged halide, what a reagent over the arrow became (a phosphine's

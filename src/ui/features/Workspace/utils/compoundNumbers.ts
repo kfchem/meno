@@ -1,3 +1,4 @@
+import { headSides, structuresNamed } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
@@ -5,7 +6,7 @@ import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { compoundsInReadingOrder, inReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
 import { familyNumbers, numberParts, numberRestyled } from "../../../../lib/chem/compoundMentions";
 import { cycleStretches, type Cycle } from "../../../../lib/chem/cycle";
-import { headLines, headSides } from "../../../../lib/chem/arrowBranches";
+import { headLines } from "../../../../lib/chem/arrowBranches";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { partOf } from "../chem/cleanUp";
 import { identityOfStructure } from "../chem/identityOf";
@@ -20,9 +21,8 @@ import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
  * a scheme's compounds numbered 1, 2, 3 in reading order, each number
  * ordinary words under its structure that belong to it (utils/tiedCaptions)
  * and are marked as its number (`Caption.number`). Which structures are a
- * step's is read from where they lie, each time (lib/chem/reactionScheme
- * `stepSides`; lib/chem/arrowBranches `headSides`, past each head of a
- * branched arrow); nothing is kept on an arrow. The numbers are written once,
+ * step's is read from where they lie, each time (lib/chem/arrowSides
+ * `headSides`, past each head of a branched arrow), as an atom map reads it; nothing is kept on an arrow. The numbers are written once,
  * as asked, and never kept in step: asked again, the numbers written before
  * are written anew where they stand. A scheme is numbered from the number
  * asked (`from`): 5 gives 5, 6, 7; what it was numbered from is read again
@@ -41,7 +41,7 @@ const ROW = NOMINAL_BOND_LENGTH / 2;
 
 /** The compounds on an arrow's sides - past each of its heads, where it has several, in the order they lie: one step of the scheme, the compound at its tail before what it gives. */
 const sidesOf = (page: Page, arrow: Arrow) => {
-  const { reactants, heads } = headSides(page.model, arrow, page.pluses, NOMINAL_BOND_LENGTH);
+  const { reactants, heads } = headSides(page.model, arrow, page.pluses, page.arrows, page.cycles);
   return { reactants, products: heads.flatMap((h) => h.products) };
 };
 
@@ -107,6 +107,17 @@ const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<
 /** The structures numbered: a scheme's, by its arrows, or a cycle's. */
 const structuresNumbered = (page: Page, of: Numbered): number[][] =>
   "cycle" in of ? cycleCompounds(page, of.cycle) : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat());
+
+/** What is said once a scheme is numbered, or null: the compounds that could be one of its arrows' or another's (lib/chem/arrowSides `headSides`, `left`), and so have no number. */
+export function notNumberedSaid(page: Page, of: Numbered): string | null {
+  if ("cycle" in of) return null;
+  const numbered = new Set(structuresNumbered(page, of).flat());
+  const left = page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => headSides(page.model, a, page.pluses, page.arrows, page.cycles).left);
+  const none = [...new Map(left.filter((ids) => !ids.some((id) => numbered.has(id))).map((ids) => [Math.min(...ids), ids])).values()];
+  if (!none.length) return null;
+  const one = none.length === 1;
+  return `${structuresNamed(page.model, none)} could be one arrow's or another's, so ${one ? "it has" : "they have"} no number. To number ${one ? "it" : "one"}, draw a plus sign midway between it and the structure beside it.`;
+}
 
 /**
  * The number a scheme or a cycle's compounds (`of`) are numbered from, as

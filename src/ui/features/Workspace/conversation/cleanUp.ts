@@ -109,7 +109,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   if (idle) return no(`Clean-up's "${idle.field}" is for ${idle.says}: none of these structures holds any`, `Leave "${idle.field}" out`, CLEAN_UP_EXAMPLE);
   // (drawn alike across the arrow, every structure of the reaction is cleaned up with them - one outside the frame refused as any change
   //  reaching past it is: conversation/reach)
-  const reaction = options.reaction === "alike" ? stepsHolding(mappedSteps(page.model, page.arrows, page.pluses), structures.flatMap((f) => [...f])).flatMap((st) => [...st.before, ...st.after].flat()) : [];
+  const reaction = options.reaction === "alike" ? stepsHolding(mappedSteps(page.model, page.arrows, page.pluses, page.cycles), structures.flatMap((f) => [...f])).flatMap((st) => [...st.before, ...st.after].flat()) : [];
   // (Clean-up itself, as the person's runs: on the page as it is, its one page call kept to be made in the change set)
   let kept: LaidAnew | null = null;
   const onPage: CleanUpPage = {

@@ -7,8 +7,9 @@
  * and to is read from where things lie, as ever: every side stands as far
  * from its arrow as before.
  */
+import { headSides } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowLines, headSides, headsOf, headBy, reactionsOf } from "../../../../lib/chem/arrowBranches";
+import { arrowLines, headsOf, headBy, reactionsOf } from "../../../../lib/chem/arrowBranches";
 import { arrowEnds, stepNumbered } from "../../../../lib/chem/reactionScheme";
 import { furtherAlong, halfAt, onRow, roomTaken, rowOfArrow, type RoomBox, type Row, type RowThing } from "../../../../lib/chem/schemeRoom";
 import type { WorkspaceDocument } from "../document";
@@ -41,7 +42,9 @@ export function stepPlace(st: EditorState, id: number, at: Pt): StepPlace | null
   const branched = headsOf(arrow) > 1;
   const head = branched ? headBy(arrow, at) : 0;
   if (head == null || arrow.corners?.length || (head > 0 && arrow.branches?.[head - 1].corners?.length)) return null;
-  const sides = headSides(st.model, arrow, st.pluses, NOMINAL_BOND_LENGTH);
+  const read = headSides(st.model, arrow, st.pluses, st.arrows, st.cycles);
+  // (what it goes on from in the row above stands in no row of its own)
+  const sides = read.fromAbove ? { ...read, reactants: [] } : read;
   const products = sides.heads.find((h) => h.head === head)?.products ?? [];
   const boxes = (all: readonly number[][]): RoomBox[] => all.flatMap((ids) => drawnStructureBox(st.model, new Set(ids), st.docStyle) ?? []);
   const { x, y, angle, length } = branched ? reactionsOf(st.model, arrow, st.pluses).find((r) => r.head === head)!.arrow : arrow;

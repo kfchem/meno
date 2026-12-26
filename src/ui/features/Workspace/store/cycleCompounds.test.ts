@@ -11,6 +11,10 @@ import { compoundNumbers, numberedFrom } from "../utils/compoundNumbers";
 import { cycleThings, stepsOfCycle } from "../utils/cycles";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Cycle } from "../../../../lib/chem/cycle";
+import { drawnOf } from "../fileActions";
+import { reactionsRead } from "../chem/atomMap";
+import { notInReaction } from "../chem/reactionFile";
+import { schemeRoles } from "../workflow/schemeRoles";
 import type { Model } from "./types";
 
 const R = 9 * L;
@@ -88,5 +92,50 @@ describe("a catalytic cycle's compounds numbered", () => {
     e.st().numberCompounds({ cycle: e.cycle() });
     expect(e.numbers()).toEqual(["1", "", "2", "3"]);
     expect(steps()).toEqual(was);
+  });
+});
+
+describe("a reaction drawn beside a catalytic cycle", () => {
+  /** The cycle of four, and left of it ethane, an arrow and propane, two bonds short of the compound at the cycle's left. */
+  const beside = () => {
+    const e = page(FOUR, [90, 0, -90, 180]);
+    const left = Math.min(...e.st().model.atoms.filter((a) => a.id > 300 && a.id < 400).map((a) => a.x));
+    const [from, to] = [fromSmiles("CC"), fromSmiles("CCC")];
+    /** A structure, its atoms from `first` on, its right edge at `x`. */
+    const put = (m: typeof to, first: number, x: number) => {
+      const d = drawnAt(m, first, 0, 0);
+      const by = x - Math.max(...d.atoms.map((a) => a.x));
+      return { ...d, atoms: d.atoms.map((a) => ({ ...a, x: a.x + by })) };
+    };
+    const given = put(to, 501, left - 2 * L);
+    const start = Math.min(...given.atoms.map((a) => a.x));
+    const taken = put(from, 601, start - 6 * L);
+    e.doc.edit("scheme", (d) => ({
+      ...d,
+      model: { atoms: [...d.model.atoms, ...given.atoms, ...taken.atoms], bonds: [...d.model.bonds, ...given.bonds, ...taken.bonds] },
+      arrows: [{ id: 900, x: start - 3 * L, y: given.atoms[0].y, angle: 0, length: 4 * L }],
+    }));
+    const of = (atoms: Iterable<number>) => [...new Set([...atoms].map((id) => Math.floor((id - 1) / 100)))].sort();
+    return { ...e, of };
+  };
+
+  it("is numbered without the cycle's compounds, and the cycle without the reaction's", () => {
+    const e = beside();
+    e.st().numberCompounds([900]);
+    const numbered = () => e.of(e.st().captions.flatMap((c) => (c.number && c.of && "atom" in c.of ? [c.of.atom] : [])));
+    expect(numbered()).toEqual([5, 6]);
+    e.doc.undo();
+    e.st().numberCompounds({ cycle: e.cycle() });
+    expect(numbered()).toEqual([0, 1, 2, 3]);
+  });
+
+  it("is itself alone in a conversation's reading, in a set's roles and in an RXN file, which names the cycle's compounds as left out", () => {
+    const e = beside();
+    const d = e.doc.getState();
+    expect(reactionsRead(d.model, d.arrows[0], d.pluses, d.arrows, d.cycles).map((r) => [e.of(r.reactants.flat()), e.of(r.products.flat())])).toEqual([[[6], [5]]]);
+    const structures = [0, 1, 2, 3, 5, 6].map((k) => d.model.atoms.filter((a) => Math.floor((a.id - 1) / 100) === k).map((a) => a.id));
+    const roles = schemeRoles(d, { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 }, structures)!;
+    expect(roles.roles.map((r) => r?.role ?? null)).toEqual([null, null, null, null, "product", "reactant"]);
+    expect(e.of(notInReaction(drawnOf(e.st()))!.atoms)).toEqual([0, 1, 2, 3]);
   });
 });

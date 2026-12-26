@@ -4,30 +4,11 @@
  * atoms drawn are counted. Pure, and only of what is drawn: a reagent in words has no atoms here, so most of what it leaves cannot be
  * told from what the next step is given - that is `either`, to be said, and never settled here.
  */
-import { metal } from "../../../../lib/chem/perception/elements";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { labelsDrawnOut } from "./identityOf";
-import { formulaRead } from "./nameLookup";
-import type { Model } from "../store/types";
+import { isElementSymbol } from "../roles/molblock";
+import { metal } from "./perception/elements";
 
 /** How many of each element a structure has, its hydrogens left out. */
 export type HeavyAtoms = ReadonlyMap<string, number>;
-
-const HYDROGEN = new Set(["H", "D", "T"]);
-
-/** A structure's heavy atoms, its labels drawn out (OMe, Ph, Boc) or read as a formula (CO2, N2); a label that stands for no atoms (R) counted as it is written. */
-export function heavyAtoms(part: Model): HeavyAtoms {
-  const out = new Map<string, number>();
-  const add = (el: string, n: number) => {
-    if (!HYDROGEN.has(el)) out.set(el, (out.get(el) ?? 0) + n);
-  };
-  for (const { el } of labelsDrawnOut(part).atoms) {
-    const formula = isElementSymbol(el) ? null : formulaRead(el);
-    if (formula) for (const [of, n] of formula.counts) add(of, n);
-    else add(el, 1);
-  }
-  return out;
-}
 
 /** Several structures' heavy atoms together. */
 export function together(...of: readonly HeavyAtoms[]): HeavyAtoms {

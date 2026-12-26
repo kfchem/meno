@@ -6,7 +6,7 @@
  * the drag's own step: one undo for all, and Escape takes all back.
  */
 import { DURATION, easeOut } from "../../../theme/motion";
-import { headSides } from "../../../../lib/chem/arrowBranches";
+import { headSides } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { roomTaken } from "../../../../lib/chem/schemeRoom";
 import type { EditorStore } from "../store";
@@ -73,17 +73,26 @@ export function arrowDrop(store: EditorStore) {
     if (id != null || (room && store.getState().hoveredArrow === room.place.arrow.id)) store.setState({ hoveredArrow: id });
   };
 
+  /** The page without the structure carried: the same drawing from frame to frame while nothing else of it changes, so that what stands at its arrows is read once in a drag. */
+  let still: EditorState | null = null;
+  const stillPage = (st: EditorState, atoms: ReadonlySet<number>): EditorState => {
+    const page = without(st, atoms);
+    const same = <T>(p: readonly T[], q: readonly T[]) => p.length === q.length && p.every((x, i) => x === q[i]);
+    still = still && same(still.model.atoms, page.model.atoms) && same(still.model.bonds, page.model.bonds) ? { ...page, model: still.model } : page;
+    return still;
+  };
+
   const come = (p: Pt, atoms: ReadonlySet<number>, gesture: string) => {
     const st = store.getState();
     // (first by the lines alone: most frames of a drag are over none)
     if (!st.arrows.some((a) => Math.hypot(p.x - a.x, p.y - a.y) <= a.length + NOMINAL_BOND_LENGTH) || !oneStructure(st, atoms)) return null;
-    const page = without(st, atoms);
+    const page = stillPage(st, atoms);
     const place = placeOver(page, p);
     const box = place && drawnStructureBox(st.model, atoms, st.docStyle);
     if (!place || !box) return null;
     // (one of the arrow's own compounds, moved: a move as ever)
     const was = began.arrows.find((a) => a.id === place.arrow.id);
-    const sides = was && headSides(began.model, was, began.pluses, NOMINAL_BOND_LENGTH);
+    const sides = was && headSides(began.model, was, began.pluses, began.arrows, began.cycles);
     if (sides && [...sides.reactants, ...sides.heads.flatMap((h) => h.products)].flat().some((id) => atoms.has(id))) return null;
     const foot = roomTaken(place.row, box);
     return { place, ...movedOn(page, place), by: foot.by, foot, open: new Eased(), past: new Eased(), put: [0, 0] as [number, number], gesture };

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
-import { headSides } from "../../../../lib/chem/arrowBranches";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { headSides } from "../chem/atomMap";
 import { arrowDrop } from "../utils/arrowDrop";
 import { selectionMover } from "../utils/dragSelection";
 import { putDownSmiles } from "../utils/quickAddSmiles";
@@ -54,7 +53,7 @@ const things = (s: ReturnType<ReturnType<typeof scheme>["st"]>) =>
     ...s.captions.map((c) => [c.text, { x: c.x, y: c.y }] as const),
   ]);
 const sides = (s: ReturnType<ReturnType<typeof scheme>["st"]>, id: number) => {
-  const r = headSides(s.model, s.arrows.find((a) => a.id === id)!, s.pluses, NOMINAL_BOND_LENGTH);
+  const r = headSides(s.model, s.arrows.find((a) => a.id === id)!, s.pluses, s.arrows);
   return [r.reactants, r.heads[0].products].map((side) => side.map((ids) => [...ids].sort((p, q) => p - q)));
 };
 
@@ -214,6 +213,19 @@ describe("a structure carried over an arrow", () => {
     };
     return { ...e, before, atoms, to, xOf: (id: number) => e.st().arrows.find((a) => a.id === id)!.x, letGo: () => drop.drop(gesture, mover.atoms) };
   }
+
+  it("opens the row as it is when come upon: a compound taken off it since the drag first came near stays where it is", () => {
+    const e = carried(3);
+    // (by the first arrow, not over its row yet)
+    e.to(8, 4.4);
+    expect(e.st().hoveredArrow).toBeNull();
+    const away = e.at(2);
+    e.st().moveAtoms(away.map((id) => { const a = e.st().model.atoms.find((x) => x.id === id)!; return { id, x: a.x, y: a.y + 60 }; }), "away");
+    const was = e.st().model.atoms.find((a) => a.id === away[0])!.x;
+    e.to(8, 0.45);
+    expect(e.xOf(e.a2)).toBeGreaterThan(18.1);
+    expect(e.st().model.atoms.find((a) => a.id === away[0])!.x).toBe(was);
+  });
 
   it("lights the arrow and opens its row by the room it takes, eased; carried off, the row is shut again, all where it was", () => {
     const e = carried(3);

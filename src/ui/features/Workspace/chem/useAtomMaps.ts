@@ -81,7 +81,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         return;
       }
       const model = st.model;
-      const read = reactionOf(model, arrow, st.pluses, st.arrows);
+      const read = reactionOf(model, arrow, st.pluses, st.arrows, st.cycles);
       const { reactants, products, left, either, doubted } = read;
       if (!reactants.length || !products.length) {
         setChemError("An atom map is made for a reaction drawn with what reacts before its arrow and what it gives after it.");

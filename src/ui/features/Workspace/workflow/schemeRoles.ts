@@ -9,11 +9,12 @@
  * of the structures in the set; what an arrow means, the one rule
  * (lib/chem/reactionScheme `reactionMeant`).
  */
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowEnds, betweenStructures, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
+import type { Cycle } from "../../../../lib/chem/cycle";
+import { betweenStructures, reactionMeant } from "../../../../lib/chem/reactionScheme";
 import { headsOf } from "../../../../lib/chem/arrowBranches";
 import type { Property } from "../../../../lib/entry";
-import { boxFromLine, type HowTaken, NEARER_BONDS, REAGENT_BONDS, reactionsRead } from "../chem/atomMap";
+import { type HowTaken, NEARER_BONDS, writtenAlong } from "../../../../lib/chem/arrowSides";
+import { reactionsRead } from "../chem/atomMap";
 import type { Arrow, DrawnRecord, Model, Plus, WorkflowSet } from "../store/types";
 import { inside, readingOrder, setMembers, type Frame } from "./entries";
 
@@ -23,7 +24,7 @@ export type SchemeRole = { role: "reactant" | "product" | "reagent"; reaction: n
 /** What a set's drawn reaction says: each structure's role - none where it has none - and what is said of the rest, in words, for the set's count line. */
 export type SchemeRead = { roles: (SchemeRole | null)[]; said: string[] };
 
-type SchemePage = { model: Model; arrows?: readonly Arrow[]; pluses?: readonly Plus[] };
+type SchemePage = { model: Model; arrows?: readonly Arrow[]; pluses?: readonly Plus[]; cycles?: readonly Cycle[] };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -50,7 +51,7 @@ function madeBefore(how: readonly (HowTaken | null)[]): string {
  * - an arrow that means a reaction (`reactionMeant`; an equilibrium as drawn)
  *   has its reactants and products as the page's Atom map takes them
  *   (`reactionOf`, only of the set's structures, beside the page's other
- *   arrows), and the reagents alongside its words (within `REAGENT_BONDS`)
+ *   arrows), and the reagents alongside its words (lib/chem/arrowSides `writtenAlong`)
  *   that are on no arrow's side and stand no nearer another arrow's words;
  * - a structure that could be one arrow's or another's, which neither has, is said; and one between two steps that the next has and the
  *   first may have made;
@@ -72,23 +73,12 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   const model = { ...page.model, atoms: page.model.atoms.filter((a) => mine.has(a.id)), bonds: page.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) } as Model;
   const pluses = (page.pluses ?? []).filter((p) => inside(frame, p));
   // (each reaction of theirs, with its sides, in the drawing it is read in: an arrow's own, or one for each head of a branched one)
-  const drawn = arrows.flatMap((a) => reactionsRead(model, a, pluses, page.arrows ?? []));
+  const drawn = arrows.flatMap((a) => reactionsRead(model, a, pluses, page.arrows ?? [], page.cycles));
   type Claim = { arrow: number; role: SchemeRole["role"]; group: string };
   const claims = structures.map(() => [] as Claim[]);
-  const fromWords = (model: Model, arrow: Arrow, ids: readonly number[]) => {
-    const atoms = model.atoms.filter((a) => ids.includes(a.id));
-    const box = { x0: Math.min(...atoms.map((a) => a.x)), x1: Math.max(...atoms.map((a) => a.x)), y0: Math.min(...atoms.map((a) => a.y)), y1: Math.max(...atoms.map((a) => a.y)) };
-    const { from, to } = arrowEnds(wordsLine(arrow));
-    return boxFromLine(box, from, to) / NOMINAL_BOND_LENGTH;
-  };
   const onASide = new Set(drawn.flatMap((s) => [...s.reactants, ...s.products]).flat());
   // (what is written over or under each arrow; of two rows near each other, what stands between them is the nearer arrow's)
-  const alongside = drawn.map(({ arrow, model, pluses }) =>
-    reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH)
-      .reagents.filter((ids) => !ids.some((id) => onASide.has(id)))
-      .map((ids) => ({ ids, off: fromWords(model, arrow, ids) }))
-      .filter((r) => r.off < REAGENT_BONDS),
-  );
+  const alongside = drawn.map(({ arrow, model, pluses }) => writtenAlong(model, arrow, pluses, onASide, page.cycles));
   const nearerElsewhere = (k: number, r: { ids: number[]; off: number }) => alongside.some((of, j) => j !== k && of.some((q) => q.off < r.off - NEARER_BONDS && q.ids.some((id) => r.ids.includes(id))));
   const refused = new Map<string, { arrow: Arrow; n: number }>();
   let equilibria = 0;
@@ -164,7 +154,7 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   const doubted = structures.flatMap((s, i) => (claims[i].length ? perhapsMade.filter(({ ids }) => ids.some((id) => s.includes(id))).slice(0, 1) : []));
   if (doubted.length) said.push(`${plural(doubted.length, "structure")} read as the next arrow's that the one before may have made${madeBefore(doubted.map(({ how }) => how))}`);
   // (what it gives stands past its point, and nothing on the page near enough its tail: a reaction all the same, its starting material not read)
-  const startsOnPage = (a: Arrow) => reactionsRead(page.model, a, page.pluses ?? [], page.arrows ?? []).some((s) => s.reactants.length > 0);
+  const startsOnPage = (a: Arrow) => reactionsRead(page.model, a, page.pluses ?? [], page.arrows ?? [], page.cycles).some((s) => s.reactants.length > 0);
   const startless = drawn.filter((s) => reactionMeant(s.arrow) === true && !s.reactants.length && s.products.length && !startsOnPage(s.arrow)).length;
   if (startless) said.push(`${plural(startless, "reaction")} with no starting material near ${startless === 1 ? "its arrow's tail" : "their arrows' tails"}`);
   if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);

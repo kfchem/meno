@@ -5,7 +5,7 @@ import { writeRxnfile, type WriterModel } from "../../../../lib/chem/molWriter";
 import { buildEditorModelFromRXN } from "../../../../utils/importers";
 import sample from "../../../../samples/esterification.rxn?raw";
 import { drawnOf } from "../utils/io";
-import { notOneReaction, reactionArrows, reactionFileText, reactionForSmiles } from "./reactionFile";
+import { notInReaction, notOneReaction, reactionArrows, reactionFileText, reactionForSmiles } from "./reactionFile";
 
 const L = NOMINAL_BOND_LENGTH;
 const chain = (els: string[]): WriterModel => ({
@@ -194,5 +194,68 @@ describe("a drawn reaction, copied as SMILES (reactionForSmiles)", () => {
     const ids = new Set(before.map((a) => a.id));
     const oneSided = { ...drawn, atoms: before, bonds: drawn.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)), pluses: [] };
     expect(reactionForSmiles(oneSided)).toEqual({ why: "the arrow has nothing after it - no product to write as a reaction" });
+  });
+});
+
+describe("what stands apart from a drawn reaction's arrow", () => {
+  /** The esterification with structures more, each a chain of its atoms from a place in bonds from the arrow's middle. */
+  const withMore = (...more: { els: string[]; x: number; y: number; charge?: number }[]) => {
+    const { drawn } = opened(sample);
+    const [arrow] = drawn.arrows!;
+    const atoms = more.flatMap(({ els, x, y, charge }, k) => els.map((el, i) => ({ ...drawn.atoms[0], id: 1000 + 10 * k + i, el, x: arrow.x + (x + i) * L, y: arrow.y + y * L, ...(charge ? { charge } : {}) })));
+    const bonds = more.flatMap(({ els }, k) => els.slice(1).map((_, i) => ({ ...drawn.bonds[0], id: 1000 + 10 * k + i, a: 1000 + 10 * k + i, b: 1001 + 10 * k + i, order: 1 as const })));
+    return { ...drawn, atoms: [...drawn.atoms, ...atoms], bonds: [...drawn.bonds, ...bonds] };
+  };
+  const right = () => {
+    const { drawn } = opened(sample);
+    return (Math.max(...drawn.atoms.map((a) => a.x)) - drawn.arrows![0].x) / L;
+  };
+  const counts = (text: string) => {
+    const { reactants, reagents, products } = readRxnfile(text);
+    return [reactants.length, reagents.length, products.length];
+  };
+
+  it("is not written as of the reaction, and is named; what is joined on by nearness is", () => {
+    const { drawn } = opened(sample);
+    const whole = counts(reactionFileText(drawn));
+    expect(notInReaction(drawn)).toBeNull();
+    const far = withMore({ els: ["C", "N"], x: right() + 6, y: 0 });
+    expect(counts(reactionFileText(far))).toEqual(whole);
+    expect(notInReaction(far)).toEqual({
+      atoms: [1000, 1001],
+      said: "CH5N stands apart from the arrow and what is beside it, so it was not written. To take it in, draw a plus sign between it and the structure beside it, or move it nearer.",
+    });
+    expect(reactionForSmiles(far)).toEqual(reactionForSmiles(drawn));
+    const near = withMore({ els: ["C", "N"], x: right() + 3, y: 0 });
+    expect(notInReaction(near)).toBeNull();
+    expect(counts(reactionFileText(near))).toEqual([whole[0], whole[1], whole[2] + 1]);
+  });
+
+  it("is a reagent over the arrow within five bonds of it, and none farther up", () => {
+    const whole = counts(reactionFileText(opened(sample).drawn));
+    const over = (y: number) => withMore({ els: ["N"], x: 0, y });
+    expect([counts(reactionFileText(over(4.5))), notInReaction(over(4.5))]).toEqual([[whole[0], whole[1] + 1, whole[2]], null]);
+    expect(counts(reactionFileText(over(7)))).toEqual(whole);
+    expect(notInReaction(over(7))!.said).toMatch(/^NH3 stands apart/);
+  });
+
+  it("is counted, not named, where it is many; and is nothing where the drawing is no reaction", () => {
+    const many = withMore(...[0, 1, 2, 3, 4].map((k) => ({ els: ["C", "N"], x: 0, y: 12 + 6 * k })));
+    expect(notInReaction(many)!.said).toMatch(/^5 structures stand apart from the arrow and what is beside it, so they were not written\. To take one in/);
+    expect(notInReaction({ ...many, arrows: [] })).toBeNull();
+  });
+
+  it("leaves a side with nothing near enough, said so", () => {
+    const { drawn } = opened(sample);
+    const x = drawn.arrows![0].x;
+    const moved = { ...drawn, pluses: [], atoms: drawn.atoms.map((a) => (a.x > x ? { ...a, x: a.x + 8 * L } : a)) };
+    expect(reactionForSmiles(moved)).toEqual({ why: "the arrow has nothing after it - no product near enough to write as a reaction" });
+  });
+
+  it("is no ion of a salt whose other ion stands two bonds off: one molecule", () => {
+    const whole = counts(reactionFileText(opened(sample).drawn));
+    const salt = withMore({ els: ["Na"], x: right() + 3, y: 0, charge: 1 }, { els: ["Cl"], x: right() + 5, y: 0, charge: -1 });
+    expect(notInReaction(salt)).toBeNull();
+    expect(counts(reactionFileText(salt))).toEqual([whole[0], whole[1], whole[2] + 1]);
   });
 });

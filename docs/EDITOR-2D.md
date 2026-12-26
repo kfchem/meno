@@ -5490,7 +5490,7 @@ All hover-based, as above.
       a dipole's), at one with nothing at its tail, or on a catalytic
       cycle.
   - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
-    `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
+    `lib/chem/arrowSides`): a reaction arrow's menu has *Number
     compounds*, where the scheme it is in has compounds by its arrows.
     Pressed, it opens a field under it, eased in as *Magnification*'s row
     is: *Start at*, holding the number the scheme's numbers start at now
@@ -5508,11 +5508,12 @@ All hover-based, as above.
     right; each step's reactants before its products; on a
     side, in reading order. A step's compounds are read from where they
     lie, each time it is asked - nothing is kept on an arrow: on each
-    side, the structure nearest that end of the arrow - its tail, its
-    point - within five bonds of it, and those a "+" joins to it (on the
-    line between their middles, within two bonds of each); a salt drawn
-    as its ions is one. Reagents over or under the arrow are not
-    numbered, nor is a structure with only space between it and a side.
+    side, what the arrow's atom map has there (`lib/chem/arrowSides`;
+    docs/ATOM-MAPPING.md, *On a drawn scheme*), read beside the page's other
+    arrows; a salt drawn as its ions is one compound with one number, its ions up
+    to five bonds apart with no "+" between them. Reagents over or under an
+    arrow are not numbered. A compound that could be one arrow's or
+    another's has no number, and is named once the others have theirs.
     A compound drawn twice - the same structure, as *Remove duplicates* finds
     one - has one number under both, where it is first met; a drawing not
     read in full is a compound of its own. A two-headed arrow joining
