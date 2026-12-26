@@ -191,8 +191,27 @@ atoms within its reach, to those that can bind it where they stand
 - **An agostic C-H is drawn with no bond to the metal**, neither from its
   hydrogen nor from its carbon: the C-H is a bond still, and the metal has the
   alkyl's near carbon.
-- Metal to metal is by distance alone. So is which donors are near enough: the
-  waters round a sodium, a potassium or a calcium are bonded as they were.
+- **A manganese's long bonds to oxygen** are given to 2.30 Å, past the 2.18 its
+  radii reach: high-spin Mn(III) has two of its six drawn out, at 2.10 to 2.21,
+  and Mn(II)'s are 2.24 in the mean. From there to 2.71 Å, where a bond would
+  have a third of that one's strength (inferred, not measured), the distance
+  says neither, and that is said.
+- **H2 on a metal**: two hydrogens on one metal, and on nothing else, are bonded
+  to each other below 1.0 Å; from there to 1.6 Å - an elongated H2's, or two
+  hydrides' (S. Dutta, C. R. Chim. 14, 1029 (2011)) - no bond is given between
+  them, and that is said; farther apart they are two hydrides.
+- **Two alkali metals** that each stand by an O, an N, a halide or the like are
+  two ions, and are not bonded, however near: two sites of one potassium in a
+  crystal, the sodiums of an alkoxide's cube. With no such atom by one of them
+  they are bonded by distance, as K2 is. Any other metal to metal is by
+  distance alone.
+- What is left open so is a line of the molecule's notice (docs/WORKSPACE.md,
+  *Said over it*): "Mn-O at 2.45 Å: bonded or not, left open". *Compare bonding*
+  says of a bond of its reference that the distance does not say, that the two
+  are ions, or that they stand in one place, each for what it is. Where a step
+  is given a reach of its own, that reach is the one asked.
+- Which other donors are near enough is by distance alone: the waters round a
+  sodium, a potassium or a calcium are bonded as they were.
 - A bond the file states, by a PDB file's CONECT record or a molfile's bond
   block, is kept whatever it joins.
 - Where a file leaves its hydrogens out, a carbon's bonds are counted without

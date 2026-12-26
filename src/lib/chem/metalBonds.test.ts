@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { bondedPairs, bondRadii, bondsByDistance, pairsInReach } from "../../utils/structureParsers";
+import { leftOpen } from "./metalBonds";
 import { metal } from "./perception/elements";
 
 type V = readonly [number, number, number];
@@ -541,9 +542,10 @@ describe("a metal's bonds, by where its atoms stand", () => {
       const pairs = bondedPairs(xyz, els);
       expect(boundTo(m, i, reach)).toBe(near);
       expect(boundTo(m, i, pairs)).toBe(bound);
-      // (every other pair stays, in its place: two metals, two atoms neither of them one)
+      // (every other pair stays, in its place: two metals, two atoms neither of them one - and H2's own bond, on a metal longer than its radii reach)
       const of = (list: number[]) => list.flatMap((_, k) => (k % 2 || metal.has(els[list[k]]) !== metal.has(els[list[k + 1]]) ? [] : [`${list[k]}-${list[k + 1]}`]));
-      expect(of(pairs)).toEqual(of(reach));
+      const h2 = name.startsWith("W(CO)3(PMe3)2(H2)") ? ["33-34"] : [];
+      expect(of(pairs)).toEqual([...of(reach), ...h2]);
     });
 
   it("are the same whichever way round the atoms are listed, and in a big structure, cube by cube", () => {
@@ -573,6 +575,62 @@ describe("a metal's bonds, by where its atoms stand", () => {
     expect(both(at(2.16, 2.3))).toEqual(["", "H 3, I 1"]);
     expect(both(at(2.4, 2.2))).toEqual(["C 1", "H 3, I 1, Pd 1"]);
     expect(both(at(2.7, 2.1))).toEqual(["C 1", "H 3, Pd 1"]);
+  });
+
+  it("hold a manganese's long bonds to oxygen, to 2.30; from there to 2.71 say neither, and past it none", () => {
+    // (Mn(H2O)6 3+, high-spin d4: four short, two drawn out)
+    const aqua = (axial: number) => FLAT.reduce((m, dir) => m.water(dir, 1.93), new Made(["Mn"])).water(Z, axial).water(neg(Z), axial);
+    const [near, far] = ["Hwater 2, Mn 1", "Hwater 2"];
+    const ofLast = (m: Made, pairs: number[]) => boundTo(m, 13, pairs);
+    for (const [axial, bound, open] of [[2.12, 6, 0], [2.21, 6, 0], [2.3, 6, 0], [2.31, 4, 2], [2.45, 4, 2], [2.7, 4, 2], [2.72, 4, 0]] as const) {
+      const m = aqua(axial);
+      const [xyz, els] = [xyzOf(m), elsOf(m)];
+      const pairs = bondedPairs(xyz, els);
+      expect([axial, boundTo(m, 0, pairs)]).toEqual([axial, `O ${bound}`]);
+      expect(ofLast(m, pairs)).toBe(bound === 6 ? near : far);
+      expect(leftOpen(pairs, xyz, els).map(({ d }) => d.toFixed(2))).toEqual(Array(open).fill(axial.toFixed(2)));
+      expect(bondsByDistance(m.atoms.map(({ el, at: [x, y, z] }) => ({ el, x, y, z }))).map((b) => [b.a1, b.a2])).toEqual(pairs.flatMap((a, k) => (k % 2 ? [] : [[a, pairs[k + 1]]])));
+    }
+    // (a reach a step is given is the one asked)
+    expect(boundTo(aqua(2.21), 0, bondedPairs(xyzOf(aqua(2.21)), elsOf(aqua(2.21)), undefined, 1.19))).toBe("O 4");
+  });
+
+  it("tell H2 on a metal from two hydrides by the hydrogens' distance, and say neither from 1.0 to 1.6", () => {
+    // (W(CO)3(PR3)2(H2): each hydrogen 1.89 from the tungsten)
+    const kubas = (hh: number, el = "W", d = 1.89) => {
+      const m = new Made([el]);
+      const h = Math.sqrt(d * d - (hh * hh) / 4);
+      m.put("H", [hh / 2, 0, h]);
+      m.put("H", [-hh / 2, 0, h]);
+      return m.carbonyl(X, 2.0).carbonyl(neg(X), 2.0).carbonyl(neg(Z), 2.0);
+    };
+    for (const [hh, bonded, open] of [[0.74, true, 0], [0.82, true, 0], [0.89, true, 0], [0.99, true, 0], [1.01, false, 1], [1.36, false, 1], [1.59, false, 1], [1.61, false, 0], [1.9, false, 0]] as const) {
+      const m = kubas(hh);
+      const pairs = bondedPairs(xyzOf(m), elsOf(m));
+      expect([hh, boundTo(m, 1, pairs)]).toEqual([hh, bonded ? "H 1, W 1" : "W 1"]);
+      expect(leftOpen(pairs, xyzOf(m), elsOf(m))).toHaveLength(open);
+    }
+    // (away from a metal, as before: and two hydrogens of a methyl on one, or of a borohydride, are none of this)
+    const apart = [0, 0, 0, 0.9, 0, 0, 9, 0, 0];
+    expect(bondedPairs(apart, ["H", "H", "W"])).toEqual([]);
+    const ch = new Made(["Ti"]).methyl(X, 2.1);
+    expect(leftOpen(bondedPairs(xyzOf(ch), elsOf(ch)), xyzOf(ch), elsOf(ch))).toEqual([]);
+    const si = [0, 0, 0, 1.6, 0.6, 0, 1.6, -0.6, 0, 2.6, 0, 0];
+    expect(leftOpen(bondedPairs(si, ["Fe", "H", "H", "Si"]), si, ["Fe", "H", "H", "Si"])).toEqual([]);
+  });
+
+  it("join no two alkali metals that each hold an atom of another kind: two sites of a potassium, and join K2, and other metals, as before", () => {
+    // (two of a channel's sites 3.30 apart, a square of oxygens between them and one beyond each)
+    const square2 = (z: number): [string, V][] => FLAT.map((d) => ["O", add(add([0, 0, 0], d, 2.2), Z, z)]);
+    const channel: [string, V][] = [["K", [0, 0, 0]], ["K", [0, 0, 3.3]], ...square2(-1.65), ...square2(1.65), ...square2(4.95)];
+    const of = (atoms: [string, V][]) => bondedPairs(atoms.flatMap(([, at]) => at), atoms.map(([el]) => el));
+    const bonded = (atoms: [string, V][], i: number) => of(atoms).flatMap((a, k, all) => (k % 2 ? [] : a === i ? [atoms[all[k + 1]][0]] : all[k + 1] === i ? [atoms[a][0]] : []));
+    expect(bonded(channel, 0)).toEqual(Array(8).fill("O"));
+    expect(bonded(channel, 1)).toEqual(Array(8).fill("O"));
+    expect(of([["K", [0, 0, 0]], ["K", [0, 0, 3.9]]])).toEqual([0, 1]);
+    // (one alone holding an oxygen: the other's electron is not said to be gone)
+    expect(bonded([["K", [0, 0, 0]], ["K", [0, 0, 3.9]], ["O", [0, 0, -2.6]]], 0)).toEqual(["K", "O"]);
+    expect(bonded([["Fe", [0, 0, 0]], ["Fe", [0, 0, 2.6]], ["O", [0, 0, -1.8]], ["O", [0, 0, 4.4]]], 0)).toEqual(["Fe", "O"]);
   });
 
   it("are the pairs in reach themselves where there is no metal", () => {

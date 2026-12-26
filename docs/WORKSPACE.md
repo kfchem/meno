@@ -3405,7 +3405,10 @@ that draws a molecule in 3D as a formula). Pure logic in
   (cut short, or with a place that does not read: never without a word);
   *Atoms in one place* where atoms of it stood within 0.1 Å of another as
   it was read - a damaged file, or none of a molecule's - which are given
-  no bond; *1 atom left out*, *3 atoms left out* where its file has atoms
+  no bond; *Mn-O at 2.45 Å: bonded or not, left open* and *H-H at 1.25 Å: H2
+  or two hydrides, left open* where its bonds were found from distances and
+  one at a metal says neither (docs/FILE-IO.md, *Bonds by distance*); *1 atom
+  left out*, *3 atoms left out* where its file has atoms
   whose element does not read - a PDB entry's unknown atom (X, UNX) - and
   the molecule leaves them out; and what an optimisation or a scan it was
   opened from says of its entries and its convergence. On the canvas

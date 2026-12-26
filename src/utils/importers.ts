@@ -21,6 +21,7 @@ import {
   type TextItem,
   type Atom as LayoutAtom,
   type Bond as LayoutBond,
+  type BondDisplay,
 } from "../lib/chem/layout2d";
 import { layoutOptionsFor, MENO } from "../lib/chem/style";
 import {
@@ -63,6 +64,8 @@ export type EditorBond = BondChem & {
   narrow?: number;
   /** A coordination bond (MOL bond type 9), drawn as an arrow from `a` to `b`. */
   dative?: boolean;
+  /** How its line is drawn; from a file, a bond of a ring's front edge (lib/chem/frontEdgeSgroup): bold, or a wedge narrow at `narrow`. */
+  display?: BondDisplay;
 };
 export type EditorModel = { atoms: EditorAtom[]; bonds: EditorBond[] };
 
@@ -471,6 +474,7 @@ function contractAbbreviations(
       const cb = ct.bonds[i];
       if (cb.endpoints?.length && cb.endpoints.every((e) => inside.has(e))) piOf.set(`${idOf(cb.a1)}-${idOf(cb.a2)}`, cb.endpoints.map((e) => g.atoms.indexOf(e)));
     }
+    const piInside = new Map(ct.bonds.flatMap((b) => (b.endpoints?.length && [b.a1, b.a2, ...b.endpoints].every((e) => inside.has(e)) ? [[`${idOf(b.a1)}-${idOf(b.a2)}`, { endpoints: b.endpoints.map((e) => g.atoms.indexOf(e)), attach: b.attach ?? ("all" as const) }] as const] : [])));
     // (one bonded twice to the same atom - a ring closed by it alone, a residue of a cyclic dipeptide - stays drawn out: under its label
     // two bonds would join the same two atoms; so does a ring bound to a metal by a bond the file names an atom of it for, that atom
     // bonded out by itself too - a Cp with its side chain left outside: which of the two bonds binds the ring, its label could not hold)
@@ -503,8 +507,9 @@ function contractAbbreviations(
       const ia = ids.get(b.a);
       const ib = ids.get(b.b);
       if (ia != null && ib != null) {
-        // inside: into the structure, out of the drawing
-        structure.bonds.unshift({ a1: ia, a2: ib, order: b.order, stereo: b.stereo ?? "none", ...(b.narrow != null && ids.has(b.narrow) ? { narrow: ids.get(b.narrow)! } : {}), ...bondChem(b) });
+        // inside: into the structure, out of the drawing - bound to a pi system of the group through all its atoms, to it still
+        const pi = piInside.get(`${b.a}-${b.b}`);
+        structure.bonds.unshift({ a1: ia, a2: ib, order: b.order, stereo: b.stereo ?? "none", ...(b.narrow != null && ids.has(b.narrow) ? { narrow: ids.get(b.narrow)! } : {}), ...(b.display === "bold" || b.display === "wedge" ? { display: b.display } : {}), ...bondChem(b), ...pi });
         bonds.splice(k, 1);
       } else if (ia != null || ib != null) {
         // out of it: from its labelled atom - and where it goes to a pi system's star of it, bound through all that

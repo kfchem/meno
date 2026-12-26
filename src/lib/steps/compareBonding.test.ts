@@ -42,6 +42,28 @@ describe("Compare bonding", () => {
     ]);
   });
 
+  it("says of a metal's distances what they are: long bonds given, those left open, two ions, and two atoms in one place", () => {
+    const mnO = (d: number, bonds: [number, number, number][]) => mol([["Mn", 0, 0, 0], ["O", 1.9, 0, 0], ["O", 0, 0, d]], [[0, 1, 1], ...bonds]);
+    const long = mnO(2.2, [[0, 2, 1]]);
+    const said = (m: Molecule, ref: Molecule, o = {}) => {
+      const r = comparedBonding(entryOf(m, "m"), entryOf(ref, "ref"), o);
+      if ("failed" in r) throw new Error(r.failed);
+      return r.differences;
+    };
+    expect(said(mnO(2.25, []), long)).toEqual([]);
+    expect(said(mnO(2.45, []), long)).toEqual(["Mn1-O3 is bonded in the reference; here, 2.45 Å apart, the distance does not say."]);
+    expect(said(mnO(2.45, []), mnO(2.45, []))).toEqual([]);
+    expect(said(mnO(3, []), long)).toEqual(["Mn1-O3 is bonded in the reference, not here: 3.00 Å apart, past 2.30 Å (the longest given at a metal)."]);
+    expect(said(mnO(2.25, []), mnO(3, []))).toEqual(["Mn1-O3 is bonded here, not in the reference: 2.25 Å apart, within 2.30 Å (the longest given at a metal)."]);
+    // (a reach the chemist sets is the one asked)
+    expect(said(mnO(2.25, []), long, { reach: 1.15 })[0]).toMatch(/^Mn1-O3 is bonded in the reference, not here: 2\.25 Å apart, past 2\.09 Å/);
+    expect(said(mnO(0.01, []), long)).toContain("Mn1-O3 is bonded in the reference, not here: the two stand in one place.");
+    const k = mol([["K", 0, 0, 0], ["K", 0, 0, 3.3], ["O", 0, 2.7, 0], ["O", 0, 2.7, 3.3]], [[0, 1, 1], [0, 2, 1], [1, 3, 1]]);
+    expect(said(k, k)).toEqual(["K1-K2 is bonded in the reference, not here: 3.30 Å apart, but two ions, each held by atoms of its own."]);
+    const h2 = mol([["H", 0, 0, 0], ["H", 0.9, 0, 0]], [[0, 1, 1]]);
+    expect(said(h2, h2)[0]).toMatch(/^H1-H2 is bonded in the reference, not here: 0\.90 Å apart, past 0\.79 Å/);
+  });
+
   it("passes over the atoms, elements or bonds listed", () => {
     expect(comparedBonding(entryOf(reactant, "r"), entryOf(product, "ref"), { passOver: { atoms: [0, 3] } })).toEqual({ same: true, differences: [] });
     expect(comparedBonding(entryOf(reactant, "r"), entryOf(product, "ref"), { passOver: { bonds: [[0, 10], [3, 11]] } })).toMatchObject({ same: true });
