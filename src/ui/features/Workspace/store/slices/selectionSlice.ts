@@ -94,6 +94,15 @@ export function selectionMoves(st: Parameters<typeof selectedOf>[0] & Partial<Pi
   return selectedOf({ ...st, selMarks, selPushes: relations && selPushes ? new Set(freeSelected({ relations: relations, selPushes }).map((r) => r.id)) : undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
 }
 
+/**
+ * Whether the arrow `id` - a reaction's, or one on the atoms (`push`) - is selected among others: with anything else that has a place of its
+ * own (`selectionMoves`). A press on it anywhere is then the selection's, and it shows no handles.
+ */
+export function selectedAmong(st: Parameters<typeof selectionMoves>[0] & Pick<EditorState, "selArrows" | "selPushes">, kind: "arrow" | "push", id: number): boolean {
+  const key = kind === "arrow" ? "selArrows" : "selPushes";
+  return st[key].has(id) && selectionMoves({ ...st, [key]: new Set([...st[key]].filter((x) => x !== id)) });
+}
+
 /** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */
 const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
 

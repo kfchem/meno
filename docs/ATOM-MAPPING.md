@@ -679,7 +679,11 @@ structures stand at an arrow's two sides, `lib/chem/arrowSides.ts`):
 - **Partial** (the maintainer, 2026-10-30). Where not every atom finds its
   counterpart, the arrow keeps the partial maps, best first: the atoms they
   pair are numbered, the rest left without a number and named in the menu
-  ("Not mapped: O, 2 H of the reactants"). No bond's change is marked:
+  ("Not mapped: O, 2 H of the reactants"). As it is made, a notice names the
+  drawn atoms without one ("The map is partial: C, O of the reactants have no
+  counterpart on the other side."; `partialSaid`), and says nothing where every
+  atom drawn has its own: an alcohol made a ketone leaves out two hydrogens
+  that the drawing does not show, which the menu alone names. No bond's change is marked:
   which bonds change is the whole map's to say. What needs every atom paired
   is not offered for a partial map, and says why: *Export reaction in 3D*,
   the RXN file's numbers, a workflow's *Mapped*.

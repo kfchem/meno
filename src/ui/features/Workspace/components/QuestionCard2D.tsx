@@ -5,6 +5,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
 import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
+import { answersOn } from "../workflow/answerOn";
 import { answerNamed, askedAs, drawnForAll, drawnNamed, offeredAll, offeredOf, type Answered, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
@@ -24,37 +25,65 @@ import type { Model, ProposedAnswer } from "../store/types";
 const laidOut = new Map<string, Model | null>();
 const LAID_KEPT = 300;
 
-/** The answers `smiles` as drawings, each laid out as the step will draw it: `undefined` till it is, `null` one that cannot be. */
-function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model | null | undefined {
+/** An answer to be drawn: its SMILES, on the drawing of what is asked about - the row `of`, the first of those one answer is for. */
+type Wanted = { choice: string; of: Waiting };
+
+/** A drawing as it lies, wherever on the page that is: what an answer laid on it is kept by. */
+const lying = (m: Model): string => {
+  let is = lie.get(m);
+  if (is == null) {
+    const { x = 0, y = 0 } = m.atoms[0] ?? {};
+    is = JSON.stringify([m.atoms.map((a) => [a.id, a.el, a.charge ?? 0, (a.x - x).toFixed(3), (a.y - y).toFixed(3)]), m.bonds.map((b) => [b.a, b.b, b.order, b.stereo, b.narrow])]);
+    lie.set(m, is);
+  }
+  return is;
+};
+const lie = new WeakMap<Model, string>();
+
+/** The answers `wanted` as drawings, each on the question's own drawing (workflow/answerOn), or where it cannot be laid out as its SMILES is: `undefined` till it is, `null` one that cannot be drawn. */
+function useAnswersDrawn(wanted: readonly Wanted[], rowModel: (w: Waiting) => Model): (choice: string, of: Waiting) => Model | null | undefined {
   const docStyle = useEditor((st) => st.docStyle);
   const style = useMemo(() => styleOf(docStyle), [docStyle]);
   const seen = useMemo(() => JSON.stringify(docStyle), [docStyle]);
   const [, came] = useReducer((n: number) => n + 1, 0);
-  // (those this card shows, kept as long as it does)
+  // (those this card shows, kept as long as it does: by the question and the choice, the one last drawn till another has come)
   const own = useRef(new Map<string, Model | null>());
   const asked = useRef(new Set<string>());
-  const keyOf = (one: string) => `${one}|${seen}`;
-  for (const one of smiles) if (!own.current.has(keyOf(one)) && laidOut.has(keyOf(one))) own.current.set(keyOf(one), laidOut.get(keyOf(one))!);
+  const keyOf = (choice: string, of: Waiting) => `${choice}|${of.question.key}`;
+  const rows = new Map([...new Set(wanted.map((w) => w.of))].map((of) => [of, rowModel(of)]));
+  const each = wanted.map(({ choice, of }) => ({ choice, of, key: keyOf(choice, of), laid: `${choice}|${of.question.kind}|${of.question.atoms}|${of.question.bonds}|${lying(rows.get(of)!)}|${seen}` }));
+  for (const { key, laid } of each) if (laidOut.has(laid)) own.current.set(key, laidOut.get(laid)!);
   const there = useRef(true);
   useEffect(() => {
     there.current = true;
     return () => void (there.current = false);
   }, []);
   useEffect(() => {
-    for (const one of smiles) {
-      const key = `${one}|${seen}`;
-      if (own.current.has(key) || asked.current.has(key)) continue;
-      asked.current.add(key);
-      const put = (m: Model | null) => {
-        if (laidOut.size >= LAID_KEPT) laidOut.delete(laidOut.keys().next().value!);
-        laidOut.set(key, m);
-        own.current.set(key, m);
-        if (there.current) came();
-      };
-      smilesMadeDrawn(one, style).then(put, () => put(null));
+    const news = each.filter(({ laid }) => !laidOut.has(laid) && !asked.current.has(laid));
+    for (const { laid } of news) asked.current.add(laid);
+    const put = (one: (typeof each)[number], m: Model | null) => {
+      asked.current.delete(one.laid);
+      if (laidOut.size >= LAID_KEPT) laidOut.delete(laidOut.keys().next().value!);
+      laidOut.set(one.laid, m);
+      own.current.set(one.key, m);
+      if (there.current) came();
+    };
+    for (const of of new Set(news.map((n) => n.of))) {
+      const these = news.filter((n) => n.of === of);
+      const asSmiles = (choice: string) => smilesMadeDrawn(choice, style);
+      void answersOn(rows.get(of)!, { ...of.question, choices: these.map((t) => t.choice) }, asSmiles)
+        .catch(() => new Map<string, Model>())
+        .then((on) => {
+          for (const one of these) {
+            const m = on.get(one.choice);
+            if (m) put(one, m);
+            else asSmiles(one.choice).then((drawn) => put(one, drawn), () => put(one, null));
+          }
+        });
     }
-  }, [smiles, seen, style]);
-  return (one) => own.current.get(keyOf(one));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by what is wanted, as it lies
+  }, [JSON.stringify(each.map((e) => e.laid)), style]);
+  return (choice, of) => own.current.get(keyOf(choice, of));
 }
 
 /** What is proposed for a question, as its row shows it: a stereoisomer drawn, or the answer's words as they are offered. */
@@ -157,11 +186,33 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
   const openHad = hadShown.find((w) => answeredKey(w.question.key) === open);
   const openRow: Waiting | undefined = shown.find((w) => w.question.key === open) ?? openHad;
   // (and what is proposed in the rows shown)
-  const drawnNow = JSON.stringify([...(openRow && !openRow.drawn ? openRow.question.choices : open === "all" ? drawnForAll(waiting.map((w) => w.question)) : []), ...shown.flatMap((w) => (w.drawn ? [] : w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice))), ...hadShown.flatMap((w) => (w.drawn ? [] : w.question.choices.filter((x) => x === w.answer.choice)))]);
-  const fromSmiles = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
+  const wants = (w: Waiting, is: (choice: string) => boolean): Wanted[] => (w.drawn ? [] : w.question.choices.filter(is).map((choice) => ({ choice, of: w })));
+  const wanted = [
+    ...(openRow ? wants(openRow, () => true) : open === "all" && waiting.length ? drawnForAll(waiting.map((w) => w.question)).map((choice) => ({ choice, of: waiting[0] })) : []),
+    ...shown.flatMap((w) => wants(w, (c) => c === proposed?.[w.question.key]?.choice)),
+    ...hadShown.flatMap((w) => wants(w, (c) => c === w.answer.choice)),
+  ];
+  // (each row's structure as it is drawn, made again only as the page's drawing changes; gone from the page while its row goes: as it last was)
+  const rowsDrawn = useRef(new Map<string, { of: Waiting; model: Model; row: Model }>());
+  const rowModel = (w: Waiting): Model => {
+    const had = rowsDrawn.current.get(w.question.key);
+    if (had && (w.held ? had.of.held === w.held : had.model === model)) return had.row;
+    const row = w.held ?? drawnAt(model, w.ids!);
+    if (had && !row.atoms.length) return had.row;
+    // (unchanged by an edit elsewhere: the same one, so that nothing is laid out again)
+    const now = { of: w, model, row: had && had.row.atoms.length === row.atoms.length && had.row.bonds.length === row.bonds.length && row.atoms.every((x, i) => x === had.row.atoms[i]) && row.bonds.every((x, i) => x === had.row.bonds[i]) ? had.row : row };
+    rowsDrawn.current.set(w.question.key, now);
+    return now.row;
+  };
+  const laid = useAnswersDrawn(wanted, rowModel);
+  /** The question a drawing on the card is an answer to: the row's, or for one answer to all the first's. */
+  const askedOf = (row: string): Waiting | undefined => (row === "all" ? waiting[0] : every.find((r) => r.key === row)?.item.w);
   // (a choice that is no SMILES: an entry, or a map on its pair, drawn as it is - workflow/entryRows `choicesDrawn` - once its row is open, or it is proposed)
   const own = new Map(every.flatMap((r) => (r.item.w.drawn && (open === r.key || r.leaving || proposed?.[r.key]?.choice != null || (outWas.current.get(r.key) ?? 0) > 0) ? [...r.item.w.drawn] : [])));
-  const answerModel = (choice: string) => own.get(choice)?.drawn() ?? fromSmiles(choice);
+  const answerModel = (choice: string, row: string) => {
+    const of = askedOf(row);
+    return own.get(choice)?.drawn() ?? (of && laid(choice, of));
+  };
   // (what stands proposed on the rows, each kept as it last was while it goes; and on all of them, those with an answer to keep)
   const blocks = useRef(new Map<string, ProposedShown>());
   for (const r of rows) {
@@ -195,7 +246,8 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
       ["hadPaged", seen && answered.length > ROWS_SHOWN ? 1 : 0],
       ...rows.map((r): [string, number] => [`proposed:${r.key}`, proposed?.[r.key] ? 1 : 0]),
       ...every.flatMap((r): [string, number][] => [[`slot:${r.key}`, r.item.slot], [`open:${r.key}`, !r.leaving && open === r.key ? 1 : 0]]),
-      ...every.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${choice}`, answerModel(choice) ? 1 : 0])),
+      ...every.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${r.key}:${choice}`, answerModel(choice, r.key) ? 1 : 0])),
+      ...(all && waiting.length ? waiting[0].question.choices.map((choice): [string, number] => [`drawn:all:${choice}`, answerModel(choice, "all") ? 1 : 0]) : []),
     ]),
     200,
   );
@@ -266,7 +318,7 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
     earlier: first,
     later: waiting.length - first - shown.length,
     pointed: (part) => lights.get(part) ?? 0,
-    drawn: (choice) => (answerModel(choice) === null ? null : (values.get(`drawn:${choice}`) ?? 0)),
+    drawn: (choice, row) => (answerModel(choice, row) === null ? null : (values.get(`drawn:${row}:${choice}`) ?? 0)),
     opacity,
     going,
   });
@@ -277,15 +329,14 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
   const partOf = (key: string, w: Waiting): Model => {
     const had = parts.current.get(key);
     if (had && had.of.question === w.question && (w.held ? had.of.held === w.held : had.model === model)) return had.part;
-    const m = w.held ?? drawnAt(model, w.ids!);
-    // (gone from the page while its row goes: as it last was)
-    if (had && !m.atoms.length) return had.part;
+    const m = rowModel(w);
     const about = new Set([...w.question.atoms, ...w.question.bonds.flat()]);
     const part = askedLit(m, about);
     parts.current.set(key, { of: w, model, part });
     return part;
   };
   for (const key of [...parts.current.keys()]) if (!every.some((r) => r.key === key)) parts.current.delete(key);
+  for (const key of [...rowsDrawn.current.keys()]) if (![...waiting, ...answered].some((w) => w.question.key === key) && !every.some((r) => r.item.w.question.key === key)) rowsDrawn.current.delete(key);
 
   /** The atoms on the page of the row `key`, where it is drawn there. */
   const idsOf = (key: string | undefined) => every.find((r) => r.key === key && !r.leaving)?.item.w.ids;
@@ -369,8 +420,10 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
         return rect && <CardDrawing2D key={key} part={partOf(key, w)} rect={rect} order={order} opacity={card.strong.get(key)!} />;
       })}
       {card.answers.map((a) => {
-        const part = answerModel(a.choice);
-        return part && <CardDrawing2D key={a.key} part={part} rect={a.rect} order={order} opacity={a.opacity} />;
+        const part = answerModel(a.choice, a.row);
+        const of = askedOf(a.row);
+        // (as large as the question's own drawing, so that they differ in what is asked alone; an entry or a map as large as it fits)
+        return part && <CardDrawing2D key={a.key} part={part} like={of && !of.drawn ? rowModel(of) : undefined} rect={a.rect} order={order} opacity={a.opacity} />;
       })}
       {answering && (
         <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[17, 17]} pointerEvents="none">

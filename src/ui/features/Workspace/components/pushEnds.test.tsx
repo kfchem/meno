@@ -336,6 +336,22 @@ describe.each(["head", "tail"] as const)("an arrow's %s over the middle of a bon
   });
 });
 
+describe("an arrow's middle over a bond", () => {
+  /** The place of the middle's handle. */
+  const handleOf = (d: Awaited<ReturnType<typeof drawn>>): P => d.state.scene.getObjectByName(`push-${d.id}-middle`)!.getWorldPosition(new THREE.Vector3());
+
+  it("leaves the bond a press on its line while no handle is seen there; the arrow lit, the handle takes it", async () => {
+    const { x, y } = handleOf(await drawn());
+    // (a bond level across the page, its middle 9 pixels under the handle's centre: within its 12, nearer the bond)
+    const across = (): [P, P] => [-1, 1].map((s) => ({ x: x + (s * B) / 2, y: y - 9 / PX })) as [P, P];
+    const d = await drawn(undefined, across);
+    const on = { x, y: y - 9 / PX };
+    expect([await d.press(on), d.st().hoveredPush]).toEqual(["bond", null]);
+    await d.light(true);
+    expect(await d.press(on)).toBe("bend");
+  });
+});
+
 it("an arrow's head on a bond's middle, the arrow selected and not lit: a press on the bond's line there is the head's", async () => {
   const d = await drawn();
   const [a, u] = [{ x: B, y: 0 }, { x: 0.5, y: Math.sqrt(3) / 2 }];

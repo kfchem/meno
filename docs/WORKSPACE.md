@@ -909,6 +909,19 @@ Taken on 2026-10-13:
     then on is a change. That they are said whole stands in each of them,
     also where there is nothing more to say, or the two could not be told
     apart. A step's key keeps the first part as it was (`structureText`).
+  - Drawn another way, it is its drawing still, and nothing is said
+    (utils/drawnAlike): an aromatic ring in its other Kekule form, an allene
+    turned over, a group written by its label or drawn out of it (NO2,
+    CO2Me, a group under a name of the chemist's own), so that Clean-up,
+    which writes and draws out groups, does not say of itself that the
+    drawing has changed. It is found from what the drawing said, atom by
+    atom, so the saved form is as it was. Narrower than one compound: a
+    group moved to another atom of a symmetric ring is a change, for each
+    atom is tied to its own; so are the shifted double bonds of a
+    cyclooctatetraene, one identity (WORKFLOWS-FOUNDATION) but another
+    geometry, and those of a macrocycle such as porphine, whose ring is
+    not looked at. An atom map stands the same way, but where a group is
+    written by its label, whose atoms it numbers.
 - **The isotopes drawn are its isotopes** (chem/make3d `moleculeOf`): a 13C, a
   D or a T of the drawing, and those of a label drawn out for it (CD3, OD),
   as the block that was asked with names them (MASS=), since the program that

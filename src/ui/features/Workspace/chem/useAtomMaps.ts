@@ -10,7 +10,7 @@ import type { EditorState, Model } from "../store/types";
 import type { CycleStep } from "../utils/cycles";
 import { linkOf, signatureOf } from "../utils/drawnLink";
 import { stereoAsked } from "./asked3d";
-import { keptMap, mapMadeSaid, noMapSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
+import { keptMap, mapMadeSaid, noMapSaid, partialSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { stepStands } from "./cycleMaps";
 import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
@@ -120,7 +120,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         }
         const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat(), doubted.flat());
         now.setAtomMap(arrowId, kept);
-        const said = mapMadeSaid(model, read, kept.complete);
+        const said = mapMadeSaid(model, read, kept);
         if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);
@@ -201,14 +201,9 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
           return;
         }
         now.addStructureMaps(made, replacing, maps.map((m) => m.cycle));
-        if (made.some((k) => !k.complete))
-          useNotices.getState().show({
-            id: "atom-map",
-            title: "Atom map",
-            text: maps.some((m) => m.cycle == null)
-              ? "Not every atom has its counterpart in the other structure: a map is partial, the atoms that pair numbered and the rest named in the structure's menu."
-              : "Not every atom of the step has its counterpart on the other side: the map is partial, the atoms that pair numbered and the rest named in the arrow's menu.",
-          });
+        // (each map's drawn atoms without a counterpart: on the page Before and After, a cycle's step its reactants and products)
+        const partial = new Set(made.flatMap((k, i) => partialSaid(k, maps[i].cycle == null ? ["Before", "After"] : ["the reactants", "the products"]) ?? []));
+        if (partial.size) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") });
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);
       } finally {

@@ -26,7 +26,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { labelWeightOf } from "../utils/labelWeight";
 import { numberParts } from "../../../../lib/chem/compoundMentions";
-import { compoundsNumbered, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { compoundsNumbered, notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
@@ -399,7 +399,9 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const numbered = numbers
     .map((c) => ({ structure: seenId("structure", structureHolding(s, (c.of as { atom: number }).atom)!), number: c.text, words: seenId("caption", c.id) }))
     .sort((a, b) => (numberParts(a.number)?.digits ?? 1e9) - (numberParts(b.number)?.digits ?? 1e9) || a.number.localeCompare(b.number));
-  return { ok: true, value: { numbered }, lit: { atoms: [], bonds: [], captions: changed } };
+  // (and the compounds that have none, with why)
+  const without = notNumberedSaid(now, p.arrows);
+  return { ok: true, value: { numbered, ...(without ? { without } : {}) }, lit: { atoms: [], bonds: [], captions: changed } };
 }
 
 // ---- change set: colours, arrows' forms, words written anew ----

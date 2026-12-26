@@ -541,6 +541,7 @@ describe("a scheme numbered by a conversation", () => {
       ["2", 6],
       ["3", 13],
     ]);
+    expect(v).not.toHaveProperty("without");
     // (pyridine, apart from the scheme, not numbered)
     expect(numbers.some((x) => (x.of as { atom: number }).atom >= 31)).toBe(false);
     // (asked again: so already; from 5: 5, 6, 7 written anew in place)
@@ -548,6 +549,9 @@ describe("a scheme numbered by a conversation", () => {
     value(p.change("change", { command: "number", id: `arrow:${p.arrow}`, from: 5 }));
     expect(p.doc.getState().captions!.filter((x) => x.number).map((x) => x.text)).toEqual(["5", "6", "7"]);
     expect(p.doc.getState().captions!.filter((x) => x.number).map((x) => x.id)).toEqual(numbers.map((x) => x.id));
+    // (the second written over as A: it keeps that, and is told of)
+    p.doc.edit("name", (d) => ({ ...d, captions: d.captions!.map((c) => (c.text === "6" ? { ...c, text: "A" } : c)) }));
+    expect(value(p.change("change", { command: "number", id: `arrow:${p.arrow}`, from: 1 })).without).toBe("A keeps its own name and has no number.");
   });
 
   it("leaves the numbers when the arrow is deleted alone", () => {

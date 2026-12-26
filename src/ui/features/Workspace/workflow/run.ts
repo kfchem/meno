@@ -37,6 +37,7 @@ import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMen
 import { answeredOnes, answersRan, asks, askedKept, MAPS, SEVERAL, type LeftAsked } from "./asked";
 import { CARRIER, UNSAID } from "./checkStructures";
 import type { OptionValues } from "../../../../lib/options";
+import { beside3dSaid } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
@@ -226,15 +227,18 @@ export function ranAs(doc: WorkspaceDocument, id: number, outcome: Outcome, key:
  * What a step that ran says, and of each of its inputs that several wires
  * come into and a set wired in gave nothing this time, how many (docs/WORKFLOWS.md,
  * *Several wires into one input*): "2 wires, 1 empty" - an empty set adds
- * nothing, and is never passed over unsaid.
+ * nothing, and is never passed over unsaid. And of an input that structures
+ * drawn come into, each molecule in 3D that came with them (./beside3d).
  */
 export function withWiresSaid(doc: WorkspaceDocument, step: WorkflowStep, said: string): string {
   const ports = inputsFor(step.kind, byOf(step));
   const notes = ports.flatMap((port) => {
-    const sources = sourcesInto(doc, step.id, ports.length > 1 ? port.id : undefined);
-    if (sources.length < 2) return [];
-    const empty = sources.filter(({ wire }) => emptyAt(doc, wire.from)).length;
-    return empty ? [`${ports.length > 1 ? `${port.name}: ` : ""}${sources.length} wires, ${empty} empty`] : [];
+    const at = ports.length > 1 ? port.id : undefined;
+    const sources = sourcesInto(doc, step.id, at);
+    const input = sources.length ? inputOf(doc, step.id, at) : null;
+    const beside = input?.holds === "structures" ? beside3dSaid(step, input.molecules) : null;
+    const empty = sources.length < 2 ? 0 : sources.filter(({ wire }) => emptyAt(doc, wire.from)).length;
+    return [...(empty ? [`${sources.length} wires, ${empty} empty`] : []), ...(beside ? [beside] : [])].map((note) => (at ? `${port.name}: ${note}` : note));
   });
   return notes.length ? `${said} \u00b7 ${notes.join(" \u00b7 ")}` : said;
 }

@@ -9,6 +9,7 @@ import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
+import { selectedAmong } from "../store/slices/selectionSlice";
 import { magnifiedOptions } from "../../../../lib/chem/layoutStructures";
 import { arrowsOf } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
@@ -315,7 +316,8 @@ export default function PushArrows2D() {
       toggle: () => store.getState().togglePushSel(id),
       drag: bend,
       holdsView: true,
-      handle: held,
+      // (selected among others, its handles are the selection's as its line is)
+      handle: held && !selectedAmong(store.getState(), "push", id),
       held: { kind: "push", id },
     });
   };
@@ -476,6 +478,7 @@ export default function PushArrows2D() {
           shade={litBy.current.get(push.id) ?? 0}
           chosen={chosenBy.current.get(push.id) ?? 0}
           handle={k}
+          grips={!chosen.has(push.id) || !selectedAmong(store.getState(), "push", push.id)}
           moving={moving?.of === push.id ? moving.end : undefined}
           onEnter={() => store.getState().setHoveredPush(push.id)}
           onLeave={() => {
@@ -486,8 +489,8 @@ export default function PushArrows2D() {
             const s = store.getState();
             // (its handles seen: lit, or selected)
             const seen = s.hoveredPush === push.id || moving?.of === push.id || s.selPushes.has(push.id);
-            if (key === "middle" || seen) return handleTakes(p, at, atoms, reach);
-            return handleTakes(p, at, atoms, reach, atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
+            if (seen) return handleTakes(p, at, atoms, reach);
+            return handleTakes(p, at, atoms, reach, key === "middle" ? [] : atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
           }}
           onTake={(key) => {
             const s = store.getState();
@@ -501,7 +504,7 @@ export default function PushArrows2D() {
             // (a Mac's Ctrl-press on the tail where it leaves an atom, or over an atom or a bond, is the right press's: it draws from
             //  there - utils/rightDrag)
             if (rightDragPush(store.getState(), e.nativeEvent, undefined, () => partUnder(store, e.point)) != null) return;
-            if (key === "middle") startBend(push.id, e, true);
+            if (key === "middle" || selectedAmong(store.getState(), "push", push.id)) startBend(push.id, e, true);
             else startEnd(push.id, key, e);
           }}
         />
@@ -519,6 +522,7 @@ function PushHold({
   shade,
   chosen,
   handle,
+  grips,
   moving,
   onEnter,
   onLeave,
@@ -538,6 +542,8 @@ function PushHold({
   /** How far it is shaded as selected. */
   chosen: number;
   handle: number;
+  /** Whether its handles are drawn as it is lit: not while it is selected among others, whose drag is the selection's. */
+  grips: boolean;
   /** The end being drawn out, if one is: its grab under the pointer, which goes on to what it is let go on. */
   moving?: "from" | "to";
   onEnter: () => void;
@@ -616,6 +622,7 @@ function PushHold({
           />
         ))}
         {level > 0 &&
+          grips &&
           handles.map(([key, at]) => (
             <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
               <mesh renderOrder={41} raycast={() => {}}>

@@ -1414,7 +1414,8 @@ beside it, if anywhere.
   scheme of the reaction arrow named - it and every arrow joined to it by a
   compound they share - numbered in reading order, as the arrow's menu
   numbers it: A + B, an arrow, C read 1, 2, 3. `"from"` starts at another
-  number; numbers there already are written anew in place. Refused where
+  number; numbers there already are written anew in place. What it gives back
+  names the compounds left without one, and why (`without`). Refused where
   the scheme reaches past the frame, where a number would not fit in it,
   and where it is numbered so already.
 - **A colour**, `{"command": "set", "id": "atom:3", "colour": "#317689"}`

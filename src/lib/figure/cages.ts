@@ -49,9 +49,10 @@ const CAGE_STATED = 2;
 
 /**
  * The carbons of a read that a cage's drawing gives no wedge or hash, though it gives `CAGE_STATED` others of the cage theirs: each with
- * no label and three single bonds, all in the cage's rings, two of those rings bridged at it (sharing three atoms or more), and three
- * neighbours that differ. Drawn in perspective such a corner is told by how the cage lies, which is read only where the drawing says which of
- * its bonds are in front (`drawnBehind`, a bold near edge).
+ * no label and three single bonds, all in the cage's rings, and three neighbours that differ. A cage is a ring system with two rings that are
+ * bridged (share three atoms or more), at the carbon or elsewhere in it: paeoniflorin's CH in its ring of four is on no such pair. Drawn in
+ * perspective such a corner is told by how the cage lies, which is read only where the drawing says which of its bonds are in front
+ * (`drawnBehind`, a bold near edge).
  */
 export function bareInCage(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
   const { atoms, bonds } = read;
@@ -60,13 +61,12 @@ export function bareInCage(read: Pick<FigureRead, "atoms" | "bonds">): number[] 
   let classes: number[] | null = null;
   return ringSystemsOf(atoms.length, rings).flatMap((system) => {
     if (system.atoms.filter(states).length < CAGE_STATED) return [];
+    if (!system.rings.some((r, j) => system.rings.slice(j + 1).some((q) => sharesThreeAtoms(rings[r], rings[q])))) return [];
     const own = new Set(system.atoms);
     return system.atoms.filter((i) => {
       const at = bonds.filter((b) => b.a === i || b.b === i);
       const near = at.map((b) => (b.a === i ? b.b : b.a));
       if (atoms[i].label || (atoms[i].el && atoms[i].el !== "C") || at.length !== 3 || at.some((b) => b.order !== 1) || states(i) || !near.every((n) => own.has(n))) return false;
-      const mine = system.rings.map((k) => rings[k]).filter((r) => r.includes(i));
-      if (!mine.some((r, j) => mine.some((q, k) => k > j && sharesThreeAtoms(r, q)))) return false;
       classes ??= classesIn({
         kinds: atoms.map((a, k) => `${a.label ?? a.el ?? "C"} ${bonds.reduce((t, b) => (b.a === k || b.b === k ? t + b.order : t), 0)}`),
         bonds: bonds.map((b) => ({ a1: b.a, a2: b.b })),

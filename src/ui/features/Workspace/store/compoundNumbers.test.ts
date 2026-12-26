@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
@@ -310,6 +311,36 @@ describe("compounds' numbers with letters, and numbers typed", () => {
     expect(numberOf(st, B)).toMatchObject({ text: "10a", marks: [{ from: 0, to: 2, bold: true }, { from: 2, to: 3, italic: true }] });
     doc.undo();
     expect([B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["2a", "2b"]);
+  });
+});
+
+describe("a compound that carries a name of its own", () => {
+  // (three rows: 1 to 4, then 4 > A > B, an equilibrium with C, and a branched arrow to 5a and 5b; A marked as its number, B, C, 5a and 5b words typed under them)
+  it("keeps it and takes no number, whichever arrow leads to it, and is named once; a number typed under one is its number", () => {
+    const { st } = editor();
+    st().openWorkspace(readWorkspace(readFileSync(`${__dirname}/fixtures/threeRowScheme.json`, "utf8"))!, true);
+    const under = () => st().captions.filter((c) => c.of && "atom" in c.of).map((c) => c.text);
+    const was = under();
+    expect(was).toEqual(["1", "2", "3", "4", "A", "B", "5a", "5b", "C"]);
+    const scheme = schemeArrows(st(), st().arrows[0].id, new Set());
+    st().numberCompounds(scheme, 1);
+    expect(under()).toEqual(was);
+    // (5a and 5b, which nothing marked so, are their compounds' numbers from now on)
+    expect(st().captions.filter((c) => c.number).map((c) => c.text)).toEqual(["1", "2", "3", "4", "A", "5a", "5b"]);
+    expect(notNumberedSaid(st(), scheme)).toBe("A, B and C keep their own names and have no number.");
+    expect(numberedFrom(st(), scheme)).toBe(1);
+    st().numberCompounds(scheme, 3);
+    expect(under()).toEqual(["3", "4", "5", "6", "A", "B", "7a", "7b", "C"]);
+    expect(st().captions.filter((c) => c.number).map((c) => c.text)).toEqual(["3", "4", "5", "6", "A", "7a", "7b"]);
+    expect(numberedFrom(st(), scheme)).toBe(3);
+  });
+
+  it("is named alone, and none is where every compound has a number", () => {
+    const { st, B, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2]);
+    expect(notNumberedSaid(st(), [a1, a2])).toBeNull();
+    st().updateCaption(numberOf(st, B)!.id, { text: "A" });
+    expect(notNumberedSaid(st(), [a1, a2])).toBe("A keeps its own name and has no number.");
   });
 });
 

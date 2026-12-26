@@ -150,6 +150,13 @@ describe("a corner of a cage drawn with no wedge", () => {
     expect(bareInCage(cage([0, 1, 5], [[1, "O"], [5, "N"], [0, "O"]]))).toEqual([3]);
     expect(bareInCage(cage([1, 5], [[1, "O"], [5, "O"]]))).toEqual([]);
   });
+  it("is said of one on no two bridged rings, where the cage has them elsewhere: a ring of four fused on norbornane's side", () => {
+    // (the ring 1-2-8-9 on the side 1-2, an O on 8 and an N on 4: of its atoms 1 and 2 have three bonds in rings, 9 only two)
+    const { atoms, bonds } = cage([], [[4, "N"]]);
+    const read = { atoms: [...atoms, {}, {}, { label: "O" }].map((a) => ({ x: 0, y: 0, ...a })) as ReadAtom[], bonds: [...bonds, ...[[2, 8], [8, 9], [9, 1], [8, 10]].map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b === 10 ? { stereo: "up" as const } : {}) }))] };
+    read.bonds.find((b) => b.a === 4 && b.b === 7)!.stereo = "up";
+    expect(bareInCage(read).sort((p, q) => p - q)).toEqual([0, 1, 2, 3]);
+  });
   it("is not said of rings fused on a side: decalin's", () => {
     const pairs = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [5, 6], [6, 7], [7, 8], [8, 9], [9, 0], [1, 10], [3, 11]];
     const read = { atoms: Array.from({ length: 12 }, (_, i): ReadAtom => ({ x: 0, y: 0, ...(i > 9 ? { label: "O" } : {}) })), bonds: pairs.map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b > 9 ? { stereo: "up" as const } : {}) })) };

@@ -7,7 +7,7 @@ import type { ArrowReaction, HowTaken } from "../../../../lib/chem/arrowSides";
 import type { Cycle } from "../../../../lib/chem/cycle";
 import type { HeadReaction } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
-import { signatureOf, signedAs } from "../utils/drawnLink";
+import { signatureOf, signedStill } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
@@ -77,14 +77,15 @@ function howSaid(model: Model, either: readonly number[][], how: readonly (HowTa
 /**
  * What is said once an arrow's map is made, or null: the structures left out of its reaction (`reactionOf`), those the drawing gives to
  * no one arrow (`left`) and those the next step has that this one may have made (`either`), each by its formula with how it is taken in
- * (`howSaid`); and a map that is partial.
+ * (`howSaid`); and, of the `map` made, the drawn atoms it does not pair (`partialSaid`).
  */
-export function mapMadeSaid(model: Model, { left, either, how }: Pick<ArrowReaction, "left" | "either" | "how">, complete: boolean): string | null {
+export function mapMadeSaid(model: Model, { left, either, how }: Pick<ArrowReaction, "left" | "either" | "how">, map?: ArrowAtomMap): string | null {
   const one = (of: readonly unknown[]) => of.length === 1;
+  const partial = map ? partialSaid(map, ["the reactants", "the products"]) : null;
   const said = [
     ...(left.length ? [`${structuresNamed(model, left)} could be this arrow's or another's, so ${one(left) ? "it was" : "they were"} left out of the reaction. To take ${one(left) ? "it" : "one"} in, draw a plus sign between it and the structure beside it.`] : []),
     ...(either.length ? [`${structuresNamed(model, either)} could be made by this step or used by the next, and ${one(either) ? "was" : "were"} read as the next step's.${howSaid(model, either, how())}`] : []),
-    ...(complete ? [] : ["Not every atom of the reaction has its counterpart on the other side: the map is partial, the atoms that pair numbered and the rest named in the arrow's menu."]),
+    ...(partial ? [partial] : []),
   ];
   return said.length ? said.join(" ") : null;
 }
@@ -213,7 +214,7 @@ function asDrawn(map: ArrowAtomMap, model: Model): boolean {
   let known = drawings.get(model);
   if (!known) drawings.set(model, (known = new WeakMap()));
   let is = known.get(map);
-  if (is == null) known.set(map, (is = signedAs(map.drawnAs, model, mapAtoms(map))));
+  if (is == null) known.set(map, (is = signedStill(map.drawnAs, model, mapAtoms(map))));
   return is;
 }
 
@@ -270,13 +271,28 @@ function elementsSaid(els: readonly string[]): string {
  * for a complete map.
  */
 export function unpairedSaid(map: ArrowAtomMap, sides: readonly [string, string]): string | null {
-  const mapping = map.maps[map.chosen] ?? map.maps[0];
-  if (map.complete || !mapping) return null;
-  const paired = pairedOf(map, mapping);
-  const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) ? [] : [a.el]));
-  const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) ? [] : [a.el]));
-  const said = [before.length ? `${elementsSaid(before)} of ${sides[0]}` : null, after.length ? `${elementsSaid(after)} of ${sides[1]}` : null].filter(Boolean);
+  const said = unpairedOf(map, sides, () => true);
   return said.length ? `Not mapped: ${said.join("; ")}` : null;
+}
+
+/** The atoms a partial map does not pair, of those `which` takes, by element, each side's in words ("C, 2 H of Before"). */
+function unpairedOf(map: ArrowAtomMap, sides: readonly [string, string], which: (drawnFrom: number | null) => boolean): string[] {
+  const mapping = map.maps[map.chosen] ?? map.maps[0];
+  if (map.complete || !mapping) return [];
+  const paired = pairedOf(map, mapping);
+  const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) || !which(map.reactant.drawnFrom[i]) ? [] : [a.el]));
+  const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) || !which(map.product.drawnFrom[j]) ? [] : [a.el]));
+  return [before, after].flatMap((els, k) => (els.length ? [`${elementsSaid(els)} of ${sides[k]}`] : []));
+}
+
+/**
+ * What is said as a partial map is made: the drawn atoms with no counterpart on the other side, by element and side. None where every atom
+ * drawn has its own: an alcohol made a ketone leaves two hydrogens without one, which its drawing does not show; the menu names those
+ * (`unpairedSaid`).
+ */
+export function partialSaid(map: ArrowAtomMap, sides: readonly [string, string]): string | null {
+  const said = unpairedOf(map, sides, (id) => id != null);
+  return said.length ? `The map is partial: ${said.join(" and ")} have no counterpart on the other side. The atoms that pair are numbered.` : null;
 }
 
 /**

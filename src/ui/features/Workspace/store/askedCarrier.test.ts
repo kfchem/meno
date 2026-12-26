@@ -10,6 +10,7 @@ import { createWorkspaceDocument } from "../document";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf, processFileContent } from "../utils/io";
 import { askedAs, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
+import { answersOn } from "../workflow/answerOn";
 import { carrierOpen } from "../workflow/carriersAsked";
 import { CARRIER, CHECK_OPTIONS } from "../workflow/checkStructures";
 import { setMembers } from "../workflow/entries";
@@ -42,6 +43,16 @@ const openOf = async (m: Model) => {
 };
 
 describe("an H on an aromatic ring that a file does not place", () => {
+  it("each compound it may be is drawn on the card where the structure lies, the other atoms and bonds as they are", async () => {
+    const m = await read("N N C C C C", `${FIVE} 3-6`);
+    const { open } = (await openOf(m))!;
+    const on = await answersOn(m, open, () => Promise.reject(new Error("laid out anew")));
+    expect([...on.keys()]).toEqual(open.choices);
+    const places = (x: Model) => x.atoms.map((a) => [a.id, a.el, a.x, a.y]);
+    for (const drawn of on.values()) expect(places(drawn)).toEqual(places(m));
+    expect(new Set([...on.values()].map((d) => JSON.stringify(d.bonds.map((b) => b.order)))).size).toBe(2);
+  });
+
   it("is asked about once for each compound it may be, and not at all where it is one whichever atom carries it", async () => {
     // (how many compounds, by hand: the two N of imidazole, of pyrazole and of benzimidazole are alike; N1 and N3 of 1,2,3-triazole are, its N2 not; N1 and N2 of 1,2,4-triazole, its N4 not)
     const known: [name: string, els: string, bonds: string, compounds: number][] = [

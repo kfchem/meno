@@ -53,7 +53,7 @@ export type QuestionCardOf = {
   /** How pointed at each part is, 0 to 1 and eased by the caller, by its name (`part`). */
   pointed: (part: string) => number;
   /** How far the drawing of an answer has come, 0 to 1 (there, unless said); `null`, it cannot be drawn and is told by its SMILES. */
-  drawn?: (choice: string) => number | null;
+  drawn?: (choice: string, row: string) => number | null;
   opacity?: number;
   /** On its way out: drawn as it last was, taking nothing. */
   going?: boolean;
@@ -87,6 +87,8 @@ export const ANSWERED = "answered";
 export const answeredKey = (key: string): string => `${ANSWERED}-${key}`;
 export const answeredSaid = (n: number): string => `${n} answered`;
 
+/** How far over its choices a row's words end, in page px. */
+const WORDS_GAP = 4;
 /** How tall the foot is now, in page px. */
 const footHigh = (f: QuestionCardOf["foot"]): number => (f ? f.all.there * FOOT.line + f.hand.there * FOOT.line + f.hand.more : 0);
 
@@ -149,7 +151,7 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
       const [x, down] = [ASKED.side + a.x, top + ASKED.choice + a.top];
       const inside = opacity * Math.min(1, Math.max(0, (2 * now) / a.h - 1));
       shapes.push({ kind: "box", key: `${c.key}:${key}`, ...at(x, down, a.w, now), radiusPx: Math.min(6, now / 2), fill: a.choice === chosen ? COLORS.lightBase : colourMix(COLORS.background, COLORS.ground, c.pointed(key)), line: { widthPx: CARD.hair, color: COLORS.ink }, opacity, z: 1 });
-      const come = a.name == null ? (c.drawn?.(a.choice) ?? (c.drawn ? null : 1)) : null;
+      const come = a.name == null ? (c.drawn?.(a.choice, row) ?? (c.drawn ? null : 1)) : null;
       if (come != null) {
         const side = ANSWERS.side;
         const under = a.called != null ? ANSWERS.called : 0;
@@ -185,7 +187,7 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     const high = p.choice != null ? PROPOSED.answer : PROPOSED.line;
     if (p.choice == null) words(`proposed:${row}:open`, x, inner, PROPOSED.line, "Left open", PROPOSED.size, COLORS.ink, inside);
     else {
-      const come = p.name == null ? (c.drawn ? c.drawn(p.choice) : 1) : null;
+      const come = p.name == null ? (c.drawn ? c.drawn(p.choice, row) : 1) : null;
       if (come != null) answers.push({ key: `proposed:${row}:${p.choice}`, row, choice: p.choice, rect: at(x, inner, PROPOSED.answerW, PROPOSED.answer), opacity: inside * come });
       else words(`proposed:${row}:answer`, x, inner + (high - CARD.line) / 2, CARD.line, p.name ?? p.choice, PROPOSED.size, COLORS.ink, inside, { maxWidthPx: PROPOSED.answerW });
       if (!going) press(`keep:${row}`, press(`discard:${row}`, wide - x, inner, high, "Discard", inside) - 12, inner, high, "Keep", inside);
@@ -243,10 +245,13 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     // (its number, then what is open in it, whole: on as many lines as that takes, closer where they are many)
     const { answer } = r;
     const said = answer?.drawn ? [] : wrapText(r.said, 11, col);
-    const line = Math.min(CARD.line, CHOICE_AT.row / (said.length + 1));
-    const from = top + (CHOICE_AT.row - (said.length + 1) * line) / 2;
+    // (none of them on the box under it, however many)
+    const room = CHOICE_AT.row - WORDS_GAP;
+    const line = Math.min(CARD.line, room / (said.length + 1));
+    const deep = (said.length + 1) * line;
+    const from = top + Math.min((CHOICE_AT.row - deep) / 2, room - deep);
     if (!r.going) regions.push({ key: c.key, part: `row:${r.key}`, rect: at(0, top, wide, ASKED.row + r.more), z: 0.5, cursor: "default" });
-    if (answer?.drawn) answers.push({ key: `${r.key}:is`, row: r.key, choice: answer.choice, rect: at(x + ANSWERS.line, top + 4, col - ANSWERS.line, ASKED.drawing), opacity: f * (c.drawn?.(answer.choice) ?? (c.drawn ? 0 : 1)) });
+    if (answer?.drawn) answers.push({ key: `${r.key}:is`, row: r.key, choice: answer.choice, rect: at(x + ANSWERS.line, top + 4, col - ANSWERS.line, ASKED.drawing), opacity: f * (c.drawn?.(answer.choice, r.key) ?? (c.drawn ? 0 : 1)) });
     words(`${r.key}:place`, x, from, line, String(r.place + 1), 11, COLORS.ink, f, { maxWidthPx: col });
     said.forEach(({ text }, k) => words(`${r.key}:said:${k}`, x, from + (k + 1) * line, line, text, 11, COLORS.quiet, f));
     if (r.onPage && !r.going) takes(`show:${r.key}`, drawing, f);
