@@ -4,7 +4,7 @@
  * the groups a chemist would write by name written so (lib/chem/contract),
  * as one undo step.
  */
-import { contractGraph, hiddenIn, labelTrials, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
+import { contractGraph, hiddenIn, labelTrials, namedContractions, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
@@ -17,6 +17,7 @@ import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
+import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
@@ -26,7 +27,7 @@ import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/dr
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
-import { LetGo } from "../../../../lib/work/keptWorker";
+import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -637,6 +638,8 @@ export type From = ({ kind: "drawn"; ids: FreeIds } | { kind: "new"; ids?: undef
   referred?: ReadonlySet<number>;
   /** What the page's arrows, orbitals, filled rings and atom maps name of it (./tiedTo): in no label written, and a label a map was made of left as it is. */
   tied?: Tied;
+  /** Put down: which of its groups that have a name are written by it, every other drawn out (./namedWhereCrossed `fewestNamed`). */
+  named?: NamedOf;
   /** Aborted once nobody waits for it any more - the drawing changed, the paste undone: what is asked of the engine is let go of, and it is refused (`LetGo`). */
   signal?: AbortSignal;
 };
@@ -922,6 +925,15 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   // (and, a shape asked for, the drawing so made folded toward it, the way round asked for its frame: chem/toShape. One asked flat that has
   //  no flat drawing is folded no further: `takenOn` says so)
   const shaped = async (t: Trial): Promise<Trial> => (ratio && !t.laid.notFlat ? { ...t, laid: await laidToShape(m, t, ratio, wayRound, signal) } : t);
+  const placed = from.kind === "new";
+  const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
+  // (put down with some of a complex's groups by name, and no other: laid out so, once)
+  const byName = options.labels !== "drawnOut" ? null : from.named?.(m, labelsOf(namedContractions(graph, keep, written, false, 1)));
+  if (byName?.length) {
+    const t = await trialLaid(m, [...byName], read, flat);
+    await breathFor(signal);
+    return turned({ labels: t.labels, drawnOut: taken(page.out), part: t.part, change: takenOn(await shaped(t), style, flat, placed) });
+  }
   let best: Trial | null = null;
   let bare: Trial | null = null;
   // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
@@ -940,9 +952,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     trial = trials.next(t.hidden);
   }
   await breathFor(signal);
-  const placed = from.kind === "new";
   const change = takenOn(await shaped(best!), style, flat, placed);
-  const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
     return turned({
@@ -1900,7 +1910,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * has them, and not marked as not given. `unplaced`: a structure nobody has drawn yet - Meno's own reading of a SMILES, its atoms not laid
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
  * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
- * form is known only from its first layout. `signal`: `From.signal`.
+ * form is known only from its first layout. `signal`: `From.signal`. A complex keeps by name those of its groups that drawn out would lie on
+ * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`).
  */
 export async function laidOut(
   model: Model,
@@ -1911,10 +1922,42 @@ export async function laidOut(
   arranged: ReadonlySet<number> = new Set(),
   unplaced = false,
   signal?: AbortSignal,
-  options: CleanUpOptions = PLACED,
+  shows: (drawn: Model) => boolean = () => true,
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, options, style));
+  const from: From = { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) };
+  if (!model.atoms.some((a) => isMetal(readAs(a)))) return laidOutOnce(model, from, style);
+  return fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime);
+}
+
+/**
+ * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
+ * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
+ * (`laidOut`) where that lies on itself at fewer places. Dropped with `signal`.
+ */
+export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  if (!complexToLay(drawn)) return drawn;
+  const laid = await laidOut(drawn, style, undefined, undefined, true, undefined, undefined, signal).catch((e: unknown) => {
+    if (signal?.aborted) throw e;
+    return drawn;
+  });
+  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : drawn;
+}
+
+/** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */
+export const complexToLay = (drawn: Model): boolean => drawn.bonds.length > 0 && drawn.atoms.some((a) => isMetal(readAs(a))) && liesOnItself(drawn).length > 0;
+
+/** `model` laid out as `laidOut` says, with the groups `from.named` writes by name, if any: once whole, then each of its pieces, or a complex, once more as the key lays it out. */
+async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promise<Model> {
+  const { signal } = from;
+  let options = PLACED;
+  const named = from.named && ((m: Model, groups: readonly WrittenAsLabel[]) => {
+    const chosen = from.named!(m, groups);
+    // (what is written by name here stays so when it is laid out once more)
+    if (chosen?.length) options = { ...PLACED, labels: "kept" };
+    return chosen;
+  });
+  const whole = drawnModel(await drawnAfresh(model, { ...from, ...(named ? { named } : {}) }, PLACED, style));
   // (a complex too, though it is one piece: a metal's four bonds, as they grew, are nearer the X or the upright cross, and the key lays it
   //  out in that form - so what is put down is what the key gives. Where the key refuses it, it stays as laid out)
   const alone = piecesOf(whole).length < 2;

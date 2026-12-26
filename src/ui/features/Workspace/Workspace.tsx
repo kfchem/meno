@@ -184,7 +184,7 @@ import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, complexPlaced, complexToLay, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
@@ -2781,9 +2781,15 @@ function WorkspaceContent({
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read))) sayPutDown(read, had);
             }}
-            onNamed={(label) => {
-              // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
-              putDownSmiles(store, quickAdd, namedDrawn(label));
+            onNamed={async (label) => {
+              // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve; a complex
+              //  whose groups lie on something so, laid out as one typed as a SMILES is: chem/cleanUp `complexPlaced`)
+              const drawn = namedDrawn(label);
+              if (!complexToLay(drawn)) return void putDownSmiles(store, quickAdd, drawn);
+              const letGo = new AbortController();
+              const done = laying.begun({ what: "arriving", stop: () => letGo.abort(), elsewhere: () => true });
+              const laid = await whileOpen(store, quickAdd, (signal) => complexPlaced(drawn, style, signal), letGo).finally(done);
+              if (laid) putDownSmiles(store, quickAdd, laid);
             }}
             onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only

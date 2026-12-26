@@ -3544,7 +3544,8 @@ differ: a structure placed keeps every group drawn out.
   not either, it is refused.
 
 - **What a placement and the key share: the drawing.** The key writes the
-  groups by name. A placement never makes a label: it draws each of those
+  groups by name. A placement makes no label but in a complex (*A complex
+  put down*, below): it draws each of those
   groups out where the key would write it, onto its bond as a label is
   drawn out, and moves no other atom. So the key, pressed on a structure
   just placed, writes its labels and moves nothing else; pressed again,
@@ -3563,6 +3564,30 @@ differ: a structure placed keeps every group drawn out.
   came and says why - but where its layout only lays an atom on another,
   every configuration kept, it is put down so, marked (*When the layout
   cannot draw it right*, below).
+- **A complex put down** is drawn out, but for those of its ligands'
+  groups that so drawn would lie on another part of it, or keep the cis or
+  trans given from showing: these are written by name (the maintainer's
+  ruling), as cis-PdCl2(PPh3)2 is with two PPh3 and XPhos Pd G2 with two
+  Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
+  `fewestNamed`). It is first drawn out whole, and stays so where that
+  lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
+  another or on a bond, a label's letters on a bond) and shows what is
+  given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
+  with those of its groups by name that lie on something there - where
+  none does but the rest has no room beside them (an isopropyl of
+  BrettPhos on its own ring), or it could not be laid out drawn out at
+  all, with each of its groups in turn -, like ones on a like atom
+  together, the fewest names first, and the first such drawing that shows
+  well is taken; where none does in eight, the one that lies on itself at
+  the fewest places. A group is a name of the dictionary's, of three atoms
+  or more, on the metal or on a heteroatom of a ligand: an aryl's
+  isopropyl is its ligand's skeleton. What no name would change does not
+  count: a place of metals and the atoms bound to them alone, as in a
+  cluster. A complex typed by its name in the dictionary stands as the
+  dictionary draws it, and is laid out as above where that drawing lies on
+  itself (`complexPlaced`). The key keeps its own rule, and writes what a
+  chemist would write by name whether it crosses or not. *Clean up with
+  options*, *Drawn out*, draws every group out.
 - **A SMILES comes in with no drawing.** Meno's own reading of it goes
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid

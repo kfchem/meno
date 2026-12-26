@@ -1,7 +1,6 @@
 /** A complex in 3D with a group on an allyl's end: the drawing made from it has the side its places show, and conformers of the two sides are told apart. Places made by hand. */
 import { describe, expect, it } from "vitest";
 import { arrangementKey } from "../../../../lib/chem/arrangement";
-import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
@@ -49,8 +48,9 @@ describe("an allyl on a metal in 3D", () => {
     const { model } = smilesUnplaced("C[CH]1[CH]2[CH2][Pd+]12(<-P(C3CCCCC3)(C3CCCCC3)C3CCCCC3)<-P(C1CCCCC1)(C1CCCCC1)C1CCCCC1");
     for (const side of ["syn", "anti"] as const) {
       const given = { axes: [], cumulated: [], configuration: { centres: [], doubles: [] }, ends: [{ atoms: [0, 1] as const, side }] };
-      const drawn = await laidOut(model, style, given, undefined, true, new Set(), true, undefined, CLEAN_UP_DEFAULTS);
-      expect([drawn.atoms.some((a) => a.el.length > 2), sides(drawn)]).toEqual([true, [side]]);
+      const byName = (m: Model) => m.atoms.some((a) => a.el.length > 2);
+      const drawn = await laidOut(model, style, given, undefined, true, new Set(), true, undefined, byName);
+      expect([byName(drawn), sides(drawn)]).toEqual([true, [side]]);
     }
   });
   it("syn and anti conformers are two compounds, and one from either end is one", () => {

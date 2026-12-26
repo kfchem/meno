@@ -3,7 +3,6 @@ import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
-import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -359,7 +358,7 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  */
 async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): ReturnType<typeof unplacedLaidOut> {
   const { atoms, ...unplaced } = smilesUnplaced(smiles);
-  const laid = await unplacedLaidOut(unplaced, style, signal, true);
+  const laid = await unplacedLaidOut(unplaced, style, signal);
   // (`shown`, by the SMILES's atoms: a plain H it writes on a marked centre is none of the drawing's)
   return { ...laid, shown: new Set([...laid.shown].map((i) => atoms[i])) };
 }
@@ -369,7 +368,7 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSi
  * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom; and `faces`, which face of its rings bound face-on
  * their metals are on, where the molecule in 3D shows it (a SMILES says it by its marks: chem/facesDrawn). One path, so that a compound has one drawing.
  */
-export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal, byName = false): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
+export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
   if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null, shown: new Set(), across: true };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
@@ -388,18 +387,11 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
-  // (before that, `byName`: with the groups a chemist writes by name written so, as Clean-up writes them - two triphenylphosphines side by
-  //  side on a palladium have no room drawn out, and as PPh3 they do: what the text gives is drawn, rather than said not to be given)
+  // (before that, with some of its groups by name - two triphenylphosphines side by side on a palladium have no room drawn out, and as
+  //  PPh3 they do: what the text gives is drawn, rather than said not to be given. cleanUp `laidOut`, `shows`)
   let across = true;
-  const asSet = (options?: CleanUpOptions) => laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, options);
   const over = (e: unknown) => !marks.length || e instanceof LetGo || e instanceof NotInTime;
-  const named = async (e: unknown) => {
-    if (!byName || over(e)) throw e;
-    const drawn = await asSet(CLEAN_UP_DEFAULTS);
-    if (marksKept(drawn, marks) !== drawn) throw e;
-    return drawn;
-  };
-  const laid = await asSet().catch(named).catch((e: unknown) => {
+  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, (m) => !marksKept(m, marks).atoms.some((a) => arranged.has(a.id) && a.unsure?.said.includes(arrangementSaid(a.el)))).catch((e: unknown) => {
     if (over(e)) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
     across = false;
