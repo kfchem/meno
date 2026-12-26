@@ -13,6 +13,7 @@ import { cleanUp, complexPlaced, fragmentsOf, partOf } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -72,13 +73,13 @@ describe("a complex put down by its name in the dictionary", () => {
     expect(names(m)).toEqual({ Cy: 2 });
     expect(liesOnItself(m)).toEqual([]);
     expect(identity(m)).toBe(identity(drawn));
-  }, 60000);
+  }, measured(4300));
   it("as the dictionary draws it where that shows well, and where nothing written by name helps", async () => {
     for (const name of ["Pd(PPh3)4", "XPhos Pd G3", "Grubbs II", "Pd(dppf)2"]) {
       const drawn = namedDrawn(name);
       expect(await complexPlaced(drawn, style)).toBe(drawn);
     }
-  }, 60000);
+  }, measured(14_200));
 });
 
 it("a dictionary's drawing no name makes better stays as it lies", async () => {

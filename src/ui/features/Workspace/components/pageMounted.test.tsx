@@ -5,6 +5,7 @@ import { allylChain, etaHeld } from "../chem/eta";
 import { structureFromSmiles } from "../chem/fromSmiles";
 import type { Drawn, Model } from "../store/types";
 import { DRAWN_PARTS, pageMounted } from "./pageMounted.fixture";
+import { measured } from "../../../../testing/timeouts";
 
 // The canvas's drawing mounted whole over one structure after another, as each is put down selected, comes into view, is pointed at
 // bond by bond, is let go of and leaves: no part of it throws - one that did took the whole canvas with it (ui/layouts/ErrorBoundary).
@@ -107,7 +108,7 @@ describe("the canvas's drawing", () => {
   const plain = ["CC(=O)Oc1ccccc1C(=O)O", "C[C@H](N)C(=O)O", "C/C=C/C=C\\C", "[NH3+]CC([O-])=O", "CC=C=CC", "C[S+]([O-])CC", "C1CC2CCC1C2", "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O", "[O-][N+](=O)c1ccccc1", "[2H]C([2H])([2H])O", "C[N+](C)(C)C.[Cl-]", "[CH3]", "c1ccc2ccccc2c1", "CCCCCCCCCCCC", "FC(F)(F)S(=O)(=O)O"];
   const sweep = [...["Pd", "Ni", "Pt", "Rh"].flatMap((metal) => [...allyls, ...others].map((s) => s.split("[M]").join(`[${metal}]`))), ...["Fe", "Ru", "Co", "Cr", "Mo", "Ti", "Zr", "Ir"].flatMap((metal) => [...allyls.slice(0, 4), ...others.slice(0, 4)].map((s) => s.split("[M]").join(`[${metal}]`))), ...plain];
 
-  it("goes on being drawn with each of some hundred and fifty structures put down on it, no allyl of them drawn straight", { timeout: 60_000 }, async () => {
+  it("goes on being drawn with each of some hundred and fifty structures put down on it, no allyl of them drawn straight", { timeout: measured(9300) }, async () => {
     const page = await pageMounted();
     open.push(page);
     const wrong: string[] = [];
