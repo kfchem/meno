@@ -41,7 +41,7 @@ export function atomInFront(st: Drawn, id: number): number {
 }
 
 /** How far `p` lies from the line of a bond between `a` and `b`. */
-function fromLine(p: Pt, a: Pt, b: Pt): number {
+export function fromLine(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;

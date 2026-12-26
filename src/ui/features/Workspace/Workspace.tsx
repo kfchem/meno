@@ -64,7 +64,7 @@ import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
-import { labelReachOf } from "./utils/labelHits";
+import { labelReachOf, partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
 import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
@@ -1921,7 +1921,10 @@ function WorkspaceContent({
   }, []);
   // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
+    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC, () => {
+      const p = clientToWorld(e.clientX, e.clientY);
+      return p && partUnder(store, p);
+    });
   };
   // (past the drag's threshold: from an atom or a bond, its electron-pushing arrow begun, following the pointer - PushDraw2D
   //  puts it down where the button comes up, or lets it go on nothing)

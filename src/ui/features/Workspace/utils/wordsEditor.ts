@@ -65,6 +65,13 @@ export function stylesThrough(styles: readonly (WordsStyle | undefined)[], e: Ed
   return [...styles.slice(0, e.from), ...new Array<WordsStyle | undefined>(e.insert.length).fill(like), ...styles.slice(e.to)];
 }
 
+/** How all of `styles` are set, where all are set alike - null where they are not, or there are none. */
+function allSet(styles: readonly (WordsStyle | undefined)[]): WordsStyle | null {
+  const [first] = styles;
+  const as = JSON.stringify(first ?? {});
+  return first && styles.every((x) => JSON.stringify(x ?? {}) === as) ? first : null;
+}
+
 /** Where a part is after an edit: moved with what is before it - or, the edit in it, none, as it is written again. */
 function spanThrough(s: Span, e: Edit): Span | null {
   if (e.from < s.to && e.to > s.from) return null;
@@ -142,6 +149,14 @@ export class WordsEditor implements FieldHost {
     this.onChange();
   }
 
+  /**
+   * How what the edit `e` puts in is set: as asked for at the caret - or, put in place of all the words, as all of them were: a
+   * compound's number typed over stays bold. Null, as the letter beside it.
+   */
+  setAs(e: Edit): WordsStyle | null {
+    return this.pending ?? (e.from === 0 && e.to === this.text.length ? allSet(this.styles) : null);
+  }
+
   /** An edit - typed, unless said otherwise: then written as it is meant, if it is to be. */
   edit(e: Edit, sel?: Sel, typed = true): void {
     // (one step to undo for a run of typing, or of deleting: each run its own)
@@ -151,12 +166,16 @@ export class WordsEditor implements FieldHost {
     this.redone = [];
     this.lastTyped = { at: performance.now(), kind };
     this.declined = this.declined.flatMap((s) => spanThrough(s, e) ?? []);
-    this.styles = stylesThrough(this.styles, e, e.insert ? this.pending : null);
+    const as = this.setAs(e);
+    this.styles = stylesThrough(this.styles, e, e.insert ? as : null);
     const pending = this.pending;
+    // (all the words deleted, or cut: what is typed next in their place is set as they were)
+    const emptied = !e.insert && this.styles.length === 0 ? as : null;
     this.lines = new Lines(applyEdit(this.text, e));
     this.moved(sel ?? caretAt(e.from + e.insert.length));
     // (typing on in what was asked for at the caret)
     if (pending && e.insert && !sel) this.pending = pending;
+    if (emptied) this.pending = emptied;
     if (!typed || !e.insert) return;
     this.typedTo = e.from + e.insert.length;
     if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));

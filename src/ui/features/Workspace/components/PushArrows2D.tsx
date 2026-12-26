@@ -26,6 +26,7 @@ import { arrowsGeometry } from "./arrowsInk";
 import { shapesGeometry } from "./pushInk";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
+import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { RelationGroup } from "../presenting/AwayGroup";
 import { talkMoves } from "../presenting/talk";
@@ -493,8 +494,9 @@ export default function PushArrows2D() {
             if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
           }}
           onHold={(key, e) => {
-            // (a Mac's Ctrl-press on the tail where it leaves an atom is the right press's: it draws from the atom - utils/rightDrag)
-            if (rightDragPush(store.getState(), e.nativeEvent) != null) return;
+            // (a Mac's Ctrl-press on the tail where it leaves an atom, or over an atom or a bond, is the right press's: it draws from
+            //  there - utils/rightDrag)
+            if (rightDragPush(store.getState(), e.nativeEvent, undefined, () => partUnder(store, e.point)) != null) return;
             if (key === "middle") startBend(push.id, e, true);
             else startEnd(push.id, key, e);
           }}
@@ -544,7 +546,7 @@ function PushHold({
   /** The pointer on a handle where an atom takes it: the arrow not lit by it. */
   onGive: () => void;
   /** A press on a handle where the handle takes it: its middle bends the arrow, an end is taken where it is let go. */
-  onHold: (key: Grip, e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void;
+  onHold: (key: Grip, e: { nativeEvent: PointerEvent; point: P; stopPropagation: () => void }) => void;
 }) {
   const band = useMemo(() => {
     const L = NOMINAL_BOND_LENGTH;

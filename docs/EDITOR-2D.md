@@ -610,7 +610,8 @@ any of it would lie past the canvas - the column's width counted - the view
 eases along by just what it lies past and 16 px more, never zooming: a menu is
 a screen's size, not the page's. A panel opened in Quick Add, or a row in a
 menu, that makes it larger asks again. A menu taller than the canvas has its
-top brought in and scrolls inside. Once it has shut - by Escape, a click
+top brought in and scrolls inside, by a thin rail at its right
+(`controls/ScrollRail`) that takes no width from its rows. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
@@ -2515,7 +2516,8 @@ interface does under the press, its wider shadow drawn in to half.
     them as one step, its first line counting them ("3 atoms", "2 bonds";
     "2 numbers" where all the words are compound numbers), its rows under
     their plain names (*Charge one up*, *Delete*). Arrows, "+" signs,
-    words, shapes and cycles have *Line up* there too (*Lining up*).
+    words, shapes and cycles have *Line up* there too (*Lining up*), and
+    *Box around these* last, a rectangle round them all.
   - Atoms and bonds selected, and nothing else - part of a structure, not
     the whole of it - and one of them right-clicked: one menu combining
     theirs, acting on all of them as one step, its first line counting them
@@ -4617,8 +4619,12 @@ All hover-based, as above.
     with it, or from the tail of an electron-pushing arrow leaving an atom
     where its handle takes the pointer (a lone pair's dots there, or the
     charge or the radical's dot it leaves), the atom's, as a mark is its
-    atom's (2026-12-17); from the tail of one leaving a bond, or its line,
-    middle or head, the view moves - and follows the pointer, the button
+    atom's (2026-12-17); from an atom or a bond that an arrow between them
+    or a bracket lies over, the atom's or the bond's too, whatever took the
+    pointer there: an arrow's handles are as large on the screen at every
+    zoom, and lie over the short bonds beside them (`utils/labelHits`
+    `partUnder`); from the rest of such an arrow, the view moves - and
+    follows the pointer, the button
     held; let
     go over an atom, a bond or a gap it is put down there, one step, and on
     nothing it is let go, the view not moved; Escape lets it go too. Its
@@ -5345,6 +5351,11 @@ All hover-based, as above.
     or a bond's, or a molecule in 3D's) has *Add text*, which opens new
     words a line's height under the structure, centred across it, the
     caret in them, as text is written anywhere; kept, they belong to it.
+    A number typed so and nothing else - 4, 5a, S3, IV, a capital alone
+    (`utils/numberLook`) - is set bold as it is kept, as *Number compounds*
+    sets one, unless its letters were set by hand; made plain after, it
+    stays plain. It is words like any typed there: *Number compounds* does
+    not write it anew.
     Where the structure has its text already, the menu offers nothing
     new: the text is edited by a double-click as any. It is words only -
     no mark, chip or tip, at the page's scale. It keeps its place against
@@ -5439,6 +5450,9 @@ All hover-based, as above.
     selected letters.) As they are written, a click among them puts the
     caret, two select a word, three a line, a drag selects letters from
     where it pressed - the click that opened them counted among those.
+    Typed over whole, or deleted whole and typed anew, they are set as all
+    their letters were - a bold number stays bold - and plain where the
+    letters differed (`utils/wordsEditor` `setAs`).
     Enter keeps them, Shift+Enter starts another line, Escape lets them go,
     a press elsewhere keeps them; written away, they are gone. As they are
     written, undo is their own; kept, one undo step; opened and kept
@@ -5531,7 +5545,8 @@ All hover-based, as above.
       what a bracket holds is read the same way; nothing stands between
       them but brackets, a dot (CuSO₄·5H₂O), a hyphen, a bond or a prime;
       and a deuterated solvent's d and count after a hyphen is a count
-      (DMSO-d₆, its d upright).
+      (DMSO-d₆, its d upright). A group's name that is a formula itself -
+      C₆H₅, C₆F₅, C₅Me₅ - is set as one, alone or in a word (C₆H₅OH).
     - L, M and Ln are a ligand, a metal and a lanthanide (L₂Pd, ML₂,
       M(CO)₆, Ln(OTf)₃) where one of them is counted or holds a bracket,
       beside a metal or with no other capital in the word; else they are

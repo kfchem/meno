@@ -51,6 +51,7 @@ import { branchOpened, branchTyped } from "../utils/cycles";
 import { styleOf } from "../../../../lib/chem/style";
 import type { Caption, EditorState } from "../store/types";
 import { pageAt } from "../utils/page";
+import { numberMarks, saysNumber } from "../utils/numberLook";
 import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { useArrowWordsPage, useWordsWriting } from "./drawnArrows";
@@ -129,7 +130,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const align = caption?.align;
   // (their letters as they are set - what the IME composes as what it is typed into)
   const marks = left ? caption?.marks : marksOf(ed.styles);
-  const shownMarks = c ? marksOf(stylesThrough(ed.styles, { from: c.from, to: c.to, insert: c.text }, ed.pending)) : marks;
+  const shownMarks = c ? marksOf(stylesThrough(ed.styles, { from: c.from, to: c.to, insert: c.text }, ed.setAs({ from: c.from, to: c.to, insert: c.text }))) : marks;
   // (set about their middle, drawn there: moved, nothing of them set again)
   const typed = captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
   // (over an arrow, or going over one as they are kept: in lines in the room there, as they will lie - docs/EDITOR-2D.md, *Text*)
@@ -202,7 +203,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
     const one = oneFace(text, words.styles);
     const face = one ? faceFor(one.font, drawing) : undefined;
-    const kept = marksOf(one ? one.styles : words.styles);
+    const asTyped = marksOf(one ? one.styles : words.styles);
+    // (new words under a structure that say its number, set by hand in no way: bold, as *Number compounds* sets one - utils/numberLook)
+    const kept = edit.of && !asTyped.length && saysNumber(text) ? numberMarks(text) : asTyped;
     const keptSet = one ? wordsLabelSet({ font: face ?? undefined }, set) : ownSet;
     // (the caption they are now - none, new ones let go or any written away)
     let still: number | null = edit.id;
@@ -252,7 +255,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     finish(true);
     const s = store.getState();
     const c = s.captionEdit ? undefined : s.captions.find((o) => o.id === s.captionLeft?.id && s.captionLeft.n === n);
-    if (c) s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, words: on });
+    // (new ones under a structure still new ones: their number set as one as they are left - utils/numberLook)
+    if (c) s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, words: on, ...(edit.of ? { of: edit.of } : {}) });
   };
   const saving = useRef(saved);
   saving.current = saved;
