@@ -16,6 +16,7 @@
  * first - the one way to follow it (./markdownLinks). The menu itself is
  * TextMenuHost.tsx.
  */
+import type { MenuAnchor } from "../Workspace/useMenuAt";
 import type { NumberRow } from "../Workspace/utils/mentions";
 import { create } from "zustand";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
@@ -200,10 +201,18 @@ export function outputIn(t: TextMenuTarget): string | null {
   return outputKindIn(text) ? text : null;
 }
 
-/** The menu, open where it was asked for, on what; or none. And what 3D Structures does with what it found, where the workspace takes them (`structures`). */
+/** Where the menu stands in a window: at the point it was asked for, or as near as all of it, `size` as it is whole, has room. */
+export function menuInWindow(at: { x: number; y: number }, size: { width: number; height: number }, room: { width: number; height: number }): { left: number; top: number } {
+  return { left: Math.max(4, Math.min(at.x, room.width - size.width - 8)), top: Math.max(4, Math.min(at.y, room.height - size.height - 8)) };
+}
+
+/** The menu, open where it was asked for, on what - words on the page (`onPage`), or a column's; or none. And what 3D Structures does with what it found, where the workspace takes them (`structures`). */
 export const useTextMenu = create<{
-  at: { x: number; y: number; target: TextMenuTarget } | null;
-  open: (x: number, y: number, target: TextMenuTarget) => void;
+  at: { x: number; y: number; target: TextMenuTarget; onPage?: boolean } | null;
+  open: (x: number, y: number, target: TextMenuTarget, onPage?: boolean) => void;
+  /** The page a menu on its words stands on, as its other menus do (useMenuAt), and its canvas. */
+  page: { anchor: MenuAnchor; canvas: () => HTMLElement | null } | null;
+  takePage: (page: { anchor: MenuAnchor; canvas: () => HTMLElement | null } | null) => void;
   close: () => void;
   structures: ((found: CoordinateStructure[], name: string) => void) | null;
   takeStructures: (take: ((found: CoordinateStructure[], name: string) => void) | null) => void;
@@ -212,7 +221,9 @@ export const useTextMenu = create<{
   takeOutput: (take: ((text: string, name: string) => void) | null) => void;
 }>((set) => ({
   at: null,
-  open: (x, y, target) => set({ at: { x, y, target } }),
+  open: (x, y, target, onPage) => set({ at: { x, y, target, ...(onPage ? { onPage } : {}) } }),
+  page: null,
+  takePage: (page) => set({ page }),
   close: () => set({ at: null }),
   structures: null,
   takeStructures: (take) => set({ structures: take }),

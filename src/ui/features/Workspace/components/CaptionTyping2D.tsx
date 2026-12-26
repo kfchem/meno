@@ -12,7 +12,8 @@
  * click among them puts the caret, two select a word, three a line, a drag
  * selects on - the click or the drag that opened them counted among those.
  * Enter keeps them, Shift+Enter starts another line - in a list, its next
- * item - Escape lets them go, and a press elsewhere keeps them too.
+ * item - Escape lets them go (a table: what was typed in its cell), and a
+ * press elsewhere keeps them too.
  * Ctrl/Cmd+B and +I set what is selected bold or in italics, Ctrl/Cmd and +
  * raised and Ctrl/Cmd and = lowered (wherever a keyboard has + and =) - as
  * do Bold, Italic, Superscript and Subscript on their right-click menu;
@@ -32,7 +33,7 @@
  * too many, for a frame.
  */
 import * as THREE from "three";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
 import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
@@ -61,7 +62,10 @@ import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
 import { enterKey, pageField } from "./pageField";
+import { PartFramesProvider, usePartFrames } from "./partFrames";
+import { TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
+import { setCursor } from "../../../theme/cursors";
 import { TableEditor } from "../utils/tableEditor";
 import { cellsOf, keptTable, tableLaid, tablePlaces } from "../../../../lib/chem/tableWords";
 
@@ -85,6 +89,7 @@ export default function CaptionTyping2D() {
   return <>{out}</>;
 }
 
+const NOTHING = () => undefined;
 const halfOf = ({ halfW, halfH }: { halfW: number; halfH: number }) => ({ halfW, halfH });
 
 /**
@@ -211,9 +216,11 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     const s = store.getState();
     // (the word last typed ended as they are kept)
     if (keep) ed.kept();
+    // (a table let go: what was typed in the cell the caret is in is, and the cells before it are kept)
+    const { text: typed, styles } = !keep && ed instanceof TableEditor ? ed.letGo() : ed;
     // (without the spaces hung at its lines' ends - nothing drawn moves - nor blank lines around it; the letters' marks with what is kept)
     // (a table's rows: those it had as it was opened stay, letters in them or none)
-    const words = grid ? keptTable(ed.text, ed.styles, cellsOf(caption!.text).length) : keptWords(ed.text, ed.styles);
+    const words = grid ? keptTable(typed, styles, cellsOf(caption!.text).length) : keptWords(typed, styles);
     const text = words.text;
     // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
     const one = oneFace(text, words.styles);
@@ -224,7 +231,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     const keptSet = one ? wordsLabelSet({ font: face ?? undefined }, set) : ownSet;
     // (the caption they are now - none, new ones let go or any written away)
     let still: number | null = edit.id;
-    if (keep) {
+    if (keep || grid) {
       const half = (t: string) => {
         if (grid) {
           const l = tableLaid(tableOf(t, kept), fs, keptSet);
@@ -262,7 +269,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }
     }
-    if (!keep) toWrite.back();
+    if (!keep && (!grid || text === caption?.text)) toWrite.back();
     s.leaveCaptionEdit(n, still);
   };
   const finishing = useRef(finish);
@@ -276,6 +283,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     const s = store.getState();
     const c = s.captionEdit ? undefined : s.captions.find((o) => o.id === s.captionLeft?.id && s.captionLeft.n === n);
     // (new ones under a structure still new ones: their number set as one as they are left - utils/numberLook)
+    if (c && on instanceof TableEditor) on.keptAs(c.text, c.marks);
     if (c) s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, words: on, ...(edit.of ? { of: edit.of } : {}) });
   };
   const saving = useRef(saved);
@@ -380,7 +388,19 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
 
   // drawn again as the words change and the view moves; a press among them theirs
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
-  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, letters: true, typeface, number: () => numberRow(store.getState(), ed) });
+  // (on a column's edge, a press takes hold of that: the caret stays where it is)
+  const onEdge = useRef(false);
+  const parts = usePartFrames();
+  const edgeUnder = useCallback(
+    (on: boolean) => {
+      onEdge.current = on;
+      const el = gl.domElement;
+      if (on) setCursor(el, "sideways");
+      else if (el.dataset.cursor === "sideways") setCursor(el, null);
+    },
+    [gl],
+  );
+  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, onOther: onEdge, letters: true, typeface, number: () => numberRow(store.getState(), ed) });
 
   // (a compound's number with the caret in it lights its compound: components/CompoundsLit2D)
   const numbers = ed.numbersAtCaret().join();
@@ -419,6 +439,13 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         {table && <TableRules2D rules={table.rules} />}
         <WholeTexts2D texts={laid.items} onDrawn={onDrawn} family={caption?.font} />
       </group>
+      {grid && caption && !left && (
+        <PartFramesProvider value={parts}>
+          <group position={[at.x, at.y, 0]}>
+            <TableEdges2D c={{ ...caption, ...tableOf(shownText, shownMarks) }} fs={fs} halfW={laid.halfW} halfH={laid.halfH} margin={margin} active toWorld={world.current} onResizing={NOTHING} onPointer={edgeUnder} typed />
+          </group>
+        </PartFramesProvider>
+      )}
       {out}
     </group>
   );

@@ -365,15 +365,14 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     else runs.push({ ...r });
   };
   const formula: TextRun[] = [];
-  const pieces = line.split(/([\s,;/]+)/);
-  const isWord = (piece: string) => !!piece && !/^[\s,;/]+$/.test(piece);
-  const firstWord = pieces.findIndex(isWord);
-  const lastWord = pieces.length - 1 - [...pieces].reverse().findIndex(isWord);
+  const pieces = line.split(PARTS);
   pieces.forEach((piece, k) => {
     if (!piece) return;
-    // (what is left of a word broken on the line before, or the part of one broken after it: as typed, not read as a formula - its hyphen no charge, a locant no count)
-    if (!isWord(piece) || (cut?.first && k === firstWord) || (cut?.last && k === lastWord)) formula.push({ text: piece });
-    else formula.push(...wordRuns(piece));
+    // (what is left of a word broken on the line before, or the part of one broken after it: that part of the word as it is set whole - its hyphen no charge, a locant no count, a formula's counts low)
+    const before = k === 0 ? (cut?.before ?? "") : "";
+    const after = k === pieces.length - 1 ? (cut?.after ?? "") : "";
+    if (k % 2 === 1) formula.push({ text: piece });
+    else formula.push(...runsWithin(wordRuns(before + piece + after), before.length, before.length + piece.length));
   });
   if (!styles?.some((st) => !looksPlain(st))) {
     for (const r of formula) push(r);
@@ -403,6 +402,19 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     at += r.text.length;
   }
   return runs;
+}
+
+/** What parts a line's words, and the parts of one, each read by itself. */
+const PARTS = /([\s,;/]+)/;
+
+/** The letters `[from, to)` of runs, as they are set among them. */
+function runsWithin(runs: readonly TextRun[], from: number, to: number): TextRun[] {
+  let at = 0;
+  return runs.flatMap((r) => {
+    const [a, b] = [Math.max(from - at, 0), Math.min(to - at, r.text.length)];
+    at += r.text.length;
+    return a < b ? [{ ...r, text: r.text.slice(a, b) }] : [];
+  });
 }
 
 /** A number - or a range - and a unit after one: kept together on a line, as 60 °C, 12 h, 2 equiv, 10 mol%, 0–25 °C are. */
@@ -437,21 +449,19 @@ export function listItem(line: string): { level: number; mark: string; head: num
 type Laid = { text: string; src: number[]; ends: boolean; indent: number; cut?: Cut; hang?: number };
 
 /**
- * Where a line's words were broken (the maintainer, 2026-10-13): whether
- * its first word is what is left of a word broken on the line before
- * (`first`), and whether its last is the part of one broken after it
- * (`last`) - each set as typed (captionRuns).
+ * Where a line's words were broken (the maintainer, 2026-10-13): what of
+ * its first word's part (`PARTS`) is on the lines before, and what of its
+ * last's on those after - each set as it is in the word whole
+ * (captionRuns).
  */
-export type Cut = { first?: boolean; last?: boolean };
+export type Cut = { before?: string; after?: string };
 
 /** Of a line's letters `[from, to)`, the ends of a broken word they hold: none, if they hold neither end of the line's words. */
 function cutOf(l: { text: string; cut?: Cut }, from: number, to: number): Cut | undefined {
   if (!l.cut) return undefined;
   const lead = l.text.search(/\S/);
   const end = l.text.trimEnd().length;
-  const first = !!l.cut.first && lead >= 0 && from <= lead && to > lead;
-  const last = !!l.cut.last && to >= end && from < end;
-  return first || last ? { first, last } : undefined;
+  return { ...(lead >= 0 && from <= lead && to > lead ? { before: l.cut.before } : {}), ...(to >= end && from < end ? { after: l.cut.after } : {}) };
 }
 
 /** A typed line's words as they are kept on a line - a number with the unit after it as one - each with where it begins in the caption's text. */
@@ -486,19 +496,93 @@ function spacesBetween(para: string, at: number, from: number, to: number): { te
 const BREAKS_AFTER = /[-\u2010,)\]}]/u;
 const BREAKS_BEFORE = /[([{]/u;
 
+/** How willingly a word is broken at a place: the less, the sooner (0, as a name is) - at a formula's groups by how deep in its brackets they stand, from 1 -, or, where none of those fits: */
+const BEFORE_COMMA = 95;
+const AT_BRACKET = 96;
+const BEFORE_ATOM = 97;
+const IN_GROUP = 98;
+const AT_EDGE = 99;
+const NEVER = Infinity;
+
+/** Whether two units of a formula side by side are groups of their own, `after` what follows them: K2 and CO3 but not CO and O3, Pd and (OAc)2, BF3 and OEt2. */
+function groupsApart(prev: string, u: string, after: string | undefined): boolean {
+  const [had, core] = [prev.replace(/\d+$/, ""), u.replace(/\d+$/, "")];
+  if (/^[([]$/.test(prev) || !had) return false;
+  if (/^[([]/.test(u)) return true;
+  if (!core || JOINER.test(core)) return !core && JOINER.test(prev);
+  if (JOINER.test(had) || had.endsWith(")")) return true;
+  // (what is counted on an atom goes with it, and an oxygen with the group after it; an alkali metal's hydrogen with the anion it is of: NaHCO3)
+  const alkali = /^(Li|Na|K|Rb|Cs)$/;
+  if (core === "H" || core === "D") return alkali.test(had) && after != null;
+  if (prev === "H" || (prev === "O" && !SYMBOLS.has(core)) || (had === "C" && core === "N")) return false;
+  if (!/^(O|F|Cl|Br|I)$/.test(core) || !SYMBOLS.has(had)) return true;
+  return u === core && (metal.has(had) || (prev !== had && had === "H")) && (core !== "O" || after != null);
+}
+
+/** Whether a word's part is a formula through and through: of two units or more, each an element, a group Meno knows or one counted - not a name with a formula's letters in it. */
+function allFormula(units: readonly string[]): boolean {
+  const said = units.filter((u) => /\p{L}/u.test(u));
+  return said.length > 0 && units.length > 1 && said.some((u) => /^[\p{Lu}(]/u.test(u)) && said.every((u) => /^[\p{Lu}(]|\d$/u.test(u) || isName(u)) && formulaUnits(units);
+}
+
+/**
+ * How willingly a word is broken before each of its letters (the ranks above): first where a name is, or between two of its parts one of
+ * which is a formula; a formula's own part only where nothing else fits, between its groups or at a bracket, the outermost first - before
+ * an atom of a group where that alone does not fit either. Never before a count or a charge, a closing bracket's or a formula's symbol's
+ * second letter, nor after its opening bracket.
+ */
+function breakRanks(text: string): number[] {
+  const ranks = Array.from({ length: text.length }, (_, k): number => (k > 0 && (text[k] === " " || BREAKS_AFTER.test(text[k - 1]) || BREAKS_BEFORE.test(text[k])) ? 0 : AT_EDGE));
+  const pieces = text.split(PARTS);
+  let start = 0;
+  let wasFormula = false;
+  pieces.forEach((piece, i) => {
+    const from = start;
+    start += piece.length;
+    if (i % 2 === 1 || !piece) return;
+    const units = captionUnits(piece);
+    const formula = units.join("") === piece && allFormula(units);
+    if (from > 0 && (formula || wasFormula)) ranks[from] = 0;
+    wasFormula = formula;
+    if (formula) {
+      if (start < text.length && text[start] !== " ") ranks[start] = BEFORE_COMMA;
+      for (let k = from + 1; k < start; k++) ranks[k] = /[([]/.test(text[k - 1]) || /[)\]]/.test(text[k]) ? NEVER : /[([]/.test(text[k]) ? AT_BRACKET : /\p{Lu}/u.test(text[k]) ? BEFORE_ATOM : IN_GROUP;
+      const group = (us: readonly string[], at: number, deep: number): void => {
+        us.forEach((u, k) => {
+          if (k > 0 && groupsApart(us[k - 1], u, us[k + 1])) ranks[at] = deep;
+          else if (k > 0 && /^\d*$/.test(us[k - 1])) ranks[at] = NEVER;
+          const held = /^\((.*)\)\d*$/.exec(u);
+          if (held) {
+            const inner = captionUnits(held[1]);
+            if (inner.join("") === held[1]) group(inner, at + 1, deep + 1);
+          } else if (SYMBOLS.has(u.replace(/\d+$/, "")) || /^\d+$/.test(u)) ranks.fill(NEVER, at + 1, at + u.length);
+          at += u.length;
+        });
+      };
+      group(units, from, 1);
+    }
+    let at = from;
+    for (const r of wordRuns(piece)) {
+      if (r.sub || r.sup) ranks.fill(NEVER, at, at + r.text.length);
+      at += r.text.length;
+    }
+  });
+  return ranks;
+}
+
 /**
  * Where to break a word - or a number and its unit, or a bullet and its
  * first word - too wide for the `room` its line has (the maintainer,
  * 2026-10-13), what is left of it from `from` on: as late as its letters
- * fit, at the space between a number and its unit, after a hyphen, a comma
- * or a closing bracket, or before an opening one, where one falls in that
- * much and after `keep` letters - else at the room's edge; never before
- * its first letter. `ends` are the ends of the word's letters, as the
- * reader sees them - an emoji with its modifiers, a letter with its
- * accents, one. The place in its text, and whether the break is at a
- * space, which goes.
+ * fit, of the places after `keep` letters where it is broken most willingly
+ * (`ranks`: at the space between a number and its unit, after a hyphen, a
+ * comma or a closing bracket, or before an opening one; a formula at its
+ * groups) - else at the room's edge; never before its first letter. `ends`
+ * are the ends of the word's letters, as the reader sees them - an emoji
+ * with its modifiers, a letter with its accents, one. The place in its
+ * text, and whether the break is at a space, which goes.
  */
-function breakIn(text: string, from: number, ends: readonly number[], room: number, wide: (to: number) => number, keep: number): { at: number; space: boolean } {
+function breakIn(text: string, from: number, ends: readonly number[], room: number, wide: (to: number) => number, keep: number, ranks: readonly number[]): { at: number; space: boolean } {
   // (the first letter's end past `from`)
   let lo = 0;
   let hi = ends.length - 1;
@@ -515,13 +599,16 @@ function breakIn(text: string, from: number, ends: readonly number[], room: numb
     if (wide(ends[mid]) <= room) lo = mid;
     else hi = mid - 1;
   }
-  const fits = ends[lo];
-  for (let k = lo; k >= first; k--) {
+  let best = AT_EDGE;
+  let there = -1;
+  for (let k = lo; k >= first && best > 0; k--) {
     const at = ends[k];
-    if (at <= from + keep || at >= text.length) continue;
-    if (text[at] === " ") return { at, space: true };
-    if (BREAKS_AFTER.test(text[at - 1]) || BREAKS_BEFORE.test(text[at])) return { at, space: false };
+    if (at > from + keep && at < text.length && ranks[at] < best) [best, there] = [ranks[at], at];
   }
+  if (there >= 0) return { at: there, space: text[there] === " " };
+  // (what is never parted: as far as it goes, wider than the room)
+  while (ranks[ends[lo]] === NEVER) lo++;
+  const fits = ends[lo];
   // (at the edge - where that falls at a space, or just after one, the space going with the break: no line of a space alone, nor one ending in it)
   if (text[fits] === " ") return { at: fits, space: true };
   if (fits > from + 1 && text[fits - 1] === " ") return { at: fits - 1, space: true };
@@ -529,48 +616,21 @@ function breakIn(text: string, from: number, ends: readonly number[], room: numb
 }
 
 /**
- * How wide letters `[from, to)` of a word come to on a line - its first
- * word as typed where `cut.first` says, its last where `cut.last` does,
- * the others read as captionRuns reads them - from its pieces (between
- * spaces, commas, semicolons and slashes) measured once, each letter as
- * typed and each piece whole as read: for a word broken again and again,
- * none read again for each break. NaN where a piece read is cut. Added up
- * otherwise than one measure is, it may differ from that in the last bits.
+ * How wide letters `[from, to)` of a word come to on a line, each as it is
+ * set in the word whole: for a word broken again and again, its letters
+ * measured once. Added up otherwise than one measure is, it may differ from
+ * that in the last bits.
  */
-function piecesWide(w: { text: string; src: readonly number[] }, styles: readonly (WordsStyle | undefined)[], fontSize: number, set: LabelSet): (from: number, to: number, cut: Cut) => number {
-  // (words and what parts them, by turns - a word maybe empty at either end)
-  const pieces = w.text.split(/([\s,;/]+)/);
-  const starts = [0];
-  for (const p of pieces) starts.push(starts[starts.length - 1] + p.length);
-  const pieceOf = new Int32Array(w.text.length);
-  const typed = [0];
-  const read = [0];
-  pieces.forEach((p, i) => {
-    const st = w.src.slice(starts[i], starts[i + 1]).map((k) => styles[k]);
-    const places = runsPlaces(captionRuns(p, st, { first: true }), fontSize, set);
-    const before = typed[typed.length - 1];
-    for (let j = 1; j <= p.length; j++) typed.push(before + places[Math.min(j, places.length - 1)]);
-    pieceOf.fill(i, starts[i], starts[i + 1]);
-    read.push(read[i] + (i % 2 === 0 && p ? runsWidth(captionRuns(p, st), fontSize, set) : places[places.length - 1]));
-  });
-  return (from, to, cut) => {
-    if (to <= from) return 0;
-    const i0 = pieceOf[from];
-    const i1 = pieceOf[to - 1];
-    const firstWord = i0 % 2 === 0 ? i0 : i0 < i1 ? i0 + 1 : -1;
-    const lastWord = i1 % 2 === 0 ? i1 : i1 > i0 ? i1 - 1 : -1;
-    // (all whole and read, then the ends - and a word as typed - as they are)
-    let sum = read[i1 + 1] - read[i0];
-    for (const i of new Set([i0, i1, cut.first ? firstWord : -1, cut.last ? lastWord : -1])) {
-      if (i < 0) continue;
-      const a = Math.max(from, starts[i]);
-      const b = Math.min(to, starts[i + 1]);
-      const asTyped = i % 2 === 1 || (!!cut.first && i === firstWord) || (!!cut.last && i === lastWord);
-      if (!asTyped && (a > starts[i] || b < starts[i + 1])) return NaN;
-      if (asTyped) sum += typed[b] - typed[a] - (read[i + 1] - read[i]);
-    }
-    return sum;
-  };
+function lettersWide(w: { text: string; src: readonly number[] }, styles: readonly (WordsStyle | undefined)[], fontSize: number, set: LabelSet): (from: number, to: number) => number {
+  const at = [0];
+  let start = 0;
+  for (const p of w.text.split(PARTS)) {
+    const places = runsPlaces(captionRuns(p, w.src.slice(start, start + p.length).map((k) => styles[k])), fontSize, set);
+    const before = at[at.length - 1];
+    for (let j = 1; j <= p.length; j++) at.push(before + places[Math.min(j, places.length - 1)]);
+    start += p.length;
+  }
+  return (from, to) => at[to] - at[from];
 }
 
 /** A caption's lines as they are laid: as typed - or, given a `width`, each typed line broken into lines no wider than it, or given `breaks`, where lines begin besides the typed ones - and each letter's style, by its place in the text. */
@@ -592,17 +652,17 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
     const wraps = width != null && width > 0;
     let line: { text: string; src: number[] } | null = null;
     let first = true;
-    // (the line begins with what is left of a word broken on the line before)
-    let tail = false;
+    // (the line begins with what is left of a word broken on the line before: what of its part is there)
+    let tail: string | null = null;
     // (a list's level and hang no more than half the width: its lines in it, however deep the list)
     const inset = (isFirst: boolean) => {
       const i = level + (isFirst ? 0 : hang);
       return wraps ? Math.min(i, width! / 2) : i;
     };
-    const flush = (ends: boolean, head = false) => {
-      out.push({ text: line?.text ?? "", src: line?.src ?? [], ends, indent: inset(first), ...(tail || head ? { cut: { first: tail, last: head } } : {}), ...(item && first ? { hang } : {}) });
+    const flush = (ends: boolean, after?: string) => {
+      out.push({ text: line?.text ?? "", src: line?.src ?? [], ends, indent: inset(first), ...(tail || after ? { cut: { before: tail ?? "", after } } : {}), ...(item && first ? { hang } : {}) });
       first = false;
-      tail = false;
+      tail = null;
       line = null;
     };
     const room = () => width! - inset(first);
@@ -613,26 +673,35 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
     const begin = (w: { text: string; src: number[] }, keep = 0) => {
       // (what is left of it, from here on)
       let from = 0;
-      // (a word too wide: its pieces measured, and its letters' ends found, once for all its breaks - what is left of it measured whole only where that comes to the room's edge, so that each break falls where that would put it)
-      let piecesIn: ReturnType<typeof piecesWide> | undefined;
+      // (a word too wide: its letters measured, their ends found, and where it is broken, once for all its breaks - what is left of it measured whole only where that comes to the room's edge, so that each break falls where that would put it)
+      let lettersIn: ReturnType<typeof lettersWide> | undefined;
       let ends: number[] = [];
-      const wideOf = (to: number, cut: Cut) => {
-        const x = piecesIn ? piecesIn(from, to, cut) : NaN;
-        if (Number.isFinite(x) && Math.abs(x - room()) > 1e-9 * Math.max(1, Math.abs(room()))) return x;
-        return wide({ text: w.text.slice(from), src: w.src.slice(from) }, to - from, cut);
+      let ranks: number[] = [];
+      /** What of its part (`PARTS`) there is before a place in it, and after. */
+      const before = (at: number) => {
+        let k = at;
+        while (k > 0 && !PARTS.test(w.text[k - 1])) k--;
+        return w.text.slice(k, at);
       };
-      while (wraps && (lineW = wideOf(w.text.length, { first: tail })) > room()) {
-        if (!piecesIn) {
-          piecesIn = piecesWide(w, styles, fontSize, set);
+      const after = (at: number) => w.text.slice(at).split(PARTS, 1)[0];
+      const wideOf = (to: number) => {
+        const x = lettersIn ? lettersIn(from, to) : NaN;
+        if (Number.isFinite(x) && Math.abs(x - room()) > 1e-9 * Math.max(1, Math.abs(room()))) return x;
+        return wide({ text: w.text.slice(from), src: w.src.slice(from) }, to - from, { before: before(from), after: after(to) });
+      };
+      while (wraps && (lineW = wideOf(w.text.length)) > room()) {
+        if (!lettersIn) {
+          lettersIn = lettersWide(w, styles, fontSize, set);
           ends = [...letterStarts(w.text).slice(1), w.text.length];
+          ranks = breakRanks(w.text);
         }
-        const cut = breakIn(w.text, from, ends, room(), (to) => wideOf(to, { first: tail, last: true }), keep);
-        // (a letter alone too wide: a line of its own, as it is)
+        const cut = breakIn(w.text, from, ends, room(), wideOf, keep, ranks);
+        // (a letter alone too wide, or what is never parted: a line of its own, as it is)
         if (cut.at >= w.text.length) break;
         line = { text: w.text.slice(from, cut.at), src: w.src.slice(from, cut.at) };
-        flush(false, true);
+        flush(false, after(cut.at));
         from = cut.at + (cut.space ? 1 : 0);
-        tail = true;
+        tail = before(from);
         keep = 0;
       }
       line = { text: w.text.slice(from), src: w.src.slice(from) };
@@ -652,11 +721,11 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
         begin(next(), was.text.length + 1);
         continue;
       }
-      // (the line with the word on it: the line's width and the space and word's - the word its line's first, set as typed, where the line holds no word yet; measured whole only where that comes to the room's edge, so that it is the same to the last bit, and as long a line costs no more)
+      // (the line with the word on it: the line's width and the space and word's; measured whole only where that comes to the room's edge, so that it is the same to the last bit, and as long a line costs no more)
       let withW = 0;
       if (wraps) {
-        withW = lineW + wide({ text: `${gap.text}${w.text}`, src: [...gap.src, ...w.src] }, undefined, { first: tail && !/[^\s,;/]/.test(was.text) });
-        if (Math.abs(withW - room()) <= 1e-9 * Math.max(1, Math.abs(room()))) withW = wide(next(), undefined, { first: tail });
+        withW = lineW + wide({ text: `${gap.text}${w.text}`, src: [...gap.src, ...w.src] });
+        if (Math.abs(withW - room()) <= 1e-9 * Math.max(1, Math.abs(room()))) withW = wide(next(), undefined, { before: tail ?? "" });
       }
       if (!wraps || withW <= room()) {
         was.text += `${gap.text}${w.text}`;
@@ -699,8 +768,8 @@ const spacesSet = (said: string, first: number) => ({ text: said.replace(/[^\S ]
  * at its spaces into lines no wider than it, as many words on each as fit,
  * a number never parted from the unit after it but where the two are wider
  * than it; a word wider than it broken at its edge - after a hyphen, a
- * comma or a closing bracket, or before an opening one, where one fits
- * (breakIn).
+ * comma or a closing bracket, or before an opening one, where one fits; a
+ * formula between its groups (breakIn).
  */
 export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: readonly number[]): string[] {
   return linesOf(text, fontSize, set, width, [], breaks).map((l) => l.text);

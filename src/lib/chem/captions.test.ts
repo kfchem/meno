@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace, wordsSet } from "./captions";
 import { setCustomAbbreviations } from "./abbreviations";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
 import { advanceIn } from "./labelFonts";
@@ -300,7 +300,7 @@ describe("a caption made as wide as something", () => {
   it("breaks a word of thousands of letters - formulas among its pieces - as it breaks a short one", () => {
     const piece = "CH3,C12H22O11,NH4+;Cl−/(S)-BINAP-";
     const long = piece.repeat(120);
-    for (const width of [1.5, 4, 9]) {
+    for (const width of [2.2, 4, 9]) {
       const lines = captionLines(long, 1, undefined, width);
       expect(lines.join("")).toBe(long);
       for (const t of captionSet(long, 0, 0, 1, undefined, width).items) expect(runsWidth(t.runs!, 1)).toBeLessThanOrEqual(width + 1e-9);
@@ -308,6 +308,47 @@ describe("a caption made as wide as something", () => {
       const alone = captionLines(piece.repeat(3), 1, undefined, width);
       expect(lines.slice(0, alone.length - 1)).toEqual(alone.slice(0, -1));
     }
+  });
+
+  it("breaks a formula at a bracket or between its groups, each part set as in the whole: a count low, and never parted from what it counts", () => {
+    /** The lines as they are set, a count's or a charge's letters marked. */
+    const set = (text: string, width: number) => captionSet(text, 0, 0, 1, undefined, width).items.map((i) => i.runs!.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join(""));
+    expect(set("Pd(OAc)2", 4)).toEqual(["Pd", "(OAc)_2"]);
+    expect(set("Pd2(dba)3 (2 mol%)", 4)).toEqual(["Pd_2", "(dba)_3 (2", "mol%)"]);
+    expect(set("K2CO3", 2.2)).toEqual(["K_2", "CO_3"]);
+    expect(set("NaBH4", 2.2)).toEqual(["Na", "BH_4"]);
+    expect(set("NaHCO3", 3)).toEqual(["Na", "HCO_3"]);
+    expect(set("NH4Cl", 2.2)).toEqual(["NH_4", "Cl"]);
+    expect(set("CH3OH", 2.2)).toEqual(["CH_3", "OH"]);
+    expect(set("TBSOTf", 3)).toEqual(["TBS", "OTf"]);
+    expect(set("CF3CO2H", 3)).toEqual(["CF_3", "CO_2H"]);
+    expect(set("PdCl2(dppf)", 4)).toEqual(["PdCl_2", "(dppf)"]);
+    expect(set("CuSO4·5H2O", 4)).toEqual(["CuSO_4·", "5H_2O"]);
+    expect(set("CuSO4·5H2O", 1.5)).toEqual(["Cu", "S", "O_4", "·", "5H_2", "O"]);
+    expect(set("KMnO4", 3)).toEqual(["K", "MnO_4"]);
+    expect(set("LiAlCl4", 2.6)).toEqual(["Li", "AlCl_4"]);
+    expect(set("BF3·OEt2", 3)).toEqual(["BF_3·", "OEt_2"]);
+    // (the outermost bracket first - in a group only where it alone does not fit, at a bracket in it rather than an atom)
+    expect(set("[Ir(dF(CF3)ppy)2(dtbbpy)]PF6", 6)).toEqual(["[Ir", "(dF", "(CF_3)ppy)_2", "(dtbbpy)]PF_6"]);
+    expect(set("Pd(OAc)2", 2.2)).toEqual(["Pd", "(O", "Ac)_2"]);
+    // (a comma or a slash beside it before any place in it; no comma alone on a line where it can be broken in itself)
+    expect(set("Pd(OAc)2,PPh3,K2CO3", 6)).toEqual(["Pd(OAc)_2,", "PPh_3,K_2CO_3"]);
+    expect(set("CH2Cl2/MeOH", 6)).toEqual(["CH_2Cl_2/", "MeOH"]);
+    expect(set("K2CO3,", runsWidth(captionRuns("K2CO3"), 1) + 0.01)).toEqual(["K_2", "CO_3,"]);
+    // (narrower than a count and what it counts: those two whole, past the edge; a charge with its count)
+    expect(set("SO42-", 0.6)).toEqual(["S", "O_4^2−"]);
+    expect(set("Pd2(dba)3", 0.6)).toEqual(["Pd_2", "(d", "b", "a)_3"]);
+    for (const width of [0.6, 1.5, 2.2, 3, 4, 5, 6])
+      for (const t of ["Pd(OAc)2", "Pd2(dba)3", "(NH4)2CO3", "[Ir(dF(CF3)ppy)2(dtbbpy)]PF6", "C12H22O11", "4-MeOC6H4-phenyl"]) {
+        expect(captionLines(t, 1, undefined, width).join("")).toBe(t);
+        for (const l of set(t, width)) expect(l).not.toMatch(/^[_^)\]]/);
+      }
+    // (given a width over an arrow or beside one, all the same)
+    expect(wordsSet({ text: "Pd(OAc)2", x: 0, y: 0, width: 4 }, { fontPx: 1 }).items.map((i) => i.text)).toEqual(["Pd", "(OAc)2"]);
+    // (the caret between the letters as they lie)
+    const at = captionPlaces("Pd(OAc)2", 0, 0, 1, undefined, 4).at;
+    expect(at.map((p) => p.line)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 1]);
+    expect(at[8].x - at[7].x).toBeLessThan(0.8 * runsWidth([{ text: "2" }], 1));
   });
 
   it("sets the ends of a word it broke as typed - a hyphen at a break no charge, a locant no count", () => {

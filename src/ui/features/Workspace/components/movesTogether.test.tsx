@@ -18,9 +18,11 @@ vi.mock("./Labels2D", async () => {
   const { useLayoutEffect, useRef, createElement } = await import("react");
   return {
     WholeTexts2D: () => {
-      const g = useRef<{ parent: { position: { x: number } } }>(null);
+      const g = useRef<{ parent: { position: { x: number }; parent: { position: { x: number } } } }>(null);
       useLayoutEffect(() => {
-        wordsDrawn.x = g.current?.parent.position.x ?? null;
+        // (in the group their letters are set about, in the one of the words)
+        const about = g.current?.parent;
+        wordsDrawn.x = about ? about.parent.position.x + about.position.x : null;
       });
       return createElement("group", { ref: g as never });
     },

@@ -17,9 +17,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { RISE } from "../../theme/motion";
 import { useSystemTypefaces } from "../../fonts/typefaces";
+import { useMenuAt } from "../Workspace/useMenuAt";
 import { swallowPress } from "../Workspace/utils/press";
 import MenuChoice from "../Workspace/MenuChoice";
-import { clipboardHasText, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceChoice, typefaceGroups, useTextMenu, type TextTypeface } from "./textMenu";
+import { clipboardHasText, letterMenuItems, menuInWindow, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceChoice, typefaceGroups, useTextMenu, type TextTypeface } from "./textMenu";
 
 export default function TextMenuHost() {
   const at = useTextMenu((s) => s.at);
@@ -27,7 +28,7 @@ export default function TextMenuHost() {
 }
 
 /** The menu itself, where it was asked for, on what (`TextMenuHost`). */
-export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
+export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
   const close = useTextMenu((s) => s.close);
   const ref = useRef<HTMLDivElement>(null);
   // (Paste as the clipboard is found to hold text: not to be pressed till then)
@@ -39,13 +40,26 @@ export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useText
       gone = true;
     };
   }, []);
-  // (all of it in the window, where it was asked for as nearly as it can be)
+  // (on the page's words: at its point on the page, the view easing along for it, as the page's other menus - in its canvas's own places)
+  const page = useTextMenu((s) => s.page);
+  const [canvas] = useState(() => (onPage ? (page?.canvas()?.getBoundingClientRect() ?? null) : null));
+  useMenuAt(ref, { x: x - (canvas?.left ?? 0), y: y - (canvas?.top ?? 0) }, canvas ? page?.anchor : undefined);
+  // (elsewhere: all of it in the window, where it was asked for as nearly as it can be - and so as a row opens in it)
   const [place, setPlace] = useState({ left: x, top: y });
   useLayoutEffect(() => {
-    const box = ref.current?.getBoundingClientRect();
-    if (!box) return;
-    setPlace({ left: Math.max(4, Math.min(x, window.innerWidth - box.width - 8)), top: Math.max(4, Math.min(y, window.innerHeight - box.height - 8)) });
-  }, [x, y]);
+    const el = ref.current;
+    if (!el || canvas) return;
+    // (as tall as it is whole, not as what is left below it lets it be)
+    const fit = () => setPlace((was) => {
+      const now = menuInWindow({ x, y }, { width: el.offsetWidth, height: el.scrollHeight + el.offsetHeight - el.clientHeight }, { width: window.innerWidth, height: window.innerHeight });
+      return now.left === was.left && now.top === was.top ? was : now;
+    });
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
+    for (const row of el.children) ro.observe(row);
+    return () => ro.disconnect();
+  }, [x, y, canvas]);
   useEffect(() => {
     // (Escape the menu's, before the words' field hears it: they are not let go of)
     const onKey = (e: KeyboardEvent) => {
@@ -84,15 +98,15 @@ export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useText
   // (a calculation's output: read as one opened is, by its reader - never in part as coordinates)
   const takeOutput = useTextMenu((s) => s.output);
   const [output] = useState(() => (takeOutput ? outputIn(target) : null));
-  return (
+  const menu = (
     <motion.div
       ref={ref}
       {...RISE}
       role="menu"
       aria-label="Text"
-      className="fixed z-50 min-w-[12rem] rounded-md border border-gh-line bg-white py-1 shadow-lg text-sm text-gh-black"
-      // (taller than the window below it, as Typeface opens: it scrolls inside, the choices brought into view)
-      style={{ ...place, maxHeight: `calc(100vh - ${place.top + 8}px)`, overflowY: "auto" }}
+      className={`${canvas ? "absolute" : "fixed"} z-50 min-w-[12rem] rounded-md border border-gh-line bg-white py-1 shadow-lg text-sm text-gh-black`}
+      // (taller than there is room for: it scrolls inside, the choices brought into view)
+      style={{ ...(canvas ? { left: x - canvas.left, top: y - canvas.top } : place), maxHeight: canvas ? canvas.height - 16 : `calc(100vh - ${place.top + 8}px)`, overflowY: "auto" }}
       // (the words keep the keys: nothing in it takes them)
       onMouseDown={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
@@ -214,6 +228,13 @@ export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useText
         </>
       )}
     </motion.div>
+  );
+  return canvas ? (
+    <div className="fixed z-50" style={{ left: canvas.left, top: canvas.top }}>
+      {menu}
+    </div>
+  ) : (
+    menu
   );
 }
 

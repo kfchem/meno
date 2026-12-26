@@ -257,8 +257,8 @@ export function guideScale(store: EditorStore, toWorld: (cx: number, cy: number)
   return { step, end: () => showGuides(store, null) };
 }
 
-/** Words (`caption`) made wider or narrower - or a column of theirs, its table's other columns being `beside` -, guided by what is near: at each step, the width they come to - another's, near it - and what shows it. */
-export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, caption: number, beside: readonly Box[] = []): { step: (now: Box, keys: Held) => number | null; end: () => void } {
+/** Words (`caption`) made wider or narrower - or a column of theirs, its table's other columns being `beside` it, as it is then -, guided by what is near: at each step, the width they come to - another's, near it - and what shows it. */
+export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, caption: number, beside: (now: Box) => readonly Box[] = () => []): { step: (now: Box, keys: Held) => number | null; end: () => void } {
   const style = styleNow(store);
   const px = pixelOn(toWorld, at);
   const others = besidesBoxes(store.getState(), style, undefined, { caption });
@@ -269,7 +269,11 @@ export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number)
       showGuides(store, null);
       return null;
     }
-    const w = widthLike(now, [...beside, ...nearOf(now, others, NEAR_SIDES * (now.x1 - now.x0) + NEAR_PX * px)], (held ? GUIDE_HOLD_PX : GUIDE_PX) * px);
+    const near = nearOf(now, others, NEAR_SIDES * (now.x1 - now.x0) + NEAR_PX * px);
+    const like = (to: Box) => widthLike(to, [...beside(to), ...near], (held ? GUIDE_HOLD_PX : GUIDE_PX) * px);
+    let w = like(now);
+    // (what shows it, where that column is once this one has come to its width)
+    if (w.size != null) w = like({ ...now, x1: now.x0 + w.size });
     held = w.size != null;
     showGuides(store, w.marks.length ? { lines: [], marks: w.marks } : null);
     return w.size;

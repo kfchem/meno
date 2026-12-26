@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { WordsEditor } from "../Workspace/utils/wordsEditor";
-import { fieldTarget, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceGroups, wordsTarget, type TextMenuTarget } from "./textMenu";
+import { fieldTarget, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceGroups, wordsTarget, type TextMenuTarget, menuInWindow } from "./textMenu";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 
@@ -152,5 +152,15 @@ describe("3D structures, on a text in the column", () => {
     // (a text of no program's, though a kind's - an XYZ file's - read as coordinates, as before)
     expect(outputIn(target(""))).toBeNull();
     registerKinds([]);
+  });
+});
+
+describe("where the menu stands in a window", () => {
+  it("is at the point it was asked for, or as much further up and to the left as all of it takes, a row opened in it too", () => {
+    const room = { width: 1000, height: 700 };
+    expect(menuInWindow({ x: 100, y: 80 }, { width: 200, height: 300 }, room)).toEqual({ left: 100, top: 80 });
+    expect(menuInWindow({ x: 100, y: 600 }, { width: 200, height: 300 }, room)).toEqual({ left: 100, top: 392 });
+    expect(menuInWindow({ x: 950, y: 600 }, { width: 200, height: 420 }, room)).toEqual({ left: 792, top: 272 });
+    expect(menuInWindow({ x: 100, y: 600 }, { width: 200, height: 900 }, room)).toEqual({ left: 100, top: 4 });
   });
 });
