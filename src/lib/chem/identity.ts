@@ -26,7 +26,7 @@
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
-import { canonicalWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
+import { canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn, type SymmetryInput } from "./perception/symmetry";
 import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
@@ -173,10 +173,13 @@ const METALS_ASKED = 4;
  * a delocalised ligand theirs (perception/donorEnds `donorsShared`), and
  * the two ends of an allyl on a metal theirs, each group on them syn or
  * anti (perception/allylEnds `allylsShared`).
+ * Every search of it is told an alike atom by its first order
+ * (`alikeByFirst`), and so runs its course where alike groups are many.
  * `before`: as Meno compared one before a ligand's donors shared
- * (`identityBefore`).
+ * (`identityBefore`), and searched for it: atom by atom, and cut where
+ * that took too long.
  */
-function compared(input: IdentityInput, before = false): LayoutInput {
+function compared(input: IdentityInput, before = false): LayoutInput & Pick<SymmetryInput, "alikeByFirst"> {
   // (its groups are identity's to write: `grouped`)
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
@@ -186,8 +189,11 @@ function compared(input: IdentityInput, before = false): LayoutInput {
   const plain = unchargedEnds({ ...folded, atoms });
   const form = aromaticForm(plain);
   if (before) return smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true));
-  return allylsShared(smallRingSidesDropped(endsShared(donorsShared(plain, form))));
+  return { ...allylsShared(smallRingSidesDropped(endsShared(donorsShared(plain, form)))), alikeByFirst: true };
 }
+
+/** A structure's identity (`identity`); `cut` only where it is not complete, and is known at all. */
+export type Identity = { text: string; complete: boolean; cut?: string };
 
 /**
  * A structure's identity text, and whether the search that writes it was
@@ -196,11 +202,15 @@ function compared(input: IdentityInput, before = false): LayoutInput {
  * duplicate can be missed; two different structures are still never
  * written the same, but by the rules identity follows (Kekulé structures,
  * bond-shift isomers, hydrogens folded in: docs/WORKFLOWS-FOUNDATION.md).
+ * `cut`, there: a text that is the same however the structure's atoms are
+ * numbered (`cutText`), for what asks whether a structure is still the one
+ * it was (a record's key); never for whether two are one, which two bare
+ * cages that differ only far off could then be said to be.
  * A centre of five or six whose donors' places are not stated whole is
  * written as not stated, as a stereocentre with no wedge is: neither the
  * one nor the other of what it may be.
  */
-export function identity(input: IdentityInput): { text: string; complete: boolean } {
+export function identity(input: IdentityInput): Identity {
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
   if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input);
@@ -212,7 +222,7 @@ export function identity(input: IdentityInput): { text: string; complete: boolea
  * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word). The hand
  * of an octahedron and the places about a centre of five, which no identity told then, are left out.
  */
-export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): { text: string; complete: boolean } {
+export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): Identity {
   if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input, true);
   return input.groups?.length ? grouped(g, input) : written(g);
@@ -227,11 +237,16 @@ export const notStated = (input: Pick<IdentityInput, "atoms" | "bonds" | "unstat
   ).length > 0;
 
 /** A structure as identity compares it (`compared`), its configurations filled in (`filledIn`) and written in its own order. */
-function written(g: LayoutInput): { text: string; complete: boolean } {
+function written(g: LayoutInput): Identity {
   const filled = filledIn(g);
-  if (filled.text != null) return { text: filled.text, complete: filled.complete };
-  const found = canonicalWritten(filled.input);
-  return { text: found.text, complete: found.complete && filled.complete };
+  const found = filled.text != null ? { text: filled.text, complete: true } : canonicalWritten(filled.input);
+  return found.complete && filled.complete ? { text: found.text, complete: true } : { text: found.text, complete: false, cut: cutText(g) };
+}
+
+/** What is written of a structure whose search ran out of steps, the same whatever order its atoms are in: by its atoms' classes, as it is given (perception/symmetry `classesWritten`). */
+function cutText(g: LayoutInput): string {
+  const { whole, each } = classesWritten(g);
+  return `cut:${whole}|${hashed(each.join("\n"))}`;
 }
 
 /**
@@ -485,9 +500,9 @@ export function placesOpen(input: IdentityInput): Places {
  * however the groups are numbered. A racemate, one or the other and the drawn absolute are three structures; a group whose
  * turning over writes the structure as drawn (a meso form's two centres, a centre that sets nothing) says nothing, and the
  * structure is written as it would be without it. A centre with no configuration drawn is in no group. Past `GROUP_WRITINGS`
- * stereoisomers to write, the structure as drawn, said not complete.
+ * stereoisomers to write, the structure as drawn, said not complete, its `cut` with each group's kind and size at its centres.
  */
-function grouped(g: LayoutInput, input: IdentityInput): { text: string; complete: boolean } {
+function grouped(g: LayoutInput, input: IdentityInput): Identity {
   // (each atom's place once its plain hydrogens are folded in: none of them is in a group, as none carries a configuration)
   const folded = plainHydrogenAtoms(input);
   const place: number[] = [];
@@ -507,25 +522,33 @@ function grouped(g: LayoutInput, input: IdentityInput): { text: string; complete
     .filter((x) => x.atoms.length);
   const ors = groups.filter((x) => x.kind === "or");
   const ands = groups.filter((x) => x.kind === "and");
-  if (ownMath.powInt(2, groups.length) > GROUP_WRITINGS) return { ...written(g), complete: false };
+  if (ownMath.powInt(2, groups.length) > GROUP_WRITINGS) {
+    const marks = new Map(groups.flatMap((x) => x.atoms.map((a) => [a, `^${x.kind}${x.atoms.length}`] as const)));
+    const marked = written({ ...g, atoms: g.atoms.map((a, i) => (marks.has(i) ? { ...a, el: `${a.el}${marks.get(i)}` } : a)) });
+    return { text: written(g).text, complete: false, cut: marked.cut ?? marked.text };
+  }
   let complete = true;
-  const ways = new Set<string>();
+  const all: Identity[][] = [];
   for (let or = 0; or < ownMath.powInt(2, ors.length); or++) {
-    const texts = new Set<string>();
+    const mixed: Identity[] = [];
     for (let and = 0; and < ownMath.powInt(2, ands.length); and++) {
       const over = [...ors.flatMap((x, b) => (or & (1 << b) ? x.atoms : [])), ...ands.flatMap((x, b) => (and & (1 << b) ? x.atoms : []))];
       const w = written(turned(g, over));
       complete &&= w.complete;
-      texts.add(w.text);
+      mixed.push(w);
     }
-    ways.add(JSON.stringify([...texts].sort()));
+    all.push(mixed);
   }
-  // (one way, one stereoisomer: the structure as it would be written with no group)
-  if (ways.size === 1) {
-    const only: string[] = JSON.parse([...ways][0]);
-    if (only.length === 1) return { text: only[0], complete };
-  }
-  return { text: `stereoisomers ${JSON.stringify([...ways].sort().map((w) => JSON.parse(w)))}`, complete };
+  const said = (of: (w: Identity) => string): string => {
+    const ways = new Set(all.map((mixed) => JSON.stringify([...new Set(mixed.map(of))].sort())));
+    // (one way, one stereoisomer: the structure as it would be written with no group)
+    if (ways.size === 1) {
+      const only: string[] = JSON.parse([...ways][0]);
+      if (only.length === 1) return only[0];
+    }
+    return `stereoisomers ${JSON.stringify([...ways].sort().map((w) => JSON.parse(w)))}`;
+  };
+  return complete ? { text: said((w) => w.text), complete } : { text: said((w) => w.text), complete, cut: said((w) => w.cut ?? w.text) };
 }
 
 /** How many stereoisomers `grouped` writes at most - two to the power of the groups: past it, the structure as drawn only. */

@@ -4775,10 +4775,12 @@ its `id` alone.
   whether a group is written by its label. Clean-up, which draws the same
   structure afresh, keeps a record as it is. Where its wedges cannot be
   read (drawn crossed, or at an atom of three bonds that keeps no configuration
-  of its own: *Centres by a lone pair*, docs/EDITOR-2D.md) or its identity is
-  not worked out in full, the identity does not hold its configuration, so
-  the drawing's own key is in `of` too: any change to the drawing is taken
-  for a change of structure.
+  of its own: *Centres by a lone pair*, docs/EDITOR-2D.md), the identity does
+  not hold its configuration, so the drawing's own key is in `of` too: any
+  change to the drawing is taken for a change of structure. Where its identity
+  is not worked out in full, `of` is made of what is the same however its
+  atoms are numbered (docs/WORKFLOWS-FOUNDATION.md, *Identity*, `cut`), and
+  Clean-up keeps the record there too.
   Edited since - an atom, a charge, a mass or a bond changed, an atom
   taken away or added, the configuration turned to its mirror image (a
   ring's metal put on its other face among them), a

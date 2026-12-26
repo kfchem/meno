@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../layout/smilesInput";
+import { fromSmiles } from "../layout/testdata/fromSmiles";
 import { GROUP_WRITINGS, identity, type IdentityGroup, type IdentityInput } from "./identity";
 
 const input = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
@@ -131,12 +132,21 @@ describe("identity of a structure with AND and OR groups", () => {
     expect(id(chiral, [and(3)])).not.toBe(id(chiral, [and(7)]));
   });
 
+  it(`past ${GROUP_WRITINGS} stereoisomers to write, its text in any order says which of its centres are in a group of which kind`, () => {
+    const chain = fromSmiles(`C${Array(9).fill("[C@H](O)C").join("")}`);
+    const centres = chain.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
+    const cut = (...kinds: ("and" | "or")[]) => identity({ ...chain, groups: kinds.map((kind, k) => ({ kind, atoms: [centres[k]] })) }).cut;
+    const ands = Array<"and">(9).fill("and");
+    expect(cut(...ands)).toBeTruthy();
+    expect(new Set([cut(...ands), cut(...ands.slice(1), "or"), cut("or", ...ands.slice(1)), identity(chain).text]).size).toBe(4);
+  });
+
   it(`past ${GROUP_WRITINGS} stereoisomers to write, the structure as drawn, said not complete`, () => {
     // (nine centres, each in an AND group of its own: 2^9)
     const chain = "C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C[C@H](O)C";
     const centres = [1, 4, 7, 10, 13, 16, 19, 22, 25];
     const many = identity({ ...input(chain), groups: centres.map((c) => and(c)) });
-    expect(many).toEqual({ ...identity(input(chain)), complete: false });
+    expect(many).toEqual({ ...identity(input(chain)), complete: false, cut: expect.any(String) });
     expect(identity({ ...input(chain), groups: [and(...centres)] }).complete).toBe(true);
   });
 

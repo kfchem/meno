@@ -48,8 +48,10 @@ export type SymmetryInput = ChemGraph & {
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
   shaped?: readonly Polyhedral[];
   /**
-   * An atom alike to one searched already is told so by its first order alone (`search`): set where identity writes the donors of a
-   * delocalised ligand as one kind (./donorEnds), which leaves a complex with more symmetries than the search has steps for one by one.
+   * An atom alike to one searched already is told so by its first order alone (`search`), and the search has the steps for it
+   * (`settleBudget`): set on every structure identity asks about (../identity `compared`), so that one with many alike groups - ten
+   * valines in a row, two P(t-Bu)3 on a metal - has one text however its atoms are numbered. Not set by the layout, whose orders may
+   * follow which of two alike atoms was met first.
    */
   alikeByFirst?: true;
 };
@@ -126,8 +128,8 @@ function classed(input: SymmetryInput): Classed {
   return { ...known, rank: [...known.rank] };
 }
 
-/** What `classed` works out: the ranks, what each atom is, the refinement, and the input they are of (`settingCisTrans`'s); and how many times an atom's neighbours have been gone through for it (`cost`). */
-type Classed = { rank: number[]; first: string[]; withStereo: Refining; input: SymmetryInput; cost: { asked: number } };
+/** What `classed` works out: the ranks, what each atom is, the refinement, and the input they are of (`settingCisTrans`'s); how many times an atom's neighbours have been gone through for it (`cost`); and what stands round an atom, by ranks (`round`). */
+type Classed = { rank: number[]; first: string[]; withStereo: Refining; input: SymmetryInput; cost: { asked: number }; round: (r: number[], i: number) => string };
 
 /** Ranks refined until they part no further: `r`, in which the classes the atoms `split` were in were parted since it last was so. */
 type Refining = (r: number[], split: readonly number[]) => number[];
@@ -259,7 +261,8 @@ function classedNow(input: SymmetryInput): Classed {
     }
   };
   const withStereo: Refining = (r, split) => settled(r, split, split);
-  return { rank: settled(refine(rank, null).next, null, []), first, withStereo, input, cost };
+  const round = (r: number[], i: number): string => `${adj[i].map((e) => `${r[e.to]}${e.said}`).sort().join(" ")}/${pis[i].map((m) => r[m]).sort((p, q) => p - q).join(" ")}/${stereoKey(r, i)}`;
+  return { rank: settled(refine(rank, null).next, null, []), first, withStereo, input, cost, round };
 }
 
 /** Whether the only configurations `input` gives are its centres': no double bond's, axis's or run's, no metal's arrangement, no star's pi system. */
@@ -361,13 +364,34 @@ export function canonicalWritten(input: SymmetryInput): { text: string; complete
  * One search of the molecule, as `canonicalWritten` makes it, and all it finds at once: the text, the order that writes it
  * (each atom's place, a canonical numbering of its atoms - which of two atoms alike in every way comes first may follow
  * the input's order), the symmetries met on the way (`symmetryOrbits`'), and whether the search was complete. `asked`: how many times
- * the search went through an atom's neighbours to tell it from those alike to it - what it cost, whatever machine it ran on.
+ * the search went through an atom's neighbours to tell it from those alike to it - what it cost, whatever machine it ran on; `steps`:
+ * how many times it took an atom first, of those it has (`settleBudget`).
  */
-export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean; asked: number } {
+export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean; asked: number; steps: number } {
   const known = classed(input);
   const before = known.cost.asked;
   const found = searched(known);
-  return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut, asked: known.cost.asked - before };
+  return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut, asked: known.cost.asked - before, steps: found.steps };
+}
+
+/**
+ * What the refinement tells of a structure, written with no search, so the same whatever order its atoms are in: each class with what
+ * its atoms are, how many, and which classes stand round each, how they are set; and the same again with each atom in turn taken for one of
+ * its own - what tells a ring's cis from its trans, whose centres alone each have two groups alike - in the order of the texts
+ * themselves. For a structure whose search is cut (../identity `identity`): two structures that no refinement parts can have one.
+ */
+export function classesWritten(input: SymmetryInput): { whole: string; each: string[] } {
+  const { rank, first, withStereo, round } = classedNow(input);
+  const table = (r: number[]): string => {
+    const of: { a: number; count: number }[] = [];
+    r.forEach((v, a) => (of[v] ? of[v].count++ : (of[v] = { a, count: 1 })));
+    return of.map(({ a, count }) => `${count}*${first[a]}/${round(r, a)}`).join(";");
+  };
+  const alone = (m: number): string => {
+    const { next, split } = parted(rank, (i) => (i === m ? "0" : "1"));
+    return table(withStereo(next, split));
+  };
+  return { whole: table(rank), each: rank.map((_, m) => alone(m)).sort() };
 }
 
 /**
@@ -504,11 +528,14 @@ const unconfigured = (input: SymmetryInput): SymmetryInput => ({
 /**
  * The most search steps `search` takes for a molecule of `n` atoms; past
  * them, the least order found so far. (Members of a class are tried in the
- * input's order, so a molecule that runs out of steps - very large and
- * very symmetric, more than a dozen alike groups that are not alike in
- * every way - can again come out by the order of its atoms.)
+ * input's order, so a molecule that runs out of steps - very symmetric, a
+ * dozen alike groups or more - can again come out by the order of its
+ * atoms.) With `byFirst` the steps grow as the square of the alike groups,
+ * and so do those there are: the most asked by any structure of Meno's
+ * corpora, its complexes and the worst cages made for it was 6,632, of 112
+ * atoms, which has 14,984 (octakis(tri-tert-butylsilyl)cuneane).
  */
-const settleBudget = (n: number) => 200 + 20 * n;
+const settleBudget = (n: number, byFirst: boolean) => 200 + 20 * n + (byFirst ? n * n : 0);
 
 /**
  * The search of what `classed` worked out. A structure in several parts is searched with what each part's own search says of it
@@ -549,8 +576,8 @@ function symmetriesOfParts(input: SymmetryInput): number[][] | null {
   return symmetries;
 }
 
-/** What a search finds: the order that writes the molecule least, and that text; the symmetries met; whether it ran out of steps. */
-type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean };
+/** What a search finds: the order that writes the molecule least, and that text; the symmetries met; whether it ran out of steps, and how many it took. */
+type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean; steps: number };
 
 /**
  * Ranks refined to one atom each by taking alike atoms first in turn (see
@@ -566,7 +593,8 @@ type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean }
  * orders that write what one kept writes, so the least is the same, and the first order that writes it; only the steps are fewer.
  */
 function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, known: readonly number[][] | null, byFirst = false): Found {
-  let budget = settleBudget(n);
+  const most = settleBudget(n, byFirst);
+  let budget = most;
   let cut = false;
   const oneWayFirst = byFirst || known != null;
   // (each text written on the ways gone from here, with the order that wrote it: kept only where one way is gone first)
@@ -642,7 +670,7 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
     return { text: best!.text, r: best!.r, symmetries, texts };
   };
   const found = search(start);
-  return { r: found.r, text: found.text, symmetries: [...(known ?? []), ...found.symmetries], cut };
+  return { r: found.r, text: found.text, symmetries: [...(known ?? []), ...found.symmetries], cut, steps: most - budget };
 }
 
 /**

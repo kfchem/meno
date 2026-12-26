@@ -2037,7 +2037,18 @@ opens: it is converted to the form this build saves as it is read, once.
     taken for that compound's, and the set's table says that they were for
     the structure as it was. A label read otherwise is marked, and a group
     where the file does not tell which way it was bound (docs/EDITOR-2D.md,
-    *A group held under its label*).
+    *A group held under its label*);
+  - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
+    search for a structure's identity ran out of steps where many groups are
+    alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the
+    drawing as well. As the file opens, both keys that Meno may have written
+    are worked out as it did, its search and its steps with it
+    (`identityBefore`), of the identity alone and with the drawing; where the
+    record holds either, it is given the key of now, and its values stay,
+    through Clean-up too. A record with neither is of a structure edited
+    since, as above. A page of 1,000 small structures takes about a second
+    more to open, once. The keys kept with a flat drawing under a chair, and
+    with a value worked out in 3D, hold no drawing and are as they were.
 
   What version 0.1.37 wrote, a workspace of form 5 or a record of form 3,
   is brought to the form after it by two converters in one step, in this

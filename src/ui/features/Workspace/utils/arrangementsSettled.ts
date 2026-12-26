@@ -11,7 +11,8 @@
  *   step said of it, stay. Where the structure was edited since, the key is left, and the record is taken for another structure's, as
  *   before (workflow/entries `recordNow`). So it is where the structure reads as another compound now than that Meno had it: a label
  *   read otherwise (chem/labelsSince), which is marked, or a group under a label found turned over or bound otherwise (chem/groupsSince),
- *   which is put right, and marked only where the file does not tell which it was.
+ *   which is put right, and marked only where the file does not tell which it was. A record of a structure whose identity that Meno had
+ *   not worked out in full, its key made of the drawing as well (`ofUntold: "cut"`), is likewise of the structure as this Meno has it.
  */
 import { identity, identityBefore } from "../../../../lib/chem/identity";
 import { groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
@@ -22,7 +23,7 @@ import { partOf } from "../chem/cleanUp";
 import { drawingOf, undrawnHydrogens } from "../chem/drawing";
 import { arrangementsDrawn, identityInputOf, labelsDrawnOut } from "../chem/identityOf";
 import type { Model, Unsure } from "../store/types";
-import { drawingKey, hash, structureInputOf, structuresOf } from "../workflow/entries";
+import { drawingKey, hash, keyText, structureInputOf, structuresOf } from "../workflow/entries";
 import { ARRANGED } from "./arrangement";
 import { doubtsOf } from "./labelMarks";
 import { noting } from "./readNotes";
@@ -54,9 +55,8 @@ export function arrangementsSettled(data: SavedData, read: (drawn: { atoms: unkn
   };
   const record = (r: unknown, model: Read | null, ids: readonly number[]): unknown => {
     if (!isObject(r) || !("ofUntold" in r)) return r;
-    const { ofUntold: _u, ...rest } = r;
-    const keys = model && keysSaid(model, ids);
-    return keys?.now && rest.of === keys.before ? { ...rest, of: keys.now } : rest;
+    const { ofUntold, ...rest } = r;
+    return model && typeof rest.of === "string" ? { ...rest, of: keyNow(rest.of, model, ids, ofUntold === "cut") } : rest;
   };
   const { arrangementsUntold: _said, ...rest } = data;
   const page = settled(rest);
@@ -93,29 +93,32 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
   });
 }
 
-/** `keysOf`, none where a structure of a damaged file cannot be drawn out: its record is left as the file has it, and the page is read. */
-function keysSaid(read: Read, ids: readonly number[]): ReturnType<typeof keysOf> | null {
-  try {
-    return keysOf(read, ids);
-  } catch {
-    return null;
-  }
-}
-
 /**
- * What a step's record says the structure `ids` is (workflow/entries `drawnHash`), as the form before had it - its labels read as before
- * (`labelsDrawnOut`), with no arrangement at a main-group atom, the donors of a delocalised ligand as drawn, and which face of a ring its metal
- * is on left out, and one hydrogen too many at an atom bound by its ring's middle - and as this one has it, where it is the same compound: none (`now`) where a group under a label is another as it is settled, or a label is read otherwise.
+ * What a step's record says the structure `ids` is (`of`: workflow/entries `drawnHash`), as this Meno says it, where the drawing is still the
+ * one it was given for: where `of` is what the form before had - of its labels read as before (`labelsDrawnOut`), with no arrangement at a
+ * main-group atom, the donors of a delocalised ligand as drawn, which face of a ring its metal is on left out, and one hydrogen too many at
+ * an atom bound by its ring's middle; and the drawing itself with it, where that Meno's search had not finished or a wedge did not read,
+ * whichever this one finds. `of` as it is for any other, where a group under a label is another as it is settled or a label is read
+ * otherwise, and where a structure of a damaged file cannot be drawn out: the page is read all the same. `cut`: only what a search not
+ * finished left in the key is asked, the rest being the same in both.
  */
-function keysOf({ now: model, filed }: Read, ids: readonly number[]): { before: string; now: string | null } {
-  const own = new Set(ids);
-  const [part, had] = [partOf(model, own), partOf(filed, own)];
-  const key = (of: Model, unread: readonly number[], found: { text: string; complete: boolean }, faces: boolean) =>
-    hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(of, ids, faces)}`).toString(36);
-  const [was, now] = [hydrogensBefore(labelsDrawnOut(had, undefined, true)), structureInputOf(part)];
-  const metals = (was.input.arrangements ?? []).filter((x) => isMetal(was.input.atoms[x.metal].el));
-  const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);
-  return { before: key(filed, was.unread, identityBefore({ ...was.input, arrangements: metals }), false), now: another ? null : key(model, now.unread, identity(now.input), true) };
+function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[], cut: boolean): string {
+  try {
+    const own = new Set(ids);
+    const had = partOf(filed, own);
+    const key = (text: string) => hash(text).toString(36);
+    const was = hydrogensBefore(labelsDrawnOut(had, undefined, true));
+    const metals = (was.input.arrangements ?? []).filter((x) => isMetal(was.input.atoms[x.metal].el));
+    const { text } = identityBefore({ ...was.input, arrangements: metals });
+    const whole = key(text) === of;
+    if (whole ? cut : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
+    const part = partOf(model, own);
+    const now = structureInputOf(part);
+    const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);
+    return another ? of : key(keyText(identity(now.input), now.unread, () => drawingKey(model, ids)));
+  } catch {
+    return of;
+  }
 }
 
 /**

@@ -24,7 +24,7 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/openStereo.ts": 1,
   // (the centre an arrangement mark is put on, a metal or a six-bond main-group atom - an element's symbol, no label: arrangementSaid)
   "ui/features/Workspace/utils/arrangement.ts": 1,
-  // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keysOf)
+  // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keyNow)
   "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
   // (a layout's input, made by layoutJob through readAs: groupsRound)
   "ui/features/Workspace/chem/skeletonKept.ts": 1,

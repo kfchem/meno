@@ -12,6 +12,7 @@ import type { CalcInfo } from "../../../../lib/calc/output";
 import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
+import type { Identity } from "../../../../lib/chem/identity";
 import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
@@ -242,8 +243,10 @@ export function membersOf(found: {
  * nor whether a group is written by its label. So Clean-up, which draws
  * the same structure afresh, keeps a record's properties; a changed atom,
  * charge, bond, or configuration - its mirror image - does not. Where its
- * wedges cannot be read, or its identity not worked out in full, the
- * drawing itself is in the key too: any change to it is taken for one.
+ * wedges cannot be read, the drawing itself is in the key too: any change
+ * to it is taken for one. Where its identity is not worked out in full, the
+ * key is of what is the same in any order of its atoms (lib/chem/identity
+ * `identity`, its `cut`), so Clean-up leaves it as it was then too.
  *
  * Its identity is worked out off the drawing thread (chem/identityOff): not
  * yet answered, and too large to work out here, it is pending - undefined -
@@ -255,7 +258,7 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
   const drawn = drawingKey(model, ids);
   const had = identities.get(drawn);
   if (had != null || noneCame.has(drawn)) return had;
-  // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres - or a search it could not finish: its configuration
+  // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres: its configuration
   // not in the identity, so the drawing itself is, and any change to it - Clean-up's too - is taken for a change of structure)
   // (a hydrogen bond in it - an enol's own - no bond of the structure, nor of its identity: `structureInputOf`)
   const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
@@ -264,10 +267,14 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
   if (noneCame.size >= IDENTITIES_KEPT) noneCame.clear();
   if (found?.late) noneCame.add(drawn);
   if (!found || found.late) return undefined;
-  const key = hash((found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`) + units).toString(36);
+  const key = hash(keyText(found, unread, () => drawn) + units).toString(36);
   identities.set(drawn, key);
   return key;
 }
+
+/** What a structure's key says (`drawnHash`): its identity; what is known of one not worked out in full, said to be so; or, its wedges not all read (`unread`), its drawing with it. */
+export const keyText = (found: Identity, unread: readonly number[], drawing: () => string): string =>
+  unread.length ? `${found.text}|as drawn|${drawing()}` : found.complete ? found.text : `${found.cut ?? found.text}|cut`;
 
 /** What a record is of where its structure's identity did not come: the drawing as it is, any change to it another structure. */
 const asDrawn = (model: Model, ids: readonly number[]): string => `${DRAWN}${hash(drawingKey(model, ids)).toString(36)}`;

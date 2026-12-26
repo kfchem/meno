@@ -18,7 +18,10 @@ import type { SavedData } from "./index";
  * - a record of a structure a step gave that holds a main-group atom of six bonds, a metal, or a label for either or for a group it holds,
  *   carries `ofUntold`: its key of what the structure is (`of`) was made without that atom's arrangement, with the two donors of a
  *   delocalised ligand - an acetylacetonate's oxygens - told apart by how their bonds were drawn, with an arrangement read of a label
- *   that says none (PtCl2(NH3)2), and with a group held read as it lay before its label's bond was turned, all its bonds at one atom.
+ *   that says none (PtCl2(NH3)2), and with a group held read as it lay before its label's bond was turned, all its bonds at one atom;
+ * - any other record of a structure a step gave carries `ofUntold: "cut"`: that Meno's search for what the structure is may have run out
+ *   of steps - it did for ten valines in a row, and for a metal between two tri-tert-butylphosphines - and then its key was made of the
+ *   drawing too, where this one's is not.
  *
  * Any other main-group atom of six bonds with no mark is as the chemist drew it. The data says that it holds one of these
  * (`arrangementsUntold`); data that holds none is given back as it is.
@@ -73,9 +76,9 @@ export function arrangementsUntold(saved: SavedData): SavedData {
     return { atoms: said, keyed };
   };
   const record = (r: unknown, keyed: boolean): unknown => {
-    if (!keyed || !isObject(r) || typeof r.of !== "string") return r;
+    if (!isObject(r) || typeof r.of !== "string") return r;
     any = true;
-    return { ...r, ofUntold: true };
+    return { ...r, ofUntold: keyed || "cut" };
   };
   /** A structure a step gave, drawn off the page, with its record. */
   const model = (m: unknown): unknown => {

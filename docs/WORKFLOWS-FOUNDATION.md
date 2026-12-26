@@ -386,12 +386,45 @@ What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
   another hydrogen, bridges two atoms, is on a metal, or is in a pi system
   bound to one.
 
+**How the text is found** (`search` in `src/lib/chem/perception/symmetry.ts`):
+atoms alike by all their neighbours say are parted by taking one of them
+first, the ranks refined again, and so on until each atom stands alone; of
+all the texts so written the least is the structure's. An alike atom is
+followed down one way only to begin with. Where that writes a text a way
+already gone wrote, the two orders show a symmetry of the structure, which
+takes every way on from the one onto a way on from the other, so none of
+them is gone. That is refinement with individualisation, pruned by the
+automorphisms found: B. D. McKay, Congr. Numer. 30, 45 (1981); B. D. McKay
+and A. Piperno, J. Symb. Comput. 60, 94 (2014). It leaves out only orders
+that write what one kept writes, so the text is the least all the same.
+Every search identity asks is one of these (`alikeByFirst`); the layout's
+own tries alike atoms one by one, as it always has, since its orders may
+follow which of two was met first.
+
+The search has `200 + 20 n + n^2` steps for `n` atoms (`settleBudget`), a
+step being one atom taken first. The steps it needs grow about as the square
+of the number of alike groups. Counted over Meno's corpora (the 1,429
+structures of `chem/testdata/identityTexts.json`, its 132 complexes among
+them), peptides of up to 80 residues and cages made to be the worst, the most
+was 6,632, for octakis(tri-tert-butylsilyl)cuneane, whose 112 atoms give it
+14,984. All of these have one text however their atoms are numbered.
+
 The texts are compared, not their keys. `identity` also says whether the
-canonical search was complete: where it ran out of steps (`settleBudget`),
+canonical search was complete: where it ran out of steps,
 one structure may be written two ways, so a duplicate can be missed, but two
 different structures are never written the same - save the few that identity
 does not yet tell apart, listed under *Remove duplicates, and what judges them*
-(*what identity joins*). A drawing's structures are
+(*what identity joins*). There it gives a second text, `cut`, that is the
+same for every numbering: each class of alike atoms with what its atoms are,
+how many, what stands round each and how it is set, and the same again with
+each atom in turn taken for one of its own (`classesWritten`). A record's
+key is made of it (docs/WORKFLOWS.md), and nothing else: two different
+structures can share one where no refinement parts them, as two bare cages
+might whose every atom is alike by its neighbours. So it never says that two
+structures are one, and *Remove duplicates* keeps both and says that they
+were not compared. What is left to such a record: an edit that turned the
+one cage into the other would keep the values; no such pair is known among
+compounds anyone has made. A drawing's structures are
 read for it by `chem/identityOf.ts`, which also names any atom whose wedges
 it could not read. The rule is checked against RDKit's canonical isomeric
 SMILES of the molfiles Meno writes (`chem/testdata/identity.rdkit.json`,
@@ -1049,8 +1082,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   their own that settled first (tri-tert-butylmethanol). Two arms of a
   ring are no cage (cis- and trans-1,4-dimethylcyclohexane), nor are
   bridges to different atoms (tropine and pseudotropine). So its identity never turns on which
-  way it was filled in, as it could where a search runs out of steps
-  (Pd(PPh3)4). A double bond's cis or trans that sets nothing with the
+  way it was filled in, as it could where a search runs out of steps. A double bond's cis or trans that sets nothing with the
   rest as given - its end's two groups alike while another place is open:
   a cyclohexylidene's C=C with its ring's C4 plain - is none, in the
   drawing as read and in every canonical text (`settingCisTrans`,
@@ -1300,8 +1332,9 @@ drawn, aromatic rings as one form.* What that means, plainly:
   `identityKey`, checks each one against the change, and adds a test
   where the change matters to it;
 - **the canonical search has a budget** (`settleBudget` in
-  `src/lib/chem/perception/symmetry.ts`). A very large, very symmetric structure
-  that exhausts it can be written two ways, so a duplicate can be missed.
+  `src/lib/chem/perception/symmetry.ts`; *Identity* above). A structure that
+  exhausts it - none of Meno's corpora does - can be written two ways, so a
+  duplicate can be missed.
   It never judges two different structures the same, except by the rules
   above (Kekulé structures, bond-shift isomers, hydrogens folded in): the
   text writes the whole structure. Where the budget ran out for any product, the set
