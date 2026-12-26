@@ -1323,7 +1323,7 @@ export type StepRan = {
   asked?: AskedQuestion[];
   /** Those it met answered, each with the answer it carried out: what may be answered otherwise. None in a file of before they were kept. */
   answered?: AnsweredQuestion[];
-  /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
+  /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`), and each molecule in 3D checked beside drawings with nothing found (workflow/beside3d `clear3dNamed`): shown where the line is pointed at. */
   named?: string;
 };
 /**

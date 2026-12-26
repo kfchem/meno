@@ -55,9 +55,21 @@ export function inkOnce(material: THREE.Material, ink: number): void {
     opacity: material.opacity,
   });
   const thin = seeThrough(material, ink, was.transparent, was.opacity);
+  material.userData.inkNow = thin ? ink : 1;
   material.depthTest = thin || was.depthTest;
   material.depthWrite = thin || was.depthWrite;
   material.depthFunc = thin ? THREE.LessDepth : was.depthFunc;
+}
+
+/** A material of the drawing's ink, or beside it, `strength` strong: at once, and as `inkOnce` draws it from here on, the drawing's own thinning of a line kept. */
+export function inkStrength(material: THREE.Material, strength: number): void {
+  const was = material.userData.inkWas as Was | undefined;
+  // (a new one has been drawn by no `inkOnce` at this strength yet: at its own, whole, for a frame)
+  material.opacity = strength * (was ? ((material.userData.inkNow as number | undefined) ?? 1) : 1);
+  if (was) Object.assign(was, { opacity: strength, transparent: true });
+  if (material.transparent) return;
+  material.transparent = true;
+  material.needsUpdate = true;
 }
 
 /** A material `ink` strong, its opacity `base` as strong at one: see-through below one, as made at one. Whether it is fainter. */

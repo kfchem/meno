@@ -993,20 +993,23 @@ one of the kinds of calculation it does (decided: 16):
 
 A chemist's set may hold both. Such a set is one of structures drawn
 (`workflow/entries` `holdsOf`), and a step it is wired into works on the
-drawings alone. Every molecule in 3D that came with them is named in the
-step's line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own
-line): "2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name,
-the rest counted. *Check structures* checks them all the same, each by its own
-atoms and bonds - no hydrogen is counted that is no atom of it - and says
-what it found, those with something found first, each with what: "2 in 3D
-checked and left in the set: ferrocene, not checked: its bond orders are not
-known; nothing found in 1: aspirin" - read on the card itself once the step has
-ended, whose state then has up to four lines. It sets none of them aside and passes none on: its
-exits hold drawings, and the molecules stay in the set they are in. A step that
-takes molecules in 3D alone refuses such a set as it is wired, and *Remove
-duplicates* as it runs, each in words. No entry of a set is ever passed over
-unsaid: `store/everyEntrySaid.test` walks every step of Meno's own with
-drawings, a molecule in 3D, one without its hydrogens and one with no atoms.
+drawings alone. Every molecule in 3D that came with them is named in the step's
+line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own line):
+"2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name, the
+rest counted. *Check structures* checks them all the same, each by its own
+atoms and bonds - no hydrogen is counted that is no atom of it - and says what
+it found, those with something found by name, each with what: "2 in 3D checked
+and left in the set: ferrocene, not checked: its bond orders are not known;
+nothing found in 1" - read on the card itself once the step has ended, whose
+state then has up to four lines. Where nothing is found in any, the line is
+short enough for two at every count: "2 of 2 kept · 2 in 3D: nothing found".
+Those with nothing are named in the line's tip (`clear3dNamed`). It sets none
+of them aside and passes none on: its exits hold drawings, and the molecules
+stay in the set they are in. A step that takes molecules in 3D alone refuses
+such a set as it is wired, and *Remove duplicates* as it runs, each in words.
+No entry of a set is ever passed over unsaid: `store/everyEntrySaid.test` walks
+every step of Meno's own with drawings, a molecule in 3D, one without its
+hydrogens and one with no atoms.
 
 ### Several wires into one input
 

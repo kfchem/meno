@@ -66,7 +66,7 @@ describe("a step's card, shut, drawn by WebGL", () => {
   });
 
   it("says what a check found on the card itself once it has ended, on the room its log's line and bar had - no taller than placing keeps clear", () => {
-    const text = "2 of 2 kept \u00b7 3 in 3D checked and left in the set: caffeine.xyz, an odd number of electrons (C); nothing found in 2: ethanol.xyz, water.xyz";
+    const text = "2 of 2 kept \u00b7 3 in 3D checked and left in the set: caffeine.xyz, an odd number of electrons (C); nothing found in 2";
     const ended = cardLines({ summary: "Check structures", state: { text, tone: "quiet" } });
     expect(ended.state).toHaveLength(4);
     expect(ended.state.join(" ")).toMatch(/caffeine\.xyz, an odd number of electrons/);
@@ -76,6 +76,15 @@ describe("a step's card, shut, drawn by WebGL", () => {
     expect(cardLines({ summary: "Check structures", state: { text, tone: "quiet" }, said: "x" }).state).toHaveLength(3);
     // (one that two lines hold, on those)
     expect(cardLines({ summary: "Check structures", state: { text: "2 of 2 kept \u00b7 rest 1", tone: "quiet" } }).state).toHaveLength(1);
+  });
+
+  it("says that checks found nothing whole, on two lines, at every count", () => {
+    for (const n of [1, 2, 10, 99, 128, 1000, 12345])
+      for (const text of [`${n} of ${n} kept \u00b7 ${n} in 3D: nothing found`, `${n} of ${2 * n} kept \u00b7 ${n} in 3D: nothing found`]) {
+        const { state } = cardLines({ summary: "Check structures", state: { text, tone: "quiet" } });
+        expect(state.join(" ")).toBe(text);
+        expect(state.length).toBeLessThanOrEqual(2);
+      }
   });
 
   it("names its inputs left of it, half a port's step above each, where it takes more than one", () => {

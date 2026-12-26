@@ -91,6 +91,7 @@ import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
 import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
+import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
@@ -1409,7 +1410,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
             });
             await writeDocument(path, bytes);
-            if (said) useNotices.getState().show({ id: `not-in-the-pdf ${path}`, title: "Not in the PDF", text: said });
+            sayNotIn("Not in the PDF", said);
             return;
           }
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
@@ -1425,7 +1426,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           await writeDocument(path, made);
           // (what lies there and is not in it: said)
           const left = notInSvg({ left: leftOutOf(part ?? { ...drawn, pdfs: state.pdfs }, kind), missing });
-          if (left) useNotices.getState().show({ id: `not-in-the-${kind} ${path}`, title: `Not in the ${kind.toUpperCase()}`, text: left });
+          sayNotIn(`Not in the ${kind.toUpperCase()}`, left);
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)
@@ -1437,7 +1438,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (notWritten) useNotices.getState().show({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten });
         // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written)
         const apart = kind === "rxn" ? notInReaction(seenDrawing(drawn)) : null;
-        if (apart) useNotices.getState().show({ id: `not-in-the-rxn ${path}`, title: "Not in the RXN file", text: apart.said });
+        sayNotIn("Not in the RXN file", apart?.said ?? null);
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
         if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"));
         // (an SD file: the properties it could not write, or wrote under another name, said)

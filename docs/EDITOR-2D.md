@@ -2840,6 +2840,12 @@ V, as everywhere, and the same from the menus.
   SMILES whose first value reads as one. A number after the SMILES on each
   line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said.
+  What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
+  a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
+  SMILES where it reads as one, or holds a metal in brackets - a complex
+  mistyped, and what is wrong with it said -; else, and where it is names in
+  letters with an arrow between them (`I->II`), it is words, as a line of code
+  is (utils/looksLikeSmiles).
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as

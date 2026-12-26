@@ -117,7 +117,7 @@ A number typed under a structure, such as *4* or *5a*, is that compound's number
 
 ## A table {#table}
 
-Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
+Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead. One with an arrow in it that is no SMILES, such as I->II, is pasted as words.
 
 To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Escape lets it go. Click to put the table down, and type in its first cell.
 

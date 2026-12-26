@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Drawn, Model } from "../store/types";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { centredAt, clipItems, drawsPicture, looksLikeSmiles, PASTE_STEP, pastePlace, partToCopy, readRecord, recordText, schemeAmong } from "./copyPaste";
+import { centredAt, clipItems, drawsPicture, PASTE_STEP, pastePlace, partToCopy, readRecord, recordText, schemeAmong } from "./copyPaste";
+import { looksLikeSmiles } from "./looksLikeSmiles";
 import { middleOf } from "./selection";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { nextFree } from "../chem/engineLayout";
