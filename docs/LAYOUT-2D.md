@@ -1525,6 +1525,36 @@ they hang from.
   phosphine's groups are large and drawn out in full, the bond to the
   halide may then pass over one of them. Any other chelate's metal - an
   acetate's, a platinum's, an imine's - is as it was.
+
+  A complex put in by the name of one known compound has its arrangement
+  from the dictionary (`lib/chem/reagents`, `across`: pairs of donors by
+  their places in the entry's formula), and no mark: by its closed label,
+  drawn out, cleaned up, copied as SMILES and in 3D it is one compound.
+  One the layout does not draw so (`lib/chem/abbreviationPlace`,
+  `arrangedAsSaid`) keeps the mark. Stated are:
+  - XPhos Pd G2, SPhos Pd G3 and the like, every phosphine and generation:
+    the phosphorus across from the nitrogen. Bruno, Tudge, Buchwald, Chem.
+    Sci. 2013, 4, 916-920 (G2 and G3; the text seen in extracts only);
+    Bruno, Niljianskul, Buchwald, J. Org. Chem. 2014, 79, 4161-4166 (G4,
+    the phosphine beside the Pd-C bond, the mesylate on the metal); Sotnik
+    et al., Molecules 2021, 26, 3507, Tables 2 and 4 (XPhos and RuPhos Pd
+    G3). In crystals of some G3s of bulky phosphines, XPhos Pd G3's second
+    form among them, the mesylate is off the metal and a carbon of the
+    phosphine's lower ring has its place; the phosphorus is where it was.
+    They are drawn with the mesylate on the metal, as the name's formula
+    has it.
+  - PEPPSI-IPr: the two chlorides across from each other, the carbene from
+    the pyridine. O'Brien et al., Chem. Eur. J. 2006, 12, 4743-4748 (only
+    its abstract was read, which does not say it; an encyclopedia does).
+
+  A formula that cis and trans share says nothing, and the mark stays:
+  PdCl2(PPh3)2, PdCl2(PCy3)2, PdCl2(P(o-tol)3)2, Pd(OAc)2(PPh3)2 and
+  IrCl(CO)(PPh3)2, though crystals of the first are all trans. Grubbs III
+  keeps it too: no source of its own was read, and with its chlorides
+  across from each other its drawing would lie on itself. A complex
+  drawn by hand or typed as SMILES with no arrangement is not given one
+  either, and one with another arrangement is another compound.
+
   The fan is compact,
   and once the rest of the drawing is set it is turned about its bond,
   five degrees at a time, to where the drawing reads best, its bonds kept

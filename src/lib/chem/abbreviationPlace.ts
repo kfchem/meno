@@ -2,6 +2,7 @@ import { layout2D, type Layout2D } from "../layout/engine";
 import { key, perceive, type LayoutInput } from "../layout/perceive";
 import { placeStereo } from "../layout/stereo";
 import { bondsFromRight } from "../layout/names";
+import { pairingDrawn, pairsDrawnAcross } from "./arrangement";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
@@ -213,6 +214,10 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
           })),
         }
       : {}),
+    // (a donor written in its group's label is that label's atom: PCy3's P)
+    ...(given.arrangements
+      ? { arrangements: given.arrangements.filter((x) => [x.metal, ...x.pairs.flat()].every((i) => at.has(i))).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(([p, q]): [number, number] => [to(p), to(q)]) })) }
+      : {}),
   };
 }
 
@@ -252,7 +257,19 @@ function inputFor(s: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none")
       ...(bondOut ? [{ a: from, b: head, order: 1 }] : []),
     ],
     ...(s.axes?.length ? { axes: s.axes } : {}),
+    ...(s.arrangements?.length ? { arrangements: s.arrangements } : {}),
   };
+}
+
+/** The metals of `s` whose donors lie across from each other, laid out so, as its name says (`GroupStructure.arrangements`): one drawn otherwise is not among them. */
+function arrangedAsSaid(s: GroupStructure, laid: Layout2D): number[] {
+  return (s.arrangements ?? []).flatMap(({ metal: at, pairs }) => {
+    const donors = pairs.flat();
+    const angle = donors.map((d) => ownMath.atan2(laid.y[d] - laid.y[at], laid.x[d] - laid.x[at]));
+    const partner = pairingDrawn(angle);
+    // (the donors pair by pair in `donors`: each one's partner the other of its two)
+    return partner?.every((j, i) => j === (i ^ 1)) && pairsDrawnAcross(angle, partner) ? [at] : [];
+  });
 }
 
 /** A structure placed as `placedStructure` places it, from the engine's layout of it (`inputFor`). */
@@ -272,6 +289,7 @@ function placedFrom(
     laid.x[star] = ring.reduce((t, k) => t + laid.x[k], 0) / ring.length;
     laid.y[star] = ring.reduce((t, k) => t + laid.y[k], 0) / ring.length;
   }
+  const arranged = arrangedAsSaid(s, laid);
   // (in perspective: each atom's depth, and the centres the drawing itself shows)
   const atoms: { el: string; at: P; chem: Omit<Said, "hs" | "tetra" | "aromatic" | "cls">; depth?: number; shown?: boolean }[] =
     s.atoms.map((a, i) => {
@@ -367,6 +385,7 @@ function placedFrom(
     attach: s.attach,
     ...(s.haptic?.length ? { haptic: s.haptic } : {}),
     ...(given.lends?.some(Boolean) ? { lends: given.lends } : {}),
+    ...(arranged.length ? { arranged } : {}),
   };
 }
 

@@ -613,7 +613,8 @@ Read by rule, besides, as whole molecules:
 - a Buchwald precatalyst named by its phosphine and generation - XPhos Pd
   G2, SPhos-Pd-G3, RuPhos Pd G4 - as its palladacycle: the phosphine, a
   2-aminobiphenyl's carbon and nitrogen, and a chloride (G2) or a mesylate
-  (G3; G4's amine N-methylated).
+  (G3; G4's amine N-methylated), the phosphorus across from the nitrogen
+  (docs/LAYOUT-2D.md, *A metal with four bonds*).
 
 **Configurations.** A stereocentre in SMILES, @ or @@, is read as the
 configuration Meno's layout engine takes (`readSmiles`: its neighbours in

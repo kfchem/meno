@@ -1967,7 +1967,10 @@ export async function laidOut(
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   if (!complexToLay(drawn)) return labelsClearAtMetals(drawn, style);
-  const laid = await laidOut(drawn, style, undefined, undefined, true, undefined, undefined, signal).catch((e: unknown) => {
+  // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
+  const open = arrangementsMarked(drawn).atoms;
+  const arranged = new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
+  const laid = await laidOut(drawn, style, undefined, undefined, true, arranged, undefined, signal).catch((e: unknown) => {
     if (signal?.aborted) throw e;
     return drawn;
   });

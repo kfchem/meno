@@ -3,7 +3,7 @@ import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers
 import { anionOf, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
 import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
-import { readSmiles, type SmilesAtom, type SmilesBond } from "./smiles";
+import { readSmiles, type MarkedArrangement, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
 import { coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
 import { movedAtom, movedBond } from "./structureBonds";
@@ -68,6 +68,8 @@ export type GroupStructure = {
   axes?: Axial[];
   /** A piece of a chain between two atoms (./labelBetween), OCH2O: its atoms from the one end to the other. */
   chain?: number[];
+  /** Which of a metal's donors lie across from each other, where the name of one known compound says so (./reagents `across`): PEPPSI-IPr's two Cl. */
+  arrangements?: MarkedArrangement[];
 };
 
 /** Whether two groups are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */

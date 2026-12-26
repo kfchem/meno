@@ -26,9 +26,9 @@ export const KEPT_FROM = 20;
 /** The atoms' radius on the page, every one's the same. */
 const RADIUS = 0.9;
 
-/** What a structure is found by among those kept: its atoms, bonds and configuration, as they are read. */
-export function complexKey({ atoms, bonds, attach, haptic, lends, axes }: GroupStructure): string {
-  return hashed(JSON.stringify([atoms, bonds, attach, haptic, lends, axes]));
+/** What a structure is found by among those kept: its atoms, bonds and configuration, and its donors across from each other where its name says them, as they are read. */
+export function complexKey({ atoms, bonds, attach, haptic, lends, axes, arrangements }: GroupStructure): string {
+  return hashed(JSON.stringify([atoms, bonds, attach, haptic, lends, axes, ...(arrangements ? [arrangements] : [])]));
 }
 
 /** Whether a structure is one to be kept: a complex of enough atoms. */

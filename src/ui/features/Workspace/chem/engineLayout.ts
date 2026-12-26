@@ -21,7 +21,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { readStereo, straightEnds, unreadWhy } from "../../../../lib/layout/drawn";
 import { againstLowest, compared, saidOf, type Alike, type Difference, type Question, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
-import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
+import { arrangedCentre, pairingDrawn, pairsDrawnAcross } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
@@ -529,7 +529,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const n = ids.length;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (a four-bond metal's donors opposite each other as they were drawn: transplatin cleaned up is transplatin - but not a plugin's drawing, which gives none)
-  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
+  const keptAsDrawn = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
@@ -537,6 +537,9 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const toMetals = new Set(input.bonds.flatMap(({ a, b }) => (isMetal(input.atoms[a].el) ? [b] : isMetal(input.atoms[b].el) ? [a] : [])));
   const unread = given.reads?.map((r, i) => (toMetals.has(i) ? undefined : r));
   const bare = given.reads?.some((r, i) => r && toMetals.has(i)) ? { ...given, reads: unread?.some(Boolean) ? unread : undefined } : given;
+  // (one the layout was given the arrangement of, and shows it plainly, has nothing to be put right)
+  const shown = new Set((input.arrangements ?? []).flatMap((x) => (x.pairs.length === 2 && shownAcross(bare, x) ? [x.metal] : [])));
+  const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
   const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
   const shaped = shapesLaid(job, chelatesRoom(input, lined));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
@@ -1659,6 +1662,13 @@ export function segmentInBox(p: Pt, q: Pt, b: InkBox): boolean {
     if (t0 > t1) return false;
   }
   return true;
+}
+
+/** Whether a layout shows a metal's donors across from each other as `x` has them, plainly (lib/chem/arrangement `pairingDrawn`). */
+function shownAcross(laid: Pick<Layout2D, "x" | "y">, { metal: m, pairs }: { metal: number; pairs: readonly (readonly [number, number])[] }): boolean {
+  const angle = pairs.flat().map((d) => ownMath.atan2(laid.y[d] - laid.y[m], laid.x[d] - laid.x[m]));
+  const partner = pairingDrawn(angle);
+  return !!partner && partner.every((q, k) => q === (k ^ 1)) && pairsDrawnAcross(angle, partner);
 }
 
 export function oppositesKept(

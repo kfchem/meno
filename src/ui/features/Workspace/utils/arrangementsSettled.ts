@@ -15,7 +15,7 @@
  *   not worked out in full, its key made of the drawing as well (`ofUntold: "cut"`), is likewise of the structure as this Meno has it; and
  *   one of a radical, whose key went by the atom the unpaired electron and the charge were drawn on.
  */
-import { identity, identityBefore } from "../../../../lib/chem/identity";
+import { identity, identityBefore, type IdentityInput } from "../../../../lib/chem/identity";
 import { groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
@@ -94,6 +94,22 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
 }
 
 /**
+ * `then` with the four donors of each metal drawn out of a label of `had` across from each other in each other way, or in none: that Meno
+ * read the arrangement of XPhos Pd G3 off where it laid the label's donors itself, the phosphorus across from the carbon.
+ */
+function laidOtherwise(then: IdentityInput, drawn: Model, had: Model): IdentityInput[] {
+  const own = new Map(had.atoms.map((a) => [a.id, a.el]));
+  return (then.arrangements ?? []).flatMap((x) => {
+    const a = drawn.atoms[x.metal];
+    if (x.pairs.length !== 2 || own.get(a.id) === a.el) return [];
+    const others = then.arrangements!.filter((y) => y !== x);
+    const [[p, q], [r, s]] = x.pairs;
+    const ways = [[[p, r], [q, s]], [[p, s], [q, r]]] as const;
+    return [{ ...then, arrangements: others }, ...ways.map((pairs) => ({ ...then, arrangements: [...others, { metal: x.metal, pairs }] }))];
+  });
+}
+
+/**
  * What a step's record says the structure `ids` is (`of`: workflow/entries `drawnHash`), as this Meno says it, where the drawing is still the
  * one it was given for: where `of` is what the form before had - of its labels read as before (`labelsDrawnOut`), with no arrangement at a
  * main-group atom, the donors of a delocalised ligand and a ligand bound face-on as drawn, which face of a ring its metal is on left out, and one hydrogen too many at
@@ -110,10 +126,10 @@ function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[],
     // (no ring's faces, no label on a metal as bound: chem/identityOf `structureInputOf`, `readBefore`)
     const drawnThen = labelsDrawnOut(had, undefined, true);
     const then = readBefore(structureInputOf(drawnThen, false).input, drawnThen);
-    const { text } = identityBefore(then);
-    const whole = key(text) === of;
+    const texts = [then, ...laidOtherwise(then, drawnThen, had)].map((x) => identityBefore(x).text);
+    const whole = texts.some((text) => key(text) === of);
     // (an unpaired electron in a pi system was told by the atom it is drawn on: lib/chem/perception/openShell)
-    if (whole ? cut && !then.atoms.some((a) => a.radical) : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
+    if (whole ? cut && !then.atoms.some((a) => a.radical) : !texts.some((text) => key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) === of)) return of;
     const part = partOf(model, own);
     const now = structureInputOf(part);
     const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);

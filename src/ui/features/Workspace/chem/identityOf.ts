@@ -408,7 +408,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
       atoms.push({ ...(k === head && !before && named !== ligand ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
-      if (!a.abbrev || arrangementOpen) untold.add(ids[k]);
+      if (a.abbrev ? arrangementOpen : !s.arranged?.includes(k)) untold.add(ids[k]);
     });
     for (const b of s.bonds) {
       const { a1, a2, endpoints, narrow, ...rest } = b;

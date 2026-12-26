@@ -65,10 +65,18 @@ export type Reagent = {
   complex?: string;
   /** Ligands of its own, by the names `complex` gives them. */
   ligands?: Record<string, Ligand>;
+  /** Which of the donors on the complex's metal lie across from each other, where the name is one known compound's. */
+  across?: Across;
   enantiomers?: Enantiomers;
   /** Written as a formula: NaBH4, Boc2O. Its counts are set as subscripts; a name's (T3P) are not. */
   formula?: boolean;
 };
+
+/**
+ * Pairs of donors across from each other round a complex's one metal, each donor by its place in the formula, from 1:
+ * PdCl(L)(abp)'s Cl is 1, its phosphine 2, and the aminobiphenyl's carbon and nitrogen 3 and 4. Every donor is in one pair.
+ */
+export type Across = readonly (readonly [number, number])[];
 
 /** An axially chiral one's: (R) and (S), its axis's - a ligand's own descriptor, in its formula, (R). */
 const AXIAL: Enantiomers = { as: ["(R)", "(Ra)"], mirror: ["(S)", "(Sa)"], axial: true };
@@ -315,6 +323,8 @@ export const REAGENTS: Reagent[] = [
     also: ["Pd-PEPPSI-IPr"],
     use: "catalyst",
     complex: "PdCl2(IPr)(clpy)",
+    // (its two Cl across from each other, so the carbene from the pyridine)
+    across: [[1, 2], [3, 4]],
     ligands: { clpy: { label: "3-Cl-py", smiles: "Clc1ccc[n:1]c1", name: "3-chloropyridine" } },
     name: "[1,3-bis(2,6-diisopropylphenyl)imidazol-2-ylidene](3-chloropyridyl)palladium(II) dichloride",
   },
@@ -507,7 +517,7 @@ export function reagentStructure(
   const found = reagentOf(label);
   if (found) {
     const { reagent: r, descriptor } = found;
-    const made = r.smiles ? smilesStructure(r.smiles) : complexStructure(r.complex!, groupOf, r.ligands);
+    const made = r.smiles ? smilesStructure(r.smiles) : arranged(complexStructure(r.complex!, groupOf, r.ligands), r.across);
     if (!made) return null;
     const atoms = withConfiguration(made.atoms, r.enantiomers, descriptor);
     if (!atoms) return null;
@@ -519,6 +529,19 @@ export function reagentStructure(
   return null;
 }
 
+/**
+ * A complex with its donors across from each other as its name says (`across`). As it is where nothing is said, or what is said does
+ * not name each donor of its one metal once: then which are next to each other is not given.
+ */
+function arranged<T extends GroupStructure>(made: T | null, across: Across | undefined): T | null {
+  if (!made || !across) return made;
+  // (its metals first: ./ligands `complexStructure`)
+  const donors = made.bonds.flatMap((b) => (b.a1 === 0 ? [b.a2] : b.a2 === 0 ? [b.a1] : []));
+  const said = across.flat();
+  if (said.length !== donors.length || new Set(said).size !== said.length || said.some((n) => !donors[n - 1])) return made;
+  return { ...made, arrangements: [{ metal: 0, pairs: across.map(([p, q]) => [donors[p - 1], donors[q - 1]]) }] };
+}
+
 // --- Buchwald's precatalysts, by rule ---------------------------------------------
 
 /** The palladacycles' 2-aminobiphenyl, bound by its carbon (an anion) and its nitrogen; G4's N-methylated. */
@@ -528,6 +551,13 @@ const AMINOBIPHENYL: Record<string, Ligand> = {
 };
 /** Each generation's palladacycle, as a complex's formula: its ligand where `L` is. */
 const GENERATIONS: Record<string, string> = { G2: "PdCl(L)(abp)", G3: "Pd(OMs)(L)(abp)", G4: "Pd(OMs)(L)(mabp)" };
+
+/**
+ * The phosphine across from the nitrogen, and the chloride or the mesylate from the aryl's carbon, in every generation and with every
+ * phosphine, as their crystals have them (docs/LAYOUT-2D.md, *A metal with four bonds*). A mesylate that leaves the metal in the crystal
+ * of a bulky phosphine's leaves the phosphine where it is.
+ */
+const PALLADACYCLE: Across = [[1, 3], [2, 4]];
 
 /** What each generation of Buchwald's precatalysts is, for a list of them. */
 export const PRECATALYST_GENERATIONS: { generation: string; name: string }[] = [
@@ -550,7 +580,7 @@ export function precatalystStructure(
   const m = /^(.+?)[ -]Pd[ -](G[234])$/.exec(label);
   const ligand = m && LIGANDS.find((l) => l.label === m[1] || l.also?.includes(m[1]));
   if (!m || !ligand || /:2\]/.test(ligand.smiles)) return null;
-  const made = complexStructure(GENERATIONS[m[2]], groupOf, { ...AMINOBIPHENYL, L: ligand });
+  const made = arranged(complexStructure(GENERATIONS[m[2]], groupOf, { ...AMINOBIPHENYL, L: ligand }), PALLADACYCLE);
   return made && { ...made, name: `${ligand.label} Pd ${m[2]} (${made.name})` };
 }
 
@@ -561,7 +591,7 @@ export function precatalystStructure(
  */
 export function precatalystPicture(generation: string, groupOf: (label: string) => GroupStructure | null): GroupStructure | null {
   if (!GENERATIONS[generation]) return null;
-  const made = complexStructure(GENERATIONS[generation], groupOf, { ...AMINOBIPHENYL, L: { label: "L", smiles: "[P:1]", name: "the phosphine" } });
+  const made = arranged(complexStructure(GENERATIONS[generation], groupOf, { ...AMINOBIPHENYL, L: { label: "L", smiles: "[P:1]", name: "the phosphine" } }), PALLADACYCLE);
   if (!made) return null;
   // (the stand-in phosphine's P, the only P there is, labelled L)
   const { name: _name, ...s } = made;
