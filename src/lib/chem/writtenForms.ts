@@ -23,6 +23,8 @@
  *   double bond as long as a single one - the bonds stay as they are written,
  *   and so they do at an N that may have such a hydrogen: an imidazole's two
  *   C-N, the one at its N-H and the one at its =N, are too nearly as long.
+ *   Such a charge goes with an unpaired electron too, no bond changed: a
+ *   radical cation's, at the one N or at the other of a phenylenediamine.
  * - **As much charge in both**, written or not: a quinone is not its
  *   hydroquinone.
  * - **Along the bonds between**: the bonds written otherwise hang together,
@@ -133,13 +135,15 @@ function pastValence(m: Pick<Molecule, "atoms" | "bonds">, bonds: readonly { a: 
 /** Whether an atom written with this sum of bonds' orders lacks one, or has one too many, for its charge. */
 const offValence = (w: Written, i: number): boolean => w.lacks[i] > 0 || w.past[i];
 
-/** Whether `f`'s atom `a` and `o`'s atom `x`, one atom, can be written so in two forms of one structure: `said`, its charge or unpaired electrons change with its bonds; `unsaid`, a charge that is not written does - or a hydrogen that is not listed (`open`). */
+/** Whether `f`'s atom `a` and `o`'s atom `x`, one atom, can be written so in two forms of one structure: `said`, its charge or unpaired electrons change with its bonds; `unsaid`, a charge that is not written does, with them or with an unpaired electron - or a hydrogen that is not listed (`open`). */
 function changeAt(f: Written, o: Written, a: number, x: number): "none" | "said" | "unsaid" | "another" {
   if (f.onMetal[a]) return "none";
   const [bonds, charge, unpaired] = [o.sum[x] - f.sum[a], o.charge[x] - f.charge[a], o.unpaired[x] - f.unpaired[a]];
   if (!bonds && !charge && !unpaired) return "none";
   if ((bonds + charge + unpaired) % 2 === 0 && Math.abs(bonds) <= Math.abs(charge) + Math.abs(unpaired)) return "said";
   if (Math.abs(bonds) === 1 && !charge && !unpaired && (offValence(f, a) || offValence(o, x))) return "unsaid";
+  // (an electron of its pair given up, and the charge that leaves not written: unpaired and past its valence in the one, neither in the other)
+  if (!bonds && !charge && unpaired === Number(o.past[x]) - Number(f.past[a])) return "unsaid";
   return "another";
 }
 
@@ -226,6 +230,10 @@ function asMuch(f: Written, o: Written, order: readonly number[], how: readonly 
     unpaired += o.unpaired[x] - f.unpaired[a];
     if (how[a] !== "unsaid") continue;
     const more = o.sum[x] - f.sum[a];
+    if (!more) {
+      charge += Number(o.past[x]) - Number(f.past[a]);
+      continue;
+    }
     const [valence] = valencesAt(f.el[a]);
     // (a bond more is a charge more, at an O, an N, a sulfide's S; past the element's own valence and one, a charge less - a
     //  sulfoxide's S=O of its S(+)-O(-) -, and at a B; at a carbon, a cation's or an anion's, either, and the same at all)

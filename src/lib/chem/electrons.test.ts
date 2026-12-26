@@ -189,6 +189,71 @@ describe("the electrons of a structure as drawn", () => {
     expect(one("[Co+3]([NH2]C)([NH2]C)([NH2]C)([NH2]C)([NH2]C)[NH2]C").beyond).toEqual([0]);
   });
 
+  /**
+   * The metal 0 with ligands bound to it by their pi systems, each `n` carbons in a ring or a row with the double bonds that leave at most
+   * one of them without, or with those said (`doubles`) and a double bond to another C on each of `out`, by a bond to their middle or by a
+   * line to each, and with `more` on it by a single bond each.
+   */
+  const bound = (el: string, ligands: { n: number; ring?: boolean; charge?: number; first?: string; doubles?: number[]; out?: number[] }[], more: string[], lines: boolean, charge = 0) => {
+    const atoms: CountedAtom[] = [{ el, ...(charge ? { charge } : {}) }];
+    const bonds: Parameters<typeof electronsOf>[1][number][] = [];
+    const stars = new Set<number>();
+    for (const { n, ring = n > 4, charge: own = 0, first = "C", doubles, out = [] } of ligands) {
+      const at = Array.from({ length: n }, (_, i) => atoms.push({ el: i ? "C" : first, ...(own && i === n - 1 ? { charge: own } : {}) }) - 1);
+      at.forEach((a, i) => (i < n - 1 || ring) && bonds.push({ a, b: at[(i + 1) % n], order: (doubles ? doubles.includes(i) : i % 2 === 0 && i < n - 1) ? 2 : 1 }));
+      for (const i of out) bonds.push({ a: at[i], b: atoms.push({ el: "C" }) - 1, order: 2 });
+      if (lines) at.forEach((a) => bonds.push({ a: 0, b: a, order: 1 }));
+      else {
+        stars.add(atoms.push({ el: "*" }) - 1);
+        bonds.push({ a: 0, b: atoms.length - 1, order: 1, coordination: true, endpoints: at });
+      }
+    }
+    for (const x of more) bonds.push({ a: 0, b: atoms.push({ el: x }) - 1, order: 1 });
+    return electronsOf(atoms, bonds, { stars })[0];
+  };
+  const CP = { n: 5 };
+
+  it("counts a ligand bound by its pi system, and a hydride: Cp2TiCl2, Cp2ZrHCl, Cp2ZrMe2, CpTiCl3 and Zr(allyl)4 are d0, by a bond to the ring's middle and by its lines", () => {
+    // (Ti 22, Zr 40, C5H5 35, C3H5 23, Cl 17, H 1, CH3 9)
+    const d0: [string, Parameters<typeof bound>[1], string[], number][] = [
+      ["Ti", [CP, CP], ["Cl", "Cl"], 126], ["Zr", [CP, CP], ["H", "Cl"], 128], ["Zr", [CP, CP], ["C", "C"], 128], ["Ti", [CP], ["Cl", "Cl", "Cl"], 108], ["Zr", [{ n: 3 }, { n: 3 }, { n: 3 }, { n: 3 }], [], 132],
+    ];
+    for (const lines of [false, true])
+      for (const [el, ligands, more, count] of d0) expect(bound(el, ligands, more, lines), `${el} ${more} ${lines}`).toMatchObject({ electrons: count, beyond: [], unpaired: [], multiplicity: 1 });
+    // (its charges drawn: Ti2+ with two C5H5-)
+    expect(bound("Ti", [{ n: 5, charge: -1 }, { n: 5, charge: -1 }], ["Cl", "Cl"], false, 2)).toMatchObject({ electrons: 126, beyond: [], multiplicity: 1 });
+    // (d10 with alkenes, which bring none: Ni(C2H4)3, 28 + 48; a hydride's on platinum, d8: trans-PtHCl(PMe3)2, its H an atom or written with the metal)
+    expect(bound("Ni", [{ n: 2 }, { n: 2 }, { n: 2 }], [], false)).toMatchObject({ electrons: 76, beyond: [], multiplicity: 1 });
+    for (const s of ["[H][Pt](Cl)(<-P(C)(C)C)<-P(C)(C)C", "[PtH](Cl)(<-P(C)(C)C)<-P(C)(C)C"]) expect(one(s), s).toMatchObject({ beyond: [], multiplicity: 1 });
+  });
+
+  it("does not say of any other count, nor where a ligand's charge is not told", () => {
+    const open: [string, Parameters<typeof bound>[1], string[]][] = [
+      // (ferrocene, d6; Cp2WCl2, d2; Cr(C6H6)2, d6; Cp2TiCl, d1; CpRh(C2H4)2, d8 of three ligands)
+      ["Fe", [CP, CP], []], ["W", [CP, CP], ["Cl", "Cl"]], ["Cr", [{ n: 6 }, { n: 6 }], []], ["Ti", [CP, CP], ["Cl"]], ["Rh", [CP, { n: 2 }, { n: 2 }], []],
+      // (a ring of eight, none or two; of four; one with a B; a p-quinodimethane bound by its ring, two double bonds leaving it: each would count d0 were it taken for neutral)
+      ["Ti", [{ n: 8 }], ["Cl", "Cl", "Cl", "Cl"]], ["Ti", [{ n: 4, ring: true }], ["Cl", "Cl", "Cl", "Cl"]], ["Ti", [{ n: 6, first: "B" }], ["Cl", "Cl", "Cl", "Cl"]], ["Ti", [{ n: 6, doubles: [1, 4], out: [0, 3] }], ["Cl", "Cl", "Cl", "Cl"]],
+    ];
+    for (const [el, ligands, more] of open) expect(bound(el, ligands, more, false).beyond, `${el} ${ligands.map((l) => l.n)} ${more}`).toEqual([0]);
+    // (allyl palladium chloride, d8 with a pi ligand, by three lines as by one)
+    for (const lines of [false, true]) expect(bound("Pd", [{ n: 3 }], ["Cl"], lines), `${lines}`).toMatchObject({ electrons: 86, beyond: [0] });
+    // (two carbons with a line each: a C=C is an alkene, a C-C a three-ring of single bonds, which would be Ti(VI))
+    expect([[0], []].map((doubles) => bound("Ti", [{ n: 2, doubles }], ["Cl", "Cl", "Cl", "Cl"], true).beyond)).toEqual([[], [0]]);
+    // (four in a row, a diene's, bring none: Ti(IV) as before)
+    expect(bound("Ti", [{ n: 4 }], ["Cl", "Cl", "Cl", "Cl"], false).beyond).toEqual([]);
+  });
+
+  it("does not say of a ring between two metals, whose charge is whose", () => {
+    // (0-5 a benzene ring, 6 and 7 its stars, 8 and 9 the metals, each with four Cl: Ti(IV) were the ring neutral)
+    const ring = [2, 1, 2, 1, 2, 1].map((order, i) => ({ a: i, b: (i + 1) % 6, order }));
+    const cl = (m: number, from: number) => [0, 1, 2, 3].map((k) => ({ a: m, b: from + k, order: 1 }));
+    const atoms: CountedAtom[] = [..."CCCCCC", "*", "*", "Ti", "Ti", ...Array<string>(8).fill("Cl")].map((el) => ({ el }));
+    const more = [...ring, ...cl(8, 10), ...cl(9, 14)];
+    const middle = [[8, 6], [9, 7]].map(([a, b]) => ({ a, b, order: 1, coordination: true, endpoints: [0, 1, 2, 3, 4, 5] }));
+    const lines = [8, 9].flatMap((m) => [0, 1, 2, 3, 4, 5].map((c) => ({ a: m, b: c, order: 1 })));
+    for (const to of [middle, lines]) expect(electronsOf(atoms, [...more, ...to], { stars: new Set([6, 7]) })[0].beyond).toEqual([8, 9]);
+  });
+
   it("judges no atom bonded to a metal by its bonds - a carbonyl's, a phosphine's, a bridging chloride's - but keeps a mark drawn", () => {
     expect(one("Cl[Pd]1(<-P(C)(C)C)Cl[Pd](Cl)(<-P(C)(C)C)Cl1").unpaired).toEqual([]);
     expect(one("CO[Cu]", { 0: "doublet" })).toMatchObject({ unpaired: [0] });

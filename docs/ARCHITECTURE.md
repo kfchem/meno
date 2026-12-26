@@ -415,11 +415,20 @@ canvas (`components/DrawnAlone`). Nothing is in their place then, the rest of
 the page is drawn and worked with as before, a notice says which cannot be
 shown, and it is drawn anew once the drawing or what is selected changes.
 
+A part's own step of a frame (`useFrame`) reaches no boundary, and thrown on
+from it an error ends the frame before the page is drawn, at every frame: the
+canvas stands still. So each step on a workspace's canvas is run by itself
+(`components/FramesAlone`, first on the canvas): one that throws is logged
+once ("Meno: a part of the canvas failed in a frame."), is asked again at the
+next frame, and the other steps and the page's drawing go on. What a menu on a
+molecule in 3D can complete is worked out as the canvas is drawn, and is kept
+the same way (`utils/menuOn3d` `completedAt`): the menu then offers none of it.
+
 Each part is caught by the nearest of them: the canvas's scene (react-three-
 fiber passes an error inside its `<Canvas>` out to the tree round it) and
 the canvas's own HTML by the canvas's; the panel beside the canvas and
 Settings by their tab's; the title bar and the notices by the
-window's. Errors thrown in event handlers, timers, promises and `useFrame`
+window's. Errors thrown in event handlers, timers and promises
 reach no boundary and do not blank the window; they are not shown.
 
 Nothing a part shows lives in the part, so a part made again shows the same:

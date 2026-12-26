@@ -15,8 +15,9 @@
  *   the pair tin, lead and bismuth keep in their lower valence (SnCl2), are paired.
  * - **A metal's d electrons**: an atom bonded to a metal that donors coordinate is not judged, a bond to one being a pair either of the two
  *   may have brought. How a transition metal's own electrons are paired a drawing says only where its d count does (./metalHolds
- *   `dElectrons`, an oxo's two bonds two charges: OsO4 is d0): d0 and d10, and the d8 of a second- or third-row metal of four donors,
- *   square planar and low spin (Pd(II), Pt(II), Rh(I), Ir(I), Au(III)). Any other - Fe(II) high or low spin - is not said (`beyond`).
+ *   `dElectrons`, an oxo's two bonds two charges: OsO4 is d0; a cyclopentadienyl's, an allyl's or a hydride's one: Cp2TiCl2 and Cp2ZrHCl
+ *   are d0): d0 and d10, and the d8 of a second- or third-row metal of four donors, square planar and low spin (Pd(II), Pt(II), Rh(I),
+ *   Ir(I), Au(III)). Any other - Fe(II) high or low spin - is not said (`beyond`).
  *   Zinc, cadmium and mercury keep their d10, and are counted as a main-group metal is.
  * - **O=O**: oxygen's ground state has two unpaired electrons, a triplet's, in orbitals no line drawn shows; alone, uncharged and unmarked it
  *   is told of (`oxygen`), and its multiplicity not said: singlet oxygen is drawn so too.
@@ -28,6 +29,7 @@
 import { elementOf } from "./elements";
 import { dElectrons, groupOf } from "./metalHolds";
 import { hydrogenIsotope, transitionMetal } from "./perception/elements";
+import { faceOnSystems } from "./perception/faceOn";
 import { VALENCE_ELECTRONS, valenceCounts, type CountedAtom, type CountedBond } from "./perception/hydrogens";
 import { valenceOrders } from "./perception/kekule";
 import { unpairedOf } from "./perception/lonePairs";
@@ -99,11 +101,46 @@ function metalsOf(atoms: readonly CountedAtom[], bonds: readonly ElectronBond[],
 }
 
 /**
+ * The ligands a metal is bound to by their pi system, each by the metal's bonds to it: one to its middle, or a line to each of its atoms, as
+ * Meno reads such lines everywhere (./perception/faceOn) - an alkene's two too, but for a C=C that may be an alkyne's complex.
+ */
+function piLigands(metal: number, { atoms, bonds, at }: Metals): { bonds: number[]; atoms: readonly number[] }[] {
+  const held = at[metal].flatMap((k) => (bonds[k].endpoints?.length && bonds[k].attach !== "any" ? [{ bonds: [k], atoms: bonds[k].endpoints! }] : []));
+  const drawn = faceOnSystems(atoms, bonds).flatMap((s) => (s.metal === metal && s.lines.length ? [{ bonds: s.lines, atoms: s.atoms }] : []));
+  return [...held, ...drawn];
+}
+
+/**
+ * What such a ligand takes from its metal, as the ionic count has it, the charge drawn on it left out: 1 of an odd number of carbons, three
+ * or five - an allyl's, a cyclopentadienyl's -, 0 of an even one, two, six, or four in a row - an alkene's, an arene's, a diene's. Null
+ * where that is not told: a ring of four, seven or eight, which takes none or two; an atom that is no carbon; a double bond that leaves it
+ * (a fulvene's); one bound to a second metal as well.
+ */
+function piCharge(pi: { bonds: number[]; atoms: readonly number[] }, { atoms, bonds, orders, at }: Metals): number | null {
+  const of = new Set(pi.atoms);
+  const n = of.size;
+  if (n < 2 || n > 6 || pi.atoms.some((i) => atoms[i].el !== "C" || atoms[i].radical === "triplet")) return null;
+  if (bonds.some((b, k) => !pi.bonds.includes(k) && b.endpoints?.some((i) => of.has(i)))) return null;
+  let within = 0;
+  for (const i of of)
+    for (const k of at[i]) {
+      if (pi.bonds.includes(k)) continue;
+      const y = bonds[k].a === i ? bonds[k].b : bonds[k].a;
+      if (of.has(y)) within += 0.5;
+      else if (orders[k] !== 1 || transitionMetal.has(atoms[y].el)) return null;
+    }
+  if (n === 4 && within !== 3) return null;
+  const takes = (n % 2) + pi.atoms.reduce((q, i) => q + (atoms[i].charge ?? 0), 0);
+  return takes === 0 || takes === 1 ? takes : null;
+}
+
+/**
  * Whether the drawing says a transition metal's own electrons are all paired: its d count none, ten, or eight on a heavier one of four
- * donors. Read from the metal, its donors and the atoms on them alone, whatever the size of the rest; each hydrogen of theirs an atom of
+ * donors, none of them a pi system. Read from the metal, its donors and the atoms on them alone, whatever the size of the rest; each hydrogen of theirs an atom of
  * its own, as the count takes a donor's charge from the bonds it has.
  */
-function dPaired({ atoms, bonds, hs, orders, at }: Metals, metal: number): boolean {
+function dPaired(metals: Metals, metal: number): boolean {
+  const { atoms, bonds, hs, orders, at } = metals;
   const near = at[metal];
   // (a lone neutral atom's are shared between its s and d orbitals: Ni 3d8 4s2)
   if (!near.length && !hs[metal] && !atoms[metal].charge) return false;
@@ -113,7 +150,17 @@ function dPaired({ atoms, bonds, hs, orders, at }: Metals, metal: number): boole
     const x = far(k, metal);
     return !bonds[k].dative && !bonds[k].coordination && orders[k] === 2 && OXO.has(atoms[x].el) && !atoms[x].charge && !atoms[x].radical && !hs[x] && at[x].length === 1;
   });
-  const own = near.filter((k) => !oxo.includes(k));
+  // (a hydride, on the metal alone, drawn as an atom or not: one charge, counted here)
+  const hydrides = near.filter((k) => {
+    const x = far(k, metal);
+    return !bonds[k].dative && !bonds[k].coordination && orders[k] === 1 && atoms[x].el === "H" && !atoms[x].charge && !atoms[x].radical && at[x].length === 1;
+  });
+  // (what is bound by its pi system: its charge counted here too)
+  const pi = piLigands(metal, metals);
+  const charges = pi.map((p) => piCharge(p, metals));
+  if (charges.some((q) => q == null)) return false;
+  const ofPi = new Set(pi.flatMap((p) => p.bonds));
+  const own = near.filter((k) => !oxo.includes(k) && !hydrides.includes(k) && !ofPi.has(k));
   const here: number[] = [];
   const place = new Map<number, number>();
   const put = (i: number): number => {
@@ -124,7 +171,7 @@ function dPaired({ atoms, bonds, hs, orders, at }: Metals, metal: number): boole
   const taken = new Set([...own, ...own.flatMap((k) => at[far(k, metal)])]);
   const joined = [...taken].map((k) => ({ a: put(bonds[k].a), b: put(bonds[k].b), order: orders[k], ...(bonds[k].dative || bonds[k].coordination ? { dative: true } : {}) }));
   const all = here.map((i) => ({ el: atoms[i].el, charge: atoms[i].charge ?? 0, ...(atoms[i].radical ? { radical: atoms[i].radical } : {}) }));
-  for (const i of new Set([metal, ...own.map((k) => far(k, metal))]))
+  for (const i of new Set(own.map((k) => far(k, metal))))
     for (let k = 0; k < hs[i]; k++) {
       joined.push({ a: place.get(i)!, b: all.length, order: 1 });
       all.push({ el: "H", charge: 0 });
@@ -140,8 +187,8 @@ function dPaired({ atoms, bonds, hs, orders, at }: Metals, metal: number): boole
   const whole = dElectrons(all.map((a, i) => (i && transitionMetal.has(a.el) ? { ...a, el: "Mg" } : a)), joined, 0);
   const alone = between.length ? dElectrons(all, joined.filter((b) => !between.some((x) => others(b, x))), 0) : whole;
   if (whole == null || alone == null) return false;
-  const d = (whole + alone) / 2 - 2 * oxo.length;
-  return (d === 0 && (groupOf(atoms[metal].el) ?? 0) <= 8) || d === 10 || (d === 8 && near.length + hs[metal] === 4 && heavier(atoms[metal].el));
+  const d = (whole + alone) / 2 - 2 * oxo.length - hydrides.length - hs[metal] - charges.reduce<number>((q, x) => q + x!, 0);
+  return (d === 0 && (groupOf(atoms[metal].el) ?? 0) <= 8) || d === 10 || (d === 8 && !pi.length && near.length + hs[metal] === 4 && heavier(atoms[metal].el));
 }
 
 /**

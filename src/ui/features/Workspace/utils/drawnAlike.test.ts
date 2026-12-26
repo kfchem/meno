@@ -1,10 +1,13 @@
 /**
  * A molecule in 3D whose drawing is only drawn another way is still its drawing's (./drawnAlike): known answers, each pair one compound by
- * its bonds - toluene's two Kekule forms, an allene seen from its other side, nitrobenzene with its NO2 written - and beside each, one that
+ * its bonds - toluene's two Kekule forms, zinc porphine's, an allene seen from its other side, an H drawn, nitrobenzene with its NO2 written - and beside each, one that
  * is another compound, or the same with its atoms elsewhere.
  */
 import { describe, expect, it } from "vitest";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
+import { cleanUp } from "../chem/cleanUp";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import { contractToAbbreviation, createWorkspaceDocument, expandAbbreviation, writtenAsLabels, type WorkspaceDocument } from "../document";
 import { mapStanding } from "../chem/atomMap";
 import type { ArrowAtomMap, Model } from "../store/types";
@@ -55,6 +58,97 @@ describe("a drawing in its other Kekule form", () => {
     expect(linked(tol, { ...other, atoms: other.atoms.map((a) => (a.id === 1 ? { ...a, el: "Cl" } : a)) })).toBe("changed");
     expect(linked(tol, { ...other, atoms: other.atoms.map((a) => (a.id === 1 ? { ...a, charge: -1 } : a)) })).toBe("changed");
     expect(linked(tol, { ...other, atoms: other.atoms.map((a) => (a.id === 1 ? { ...a, radical: "doublet" as const } : a)) })).toBe("changed");
+  });
+});
+
+/** Zinc porphine, zinc on its four N's by a bond each, its inner ring of eighteen in order; phthalocyanine, a ring of twenty-six of its bonds in turn. */
+const ZINC_PORPHINE = "[Zn]123N4C5=CC=C4C=C4C=CC(=N41)C=C1C=CC(=CC4=N2C(=C5)C=C4)N13";
+const ZINC_RING = [3, 4, 5, 6, 7, 8, 12, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+const PHTHALOCYANINE = "C1=CC=C2C(=C1)C3=NC4=NC(=NC5=C6C=CC=CC6=C(N5)N=C7C8=CC=CC=C8C(=N7)N=C2N3)C9=CC=CC=C94";
+const PC_RING = [1, 2, 3, 4, 33, 32, 30, 31, 23, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 5, 6];
+
+describe("a large ring in its other Kekule form", () => {
+  it("is its molecule's still where it has 4n + 2 atoms: zinc porphine's eighteen, phthalocyanine's twenty-six, a bridged [10]annulene, whose drawn sides are read with it", () => {
+    for (const [smiles, ring] of [[ZINC_PORPHINE, ZINC_RING], [PHTHALOCYANINE, PC_RING], ["C1C2=CC=CC1=CC=CC=C2", [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]] as const) {
+      const was = drawnFromSmiles(smiles);
+      const now = otherKekule(was, [...ring]);
+      expect(now.bonds.filter((b, i) => b.order !== was.bonds[i].order), smiles).toHaveLength(ring.length);
+      expect(linked(was, now), smiles).toBe("live");
+      expect(linked(now, was), smiles).toBe("live");
+    }
+  });
+
+  it("is another's where it has 4n - [12]annulene - and where anything beside it is another: a double bond taken, a charge, the metal", () => {
+    const twelve = drawnFromSmiles("C1=CC=CC=CC=CC=CC=C1");
+    expect(linked(twelve, otherKekule(twelve, allOf(twelve)))).toBe("changed");
+    const was = drawnFromSmiles(ZINC_PORPHINE);
+    const now = otherKekule(was, ZINC_RING);
+    expect(linked(was, shifted(now, [[9, 10]], []))).toBe("changed");
+    expect(linked(was, shifted(was, [[3, 4]], []))).toBe("changed");
+    expect(linked(was, { ...now, atoms: now.atoms.map((a) => (a.id === 1 ? { ...a, el: "Mg" } : a)) })).toBe("changed");
+    expect(linked(was, { ...now, atoms: now.atoms.map((a) => (a.id === 13 ? { ...a, charge: 1 } : a)) })).toBe("changed");
+  });
+});
+
+/** `m` with an H drawn on atom `on`, `dx`, `dy` from it, under the id 900, its bond as `stereo` says. */
+const withH = (m: Model, on: number, dx: number, dy: number, stereo: Bond["stereo"] = "none"): Model => {
+  const at = m.atoms.find((a) => a.id === on)!;
+  return {
+    atoms: [...m.atoms, { id: 900, el: "H", x: at.x + dx, y: at.y + dy, r: at.r }],
+    bonds: [...m.bonds, { id: 901, a: on, b: 900, order: 1, stereo, ...(stereo === "none" ? {} : { narrow: on }) } as Bond],
+  };
+};
+const taken = (m: Model, id: number): Model => ({ atoms: m.atoms.filter((a) => a.id !== id), bonds: m.bonds.filter((b) => b.a !== id && b.b !== id) });
+
+describe("a plain H drawn, or left to its atom", () => {
+  it("is its molecule's still, both ways: ethanol's on its O and its C, pyrrole's on its N, methylammonium's, cyanoborohydride's", () => {
+    for (const [smiles, on] of [["CCO", 3], ["CCO", 2], ["C1=CC=CN1", 5], ["C[NH3+]", 2], ["[BH3-]C#N", 1]] as const) {
+      const bare = drawnFromSmiles(smiles);
+      const drawn = withH(bare, on, 0.4, 1.4);
+      expect(linked(bare, drawn), `${smiles} drawn`).toBe("live");
+      expect(linked(drawn, bare), `${smiles} left to its atom`).toBe("live");
+      // (taken away and drawn anew: another atom)
+      const anew = { atoms: [...bare.atoms, { ...drawn.atoms[drawn.atoms.length - 1], id: 950 }], bonds: [...bare.bonds, { ...drawn.bonds[drawn.bonds.length - 1], b: 950 }] };
+      expect(linked(drawn, anew), `${smiles} drawn anew`).toBe("live");
+    }
+  });
+
+  it("dropped by Clean-up is its molecule's still: the H on the carbon of menthol's OH, one on norbornane's bridgehead", async () => {
+    for (const [smiles, on] of [["O[C@@H]1C[C@H](C)CC[C@H]1C(C)C", 2], ["C1C[C@H]2CC[C@@H]1C2", 3]] as const) {
+      const was = withH(drawnFromSmiles(smiles), on, 0.3, 1.4);
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      doc.edit("draw", (d) => ({ ...d, model: was, nextId: 1000 }));
+      await cleanUp(store, allOf(was), CLEAN_UP_DEFAULTS);
+      const now = store.getState().model;
+      expect(now.atoms.some((a) => a.id === 900), smiles).toBe(false);
+      expect(linked(was, now), smiles).toBe("live");
+    }
+  });
+
+  it("is another's where the atom has another number of H's or the H is another: a hydride taken from platinum or drawn on it, a D, an H made F", () => {
+    const hydride = drawnFromSmiles("[H][Pt](Cl)(<-P(C)(C)C)<-P(C)(C)C");
+    expect(hydride.atoms[0].el).toBe("H");
+    expect(linked(hydride, taken(hydride, 1))).toBe("changed");
+    expect(linked(taken(hydride, 1), hydride)).toBe("changed");
+    const drawn = withH(drawnFromSmiles("CCO"), 3, 0.4, 1.4);
+    const last = (to: object): Model => ({ ...drawn, atoms: drawn.atoms.map((a) => (a.id === 900 ? { ...a, ...to } : a)) });
+    for (const to of [{ isotope: 2 }, { el: "F" }, { charge: 1 }]) {
+      expect(linked(drawn, last(to)), JSON.stringify(to)).toBe("changed");
+      expect(linked(drawnFromSmiles("CCO"), last(to)), JSON.stringify(to)).toBe("changed");
+      expect(linked(last(to), drawnFromSmiles("CCO")), JSON.stringify(to)).toBe("changed");
+    }
+    expect(linked(drawn, { ...drawn, atoms: drawn.atoms.map((a) => (a.id === 3 ? { ...a, charge: -1 } : a)) })).toBe("changed");
+  });
+
+  it("taken away with the configuration its wedge gave is a change: lactic acid's", () => {
+    const flat = drawnFromSmiles("CC(O)C(=O)O");
+    const [c, o] = [2, 3].map((id) => flat.atoms.find((a) => a.id === id)!);
+    // (the H beside the OH, over the paper)
+    const wedged = withH(flat, 2, (o.x - c.x) * 0.5 - (o.y - c.y) * 0.8, (o.y - c.y) * 0.5 + (o.x - c.x) * 0.8, "up");
+    expect(signatureOf(wedged, allOf(wedged))).toMatch(/,c2:-?1/);
+    expect(linked(wedged, taken(wedged, 900))).toBe("changed");
   });
 });
 
@@ -143,6 +237,12 @@ describe("an atom map", () => {
     expect(stands(otherKekule(nitro, [4, 5, 6, 7, 8, 9]))).toBe("ready");
     expect(stands(writtenAsLabels(page(nitro), [{ at: 2, atoms: [1, 2, 3], label: "NO2" }]).model)).toBe("changed");
     expect(stands(shifted(nitro, [[4, 5]], []))).toBe("changed");
+    // (and in the other form of a large ring; not with an H it numbers left to its atom)
+    const of = (m: Model) => ({ atomMap: { ...map, drawnAs: signatureOf(m, allOf(m)), reactant: { atoms: m.atoms.map((a) => ({ el: a.el })), drawnFrom: allOf(m) } } as unknown as ArrowAtomMap });
+    const zinc = drawnFromSmiles(ZINC_PORPHINE);
+    expect(mapStanding(of(zinc), otherKekule(zinc, ZINC_RING))).toBe("ready");
+    const ethanol = drawnFromSmiles("CCO");
+    expect(mapStanding(of(withH(ethanol, 3, 0.4, 1.4)), ethanol)).toBe("changed");
   });
 });
 

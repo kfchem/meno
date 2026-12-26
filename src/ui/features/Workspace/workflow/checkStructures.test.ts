@@ -158,21 +158,24 @@ describe("Check structures, Meno's", () => {
   });
 
   it("takes a typed Cp or allyl on a metal as bound to it, no radical", () => {
-    // (each by hand; Fe 26, C5H5 35, C10H15 75, Ti 22, Cl 17, Co 27, CO 14, Rh 45, PMe3 42, Pd 46, C3H5 23, PPh3 138, Na 11, Mg 12, Zn 30, CH3 9)
+    // (each by hand; Fe 26, C5H5 35, C10H15 75, Ti 22, Cl 17, Co 27, CO 14, Rh 45, PMe3 42, Pd 46, C3H5 23, PPh3 138, Na 11, Mg 12, Zn 30, CH3 9, Zr 40, H 1, Sn 50)
     const cases: [string[], number, object][] = [
       [["Fe", "Cp", "Cp"], 96, { untold: ["Fe"] }],
       [["Fe", "Cp*", "Cp*"], 176, { untold: ["Fe"] }],
       [["Ti", "Cp", "Cp", "Cl", "Cl"], 126, {}],
       [["Co", "Cp", "CO", "CO"], 90, { untold: ["Co"] }],
       [["Rh", "Cp*", "Cl", "Cl", "PMe3"], 196, { untold: ["Rh"] }],
-      [["Pd", "allyl", "Cl", "PPh3"], 224, {}],
+      [["Pd", "allyl", "Cl", "PPh3"], 224, { untold: ["Pd"] }],
+      [["Cp2TiCl2"], 126, {}],
+      [["Cp2ZrHCl"], 128, {}],
+      [["Sn", "Cp", "Cp"], 120, {}],
       [["Mg", "Cp", "Cp"], 82, {}],
       [["Zn", "Cp", "C"], 74, {}],
     ];
     for (const [labels, count, more] of cases) {
       const drawn = typed(labels);
       expect(electrons(drawn), labels.join(" ")).toEqual([count]);
-      expect(ofDrawing(drawn), labels.join(" ")).toMatchObject({ as: "drawn", ...more });
+      expect(ofDrawing(drawn), labels.join(" ")).toEqual({ as: "drawn", ...more });
     }
   });
 

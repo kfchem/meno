@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { logText } from "../../../../lib/log";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { canAddToChains } from "../chem/chainProtonation";
 import { partOf } from "./completeness";
 import { chosenPath } from "./molecule3d";
-import { atomsSelected, completedFrom, completesChains, menuOn3d, wholeOn3d } from "./menuOn3d";
+import { atomsSelected, completedAt, completedFrom, completesChains, menuOn3d, NOT_COMPLETED, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
 
 // A right-click on a molecule in 3D, as the page makes it: in 3D the thing under the pointer is the atom or the bond
@@ -271,5 +273,31 @@ describe("the atoms the menu of what is selected in a molecule acts on", () => {
     expect(atomsSelected(m, { id: 1, atoms: [0], bonds: [1] })).toEqual([0, 1, 2]);
     expect(atomsSelected(m, { id: 2, atoms: [0], bonds: [] })).toEqual([]);
     expect(atomsSelected(m, null)).toEqual([]);
+  });
+});
+
+describe("what the menu open completes, as the canvas asks it while it is drawn", () => {
+  const m = { ...butane, id: 1, at: { x: 0, y: 0 } };
+  it("is what the molecule's menu completes, and nothing where no molecule's is open", () => {
+    expect(completedAt(m, { atom: 2 }, null)).toEqual({ ...completedFrom(m, { atom: 2 }, null), chains: true });
+    expect(completedAt(m, { atom: 2, parts3d: true }, null)).toEqual({ atom: 2, part: null, chains: true });
+    expect(completedAt(undefined, { atom: 2 }, null)).toEqual({ atom: null, part: null, chains: true });
+    expect(completedAt(m, null, null)).toEqual({ atom: null, part: null, chains: false });
+  });
+
+  it("is nothing where it cannot be worked out - an entry with no residues to its atoms - which is logged, not thrown", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const broken = { ...m, biopolymer: {} } as never;
+    expect(() => completedFrom(broken, { atom: 2 }, null)).toThrow(TypeError);
+    expect(completedAt(broken, { atom: 2 }, null)).toEqual({ atom: null, part: null, chains: false });
+    expect(logged.mock.calls.map(([said]) => said)).toEqual([NOT_COMPLETED]);
+    expect(logText([NOT_COMPLETED])).toBe(NOT_COMPLETED);
+    logged.mockRestore();
+  });
+
+  it("is asked by the canvas nowhere but there", () => {
+    const code = readFileSync(new URL("../Workspace.tsx", import.meta.url), "utf8");
+    expect(code.match(/completedAt\(/g)).toHaveLength(1);
+    expect(code).not.toMatch(/completedFrom|completesChains/);
   });
 });

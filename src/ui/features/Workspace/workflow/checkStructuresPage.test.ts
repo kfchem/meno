@@ -104,15 +104,15 @@ const untold = (el: string): Checked => ({ as: "drawn", untold: [el] });
 const odd = (el: string): Checked => ({ as: "drawn", odd: [el] });
 const parts = (n: number): Checked => ({ aside: `${n} parts (a salt, an adduct, or a mixture)`, kind: "parts" });
 
-/** Each compound, how it is drawn, its formula, and what the step says of it. */
+/** Each compound, how it is drawn, its formula, and what the step says of it: Ti(IV) and Zr(IV) are d0 and platinum with an alkene alone d10, no electron unpaired. */
 const KNOWN: [string, () => Model, string, Checked][] = [
   ["ferrocene, by lines", () => ferrocene().model, "C10H10Fe", untold("Fe")],
   ["ferrocene, its rings typed Cp", () => metalWith("Fe", ["Cp", "Cp"]), "C10H10Fe", untold("Fe")],
   ["ferrocene, as a formula", () => alone("Cp2Fe"), "C10H10Fe", untold("Fe")],
   ["1,1'-bis(diphenylphosphino)ferrocene", () => ferrocene(2).labelled({ 12: "PPh2", 13: "PPh2" }), "C34H28FeP2", untold("Fe")],
   ["ferrocenecarbaldehyde", () => ferrocene(1).labelled({ 12: "CHO" }), "C11H10FeO", untold("Fe")],
-  ["titanocene dichloride", () => metalWith("Ti", ["Cp", "Cp", "Cl", "Cl"]), "C10H10Cl2Ti", untold("Ti")],
-  ["dimethylzirconocene", () => metalWith("Zr", ["Cp", "Cp", "Me", "Me"]), "C12H16Zr", untold("Zr")],
+  ["titanocene dichloride", () => metalWith("Ti", ["Cp", "Cp", "Cl", "Cl"]), "C10H10Cl2Ti", kept],
+  ["dimethylzirconocene", () => metalWith("Zr", ["Cp", "Cp", "Me", "Me"]), "C12H16Zr", kept],
   ["cobaltocene", () => metalWith("Co", ["Cp", "Cp"]), "C10H10Co", odd("Co")],
   ["chloro(pentamethylcyclopentadienyl)(1,5-cyclooctadiene)ruthenium", () => metalWith("Ru", ["Cp*", "cod", "Cl"]), "C18H27ClRu", untold("Ru")],
   ["tricarbonyl(cyclopentadienyl)manganese", () => metalWith("Mn", ["Cp", "CO", "CO", "CO"]), "C8H5MnO3", untold("Mn")],
@@ -121,7 +121,7 @@ const KNOWN: [string, () => Model, string, Checked][] = [
   ["dichloro(1,5-cyclooctadiene)platinum", () => metalWith("Pt", ["cod", "Cl", "Cl"]), "C8H12Cl2Pt", untold("Pt")],
   ["octachlorodirhenate, its quadruple bond", () => drawnFromSmiles("Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl"), "Cl8Re2 2-", untold("Re")],
   ["dimolybdenum tetraacetate, as a formula", () => alone("Mo2(OAc)4"), "C8H12Mo2O8", untold("Mo")],
-  ["trans-stilbene on platinum, by lines", () => stilbene(true), "C14H12Pt", untold("Pt")],
+  ["trans-stilbene on platinum, by lines", () => stilbene(true), "C14H12Pt", kept],
   ["diphenylacetylene on platinum, by lines", () => stilbene(false), "C14H10Pt", { ...untold("Pt"), alkyne: true }],
   ["trans-dichlorobis(triphenylphosphine)palladium", () => metalWith("Pd", ["PPh3", "Cl", "PPh3", "Cl"]), "C36H30Cl2P2Pd", kept],
   ["butyllithium, typed on lithium", () => metalWith("Li", ["n-Bu"]), "C4H9Li", kept],
@@ -171,7 +171,7 @@ describe("Check structures reads a drawing as the page does", () => {
       h.bond(p, q, 2).lines(pt, [p, q]);
       h.bond(p, h.at("C", -1.5, 3.1)).bond(q, h.at("C", 1.5, across ? 0.5 : 3.1));
       h.bond(5, h.at("O", 3, across ? 0.5 : 3.1));
-      expect(said(h.model)).toEqual([[electronsOf(across ? "C4H8OPt" : "C4H6OPt")], [], across ? untold("Pt") : { ...untold("Pt"), alkyne: true }]);
+      expect(said(h.model)).toEqual([[electronsOf(across ? "C4H8OPt" : "C4H6OPt")], [], across ? kept : { ...untold("Pt"), alkyne: true }]);
       expect(said(held(h.model, [1, 2, 3, 4, 5], "Pt here"))).toEqual(said(h.model));
     }
   });

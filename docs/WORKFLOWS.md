@@ -592,7 +592,9 @@ Where the drawing does not say, the step says so and does not guess:
 - **A metal's own electrons.** A transition metal's d electrons are never called
   a radical's (IUPAC, *Compendium of Chemical Terminology*, *radical*). They are
   taken as paired where the d count says so - d0, an oxo's double bond two
-  charges (MnO4-, OsO4), d10, and the d8 of a second- or third-row metal with
+  charges (MnO4-, OsO4), a cyclopentadienyl, an allyl and a hydride one each
+  (Cp2TiCl2, Cp2ZrHCl), an alkene, a diene and an arene none, however they are
+  bound to the metal in the drawing; d10, and the d8 of a second- or third-row metal with
   four donors, square planar: Pd(II), Pt(II), Rh(I), Ir(I), Au(III) - and
   otherwise the structure is kept and the step's line counts it: *2 not checked
   for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,

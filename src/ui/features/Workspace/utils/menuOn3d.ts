@@ -75,3 +75,24 @@ export function completedFrom(
  * they are not a ligand's.
  */
 export const completesChains = (menu: Pick<MenuTarget, "parts3d">, part: number[] | null): boolean => !menu.parts3d || !part;
+
+/** What is logged where what a menu completes cannot be worked out, before what was thrown (lib/log). */
+export const NOT_COMPLETED = "Meno: what a menu completes could not be worked out.";
+
+/**
+ * What the menu open completes (`completedFrom`, `completesChains`), as the canvas asks it while it is drawn: should that fail, the menu
+ * offers to complete nothing, it is logged, and the canvas goes on.
+ */
+export function completedAt(
+  m: Molecule3D | undefined,
+  menu: Pick<MenuTarget, "atom" | "bond" | "parts3d"> | null,
+  chosen: EditorState["chosen3d"],
+): { atom: number | null; part: number[] | null; chains: boolean } {
+  try {
+    const { atom, part } = m && menu ? completedFrom(m, menu, chosen) : { atom: null, part: null };
+    return { atom, part, chains: !!menu && completesChains(menu, part) };
+  } catch (error) {
+    console.error(NOT_COMPLETED, error);
+    return { atom: null, part: null, chains: false };
+  }
+}
