@@ -3140,9 +3140,15 @@ round, as elements either).
   longer, to 1.8 bonds (`CHELATE_OPENED`), each donor still on its own
   spoke, and the ring's other atoms set again with its own bonds one long
   and its angles opened (Brecher 2008, GR-4.3.5: of rings sharing an atom,
-  only the bonds to it lengthened; GR-4.3.7: no further than needed). A
-  chelate ring of other atoms - a glycinate's carbonyl, a bipyridine's
-  aromatic rings - is left as it is. A metal of four bonds with one
+  only the bonds to it lengthened; GR-4.3.7: no further than needed). Any
+  other ligand holding two donors in a ring of five or six with the metal
+  - a glycinate, an acetylacetonate, a catecholate - goes out to the same
+  length, its ring closed again with bonds one long, and one whose donors
+  lie in rings of its own - a bipyridine, a phenanthroline - to 2 bonds or
+  as wide as it is drawn alone: its rings are then regular and clear of
+  the next ligand's (`chem/chelatesRoom.ts`, after the layout, on every
+  path; with a hand stated and without). A ligand of three donors or more
+  is left as it is. A metal of four bonds with one
   chelate is laid out square: the chelate's two ends side by side, its
   other two ligands on the right angles left. A tridentate - dien, tacn -
   is set meridional (its two outer donors on one line, its middle one on

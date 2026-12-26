@@ -32,7 +32,7 @@ const ON_LINE = 3;
 type Placed = Map<number, Spoke>;
 
 /** The atoms `from` reaches in `near` with none of `without` passed. */
-function reached(near: readonly (readonly number[])[], from: number, without: ReadonlySet<number>): Set<number> {
+export function reached(near: readonly (readonly number[])[], from: number, without: ReadonlySet<number>): Set<number> {
   const seen = new Set([from]);
   for (const todo = [from]; todo.length; )
     for (const v of near[todo.pop()!])
@@ -190,7 +190,7 @@ function taken(input: LayoutInput, shape: ShapeToLay, laid: Layout2D, clear: (at
 }
 
 /** The move that takes `o` to `O` and the way from it to `a` to the way from `O` to `A`, no distance changed: `over`, mirrored across that way too. */
-function onto(o: Pt, a: Pt, O: Pt, A: Pt, over: boolean): (p: Pt) => Pt {
+export function onto(o: Pt, a: Pt, O: Pt, A: Pt, over: boolean): (p: Pt) => Pt {
   const [t, T] = [ownMath.atan2(a.y - o.y, a.x - o.x), ownMath.atan2(A.y - O.y, A.x - O.x)];
   const [c, s, C, S] = [ownMath.cos(t), ownMath.sin(t), ownMath.cos(T), ownMath.sin(T)];
   return (p) => {

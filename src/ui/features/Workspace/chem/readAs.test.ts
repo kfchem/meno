@@ -27,6 +27,10 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
   // (a layout's input, made by layoutJob through readAs: groupsRound)
   "ui/features/Workspace/chem/skeletonKept.ts": 1,
+  // (the drawing read, `drawingOf`, made through readAs: which centres of five or six state their shape - shapesOfDrawing)
+  "ui/features/Workspace/chem/shapesOfDrawing.ts": 1,
+  // (the layout's own input, its atoms made through readAs: a metal of six whose chelates are given their room - chelatesRoom)
+  "ui/features/Workspace/chem/chelatesRoom.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked

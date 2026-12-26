@@ -238,20 +238,21 @@ export function configuration(
  * mirror plane, and its hand says nothing; [Co(en)3]'s and six unlike groups' does.
  */
 export function handMatters(p: Polyhedral, classes: readonly number[], around: readonly number[][]): boolean {
-  // (the part of the molecule each neighbour lies in with the metal taken out: two in one part are joined)
-  const part = new Map<number, number>([[p.metal, -1]]);
-  for (const start of p.sites) {
-    if (part.has(start)) continue;
-    const stack = [start];
-    part.set(start, start);
-    while (stack.length)
-      for (const y of around[stack.pop()!] ?? [])
-        if (y >= 0 && !part.has(y)) {
-          part.set(y, start);
-          stack.push(y);
-        }
-  }
-  const joined = (a: number, b: number) => part.get(a) === part.get(b);
+  // (the neighbours joined to each other neither through the metal nor through a third of them: an ethane-1,2-diamine's two N, and of
+  //  an EDTA's six donors each N with the other and with its own two O - all six lie in one ligand, and that says nothing of its hand)
+  const joins = new Map(p.sites.map((d) => {
+    const seen = new Set([p.metal, d]);
+    const met = new Set([d]);
+    for (const todo = [d]; todo.length; )
+      for (const y of around[todo.pop()!] ?? []) {
+        if (y < 0 || seen.has(y)) continue;
+        seen.add(y);
+        if (p.sites.includes(y)) met.add(y);
+        else todo.push(y);
+      }
+    return [d, met] as const;
+  }));
+  const joined = (a: number, b: number) => joins.get(a)!.has(b);
   const over = mirrored(p).sites;
   return !rotationsOf(p.shape).some((turn) => {
     const to = turn.map((k) => over[k]);

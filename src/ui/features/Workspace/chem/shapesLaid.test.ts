@@ -8,7 +8,8 @@ import { smilesUnplaced } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
 import { drawingOf } from "./drawing";
 import { drawnWritten } from "./drawnSmiles";
-import { smilesDrawing } from "./fromSmiles";
+import { smilesBlock, smilesDrawing } from "./fromSmiles";
+import { drawingFrom3d } from "../../../../lib/chem/drawingFrom3d";
 import { formulaOf } from "./make3d";
 import { identityOfDrawn } from "./identityOf";
 import { spokesAt } from "./shapesOfDrawing";
@@ -201,6 +202,15 @@ describe("a SMILES written of a drawing that states such an arrangement", () => 
   });
 });
 
+describe("a SMILES a name's service gave alone", () => {
+  it("is the drawing put down of it, as the MOL block that is worked with: the hand by its wedges", async () => {
+    const [one, other] = await Promise.all([1, 2].map((n) => smilesBlock(tris(n, en, "+3"))));
+    const wedges = (block: string | null) => block!.split("\n").filter((l) => / CFG=[13]\b/.test(l)).length;
+    expect([wedges(one), wedges(other)]).toEqual([4, 4]);
+    expect(one).not.toBe(other);
+  });
+});
+
 describe("a molecule in 3D drawn as a formula", () => {
   it("shows which way the ligands of its metal turn, the two hands two drawings, and says nothing of it", async () => {
     const at = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
@@ -213,6 +223,31 @@ describe("a molecule in 3D drawn as a formula", () => {
     for (const d of drawn) {
       expect(d.unsaid.filter((s) => s.includes("turn round"))).toEqual([]);
       expect(round(d.model)).toEqual(formOf("OC-6"));
+    }
+    expect(text(drawn[0].model)).not.toBe(text(drawn[1].model));
+  });
+
+  it("a tris(oxalate)'s hand is shown, so that the sentence saying it is not is not said", async () => {
+    // (each oxalate in the plane of two axes, its O 2 from the metal: usual lengths)
+    const chelates = (z: 1 | -1) => [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, z]], [[0, -1, 0], [0, 0, -z]]];
+    const molecule = (z: 1 | -1) => {
+      const atoms = [{ el: "Cr", x: 0, y: 0, z: 0 }];
+      const bonds: { a1: number; a2: number; order: number }[] = [];
+      for (const [u, v] of chelates(z)) {
+        const n = atoms.length;
+        for (const [el, a, b] of [["O", 2, 0], ["C", 2.45, 1.2], ["C", 1.2, 2.45], ["O", 0, 2], ["O", 3.6, 1.5], ["O", 1.5, 3.6]] as const) atoms.push({ el, x: a * u[0] + b * v[0], y: a * u[1] + b * v[1], z: a * u[2] + b * v[2] });
+        for (const [p, q, order] of [[0, 1, 1], [1, 2, 1], [2, 3, 1], [1, 4, 2], [2, 5, 2]]) bonds.push({ a1: n + p, a2: n + q, order });
+        bonds.push({ a1: 0, a2: n, order: 1 }, { a1: 0, a2: n + 3, order: 1 });
+      }
+      return { atoms, bonds } as unknown as Parameters<typeof formulaOf>[1];
+    };
+    const drawn = await Promise.all([molecule(1), molecule(-1)].map((m) => formulaOf(async () => null, m, 0, MENO)));
+    for (const [i, d] of drawn.entries()) {
+      // (what is read from the places alone, before it is drawn, does say it)
+      const m = molecule(i ? -1 : 1);
+      expect(drawingFrom3d(m.atoms, m.bonds, m.atoms.flatMap((a) => [a.x, a.y, a.z])).unsaid.hands).toHaveLength(1);
+      expect(round(d.model)).toEqual(formOf("OC-6"));
+      expect(d.unsaid.filter((s) => s.includes("turn round"))).toEqual([]);
     }
     expect(text(drawn[0].model)).not.toBe(text(drawn[1].model));
   });

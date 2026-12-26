@@ -8,11 +8,12 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
 import { identityOfDrawn } from "./identityOf";
 import { drawingOf } from "./drawing";
+import { smilesDrawing } from "./fromSmiles";
 import { sixWithTridentate, wedgeOctahedron } from "./engineLayout";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 
 // A six-bond metal laid out as the text draws an octahedron (Brecher 2006, ST-2.11; docs/LAYOUT-2D.md, section 7): three lines
-// through it, one upright; drawn with wedges in one of the text's forms, read and kept as drawn.
+// through it, one upright; drawn with wedges in one of the text's forms, read and kept as drawn, or in its first laid out as put down.
 
 /** A metal and six donors drawn by hand, each at `deg` degrees with its bond's wedge (narrow at the metal) or none. */
 function octahedron(spokes: [string, number, ("up" | "down")?][], metal = "Co", charge = 3): Model {
@@ -97,16 +98,26 @@ describe("an octahedron drawn with wedges", () => {
     expect(spokes(await laidOut(oneOff, MENO))).toEqual(spokes(octahedron(FIRST)));
   });
 
-  it("keeps its hand: drawn and drawn mirrored left to right, both kept, and the two results still each other's mirror image", { timeout: 120000 }, async () => {
+  it("keeps its hand, and is laid out as its SMILES is put down, however it was turned on the page: drawn, and drawn mirrored left to right", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const mirrored = FIRST.map(([el, deg, st]) => [el, (540 - deg) % 360, st] as [string, number, ("up" | "down")?]);
-    const one = spokes(await laidOut(octahedron(FIRST), MENO));
-    const other = spokes(await laidOut(octahedron(mirrored), MENO));
-    expect(other).toEqual(spokes(octahedron(mirrored)));
-    // (the other, mirrored back, is the first)
-    const back = other.map((s) => s.replace(/@(\d+)/, (_, d) => `@${(540 - Number(d)) % 360}`)).sort();
-    expect(back).toEqual(one);
-    expect(other).not.toEqual(one);
+    const ids = new Set<string>();
+    for (const drawn of [FIRST, mirrored]) {
+      const id = identityOfDrawn(octahedron(drawn)).text;
+      ids.add(id);
+      const after = await laidOut(octahedron(drawn), MENO);
+      expect(identityOfDrawn(after).text).toBe(id);
+      // (turned by 25 degrees on the page: the same drawing again)
+      expect(spokes(await laidOut(octahedron(drawn.map(([el, deg, st]) => [el, deg + 25, st])), MENO))).toEqual(spokes(after));
+    }
+    expect(ids.size).toBe(2);
+    // (and one put down from its SMILES, turned on the page, is cleaned up to what was put down)
+    for (const n of [1, 2]) {
+      const put = await smilesDrawing(`[Co@OH${n}+3](F)(Cl)(Br)(I)([NH3])[OH2]`, MENO);
+      const [c, s] = [Math.cos(0.4), Math.sin(0.4)];
+      const turned = { ...put, atoms: put.atoms.map((a) => ({ ...a, x: a.x * c - a.y * s, y: a.x * s + a.y * c })) } as Model;
+      expect(spokes(await laidOut(turned, MENO))).toEqual(spokes(put));
+    }
   });
 
   it("keeps its arrangement where one ligand holds two of its donors, in the usual form", { timeout: 120000 }, async () => {

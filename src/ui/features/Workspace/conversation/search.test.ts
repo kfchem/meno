@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { constitutionKey, identity } from "../../../../lib/chem/identity";
 import type { WorkspaceDocument } from "../document";
+import { MENO } from "../../../../lib/chem/style";
+import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIdentities, identityKnown, IN_PLACE_MOST } from "../chem/identityOff";
 import type { Bond, Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -132,5 +134,12 @@ describe("a conversation's search tells a quadruple bond from a triple one", () 
       expect([search(four.d, four.s, a, how), search(four.d, four.s, b, how)]).toEqual([there, not]);
       expect([search(three.d, three.s, a, how), search(three.d, three.s, b, how)]).toEqual([not, there]);
     }
+  });
+
+  it("finds the hand of a metal's chelates that was asked for, and not its mirror image", async () => {
+    const tris = (n: 1 | 2) => `[Co@OH${n}+3]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6`;
+    const { d, s } = pageOf(await smilesDrawing(tris(1), MENO));
+    expect(search(d, s, tris(1), "same")).toEqual({ found: [seenId("structure", 1)] });
+    expect(search(d, s, tris(2), "same")).toEqual({ found: [] });
   });
 });

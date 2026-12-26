@@ -377,6 +377,9 @@ export function notShownSaid(mark: Pick<StereoMark, "atom" | "class">, written: 
   return null;
 }
 
+/** The sentence said of an octahedron's mark where the drawing shows not even which groups are across: its donors could not be laid out so. */
+export const octahedronUnshownSaid = (atom: number, written: string) => `${atomSaid(atom, written)}, is marked with the arrangement of an octahedron, which the drawing does not show`;
+
 /**
  * The marks that contradict each other round a ring bound to a metal face-on, its atoms each bonded to it: each marked atom says which face
  * of the ring the metal is on (./perception/faceHands), and there is one metal, on one face. Judged where the ring's groups make its two

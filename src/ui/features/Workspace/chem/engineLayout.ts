@@ -32,6 +32,7 @@ import { acrossIn, renumbered } from "../../../../lib/chem/perception/polyhedral
 import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
 import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
 import { shapeLaid, type ShapeToLay } from "./shapesLaid";
+import { chelatesRoom } from "./chelatesRoom";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
@@ -338,7 +339,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // say no tetrahedral centre's configuration, and are no reason to refuse)
   const octahedra = drawing.atoms.flatMap((_, i) => {
     const o = wedgeOctahedron(drawing, i);
-    return o && !chelated(drawing.bonds, i) ? [o] : [];
+    return o && !chelated(drawing.bonds, i) && o.donors.filter((d) => !d.stereo).length !== 2 ? [o] : [];
   });
   // (and any other centre of five or six whose wedges say its shape whole - one with a chelate too - is laid out in its form)
   const shapes = unplaced
@@ -526,7 +527,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
   const lined = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
-  const laid = shapesLaid(job, lined);
+  const laid = shapesLaid(job, chelatesRoom(input, lined));
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
   // layout cannot yet put a fused tridentate's metal on its spokes, and a picture off the lines can show two donors
   // side by side that are across - refused, saying so, rather than drawn so)

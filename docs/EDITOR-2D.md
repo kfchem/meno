@@ -4049,11 +4049,13 @@ All hover-based, as above.
     out in the three lines; a cis-M(gly)2Cl2 drawn so with N across N or O
     across O, which that picture could not tell apart, is refused. **An
     octahedron drawn with wedges** in one of the text's forms (Brecher 2006,
-    ST-2.11: the first, third and fourth) is read for its pairs and kept as
-    drawn - every donor on its spoke, straightened onto the form's angles,
-    every bond its kind, so its hand is as drawn (`wedgeOctahedron`,
-    `octahedraKept`). One with a chelate, a trigonal bipyramid and a square
-    pyramid drawn with wedges are laid out in their usual form with the
+    ST-2.11: the first, third and fourth) is read for its pairs. In the third
+    and fourth it is kept as drawn - every donor on its spoke, straightened
+    onto the form's angles, every bond its kind, so its hand is as drawn
+    (`wedgeOctahedron`, `octahedraKept`). In the first, the usual one, it is
+    laid out as its SMILES is put down, however it was turned on the page;
+    one with a chelate, a trigonal bipyramid and a square
+    pyramid drawn with wedges are laid out in their usual form too, with the
     arrangement they state (`chem/shapesLaid.ts`; LAYOUT-2D.md, *A metal
     with six bonds*), an octahedron drawn down its threefold axis so again;
     plain bonds are given no wedge. A trigonal prism (ST-2.12) is refused.
