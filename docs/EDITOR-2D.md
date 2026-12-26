@@ -1519,7 +1519,48 @@ R or S at every centre.
   Nal 1-Nal or 2-Nal. Xaa is nothing.
 - Drawn as a label it is one word, its figures no counts and its hyphen no
   charge, and it is never turned round.
-- A line of them (Ala-Gly) is not read.
+- A line of them is a peptide, in the field (*A line of residues*, below). On
+  an atom's label it is words.
+
+**A line of residues** (the maintainer's rule; lib/chem/peptideLine, read
+through chem/resolve as every text typed is). A peptide typed in the field is
+put down as its structure: H-Ala-Gly-OH, Boc-Ser(tBu)-D-Phe-OMe,
+cyclo(Ala-Gly). It is one of the field's rows, by the line with both its ends
+and its formula (a long one as *Peptide of 30 residues*), and on Enter is put
+down from its SMILES through the door a SMILES typed goes through: laid out as
+Clean-up lays it, so that Clean-up after it moves nothing; one step to undo.
+
+- *From the N end to the C end.* An end not written is H at the N and OH at the
+  C=O. At the N end may stand any group Meno reads that is not bonded by an O or
+  an amine's N (Boc, Fmoc, Z, Ac), at the C end one bonded by an O, an N or an S
+  (OMe, NH2, OPfp). NH2-Ala-OH is refused: the free N is H-.
+- *A residue* is a symbol of the table, L but where D- is written, with Me
+  before it for a methyl on its N. In brackets after it stands a group on its
+  side chain: in place of an H on Ser, Thr, Tyr, Hyp, Hse, Cys, Hcy, Pen, Sec,
+  Lys, Orn, Dab, Dap, Asn, Gln, Arg (its NH2), His (its N-tau) and Trp (the
+  ring's N), and in place of the OH on Asp and Glu, so written with its O:
+  Asp(OtBu). The places are the table's (`Residue.smiles`).
+- *A line in the brackets* is bonded by its N on Asp and Glu and by its C=O on
+  the others: glutathione is H-Glu(Cys-Gly-OH)-OH.
+- *cyclo( )* joins the last C=O to the first N; it has no ends, and two residues
+  or more. cyclo(-Ala-Gly-), with the hyphens of that bond, is the same.
+- *Never a guess.* A symbol that is not known refuses the whole line and is
+  named under the field; so is D- on glycine or Aib, and Asx, Glx and Xaa, which
+  say no one compound. Enter then draws nothing. The text may still be looked up
+  as a name where a plugin does that: Glu-urea-Lys is one. A word with small
+  letters that spell a residue (pro-drug) is no line.
+- *In one-letter symbols* (the twenty of the genetic code, two capitals or
+  more) a line comes after whatever else the text is - a SMILES, a group, a
+  reagent, a nucleotide - and first only where it is nothing else: CCCC is
+  butane, then four cysteines; GGGG is tetraglycine; TIPS is the silyl group
+  first. Where a plugin looks names up, that row is the one chosen at first
+  beside such a line alone: EDTA, DTT and TNT are names to nearly all who type
+  them, and the line is a click or an arrow key away (`fieldRows` `first`).
+  Beside a SMILES it is offered from four letters on, so that no row
+  comes and goes at the CC every SMILES begins with.
+- A hyphen after the last residue, while the line is typed, is passed over. A
+  line is put down on its own, never joined to the atom the field is aimed at.
+  An S-S bond is drawn between the two S after it is put down.
 
 **A template's name typed in the field** (quickAddSmiles `fieldReadings`,
 utils/quickAddSmiles `templateTyped`, `putDownTemplate`; what a template is:

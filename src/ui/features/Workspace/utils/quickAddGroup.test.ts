@@ -170,7 +170,7 @@ describe("a group typed in Quick Add's field, one bond selected", () => {
     const on = groupTyped(store, opened(st, { bond: st().model.bonds[0].id }));
     expect(fieldReadings("CN", true, on)).toMatchObject({ group: null, refused: null });
     expect(fieldReadings("CN", true, on).readings.map(readingSaid)).toEqual(["SMILES · CH5N"]);
-    expect(fieldReadings("DMF", true, on).readings.map(readingSaid)).toEqual(["N,N-dimethylformamide · C3H7NO"]);
+    expect(fieldReadings("DMF", true, on).readings.map(readingSaid)).toEqual(["N,N-dimethylformamide · C3H7NO", "H-Asp-Met-Phe-OH · C18H25N3O6S"]);
   });
 });
 
