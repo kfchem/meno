@@ -796,7 +796,12 @@ they hang from.
   least as long as a break (twice the clear space and a line width):
   shorter, it would float between the gaps as a dot or a dash, and the two
   breaks are drawn as one; a piece at an end of the bond keeps the bond's
-  end, a methyl's as a ring atom's, down to the clear space. A break is
+  end, a methyl's as a ring atom's, down to the clear space. Where the one
+  break so made would leave less than half of the bond - camphor laid flat,
+  a ring bond behind both methyls of its bridge, was two short ends far
+  apart - the two are narrowed instead, as below, until the piece between
+  them is as long as a break is then, and drawn: the bond is seen whole
+  behind both, a gap at each. A break is
   the bond in front's, and never costs the bond behind its being seen:
   what is left must read as that bond. A bond of strokes (hashed, a hashed
   wedge, dashed, dotted) keeps two strokes, or as many as it has; any

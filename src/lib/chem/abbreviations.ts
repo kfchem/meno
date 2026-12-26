@@ -1721,12 +1721,25 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
       push(prefixed[1], false, true);
       unit = prefixed[2];
     }
-    const m = /^(.*?)(\d+)$/.exec(unit);
-    // (a count after something, not a label that is a number)
-    if (m && m[1]) {
-      push(m[1]);
-      push(m[2], true);
-    } else push(unit);
+    for (const part of apartAtCounts(unit)) {
+      const m = /^(.*?)(\d+)$/.exec(part);
+      // (a count after something, not a label that is a number)
+      if (m && m[1]) {
+        push(m[1]);
+        push(m[2], true);
+      } else push(part);
+    }
   });
   return runs;
+}
+
+/**
+ * A unit split at its counts where it is a group's name that is itself a formula - C6H5, C6F5, C5Me5 -, so that each of them is set low
+ * as those of C6H4 are; any other, a name that holds a digit and is no formula (T3P) with them, is whole.
+ */
+export function apartAtCounts(unit: string): string[] {
+  if (!/\d\D/.test(unit) || !/^(?:\p{Lu}\p{Ll}?\d*){2,}$/u.test(unit)) return [unit];
+  const parts = unit.match(/\p{Lu}\p{Ll}?\d*/gu)!;
+  const counts = (name: string) => isAtom(name) || name === "R" || name === "X" || UNITS.includes(name);
+  return parts.every((p) => counts(p.replace(/\d+$/, ""))) ? parts : [unit];
 }

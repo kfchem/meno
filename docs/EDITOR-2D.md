@@ -5526,7 +5526,10 @@ All hover-based, as above.
     frame, and words shown in place of others were a blank for two or
     three frames (`textBatch`, the maintainer's rule against jumps).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
-    Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
+    Pd₂(dba)₃, Pd(PPh₃)₄), each of them, those within a group's name that
+    is a formula itself with them (C₆H₅, C₆F₅, C₅Me₅: `apartAtCounts` in
+    lib/chem/abbreviations, a label's and a word's one rule; T3P, a name
+    that is no formula, as typed), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
     typed.

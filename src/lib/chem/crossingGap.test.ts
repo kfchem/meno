@@ -306,6 +306,28 @@ describe("the gap where a bond passes behind another", () => {
         closeTo(long[1][1], 0.6125);
       });
 
+      it("draws the piece between two breaks of a short bond, the breaks narrowed, where one break of the two would leave less than half of it", () => {
+        // (the bond 1.8 long, from (0, -1) to (0, 0.8), as a ring's; fronts 0.62 apart, at y = -0.41 and 0.21. At their whole width 0.245
+        // between the breaks, less than a break, and one break of the two leaves 0.805 of the bond, less than 0.9. At s of their width,
+        // 0.62 - 0.375 s between them, as long as a break then, 0.375 s, from s = 0.827 down - in tenths, 0.8: 0.15 cleared each side)
+        const spans = crossing(0.8, [-0.41, 0.21]);
+        expect(spans).toHaveLength(3);
+        for (const [k, [lo, hi]] of [[-1, -0.56], [-0.26, 0.06], [0.36, 0.8]].entries()) {
+          // (the bond's own ends finished round, past its atoms)
+          if (k > 0) closeTo(spans[k][0], lo);
+          if (k < 2) closeTo(spans[k][1], hi);
+        }
+      });
+
+      it("leaves the two breaks one where no gap that is seen leaves a piece between them, however little of the bond is left", () => {
+        // (the bond 1.3 long, from (0, -1) to (0, 0.3), fronts 0.3 apart, at y = -0.5 and -0.2: 0.625 left of it, less than half, and at
+        // the least gap seen, s = 0.6, 0.075 between the breaks where a break is 0.225)
+        const spans = crossing(0.3, [-0.5, -0.2]);
+        expect(spans).toHaveLength(2);
+        closeTo(spans[0][1], -0.6875);
+        closeTo(spans[1][0], -0.0125);
+      });
+
       it("keeps the piece at an end of the bond, its own end there, down to the clear space, free or joined: the bond's end is shown", () => {
         // (one front at 0, the end at 0.5: 0.3125 left past the break, more than the clear space - drawn, a methyl's end as a ring's)
         expect(crossing(0.5, [0])).toHaveLength(2);

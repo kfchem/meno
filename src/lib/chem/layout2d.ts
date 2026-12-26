@@ -4968,7 +4968,8 @@ export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | und
  * PARALLEL to the bond in front, flat, with no cap; ends away from a cut keep the style's. A line that is cut is drawn as the shape it fills.
  * The break is a true gap - the pieces with nothing between - for every writer. A piece left shorter than the clear space is not drawn, nor
  * one between two breaks shorter than a break (twice the clear space and a line width): what is left of a short bond behind two others is
- * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. And
+ * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. Where one
+ * so made leaves less than half of the bond, the breaks are narrowed instead, each still a gap seen, and the piece between them drawn. And
  * what is left always reads as the bond: where the breaks would leave too little of it, they are narrowed while each still leaves a gap
  * seen (`CROSSING_LEAST_GAP`), and past that none is made - the bond drawn whole, a stroke the front lies on left out where two others
  * are left; bonds
@@ -5048,9 +5049,10 @@ function brokenBehind(
   /**
    * The bond with every band, `share` of its width about its middle, taken out of each of its lines and shapes: the pieces left either side
    * of each band, cut along its edges; crumbs left out - a piece shorter than the clear space, and one between two breaks shorter than a
-   * break (`leastBetween`), the two breaks then one. Each line or shape with the pieces kept of it.
+   * break (`least`), the two breaks then one (`joined`). Each line or shape with the pieces kept of it.
    */
-  const broken = (share: number) => {
+  const broken = (share: number, least = leastBetween) => {
+    let joined = false;
     const narrowed = bands.map((band) => {
       const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
       return { ...band, lo: middle - half, hi: middle + half };
@@ -5075,7 +5077,9 @@ function brokenBehind(
         const along = piece.map(alongOf);
         const [lo, hi] = [Math.min(...along), Math.max(...along)];
         const atAnEnd = lo <= from + 1e-9 || hi >= to - 1e-9;
-        return hi - lo >= (atAnEnd ? clear : leastBetween);
+        const kept = hi - lo >= (atAnEnd ? clear : least);
+        if (!kept && !atAnEnd) joined = true;
+        return kept;
       });
     };
     const out = { lines: [] as LineSeg[], polys: [] as Poly[], kept: [] as { span: [number, number]; pieces: Vec2[][] }[] };
@@ -5107,7 +5111,7 @@ function brokenBehind(
       for (const piece of pieces) out.polys.push(reached.length ? { ...poly, points: piece } : poly);
       out.kept.push({ span, pieces });
     }
-    return out;
+    return { ...out, joined };
   };
   // A break is the bond in front's, and never costs the bond behind its being seen: what is left must read as that bond. A bond of strokes
   // (hashed, a hashed wedge, dashed, dotted) keeps two strokes, or as many as it has; any other keeps, of each of its own lines and shapes
@@ -5127,14 +5131,25 @@ function brokenBehind(
     if (own.length) return own.every((k) => k.pieces.some((piece) => seenOf(piece) >= clear - 1e-9));
     return out.kept.reduce((sum, k) => sum + k.pieces.reduce((t, piece) => t + seenOf(piece), 0), 0) >= clear - 1e-9;
   };
+  /** Whether half of the bond or more is left, of each of its own lines and shapes. */
+  const halfLeft = (out: ReturnType<typeof broken>) =>
+    out.kept.every(({ span, pieces }) => {
+      const left = pieces.map((piece) => piece.map(alongOf)).reduce((sum, along) => sum + Math.max(...along) - Math.min(...along), 0);
+      return span[1] - span[0] < length / 2 || left >= length / 2;
+    });
   // (a break is seen or absent: narrowed only while the gap it leaves each side of the front's ink is a gap to the eye -
   // `CROSSING_LEAST_GAP` line widths - and below that, none)
   const leastGap = CROSSING_LEAST_GAP * lineWidth;
   const seenGap = (share: number) => Math.min(...bands.map((band, k) => ((band.hi - band.lo) / 2) * share - inkHalves[k]));
-  for (const share of [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]) {
-    if (share < 1 && seenGap(share) < leastGap - 1e-9) break;
+  const shares = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].filter((share) => share === 1 || seenGap(share) >= leastGap - 1e-9);
+  for (const share of shares) {
     const out = broken(share);
-    if (reads(out)) return { lines: out.lines, polys: out.polys, ends: [] };
+    if (!reads(out)) continue;
+    // (two breaks made one that leave less than half of the bond: its two ends alone, far apart, are not seen for one bond - camphor laid
+    // flat, a ring bond behind both methyls of its bridge. Narrowed on until the piece between them is as long as a break is then, and
+    // so is drawn; where it never is, the two stay one)
+    const parted = out.joined && !halfLeft(out) ? shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) : undefined;
+    return { lines: (parted ?? out).lines, polys: (parted ?? out).polys, ends: [] };
   }
   // (drawn whole, which is in front no longer shown; a bond of strokes leaves out a stroke the front's line lies on - no small cross of
   // the two - where two others are left)
