@@ -3612,6 +3612,9 @@ All hover-based, as above.
     is set" - PPh3 and SMe2 too, and BF3 with its -;
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
     group.
+  Its charge may be typed in the label as well as set at it: NMe3+, PPh3+,
+  SO3- and CO2- are the ions they say, on the bonds that charge leaves
+  them (`chargeSet`).
   It is said too where a label becomes words by what is done beside it: a
   metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
   put down with a CHOH or a CMe2 cut from one of its two bonds
@@ -3675,7 +3678,9 @@ All hover-based, as above.
   was typed (`readsFromFirst`). Three ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
   left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
-  (`oniumOfChain`), as its C has none. A metal with its ligands,
+  (`oniumOfChain`), as its C has none. So is an acid's minus at the end of
+  a chain of CH2, typed last or set at the label: CH2SO3- is -O3SH2C at a
+  left end, its minus first, at the acid (`acidOfChain`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -5660,7 +5665,8 @@ All hover-based, as above.
       going over from where it is, with no undo step of its own. They are
       written as they lie, the caret going on from the lines over the arrow
       to those under it; a press on either part is theirs, and one on the
-      arrow's line between them the arrow's. The arrow's other words make
+      arrow's line between them the arrow's. Selected, each half is shaded
+      by itself, short of the arrow. The arrow's other words make
       room as they are written. A copy's pictures, an exported file and a
       picture of a part of the page have the lines the page has.
     - *Whose.* Words by an arrow nearer level than upright; by an upright

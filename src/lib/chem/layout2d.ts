@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { oniumOfChain, readsFromFirst } from "./labelOnBonds";
+import { acidOfChain, oniumOfChain, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2651,9 +2651,10 @@ export function labelSidesFree(
  * R₁); an atom list in brackets (GR-9.1); any other label - an
  * abbreviation, a class such as Ar, a reserved atom type such as A or Q -
  * with its counts subscript, read outward from its bond where that comes in
- * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom.
+ * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeFirst`,
+ * that a charge set at the atom goes before the label, at its acid.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number; chargeFirst?: boolean } | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2709,11 +2710,15 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const italic = italicUnits(units);
   // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
   const onium = turned && charge === "+" ? units.indexOf(oniumOfChain(a.el.slice(0, -1)) ?? "") : -1;
+  // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion)
+  const chargeFirst = turned && at > 0 && acidOfChain(a.el, a.charge);
   const before = [...(onium >= 0 ? [...unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)), chargeRun(charge!)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at))];
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
-  return { runs, anchor: at > 0 ? before.length : 0 };
+  const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
+  const letters = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
+  const anchor = at > 0 ? before.length : 0;
+  return chargeFirst ? { runs: [...last, ...letters], anchor: last.length + anchor, chargeFirst } : { runs: [...letters, ...last], anchor };
 }
 
 /** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */
@@ -3142,14 +3147,15 @@ export function buildTextLabels(
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0));
     if (special) {
-      const runs = [...head, ...special.runs, ...tail];
+      const first = special.chargeFirst ? tail : [];
+      const runs = [...first, ...head, ...special.runs, ...(first.length ? [] : tail)];
       push({
         x: a.x,
         y: a.y,
         text: runs.map((r) => r.text).join(""),
         fontPx: opts.fontPx,
         runs,
-        anchorRun: head.length + special.anchor,
+        anchorRun: first.length + head.length + special.anchor,
         atom: i,
       });
       continue;

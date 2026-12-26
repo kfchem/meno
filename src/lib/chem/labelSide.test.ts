@@ -11,7 +11,7 @@ const L = 1.5;
 const opts = () => acsWorldOptions([], [], { units: "world" });
 const label = (atoms: Atom[], bonds: Bond[], i = 0) => {
   const t = buildTextLabels(atoms, opts(), bonds).find((l) => l.atom === i && !l.beside)!;
-  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack, ...(t.runs?.[t.runs.length - 1]?.sup ? { raised: true } : {}) };
+  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack, ...(t.runs?.[t.runs.length - 1]?.sup ? { raised: true } : {}), ...(t.runs?.[0]?.sup || t.runs?.[0]?.mark ? { raisedFirst: true } : {}) };
 };
 
 /** Methanol's O, its one bond to the C going right (`way` 1) or left (-1), its label's side set or not. */
@@ -129,6 +129,28 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     expect(onRing(el, 1)).toMatchObject({ text: left, atom });
     // (its structure is what it was: a label with no reading, on one bond)
     expect(labelRead(el, [{ x: 0.866, y: -0.5 }])).toEqual(labelRead(el, [{ x: -0.866, y: -0.5 }]));
+  });
+
+  it.each([
+    ["CH2SO3-", -1, "\u2212O3SH2C"],
+    ["CH2CO2-", -1, "\u2212O2CH2C"],
+    ["CH2OSO3-", -1, "\u2212O3SOH2C"],
+    ["CH2PO3H-", -1, "\u2212HO3PH2C"],
+    ["CH2CH2SO3-", -1, "\u2212O3SH2CH2C"],
+    ["CH2PO3(2-)", -2, "(2\u2212)O3PH2C"],
+  ])("%s, an acid at a chain's end with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the C at the bond", (el, charge, turned) => {
+    const bare = el.replace(/\(2-\)$|-$/, "");
+    const written = onRing(el, 1);
+    const set = onRing(bare, 1, charge);
+    expect(written).toMatchObject({ text: turned, atom: "C", raisedFirst: true });
+    expect(set).toMatchObject({ text: turned.replace("(2\u2212)", "2\u2212"), atom: "C", raisedFirst: true });
+    // (right of its bond the acid is last, and its minus with it)
+    expect(onRing(el, -1)).toMatchObject({ text: el.replace("-", "\u2212"), atom: "C" });
+    // (one compound, typed on either side and as it is drawn; and typed either way)
+    const right = [{ x: 0.866, y: -0.5 }];
+    expect(labelRead(el, right)).not.toBeNull();
+    expect(labelRead(el, right)).toEqual(labelRead(el, [{ x: -0.866, y: -0.5 }]));
+    expect(labelRead({ el: bare, charge }, right)).toEqual(labelRead(el, right));
   });
 
   it("a trifluoroborate, a PF5- or an onium at a chain's end between two bonds, or a chain's end with a =O on its N, is drawn as typed", () => {

@@ -31,6 +31,8 @@
  * NMe3 with a + on a chain is the ammonium, NMe2 with one takes two bonds,
  * or a double one (`groupWith`, `ionOnBonds`, `atomWritten`). On a metal the
  * label is what it is there without it, and the atom has it (`onMetalWith`).
+ * One written last in the letters - NMe3+, SO3-, PO3(2-) - is that same
+ * charge, where it leaves the label just the bonds drawn (`chargeSet`).
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, labelUnits, smilesGroup } from "./abbreviations";
 import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
@@ -105,8 +107,23 @@ export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1
 /** The atoms that lend a pair: the non-metals of groups 15 and 16. */
 const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
 
+/**
+ * A label with its charge written last in its letters - NMe3+, SO3-, PO3(2-) - as the label with that charge set at it; null for any other,
+ * for one that has a charge set too, and for one the dictionary has whole, its sign with it (OTf-, BF4-).
+ */
+function chargeSet(label: Labelled): Exclude<Labelled, string> | null {
+  const ion = chargeOf(label) ? null : signWritten(lettersOf(label));
+  return ion && !knownOnBonds(lettersOf(label)).known ? { ...(typeof label === "string" ? {} : label), ...ion } : null;
+}
+
 /** The label read on these bonds, as it is written - not turned round -, or null where it says nothing there. */
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
+  const ion = chargeSet(label);
+  if (ion) {
+    const read = readOnBonds(ion, bonds);
+    // (letters that end in a sign are its charge only where that leaves just the bonds drawn: OSO2- between two is a chain's piece with a dash)
+    return read && (read.takes == null || read.takes === ordersOf(bonds)) ? read : null;
+  }
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
   const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
@@ -479,8 +496,15 @@ export function oniumOfChain(text: string): string | null {
   return m && [...carriedOn(m[2], m[1])].some((carried) => carried.length === 3 && !carried.some((g) => g.startsWith("="))) ? m[1] : null;
 }
 
+/** Whether a label's minus is on an acid at the end of a chain of CH2 - CH2SO3-, CH2CO2-, CH2OSO3-, CH2PO3(2-), or such letters with `charge` set at them -, not on the C it is bonded by. */
+export function acidOfChain(text: string, charge = 0): boolean {
+  const ion = charge ? { el: text, charge } : signWritten(text);
+  const acid = ion && /^(?:CH2)+(.+)$/.exec(ion.el)?.[1];
+  return !!acid && anionWritten(acid, ion.charge) != null;
+}
+
 /** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */
-function signWritten(text: string): { el: string; charge: number } | null {
+export function signWritten(text: string): { el: string; charge: number } | null {
   const m = /^(.*[A-Za-z)\d])(?:([+\u2212-])|\((\d)([+\u2212-])\))$/.exec(text);
   return m && { el: m[1], charge: (m[3] ? Number(m[3]) : 1) * ((m[2] ?? m[4]) === "+" ? 1 : -1) };
 }

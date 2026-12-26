@@ -48,9 +48,17 @@ export type Laid = Caption & { breaks?: readonly number[]; apart?: Apart; parts?
 /** A caption where it is laid, its lines as they were typed. */
 export const asTyped = (c: Laid): Caption => ({ ...c, breaks: undefined, apart: undefined, parts: undefined }) as Caption;
 
-/** Where a caption's words are pressed, about its middle: the room of its words, `margin` round them - its arrow's line, between two parts, not theirs. */
-export const pressedIn = (c: Laid, half: Half, margin: number): PartBox[] =>
-  (c.parts ?? [{ x0: -half.halfW, y0: -half.halfH, x1: half.halfW, y1: half.halfH }]).map((b) => ({ x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin }));
+/**
+ * Where a caption's words are pressed, about its middle: the room of its words, `margin` round them - its arrow's line, between two parts, not
+ * theirs. `toArrow`, how far each part's room goes toward the arrow, where that is another.
+ */
+export const pressedIn = (c: Laid, half: Half, margin: number, toArrow = margin): PartBox[] =>
+  (c.parts ?? [{ x0: -half.halfW, y0: -half.halfH, x1: half.halfW, y1: half.halfH }]).map((b, i) => ({
+    x0: b.x0 - margin,
+    y0: b.y0 - (c.parts && i === 0 ? toArrow : margin),
+    x1: b.x1 + margin,
+    y1: b.y1 + (c.parts && i === 1 ? toArrow : margin),
+  }));
 
 /** Words as they are laid over their arrow, and what they were laid as: given again while they are laid so, so that what draws them draws them no more often. */
 const laidAs = new WeakMap<Caption, Laid>();
