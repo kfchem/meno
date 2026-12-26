@@ -2000,6 +2000,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
   | Workspace | 5 | 6 | after that, each group held under a label: the atoms its bonds out leave by (`attach`, and the electrons they lend, `lends`) in the order of the label's bonds, and which way the first of those went (`toward`), as the lengths of the bonds out tell them; what they leave open - turned over or not, another order that fits as well - and how the file had it, said beside it for the opening (`since`), and not in the file once it is saved again (docs/EDITOR-2D.md, *A group held under its label*); each label with no group under it said to come from that version (`labelSince`), for the opening to ask whether it reads otherwise now; so too in the structures a workflow keeps off the page, a large set's (`drawnCollection`) and those an earlier run of a step gave |
+  | Workspace | 5 | 6 | and an unpaired electron marked on the odd carbon of what a metal holds face-on - a ring's fifth, an allyl's end - taken off, where every one that metal holds has it (`electronsOfMetals`) |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Workspace | 7 | 8 | nothing in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
@@ -2066,8 +2067,12 @@ opens: it is converted to the form this build saves as it is read, once.
     (dppf, [Pd(allyl)Cl]2, a Cp* on iron) was read with an unpaired electron on
     a carbon of it: its record's key is asked for as that Meno made it, with
     the mark (`chem/identityOf` `labelsDrawnOut`, `before`), and is given the
-    key of now. One drawn out on the page has the mark on its atom, and keeps
-    it, its key and its values;
+    key of now. One drawn out on the page has the mark on its atom, seen
+    nowhere: it is taken off (`lib/fileForms/electronsOfMetals`), so that it is
+    the compound the same name gives now, and its values, and the runs of the
+    steps it went into, stay its. Only where every odd carbon of all that its
+    metal holds face-on is marked so: any other mark was made by a person, and
+    stays;
   - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
     search for a structure's identity ran out of steps where many groups are
     alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the

@@ -391,7 +391,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
       // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
       //  (and one named, Cp*, on a metal by its middle: else the carbon whose electron the metal has would be one H too many)
-      const onIt = bound || (!before && anyMetal.has(readAs(part.atoms.find((x) => x.id === at) ?? a)));
+      const onIt = bound || anyMetal.has(readAs(part.atoms.find((x) => x.id === at) ?? a));
       const pi = s.atoms[by].el === "*" && !onIt ? undefined : s.haptic?.find((h) => h.star === by);
       if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }

@@ -76,6 +76,7 @@ const REACTIONS: [string, string, string][] = [
   ["a Grignard addition", "CC(=O)c1ccccc1", "CC(C)(O)c1ccccc1"],
   ["an SN2 with inversion", "CC[C@H](C)Br", "CC[C@@H](C)O"],
   ["a hydrogenation", "CC=Cc1ccccc1", "CCCc1ccccc1"],
+  ["an alkyne to its Z alkene", "CCC#CCC", "CC/C=C\\CC"],
   ["an oxidation", "CC(O)CCc1ccccc1", "CC(=O)CCc1ccccc1"],
   ["Boc put on", "NCc1ccccc1", "CC(C)(C)OC(=O)NCc1ccccc1"],
   ["Boc taken off", "CC(C)(C)OC(=O)NCc1ccccc1", "NCc1ccccc1"],
@@ -119,6 +120,21 @@ describe("one structure becoming another", () => {
     ["an ether closed, a mesylate leaving", "CC(O)CCCOS(C)(=O)=O", "CC1CCCO1", [0, 1, 3, 4, 5, 2]],
   ])("%s: the bond broken, or made, is the reaction's", (_, a, b, of) => {
     expect(atomsShared(drawn(a), drawn(b))).toEqual(of);
+  });
+
+  it("an alkyne and its alkene, a benzene and its cyclohexane: every atom the same, though few of the bonds are", () => {
+    const pairs = [["CCC#CCC", "CC/C=C\\CC", 6], ["CC#CC", "C/C=C/C", 4], ["c1ccccc1", "C1CCCCC1", 6]] as const;
+    for (const [one, other, same] of pairs) {
+      expect(counts(drawn(one), drawn(other))).toEqual({ same, comes: 0, goes: 0 });
+      expect(counts(drawn(other), drawn(one))).toEqual({ same, comes: 0, goes: 0 });
+    }
+    // (the triple bond's atoms are the double bond's)
+    const [a, b] = [drawn("CCC#CCC"), drawn("CC/C=C\\CC")];
+    const of = atomsShared(a, b)!;
+    const multiple = (m: Model) => m.bonds.flatMap((x) => (x.order > 1 ? [x.a, x.b] : [])).sort();
+    expect(multiple(b).map((id) => a.atoms[of[b.atoms.findIndex((x) => x.id === id)]].id).sort()).toEqual(multiple(a));
+    // (one joined otherwise shares too little still)
+    expect(counts(drawn("CCC#CCC"), drawn("CC(C)=C(C)C"))).toBeNull();
   });
 
   it("a lactone hydrolysed with an atom map: what the map says", () => {

@@ -11,6 +11,8 @@ import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { IN_3D, NO_3D, ontoStructures } from "./ontoStructures";
 import { convergedAt } from "./converged";
+import { namedDrawn } from "../utils/quickAddSmiles";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
 
 // 3D results onto structures (docs/WORKFLOWS.md, *3D results onto structures*): each structure drawn given what the 3D set
 // holds made of it, by its lasting id alone.
@@ -220,6 +222,26 @@ describe("3D results onto structures", () => {
     });
     // (each finished: shared as before)
     expect(valueOf(ontoStructures(rows.slice(0, 2), [conformer("a", 0, 1, C3H8O, 0), conformer("b", 1, 1, C3H8O, 0)], 298.15), 0, IN_3D.share)?.value).toBeCloseTo(0.5, 12);
+  });
+
+  it("finds an isomer drawn whose ligands are bound to a metal by the middle of a ring or a C=C, or typed as such: a middle is no atom", () => {
+    const share = (one: Model, other: Model) =>
+      valueOf(ontoStructures([row(0, "a", one), row(1, "b", other)], [conformer("a", 0, 1, ["Fe", "C"], 0)], 298.15), 0, IN_3D.share)?.status;
+    const refused = { failed: expect.stringMatching(/^structure 2, of its formula and charge/) };
+    // (diallylnickel to its two middles, and an isomer by plain bonds alone, C6H10Ni too)
+    const diallyl = namedDrawn("Ni(allyl)2");
+    expect(diallyl.atoms.filter((a) => a.el === "*")).toHaveLength(2);
+    const plain = drawnFromSmiles("[Ni]=C1CCCCC1");
+    expect(share(diallyl, plain)).toMatchObject(refused);
+    expect(share(plain, diallyl)).toMatchObject(refused);
+    // (each typed on its metal, and an isomer of it by plain bonds: C10H15, C5H5, C3H5 and C8H12)
+    const typed = (el: string, label: string): Model => ({ atoms: [{ id: 1, el, x: 0, y: 0, r: 0.9 }, { id: 2, el: label, x: 1.8, y: 0, r: 0.9 }] as Model["atoms"], bonds: [{ id: 3, a: 1, b: 2, order: 1 }] });
+    for (const [el, label, isomer] of [["Fe", "Cp*", "[Fe]CC1=C(C)C(C)C(C)=C1C"], ["Fe", "Cp", "[Fe]C#CCC=C"], ["Pd", "allyl", "[Pd]C1CC1"], ["Ni", "cod", "[Ni]=C1CCCC=CCC1"]] as const)
+      expect([label, share(typed(el, label), drawnFromSmiles(isomer))]).toMatchObject([label, refused]);
+    // (an atom said to be any, "*", is no bond's middle: another formula)
+    const nickel = plain.atoms.find((a) => a.el === "Ni")!;
+    const open: Model = { atoms: [...plain.atoms, { ...nickel, id: 900, el: "*", x: nickel.x - 1.5 }], bonds: [...plain.bonds, { id: 901, a: nickel.id, b: 900, order: 1 }] };
+    expect(share(plain, open)).toBe("computed");
   });
 
   it("reads a structure drawn's formula and charge for it: its hydrogens, its labels drawn out, its charge", () => {

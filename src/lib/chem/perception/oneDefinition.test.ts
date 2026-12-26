@@ -93,6 +93,7 @@ export const STILL_APART: Copy[] = [
   // metals: every list in one file under its name (perception/elements.ts); what stands apart is a name for a set of it, or a test of its own
   { concept: "metals", file: "lib/layout/perceive.ts", name: "isMetal", part: 3, why: "the core's drawnRoundMetal under the name its importers use: a re-export, going as they move" },
   { concept: "metals", file: "lib/fileForms/arrangementsUntold.ts", name: "METALS", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the core's drawnRoundMetal as it was for the form it converts, and a test holds the two alike" },
+  { concept: "metals", file: "lib/fileForms/electronsOfMetals.ts", name: "METALS", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the core's metal, without those no file of that form could have a ligand bound face-on to, and a test holds it to that list" },
   // valence tables: one count, one table (hydrogens and valence)
   { concept: "valence", file: "lib/figure/read.ts", name: "BONDS_LEFT", part: 12 },
   // the lone pair: the CIP's own count stands apart by design

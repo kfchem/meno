@@ -64,11 +64,16 @@ function isomerKey(e: SetEntry): string {
   return formulaKey(counts, e.charge ?? e.atoms.reduce((s, a) => s + (a.charge ?? 0), 0));
 }
 
-/** A structure drawn's formula and charge, as `isomerKey` keys a molecule's: its labels drawn out, each atom's hydrogens counted. */
+/** A structure drawn's formula and charge, as `isomerKey` keys a molecule's: its labels drawn out, each atom's hydrogens counted, a bond's middle no atom. */
 function drawnIsomerKey(m: Model): string {
   const counts = new Map<string, number>();
   let charge = 0;
-  for (const a of drawingOf(labelsDrawnOut(m)).atoms) {
+  // (a ligand typed on a metal that is bound by the middle of a ring or a C=C, Cp* or cod, as so bound)
+  const whole = labelsDrawnOut(m, undefined, false, true);
+  // (that middle is no atom)
+  const middles = new Set(whole.bonds.flatMap((b) => (b.endpoints?.length ? [b.a, b.b] : [])).filter((id) => whole.atoms.some((a) => a.id === id && a.el === "*")));
+  for (const [k, a] of drawingOf(whole).atoms.entries()) {
+    if (middles.has(whole.atoms[k].id)) continue;
     const el = a.el ?? "C";
     counts.set(el, (counts.get(el) ?? 0) + 1);
     if (a.hs) counts.set("H", (counts.get("H") ?? 0) + a.hs);

@@ -5518,7 +5518,8 @@ in: a step, not a table's guess (the maintainer, 2026-10-29).
     - else by E, saying why not G; else no share, saying so. Structures
     of another formula are never weighed against it: their energies are
     of other atoms. Where a structure drawn of the same formula and charge
-    (its labels drawn out, its hydrogens counted) has no conformer
+    (its labels drawn out, its hydrogens counted, the middle of a ring or a
+    C=C that a metal is bound to no atom) has no conformer
     finished, the shares are refused, naming it: they would leave it out,
     and one worked out alone would stand at all of it. One alone in its
     formula, none missing, has all of its own (1). A

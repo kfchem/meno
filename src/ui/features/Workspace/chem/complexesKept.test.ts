@@ -48,12 +48,9 @@ describe("the complexes kept", () => {
   });
 });
 
-/** Those kept as they were drawn while an allyl's end was marked with the electron it gives its metal: to be drawn again (`ONLY=Krische npm run complexes`), after which none is left here. */
-const DRAWN_BEFORE = ["Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst"];
-
-it("the complexes kept have an unpaired electron on no atom, but those to be drawn again", async () => {
+it("the complexes kept have an unpaired electron on no atom", async () => {
   const marked = [...(await complexesKept()).values()].filter((k) => unpacked(k).atoms.some((a) => a.radical)).map((k) => k.name);
-  expect(marked.filter((name) => !DRAWN_BEFORE.includes(name)), RUN).toEqual([]);
+  expect(marked, RUN).toEqual([]);
 });
 
 describe("a complex put down by its name", () => {

@@ -98,23 +98,19 @@ describe("the labels round a metal", () => {
     expect(inEveryStyle(await cleaned(await put("TFP Pd G3"), { labels: "drawnOut" }))).toEqual(NOWHERE);
   });
 
-  // (the H2 over the N would read H2Pd, and under it a cyclohexyl stood: the PCy3 goes a little way off, and the H2 stands under)
-  it("are not read on into the metal: PCy3 Pd G3's NH2 has its H under the N, the PCy3 off it", async () => {
-    const drawn = namedDrawn("PCy3 Pd G3");
-    const m = await complexPlaced(drawn, MENO);
-    expect(inEveryStyle(drawn)).not.toEqual(NOWHERE);
-    const over = { ...drawn, atoms: drawn.atoms.map((a) => (a.el === "N" ? { ...a, reads: "above" as const } : a)) };
-    expect(lying(over, MENO)).toContain("Pd~N");
-    expect(inEveryStyle(m)).toEqual(NOWHERE);
-    expect(m.atoms.filter((a) => a.reads === "above")).toEqual([]);
+  // (as the dictionary draws it, the H2 stands beside the palladium and reads H2Pd)
+  it("are not read on into the metal: CPhos Pd G3's NH2 has its H clear of it", async () => {
+    const drawn = namedDrawn("CPhos Pd G3");
+    expect(inEveryStyle(drawn).flatMap(([, on]) => on)).toContain("Pd~N");
+    expect(inEveryStyle(await complexPlaced(drawn, MENO))).toEqual(NOWHERE);
   });
 
-  // (HN there would set the H right under the palladium, before its bond)
-  it("have an N's H on the side away from the metal: DavePhos Pd G4 is NH, its palladium up on the left", async () => {
-    const m = await complexPlaced(namedDrawn("DavePhos Pd G4"), MENO);
+  // (HN there would set the H right over the palladium, before its bond)
+  it("have an N's H on the side away from the metal: PhDavePhos Pd G4 is NH, its palladium down on the left", async () => {
+    const m = await complexPlaced(namedDrawn("PhDavePhos Pd G4"), MENO);
     const pd = label(m, /^Pd$/);
     const n = m.atoms.find((a) => a.el === "N" && m.bonds.some((b) => b.coordination && b.a === a.id && b.b === pd.id))!;
-    expect([pd.x < n.x, pd.y > n.y]).toEqual([true, true]);
+    expect([pd.x < n.x, pd.y < n.y]).toEqual([true, true]);
     expect(n.reads).toBe("right");
     expect(inEveryStyle(m)).toEqual(NOWHERE);
   });

@@ -75,7 +75,7 @@ describe("a complex put down by its name in the dictionary", () => {
     expect(identity(m)).toBe(identity(drawn));
   }, measured(4300));
   it("as the dictionary draws it where that shows well, and where nothing written by name helps", async () => {
-    for (const name of ["Pd(PPh3)4", "XPhos Pd G3", "Grubbs II", "Pd(dppf)2"]) {
+    for (const name of ["Pd(PPh3)4", "XPhos Pd G4", "Grubbs II", "Pd(dppf)2"]) {
       const drawn = namedDrawn(name);
       expect(await complexPlaced(drawn, style)).toBe(drawn);
     }

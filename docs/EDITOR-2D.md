@@ -6361,7 +6361,8 @@ All hover-based, as above.
   - **Drawn as a structure** (`utils/drawWords`): a name or a SMILES that
     stands as text on the page is drawn by *Draw as structure*, under
     *Make atom label* on its menu. The field Space pressed twice opens is
-    opened beside the words, with them typed in it on one line, and entered
+    opened beside the words, with them typed in it on one line - a SMILES
+    broken over two lines joined, as one pasted there is - and entered
     once: there is one reading of what is typed, that field's (*Space
     twice*), and no other. A SMILES, a name or a group Meno has is drawn
     at once, with nothing asked of the network, and the field is not seen:

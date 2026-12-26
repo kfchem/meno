@@ -5,12 +5,12 @@
  */
 import { amendedState, amendsOf } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Model, Molecule3D, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/cleanUp";
 import { LANDING, THIS_PASS } from "./repeat";
-import { compoundLetter, conformersOfOne, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import { compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property } from "../../../../lib/entry";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
@@ -548,16 +548,26 @@ function keyTexts(m: Molecule3D): readonly string[] {
  * what comes into it still. Such a file's keys say nothing of which face of a ring a metal is on (entries `drawnKey`). Nor did a run keep
  * what its structures drawn were (`StepRan.on`): where what comes in is what it ran on, they are what comes in now, and are kept, so
  * that it is done still where they are only drawn another way, as Clean up draws them. None kept with a run that failed (model `setRan`).
+ * `electrons`: the atoms of the page whose unpaired electron was taken off as the file was read, which its keys were made with.
  */
-export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string): Flow["steps"] {
+export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string, electrons: readonly number[] = []): Flow["steps"] {
+  const then = electrons.length ? withElectrons(doc, new Set(electrons)) : doc;
   return doc.steps?.map((step) => {
     const { ran, running } = step;
     if (!ran && !running) return step;
-    const [was, now] = [inputKey(doc, step, by(step), false), inputKey(doc, step, by(step))];
+    const [was, now] = [inputKey(then, step, by(step), false), inputKey(doc, step, by(step))];
     const on = ran?.ok && !ran.on && (ran.input === was || ran.input === now) ? ranOn(doc, step, by(step)) : undefined;
     if (was === now && !on) return step;
     return { ...step, ...(ran && (on || ran.input === was) ? { ran: { ...ran, input: now, ...(on ? { on } : {}) } } : {}), ...(running?.input === was ? { running: { ...running, input: now } } : {}) };
   });
+}
+
+/** `doc` with an unpaired electron marked on each of `atoms`, the record of a structure with one of them of it as it is so. */
+function withElectrons(doc: Flow, atoms: ReadonlySet<number>): Flow {
+  const model = { ...doc.model, atoms: doc.model.atoms.map((a) => (atoms.has(a.id) ? { ...a, radical: "doublet" as const } : a)) };
+  const member = (m: Member): Member =>
+    "structure" in m && m.record?.of && m.structure.some((id) => atoms.has(id)) && m.record.of === drawnHash(doc.model, m.structure) ? { ...m, record: { ...m.record, of: drawnHash(model, m.structure) ?? m.record.of } } : m;
+  return { ...doc, model, sets: doc.sets?.map((s) => (s.members ? { ...s, members: s.members.map(member) } : s)) };
 }
 
 /**

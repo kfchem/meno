@@ -53,7 +53,7 @@ import { keptAs, picturesKept, runMolecules } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { inRoom, jobFilesNamed, jobFilesNotHadUnsaved, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
-import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
+import { currentForm, electronsSaid, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
 
 export { WORKSPACE };
@@ -67,6 +67,8 @@ export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 export type Workspace = {
   /** It was saved in an earlier form (lib/fileForms): what its steps ran on is told anew as it opens (workflow/flow `keysOfEarlierForm`). */
   ofEarlierForm?: true;
+  /** The atoms of its page an unpaired electron was taken off as it was read (lib/fileForms/electronsOfMetals): what its steps ran on had them marked. */
+  electronsTaken?: number[];
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -584,7 +586,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
+  const { data: said, taken: electronsTaken } = electronsSaid(arrangementsSettled(current.data, readDrawn));
+  const data = handsSettled(said, readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;
@@ -662,6 +665,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
+    ...(electronsTaken.length ? { electronsTaken } : {}),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow: { ...workflow, sets: conversationsNumbered(workflow.sets, placeRead), steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),
