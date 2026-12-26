@@ -6,6 +6,7 @@ import { readMarks } from "../utils/figures";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
+import { identityOfDrawn } from "./identityOf";
 import { drawingOf } from "./drawing";
 import { sixWithTridentate, wedgeOctahedron } from "./engineLayout";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
@@ -108,13 +109,15 @@ describe("an octahedron drawn with wedges", () => {
     expect(other).not.toEqual(one);
   });
 
-  it("is refused where one ligand holds two of its donors: a chelate drawn in a wedge form is no case Clean-up keeps", { timeout: 120000 }, async () => {
+  it("keeps its arrangement where one ligand holds two of its donors, in the usual form", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const m = octahedron([["N", 90], ["N", 30, "down"], ["Cl", 270], ["Br", 150, "down"], ["F", 210, "up"], ["I", 330, "up"]]);
     // (the two N joined by two carbons: ethane-1,2-diamine, its ends 60 degrees apart)
     m.atoms.push({ id: 20, x: 0.5, y: 2.2, r: 0.9, el: "C" }, { id: 21, x: 1.8, y: 1.4, r: 0.9, el: "C" });
     m.bonds.push({ id: 200, a: 2, b: 20, order: 1 }, { id: 201, a: 20, b: 21, order: 1 }, { id: 202, a: 21, b: 3, order: 1 });
-    await expect(laidOut(m, MENO)).rejects.toThrow(/donors opposite each other as drawn/);
+    const after = await laidOut(m, MENO);
+    expect(identityOfDrawn(after).text).toBe(identityOfDrawn(m).text);
+    expect(after.bonds.filter((b) => b.stereo === "up" || b.stereo === "down")).toHaveLength(4);
   });
 });
 

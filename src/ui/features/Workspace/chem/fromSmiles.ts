@@ -18,7 +18,9 @@ import { drawingOf as drawingOfModel } from "./drawing";
 import { identityInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { identityText } from "../../../../lib/chem/identity";
+import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { comparedTo, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
+import { shapesOfDrawing } from "./shapesOfDrawing";
 import { drawnFromSmilesOff, ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
 import { keepGiven } from "./givenKept";
@@ -143,9 +145,12 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   const smiles = smilesOf(text);
   // (a carbene nothing in the text says is a singlet or a triplet: said so, never taken as either unsaid)
   const open = [...ownElectrons(read)].flatMap(([i, own]) => (own === "open" ? [carbeneOpenSaid(i, text.slice(read.places.atoms[i].at, read.places.atoms[i].at + read.places.atoms[i].length))] : []));
-  const unshown = [...read.notShown.map((n) => n.said), ...open].map((said) => endedOnce(said.charAt(0).toUpperCase() + said.slice(1)));
-  const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
-  let placed: { model: Model; lost: NotShown | null };
+  /** `m` with what is said of it: nothing of a mark whose arrangement it shows (`shown`, by the text's atoms). */
+  const said = <M extends Model>(m: M, shown: ReadonlySet<number> = new Set()): M & { unshown?: string[] } => {
+    const unshown = [...read.notShown.flatMap((n) => (shown.has(n.atom) ? [] : [n.said])), ...open].map((x) => endedOnce(x.charAt(0).toUpperCase() + x.slice(1)));
+    return unshown.length ? { ...m, unshown } : m;
+  };
+  let placed: Awaited<ReturnType<typeof ownLaidOut>>;
   try {
     placed = await ownLaidOut(smiles, style, signal);
   } catch (e) {
@@ -157,7 +162,7 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: drawn as it came where
   //  the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
   if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
-  return said(placed.model);
+  return said(placed.model, placed.shown);
 }
 
 /**
@@ -332,8 +337,11 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  * lone pair the text gives that the drawing states no configuration at is said (`lost`: `lonePairsUnshown`). A structure with no bond
  * - a salt's lone ions - is set out by the engine alone, as the door lays out nothing without a bond. Throws where it cannot be laid out.
  */
-async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
-  return unplacedLaidOut(smilesUnplaced(smiles), style, signal);
+async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): ReturnType<typeof unplacedLaidOut> {
+  const { atoms, ...unplaced } = smilesUnplaced(smiles);
+  const laid = await unplacedLaidOut(unplaced, style, signal);
+  // (`shown`, by the SMILES's atoms: a plain H it writes on a marked centre is none of the drawing's)
+  return { ...laid, shown: new Set([...laid.shown].map((i) => atoms[i])) };
 }
 
 /**
@@ -341,8 +349,8 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSi
  * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom; and `faces`, which face of its rings bound face-on
  * their metals are on, where the molecule in 3D shows it (a SMILES says it by its marks: chem/facesDrawn). One path, so that a compound has one drawing.
  */
-export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
-  if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null };
+export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number> }> {
+  if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null, shown: new Set() };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
   const ids = model.atoms.map((a) => a.id);
@@ -352,7 +360,8 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
     a.tetra ? [{ atom, neighbours: a.tetra.neighbours.filter((n) => n !== -1), sense: a.tetra.volume } satisfies ConfiguredCentre] : [],
   );
   const doubles = input.bonds.flatMap((b, bond) => (b.stereo ? [{ bond, ends: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis }] : []));
-  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}) };
+  const shaped = shapesGiven(input);
+  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}), ...(shaped.length ? { shaped } : {}) };
   const open = openDoubleBonds(input);
   const opened = open.straight.length || open.either.length ? open : undefined;
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
@@ -361,13 +370,32 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal).catch((e: unknown) => {
     if (!marks.length || e instanceof LetGo || e instanceof NotInTime) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
-    return laidOut(model, style, given, opened, true, new Set(), true, signal);
+    return laidOut(model, style, { ...given, shaped: undefined }, opened, true, new Set(), true, signal);
   });
   const kept = marksKept(laid, marks);
   // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
   //  the text's given it can keep)
   const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
-  return { model: kept, lost: lonePairsUnshown(kept, lonePairs) };
+  return { model: kept, lost: lonePairsUnshown(kept, lonePairs), shown: shapesShown(kept, input.shaped ?? [], ids) };
+}
+
+/**
+ * How the donors of each centre of five or six stand in `input`, a SMILES's or a molecule's in 3D, where it tells the structure from the
+ * one with that left out: the two hands of [Co(en)3]3+, the axis of Fe(CO)4(PMe3) - and not Fe(CO)5's, nor a trans-[Co(en)2Cl2]+'s, whose
+ * plain lines say all there is.
+ */
+function shapesGiven(input: LayoutInput & Pick<IdentityInput, "shaped">): Polyhedral[] {
+  const text = (shaped: readonly Polyhedral[]) => identityText({ ...input, shaped });
+  const all = input.shaped ?? [];
+  return all.filter((x) => text(all) !== text(all.filter((y) => y !== x)));
+}
+
+/** The metals of `shapes`, by their places in the structure (`ids`, each one's atom), whose donors `model`, its drawing, shows to stand as they do. */
+function shapesShown(model: Model, shapes: readonly Polyhedral[], ids: readonly number[]): Set<number> {
+  if (!shapes.length) return new Set();
+  const drawing = drawingOfModel(model);
+  const drawn = shapesOfDrawing(model, drawing).map((x) => ({ ...x, metal: model.atoms[x.metal].id, sites: x.sites.map((d) => model.atoms[d].id) }));
+  return new Set(shapes.flatMap((x) => (drawn.some((y) => y.metal === ids[x.metal] && comparedTo({ shape: x.shape, sites: x.sites.map((d) => ids[d]) }, y) === "same") ? [x.metal] : [])));
 }
 
 /**

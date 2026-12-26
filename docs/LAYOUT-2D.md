@@ -3118,9 +3118,22 @@ round, as elements either).
   ring round it, cyclam's four N or a porphyrin's - keeps them square,
   as a metal of four bonds in a ring does, with its other two ligands
   beside: four donors cannot stand on neighbouring spokes and close round
-  it. The wedge forms of the text are never made by
-  Meno - they state the hand, which Meno holds no record of - but one
-  drawn so is read and kept (EDITOR-2D.md, *Clean-up*).
+  it. **How its donors stand, stated whole** - by a drawing's wedges, a
+  SMILES's `@OH` or `@TB`, or places in 3D - is drawn with wedges where it
+  tells one compound from another (`chem/shapesLaid.ts`, on every path):
+  an octahedron as an upright line in the page, two hashed bonds above and
+  two solid below; a trigonal bipyramid about its upright axis, the
+  largest ligand beside it in the page, seen from above or, where that sets
+  a chelate's two bonds nearer each other, from below; a square pyramid under its upright
+  apex (Brecher 2006, ST-2.9 to ST-2.11). Six donors stay on the three
+  lines the layout gave them, chelate rings as they were: of the six ways
+  the form lies on those lines three state each hand, and the whole is
+  turned half round where that puts the solid bonds below. Five donors are
+  taken to the form's bonds, a chelate's ring closed again on two bonds 90
+  degrees apart or less, what joins its donors as it was. What cannot be
+  so drawn - a ligand of three donors or more on a metal of five, a metal
+  in perspective - is refused where the chemist drew it, and drawn plain
+  and said where a text gave it. A hand nobody stated is never drawn.
   Where a chelate's two donors are labelled and carry H - ethane-1,2-
   diamine's NH2 - and stand on neighbouring spokes, their H would meet
   each other and the metal's label: the two bonds to the metal are drawn

@@ -4052,8 +4052,12 @@ All hover-based, as above.
     ST-2.11: the first, third and fourth) is read for its pairs and kept as
     drawn - every donor on its spoke, straightened onto the form's angles,
     every bond its kind, so its hand is as drawn (`wedgeOctahedron`,
-    `octahedraKept`); a trigonal prism (ST-2.12), and a chelate drawn in a
-    wedge form, are refused. Where no move gives a picture that keeps the
+    `octahedraKept`). One with a chelate, a trigonal bipyramid and a square
+    pyramid drawn with wedges are laid out in their usual form with the
+    arrangement they state (`chem/shapesLaid.ts`; LAYOUT-2D.md, *A metal
+    with six bonds*), an octahedron drawn down its threefold axis so again;
+    plain bonds are given no wedge. A trigonal prism (ST-2.12) is refused.
+    Where no move gives a picture that keeps the
     drawing - a chelate's two donors drawn opposite - Clean-up lays nothing
     out and says so: never another isomer. Donors so put side by side that
     were not have their groups turned about the donor, its bond to the

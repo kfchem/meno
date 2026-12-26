@@ -45,6 +45,13 @@ const FORMS: readonly Form[] = [
   { name: "square pyramid, two of its base in the page", shape: "SPY-5", spokes: [["plain", 90], ["plain", 0], ["down", 315], ["plain", 180], ["up", 135]] },
 ];
 
+/**
+ * The form a shape is usually drawn in - the first of its own above: an octahedron's upright line with two hashed bonds above and two solid
+ * below, a trigonal bipyramid's upright axis, a square pyramid's upright apex - or an octahedron's down its threefold axis (`propeller`):
+ * each corner's bond, in the order of the corners.
+ */
+export const usualForm = (shape: Shape, propeller = false): Spoke[] => FORMS.filter((f) => f.shape === shape)[propeller ? 1 : 0].spokes.map(([kind, angle]) => ({ kind, angle }));
+
 /** How far, in degrees, a bond may be drawn from its place in a form, the form turned as it fits best. */
 export const FORM_WITHIN = 30;
 /** How much nearer, in degrees, the furthest bond of the form read must be than that of any that says otherwise: the third form of a trigonal bipyramid and the sixth of a square pyramid lie 22.5 degrees from each other. */

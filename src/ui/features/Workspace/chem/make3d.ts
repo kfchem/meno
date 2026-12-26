@@ -1370,7 +1370,9 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
       const link = linked(laid.model);
       const id = (k: number) => model.atoms[k].id;
       const said = (f: Unsaid["faces"][number]) => faces.some((g) => g.metal === id(f.metal) && g.ring.length === f.atoms.length && f.atoms.every((k) => g.ring.includes(id(k))));
-      const unsaid = { ...read.unsaid, faces: read.unsaid.faces.filter((f) => !said(f)) };
+      // (and which way a metal's ligands turn round it, where the drawing shows it of each)
+      const hands = (read.input.shaped ?? []).every((x) => laid.shown.has(x.metal)) ? [] : read.unsaid.hands;
+      const unsaid = { ...read.unsaid, hands, faces: read.unsaid.faces.filter((f) => !said(f)) };
       return { model: laid.model, link, ordersUnknown: read.ordersUnknown, unsaid: [...unsaidWords(unsaid), ...unreadWords(m, read.unread)], doubtful: read.doubtful.map((i) => read.atoms[i].from) };
     }
     failed = new Error("Its drawing could not be laid out keeping its stereochemistry.");

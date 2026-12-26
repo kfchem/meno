@@ -793,9 +793,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       could not be read:" before it, and Quick Add selects those
       characters in its field; a conversation is told the same sentence
       and "(character 2)"; a step names the SMILES and the sentence.
-    - What the drawing cannot show yet - a trigonal bipyramid's
-      arrangement, which of two mirror images an octahedron is, where its
-      mirror image is another arrangement - is read and told apart by
+    - A trigonal bipyramid's arrangement, and which of two mirror images
+      an octahedron is, where its mirror image is another arrangement, is
+      drawn with wedges (LAYOUT-2D.md) and nothing said; where the drawing
+      cannot show it, it is still read and told apart by
       identity (`shaped`, `lib/chem/perception/polyhedral.ts`: the
       neighbours by the shape's corners, the same whichever of the marks
       and orders that state it is written), the structure drawn,

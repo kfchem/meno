@@ -28,9 +28,10 @@ import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } 
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
-import { acrossIn } from "../../../../lib/chem/perception/polyhedral";
+import { acrossIn, renumbered } from "../../../../lib/chem/perception/polyhedral";
 import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
-import { spokesAt } from "./shapesOfDrawing";
+import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
+import { shapeLaid, type ShapeToLay } from "./shapesLaid";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
@@ -65,6 +66,11 @@ export type LayoutJob = {
   arranged?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];
+  /**
+   * The other centres of five or six whose shape is stated whole, by input index: a drawing's wedge octahedron with a chelate, a trigonal
+   * bipyramid, a square pyramid, or what the structure's source gives (`Given.shaped`) - each laid out in its form (./shapesLaid).
+   */
+  shapes?: ShapeToLay[];
   /** The model atom each of the input's atoms is - but the stars the engine is given for rings bound atom by atom, after them. */
   ids: number[];
   /** Each ring or chain bound so: its metal and its atoms, by id - made one bond to its centre as it is laid out. */
@@ -125,6 +131,24 @@ function bondsAt(bonds: readonly { a: number; b: number }[]): Map<number, number
     bondsOf.set(b.b, [...(bondsOf.get(b.b) ?? []), k]);
   });
   return bondsOf;
+}
+
+/** Whether two of the donors of atom `m` are joined other than through it. */
+function chelated(bonds: readonly { a: number; b: number }[], m: number): boolean {
+  const near = bondsAt(bonds);
+  const others = (u: number) => (near.get(u) ?? []).map((k) => (bonds[k].a === u ? bonds[k].b : bonds[k].a));
+  const donors = others(m);
+  return donors.some((d) => {
+    const seen = new Set([m, d]);
+    for (const todo = [d]; todo.length; )
+      for (const v of others(todo.pop()!)) {
+        if (seen.has(v)) continue;
+        if (donors.includes(v)) return true;
+        seen.add(v);
+        todo.push(v);
+      }
+    return false;
+  });
 }
 
 /** An octahedron drawn with wedges: its metal and, for each donor, the way its spoke points (radians, the page's) and its bond's wedge. */
@@ -312,8 +336,17 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // engine can take: laid out, it would be lost, so it is not laid out.
   // (an octahedron drawn in one of the text's wedge forms is read - its pairs across and its hand - and kept as drawn: its wedges
   // say no tetrahedral centre's configuration, and are no reason to refuse)
-  const octahedra = drawing.atoms.flatMap((_, i) => wedgeOctahedron(drawing, i) ?? []);
-  const octahedral = new Set(octahedra.map((o) => o.at));
+  const octahedra = drawing.atoms.flatMap((_, i) => {
+    const o = wedgeOctahedron(drawing, i);
+    return o && !chelated(drawing.bonds, i) ? [o] : [];
+  });
+  // (and any other centre of five or six whose wedges say its shape whole - one with a chelate too - is laid out in its form)
+  const shapes = unplaced
+    ? []
+    : shapesOfDrawing(part, drawing).flatMap((x): ShapeToLay[] =>
+        octahedra.some((o) => o.at === x.metal) ? [] : [{ ...x, drawn: true, ...(x.shape === "OC-6" && spokesAt(drawing, x.metal).every(({ spoke }) => spoke.kind !== "plain") ? { propeller: true as const } : {}) }],
+      );
+  const octahedral = new Set([...octahedra.map((o) => o.at), ...shapes.map((x) => x.metal)]);
   // (and at a centre whose configuration is given beside the drawing - by atom, `given` - the wedge is no reading of it: what is given is)
   const unread = unreadWedges(drawing, stereo).filter((i) => !octahedral.has(i) && !given.has(i));
   // (in a drawing the chemist made, cleaned up: laid out with none of those wedges - they said nothing - each such centre said so, why
@@ -341,7 +374,11 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const at = new Map(kept.map((i, k) => [i, k]));
   // (the octahedra drawn with wedges, by input index)
   const octs = octahedra.map((o) => ({ at: at.get(o.at)!, donors: o.donors.map((x) => ({ ...x, d: at.get(x.d)! })) }));
-  const withOcts = octs.length ? { octahedra: octs } : {};
+  const shapesAt = shapes.flatMap((x) => {
+    const y = renumbered(x, (i) => at.get(i));
+    return y ? [{ ...x, ...y }] : [];
+  });
+  const withOcts = { ...(octs.length ? { octahedra: octs } : {}), ...(shapesAt.length ? { shapes: shapesAt } : {}) };
   const folded = new Map<number, number[]>();
   for (const [h, c] of foldedInto) folded.set(at.get(c)!, [...(folded.get(at.get(c)!) ?? []), part.atoms[h].id]);
   // (a centre whose H the page refers to - an arrow to it: that H drawn whatever shows the centre, so that it is still there, the same
@@ -488,7 +525,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
-  const laid = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
+  const lined = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
+  const laid = shapesLaid(job, lined);
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
   // layout cannot yet put a fused tridentate's metal on its spokes, and a picture off the lines can show two donors
   // side by side that are across - refused, saying so, rather than drawn so)
@@ -1872,4 +1910,18 @@ export function octahedraKept(job: Pick<LayoutJob, "input" | "octahedra">, laid:
     }
   }
   return { ...laid, x, y, wedges };
+}
+
+/**
+ * `laid` with each centre whose shape is stated whole (`LayoutJob.shapes`) in its form (./shapesLaid). One the chemist drew that cannot be
+ * is refused, saying so; one a text or a molecule in 3D gives is left in plain bonds, its hand not drawn - which is said where it is put down.
+ */
+function shapesLaid(job: LayoutJob, laid: Layout2D): Layout2D {
+  let out = laid;
+  for (const s of job.shapes ?? []) {
+    const next = shapeLaid(job.input, s, out, job.shapes!.length === 1);
+    if (!next && s.drawn) throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
+    out = next ?? out;
+  }
+  return out;
 }

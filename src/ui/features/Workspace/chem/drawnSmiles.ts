@@ -119,11 +119,13 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     written.unwritten.bonds.length > 0 ||
     !!input.axes?.length ||
     !!input.cumulated?.length;
-  if (notWritten || !input.arrangements?.length) return { smiles: written.text, left: notWritten, order, unwritten: unwritten() };
-  // (a metal's donors across from each other, where they say something: cisplatin's, not PtCl4 2-'s, which every pairing writes alike)
-  const { arrangements: _said, ...plain } = input;
+  const arranged = [...(input.arrangements ?? []), ...(input.shaped ?? [])];
+  if (notWritten || !arranged.length) return { smiles: written.text, left: notWritten, order, unwritten: unwritten() };
+  // (a metal's donors across from each other, where they say something: cisplatin's, not PtCl4 2-'s, which every pairing writes alike -
+  //  and how five or six stand, whole: a hand, a bipyramid's axis)
+  const { arrangements: _said, shaped: _whole, ...plain } = input;
   const left = identityText(input) !== identityText(plain);
-  if (left) for (const m of input.arrangements) leftAtoms.add(shownAs(drawn.atoms[m.metal].id));
+  if (left) for (const m of arranged) leftAtoms.add(shownAs(drawn.atoms[m.metal].id));
   return { smiles: written.text, left, order, unwritten: unwritten() };
 }
 
