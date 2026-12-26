@@ -79,10 +79,10 @@ export function keptTable(text: string, styles: readonly (WordsStyle | undefined
 }
 
 /** A cell by itself: its words, and how each letter of them is set. */
-type Cell = { text: string; styles: readonly (WordsStyle | undefined)[] };
+export type Cell = { text: string; styles: readonly (WordsStyle | undefined)[] };
 
 /** The words of a table of `rows`, as many cells in every row as in the longest. */
-function joined(rows: readonly (readonly Cell[])[]): { text: string; styles: (WordsStyle | undefined)[] } {
+export function joined(rows: readonly (readonly Cell[])[]): { text: string; styles: (WordsStyle | undefined)[] } {
   const wide = rows.reduce((most, r) => Math.max(most, r.length), 0);
   const cells = rows.map((r) => Array.from({ length: wide }, (_, k): Cell => r[k] ?? { text: "", styles: [] }));
   return {

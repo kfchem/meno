@@ -5,7 +5,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
-import { writeClipboard } from "../../../lib/clipboard";
+import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 
@@ -54,7 +54,7 @@ async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] =
   await writeClipboard([...also, { flavor: "text", text }]);
   await act(async () => void (await out.clip!.paste({ x: 3, y: 4 })));
   const s = doc.getState();
-  return { doc, store, said, shown, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
+  return { doc, store, said, shown, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
 }
 const MOL = ["", "  hand-written", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.2990    0.7500    0.0000 C   0  0", "    2.5981    0.0000    0.0000 O   0  0", "  1  2  1  0", "  2  3  1  0", "M  END", ""].join("\n");
 
@@ -137,5 +137,96 @@ describe("other text pasted on empty paper", () => {
     const long = await pasted("a b ".repeat(5001));
     expect([long.captions, long.said]).toEqual([[], [tooManyLetters(20003)]]);
     for (const blank of ["  \n", "\t\t\n\t\t"]) expect(await pasted(blank)).toMatchObject({ captions: [], said: [NOTHING] });
+  });
+});
+
+describe("cells copied as HTML beside their text, pasted on empty paper", () => {
+  const html = (table: string) => [{ flavor: "html" as const, text: `<html><head><style>.x1 {font-weight:700}</style></head><body><!--StartFragment-->${table}<!--EndFragment--></body></html>` }];
+  const CELLS = "entry\tAr\tproduct\tyield (%)\r\n1\tPh\t4a\t92\r\n2\t4-MeOC6H4\t4b\t88\r\n";
+  const TABLE =
+    "<table><tr><td class=x1>entry</td><td class=x1><i>Ar</i></td><td class=x1>product</td><td class=x1>yield (%)</td></tr><tr><td>1</td><td>Ph</td><td>4a</td><td>92<sup>a</sup></td></tr>" +
+    "<tr><td>2</td><td>4-MeOC<sub>6</sub>H<sub>4</sub></td><td>4b</td><td>88</td></tr></table>";
+
+  it("are a table with their letters bold, in italics and raised, one step to undo; a count Meno sets low itself needs no saying", async () => {
+    const p = await pasted(CELLS, html(TABLE));
+    expect([p.said, p.captions.length]).toEqual([[], 1]);
+    const c = p.captions[0];
+    expect(c).toMatchObject({ x: 3, y: 4, grid: {}, text: "entry\tAr\tproduct\tyield (%)\n1\tPh\t4a\t92a\n2\t4-MeOC6H4\t4b\t88" });
+    expect(c.marks!.map((m) => [c.text.slice(m.from, m.to), m.bold, m.italic, m.script])).toEqual([
+      ["entry", true, undefined, undefined],
+      ["Ar", true, true, undefined],
+      ["product", true, undefined, undefined],
+      ["yield (%)", true, undefined, undefined],
+      ["a", undefined, undefined, "sup"],
+    ]);
+    p.doc.undo();
+    expect(p.doc.getState().captions ?? []).toEqual([]);
+  });
+
+  it("are a table before the picture beside them, one column of them too, and with no text beside them", async () => {
+    asked.pictures = 0;
+    expect((await pasted("toluene\nhexane", html("<table><tr><td>toluene</td></tr><tr><td>hexane</td></tr></table>"))).captions).toMatchObject([{ text: "toluene\nhexane", grid: {} }]);
+    expect((await pasted("", html("<table><tr><td>a</td><td>b</td></tr></table>"))).captions).toMatchObject([{ text: "a\tb", grid: {} }]);
+    expect(asked.pictures).toBe(0);
+  });
+
+  it("change nothing of what is read as a structure, or lists them, and of coordinates", async () => {
+    const cell = (text: string) => html(`<table><tr><td>${text}</td><td>x</td></tr></table>`);
+    expect((await pasted("CCO", cell("CCO"))).atoms.join("")).toBe("CCO");
+    expect((await pasted(MOL, cell("MOL"))).atoms.join("")).toBe("CCO");
+    expect(await pasted("aspirin", cell("aspirin"))).toMatchObject({ captions: [], said: ["Paste failed: This SMILES could not be read: a is not an element."] });
+    const list = html("<table><tr><td>CCO</td><td>ethanol</td></tr><tr><td>CCN</td><td>ethylamine</td></tr></table>");
+    expect(await pasted("CCO\tethanol\nCCN\tethylamine", list)).toMatchObject({ captions: [], said: [NOTHING] });
+    expect(await pasted("", list)).toMatchObject({ captions: [], said: [NOTHING] });
+    const xyz = "O\t0.000\t0.000\t0.000\nH\t0.960\t0.000\t0.000\nH\t-0.240\t0.930\t0.000";
+    const water = await pasted(xyz, html(`<table>${xyz.split("\n").map((l) => `<tr>${l.split("\t").map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`));
+    expect([water.shown.length, water.captions]).toEqual([1, []]);
+  });
+
+  it("are what the text alone is, where the HTML holds no table, one cell alone, or a table among other words", async () => {
+    for (const [text, piece] of [
+      ["yellow oil", "<p>yellow <b>oil</b></p>"],
+      ["yellow oil", "<table><tr><td><b>yellow oil</b></td></tr></table>"],
+      ["see below\na\tb", "<p>see below</p><table><tr><td><b>a</b></td><td>b</td></tr></table>"],
+      ["a\tb", "<table><tr><td>a</td><td>b"  + "x".repeat(4_000_000)],
+    ]) {
+      const [alone, beside] = [(await pasted(text)).captions, (await pasted(text, html(piece))).captions];
+      expect(beside).toHaveLength(1);
+      expect(beside).toEqual(alone);
+    }
+  });
+
+  it("are not put down where they are more than the page takes at once, and it is said why; nor where they are all empty", async () => {
+    const row = `<tr>${"<td>a</td>".repeat(10)}</tr>`;
+    const many = await pasted("a\tb", html(`<table>${row.repeat(201)}</table>`));
+    expect([many.captions, many.said]).toEqual([[], [tooManyCells(201, 10)]]);
+    expect((await pasted("a\tb", html(`<table>${row.repeat(200)}</table>`))).captions).toHaveLength(1);
+    expect(await pasted("\t", html("<table><tr><td>&nbsp;</td><td></td></tr></table>"))).toMatchObject({ captions: [], said: [NOTHING] });
+  });
+});
+
+describe("a table's Copy as text", () => {
+  it("puts its text and an HTML table on the clipboard, and nothing else; pasted back it is an equal table", async () => {
+    const text = "entry\tyield (%)\n1\t4-MeOC6H4\n2\t\"x\"";
+    const p = await pasted("entry\tyield (%)\n1\t4-MeOC6H4\n2\t\"\"\"x\"\"\"");
+    const was = p.captions[0];
+    expect(was.text).toBe(text);
+    const steps = p.doc.history().undoDepth;
+    await act(async () => void (await p.clip.copyTable(was.id)));
+    expect((await readClipboard(["text"]))!.text).toBe("entry\tyield (%)\n1\t4-MeOC6H4\n2\t\"\"\"x\"\"\"");
+    expect((await readClipboard(["html"]))!.text).toContain("<td>4-MeOC<sub>6</sub>H<sub>4</sub></td>");
+    expect(await readClipboard(["meno", "mol", "rxn", "gvml", "emf", "png"])).toBeNull();
+    expect(p.doc.history().undoDepth).toBe(steps);
+    await act(async () => void (await p.clip.paste({ x: 30, y: 4 })));
+    const [, again] = p.doc.getState().captions!;
+    expect(again).toEqual({ ...was, id: again.id, x: 30, y: 4 });
+    expect(p.said).toEqual([]);
+  });
+
+  it("of what is no table leaves the clipboard as it was", async () => {
+    const p = await pasted("yellow oil");
+    await act(async () => void (await p.clip.copyTable(p.captions[0].id)));
+    expect((await readClipboard(["text"]))!.text).toBe("yellow oil");
+    expect(await readClipboard(["html"])).toBeNull();
   });
 });

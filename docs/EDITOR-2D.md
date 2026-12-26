@@ -2795,7 +2795,8 @@ V, as everywhere, and the same from the menus.
   format as Word and PowerPoint hand it back, a PNG); an RXN file; a MOL
   file; then plain text that is a MOL file or a SMILES (drawn by the
   engine, as a SMILES typed in Quick Add is); text holding coordinates;
-  text with tabs, a table (*A table*, below) - before a picture, as a
+  a table (*A table*, below) - in the
+  HTML beside the text, or else text with tabs - before a picture, as a
   spreadsheet gives one of its cells too -; a picture with none of these - a
   screenshot -, a picture on the page; and other text, words on the page.
   What goes on as a table or as words has its middle where the paste goes, is
@@ -6009,6 +6010,21 @@ All hover-based, as above.
     them; Backspace or Delete in an empty row takes the row away. What is
     pasted in a cell stays in it. Its top left corner stays where it is.
     Empty rows at its foot go as it is kept; emptied whole, it goes.
+  - *To and from other programs* (utils/tableOnClipboard): beside its text a
+    spreadsheet or a document puts HTML on the clipboard, and a paste takes
+    the table in it - its cells, and which letters are bold, in italics,
+    raised or lowered, whether an element, a style or a stylesheet's rule
+    says so. Nothing else of it is taken; a merged cell fills the first of
+    its places. A count that Meno sets low by itself is not marked. The HTML
+    is data (lib/htmlTable): read letter by letter, once through, with no
+    document made of it, so that nothing in it is run, fetched or followed.
+    It is read only where that table is all it holds, of two cells or more,
+    in no more than 4,000,000 letters; else the text is read, as it is where
+    there is no HTML. *Copy as text*, last under *Table* in its menu, puts
+    out tabbed text - a cell in quotes where a line is broken in it or it
+    begins with one - and an HTML table with letters as they are seen; pasted
+    back it is an equal table, but for its lines, widths, colours, typefaces
+    and what its numbers are tied to. *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
     they are to be at once (`MOST_EASED`). With an edge in the hand, what is

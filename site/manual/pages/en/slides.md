@@ -117,7 +117,7 @@ A number typed under a structure, such as *4* or *5a*, is that compound's number
 
 ## A table {#table}
 
-Copy cells from a spreadsheet and paste them on empty paper: they are a table, with its middle at the pointer. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
+Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
 
 To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Click to put the table down, and type in its first cell. Escape lets it go.
 
@@ -128,6 +128,7 @@ To begin with an empty table, double-click empty space, choose *Scheme*, then *T
 - To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again.
 - An empty row goes when you press Backspace in it.
 - Move, copy, delete and undo a table as you do words. It goes into slides, SVG, PDF and copied pictures as it looks on the page.
+- To take a table to a spreadsheet or a document, right-click it and choose *Table*, then *Copy as text*. Pasted there, it is cells or a table, not a picture.
 - A table of more than 2,000 cells is not pasted: copy a part of it.
 
 ## Arrows and cycles {#arrows}

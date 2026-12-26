@@ -3,10 +3,11 @@
  * spreadsheet's cells are copied; words where it has none; and neither where it lists structures as text - SMILES a line each, or a column
  * of them - which is no words to be set on the page.
  */
-import { listItem } from "../../../../lib/chem/captions";
+import { listItem, type WordsMark } from "../../../../lib/chem/captions";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { tableText, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { delimiterOf, records } from "../../../../lib/table";
+import { tableOfHtml } from "./tableOnClipboard";
 
 /** The most cells a table pasted has, and the most letters words pasted have: with more, nothing is put down and it is said why. Defaults, by how long as many take to be set (docs/EDITOR-2D.md, *A table*). */
 export const MOST_CELLS = 2000;
@@ -18,7 +19,7 @@ export const tooManyCells = (rows: number, columns: number) => `A table of ${row
 export const tooManyLetters = (letters: number) => `A text of ${letters} letters is more than the page takes at once: ${MOST_LETTERS}. Copy a part of it, or open it as a file.`;
 
 /** What a text goes on the page as; or why it does not. */
-export type TextPut = { text: string; grid?: WordsGrid } | { why: string };
+export type TextPut = { text: string; grid?: WordsGrid; marks?: WordsMark[] } | { why: string };
 
 /** Whether `said` is a SMILES of two atoms or more, as Meno reads one. */
 function isSmiles(said: string): boolean {
@@ -58,4 +59,19 @@ export function textPut(text: string): TextPut | null {
   if (rows.length * columns > MOST_CELLS) return { why: tooManyCells(rows.length, columns) };
   const cells = tableText(rows);
   return cells.trim() ? { text: cells, grid: {} } : null;
+}
+
+/**
+ * What a paste of `text`, and of the `html` beside it that says the same, is put on the page as: the HTML's table, its letters bold, in
+ * italics, raised and lowered as they are there; or, where it holds none, what the text alone is. A list of structures is neither, whichever
+ * of the two says it.
+ */
+export function pastePut(text: string | undefined, html: string | undefined): TextPut | null {
+  const said = text?.trim() ? text : undefined;
+  if (said && listsStructures(said)) return null;
+  const table = html ? tableOfHtml(html, MOST_CELLS) : null;
+  if (!table) return said ? textPut(said) : null;
+  if ("rows" in table) return { why: tooManyCells(table.rows, table.columns) };
+  if (!table.text.trim() || (!said && listsStructures(table.text))) return null;
+  return { text: table.text, grid: {}, ...(table.marks.length ? { marks: table.marks } : {}) };
 }

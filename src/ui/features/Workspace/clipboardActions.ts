@@ -33,8 +33,8 @@ import { markOfKey } from "./utils/markPlaces";
 import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
-import { textPut } from "./utils/textOnPage";
-import type { WordsGrid } from "../../../lib/chem/tableWords";
+import { tableAsText } from "./utils/tableOnClipboard";
+import { pastePut, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 import { flowLeaves, runningSteps } from "./workflow/leaves";
 
@@ -352,13 +352,13 @@ export function useClipboardActions(
             onCoordinates!(structures, at);
             return;
           }
-          // (text that holds none: a table where it has tabs - before a picture, as a spreadsheet gives one of its cells too -, else words,
-          //  after one: utils/textOnPage)
-          const put = text ? textPut(text) : null;
-          const onPage = (words: { text: string; grid?: WordsGrid }) => {
+          // (text that holds none: a table where the HTML beside it holds one, or it has tabs - before a picture, as a spreadsheet gives one of
+          //  its cells too -, else words, after one: utils/textOnPage)
+          const put = pastePut(text, (await readClipboard(["html"]).catch(() => null))?.text);
+          const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid });
+            const id = st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid, marks: words.marks });
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -395,6 +395,27 @@ export function useClipboardActions(
     [busy, store, onError, openFiles, onCoordinates, laying],
   );
 
+  /** Puts `items`, with no picture to wait for, on the clipboard: a copy begun before and still being made writes nothing over them. */
+  const putNow = useCallback(async (items: ClipItem[]) => {
+    ++begun.current;
+    const written = writeClipboard(items);
+    last.current = written.then(
+      () => true,
+      () => false,
+    );
+    await written;
+  }, []);
+
+  /** The table `id` as tabbed text and an HTML table, for a spreadsheet's cells and a document's table (utils/tableOnClipboard). */
+  const copyTable = useCallback(
+    (id: number) =>
+      copying(async () => {
+        const table = store.getState().captions.find((c) => c.id === id && c.grid);
+        if (table) await putNow(tableAsText(table)).catch((e: unknown) => onError(`Copy as text failed: ${e instanceof Error ? e.message : String(e)}`));
+      }),
+    [store, onError, putNow],
+  );
+
   const copySmiles = useCallback(
     () =>
       copying(async () => {
@@ -428,24 +449,18 @@ export function useClipboardActions(
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
           const { smiles, left } = reaction ?? smilesToCopy(p);
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
-          ++begun.current;
-          const written = writeClipboard([{ flavor: "text", text: smiles }]);
-          last.current = written.then(
-            () => true,
-            () => false,
-          );
-          await written;
+          await putNow([{ flavor: "text", text: smiles }]);
           // (stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
           if (left?.length) onError(`Copy as SMILES: ${STEREO_NOT_WRITTEN}.`, left);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }
       }),
-    [part, onError],
+    [part, onError, putNow],
   );
 
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, part }), [copy, cut, paste, dropPaste, copySmiles, part]);
+  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, dropPaste, copySmiles, copyTable, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";

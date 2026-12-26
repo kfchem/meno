@@ -3085,7 +3085,7 @@ function WorkspaceContent({
           tableChanges={(() => {
             if (menu.kind !== "caption" || menu.id == null || !store.getState().captions.some((x) => x.id === menu.id && x.grid)) return undefined;
             const id = menu.id;
-            return tableRowsAndColumns(store, id).map(({ change, name }) => ({
+            const changes = tableRowsAndColumns(store, id).map(({ change, name }) => ({
               name,
               // (the cell right-clicked, followed as rows and columns come and go beside it: the menu stays open)
               run: () => {
@@ -3093,6 +3093,12 @@ function WorkspaceContent({
                 if (at) tableCell.current = { menu, at: changeTable(store, id, change, at) };
               },
             }));
+            // (the whole table, for other programs: done with it, as a copy is, the menu closes)
+            const asText = () => {
+              closeMenu();
+              void clip.copyTable(id);
+            };
+            return [...changes, { name: "Copy as text", run: asText }];
           })()}
           words={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;

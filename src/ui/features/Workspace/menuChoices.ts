@@ -160,7 +160,7 @@ export function tableLinesChoice(table: { now: TableLines; set: (lines: TableLin
   return { name: "Lines", now: nowOf(options, ""), options };
 }
 
-/** A table's rows and columns put in beside the cell right-clicked, or that cell's taken away (utils/tableMenu): none is on, each pressed does so. */
+/** A table's rows and columns put in beside the cell right-clicked, or that cell's taken away (utils/tableMenu), and the table copied as text: none is on, each pressed does so. */
 export function tableChoice(changes: readonly { name: string; run: () => void }[]): ChoiceSet {
   return { name: "Table", now: "", options: changes.map((c) => ({ name: c.name, on: false, pick: c.run })) };
 }
