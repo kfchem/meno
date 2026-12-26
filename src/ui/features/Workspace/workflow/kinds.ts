@@ -1651,7 +1651,7 @@ export const briefOf = (o: Option) => o.brief ?? o.label.replace(/\s*\([^)]*\)/g
  * switch on by its label, a choice by its name and what is chosen ("Method: GFN2-xTB"), so that two choices alike never
  * read as one twice; several choices with one value said once, the options after it ("Set aside: parts, radicals"), after the
  * rest - so a choice that differs is read first, where a card cuts its line short. One of
- * none, a number that sets nothing (its `unset`) and a number not given yet, left out; or as `said` says it (a kind's
+ * none, a number that sets nothing (its `unset`), a number not given yet and a `quiet` one with its default, left out; or as `said` says it (a kind's
  * `how`, where Meno does it).
  */
 export function howOf(
@@ -1662,7 +1662,7 @@ export function howOf(
 ): string {
   const values = optionsOf(options, own);
   if (said) return said(values, bound);
-  const shown = shownOptions(options, values);
+  const shown = shownOptions(options, values).filter((o) => !o.quiet || values[o.id] !== o.default);
   // (each choice's value as said, and how many choices say it)
   const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label ?? String(values[o.id])) : null);
   const alike = new Map<string, Option[]>();

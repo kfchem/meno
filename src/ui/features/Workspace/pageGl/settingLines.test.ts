@@ -39,6 +39,11 @@ describe("a step's setting on its card", () => {
     for (const l of lines) expect(textWidth(l, 11)).toBeLessThanOrEqual(WORDS_COL + 1e-6);
   });
 
+  it("says what is asked about once it is chosen, and before that nothing of it", () => {
+    expect(settingOf("Check structures", howOf(CHECK_OPTIONS, { unsaid: "ask" }))).toBe("Check structures · Paired or not: Ask · Set aside: more than one part, too many bonds, no electrons, radicals");
+    expect(settingOf("Check structures", howOf(CHECK_OPTIONS, { carrier: "ask" }))).toBe("Check structures · N-H not placed: Ask · Set aside: more than one part, too many bonds, no electrons, radicals");
+  });
+
   it("is whole for every kind of step as it is first added, broken only between its parts where each fits a line", () => {
     for (const k of KINDS) {
       const text = settingOf(k.name, howOf(k.options ?? [], undefined, k.how));

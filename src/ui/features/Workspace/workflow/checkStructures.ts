@@ -39,8 +39,8 @@ export const CHECK_OPTIONS: readonly Option[] = [
   { id: "valence", label: "An atom with more bonds than it can have", brief: "Too many bonds", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep as drawn" }], default: "aside" },
   { id: "electrons", label: "A part with no electrons (H+)", brief: "No electrons", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: "radicals", label: "Radicals", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
-  { id: UNSAID, label: "Electrons in no bond, paired or not", brief: "Paired or not", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: "radicals", in: ["aside"] } },
-  { id: CARRIER, label: "An aromatic N-H the file does not place", brief: "N-H not placed", type: "choice", choices: [{ value: "keep", label: "Keep as drawn" }, { value: "ask", label: "Ask" }], default: "keep" },
+  { id: UNSAID, label: "Electrons in no bond, paired or not", brief: "Paired or not", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", quiet: true, when: { id: "radicals", in: ["aside"] } },
+  { id: CARRIER, label: "An aromatic N-H the file does not place", brief: "N-H not placed", type: "choice", choices: [{ value: "keep", label: "Keep as drawn" }, { value: "ask", label: "Ask" }], default: "keep", quiet: true },
 ];
 
 /**

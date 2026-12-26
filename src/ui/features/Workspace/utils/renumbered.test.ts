@@ -17,7 +17,7 @@ const full = (): Model => ({
     at(1, "C", 0, 0, { config: { set: { neighbours: [2, 3, 4, -1], sense: 1 } }, sgroups: [{ id: 8, type: "MUL", multiplier: 2, parent: 9 }, { id: 9, type: "MUL", multiplier: 3 }], joined: 2 }),
     at(2, "N", 1, 0, { unsure: { said: [ARRANGEMENT_SAID], as: "arrangement|N|0|1,1|1-3,1-4" }, stack: { id: 1, record: 0 } }),
     at(3, "O", -1, 0, { stack: { id: 1, record: 1 } }),
-    at(4, "C", 0, 1),
+    at(4, "C", 0, 1, { hChosen: [2, 3] }),
     at(5, "*", 0, 2),
   ],
   bonds: [
@@ -36,7 +36,9 @@ describe("a drawing on other numbers (utils/renumbered)", () => {
     expect([...to.groups]).toEqual([[8, 106], [9, 107]]);
     expect([...to.bonds]).toEqual([[11, 108], [12, 109], [13, 110], [14, 111]]);
     expect(next).toEqual({ id: 112, joined: 6, stack: 4 });
-    const [c, n, o] = model.atoms;
+    const [c, n, o, last] = model.atoms;
+    // (the atoms that could have carried its H)
+    expect(last).toMatchObject({ id: 104, hChosen: [102, 103] });
     expect(c).toMatchObject({ id: 101, config: { set: { neighbours: [102, 103, 104, -1], sense: 1 } }, sgroups: [{ id: 106, parent: 107 }, { id: 107 }], joined: 5 });
     expect(n).toMatchObject({ id: 102, unsure: { as: "arrangement|N|0|1,1|101-103,101-104" }, stack: { id: 3, record: 0 } });
     expect(o).toMatchObject({ id: 103, stack: { id: 3, record: 1 } });
