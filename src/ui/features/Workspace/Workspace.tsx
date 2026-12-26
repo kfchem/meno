@@ -187,7 +187,7 @@ import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
-import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
+import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
@@ -643,7 +643,7 @@ function WorkspaceContent({
   const redrawn = layingNow.find((l) => l.what !== "arriving");
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   // (one that takes over a second, or a drawing made flat, is said there too)
-  const { begin: beginCleaning, end: endCleaning } = useCleanUpUnderWay(layingBegun);
+  const { begin: beginCleaning, end: endCleaning, undone: cleaningUndone } = useCleanUpUnderWay(layingBegun, documentOf(store));
   const runCleanUp = useCallback(
     (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
@@ -652,8 +652,8 @@ function WorkspaceContent({
       const shown = cleanedInView(store, camRef.current, domRef.current);
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
-          // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
-          //  by the chemist, nothing said; anything else, a failure)
+          // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
+          //  chemist, nothing said; anything else, a failure)
           if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms);
           const said = failureSaid(e);
           if (said) setChemError(said);
@@ -1552,7 +1552,10 @@ function WorkspaceContent({
       if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
-      return s.holdUndo(n);
+      if (s.holdUndo(n)) return true;
+      // (nor does a Clean-up asked for since come after all)
+      cleaningUndone(n);
+      return false;
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
     const lost = letLostGesturesGo(window, () => store.getState(), escape);
@@ -1561,7 +1564,7 @@ function WorkspaceContent({
       lost();
       press.off();
     };
-  }, [active, store, dropPaste]);
+  }, [active, store, dropPaste, cleaningUndone]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -1658,7 +1661,7 @@ function WorkspaceContent({
       const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named }, { arrows, pluses, cycles });
       return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(partAtMenu, options, { part: store.getState().sel }) } : undefined;
     }
-    const around = menu.selection === "here" ? atomsTaken(model, sel) : structureAt(menu.kind, menu.id);
+    const around = askedAtMenu(store.getState(), menu, structureAt(menu.kind, menu.id));
     if (around == null) return undefined;
     const rows = cleanUpRowsAt(model, around, named, { arrows, pluses, cycles });
     return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
@@ -3552,11 +3555,7 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
-          onCleanUp={() => {
-            const st = store.getState();
-            // (beside the selection, what the key cleans, whole: the structures of a set selected with it too)
-            runCleanUp(menu.selection !== "here" ? structureAt(menu.kind, menu.id) : menu.kind == null ? askedByKey(st, null).around : atomsTaken(st.model, st.sel));
-          }}
+          onCleanUp={() => runCleanUp(askedAtMenu(store.getState(), menu, structureAt(menu.kind, menu.id)))}
           cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
             // (the key, with a selection, cleans each structure it holds only some of by its part; with a set selected, the set's too)

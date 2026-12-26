@@ -7,7 +7,7 @@ export function samePage(a: WorkspaceDocument, b: WorkspaceDocument): boolean {
 }
 
 /** The same value, or the same all the way down - what is not there and what is undefined alike, a number to within its rounding. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;

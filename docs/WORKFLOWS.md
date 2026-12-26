@@ -2152,7 +2152,8 @@ and nothing selected (`chem/cleanUpAsked` `askedByKey`).
 - The page is free meanwhile: the structures are laid out off its thread, a
   few at a time. A Clean-up - this or any other - that takes over a second
   says so at the page's corner, *Cleaning up* with its time and *Stop*, which
-  ends it there and then with nothing moved. What cannot be laid out is left
+  ends it there and then with nothing moved. A structure edited meanwhile
+  stays as it was made, the others cleaned; what cannot be laid out is left
   as drawn and named, the others cleaned (docs/EDITOR-2D.md).
 
 ### Restraints wired in

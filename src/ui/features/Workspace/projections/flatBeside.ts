@@ -13,8 +13,9 @@ import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
-import type { LabelDrawnOut, Relayout, WrittenAsLabel } from "../document";
-import { drawnAfresh, DRAWN_FLAT, freeIdsOf, partOf, tiesOf, whileUnchanged, type CleanUpPage } from "../chem/cleanUp";
+import type { LaidAnew, Relayout } from "../document";
+import { laidOnFreeIds, watchStructures } from "../chem/meanwhile";
+import { drawnAfresh, DRAWN_FLAT, freeIdsOf, partOf, tiesOf, type CleanUpPage } from "../chem/cleanUp";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
 import { stereoOf } from "../chem/engineLayout";
@@ -326,7 +327,8 @@ function withEdits(m: Model, edits: { atoms: Relayout["atoms"]; bonds: Relayout[
  * *Draw flat* on the rings `rings` of the page `store` (those drawn with depth): each structure that keeps no other projection laid out flat
  * whole through the one door, as Clean-up's *Draw flat* lays it out; in each that keeps one, the rings laid flat beside it (`flatBeside`) -
  * all of it one step (store `relayout`), at true size as every layout is. What is said where it cannot be done, nothing moved; null where it
- * was. Throws `CleanUpSuperseded` where the drawing changed while it was worked out, `CleanUpStopped` where `stop` ended (nothing moved,
+ * was. A structure edited while it was worked out stays as the chemist made it, the others go on (chem/meanwhile). Throws
+ * `CleanUpSuperseded` where every one was, `CleanUpStopped` where `stop` ended (nothing moved,
  * nothing said): what is asked of the engine is let go of then.
  */
 export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly number[])[], stop?: AbortSignal): Promise<string | null> {
@@ -338,45 +340,58 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
   // (each H something on the page refers to drawn again, the same atom, as Clean-up draws it: chem/cleanUp `hydrogensReferredTo`)
   // (and no group written that an arrow or an atom map on the page has atoms of)
   const { referred, tied } = tiesOf(store.getState());
-  const changes: Relayout[] = [];
-  const labels: WrittenAsLabel[] = [];
-  const drawnOut: LabelDrawnOut[] = [];
-  const ids = freeIdsOf(store.getState());
-  const { signal, over, end } = whileUnchanged(store, held, stop);
+  const firstFree = store.getState().nextId;
+  const ids = freeIdsOf({ nextId: firstFree });
+  const all = [...whole.map((atoms) => ({ ids: atoms, rings: null })), ...beside];
+  const watched = watchStructures(store, all.map((s) => s.ids), stop);
+  const { signal, over } = watched;
+  /** The `k`th laid out: its changes, or what is said where it cannot be. */
+  const laidFlat = async (k: number): Promise<LaidAnew | string> => {
+    const { ids: atoms, rings: on } = all[k];
+    const part = partOf(model, atoms);
+    const from = { kind: "drawn", expanded, ids, referred, tied, signal: watched.signalOf(k) } as const;
+    if (!on) return drawnAfresh(part, from, DRAWN_FLAT, style);
+    // (every group drawn out to be laid out: no label is written on what is laid flat beside what stays as drawn, and one written there
+    //  already stays as it is, moved with its atom - so nothing drawn out of a label goes on the page)
+    const c = await drawnAfresh(part, from, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
+    if (c.labels.length) return FLAT_NOT_BESIDE;
+    const made = flatBeside(part, on, c.change);
+    return "refused" in made ? made.refused : { change: made, labels: [], drawnOut: [] };
+  };
+  const laid: (LaidAnew | null)[] = [];
   try {
-    for (const atoms of whole) {
-      const c = await drawnAfresh(partOf(model, atoms), { kind: "drawn", expanded, ids, referred, tied, signal }, DRAWN_FLAT, style);
-      changes.push(c.change);
-      labels.push(...c.labels);
-      drawnOut.push(...c.drawnOut);
+    for (let k = 0; k < all.length; k++) {
+      const one = await laidFlat(k).catch((e: unknown) => (watched.stands(k) ? Promise.reject(e) : null));
+      if (typeof one === "string" && watched.stands(k)) return one;
+      laid.push(typeof one === "string" ? null : one);
     }
-    for (const s of beside) {
-      const part = partOf(model, s.ids);
-      // (every group drawn out to be laid out: no label is written on what is laid flat beside what stays as drawn, and one written there
-      //  already stays as it is, moved with its atom - so nothing drawn out of a label goes on the page)
-      const c = await drawnAfresh(part, { kind: "drawn", expanded, ids, referred, tied, signal }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
-      if (c.labels.length) return FLAT_NOT_BESIDE;
-      const made = flatBeside(part, s.rings, c.change);
-      if ("refused" in made) return made.refused;
-      changes.push(made);
-    }
+    // (on the page between two of the chemist's steps, never into one: chem/meanwhile)
+    await watched.free();
   } catch (e) {
     throw signal.aborted ? over() : e;
   } finally {
-    end();
+    watched.end();
   }
-  if (signal.aborted || store.getState().model !== held) throw over();
-  store.getState().relayout({
-    change: {
-      atoms: changes.flatMap((c) => c.atoms),
-      bonds: changes.flatMap((c) => c.bonds),
-      added: changes.flatMap((c) => c.added ?? []),
-      removed: changes.flatMap((c) => c.removed ?? []),
-      eta: changes.flatMap((c) => c.eta ?? []),
-      ...gapsOfAll(changes),
-    },
-    labels,
-    drawnOut,
-  });
+  if (signal.aborted) throw over();
+  const still = laid.flatMap((l, k) => (l && watched.stands(k) ? [l] : []));
+  const changes = still.map((l) => l.change);
+  store.getState().relayout(
+    laidOnFreeIds(
+      {
+        change: {
+          atoms: changes.flatMap((c) => c.atoms),
+          bonds: changes.flatMap((c) => c.bonds),
+          added: changes.flatMap((c) => c.added ?? []),
+          removed: changes.flatMap((c) => c.removed ?? []),
+          eta: changes.flatMap((c) => c.eta ?? []),
+          ...gapsOfAll(changes),
+        },
+        labels: still.flatMap((l) => l.labels),
+        drawnOut: still.flatMap((l) => l.drawnOut),
+      },
+      firstFree,
+      store.getState().nextId - firstFree,
+    ),
+  );
   return null;
 }

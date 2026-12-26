@@ -807,7 +807,7 @@ kept for one kind of job goes by one rule, written once
 | --- | --- | --- | --- | --- |
 | `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
-| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* the drawing changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
+| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
 | `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |

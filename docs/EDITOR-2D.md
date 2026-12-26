@@ -3951,9 +3951,9 @@ All hover-based, as above.
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step. A centre
   whose wedges say no configuration is laid out with none, ringed, the
-  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
-  redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said. A drawing
+  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An edit
+  made while Clean-up is still working leaves it going on - *A Clean-up goes on
+  beside an edit*, below. A drawing
   Clean-up lays out just as it is - cleaned up already - is left as it
   is, with no undo step: a structure whose every atom lies within a ten
   thousandth of a bond of where it is laid out - one cleaned up, its places
@@ -7502,8 +7502,17 @@ hundred some minutes, so a layout a person asked for has ten
   undo of its own. What is selected, a set, a step or a conversation being
   dragged holds it too: it comes where it was asked for, once that is let
   go (`store/gesture.ts` `carrying`, `onceFree`).
-- *Clean-up and Draw flat are of the drawing they were asked of*: any change
-  to it ends them, and the drawing stays as it is.
+- *A Clean-up goes on beside an edit*, and so does *Draw flat*
+  (`chem/meanwhile.ts`): each structure asked about is watched on its own. One
+  changed meanwhile - an atom or a bond of it, one more on it, one gone, moved -
+  is let go of there and then, stays as it was made, and nothing is said of it;
+  the others are laid out just as with nothing done, and put on the page as it
+  is by then, as one step apart from the edit's own. It comes between two
+  steps, never into a drag or a word being typed, and what it draws out of a
+  label takes ids the page has not given out meanwhile. Drawn alike across an
+  arrow, a product follows the starting material as it lies by then. Every
+  structure changed, or an undo that goes back to before it was asked for,
+  ends it quietly, with nothing moved; an undo of what was done since does not.
 - Layouts are worked out one after another: what is asked for behind a long
   one waits for it, and says so in the same way.
 

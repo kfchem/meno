@@ -1172,8 +1172,8 @@ describe("a sandwich drawn by hand, a bond from the metal to each ring atom (the
 describe("a Clean-up the chemist's own edit overtakes", () => {
   it("ends quietly where the structure changed under it: nothing said, nothing moved", async () => {
     const { store } = canvas(model);
-    const asked = cleanUp(store);
-    store.getState().addAtom(50, 50);
+    const asked = cleanUp(store, 1);
+    store.getState().deleteAtom(4);
     const edited = store.getState().model;
     await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
     expect(store.getState().model).toBe(edited);
@@ -1182,8 +1182,8 @@ describe("a Clean-up the chemist's own edit overtakes", () => {
 
   it("ends quietly where an undo changed it", async () => {
     const { doc, store } = canvas(model);
-    store.getState().addAtom(50, 50);
-    const asked = cleanUp(store);
+    store.getState().deleteAtom(4);
+    const asked = cleanUp(store, 1);
     doc.undo();
     const undone = store.getState().model;
     await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
