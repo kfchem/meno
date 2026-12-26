@@ -97,6 +97,14 @@ export function frontDrawn(ring: readonly number[], edges: readonly EdgeDrawn[])
   return front.size && front.size < ring.length ? front : null;
 }
 
+/** The atoms of `ring` behind by its edges as they are drawn: a hashed wedge's at its broad end, where nothing is drawn in front. Null where none is, or all are. */
+export function backDrawn(ring: readonly number[], edges: readonly EdgeDrawn[]): Set<number> | null {
+  if (frontDrawn(ring, edges)) return null;
+  const own = new Set(ring);
+  const back = new Set(edges.flatMap((b) => (own.has(b.a) && own.has(b.b) && !b.display && b.stereo === "down" ? [(b.narrow ?? b.a) === b.a ? b.b : b.a] : [])));
+  return back.size && back.size < ring.length ? back : null;
+}
+
 /** How far each atom of `ring` is kept nearer the reader than their middle; 0 for each where no depth is kept. */
 export function overMiddle(ring: readonly number[], at: (a: number) => { z?: number | null }): number[] {
   const depths = ring.map((a) => at(a).z ?? 0);
@@ -110,9 +118,10 @@ export function overMiddle(ring: readonly number[], at: (a: number) => { z?: num
  */
 export function senseDrawn(ring: readonly number[], metal: number, at: (a: number) => Seen, edges: readonly EdgeDrawn[]): 1 | -1 | null {
   const c = middle(ring, at);
-  // (the way the ring comes toward the reader: to the atoms in front, else along the depths its atoms are kept with)
+  // (the way the ring comes toward the reader: to the atoms in front, away from those behind, else along the depths its atoms are kept with)
   const front = frontDrawn(ring, edges);
-  const near = front ? ring.map((a) => (front.has(a) ? 1 : 0)) : overMiddle(ring, at);
+  const back = backDrawn(ring, edges);
+  const near = front ? ring.map((a) => (front.has(a) ? 1 : 0)) : back ? ring.map((a) => (back.has(a) ? -1 : 0)) : overMiddle(ring, at);
   let [gx, gy] = [0, 0];
   ring.forEach((a, k) => {
     gx += near[k] * (at(a).x - c.x);

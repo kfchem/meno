@@ -243,7 +243,7 @@ describe("a drawing kept as a template, and its name typed", () => {
         { id: 1, x: a.x, y: a.y, text: "1a", of: { atom: ids[0] }, number: true },
         { id: 2, x: a.x, y: a.y, text: "endo", of: { atom: ids[0] } },
       ],
-      model: { ...from.st().model, atoms: from.st().model.atoms.map((x) => (x.id === ids[0] ? { ...x, unsure: "?" as never, stack: { id: 1 } as never } : x)) },
+      model: { ...from.st().model, atoms: from.st().model.atoms.map((x) => (x.id === ids[0] ? { ...x, unsure: { said: ["C or G?"], as: "C" }, stack: { id: 1 } as never } : x)) },
     };
     const part = templateTaken(page, templateSelected(page).of)!;
     expect(part.captions?.map((c) => c.text)).toEqual(["endo"]);

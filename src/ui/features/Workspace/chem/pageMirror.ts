@@ -12,6 +12,7 @@
  * conformer reflected through a plane - every x turned - and its R and S
  * turned.
  */
+import { pairingIn3d, pairsOf } from "../../../../lib/chem/arrangement";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { identitiesAsked } from "./identityOff";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
@@ -20,6 +21,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readIn } from "./drawing";
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
+import { arrangementMarked } from "../utils/arrangement";
 import { facesShown } from "./facesDrawn";
 import { identityInputOf } from "./identityOf";
 import { placesSaid, type StructurePlace } from "./placesSaid";
@@ -155,6 +157,25 @@ export function notKept(c: Pick<Conformers, "frames">, part: Model, isomer: Isom
   for (const x of isomer.axes ?? []) if (!c.frames.every((f) => axisHeld(f, x))) out.push({ of: "axis", atoms: [...x.atoms] });
   for (const x of isomer.cumulated ?? []) if (!c.frames.every((f) => runHeld(f, x))) out.push({ of: "cumulated double bonds", atoms: [...x.atoms] });
   return out;
+}
+
+/**
+ * The metals (`arrangedCentre`) whose donors conformers do not have across from each other as their drawing gives them, in any frame
+ * (`otherwise`), and those of which it says nobody gave which are (`open`: utils/arrangement) - what was made is one of the ways they can
+ * be, and nobody's choice. By their places in the drawing.
+ */
+export function arrangementsMade(c: Pick<Conformers, "frames">, part: Model): { otherwise: number[]; open: number[] } {
+  const { input } = identityInputOf(part);
+  const said = (pairs: readonly (readonly [number, number])[]) => pairs.map(([p, q]) => (p < q ? `${p}-${q}` : `${q}-${p}`)).sort().join(" ");
+  const kept = (f: number[], x: { metal: number; pairs: readonly (readonly [number, number])[] }) => {
+    const donors = x.pairs.flat();
+    const partner = pairingIn3d(placeOf(f, x.metal), donors.map((i) => placeOf(f, i)));
+    return !!partner && said(pairsOf(donors, partner)) === said(x.pairs);
+  };
+  return {
+    otherwise: (input.arrangements ?? []).filter((x) => !c.frames.every((f) => kept(f, x))).map((x) => x.metal),
+    open: part.atoms.flatMap((a, i) => (arrangementMarked(a, part.atoms, part.bonds) ? [i] : [])),
+  };
 }
 
 /** A frame's place of atom `i`. */

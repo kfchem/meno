@@ -1896,7 +1896,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * SMILES; `arranged`, of such a drawing, the metals (by id) whose arrangement its input gave: their donors kept opposite each other as it
  * has them, and not marked as not given. `unplaced`: a structure nobody has drawn yet - Meno's own reading of a SMILES, its atoms not laid
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
- * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out. `signal`: `From.signal`.
+ * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
+ * form is known only from its first layout. `signal`: `From.signal`.
  */
 export async function laidOut(
   model: Model,
@@ -1907,13 +1908,23 @@ export async function laidOut(
   arranged: ReadonlySet<number> = new Set(),
   unplaced = false,
   signal?: AbortSignal,
+  options: CleanUpOptions = PLACED,
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, PLACED, style));
-  if (piecesOf(whole).length < 2) return whole;
+  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, options, style));
+  // (a complex too, though it is one piece: a metal's four bonds, as they grew, are nearer the X or the upright cross, and the key lays it
+  //  out in that form - so what is put down is what the key gives. Where the key refuses it, it stays as laid out)
+  const alone = piecesOf(whole).length < 2;
+  if (alone && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
   const ids = freeIdsOf({ nextId: nextFree(whole) });
-  const pieces = await Promise.all(fragmentsOf(whole, false).map((atoms) => drawnAfresh(partOf(whole, atoms), { kind: "drawn", ids, signal }, PLACED, style)));
+  const again = (atoms: Set<number>) =>
+    drawnAfresh(partOf(whole, atoms), { kind: "drawn", ids, signal }, options, style).catch((e: unknown) => {
+      if (!alone || signal?.aborted) throw e;
+      return null;
+    });
+  const pieces = (await Promise.all(fragmentsOf(whole, false).map(again))).flatMap((p) => p ?? []);
+  if (!pieces.length) return whole;
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
 

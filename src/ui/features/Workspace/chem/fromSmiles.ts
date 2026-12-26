@@ -3,6 +3,7 @@ import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
+import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -16,7 +17,7 @@ import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type NotShown as MarkNotShown, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
 import { octahedronUnshownSaid } from "../../../../lib/chem/smilesMeaning";
 import { drawingOf as drawingOfModel } from "./drawing";
-import { identityInputOf } from "./identityOf";
+import { identityInputOf, labelsDrawnOut } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
@@ -342,7 +343,7 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  */
 async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): ReturnType<typeof unplacedLaidOut> {
   const { atoms, ...unplaced } = smilesUnplaced(smiles);
-  const laid = await unplacedLaidOut(unplaced, style, signal);
+  const laid = await unplacedLaidOut(unplaced, style, signal, true);
   // (`shown`, by the SMILES's atoms: a plain H it writes on a marked centre is none of the drawing's)
   return { ...laid, shown: new Set([...laid.shown].map((i) => atoms[i])) };
 }
@@ -352,7 +353,7 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSi
  * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom; and `faces`, which face of its rings bound face-on
  * their metals are on, where the molecule in 3D shows it (a SMILES says it by its marks: chem/facesDrawn). One path, so that a compound has one drawing.
  */
-export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
+export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput & Pick<IdentityInput, "shaped">; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal, byName = false): Promise<{ model: Model; lost: NotShown | null; shown: ReadonlySet<number>; across: boolean }> {
   if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null, shown: new Set(), across: true };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
@@ -370,9 +371,19 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
+  // (before that, `byName`: with the groups a chemist writes by name written so, as Clean-up writes them - two triphenylphosphines side by
+  //  side on a palladium have no room drawn out, and as PPh3 they do: what the text gives is drawn, rather than said not to be given)
   let across = true;
-  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal).catch((e: unknown) => {
-    if (!marks.length || e instanceof LetGo || e instanceof NotInTime) throw e;
+  const asSet = (options?: CleanUpOptions) => laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, options);
+  const over = (e: unknown) => !marks.length || e instanceof LetGo || e instanceof NotInTime;
+  const named = async (e: unknown) => {
+    if (!byName || over(e)) throw e;
+    const drawn = await asSet(CLEAN_UP_DEFAULTS);
+    if (marksKept(drawn, marks) !== drawn) throw e;
+    return drawn;
+  };
+  const laid = await asSet().catch(named).catch((e: unknown) => {
+    if (over(e)) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
     across = false;
     return laidOut(model, style, { ...given, shaped: undefined }, opened, true, new Set(), true, signal);
@@ -488,11 +499,13 @@ export function marksKept<M extends Model>(model: M, marks: readonly MarkById[])
     return said.length ? { ...a, unsure: { ...a.unsure!, said } } : (({ unsure: _u, ...rest }) => rest)(a);
   };
   const given: M = model.atoms.some(mine) ? { ...model, atoms: model.atoms.map((a) => (mine(a) ? unmarked(a) : a)) } : model;
-  const drawing = drawingOfModel(given);
+  // (a donor written by its name read as the group it stands for, as identity reads it)
+  const whole = labelsDrawnOut(given);
+  const drawing = drawingOfModel(whole);
   const at = (id: number) => drawing.index.get(id);
   const key = (pairs: readonly (readonly [number, number])[]) => pairs.map(([p, q]) => (p < q ? `${p},${q}` : `${q},${p}`)).sort().join(" ");
   // (the pairs as identity reads them - the earlier picture's too, where it is one structure: chem/identityOf `identityInputOf`)
-  const { input } = identityInputOf(given);
+  const { input } = identityInputOf(whole);
   const read = new Map((input.arrangements ?? []).map((x) => [x.metal, x.pairs]));
   // (the mark's pairs, or pairs that make the same structure with them - the earlier picture read by one of its alike readings)
   const same = (i: number, pairs: readonly (readonly [number, number])[]) => {
@@ -511,7 +524,8 @@ export function marksKept<M extends Model>(model: M, marks: readonly MarkById[])
   );
   if (!wrong.size) return given;
   // (only the metals found wrong asked: every other atom set aside as given)
-  return { ...given, ...arrangementsMarked(given, new Set(given.atoms.map((a) => a.id).filter((id) => !wrong.has(id)))) };
+  const open = new Map(arrangementsMarked(whole, new Set(whole.atoms.map((a) => a.id).filter((id) => !wrong.has(id)))).atoms.map((a) => [a.id, a.unsure]));
+  return { ...given, atoms: given.atoms.map((a) => (wrong.has(a.id) && open.get(a.id) ? { ...a, unsure: open.get(a.id) } : a)) };
 }
 
 /**

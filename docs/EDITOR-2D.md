@@ -4262,6 +4262,9 @@ All hover-based, as above.
     to each other is not given." (`arrangementAs`, docs/LAYOUT-2D.md, *A
     metal with four bonds*). Moving its donors round - setting which lie
     next to which - takes the mark away; one the chemist drew carries none.
+    The mark goes with the drawing wherever it goes: turned over, copied
+    and pasted, kept as a template, saved, and written to a MOL, SD or RXN
+    file and read back (docs/CTFILE.md, *Drawing*).
     A metal of six donors from such an input is marked the same where its
     donors could be set round it with other pairs across (cis or trans, fac
     or mer), and so is a main-group atom of six bonds, SF4Cl2's S, in its

@@ -2604,7 +2604,11 @@ as R and S are, cannot be told from its neighbours'.
   configurations its making did not hold names each atom by its number in
   the molecule's own order, and says that it is that (`chem/placesSaid`):
   "configuration at atoms 9 and 18 (atom order) not kept in 3D", "the
-  double bond 3=4 (atom order)". A haptic bond's star (*) is no atom, and
+  double bond 3=4 (atom order)". So it does a metal whose donors do not
+  stand across from each other as they are drawn - "arrangement round atom 1
+  (atom order) not kept in 3D" - and one whose arrangement nobody gave
+  ("... not given: this is one it can have"), since what was made shows one
+  of them all the same (`arrangementRows`, `chem/make3d.ts`). A haptic bond's star (*) is no atom, and
   is not counted; nor is a label bound to a metal through its ring or its
   pi system (Cp, cod), whose own atoms come after the drawing's
   (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the

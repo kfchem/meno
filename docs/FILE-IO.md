@@ -734,8 +734,9 @@ Each point is resolved by the plan below (see *Every point resolved*).
       centre only an isotope makes one (`C[C@H]([2H])CC`) keeps its
       configuration, and so does each `*`, a group left open, which a
       template numbers (`F[C@](*)(*)Cl`). Where the door cannot keep a marked metal's pairs
-      it lays the structure out once more with none set, and the metal is
-      marked as not given where its pairs drawn are not the mark's. One typed, pasted or
+      it lays the structure out again with its large groups written by name,
+      then, where that has not the pairs either, with none set, and the
+      metal is marked as not given. One typed, pasted or
       made by a step keeps each atom class as its atom's map number
       (`[CH3:1]`), and a bracket atom one or two short of the H's the
       page counts there is a radical - one unpaired electron a doublet

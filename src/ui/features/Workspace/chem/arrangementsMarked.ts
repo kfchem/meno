@@ -54,25 +54,7 @@ function hydrogensAsAtoms(v: FourView, a: number): FourView {
  * same model where there is none.
  */
 export function arrangementsMarked(model: Model, arranged: ReadonlySet<number> = new Set()): Model {
-  const drawing = drawingOf(model);
-  const nb = model.atoms.map(() => [] as number[]);
-  const orders = new Map<string, number>();
-  for (const b of drawing.bonds) {
-    nb[b.a].push(b.b);
-    nb[b.b].push(b.a);
-    orders.set(pairKey(b.a, b.b), b.order);
-  }
-  const view = {
-    el: (i: number) => model.atoms[i].el,
-    charge: (i: number) => model.atoms[i].charge ?? 0,
-    hs: (i: number) => drawing.atoms[i].hs,
-    neighbours: (i: number) => nb[i],
-    order: (p: number, q: number) => orders.get(pairKey(p, q)) ?? 1,
-  };
-  const input: IdentityInput = {
-    atoms: model.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: drawing.atoms[i].hs })),
-    bonds: boundThrough(model, drawing.bonds),
-  };
+  const { input, view } = donorsRead(model);
   let marked = false;
   const atoms = model.atoms.map((a, i) => {
     if (arranged.has(a.id)) return a;
@@ -81,6 +63,31 @@ export function arrangementsMarked(model: Model, arranged: ReadonlySet<number> =
     return { ...a, unsure: { said: [arrangementSaid(a.el)], as: arrangementAs(a, model.atoms, model.bonds) } };
   });
   return marked ? { ...model, atoms } : model;
+}
+
+/** What `arrangementNotGiven` is asked of a drawing: the structure, its labels as they are written, and each atom's neighbours in it. */
+export function donorsRead(model: Model): { input: IdentityInput; view: FourView } {
+  const drawing = drawingOf(model);
+  const atoms = model.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: drawing.atoms[i].hs }));
+  return { input: { atoms, bonds: boundThrough(model, drawing.bonds) }, view: viewOf({ atoms, bonds: drawing.bonds }) };
+}
+
+/** A structure's atoms and each one's neighbours, as a metal's donors are read (lib/layout/perceive `FourView`). */
+export function viewOf({ atoms, bonds }: { atoms: readonly { el: string; charge?: number; hs?: number }[]; bonds: readonly { a: number; b: number; order: number }[] }): FourView {
+  const near = atoms.map(() => [] as number[]);
+  const orders = new Map<string, number>();
+  for (const { a, b, order } of bonds) {
+    near[a].push(b);
+    near[b].push(a);
+    orders.set(pairKey(a, b), order);
+  }
+  return {
+    el: (i) => atoms[i].el,
+    charge: (i) => atoms[i].charge ?? 0,
+    hs: (i) => atoms[i].hs ?? 0,
+    neighbours: (i) => near[i],
+    order: (p, q) => orders.get(pairKey(p, q)) ?? 1,
+  };
 }
 
 /**

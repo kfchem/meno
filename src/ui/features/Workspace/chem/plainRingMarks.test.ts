@@ -129,7 +129,20 @@ describe("a SMILES's marks at the atoms of a ring bound to a metal", () => {
         };
         expect(byHand.bonds.filter((b) => b.stereo === "up")).toHaveLength(third === "wedge" ? 3 : 2);
         for (const [way, x] of ways(byHand)) expect(said(x), `${k}, ${third}, ${way}`).toBe("C12C3C4C5C1[Fe]23451234C5C1C2C3C54");
+        // (nor anything said to be left out of it: a wedge in the ring is its depth)
+        for (const [way, x] of ways(byHand)) expect(smilesToCopy(x).left, `${k}, ${third}, ${way}`).toEqual([]);
       }
+  });
+
+  it("wedges out of the ring that do not read together are still said to be left out", async () => {
+    // (one of its carbons, joined to the metal by a line: its methyl and the metal both on wedges, and which of its two neighbours in the ring
+    //  is behind is not said)
+    const m = linesToMiddles(noFace(flat(await drawn(`C[C]12[CH]3[CH]4[CH]5[CH]1[Fe]23451678${CP}`))));
+    const own = m.atoms[1].id;
+    const wide = new Set([m.atoms[0].id, m.atoms.find((a) => a.el === "Fe")!.id]);
+    const both: Model = { ...m, bonds: m.bonds.map((b) => ((b.a === own && wide.has(b.b)) || (b.b === own && wide.has(b.a)) ? { ...b, stereo: "up", narrow: own } : b)) };
+    expect(smilesToCopy(both).left).toEqual([own]);
+    expect(smilesToCopy(m).left).toEqual([]);
   });
 
   it("a wedge drawn at one of them, the metal joined to each by a line, is a mark of its own", async () => {
