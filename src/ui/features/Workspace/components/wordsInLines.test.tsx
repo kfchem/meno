@@ -16,7 +16,7 @@ import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
 import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
 import { OVER_ALL } from "../pageGl/levels";
 import { pageEvents } from "../utils/pageEvents";
-import { wordsAsLaid, type Laid } from "../utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid, type Laid } from "../utils/arrowWords";
 import type { WordsEditor } from "../utils/wordsEditor";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import CaptionTyping2D from "./CaptionTyping2D";
@@ -74,6 +74,8 @@ function nothingDrawn(dom: Part): object {
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const em = opts.fontPx;
 const LONG = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+/** Words an arrow is drawn out for whole, with nothing beside it. */
+const FITTING = "Pd(PPh3)4, KF, dioxane, rt";
 
 /** A page with an arrow, and `text` over it where it is put down there. */
 async function page(text: string | null = LONG) {
@@ -202,6 +204,19 @@ async function page(text: string | null = LONG) {
       for (const k of [0.5, 1]) await act(async () => void win.dispatchEvent(pageEvent("pointermove", to(at.x + k * dx, at.y + k * dy))));
       await act(async () => void win.dispatchEvent(pageEvent("pointerup", to(at.x + dx, at.y + dy))));
     },
+    /** Words pressed at a place, and taken to another. */
+    take: async (from: { x: number; y: number }, into: { x: number; y: number }) => {
+      let down: ((e: unknown) => void) | null = null;
+      three.scene.traverse((o) => {
+        const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: (e: unknown) => void } } }).__r3f?.handlers?.onPointerDown;
+        const on = (m: THREE.Object3D) => m instanceof THREE.Mesh && Math.abs(from.x - place(m).x) <= m.scale.x / 2 && Math.abs(from.y - place(m).y) <= m.scale.y / 2;
+        if (h && o.children.some(on)) down = h;
+      });
+      const to = (p: { x: number; y: number }) => ({ clientX: 400 + 20 * p.x, clientY: 300 - 20 * p.y, pointerId: 1, button: 0, buttons: 1 });
+      await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: pageEvent("pointerdown", to(from)) }));
+      for (const k of [0.5, 1]) await act(async () => void win.dispatchEvent(pageEvent("pointermove", to({ x: from.x + k * (into.x - from.x), y: from.y + k * (into.y - from.y) }))));
+      await act(async () => void win.dispatchEvent(pageEvent("pointerup", to(into))));
+    },
     /** The right edge of the words, the pointer on them, dragged to `x` on the page. */
     widen: async (id: number, x: number) => {
       await act(async () => st().setHoveredCaption(id));
@@ -227,16 +242,30 @@ const settled = async (p: Page) => {
 };
 
 describe("words over an arrow as something comes to stand beside them", () => {
+  it("have their arrow drawn as long as they are, and as it was made between its neighbours, nothing written", async () => {
+    const p = await page(FITTING);
+    const [made] = p.st().arrows;
+    const long = () => arrowsAsLaid(p.st(), opts)[0].length;
+    expect(long()).toBeGreaterThan(made.length + 1);
+    const steps = p.steps();
+    const back = await p.beside(2.2);
+    expect(long()).toBe(made.length);
+    await back();
+    expect(long()).toBeGreaterThan(made.length + 1);
+    expect(p.st().arrows[0]).toBe(made);
+    expect(p.steps()).toBeGreaterThanOrEqual(steps);
+  });
+
   it("go into lines from where they were, eased, and write nothing", async () => {
-    const p = await page();
+    const p = await page(FITTING);
     const kept = p.st().captions[0];
     const [line] = p.drawn();
-    expect(p.drawn().map((d) => d.text)).toEqual([LONG]);
+    expect(p.drawn().map((d) => d.text)).toEqual([FITTING]);
     const back = await p.beside();
     const steps = p.steps();
     // (as the "+" is drawn: each word still where it was, on the one line)
     const start = p.drawn();
-    expect(start.map((d) => d.text)).toEqual(["Pd(PPh3)4,", "K2CO3,", "dioxane,", "100", "°C"]);
+    expect(start.map((d) => d.text)).toEqual(["Pd(PPh3)4,", "KF,", "dioxane,", "rt"]);
     start.forEach((d) => expect(d.y).toBeCloseTo(line.y, 9));
     expect(start[0].x).toBeCloseTo(line.x, 9);
     await p.frame();
@@ -244,7 +273,7 @@ describe("words over an arrow as something comes to stand beside them", () => {
     const on = byWord(p);
     await settled(p);
     const there = byWord(p);
-    expect(p.drawn().map((d) => d.text)).toEqual(["Pd(PPh3)4,", "K2CO3,", "dioxane,", "100 °C"].map((t) => expect.stringContaining(t.split(" ")[0])));
+    expect(p.drawn().map((d) => d.text)).toEqual(["Pd(PPh3)4,", "KF,", "dioxane,", "rt"].map((t) => expect.stringContaining(t.split(" ")[0])));
     expect(p.laid().apart).toBeDefined();
     // (on its way: between where it was and where it goes)
     const was = new Map(start.map((d) => [d.text, d]));
@@ -288,7 +317,7 @@ describe("words over an arrow as something comes to stand beside them", () => {
   });
 
   it("are shaded each half by itself while they are selected, the arrow and its head between them left as they are", async () => {
-    const p = await page();
+    const p = await page(FITTING);
     await act(async () => p.st().selectAlone("caption", p.st().captions[0].id));
     await settled(p);
     // (on the one line it is typed in: one shade, round all of it)
@@ -325,6 +354,45 @@ describe("words over an arrow dragged by a line under it", () => {
     await settled(p);
     expect(p.st().captions).toEqual([kept]);
     expect(p.drawn().map((d) => d.text)).toEqual(lay.map((d) => d.text));
+  });
+});
+
+describe("words put down by the part of an arrow drawn out for its words", () => {
+  /** An arrow drawn out, and a place under it past its end as it was made. */
+  const out = async () => {
+    const p = await page(FITTING);
+    await settled(p);
+    const [half, seen] = [p.st().arrows[0].length / 2, arrowsAsLaid(p.st(), opts)[0].length / 2];
+    expect(seen).toBeGreaterThan(half + 0.5);
+    return { p, there: { x: (half + seen) / 2, y: -1.5 * em }, past: { x: seen + 0.5, y: -1.5 * em } };
+  };
+
+  it("are its, dragged there: under its middle - and free, past its end", async () => {
+    const { p, there, past } = await out();
+    const id = await act(async () => p.st().addCaption("93%", 0, -8));
+    const own = () => p.st().captions.find((c) => c.id === id)!;
+    await settled(p);
+    await p.take({ x: 0, y: -8 }, past);
+    expect([own().arrow, own().x]).toEqual([undefined, expect.closeTo(past.x, 6)]);
+    await settled(p);
+    await p.take(past, there);
+    expect([own().arrow, own().x]).toEqual([p.arrow, 0]);
+  });
+
+  it("are its, typed there: under its middle as they are written, and as they are kept", async () => {
+    const { p, there } = await out();
+    await act(async () => p.st().setCaptionEdit({ id: null, at: there }));
+    await p.type(LONG, 0);
+    await settled(p);
+    // (too long for it: in lines under it as they are written)
+    const under = () => p.drawn().filter((d) => d.y < 0);
+    const written = under();
+    expect(written.length).toBeGreaterThan(1);
+    await p.keep();
+    const kept = p.st().captions[1];
+    expect([kept.text, kept.arrow, kept.x]).toEqual([LONG, p.arrow, 0]);
+    await settled(p);
+    expect(under()).toEqual(written);
   });
 });
 

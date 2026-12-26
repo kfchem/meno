@@ -30,7 +30,7 @@ import { withLetters } from "./utils/withLetters";
 import { levelParts, pictureByLevel, pictureSvg, svgOfLevels, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { levelOf } from "../../../lib/doc/level";
 import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
-import { wordsAsLaid } from "./utils/arrowWords";
+import { pageAsLaid } from "./utils/arrowWords";
 import { wordsSet } from "../../../lib/chem/captions";
 import { ruleEnds } from "../../../lib/chem/tableWords";
 import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
@@ -825,7 +825,14 @@ export function drawingLayout(
     );
   }
   const set = labelSetOf(opts);
-  const arrows = model.arrows ?? [];
+  // (arrows and the words over them as the page has them: in a picture of a part of it too, by all that stands beside them there)
+  const { model: seen, arrows: seenArrows, captions: seenWords } = aromatic;
+  const page = seen && seenArrows && seenWords ? { ...aromatic, model: seen, arrows: seenArrows, captions: seenWords } : { ...model, model, arrows: model.arrows ?? [] };
+  const { arrows: drawnThere, captions: laidThere } = pageAsLaid(page, opts);
+  const arrows = (model.arrows ?? []).map((a) => {
+    const i = page.arrows.findIndex((o) => o.id === a.id && o.x === a.x && o.y === a.y && o.length === a.length);
+    return i < 0 || drawnThere[i] === page.arrows[i] ? a : drawnThere[i];
+  });
   // (and the catalytic cycles' arrows, as reaction arrows are drawn: lib/chem/cycle)
   const onCycles = model.cycles?.length ? cycleThings(model, model.captions ?? [], style, model.cycles) : [];
   const pieces = [
@@ -911,9 +918,6 @@ export function drawingLayout(
   }
   // and the words on the page, set as the canvas sets them
   // (over an arrow, in the lines the page has them in: in a picture of a part of it too, by all that stands beside them there)
-  const { model: seen, arrows: seenArrows, captions: seenWords } = aromatic;
-  const page = seen && seenArrows && seenWords ? { ...aromatic, model: seen, arrows: seenArrows, captions: seenWords } : { ...model, model, arrows };
-  const laidThere = wordsAsLaid(page, opts);
   const inLines = (c: NonNullable<Drawn["captions"]>[number]) => {
     const i = page.captions?.findIndex((o) => o.id === c.id && o.text === c.text && o.x === c.x && o.y === c.y) ?? -1;
     return i < 0 ? c : { ...c, x: laidThere[i].x, y: laidThere[i].y, breaks: laidThere[i].breaks, apart: laidThere[i].apart };

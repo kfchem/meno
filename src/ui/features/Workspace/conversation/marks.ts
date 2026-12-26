@@ -11,7 +11,7 @@
  * stay apart from the arrow they stand by: deleting or moving the arrow alone leaves them, as on the page. The workspace's style is
  * never changed: only single atoms, bonds, arrows and words in the frame are coloured.
  */
-import { wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { setArrowForm as arrowFormSet, type WorkspaceDocument } from "../document";
 import type { ArrowFormPatch, Caption } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -222,7 +222,7 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   }
   for (const a of d.model.atoms) out.push({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
   out.push(...labelBoxes(labelledPart(d.model), style));
-  for (const a of d.arrows) {
+  for (const a of arrowsAsLaid(d, opts)) {
     const pts = arrowReach(a);
     out.push({ x0: Math.min(...pts.map((q) => q.x)) - pad, y0: Math.min(...pts.map((q) => q.y)) - pad, x1: Math.max(...pts.map((q) => q.x)) + pad, y1: Math.max(...pts.map((q) => q.y)) + pad });
   }

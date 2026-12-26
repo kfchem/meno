@@ -10,7 +10,7 @@ import { refAtoms } from "../../../../lib/chem/reference";
 import { isFree } from "../../../../lib/chem/relation";
 import type { EditorState, Slide, SlideStep, Thing, ThingKind } from "../store/types";
 import { editorLayoutOptions } from "../layoutOptions";
-import { wordsAsLaid, type Laid } from "../utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid, type Laid } from "../utils/arrowWords";
 import { selectedBox, type Box } from "../utils/extent";
 import { noneSelected } from "../utils/guiding";
 import { freeOrbitalBox } from "../utils/orbitals";
@@ -156,7 +156,7 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
     return at.length ? { x0: Math.min(...at.map((a) => a.x)), y0: Math.min(...at.map((a) => a.y)), x1: Math.max(...at.map((a) => a.x)), y1: Math.max(...at.map((a) => a.y)) } : null;
   }
   const g = groupOfThings(st, [t]);
-  const arrow = t.thing === "arrow" ? st.arrows.find((x) => x.id === t.id) : undefined;
+  const arrow = t.thing === "arrow" ? arrowsAsLaid(st, optsOf(style)).find((x) => x.id === t.id) : undefined;
   const caption = t.thing === "caption" ? st.captions.find((x) => x.id === t.id) : undefined;
   // (words over an arrow in the lines they lie in there, by all that is on the page)
   const words: Laid | undefined = caption?.arrow != null ? (wordsAsLaid(st, optsOf(style)).find((c) => c.id === caption.id) ?? caption) : caption;

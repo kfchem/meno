@@ -47,6 +47,8 @@ import { marksOf, valenceMessage } from "../chem/marks";
 import { chargeSaid, DRAWN_SAID, asSentence } from "./said";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { editorLayoutOptions } from "../layoutOptions";
 
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
@@ -243,7 +245,7 @@ function schemeIn(d: WorkspaceDocument, scope: Scope): { box: Box; kind: "struct
   }
   for (const id of s.arrow) {
     // (an arrow is kept by its middle: its tail and its head either side - lib/chem/reactionScheme `arrowEnds`)
-    const a = d.arrows.find((x) => x.id === id)!;
+    const a = arrowsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!;
     const { to: head } = arrowEnds(a);
     const reach = arrowReach(a);
     out.push({ kind: "arrow", head, box: { x0: Math.min(...reach.map((p) => p.x)), x1: Math.max(...reach.map((p) => p.x)), y0: Math.min(...reach.map((p) => p.y)), y1: Math.max(...reach.map((p) => p.y)) } });

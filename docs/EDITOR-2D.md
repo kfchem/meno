@@ -5975,7 +5975,8 @@ All hover-based, as above.
       back on the line.
 
     Line under line, each centred, in the labels' typeface and size.
-  - Put down near an arrow - within its length and two and a half ems of
+  - Put down near an arrow - within its length as it is seen, drawn out for
+    the words it has (below), and two and a half ems of
     it - they go over it or under it, on the side they were put, centred on
     its middle and half an em clear of it, beyond any words already there;
     and go where the arrow goes as it is drawn out, until they are dragged
@@ -5998,14 +5999,39 @@ All hover-based, as above.
     deleted or cut. They go with it only where they are selected
     themselves (*Arrows and "+" signs are selected for themselves too*,
     above).
-  - Words too long for their arrow go into lines (the maintainer,
-    2026-12-24; before, the arrow was drawn out for them): the arrow is as
-    long as it is made, and nothing beside it moves. They are laid in the
-    room there is - from the nearest thing on their left to the nearest on
-    their right at their own height, half an em clear of each, even about
-    their middle, and never less than the arrow's length. With nothing
-    beside them they stay on the lines they were typed in
-    (`utils/arrowWords` `wordsAsLaid`).
+  - An arrow is drawn as long as its words (the maintainer, 2026-12-26):
+    the longest line over it or under it and three quarters of an em more at
+    either end (`lib/chem/captions` `ARROW_PAST_WORDS`), about its middle,
+    and nothing beside it moves. It goes as far as its ends keep a bond's
+    length from what stands beside it - the least gap *Line up* leaves
+    (`lib/chem/schemeRoom` `LEAST_GAP`) - and no nearer to anything it was
+    already nearer to as it was made; so it never runs across a compound.
+    With nothing beside it, up to twelve ems (`utils/arrowWords`
+    `ARROW_MOST`): conditions of the usual length on one line, "DMP (1.2
+    equiv), NaHCO3,", half a printed column. An arrow made longer is as long
+    as it was made.
+    - *Drawn, not written.* What is kept is the length it was made; the
+      other is worked out from the page each time, in one place
+      (`utils/arrowWords` `pageAsLaid`), for the canvas, its ends, its
+      press, its box, the guides, a step's box, a picture, a copy, a
+      conversation (CONVERSATIONS.md, `read`) and the figure script
+      (`scripts/figure/draw`). It eases as words are written or taken
+      off, a neighbour is moved, or it is dragged away from its words - and
+      lines up, dragged so, by the length it was made, the one it goes with.
+      What stands at its ends - a reaction's sides, its file, its atom map -
+      is the same by either length, as it goes across nothing; and so is
+      where a step put in goes, as it goes out evenly. An end dragged starts
+      from where it is seen, and goes no nearer the other than the words
+      draw it out to.
+    - *Which arrow.* An equilibrium as any; one that turns, by the stretch
+      its words are by, the rest going along; one with several heads, along
+      its shaft (*Several heads*); an upright one, by how high the words
+      beside it are. Of two that would meet, the one made first goes first.
+  - Words too long for their arrow even so go into lines (the maintainer,
+    2026-12-24), no wider than the arrow is drawn, half an em clear of what
+    stands at their own height, even about their middle, and never held to
+    less than the arrow's length as it was made (`utils/arrowWords`
+    `wordsAsLaid`).
     - *Over it and under it.* The words nearest over an arrow with none
       under it have the later half of their lines under it, as far from it
       as the first half over it; of an odd number the one more is over it.
@@ -6026,7 +6052,7 @@ All hover-based, as above.
     - *What stands beside them:* structures, as large as they are shown,
       with their labels; "+" signs, other arrows and their words, words of
       their own, shapes, pictures, PDFs, sheets of text and catalytic
-      cycles. A molecule in 3D is not counted.
+      cycles; a molecule in 3D as far as it reaches however it is turned.
     - *Laid, not written.* The words are one text, and keep what was typed:
       copied, saved, read as a reaction's conditions or by a conversation,
       they have no line but the typed ones. The arrow made longer, a

@@ -159,6 +159,31 @@ describe("keepLayout", () => {
 });
 
 describe("an arrow between two items", () => {
+  it("is as long as the canvas draws it for its words, up to twelve ems, words too long for it then in lines, with a bond's length at either end", async () => {
+    const one = async (over: string) => {
+      const { svg, drawn } = await draw({ items: [{ file: "a.mol", arrowAfter: { over } }, { file: "b.mol" }] });
+      const [a] = drawn.arrows!;
+      const [left, right] = [a.x - a.length / 2, a.x + a.length / 2];
+      const atoms = drawn.atoms.map((p) => p.x);
+      expect(left - Math.max(...atoms.filter((x) => x < a.x))).toBeGreaterThanOrEqual(1.8 - 1e-6);
+      expect(Math.min(...atoms.filter((x) => x > a.x)) - right).toBeGreaterThanOrEqual(1.8 - 1e-6);
+      // (letters of 10 pt to a bond of 14.4: 1.25 to the world's 1.8)
+      const ys = texts(svg).map((t) => t.y);
+      return { ems: a.length / 1.25, high: Math.max(...ys) - Math.min(...ys) };
+    };
+    const short = await one("Pd/C");
+    const fits = await one("HNO3, H2SO4, 0 °C");
+    const long = await one("Pd(PPh3)4 (5 mol%), K2CO3, dioxane, H2O, 100 °C, 12 h");
+    // (three bonds with short words; as the words are; twelve ems at the most)
+    expect(short.ems).toBeCloseTo(3 * 1.44, 6);
+    expect(fits.ems).toBeGreaterThan(3 * 1.44 + 1);
+    expect(long.ems).toBeGreaterThan(fits.ems);
+    expect(long.ems).toBeLessThanOrEqual(12 + 1e-6);
+    // (one line, its numerals a little lower; and lines either side of the arrow)
+    expect(short.high).toBe(0);
+    expect(long.high).toBeGreaterThan(4 * fits.high);
+  });
+
   it("stands between them, with its words over it and under it", async () => {
     const { svg, drawn } = await draw({ items: [{ file: "a.mol", arrowAfter: { over: "Pd/C", under: "rt" } }, { file: "b.mol" }] });
     expect(drawn.arrows).toHaveLength(1);

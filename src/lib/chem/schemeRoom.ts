@@ -1,5 +1,9 @@
 import { greatest, least } from "./lists";
+import { NOMINAL_BOND_LENGTH } from "./acs";
 import { arrowEnds, type SchemeArrow } from "./reactionScheme";
+
+/** The least gap things of a row are given: a bond's length. *Line up* leaves it, and an arrow drawn out for its words keeps it at either end. */
+export const LEAST_GAP = NOMINAL_BOND_LENGTH;
 
 /**
  * Room for one more step in a scheme (docs/EDITOR-2D.md, *A step put in*):

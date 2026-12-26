@@ -13,7 +13,7 @@ import { bondLinePtOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
 import { shapeExtent } from "../../../../lib/chem/shapeWords";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
-import { wordsAsLaid } from "./arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "./arrowWords";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 
 /** The box round an arrow's line: its ends and the corners it turns at. */
@@ -80,8 +80,9 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
   }
   // the arrows, "+" signs and words among them, and those selected for themselves
   const among = selectionScheme(st, taken);
+  const drawn = new Map(arrowsAsLaid(st, opts).map((a) => [a.id, a]));
   for (const a of among.arrows) {
-    const b = arrowBox(a);
+    const b = arrowBox(drawn.get(a.id) ?? a);
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const p of among.pluses) take(p.x - opts.fontPx / 2, p.y - opts.fontPx / 2, p.x + opts.fontPx / 2, p.y + opts.fontPx / 2);
@@ -147,7 +148,7 @@ export function captionBox(c: Words, opts: LayoutOptions): Box {
   return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
 }
 
-/** The box round one arrow of the page, or null where there is none by that id. */
+/** The box round one arrow of the page as it was made - as it is drawn once it is dragged by itself, its words let go -, or null where there is none by that id. */
 export function arrowBoxOf(st: Selected, id: number): Box | null {
   const a = st.arrows.find((x) => x.id === id);
   return a ? arrowBox(a) : null;
@@ -188,7 +189,7 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
   // the arrows, "+" signs and words not among what is selected, nor selected themselves
   const among = selectionScheme(st, moving);
   const taken = (xs: readonly { id: number }[], id: number) => xs.some((x) => x.id === id);
-  for (const a of st.arrows) {
+  for (const a of arrowsAsLaid(st, opts)) {
     if (taken(among.arrows, a.id) || a.id === leave?.arrow) continue;
     out.push(arrowBox(a));
   }

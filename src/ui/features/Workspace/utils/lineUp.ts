@@ -4,8 +4,8 @@
  */
 import type { EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
+import { LEAST_GAP } from "../../../../lib/chem/schemeRoom";
 import { isBox } from "../../../../lib/chem/shapes";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { structuresOf } from "../workflow/entries";
 import type { Box } from "./extent";
 import { selectionCarried } from "./dragSelection";
@@ -24,8 +24,8 @@ export type LineUpWay = (typeof LINE_UP_WAYS)[number];
 /** What is lined up as one: `box`, what its edges and middle are; `room`, all it takes on the page, its words too - what gaps are between. */
 export type Lined = { box: Box; room: Box };
 
-/** The least gap things are given where there is no room between the first and the last for equal ones: a bond's length. */
-export const LEAST_GAP = NOMINAL_BOND_LENGTH;
+/** The least gap things are given where there is no room between the first and the last for equal ones. */
+export { LEAST_GAP };
 /** Nearer than this to where it would go, a thing is there: a hundredth of a pixel or so, what sums in another order differ by. */
 const THERE = 1e-4;
 

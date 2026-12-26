@@ -53,7 +53,7 @@ import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type La
 import { labelSidesKept } from "./utils/labelSide";
 import { newOnTop } from "./utils/newOnTop";
 import { flatKeptLetGo } from "./utils/flatMemory";
-import { wordsAsLaid } from "./utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
@@ -2591,7 +2591,7 @@ export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocum
     return [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => ({ x: c.x + i * halfW, y: c.y + j * halfH })));
   });
   const { atoms } = doc.model;
-  const lines = doc.arrows.filter((a) => a.id !== id).flatMap((a) => [arrowLines(a).line, ...arrowLines(a).branches]);
+  const lines = arrowsAsLaid(doc, opts).filter((a) => a.id !== id).flatMap((a) => [arrowLines(a).line, ...arrowLines(a).branches]);
   const others = [...words, ...lines.flatMap((l) => [0, 0.25, 0.5, 0.75, 1].map((s) => pointAlong(l, s * pathLength(l)).at))];
   // (what stands at an arrow's tail or past a head of it: this one's, or another's - but for what only stands by its product, no "+" between
   // them, which the new head may be for)

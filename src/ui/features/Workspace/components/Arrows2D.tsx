@@ -24,7 +24,7 @@ import { carriedWithMore } from "../utils/selectionScheme";
 import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useConversationLit } from "./conversationLit";
-import { wordsKeptBy } from "./drawnArrows";
+import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
@@ -65,7 +65,7 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * let go in line with the corners or ends beside it is taken away, the line straight there again. While an
  * end or a corner is dragged, the arrow is drawn going over to each place
  * it snaps to, as a bond moved is, rather than jumping there. Each is
- * drawn as long as it was made: words too long for it go into lines
+ * drawn as long as its words as far as there is room: words too long for it even so go into lines
  * (utils/arrowWords). An equilibrium given a longer line has the
  * other drawn in to its length, and out again.
  *
@@ -76,9 +76,9 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * line, and one taken away is drawn back into it.
  */
 export default function Arrows2D() {
-  const arrows = useEditor((s) => s.arrows);
   // (the words' sizes, as they are drawn: whether they are still within an arrow's reach where it is put)
   const { opts } = useDrawnLayout();
+  const arrows = useArrowsAsLaid(opts);
   const madeArrows = useEditor((s) => s.arrows);
   const hoveredArrow = useEditor((s) => s.hoveredArrow);
   const selArrows = useEditor((s) => s.selArrows);
@@ -418,7 +418,8 @@ export default function Arrows2D() {
     if (!made || !a) return;
     const { from, to } = arrowEnds(a);
     const fixed = end === "head" ? from : to;
-    const least = MIN_LENGTH * NOMINAL_BOND_LENGTH;
+    // (no shorter than its words draw it out to: the end held stays where it is)
+    const least = Math.max(MIN_LENGTH * NOMINAL_BOND_LENGTH, a.length > made.length ? a.length : 0);
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
@@ -554,6 +555,8 @@ export default function Arrows2D() {
   for (const made of madeArrows) {
     const was = lastMade.current.get(made.id);
     const moved = !was || was.x !== made.x || was.y !== made.y || was.angle !== made.angle || was.length !== made.length;
+    // (made another length, by an end dragged or an undo: as long as that at once; taken elsewhere, away from its words or a neighbour, it eases as they go or come)
+    const remade = !was || was.angle !== made.angle || was.length !== made.length;
     lastMade.current.set(made.id, made);
     const drawn = arrows.find((a) => a.id === made.id);
     // (with several heads: one come or gone grows out of its line or is drawn back into it, and what its words need is gone over to, the arrow itself staying where it is)
@@ -569,7 +572,7 @@ export default function Arrows2D() {
       } else if (!moved && !goesTo.current.has(made.id) && !glides.current.has(made.id) && JSON.stringify(arrowLines(before.drawn)) !== JSON.stringify(arrowLines(drawn))) glides.current.set(made.id, poseOf(from));
     }
     if (drawn) lastDrawn.current.set(made.id, { made, drawn });
-    if (drawn && (moved || !shownLength.current.has(made.id))) shownLength.current.set(made.id, drawn.length);
+    if (drawn && (remade || !shownLength.current.has(made.id))) shownLength.current.set(made.id, drawn.length);
   }
   return (
     <group>

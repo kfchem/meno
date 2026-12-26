@@ -68,6 +68,7 @@ import { drawnHydrogenEnds, linkShapes } from "../utils/links";
 import { orbitalPoints, orbitalShapes } from "../utils/orbitals";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 import { mappedSmiles } from "./mapped";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -410,7 +411,7 @@ export function wordsColour(c: Pick<Caption, "text" | "marks">): string | undefi
 }
 
 /**
- * Words in full: what they say, where their middle lies, the arrow they are over or the structure they belong to - where it is in scope
+ * Words in full: what they say, where their middle lies - as the page lays them -, the arrow they are over or the structure they belong to - where it is in scope
  * - whether they are its compound's number, the numbers in them tied to compounds in scope, and their colour.
  */
 function wordsRead(s: InScope, c: Caption) {
@@ -442,7 +443,9 @@ function wordsRead(s: InScope, c: Caption) {
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
-  const { from, to } = arrowEnds(a);
+  // (where it lies: as it is seen, drawn out for its words - docs/CONVERSATIONS.md, `read`)
+  const drawn = arrowsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!;
+  const { from, to } = arrowEnds(drawn);
   const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows, d.cycles) : [];
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there; and the next arrow's, before whose
@@ -451,7 +454,7 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
     const [left, either] = [of.flatMap((r) => r.left), of.flatMap((r) => r.either)];
     return { ...(left.length ? { thisArrowsOrAnothers: named(left) } : {}), ...(either.length ? { nextArrowsPerhapsMadeHere: named(either) } : {}) };
   };
-  const { line, branches } = arrowLines(a);
+  const { line, branches } = arrowLines(drawn);
   const points = [line, ...branches].map((l) => l[l.length - 1]);
   const words = (d.captions ?? []).filter((c) => c.arrow === id);
   const wordsRead = (by: typeof words) => by.map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text }));
@@ -556,7 +559,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
     case "plus":
       return { ref };
     case "caption":
-      return wordsRead(s, d.captions!.find((x) => x.id === id)!);
+      return wordsRead(s, wordsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!);
     case "set": {
       // (its rows in scope alone, by name: a set's frame may reach past the conversation's, its middle inside it)
       const b = d.sets!.find((x) => x.id === id)!;

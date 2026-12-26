@@ -3,7 +3,12 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { pdfBounds } from "../../../../lib/pdf/layout";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { MENO } from "../../../../lib/chem/style";
+import { DEFAULT_STYLE_CHOICE, MENO, styleOf } from "../../../../lib/chem/style";
+import { ARROW_PAST_WORDS, wordsSet } from "../../../../lib/chem/captions";
+import { arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 import { cleanUp } from "../chem/cleanUp";
 import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIndex, indexPdf, labelsRead } from "../utils/compoundIndex";
@@ -32,6 +37,10 @@ const WATER = {
 const withCard = (f: Frame): Frame => ({ ...f, x1: f.x1 + pagePx(CARD.w) + pagePx(CARD.pad) });
 
 /** A frame about a point, `r` each way, its card to the right of it. */
+const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+/** How far an arrow drawn out for `text` over it reaches either way of its middle, with nothing beside it. */
+const outFor = (text: string) => wordsSet({ text, x: 0, y: 0 }, opts, labelSetOf(opts)).halfW + ARROW_PAST_WORDS * opts.fontPx;
+const twoPlaces = (v: number) => Math.round(v * 100) / 100;
 const about = (p: { x: number; y: number }, r = 0.5): Frame => withCard({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
 
 /** What a name that is no text is answered. */
@@ -188,10 +197,12 @@ describe("what a conversation sees: what lies inside its frame", () => {
 
   it("gives an arrow's form, where it lies and its own words alone, and of a step its options and whether it is done - never its run's line", () => {
     const { doc, call, card } = page();
-    // (an arrow with nothing at its tail nor past its point: a plain reaction arrow, its one head at its end)
+    // (an arrow with nothing at its tail nor past its point: a plain reaction arrow, its one head at its end; it lies where it is seen, drawn out for its words)
+    const reach = outFor("NaH, THF");
+    expect(reach).toBeGreaterThan(1.5);
     expect(call({ tool: "read", args: { id: "arrow:1" } }, { frame: about({ x: 150, y: 0 }) })).toEqual({
       ok: true,
-      value: { ref: "arrow:1", kind: "reaction arrow", heads: "at the end", tail: { x: 148.5, y: 0 }, point: { x: 151.5, y: 0 }, words: [{ ref: "caption:1", text: "NaH, THF" }], atTail: [], pastPoint: [] },
+      value: { ref: "arrow:1", kind: "reaction arrow", heads: "at the end", tail: { x: twoPlaces(150 - reach), y: 0 }, point: { x: twoPlaces(150 + reach), y: 0 }, words: [{ ref: "caption:1", text: "NaH, THF" }], atTail: [], pastPoint: [] },
     });
     // (a step whose run's line holds a folder's path and a program's words: neither given)
     doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === card.id ? { ...s, options: { window: 3 }, ran: { at: 1, ok: false, said: "Could not start /Users/someone/Library/Application Support/meno/jobs/x1/wavecalc", input: "" } } : s)) }));
@@ -215,6 +226,27 @@ describe("what a conversation sees: what lies inside its frame", () => {
     });
     expect(JSON.stringify(read)).not.toContain("/Users");
     expect(JSON.stringify(listOf(call({ tool: "list" }, { page: true })))).not.toContain("/Users");
+  });
+
+  it("says where an arrow with several heads and words over an arrow lie as they are seen: each point as it is drawn out, words by the middle of their lines", () => {
+    const { doc, call } = page();
+    const text = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const words = (id: number) => (call({ tool: "read", args: { id: `caption:${id}` } }, { page: true }) as { value: { x: number; y: number } }).value;
+    doc.edit("words", (d) => ({ ...d, captions: d.captions!.map((c) => (c.id === 1 ? { ...c, text } : c)) }));
+    const laid = wordsAsLaid(doc.getState(), opts).find((c) => c.id === 1)!;
+    expect(laid.y).not.toBeCloseTo(1, 1);
+    expect(words(1)).toMatchObject({ x: twoPlaces(laid.x), y: twoPlaces(laid.y) });
+    expect(words(3)).toMatchObject({ x: 170, y: 0 });
+    // (its two heads, words by the lower one's own line)
+    const split = { id: 1, x: 150, y: 0, angle: 0, length: 6, branches: [{ leaves: 0.3, corners: [{ along: 0.3, across: -6 }], to: { along: 1, across: -6 } }] };
+    const low = headLines(split).map((l) => l.line)[2];
+    doc.edit("heads", (d) => ({ ...d, arrows: d.arrows.map((a) => (a.id === 1 ? split : a)), captions: d.captions!.map((c) => (c.id === 1 ? { ...c, text: "HNO3, H2SO4, 0 °C", x: low.x, y: low.y - 1 } : c)) }));
+    const drawn = arrowLines(arrowsAsLaid(doc.getState(), opts).find((a) => a.id === 1)!);
+    const read = (call({ tool: "read", args: { id: "arrow:1" } }, { page: true }) as { value: { tail: object; branches: { point: { x: number; y: number } }[] } }).value;
+    const ends = [drawn.line, ...drawn.branches].map((l) => l[l.length - 1]);
+    expect(Math.max(...ends.map((p) => p.x))).toBeGreaterThan(153.1);
+    expect(read.branches.map((b) => b.point).sort((p, q) => q.y - p.y)).toEqual(ends.map((p) => ({ x: twoPlaces(p.x), y: twoPlaces(p.y) + 0 })));
+    expect(read.tail).toEqual({ x: twoPlaces(drawn.line[0].x), y: twoPlaces(drawn.line[0].y) });
   });
 
   it("says of a step whose run was stopped that it was, not that it failed - and whose results stand under it, as its card does", () => {

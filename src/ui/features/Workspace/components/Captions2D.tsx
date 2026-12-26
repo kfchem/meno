@@ -24,7 +24,7 @@ import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
 import { useWordsAsLaid } from "./drawnArrows";
-import { asTyped, pressedIn, type PartBox, type Laid as InLines } from "../utils/arrowWords";
+import { asTyped, pressedIn, seenArrow, type PartBox, type Laid as InLines } from "../utils/arrowWords";
 import { branchDropped } from "../utils/cycles";
 import { type Held } from "./held";
 import { HeldGlow } from "./HeldLight";
@@ -612,7 +612,9 @@ function CaptionHold({ laid, selected, hovered, writes, numberUnder }: { laid: L
       // (words that belong to a structure stay its, put down near an arrow or not; a table is no arrow's)
       // (put down as they were typed, whatever lines they were laid in over the arrow they came from)
       const typed = wordsSet(asTyped(c), opts, labelSetOf(opts));
-      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of || c.grid ? [] : s.arrows, opts.fontPx, others);
+      // (by an arrow as it is drawn without them: put down free by it, they would be its neighbour)
+      const without = { ...s, captions: s.captions.filter((o) => o.id !== c.id) };
+      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of || c.grid ? [] : s.arrows, opts.fontPx, others, seenArrow(without, opts));
       // (the words of a cycle's arrow stay its, put down near where it sets them; taken well away, free - and free words put down there, those of an arrow with none, its)
       const branch = c.of || c.grid || placed.arrow != null ? null : branchDropped(s.cycles, s.captions, c, placed, { w: halfW, h: halfH });
       s.updateCaption(c.id, { x: placed.x, y: placed.y, arrow: placed.arrow ?? null, ...(c.of ? {} : { branch }) }, gesture);

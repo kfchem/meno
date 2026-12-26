@@ -5,6 +5,9 @@ import { writeRxnfile, type WriterModel } from "../../../../lib/chem/molWriter";
 import { buildEditorModelFromRXN } from "../../../../utils/importers";
 import sample from "../../../../samples/esterification.rxn?raw";
 import { drawnOf } from "../utils/io";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowsAsLaid } from "../utils/arrowWords";
 import { notInReaction, notOneReaction, reactionArrows, reactionFileText, reactionForSmiles } from "./reactionFile";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -232,6 +235,22 @@ describe("what stands apart from a drawn reaction's arrow", () => {
     const near = withMore({ els: ["C", "N"], x: right() + 3, y: 0 });
     expect(notInReaction(near)).toBeNull();
     expect(counts(reactionFileText(near))).toEqual([whole[0], whole[1], whole[2] + 1]);
+  });
+
+  it("is the same file and the same SMILES whichever way its arrow is taken: as it was made, or as the page draws it out for its words", () => {
+    const { drawn } = opened(sample);
+    const [made] = drawn.arrows!;
+    const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+    const captions = [{ id: 1, text: "H2SO4, reflux", arrow: made.id, x: made.x, y: made.y + 0.8 * L }];
+    // (its neighbours moved off, so that it has the room)
+    const atoms = drawn.atoms.map((a) => ({ ...a, x: a.x + (a.x > made.x ? L : -L) }));
+    const apart = { ...drawn, atoms, pluses: drawn.pluses!.map((p) => ({ ...p, x: p.x + (p.x > made.x ? L : -L) })) };
+    const [seen] = arrowsAsLaid({ model: { atoms, bonds: drawn.bonds }, arrows: [made], pluses: apart.pluses, captions }, opts);
+    expect(seen.length).toBeGreaterThan(made.length + 0.5 * L);
+    // (which molecules are before it and after it, over it, and what the drawing has besides)
+    expect(reactionFileText({ ...apart, arrows: [seen] })).toBe(reactionFileText(apart));
+    expect(reactionForSmiles({ ...apart, arrows: [seen] })).toEqual(reactionForSmiles(apart));
+    expect(notInReaction({ ...apart, arrows: [seen] })).toBeNull();
   });
 
   it("is a reagent over the arrow within five bonds of it, and none farther up", () => {
