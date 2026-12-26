@@ -10,28 +10,13 @@ import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { learnPrinting, NOT_ALLOWED, printDpi, releasePicture, showPageToPrinter } from "../../../../lib/pdf/print";
 import { boxPicture } from "../../../../lib/pdf/reader";
-import { pictureBytes } from "../../../../lib/picture/held";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
-import { textures } from "../components/pictureTextures";
 import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
-import type { EditorState, PictureItem } from "../store/types";
+import type { EditorState } from "../store/types";
+import { pictureShown } from "../utils/pictureShown";
 import { paperPt } from "./printFrames";
 import { frameContents, printPage, type PageDeps } from "./printPage";
-
-/** A film's frame as it shows on the page now, as a PNG: none where it is not on the page, or lies on a transparent background (its alpha is drawn by the page, not by its video). */
-async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
-  const video = textures.get(p.sha256)?.video;
-  if (p.matte || !video || !video.videoWidth || !video.videoHeight) return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.drawImage(video, 0, 0);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
-}
 
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
 export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
@@ -39,14 +24,7 @@ export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): 
     drawing: (part, dpi) => seenDrawingSvgs(part, st, style, true, dpi),
     allowed: learnPrinting,
     pdfPage: async (sha256, page, size, printing) => (await boxPicture(sha256, page, [0, 0, size[0], size[1]], printDpi(printing, size))).png,
-    picture: async (p) => {
-      if (p.media === "video/mp4") {
-        const png = await filmFrame(p);
-        return png ? { bytes: png, media: "image/png" } : null;
-      }
-      const bytes = pictureBytes(p.sha256);
-      return bytes ? { bytes, media: p.media } : null;
-    },
+    picture: pictureShown,
     hold: (bytes, media) => {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: media }));
       held.push(url);

@@ -698,8 +698,13 @@ export function measureLabelBox(
   };
 }
 
+/** A picture on the page, as an SVG of it holds it: the image (a data URL), its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */
+export type PictureOnPage = { href: string; x: number; y: number; w: number; h: number; turn?: number };
+
 export type Layout = {
-  /** Shapes on the page, under all of it, from the back. */
+  /** The pictures on the page, under all of it, from the back: in an SVG alone. */
+  pictures?: PictureOnPage[];
+  /** Shapes on the page, under the drawing, from the back. */
   shapes?: ShapeMark[];
   /** Writing by hand: a marker's over the shapes and under the drawing, a pen's over everything. */
   inks?: InkMark[];
@@ -6350,7 +6355,12 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
   s += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"` +
     ` width="${width * zoom}" height="${height * zoom}" fill="none">`;
   const rootEnd = s.length;
-  // under it all: the shapes on the page, each filled, its line over its fill
+  // under it all: the pictures on the page, each turned about its middle
+  for (const p of layout.pictures ?? []) {
+    s += `<image href="${xmlAttr(p.href)}" x="${p.x - p.w / 2}" y="${-p.y - p.h / 2}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"` +
+      (p.turn ? ` transform="rotate(${(-p.turn * 180) / Math.PI} ${p.x} ${-p.y})"` : "") + " />";
+  }
+  // over them, the shapes on the page, each filled, its line over its fill
   const curvePath = (pts: readonly Vec2[]) => {
     let d = `M${pts[0].x} ${-pts[0].y}`;
     for (let i = 1; i + 2 < pts.length; i += 3) d += `C${pts[i].x} ${-pts[i].y} ${pts[i + 1].x} ${-pts[i + 1].y} ${pts[i + 2].x} ${-pts[i + 2].y}`;

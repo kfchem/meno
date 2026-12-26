@@ -1,0 +1,58 @@
+/**
+ * A picture on the page as it shows now, for what is written of the page: a
+ * print frame, the slides' PDF (presenting/printPage), Export's SVG
+ * (../fileActions).
+ */
+import type { PictureOnPage } from "../../../../lib/chem/layout2d";
+import { toBase64 } from "../../../../lib/chem/svgFonts";
+import { levelOf } from "../../../../lib/doc/level";
+import { pictureBytes } from "../../../../lib/picture/held";
+import { textures } from "../components/pictureTextures";
+import type { PictureItem } from "../store/types";
+
+/** A film's frame as it shows on the page now, as a PNG: none where it is not on the page, or lies on a transparent background (its alpha is drawn by the page, not by its video). */
+async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
+  const video = textures.get(p.sha256)?.video;
+  if (p.matte || !video || !video.videoWidth || !video.videoHeight) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+}
+
+/** A picture as it shows now - an image's own bytes, a film's frame on the page - or none, where it cannot be had. */
+export async function pictureShown(p: PictureItem): Promise<{ bytes: Uint8Array; media: string } | null> {
+  if (p.media === "video/mp4") {
+    const png = await filmFrame(p);
+    return png ? { bytes: png, media: "image/png" } : null;
+  }
+  const bytes = pictureBytes(p.sha256);
+  return bytes ? { bytes, media: p.media } : null;
+}
+
+/** A picture laid in an SVG of the page, on its level (lib/doc/level). */
+export type PictureLaid = PictureOnPage & { level: number };
+
+/** Pictures as an SVG of the page holds them - each its own bytes, where it lies, from the back - and those whose image cannot be had. */
+export async function picturesInSvg(pictures: readonly PictureItem[]): Promise<{ laid: PictureLaid[]; missing: PictureItem[] }> {
+  const laid: PictureLaid[] = [];
+  const missing: PictureItem[] = [];
+  for (const p of pictures) {
+    const had = await pictureShown(p);
+    if (!had) missing.push(p);
+    else laid.push({ href: `data:${had.media};base64,${toBase64(had.bytes)}`, x: p.x, y: p.y, w: p.w, h: p.h, ...(p.turn ? { turn: p.turn } : {}), level: levelOf(p) });
+  }
+  return { laid, missing };
+}
+
+/** What is said of pictures that are not in a file, as their images cannot be had: "A picture and 2 films could not be read." */
+export function picturesNotHad(missing: readonly Pick<PictureItem, "media">[]): string {
+  const films = missing.filter((p) => p.media === "video/mp4").length;
+  const some = (n: number, one: string, more: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${more}`] : []);
+  const said = [...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")].join(" and ");
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)} could not be read.`;
+}

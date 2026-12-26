@@ -14,7 +14,7 @@ export type LevelPart = { level: number; layout: Layout };
 export type PictureLayout = Layout & { onLevels?: readonly LevelPart[]; level?: number };
 
 /** The lists of a layout that hold what is drawn. */
-const DRAWN = ["shapes", "inks", "under", "lines", "polys", "curves", "texts", "circles", "fills", "solids", "measures", "solidsTexts"] as const;
+const DRAWN = ["pictures", "shapes", "inks", "under", "lines", "polys", "curves", "texts", "circles", "fills", "solids", "measures", "solidsTexts"] as const;
 type Drawn = Pick<Layout, (typeof DRAWN)[number]>;
 
 /** The layouts a picture is drawn from, from the back: a part for each level, or the one layout there is. */
