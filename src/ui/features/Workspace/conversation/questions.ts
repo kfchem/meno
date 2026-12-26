@@ -11,7 +11,7 @@
  */
 import type { WorkspaceDocument } from "../document";
 import type { WorkflowStep } from "../store/types";
-import { ASIDE, EVERY, offers, waitingAt, WHY_MOST, type Waiting } from "../workflow/asked";
+import { EVERY, offers, waitingAt, WHY_MOST, wordsOf, type Waiting } from "../workflow/asked";
 import type { Changed, PageCalls, Planned } from "./change";
 import { choicesTold, choiceStereo } from "./choiceStereo";
 import { inScope, seenId, stepWithin, type Scope } from "./scope";
@@ -56,7 +56,7 @@ function questionRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<num
     row: w.place + 1,
     ...(inside ? { structure: seenId("structure", Math.min(...inside)), atoms: named.map((i) => `atom:${inside[i]}`) } : {}),
     open: q.said,
-    choices: [...q.choices.map((choice) => ({ choice, ...stereoSaid(choice) })), { choice: EVERY, makes: q.every }, { choice: ASIDE }],
+    choices: [...q.choices.map((choice) => ({ choice, ...stereoSaid(choice) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
     ...(p ? { proposed: { ...(p.choice != null ? { choice: p.choice } : {}), ...(p.why ? { why: p.why } : {}) } } : {}),
   };
 }
@@ -80,7 +80,7 @@ export const ANSWERED_BY_PERSON = "The person has answered it themselves: their 
 export const ANOTHER_ANSWERED = "Another conversation has answered it, and the person has not kept or discarded that yet";
 export const ASKED_NO_MORE = "The step no longer asks it: what it was about has changed, or gone. Read the step again";
 
-export const NO_SUCH_CHOICE = `no such choice. Give one of its own, exactly as read of the step writes it, or "${EVERY}" or "${ASIDE}"`;
+export const NO_SUCH_CHOICE = `no such choice. Give one of its own, exactly as read of the step writes it`;
 
 export type AnswerPlan = { step: number; conversation: number; said: { key: string; choice?: string; why?: string }[] };
 

@@ -14,6 +14,7 @@ afterAll(() => void vi.unstubAllGlobals());
 /** The card's foot alone, what is proposed `there` as far as said, its questions with a conversation. */
 const footOf = (there: number) =>
   questionCard({
+    asks: "Which stereoisomer?",
     key: "asked:1",
     x: 0,
     y: 0,

@@ -21,11 +21,16 @@ export const ASK = "ask";
 /** The answers a question has in words, beside those it draws: every one of what it could be made into, or set aside. */
 export const EVERY = "every";
 export const ASIDE = "aside";
-/** The kinds that can ask, each with the option that says so. */
-const ASKS: Partial<Record<StepKind, string>> = { stereoisomers: "open" };
+/** The answer of a row that is in none of the step's exits, and waits no more. */
+export const LEAVE = "leave";
+/** The kinds that can ask, each with the option that says so - or that ask whenever something is not known, where they would else do nothing at all. */
+const ASKS: Partial<Record<StepKind, string | true>> = { stereoisomers: "open", "as-conformers": true };
 
 /** Whether a step of `kind` so set asks. */
-export const asks = (kind: StepKind, options: OptionValues | undefined): boolean => ASKS[kind] != null && options?.[ASKS[kind]!] === ASK;
+export const asks = (kind: StepKind, options: OptionValues | undefined): boolean => {
+  const by = ASKS[kind];
+  return by === true || (by != null && options?.[by] === ASK);
+};
 
 /** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
 export type Open = Pick<AskedQuestion, "kind" | "said" | "atoms" | "bonds" | "choices" | "every">;
@@ -41,8 +46,9 @@ export function rowOf(e: Pick<DrawnEntry, "place" | "drawn" | "record">): string
  * the answers there are. So an answer holds for as long as the question is
  * the same one, and is never carried over to another.
  */
-export function questionOf(e: DrawnEntry, open: Open): AskedQuestion {
-  const row = rowOf(e);
+export const questionOf = (e: DrawnEntry, open: Open): AskedQuestion => questionOn(rowOf(e), open);
+/** The question about the row known by `row` (`questionOf`): of an entry in 3D, workflow/entryRows `entryRow`. */
+export function questionOn(row: string, open: Open): AskedQuestion {
   const text = JSON.stringify([open.kind, row, open.atoms, open.bonds, open.choices, open.every]);
   return { key: `${hash(text).toString(36)}-${hash(text, 0x01000193).toString(36)}`, row, ...open };
 }
@@ -53,8 +59,20 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
   return a && offers(q, a.choice) ? a : undefined;
 }
 
+/** What is asked, by the kind of question, as the card's head says it. */
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", isomer: "Stereoisomer not known" };
+/** The answers a question has in words, after those it draws: each with its name on the card. */
+export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
+  q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]];
+/** Those that mean the same for every one of `questions`, for the row that answers them all. */
+export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
+  if (questions[0]?.kind === "isomer") return [[LEAVE, "Leave all out"], [ASIDE, "Set aside"]];
+  const n = everyOf(questions);
+  return [[EVERY, `Every stereoisomer \u00b7 ${n} structure${n === 1 ? "" : "s"}`], [ASIDE, "Set aside"]];
+};
+
 /** Whether a question offers an answer. */
-export const offers = (q: Pick<AskedQuestion, "choices">, choice: string): boolean => choice === EVERY || choice === ASIDE || q.choices.includes(choice);
+export const offers = (q: Pick<AskedQuestion, "kind" | "every" | "choices">, choice: string): boolean => q.choices.includes(choice) || wordsOf(q).some(([c]) => c === choice);
 
 /** What a step's answers add to the key of what it runs on: nothing where it does not ask, or has none. */
 export function answersStamp(step: Pick<WorkflowStep, "kind" | "answers">, options: OptionValues): string {
@@ -239,7 +257,7 @@ export const WHY_MOST = 160;
 export function readAsked(v: unknown): AskedQuestion[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((q: Partial<Record<keyof AskedQuestion, unknown>> | null): AskedQuestion[] => {
-    if (!q || !isText(q.key, KEY) || q.kind !== "stereo" || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
+    if (!q || !isText(q.key, KEY) || (q.kind !== "stereo" && q.kind !== "isomer") || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
     if (!Array.isArray(q.atoms) || !q.atoms.every(isPlace) || !Array.isArray(q.bonds) || !q.bonds.every((b) => Array.isArray(b) && b.length === 2 && b.every(isPlace))) return [];
     if (!Array.isArray(q.choices) || !q.choices.every((c) => isText(c, SMILES_MOST))) return [];
     return [{ key: q.key, kind: q.kind, row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every }];

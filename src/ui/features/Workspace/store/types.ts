@@ -1385,7 +1385,7 @@ export type StepRunning = {
  * their places in the structure; each answer that is drawn, by its SMILES;
  * and how many structures *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
+export type AskedQuestion = { key: string; kind: "stereo" | "isomer"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
 /** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */
 export type AskedAnswer = { choice: string; at: number; by?: "conversation"; missed?: true };
 /** What a conversation (`by`, its id) says of one, waiting for the person to keep or discard: the choice it proposes, or none - it leaves the question open - and why, in a line. No answer: nothing runs on it. */

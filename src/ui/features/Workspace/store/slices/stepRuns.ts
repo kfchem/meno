@@ -32,7 +32,8 @@ import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../.
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { answerTo, asks, askedKept, questionOf } from "../../workflow/asked";
+import { answerTo, ASIDE, asks, askedKept, LEAVE, questionOf, questionOn } from "../../workflow/asked";
+import { entryRow, isomerOpen } from "../../workflow/entryRows";
 import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
@@ -65,7 +66,7 @@ import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
-import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
+import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
 import { CHECKS, untoldSaid, type Checked } from "../../workflow/checkStructures";
@@ -721,6 +722,17 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   /** Meno's steps waiting on what they ask before they run, shown working or not yet (`askedFirst`): Run pressed again meanwhile starts nothing. */
   const waiting = new Set<number>();
 
+  /** A step's run put in (`ran`, on the key it is given), with what it left waiting and its answers settled by the questions it met (workflow/asked `askedKept`); without `left`, a step that asked nothing, the run alone. */
+  function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }): WorkspaceDocument {
+    const was = stepOf(x, id);
+    if (!left || !was) return ran(key);
+    const kept = askedKept(ran(key), id, left.asked, left.met);
+    // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
+    const now = stepOf(kept, id)!;
+    if (inputKey(x, was, "meno") !== key) return kept;
+    return setRan(kept, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, "meno") });
+  }
+
   /**
    * Meno's Duplicates and As conformers, worked out in turns that let the
    * page go on - a window that freezes for the seconds thousands of
@@ -747,6 +759,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const holds = input.holds === "structures" ? "molecules" : input.holds;
     const entries = drawn ? [] : setEntries(input.molecules, holds);
     const total = drawn ? drawn.length : entries.length;
+    // (an entry whose stereoisomer is not known: asked about, the rest going on - not where none is known, nor inside a
+    //  Repeat, whose passes would each ask anew: refused whole, as said there)
+    const unknown = step.kind === "as-conformers" && repeatHolding(d, id) == null ? entries.flatMap((e) => (isomerUnknown(e) != null ? [{ e, q: questionOn(entryRow(e), isomerOpen(e, isomerUnknown(e)!)) }] : [])) : [];
+    const given = unknown.map(({ q }) => answerTo(step.answers, q)?.choice);
+    const goesOn = unknown.length > 0 && (unknown.length < entries.length || given.every((c) => c != null));
+    const past = goesOn ? new Set(unknown.map(({ e }) => e)) : undefined;
     const working = (patch: { done: number } | null) =>
       set((prev) => {
         const rest = { ...prev.menoWorking };
@@ -759,7 +777,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     try {
       const how = { onDone: (done: number) => working({ done }), stopped: () => menoStops.has(id) };
       // (structures drawn: by their identity, Meno's own; molecules in 3D: by their shapes)
-      outcome = drawn ? await runDuplicatesDrawnInTurns(drawn, stepValues(step), how) : await runMenoInTurns(step.kind, entries, holds, stepValues(step), energiesBy(input.molecules), how, energyLevels(input.molecules));
+      outcome = drawn ? await runDuplicatesDrawnInTurns(drawn, stepValues(step), how) : await runMenoInTurns(step.kind, entries, holds, stepValues(step), energiesBy(input.molecules), how, energyLevels(input.molecules), past);
     } finally {
       working(null);
       menoStops.delete(id);
@@ -773,9 +791,15 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!outcome) return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     // (what came in changed meanwhile - an edit, an undo, its set deleted: its results are of what came in when it started, put in all the same, and the step says it has changed)
     // (how long Duplicates took said first, as a program's step says it: it may take seconds)
-    const said = outcome.ok && still.kind === "duplicates" ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
+    let said = outcome.ok && still.kind === "duplicates" ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
+    const left = past && { asked: [...new Map(unknown.flatMap(({ q }, i) => (given[i] == null ? [[q.key, q] as const] : []))).values()], met: new Set(unknown.map(({ q }) => q.key)) };
+    if (left && said.ok && said.holds !== "structures") {
+      const aside = unknown.flatMap(({ e }, i) => (given[i] === ASIDE ? [e] : []));
+      const counted = ([[given.filter((c) => c == null).length, "to answer"], [aside.length, "set aside"], [given.filter((c) => c === LEAVE).length, "left out"]] as const).flatMap(([n, how]) => (n ? [`${n} ${how}`] : []));
+      said = { ...said, aside, said: [said.said, ...counted].join(" \u00b7 ") };
+    }
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-    edit("run step", (x) => ranAs(x, id, said, key, { ...w, byOf, now: at, turnsOf: turnsFor }));
+    edit("run step", (x) => withAsked(x, id, key, (input) => ranAs(x, id, said, input, { ...w, byOf, now: at, turnsOf: turnsFor }), said.ok ? left : undefined));
     viewsKept(d, id, before);
   }
 
@@ -1446,13 +1470,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     });
     edit("run step", (x) => {
       const as = (input: string) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers, left?.asked.length) }, input, { ...w, byOf, now: at });
-      const was = stepOf(x, id);
-      if (!left || !was) return as(key);
-      const ran = askedKept(as(key), id, left.asked, left.met);
-      // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
-      const now = stepOf(ran, id)!;
-      if (inputKey(x, was, "meno") !== key) return ran;
-      return setRan(ran, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, "meno") });
+      return withAsked(x, id, key, as, left);
     });
   }
 

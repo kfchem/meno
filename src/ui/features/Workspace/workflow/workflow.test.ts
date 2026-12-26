@@ -569,8 +569,8 @@ describe("Meno's own steps", () => {
 });
 
 describe("running", () => {
-  /** set 1 → As conformers (step 2; its set 3) → Energy window (step 4; its sets 5, within, and 6, outside), 1 kcal/mol. */
-  const [CONVERT, WINDOW] = [2, 4];
+  /** set 1 → As conformers (step 2; its sets 3 and 4, set aside) → Energy window (step 5; its sets 6, within, and 7, outside), 1 kcal/mol. */
+  const [CONVERT, WINDOW] = [2, 5];
   function chain(): WorkspaceDocument {
     let doc = addStep(page(), "as-conformers", 5, 0);
     doc = addStep(doc, "energy-window", 20, 0, { window: 1 });
@@ -715,7 +715,7 @@ describe("a step's exits", () => {
     doc = connect(doc, exitSet(doc, step, "rest"), lastStep(doc));
     expect(doc.wires).toHaveLength(1);
     const gone = removeStep(doc, step);
-    expect(gone.sets!.map((b) => b.id)).toEqual([1, resultOf(doc, lastStep(doc))!.id]);
+    expect(gone.sets!.map((b) => b.id)).toEqual([1, resultOf(doc, lastStep(doc))!.id, resultOf(doc, lastStep(doc), "rest")!.id]);
     expect(gone.wires).toEqual([]);
   });
 });

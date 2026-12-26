@@ -6,19 +6,19 @@ import { COLORS } from "../../../theme/colors";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
 import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
-import { ASIDE, EVERY, everyOf, type Waiting } from "../workflow/asked";
+import { ASKED_AS, wordsForAll, wordsOf, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
 import PageLayer from "../pageGl/PageLayer";
-import { answerPart, questionCard, structures } from "../pageGl/questionCard";
+import { answerPart, questionCard } from "../pageGl/questionCard";
 import CardDrawing2D from "./CardDrawing2D";
 import { useLitShade } from "./litShade";
 import PageHtml from "./PageHtml";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
 import { useEditorStore, useEditor } from "../store";
-import type { Model, ProposedAnswer } from "../store/types";
+import type { AskedQuestion, Model, ProposedAnswer } from "../store/types";
 
 /** Answers laid out once, by their SMILES and the style they are drawn in - none, one that cannot be; the oldest let go past so many. */
 const laidOut = new Map<string, Model | null>();
@@ -57,7 +57,7 @@ function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model |
   return (one) => own.current.get(keyOf(one));
 }
 
-const offeredOf = ({ question: q }: Waiting): Offered => ({ pictures: q.choices, words: [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]] });
+const offeredOf = ({ question: q }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q) });
 /** What is proposed for a question, as its row shows it: a stereoisomer drawn, or the answer's words as they are offered. */
 const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown | undefined => {
   if (!p) return undefined;
@@ -66,7 +66,7 @@ const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown
 };
 /** A conversation as the card names it. */
 const conversationNamed = (id: number): string => `Conversation ${id}`;
-const offeredAll = (waiting: readonly Waiting[]): Offered => ({ pictures: [], words: [[EVERY, `Every stereoisomer \u00b7 ${structures(everyOf(waiting.map((w) => w.question)))}`], [ASIDE, "Set aside"]] });
+const offeredAll = (waiting: readonly Waiting[]): Offered => ({ pictures: [], words: wordsForAll(waiting.map((w) => w.question)) });
 
 /**
  * An open row's choices for the hand, the keyboard and the screen reader:
@@ -143,7 +143,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   // (what an open row offers drawn: laid out as it opens, each coming as it is)
   const openRow = shown.find((w) => w.question.key === open);
   // (and what is proposed in the rows shown)
-  const drawnNow = JSON.stringify([...(openRow?.question.choices ?? []), ...shown.flatMap((w) => proposed?.[w.question.key]?.choice ?? []).filter((x) => x !== EVERY && x !== ASIDE)]);
+  const drawnNow = JSON.stringify([...(openRow?.question.choices ?? []), ...shown.flatMap((w) => w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice))]);
   const answerModel = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
   // (what stands proposed on the rows, each kept as it last was while it goes; and on all of them, those with an answer to keep)
   const blocks = useRef(new Map<string, ProposedShown>());
@@ -195,10 +195,14 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   };
   const settles = [...rows.map((r) => r.key), "all"].flatMap((key) => [`keep:${key}`, `discard:${key}`]);
   const lights = useEasedValues(new Map(["earlier", "later", "back", ...settles, ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
+  // (what is asked, kept as it last was while the card goes)
+  const asksWas = useRef<AskedQuestion["kind"]>("stereo");
+  if (waiting.length) asksWas.current = waiting[0].question.kind;
   const card = questionCard({
     key: `asked:${step}`,
     x,
     y,
+    asks: ASKED_AS[asksWas.current],
     waiting: waiting.length,
     of,
     rows: rows.map(({ key, item: { w, slot }, opacity: there, leaving }) => ({

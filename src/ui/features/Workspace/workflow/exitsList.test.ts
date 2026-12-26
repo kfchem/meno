@@ -20,7 +20,7 @@ describe("a kind's exits, as a list", () => {
       duplicates: [first("Unlike", "same"), rest("Alike", "same")],
       populations: [first("Populations at {temperature} K", "conformers")],
       filter: [first("Filtered", "same"), rest("The rest", "same")],
-      "as-conformers": [first("Conformers", "conformers")],
+      "as-conformers": [first("Conformers", "conformers"), rest("Set aside", "molecules")],
       choose: [first("Chosen", "molecules"), rest("The rest", "conformers")],
       "check-structures": [first("Checked", "structures"), rest("Set aside", "structures")],
       stereoisomers: [first("Stereoisomers", "structures"), rest("Set aside", "structures")],
