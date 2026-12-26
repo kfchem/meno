@@ -5,6 +5,7 @@ import { buildTextLabels, labelSidesFree, type Atom, type Bond } from "./layout2
 import { acsWorldOptions } from "./acs";
 import { hydrogenSpot, namesLaid } from "../layout/names";
 import { labelRead } from "./abbreviationPlace";
+import { readsFromFirst } from "./labelOnBonds";
 
 const L = 1.5;
 const opts = () => acsWorldOptions([], [], { units: "world" });
@@ -117,8 +118,29 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     if (charge < 0) expect(onRing(el, 1).text).toBe(el);
   });
 
-  it("a label Meno does not read, or one written to its atom, is drawn as typed with its charge: PF5-, xyz+, Ph3P+", () => {
-    expect(["PF5-", "xyz+", "Ph3P+"].map((el) => onRing(el, 1).text)).toEqual(["PF5\u2212", "xyz+", "Ph3P+"]);
+  it.each([
+    ["BF3K", "BF3K", "KF3B", "B"],
+    ["BF3Cs", "BF3Cs", "CsF3B", "B"],
+    ["PF5-", "PF5\u2212", "F5P\u2212", "P"],
+    ["CH2NMe3+", "CH2NMe3+", "Me3N+H2C", "C"],
+    ["CH2PPh3+", "CH2PPh3+", "Ph3P+H2C", "C"],
+  ])("%s, an ion drawn as written and read as no structure, is %s right of its bond and %s left of it, the bond at its %s, an onium's charge at the onium", (el, right, left, atom) => {
+    expect(onRing(el, -1)).toMatchObject({ text: right, atom });
+    expect(onRing(el, 1)).toMatchObject({ text: left, atom });
+    // (its structure is what it was: a label with no reading, on one bond)
+    expect(labelRead(el, [{ x: 0.866, y: -0.5 }])).toEqual(labelRead(el, [{ x: -0.866, y: -0.5 }]));
+  });
+
+  it("a trifluoroborate, a PF5- or an onium at a chain's end between two bonds, or a chain's end with a =O on its N, is drawn as typed", () => {
+    expect(readsFromFirst("BF3K", 2)).toBe(false);
+    expect(readsFromFirst("PF5-", 2)).toBe(false);
+    expect(readsFromFirst("CH2NMe3+", 2)).toBe(false);
+    expect(readsFromFirst("CH2NMe2O+", 1)).toBe(false);
+    expect(readsFromFirst("PF5", 1)).toBe(false);
+  });
+
+  it("a label Meno does not read, or one written to its atom, is drawn as typed with its charge: xyz+, Ph3P+", () => {
+    expect(["xyz+", "Ph3P+"].map((el) => onRing(el, 1).text)).toEqual(["xyz+", "Ph3P+"]);
     expect(onRing("Ph3P+", 1).atom).toBe("P");
   });
 

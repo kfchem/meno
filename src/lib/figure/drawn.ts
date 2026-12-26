@@ -29,7 +29,7 @@ export type FigureDrawn = {
 export type Point = { x: number; y: number };
 
 /** A straight stroke - a line stroked, or a bar filled - from `a` to `b`, `w` thick; a bar's own outline kept, as a letter's stem may be one; its colour (#rrggbbaa), and whether it is stroked dashed. */
-export type Stroke = { a: Point; b: Point; w: number; outline?: Point[]; ink?: string; dash?: true; chain?: number; bar?: true };
+export type Stroke = { a: Point; b: Point; w: number; outline?: Point[]; ink?: string; dash?: true; chain?: number; bar?: true; gaps?: Point[] };
 
 /** A filled wedge: its narrow end, the middle of its wide end, and how wide that is; its outline, and its colour. */
 export type Wedge = { tip: Point; base: Point; w: number; outline?: Point[]; ink?: string; chain?: number };

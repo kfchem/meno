@@ -256,6 +256,8 @@ export type DrawnBond = {
    * from one atom of a ring of three (`linesRead`); else it states nothing.
    */
   bold?: boolean;
+  /** Drawn broken where another bond passes in front of it: each such bond, by its two atoms. In a cage drawn in perspective with no depth, which way it is seen (projection/depth). */
+  behind?: readonly (readonly [number, number])[];
   /** A hydrogen bond: no bond of the structure (perception/graph `ofTheStructure`), so read as if it were not there. */
   hydrogen?: boolean;
 };

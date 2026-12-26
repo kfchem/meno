@@ -22,6 +22,9 @@ import { placesOpen, type IdentityInput } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
 import { bondLength, SUPERSCRIPTS, type FigureRead } from "./read";
 import { otherReadings } from "./labelSplits";
+import { bareInCage, CAGE_READ, CAGE_SAID, drawnBehind } from "./cages";
+import { withRecognisedDepth } from "../chem/perception/projection/depth";
+import { cageViews } from "../layout/recognised";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
@@ -114,6 +117,10 @@ export type StructureAtom = {
   charge?: number;
   isotope?: number;
   radical?: Radical;
+  /** Its depth, nearer larger, in a cage drawn in perspective and read as one: its near and far said by a bond drawn broken where another passes in front (`cageDepth`). */
+  z?: number;
+  /** Whether such an atom is a stereocentre the drawing itself shows. */
+  centre?: true;
   unsure?: string[];
   of?: number;
   multiple?: { group: number; n: number; paradigm?: true };
@@ -296,6 +303,8 @@ export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: read
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
       ...(a.radical ? { radical: a.radical } : {}),
+      ...(a.z != null ? { z: a.z } : {}),
+      ...(a.centre ? { stereoCentre: true } : {}),
     })),
     bonds: s.bonds.map((b, i) => ({
       id: s.atoms.length + i + 1,
@@ -564,8 +573,12 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     const near = (t: number, to: number) => Math.abs(Math.atan2(Math.sin(t - to), Math.cos(t - to))) <= IN_LINE;
     return [0, Math.PI / 2, Math.PI, -Math.PI / 2].every((to) => ways.filter((t) => near(t, to)).length === 1);
   };
+  cageDepth(read, atoms, bonds, (i) => centre(i));
   const drawing = drawingOf(drawingModelOf({ atoms, bonds }));
-  const places = placesOpen(identityRead(atoms, drawing, readStereo(drawing.atoms, drawing.bonds)));
+  const stated = readStereo(drawing.atoms, drawing.bonds);
+  const places = placesOpen(identityRead(atoms, drawing, stated));
+  // (one read by how its cage lies, no mark at it: so said, for a cage may be drawn so with no configuration meant - a camphor)
+  atoms.forEach((a, i) => a.centre && stated.tetra.has(i) && (a.unsure ??= []).push(CAGE_READ));
   const open = atoms.flatMap((_, i) => (shown.has(i) || wavy.has(i) || places.centre(i) !== "open" ? [] : [i]));
   if (open.length) {
     const why = linesOpen(drawing.atoms, drawing.bonds);
@@ -574,6 +587,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
       (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
     }
   }
+  // (a corner of a cage with no wedge, where others have theirs, and not read by how the cage lies: said, though the others leave it one way only)
+  for (const i of bareInCage(read)) if (!stated.tetra.has(i) && !atoms[i].unsure?.includes(NOT_DRAWN)) (atoms[i].unsure ??= []).push(CAGE_SAID);
   // a bond's open end - an atom of one bond, with no label - drawn short, as a bond to a label is: a letter there not read (an
   // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure; nor one drawn far longer than the others
   read.atoms.forEach((a, i) => {
@@ -679,6 +694,32 @@ function repeatsExpanded(given: FigureRead): { read: FigureRead; of: number[]; m
  * `drawingOf`), an H drawn an atom - identity folds a plain one in, and keeps a D an atom - and the configurations `read` gives
  * (lib/layout/drawn `readStereo`), none where it is not given.
  */
+/**
+ * Gives the atoms of each cage of a figure drawn in perspective their depth, where the drawing says which of its bonds are in front by a bond
+ * drawn broken where another crosses it (`drawnBehind`), and the page's own reading of such a drawing takes it for one of the ways Meno draws
+ * the cage (lib/chem/perception/projection/depth): kept with the atoms, as a cage Meno draws has it, for the gap is the page's to draw, no part
+ * of the structure. `centre`: whether an atom is a place for a configuration.
+ */
+function cageDepth(read: FigureRead, atoms: StructureAtom[], bonds: readonly StructureBond[], centre: (i: number) => boolean): void {
+  const behind = drawnBehind(read);
+  if (!behind.size) return;
+  const { atoms: drawn, bonds: lines } = drawingOf(drawingModelOf({ atoms, bonds }));
+  const marked = lines.map((b, k): DrawnBond => (behind.has(k) ? { ...b, behind: behind.get(k)!.map((f) => [lines[f].a, lines[f].b]) } : b));
+  const deep = withRecognisedDepth(drawn, marked, cageViews);
+  // (from each broken bond on, through the atoms given a depth: a ring read in perspective by the page itself is left to the page)
+  const seen = new Set<number>();
+  const todo = [...behind.keys()].flatMap((k) => [lines[k].a, lines[k].b]);
+  while (todo.length) {
+    const i = todo.pop()!;
+    if (seen.has(i) || deep[i].z == null) continue;
+    seen.add(i);
+    atoms[i].z = deep[i].z;
+    // (no bridgehead N of a cage: the other end of its bridges says its way round, and it is written with none - quinine's)
+    if (deep[i].centre && centre(i) && !(atoms[i].el === "N" && !atoms[i].charge)) atoms[i].centre = true;
+    for (const b of lines) if (b.a === i || b.b === i) todo.push(b.a === i ? b.b : b.a);
+  }
+}
+
 function identityRead(atoms: readonly StructureAtom[], drawing: { atoms: readonly DrawnAtom[]; bonds: readonly DrawnBond[] }, read?: DrawnStereo): IdentityInput {
   return {
     atoms: atoms.map((a, i) => {

@@ -38,6 +38,32 @@ describe("LEVEL_ANGLE: the lower atoms are the nearer only for a chair drawn nea
   });
 });
 
+describe("a bond drawn broken where another crosses it says which is nearer", () => {
+  // (a bond level on the page and one upright across it, joined by a third at their right and upper ends; the view has the upright one the nearer)
+  const places = [C(0, 0), C(2, 0), C(1, -1), C(1, 1)];
+  const view = places.map((p, k) => ({ ...p, z: k > 1 ? 1 : -1 }));
+  const [level, upright] = [[0, 1], [2, 3]] as const;
+  const read = (...marks: Parameters<typeof recogniseByViews> extends [unknown, unknown, ...infer M] ? M : never) => recogniseByViews(places, [view], ...marks);
+  const signs = (got: ReturnType<typeof recogniseByViews>) => (got.kind === "depth" ? got.z.map(Math.sign) : got);
+
+  it("the broken one the farther: the depth of the view, or its mirror where the other is broken", () => {
+    expect(signs(read([], [{ back: level, front: upright }]))).toEqual([-1, -1, 1, 1]);
+    expect(signs(read([], [{ back: upright, front: level }]))).toEqual([1, 1, -1, -1]);
+  });
+
+  it("nothing where the two do not cross, or are as near: unread, as with no mark", () => {
+    expect(read([], [])).toEqual({ kind: "unread", why: NOT_MARKED });
+    expect(read([], [{ back: [0, 2], front: [1, 3] }])).toEqual({ kind: "unread", why: NOT_MARKED });
+    const flat = places.map((p, k) => ({ ...p, z: [-1, 1, 1, -1][k] }));
+    expect(recogniseByViews(places, [flat], [], [{ back: level, front: upright }])).toEqual({ kind: "unread", why: NOT_MARKED });
+  });
+
+  it("unread where a bold bond says the other way", () => {
+    expect(signs(read([upright], [{ back: level, front: upright }]))).toEqual([-1, -1, 1, 1]);
+    expect(read([level], [{ back: level, front: upright }])).toEqual({ kind: "unread", why: NOT_MARKED });
+  });
+});
+
 describe("MARGIN: a drawing two readings fit nearly as well is unread", () => {
   // (five places, no symmetry; two views of them that read the depth two ways, each off the places by one atom moved: by `a` and by `b`.
   //  The miss of a fit is a square in the displacement, so the second fits (b / a)^2 times worse than the first)

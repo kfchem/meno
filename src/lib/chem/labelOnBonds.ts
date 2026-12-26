@@ -456,16 +456,27 @@ const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
 /**
  * Whether a label that is no name of the dictionary's reads, as it is written, from its first atom, on bonds of `orders` in all: a salt's
  * anion with its metal and an onium with its halide on one (CO2Ag, PPh3Br), an atom with what it carries on as many as it takes (SiMe2
- * on two), an ion by its charge, set at it or written last (NMe3+, SO3-, PO3 with two -). Such a label is drawn with that atom at its bonds,
- * whichever side they come in from.
+ * on two), an ion by its charge, set at it or written last (NMe3+, SO3-, PO3 with two -). So too, on one bond, three ions Meno draws as they
+ * are written and reads as no structure: a trifluoroborate with its metal (BF3K), a phosphorus with five F and a - (PF5-), an onium at the end
+ * of a chain of CH2 (CH2NMe3+). Such a label is drawn with that atom at its bonds, whichever side they come in from.
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
   const written = ionsWritten(text) ?? atomWritten(text);
   if (written) return written.takes <= orders;
   const ion = charge ? { el: text, charge } : signWritten(text);
+  if (orders === 1 && (/^BF3(?:Li|Na|K|Rb|Cs)$/.test(text) || (ion && ((ion.el === "PF5" && ion.charge === -1) || (ion.charge === 1 && oniumOfChain(ion.el)))))) return true;
   const s = ion && readOnBonds(ion, [{ order: orders }])?.s;
   // (Ph3P+ is written to its atom, not from it)
   return !!s && s.attach.length === 1 && labelUnits(ion.el)[0] === s.atoms[s.attach[0]].el;
+}
+
+/**
+ * The atom an onium's charge is on, in a label of it at the end of a chain of CH2 with its three groups after it - the N of CH2NMe3 -, or null
+ * for any other label.
+ */
+export function oniumOfChain(text: string): string | null {
+  const m = /^(?:CH2)+(N|P|As)([A-Z(].*)$/.exec(text);
+  return m && [...carriedOn(m[2], m[1])].some((carried) => carried.length === 3 && !carried.some((g) => g.startsWith("="))) ? m[1] : null;
 }
 
 /** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */

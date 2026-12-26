@@ -2,7 +2,7 @@
  * A drawing's rings in perspective that it gives no depth to, their depth worked out (./recognise) so that `readStereo` reads them as it
  * reads a drawing with depth (docs/EDITOR-2D.md, *Drawn in perspective*). A ring system of six-rings drawn as chairs - one ring, or chairs
  * fused on bonds - a ring of five or six drawn as a Haworth ring, or a bridged system or a cage drawn as a view of the engine's solid for
- * it, a bold bond its near edge; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did) but
+ * it, a bold bond its near edge, a bond drawn broken where another crosses it the farther there; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did) but
  * one out of a cage from an atom on a ring that looks flat, which takes its mark there (./cageMarks); anything else is as drawn. The
  * drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading - each but those ./cageMarks names,
  * which only a mark says.
@@ -11,7 +11,7 @@
  * is the layout engine's, which the core may not import: those views come from whoever asks (`CageViewsOf`, lib/layout/recognised); asked
  * without them, such a system is read as drawn.
  */
-import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
+import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Behind, type Recognised } from "./recognise";
 import { ringSystemsOf, smallestRings } from "../rings";
 import { bridgedRings, isCage } from "../cages";
 import { ofTheStructure, type ChemGraph } from "../graph";
@@ -55,7 +55,7 @@ const kept = new WeakMap<readonly DrawnAtom[], { bonds: readonly DrawnBond[]; pl
 
 function recognition(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], cageViews: CageViewsOf | undefined, words: boolean): Recognition {
   // (the places, depths and bonds as they are now: an array changed in place is read again)
-  const places = atoms.map((a) => `${a.x} ${a.y} ${a.z ?? ""}`).join(";") + "|" + bonds.map((b) => `${b.a} ${b.b} ${b.order} ${b.bold ? 1 : 0} ${b.wedge ? 1 : 0}`).join(";");
+  const places = atoms.map((a) => `${a.x} ${a.y} ${a.z ?? ""}`).join(";") + "|" + bonds.map((b) => `${b.a} ${b.b} ${b.order} ${b.bold ? 1 : 0} ${b.wedge ? 1 : 0} ${b.behind?.join(",") ?? ""}`).join(";");
   const before = kept.get(atoms);
   if (before && before.bonds === bonds && before.places === places && before.views === cageViews && (before.words || !words)) return before.got;
   const got = recognise(atoms, bonds, cageViews, words);
@@ -114,9 +114,13 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     const asked = cageViews && (bridged || rings.length >= 2) ? (views ??= cageViews(atoms, drawn))(sys.atoms) : null;
     if (bridged || (asked && isCage({ el, rings: allRings, neighbours }, sys))) {
       if (!asked) continue;
-      // (no near edge marked: no depth whatever the views - only the words need them)
-      if (!bold.length && !saying) continue;
-      const got = recogniseByViews(places, asked.views(), bold);
+      // (the bonds of it drawn broken where another of it passes in front)
+      const behind = bonds.flatMap((b): Behind[] =>
+        local.has(b.a) && local.has(b.b) ? (b.behind ?? []).flatMap(([p, q]): Behind[] => (local.has(p) && local.has(q) ? [{ back: [local.get(b.a)!, local.get(b.b)!], front: [local.get(p)!, local.get(q)!] }] : [])) : [],
+      );
+      // (nothing marked: no depth whatever the views - only the words need them)
+      if (!bold.length && !behind.length && !saying) continue;
+      const got = recogniseByViews(places, asked.views(), bold, behind);
       if (got.kind === "unread") for (const i of sys.atoms) said.set(i, got.why);
       if (got.kind !== "depth") continue;
       // (every atom of it a centre, as a tool's projection makes them: whether a centre's sense says anything - quinuclidine's N, whose two

@@ -699,13 +699,31 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   atoms not bonded to each other and within 0.35 of a bond of each other
   are both unsure and say they may be one atom, its bonds traced apart -
   a ring so read gains a carbon, or opens. They are not merged.
-- **A cage's corner with no wedge**: read from a picture, a carbon in
+- **A cage's corner with no wedge**: read from a picture or from lines, a carbon in
   a bridged ring system with three single bonds, all in its rings and
   leading to three different neighbours, that has no wedge or hash though
   two atoms or more of the system have theirs, is unsure and says how its
   bonds point was not read (`bareInCage`). A cage drawn in perspective
-  tells such a corner by how it lies alone - paeoniflorin's two - and the
-  reading, which takes wedges and hashes, leaves it with no arrangement.
+  tells such a corner by how it lies alone - paeoniflorin's two - and
+  where the reading cannot tell how the cage lies (below), the corner is
+  left with no arrangement.
+- **A cage drawn in perspective** (`lib/figure/cages`,
+  `lib/figure/structure` `cageDepth`), from a picture or from lines: where
+  one of its bonds is drawn broken and another of them crosses it at the
+  gap, within a quarter of a bond of its middle, the broken one is the
+  farther there (`drawnBehind`). With that mark the drawing is read as the
+  page reads a cage with no depth (docs/EDITOR-2D.md, *A chair recognised
+  where the drawing gives no depth*): only where it is one of the ways Meno
+  draws that cage, by the bounds kept there, and all its marks say the
+  same. Its atoms then have their depth, as a cage Meno draws has. Each centre so read says "Read from the ring as drawn in
+  perspective.": a cage may be drawn so with no configuration meant, a
+  camphor's. A bridgehead N is given none: the other end of its bridges
+  says it. With no gap, with a bold or a gap that says otherwise, or drawn
+  another way, no depth is read, none guessed, and each centre says its
+  configuration is not drawn. (Limits: a cage whose drawing depends on its
+  centres - tetrodotoxin's, aconitine's - is none of the ways found from
+  its rings alone and is not read; nor is a bond broken right at a label,
+  only one piece of it drawn: quinuclidin-3-ol's in three styles.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -2528,6 +2546,9 @@ being arrows.
   with a head at its end. The head can be filled, whole or half (its
   edges stroked as well, as some programs draw one, go with it); an open
   chevron of two strokes or an outline; or a single barb, a half head's.
+  Two strokes that each go on at their far end into another line, not one
+  line from the one to the other, are bonds: prismane's top corner over the
+  bond broken behind it.
   A head may be small beside the bonds, as RDKit's reaction drawing
   draws one - a twelfth of a bond - but is two of its line's widths long
   at least. It narrows to its point: a quarter of its length back from

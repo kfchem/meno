@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { readsFromFirst } from "./labelOnBonds";
+import { oniumOfChain, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2707,10 +2707,12 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const ring = ringFirst ? units.lastIndexOf("C6") : -1;
   const at = fromRight ? (ring >= 0 ? ring : units.length - 1) : 0;
   const italic = italicUnits(units);
-  const before = unitRuns(units.slice(0, at), italic.slice(0, at));
+  // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
+  const onium = turned && charge === "+" ? units.indexOf(oniumOfChain(a.el.slice(0, -1)) ?? "") : -1;
+  const before = [...(onium >= 0 ? [...unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)), chargeRun(charge!)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at))];
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
+  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
   return { runs, anchor: at > 0 ? before.length : 0 };
 }
 

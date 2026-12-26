@@ -3672,7 +3672,10 @@ All hover-based, as above.
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
   end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). A metal with its ligands,
+  was typed (`readsFromFirst`). Three ions drawn as written though they
+  read as no structure are turned so too, on one bond: BF3K is KF3B at a
+  left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
+  (`oniumOfChain`), as its C has none. A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -6226,7 +6229,10 @@ lipids each have their own way of being drawn, which it should know.
        scale and a shift; not to a view of its solid, since Meno draws a
        cage the way textbooks do, and for the larger cages that is further
        from any true view than some flat drawings are. Its near and far go
-       by a mark only: a bold ring bond is the nearer edge. With no mark it
+       by a mark only: a bold ring bond is the nearer edge, and in a
+       figure a bond drawn broken where another crosses it is the farther
+       of the two there (docs/PDF.md, *A cage drawn in perspective*);
+       marks that say otherwise than one another say nothing. With no mark it
        is unread, and the words ask for the near bonds drawn bold: the
        texts' convention is for ring systems in general, but Meno does not
        apply it to a bridged system yet, since which of its rings is the

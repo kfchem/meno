@@ -66,6 +66,8 @@ export type ReadBond = {
   repeat?: { group: number };
   /** A dative bond, drawn as an arrow from `a`, the donor, to `b` (`dativeArrows`). */
   dative?: true;
+  /** Where it is drawn broken, another bond passing in front of it: the middle of each gap (`joinedAcross`). */
+  gaps?: Point[];
 };
 
 /** A figure read: its atoms and bonds, how long its bonds are drawn, in points, and the letters in it not read as labels. */
@@ -2271,7 +2273,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       (same.unsure ??= []).push("Drawn twice over: read as one bond.");
       return;
     }
-    bonds.push({ a, b, order: d.order, ...(d.stereo ? { stereo: d.stereo } : {}), ...(d.either ? { either: true } : {}), ...(d.bold ? { bold: true } : {}), ...(d.unsure ? { unsure: [...d.unsure] } : {}) });
+    bonds.push({ a, b, order: d.order, ...(d.stereo ? { stereo: d.stereo } : {}), ...(d.either ? { either: true } : {}), ...(d.bold ? { bold: true } : {}), ...(d.unsure ? { unsure: [...d.unsure] } : {}), ...(d.line?.gaps ? { gaps: d.line.gaps } : {}) });
     if (d.line) drawnWith.set(bonds[bonds.length - 1], d.line);
   });
   tellThicker(atoms.length, bonds, drawnWith, whole, shapes.wedges, bond);
@@ -2984,7 +2986,8 @@ function joinedAcross(lines: readonly Stroke[], bond: number, front: readonly { 
     for (let j = i + 1; j < out.length; j++) {
       const whole = brokenAcross(out[i], out[j], out, bond, front);
       if (!whole) continue;
-      out[i] = { ...whole, w: Math.max(out[i].w, out[j].w) };
+      const { gap, ...line } = whole;
+      out[i] = { ...line, w: Math.max(out[i].w, out[j].w), gaps: [...(out[i].gaps ?? []), ...(out[j].gaps ?? []), gap] };
       out.splice(j, 1);
       j = i;
     }
@@ -2992,8 +2995,8 @@ function joinedAcross(lines: readonly Stroke[], bond: number, front: readonly { 
   return out;
 }
 
-/** Two lines on one line, a little apart, a third of `all` or of `front` crossing the gap: one line broken where another passes in front - its ends, or none. */
-function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point } | null {
+/** Two lines on one line, a little apart, a third of `all` or of `front` crossing the gap: one line broken where another passes in front - its ends and the middle of the gap, or none. */
+function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point; gap: Point } | null {
   const u = unit(s.a, s.b);
   // (within four degrees of one way - a short piece's way told no better than a fiftieth of a bond at its ends, as one traced is)
   if (Math.abs(cross(u, unit(t.a, t.b))) > Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)))) return null;
@@ -3024,13 +3027,13 @@ function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number
   const endsAt = (o: { a: Point; b: Point }) => [near0, near1].some((p) => dist(o.a, p) < 0.1 * bond || dist(o.b, p) < 0.1 * bond);
   const crossed = [...all.filter((o) => o !== s && o !== t), ...front].filter((o) => !endsAt(o) && segmentsCross(o.a, o.b, near0, near1, m));
   if (!crossed.length) return null;
-  if (gap <= GAP_ROUND * bond) return { a: far0, b: far1 };
+  if (gap <= GAP_ROUND * bond) return { a: far0, b: far1, gap: m };
   // (a double bond's two lines in front, side by side, and the whole no longer than a bond is drawn in a cage: a triple bond between two
   //  metals, or a metal's bond to a double bond's middle and a bond of another molecule past it, are no one line)
   const along = (o: { a: Point; b: Point }, v: { a: Point; b: Point }) =>
     Math.abs(cross(unit(o.a, o.b), unit(v.a, v.b))) < Math.sin((8 * Math.PI) / 180) && Math.abs(cross(unit(o.a, o.b), { x: v.a.x - o.a.x, y: v.a.y - o.a.y })) < 0.35 * bond;
   const double = crossed.some((o) => crossed.filter((v) => along(o, v)).length === 2);
-  return double && dist(far0, far1) < 1.75 * bond ? { a: far0, b: far1 } : null;
+  return double && dist(far0, far1) < 1.75 * bond ? { a: far0, b: far1, gap: m } : null;
 }
 
 /** The gap left in a line where a bond passes in front of it, at the most, in bonds: round one line, and round the lines of a double or triple bond. */
