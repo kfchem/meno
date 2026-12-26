@@ -236,6 +236,8 @@ function mapShownItems(
     closing?: string;
     /** The atoms it pairs that have no number in 3D (chem/atomMap `notNumberedSaid`). */
     notNumbered?: string;
+    /** The metals with their ligands not stated that alone are mapped of what is drawn (chem/atomMap `metalAloneSaid`). */
+    metalAlone?: string;
   },
   divider: boolean,
 ): Item[] {
@@ -257,6 +259,7 @@ function mapShownItems(
         ]),
     // (the atoms it pairs that have no number in 3D; the sides' conformers, said: how many pairs there are, before any is made; those not
     //  numbered; then paired, as said)
+    ...(m.metalAlone ? [{ name: m.metalAlone, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.notNumbered ? [{ name: m.notNumbered, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.conformers ?? []).map((name) => ({ name, keys: "", run: () => {}, disabled: true })),
     ...(m.pair ? [{ name: m.pair.name, keys: "", run: m.pair.run }] : []),
@@ -690,6 +693,8 @@ export default function PartMenu({
       closing?: string;
       /** The atoms it pairs that have no number in 3D, in words. */
       notNumbered?: string;
+      /** The metals of which nothing but themselves is mapped, in words. */
+      metalAlone?: string;
     };
   };
   /**
@@ -729,6 +734,7 @@ export default function PartMenu({
       paired?: number;
       closing?: string;
       notNumbered?: string;
+      metalAlone?: string;
     };
   };
   /** The part - an atom, a bond, a ring, the selection - given a colour, a highlight or a fill, in a card where the menu was. */

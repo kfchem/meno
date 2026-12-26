@@ -642,7 +642,12 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   first, as a nudged elastic band, QST2 or an IRC's ends need. (Two XYZ
   files may follow, written by a plugin, as Meno writes no XYZ of its own.)
   A step of a scheme has gaps in its numbers; the file still has one atom
-  to a line.
+  to a line. Of a metal whose ligands are not stated (LnPd, or a metal with
+  an L on it) the map holds the metal alone, and so does the file: nothing
+  bonded to it is in either record, a phenyl or a bromide drawn out
+  included, and the menu says so under the map's rows, on an arrow, on a
+  cycle's and between structures alike: "Only LnPd is mapped, not what is
+  bonded to it".
 - **An RXN file** (Export, copy) carries the map's numbers and centres
   whether or not they are shown - in a scheme, the scheme's numbers.
 - **Partial** (the maintainer, 2026-10-30). Where not every atom finds its

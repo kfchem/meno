@@ -11,7 +11,8 @@ import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { alike as sameAtoms, goesOn, heavyAtoms, LIKE, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
-import { partFormula } from "./cleanUp";
+import { partFormula, structuresIn } from "./cleanUp";
+import { notStatedIn } from "./make3d";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
@@ -1699,8 +1700,8 @@ export function numberingWords(own: readonly number[] | null): string | null {
   return `IUPAC numbering, except ${listed(own)} (Meno's own order)`;
 }
 
-/** Numbers in words: "4", "4 and 6", "4, 5 and 6". */
-const listed = (ns: readonly number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+/** Numbers, or names, in words: "4", "4 and 6", "4, 5 and 6". */
+const listed = (ns: readonly (number | string)[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
 /**
  * What a map that brings a scheme back to a structure numbered already says, where its pairs set heavy atoms of it against other numbers
@@ -1723,6 +1724,24 @@ export function closingSaid(closing: readonly number[], ring: boolean): string |
 export function notNumberedSaid(notNumbered: { before: readonly string[]; after: readonly string[] }, sides: readonly [string, string]): string | null {
   const said = [notNumbered.before.length ? `${elementsSaid(notNumbered.before)} of ${sides[0]}` : null, notNumbered.after.length ? `${elementsSaid(notNumbered.after)} of ${sides[1]}` : null].filter(Boolean);
   return said.length ? `Not numbered: ${said.join("; ")}` : null;
+}
+
+/**
+ * The metals whose ligands are not stated (LnPd: ./make3d `notStatedIn`) that a map pairs with something drawn on them, each name once:
+ * of such a structure the metal alone is read (`reactionOf`), so what is bonded to it is in no pair, and in no file written of the map.
+ * In words: "Only LnPd is mapped, not what is bonded to it". None where the map pairs none.
+ */
+export function metalAloneSaid(map: ArrowAtomMap, model: Model): string | null {
+  const mapping = map.maps[map.chosen] ?? map.maps[0];
+  if (!mapping) return null;
+  const paired = new Set([
+    ...[...pairedOf(map, mapping)].map((i) => map.reactant.drawnFrom[i]),
+    ...map.product.drawnFrom.filter((_, j) => map.complete || pairs(map, mapping[j], j)),
+  ].filter((id): id is number => id != null));
+  const names = new Set(structuresIn(model, paired).flatMap((part) => (part.atoms.length > 1 ? notStatedIn(part).filter((a) => paired.has(a.id)).map((a) => a.el) : [])));
+  if (!names.size) return null;
+  const [are, them] = names.size === 1 ? ["is", "it"] : ["are", "them"];
+  return `Only ${listed([...names])} ${are} mapped, not what is bonded to ${them}`;
 }
 
 /** Before's numbers from its heavy atoms in `order`: each heavy atom its place there, then each H after them, by the number of the atom it is on. */

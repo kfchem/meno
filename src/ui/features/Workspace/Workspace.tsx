@@ -311,7 +311,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, metalAloneSaid, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
@@ -3247,7 +3247,7 @@ function WorkspaceContent({
                     onRenumber: () => store.getState().renumberStructureMaps(ids),
                     ...(numbering ? { numbering } : {}),
                     onExport: () => map && void files.exportReaction3d({ structureMap: map.id }),
-                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined } : {}),
+                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined, metalAlone: metalAloneSaid(map.map, st.model) ?? undefined } : {}),
                     ...(closing ? { closing } : {}),
                     ...(notNumbered ? { notNumbered } : {}),
                   },
@@ -3796,7 +3796,7 @@ function WorkspaceContent({
                     onRenumber: () => store.getState().renumberAtomMap(a.id),
                     ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
-                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
+                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined, metalAlone: metalAloneSaid(a.atomMap, st.model) ?? undefined } : {}),
                     ...(scheme && closingSaid(scheme.closing, scheme.ring) ? { closing: closingSaid(scheme.closing, scheme.ring)! } : {}),
                     ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
@@ -3885,6 +3885,7 @@ function WorkspaceContent({
                       ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
                       unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
+                      metalAlone: metalAloneSaid(first.map, st.model) ?? undefined,
                       ...(closing ? { closing } : {}),
                       ...(notNumbered ? { notNumbered } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),
