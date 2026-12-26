@@ -67,6 +67,7 @@ import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { beside3dSaid } from "../../workflow/beside3d";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
@@ -1358,7 +1359,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (none made, and none to set aside: nothing came that could be - else those not made, in the Failed exit, each saying why)
     if (!worked.length && !notMadeDrawn.length) return void fail(id, "No structure drawn could be made in 3D", at, key);
     const took = Date.now() - at;
-    const left = [...unmade, ...(freed.length ? [stereoFree(freed, of)] : []), ...partly].map((u) => ` \u00b7 ${u}`).join("");
+    // (and the molecules in 3D of a set that holds both, which it does not take)
+    const beside = beside3dSaid(step, input?.molecules ?? []);
+    const left = [...unmade, ...(freed.length ? [stereoFree(freed, of)] : []), ...partly, ...(beside ? [beside] : [])].map((u) => ` \u00b7 ${u}`).join("");
     bringIn(id, worked, "conformers", {
       at,
       ok: true,

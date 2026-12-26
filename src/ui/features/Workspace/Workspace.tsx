@@ -380,7 +380,7 @@ import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme } from "./utils/compoundNumbers";
+import { cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { addStep, stepPlace } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
@@ -565,6 +565,15 @@ function WorkspaceContent({
   const printFrame = usePrintFrame(store, tabId, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  /** A scheme's compounds, or a cycle's, numbered from `from`, and those that have no number said (utils/compoundNumbers `notNumberedSaid`). */
+  const numberAndSay = useCallback(
+    (of: Numbered, from: number) => {
+      store.getState().numberCompounds(of, from);
+      const said = notNumberedInScheme(store.getState(), of);
+      if (said) useNotices.getState().show({ id: "number-compounds", title: "Number compounds", text: said });
+    },
+    [store],
+  );
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
   const sayPutDown = useCallback(
@@ -3309,7 +3318,7 @@ function WorkspaceContent({
               ...(() => {
                 const page = { ...st, style: st.docStyle };
                 if (!cycleCompounds(page, cy.id).length) return {};
-                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => store.getState().numberCompounds({ cycle: cy.id }, from) } };
+                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => numberAndSay({ cycle: cy.id }, from) } };
               })(),
               // (ends set by hand: those of the arrow right-clicked, and all)
               ...(() => {
@@ -3825,11 +3834,7 @@ function WorkspaceContent({
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
                 // (from the number they start at now: the lowest of its numbers, or 1)
-                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => {
-                  store.getState().numberCompounds(scheme, from);
-                  const said = notNumberedInScheme(store.getState(), scheme);
-                  if (said) useNotices.getState().show({ id: "number-compounds", title: "Number compounds", text: said });
-                } } } : {};
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => numberAndSay(scheme, from) } } : {};
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {

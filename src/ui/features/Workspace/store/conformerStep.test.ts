@@ -114,7 +114,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
 }));
 
 import { connectStoreToDocument, createEditorStore } from ".";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Atom, Drawn, DrawnRecord, Model } from "./types";
 import { structureFileText } from "../fileActions";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
@@ -135,8 +135,9 @@ import { bareLeft, notMade, ONE_ROUND_AS_JOBS, oneRoundAsJobs, partsLeft, stereo
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 
 /** Three structures drawn side by side - water, ethane (which Sketchkit, here, cannot make) and methanol - and a conformer search by Sketchkit on them. */
-async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false) {
+async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false, in3d?: string) {
   const doc = createWorkspaceDocument();
+  if (in3d) doc.edit("beside", (d) => addMolecule3d(d, { name: in3d, at: { x: -394, y: 0 }, atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.2, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }] }));
   const parts: { el: string; at: [number, number] }[][] = [
     [{ el: "O", at: [0, 0] }],
     [
@@ -282,6 +283,11 @@ describe("Sketchkit's conformer search as a step, on structures drawn", () => {
     expect(step.ran?.ok).toBe(true);
     expect(step.ran?.said).toMatch(/2 conformers of 2 compounds · structure 2 of 3 could not be made in 3D$/);
     expect(step.ran?.said).not.toMatch(/Invariant|expected match/);
+  });
+
+  it("names a molecule in 3D that lies in the set with the drawings, which it does not take", async () => {
+    const { step } = await searched(undefined, [], "methanol", false, "carbon monoxide");
+    expect(step.ran?.said).toMatch(/2 conformers of 2 compounds · structure 2 of 3 could not be made in 3D · 1 in 3D not taken beside drawings: carbon monoxide$/);
   });
 
   it("takes all the structures a large result set holds - on the page, then held off it - each held one made in 3D linked to no drawing: their ids are none of the page's", async () => {

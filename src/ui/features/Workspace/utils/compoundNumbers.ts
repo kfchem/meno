@@ -27,8 +27,10 @@ import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
  * are written anew where they stand. A scheme is numbered from the number
  * asked (`from`): 5 gives 5, 6, 7; what it was numbered from is read again
  * off its numbers (`numberedFrom`), never kept elsewhere. Numbers with
- * letters are numbered on as families, 5a and 5b as 6a and 6b, and a name (A,
- * S3) is never written anew (lib/chem/compoundMentions). What is on a
+ * letters are numbered on as families, 5a and 5b as 6a and 6b. A name a
+ * compound carries (A, S3), typed under it or written over its number, is its
+ * own: it stays, the compound takes no number, and is named once they are
+ * numbered (`notNumberedSaid`). What is on a
  * catalytic cycle is numbered likewise, on round it (`cycleCompounds`).
  */
 
@@ -101,36 +103,47 @@ export function cycleCompounds(page: Page, id: number): number[][] {
   return [...on.slice(top), ...on.slice(0, top)].map((o) => o.ids);
 }
 
-/** The words that are the number of the structure of the atoms `ids`, if it has one. */
-const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<number>) => captions?.find((c) => c.number && c.of && "atom" in c.of && ids.has(c.of.atom));
+/** Of the words that belong to a structure, those that are its compound's number or its own name: those marked so, else words typed under it that say nothing else (A, S3, 5a: utils/numberLook `saysNumber`). */
+const ownNumber = (tied: readonly Caption[] | undefined) => tied?.find((c) => c.number) ?? tied?.find((c) => saysNumber(c.text));
+/** The words that are the number, or the name, of the structure of the atoms `ids`, if it has one. */
+const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<number>) => ownNumber(captions?.filter((c) => c.of && "atom" in c.of && ids.has(c.of.atom)));
 
 /** The structures numbered: a scheme's, by its arrows, or a cycle's. */
 const structuresNumbered = (page: Page, of: Numbered): number[][] =>
   "cycle" in of ? cycleCompounds(page, of.cycle) : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat());
 
-/** What is said once a scheme is numbered, or null: the compounds that could be one of its arrows' or another's (lib/chem/arrowSides `headSides`, `left`), and so have no number. */
+/**
+ * What is said once a scheme or a cycle is numbered, or null: the compounds that have no number - those that carry a name of their own
+ * (A, B, C typed under them), by it, and those that could be one of its arrows' or another's (lib/chem/arrowSides `headSides`, `left`).
+ */
 export function notNumberedSaid(page: Page, of: Numbered): string | null {
-  if ("cycle" in of) return null;
-  const numbered = new Set(structuresNumbered(page, of).flat());
-  const left = page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => headSides(page.model, a, page.pluses, page.arrows, page.cycles).left);
+  const structures = structuresNumbered(page, of);
+  const names = [...new Set(structures.flatMap((ids) => numberUnder(page.captions, new Set(ids))?.text.trim() ?? []).filter((text) => !numberParts(text)))];
+  const kept = names.length ? [`${listed(names)} ${names.length === 1 ? "keeps its own name and has" : "keep their own names and have"} no number.`] : [];
+  const numbered = new Set(structures.flat());
+  const left = "cycle" in of ? [] : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => headSides(page.model, a, page.pluses, page.arrows, page.cycles).left);
   const none = [...new Map(left.filter((ids) => !ids.some((id) => numbered.has(id))).map((ids) => [Math.min(...ids), ids])).values()];
-  if (!none.length) return null;
   const one = none.length === 1;
-  return `${structuresNamed(page.model, none)} could be one arrow's or another's, so ${one ? "it has" : "they have"} no number. To number ${one ? "it" : "one"}, draw a plus sign midway between it and the structure beside it.`;
+  const either = none.length
+    ? [`${structuresNamed(page.model, none)} could be one arrow's or another's, so ${one ? "it has" : "they have"} no number. To number ${one ? "it" : "one"}, draw a plus sign midway between it and the structure beside it.`]
+    : [];
+  return [...kept, ...either].join(" ") || null;
 }
+
+/** Names in words: "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**
  * The number a scheme or a cycle's compounds (`of`) are numbered from, as
  * its numbers read now: the lowest among the numbers under its compounds
- * (`Caption.number`), a letter aside - 5 where they are 5, 6, 7 or 5a, 5b,
+ * (`ownNumber`), a letter aside - 5 where they are 5, 6, 7 or 5a, 5b,
  * 6, and still 5 with a compound added before them, as yet without one; 1 where it has none.
  * What its first number was is read off the page each time it is asked,
  * as its compounds are: nothing is kept on an arrow.
  */
 export function numberedFrom(page: Page, of: Numbered): number {
-  const mine = new Set(structuresNumbered(page, of).flat());
-  const whole = (page.captions ?? []).flatMap((c) => {
-    const n = c.number && c.of && "atom" in c.of && mine.has(c.of.atom) ? numberParts(c.text) : null;
+  const whole = structuresNumbered(page, of).flatMap((ids) => {
+    const n = numberParts(numberUnder(page.captions, new Set(ids))?.text ?? "");
     return n == null ? [] : [n.digits];
   });
   return whole.length ? Math.min(...whole) : 1;
@@ -232,13 +245,13 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
   for (const { ids, text } of numbered) {
     const mine = new Set(ids);
     const tied = captions.filter((c) => c.of && "atom" in c.of && mine.has(c.of.atom));
-    const held = tied.find((c) => c.number);
+    const held = ownNumber(tied);
     if (held) {
       // (a name is the chemist's: left, where another drawing of its compound has a number)
-      if (held.text === text || !numberParts(held.text)) continue;
+      if ((held.number && held.text === text) || !numberParts(held.text)) continue;
       const marks = marksOf(numberRestyled(held.text, stylesOf(held.text.length, held.marks), text));
       const { marks: _was, ...rest } = held;
-      captions = captions.map((c) => (c === held ? { ...rest, text, ...(marks.length ? { marks } : {}) } : c));
+      captions = captions.map((c) => (c === held ? { ...rest, text, number: true as const, ...(marks.length ? { marks } : {}) } : c));
       changed = true;
       continue;
     }

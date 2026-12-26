@@ -11,6 +11,7 @@ import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type Arro
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
+import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
@@ -40,6 +41,8 @@ const LEVEL_NEAR = 0.3;
 const MIN_LENGTH = 0.5;
 /** How near the line between its neighbours a corner let go is taken away, in bonds: the line straight again. */
 const STRAIGHT = 0.08;
+/** From how much of its full look a handle counts as seen. */
+const SEEN = 0.8;
 /** A handle in the middle of a stretch, to turn the line there: as large as an end's, by this share. */
 const MID_SHARE = 0.7;
 /** The light round an arrow selected: how far it reaches either side of its line on the page, in page pixels, and how strong it is - as a shape's (Shapes2D). */
@@ -158,7 +161,8 @@ export default function Arrows2D() {
     }
     for (const a of arrows) {
       // (none while a head comes or goes: they grow in once it is there)
-      const to = (hoveredArrow === a.id || reshaping === a.id) && !goesTo.current.has(a.id) ? 1 : 0;
+      // (nor of one selected among others: a press on it is the selection's)
+      const to = (reshaping === a.id || (hoveredArrow === a.id && !selectedAmong(store.getState(), "arrow", a.id))) && !goesTo.current.has(a.id) ? 1 : 0;
       const was = handleLevel.current.get(a.id) ?? 0;
       if (was === to) continue;
       const n = follow(was, to, d, TAU.quick);
@@ -587,7 +591,10 @@ export default function Arrows2D() {
             userData={{ level: level * share }}
             // (over the stretches' wider hit areas: a press on a handle is the handle's)
             position={[at.x, at.y, 0.03]}
-            onPointerDown={press}
+            // (a stretch's middle only once it is seen: until then the press is the arrow's own)
+            onPointerDown={(e) => {
+              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) press(e);
+            }}
           >
             {/* (what a press takes, wider than what is seen: the hand's reach on the screen) */}
             <mesh userData={{ hit: true }}>

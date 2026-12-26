@@ -4830,8 +4830,8 @@ All hover-based, as above.
     handle, the arrow lights and a press there bends it at its middle or
     takes hold of the end, lit before or not; nearer the atom, the atom
     does, as anywhere (within a handle, the handle is taken over a bond).
-    An end's handle is taken so only while it is seen, the arrow lit or
-    selected. Else what is seen under the pointer is what is pressed: the
+    A handle, the middle's or an end's, is taken so over a bond only while it
+    is seen, the arrow lit or selected. Else what is seen under the pointer is what is pressed: the
     atom the end is on is taken wherever it is pressed, and a bond the end
     lies over, its own or another, where the pointer is nearer its line than
     the handle's centre - the head's own tip is the arrow's
@@ -4839,9 +4839,9 @@ All hover-based, as above.
   - A click on its line, its middle or an end's handle selects it, and a
     long press takes hold of it (*Electron-pushing arrows, marks and wires
     are selected*); selected, it is shaded as the selection is and shows
-    its handles, and a drag of it still bends it - of its middle's handle
-    always, of its line unless it is selected with what has a place of its
-    own: that drag moves the selection. An arrow between atoms
+    its handles, and a drag of it still bends it. Selected with what has a
+    place of its own it shows no handles, and a drag of it, by its line, its
+    middle or an end, moves the selection. An arrow between atoms
     is selected the same way.
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and
@@ -5279,7 +5279,10 @@ All hover-based, as above.
     an electron-pushing arrow's.
   - **Corners**, any kind (the maintainer, 2026-10-12: corners anywhere,
     not curves): the arrow under the pointer shows a handle at each corner
-    and a smaller one in the middle of each stretch. One dragged moves its
+    and a smaller one in the middle of each stretch, which takes a press once
+    it is seen (nearly full: `SEEN`) - before, the press is the arrow's own. An
+    arrow selected among other things shows none: a press on it anywhere moves
+    the selection (`selectedAmong`). One dragged moves its
     corner, or makes one there - snapped to horizontal and vertical on the
     page, an L: its corner level or plumb with the corner or end either
     side of it (each way alone, where the pointer is within 0.3 bond of
@@ -5588,7 +5591,13 @@ All hover-based, as above.
     digits, one at least with a letter or a prime - 5a and 5b; 4, 4a and
     4d - take one place, where the first of them is met, and keep their
     letters, so that a step put in before 5a and 5b makes them 6a and 6b. A
-    compound whose number is a name (A) keeps it and takes no place.
+    compound that carries a name of its own - A, B, S3: typed under it, or
+    written over its number (`ownNumber`) - keeps it, gets no number and takes
+    no place, wherever it stands in the scheme; once the others are numbered a
+    notice names them together ("A, B and C keep their own names and have no
+    number."), on a cycle too, and a conversation is told the same. A number
+    typed under a structure that nothing marked as its number - in an older
+    file - is its number from then on.
     The numbers are not kept in step as the scheme
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone

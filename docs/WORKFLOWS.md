@@ -989,6 +989,23 @@ one of the kinds of calculation it does (decided: 16):
   are. Selected with a step, a set or anything else that has a place, a drag
   from it moves the selection.
 
+### A set of drawings and molecules in 3D
+
+A chemist's set may hold both. Such a set is one of structures drawn
+(`workflow/entries` `holdsOf`), and a step it is wired into works on the
+drawings alone. Every molecule in 3D that came with them is named in the
+step's line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own
+line): "2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name,
+the rest counted. *Check structures* checks them all the same, each by its own
+atoms and bonds - no hydrogen is counted that is no atom of it - and says what
+it found in each: "aspirin, nothing found; ferrocene, not checked: its bond
+orders are not known". It sets none of them aside and passes none on: its
+exits hold drawings, and the molecules stay in the set they are in. A step that
+takes molecules in 3D alone refuses such a set as it is wired, and *Remove
+duplicates* as it runs, each in words. No entry of a set is ever passed over
+unsaid: `store/everyEntrySaid.test` walks every step of Meno's own with
+drawings, a molecule in 3D, one without its hydrogens and one with no atoms.
+
 ### Several wires into one input
 
 - **What comes in** is every set wired in, one after another. Nothing is
@@ -1077,7 +1094,14 @@ stereoisomer is meant, and only of the structures that leave something open.
   atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
-  R and S are not shown. Its drawing pressed, the view goes to the structure
+  An answer lies on the question's own drawing (workflow/answerOn): its atoms
+  where the row has them and as large as they are there, so that only what is
+  asked about differs - which N has the H, which way a wedge points, a charge.
+  A double bond's two sides differ by one end's groups turned over, and one
+  drawn straight on is bent. One that cannot be laid so - a structure with a
+  label written out in the answer, more than five places open, atoms that
+  would lie on each other - is drawn as a SMILES is, no larger than the
+  question. R and S are not shown. Its drawing pressed, the view goes to the structure
   on the page. Where more than three wait, one row answers them all, saying
   how many structures *Every stereoisomer* would make. What is put on the
   page keeps clear of the card (workflow/place).

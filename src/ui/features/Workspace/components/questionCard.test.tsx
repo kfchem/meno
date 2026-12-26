@@ -21,7 +21,7 @@ import { placed } from "../pageGl/texts";
 import PageHits from "../pageGl/PageHits";
 import { answeredKey, answerPart, questionCard, type AnsweredRow, type QuestionCardOf } from "../pageGl/questionCard";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
-import { fittedModel } from "./fittedModel";
+import { fittedModel, fittedScale } from "./fittedModel";
 import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
 import { COLORS } from "../../../theme/colors";
 import { SELECTION_SHADE } from "./selectionShade";
@@ -175,6 +175,9 @@ describe("the card of what a step asks", () => {
     expect([min.x + max.x, min.y + max.y].every((v) => Math.abs(v) < 0.05 * NOMINAL_BOND_LENGTH)).toBe(true);
     const ethane = await smilesMadeDrawn("CC");
     expect(fittedModel(ethane, (m) => lay(m).bounds, 1e4, 1e4).atoms.map((a) => a.magnified)).toEqual([1, 1]);
+    // (an answer no larger than what is asked about, though its box holds more)
+    const k = fittedScale(wide, (m) => lay(m).bounds, w, h);
+    expect(fittedModel(wide, (m) => lay(m).bounds, 2 * w, 2 * h, k).atoms[0].magnified).toBeCloseTo(small.atoms[0].magnified!, 9);
   });
 
   it("says what is open in a structure whole, on as many lines as it takes, over its choices", async () => {
@@ -187,6 +190,14 @@ describe("the card of what a step asks", () => {
       expect(lines.every((t) => t.x === left)).toBe(true);
       expect(Math.min(...lines.map((t) => t.y))).toBeGreaterThan(-(ASKED.head + ASKED.pad + CHOICE_AT.row) * PX);
     }
+    // (the last of three lines clear of the box of its choices)
+    const { texts, shapes } = rest({ ...now, waiting: now.waiting.map((w) => ({ ...w, question: { ...w.question, said: "an H on an aromatic ring's N: on which one, the file does not say" } })) });
+    const said = texts.filter((t) => t.key.includes(":said:"));
+    const last = said[said.length - 1];
+    const box = shapes.find((b) => /:choice:/.test(b.key)) as { y1: number };
+    expect(said.length).toBe(3);
+    // (from its letters' foot)
+    expect(last.y - box.y1).toBeGreaterThan(5 * PX);
   });
 
   const offered: Offered = { pictures: ["C[C@H](O)CO", "C[C@@H](O)CO"], words: [["every", "Both"], ["aside", "Set aside"]] };

@@ -12,7 +12,7 @@ import type { Arrow, ArrowAtomMap, Atom, Bond, Model, Molecule3D } from "../stor
 import { atomCardHead, atomNumbersOf } from "../utils/atomNumbers";
 import { linkOf, signatureOf } from "../utils/drawnLink";
 import { readWorkspace, WORKSPACE_VERSION, workspaceText } from "../utils/workspace";
-import { beforeNumbers, keptMap, mapMarks, reactionOf, reactionSelected, renumbering, unpairedSaid, type Side3D } from "./atomMap";
+import { beforeNumbers, keptMap, mapMadeSaid, mapMarks, reactionOf, reactionSelected, renumbering, unpairedSaid, type Side3D } from "./atomMap";
 
 /**
  * Reactions drawn on the page and mapped as the page maps them (docs/ATOM-MAPPING.md, *On a drawn scheme*): each structure in 3D,
@@ -429,6 +429,15 @@ describe("maps between structures on the page, one Before and several Afters", (
       [11, 1],
     ]);
     expect(unpairedSaid(map, ["Before", "After"])).toBe("Not mapped: C, O of Before; I of After");
+    const said = (of: ArrowAtomMap) => mapMadeSaid({ atoms: [], bonds: [] }, { left: [], either: [], how: () => [] }, of);
+    expect(said(map)).toBe("The map is partial: C, O of the reactants and I of the products have no counterpart on the other side. The atoms that pair are numbered.");
+    // (an alcohol made a ketone: every atom drawn paired, two hydrogens the drawing does not show without a counterpart - nothing said as it is made, and the menu names them)
+    const H = [at("H"), at("H")];
+    const oxidised: ArrowAtomMap = { ...map, reactant: { atoms: [at("C"), at("O"), ...H], bonds: [], drawnFrom: [1, 2, null, null] }, product: { atoms: [at("C"), at("O")], bonds: [], drawnFrom: [11, 12] } };
+    expect([said(oxidised), unpairedSaid(oxidised, ["Before", "After"])]).toEqual([null, "Not mapped: 2 H of Before"]);
+    // (drawn as atoms, they are named)
+    expect(said({ ...oxidised, reactant: { ...oxidised.reactant, drawnFrom: [1, 2, 3, 4] } })).toBe("The map is partial: 2 H of the reactants have no counterpart on the other side. The atoms that pair are numbered.");
+    expect(said({ ...map, complete: true })).toBeNull();
     // another map of the same Before, pairing its second C: numbered as in the whole, 2, never 1 again
     expect(beforeNumbers({ ...map, maps: [[1, -1]] })).toEqual([0, 2, 0]);
   });

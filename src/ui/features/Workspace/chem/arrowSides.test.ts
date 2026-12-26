@@ -926,7 +926,7 @@ describe("a notice's words, followed", () => {
     for (const way of [1, -1] as const) {
       const p = pageOf({ items: [ACID, { arrow: 4 }, "CCN", "+", CHLORIDE, { arrow: 4 }, AMIDE], way });
       expect([taken(p), saidOf(p)]).toEqual([["A > C", "B + C > D"], ["either B", ""]]);
-      expect(mapMadeSaid(p.model, reactionOf(p.model, p.arrows[0], p.pluses, p.arrows), true)).toMatch(/If this step makes it and not C7H5ClO, draw C7H5ClO over the next arrow/);
+      expect(mapMadeSaid(p.model, reactionOf(p.model, p.arrows[0], p.pluses, p.arrows))).toMatch(/If this step makes it and not C7H5ClO, draw C7H5ClO over the next arrow/);
       const drawnSo = asTold(p);
       expect([taken(drawnSo), saidOf(drawnSo)]).toEqual([["A > B", "B > D"], ["", ""]]);
     }
@@ -1005,11 +1005,11 @@ describe("a structure left out when an arrow's map was made", () => {
     const p = pageOf({ items: [CHLORIDE, "+", "CO", { arrow: 3 }, ESTER, "+", "Cl", { arrow: 3 }, ACID] });
     const [first, second] = p.arrows;
     const read = reactionOf(p.model, first, p.pluses, p.arrows);
-    expect(mapMadeSaid(p.model, read, true)).toBe("HCl could be made by this step or used by the next, and was read as the next step's. If this step makes it, draw it under the product with a plus sign between them.");
-    expect(mapMadeSaid(p.model, reactionOf(p.model, second, p.pluses, p.arrows), true)).toBeNull();
+    expect(mapMadeSaid(p.model, read)).toBe("HCl could be made by this step or used by the next, and was read as the next step's. If this step makes it, draw it under the product with a plus sign between them.");
+    expect(mapMadeSaid(p.model, reactionOf(p.model, second, p.pluses, p.arrows))).toBeNull();
     const all = [...new Set(p.model.atoms.map((a) => letter(a.id)))].map((of) => p.model.atoms.filter((a) => letter(a.id) === of).map((a) => a.id));
-    expect(mapMadeSaid(p.model, { left: [all[1]], either: [], how: () => [] }, true)).toBe("CH4O could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
-    const told = (...how: (HowTaken | null)[]) => mapMadeSaid(p.model, { left: [], either: [all[3], all[1]].slice(0, how.length), how: () => how }, true)!.replace(/^.* read as the next step's\.\s?/, "");
+    expect(mapMadeSaid(p.model, { left: [all[1]], either: [], how: () => [] })).toBe("CH4O could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
+    const told = (...how: (HowTaken | null)[]) => mapMadeSaid(p.model, { left: [], either: [all[3], all[1]].slice(0, how.length), how: () => how })!.replace(/^.* read as the next step's\.\s?/, "");
     const under: HowTaken = { place: "under", gap: false, instead: null };
     expect(told({ ...under, place: "beside" })).toBe("If this step makes it, draw it beside the product with a plus sign between them.");
     expect(told({ ...under, gap: true })).toBe("If this step makes it, draw it under the product with a plus sign between them, and close the gap it leaves.");
@@ -1019,7 +1019,6 @@ describe("a structure left out when an arrow's map was made", () => {
     // (of one that no drawing gives this step, only whose it was read as)
     expect(told(null)).toBe("");
     expect(told(under, null)).toBe("If this step makes HCl, draw it under the product with a plus sign between them.");
-    expect(mapMadeSaid(p.model, { left: [], either: [], how: () => [] }, false)).toContain("the map is partial");
   });
 
   it("an atom alone is named as its label is written, and two alike are counted", () => {

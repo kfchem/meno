@@ -264,7 +264,12 @@ async function page() {
   three.camera.updateMatrixWorld();
   await act(async () => three.events.connect?.(canvas as never));
   await act(async () => void vi.advanceTimersByTime(1000));
-  for (let k = 0; k < 40; k++) await act(async () => void three.advance(performance.now() + 17 * k));
+  let frame = 0;
+  /** Drawn on, `n` frames. */
+  const frames = async (n: number) => {
+    for (let k = 0; k < n; k++) await act(async () => void three.advance(performance.now() + 17 * frame++));
+  };
+  await frames(40);
   await act(async () => void vi.advanceTimersByTime(1000));
   /** The point `p` of the page on the screen, and back. */
   const onScreen = (p: Pt) => ({ x: 400 + p.x * ZOOM, y: 300 - p.y * ZOOM });
@@ -283,7 +288,7 @@ async function page() {
       }
     throw new Error("nothing lit there");
   };
-  return { win, canvas, doc, store, st, onScreen, toWorld, send, seek };
+  return { win, canvas, doc, store, st, onScreen, toWorld, send, seek, frames };
 }
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -292,6 +297,8 @@ type Row = {
   at: (st: EditorState, p: Page) => Pt | Promise<Pt>;
   /** It selected, as a click or a long press selects it. */
   sel: Partial<EditorState>;
+  /** The pointer rests on it before the press, until any handle there is seen. */
+  rests?: true;
   /** What goes, by its name in `places`, it being selected with something else: itself - or nothing of its own, where it stands on atoms. */
   goes: string[];
 };
@@ -302,6 +309,9 @@ const KINDS: Record<string, Row> = {
   "a bond": { at: (st) => middle(st, 101, 102), sel: { sel: { atoms: of(), bonds: of(111) } }, goes: ["atom 101", "atom 102"] },
   "a structure, by a bond of it": { at: (st) => middle(st, 121, 122), sel: { sel: { atoms: of(121, 122, 123, 124, 125, 126), bonds: of(131, 132, 133, 134, 135) } }, goes: [121, 122, 123, 124, 125, 126].map((id) => `atom ${id}`) },
   "a reaction arrow": { at: (st) => by(st.arrows, 21), sel: { selArrows: of(21) }, goes: ["arrow"] },
+  "a reaction arrow, by its middle, the pointer come to rest": { at: (st) => by(st.arrows, 21), sel: { selArrows: of(21) }, goes: ["arrow"], rests: true },
+  "an electron-pushing arrow, by its middle": { at: (_, p) => p.seek({ x0: -32, y0: 18, x1: -27, y1: 30 }, (s) => s.hoveredPush === 34 && s.hoveredPushGrip === "middle"), sel: { selPushes: of(34) }, goes: [], rests: true },
+  "an electron-pushing arrow, by its head": { at: (_, p) => p.seek({ x0: -32, y0: 18, x1: -27, y1: 30 }, (s) => s.hoveredPush === 34 && s.hoveredPushGrip === "to"), sel: { selPushes: of(34) }, goes: [], rests: true },
   'a "+"': { at: (st) => by(st.pluses, 22), sel: { selPluses: of(22) }, goes: ["plus"] },
   words: { at: (st) => by(st.captions, 23), sel: { selCaptions: of(23) }, goes: ["words"] },
   // (on a word of it: its middle is the edge between its two columns, which a drag moves)
@@ -325,10 +335,11 @@ const KINDS: Record<string, Row> = {
 };
 
 /** What `held` pressed at `from` on the screen, dragged 40 px right and 20 down and let go, does: how far each thing went, by its name. */
-async function dragged(p: Page, name: string, keys: Record<string, unknown> = NO_GUIDES) {
+async function dragged(p: Page, name: string, keys: Record<string, unknown> = NO_GUIDES, rests = KINDS[name].rests ? 40 : 0) {
   const from = p.onScreen(await KINDS[name].at(p.st(), p));
   const before = rounded(places(p.st()));
   await p.send("pointermove", from.x, from.y, { buttons: 0 });
+  if (rests) await p.frames(rests);
   if (name.startsWith("a conversation")) {
     const ev = { clientX: from.x, clientY: from.y, pointerId: 1, button: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
     if (name.endsWith("card")) pressCard(p.store, p.toWorld, 36, ev);
@@ -384,5 +395,21 @@ describe.each(Object.keys(KINDS))("a drag begun on %s", (name) => {
     expect(Object.entries(went).flatMap(([k, w]) => (w === "0 0" ? [] : [k])).sort()).toEqual([...row.goes, more.goes].sort());
     for (const k of [...row.goes, more.goes]) expect([k, went[k]]).toEqual([k, "4 -2"]);
     expect(p.doc.history().undoDepth).toBe(depth + 1);
+  });
+});
+
+describe("a straight reaction arrow pressed at its middle, not among others", () => {
+  it("is bent there once its handle is seen, selected alone or not at all; pressed before, it goes whole", async () => {
+    for (const sel of [{}, { selArrows: of(21) }]) {
+      const p = await page();
+      await act(async () => p.store.setState(sel));
+      const { went } = await dragged(p, "a reaction arrow, by its middle, the pointer come to rest");
+      expect([went.arrow, by(p.st().arrows, 21).corners?.length]).toEqual(["0 0", 1]);
+      const q = await page();
+      await act(async () => q.store.setState(sel));
+      // (a frame after the pointer came: its handles only begun)
+      const whole = await dragged(q, "a reaction arrow", NO_GUIDES, 1);
+      expect([whole.went.arrow, by(q.st().arrows, 21).corners]).toEqual(["4 -2", undefined]);
+    }
   });
 });
