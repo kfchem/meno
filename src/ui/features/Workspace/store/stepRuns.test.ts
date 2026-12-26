@@ -2022,6 +2022,46 @@ describe("a step that runs a plugin's program", () => {
     return made;
   }
 
+  it("answered otherwise once carried out, works out that molecule alone: the others' jobs, done before, taken up as they are", async () => {
+    const each = worker.prepare.getMockImplementation()!;
+    // (each molecule's own file, as a program is given it)
+    worker.prepare.mockImplementation(async (_step: string, entries: unknown[]) => ({ jobs: (entries as { atoms: unknown[]; charge: number }[]).map((e, i) => ({ entries: [i], program: "tb2", args: ["in.xyz"], files: [{ name: "in.xyz", text: JSON.stringify([e.atoms.length, e.charge]) }], reads: ["tbopt.log"] })) }) as never);
+    try {
+      const { st, step } = withBareAcid();
+      const now = () => st().steps.find((s) => s.id === step)!;
+      const run = async () => {
+        const before = asked.started.length;
+        const ran = st().runStep(step);
+        await settle();
+        await settle();
+        const begun = asked.started.length - before;
+        for (let i = 1; i <= begun; i++) end(before + i);
+        await st().lookAtJobs();
+        await ran;
+        return begun;
+      };
+      expect(await run()).toBe(2);
+      const [q] = now().ran!.asked!;
+      const [acid, ion] = ["CC(=O)O", "[O-]"].map((part) => q.choices.find((c) => (part === "[O-]") === c.includes("[O-]"))!);
+      st().answerQuestions(step, [{ key: q.key, choice: acid }]);
+      expect([await run(), now().ran!.answered!.map((a) => a.chosen)]).toEqual([1, [acid]]);
+      // (kept in the file while its jobs run, too)
+      st().answerQuestions(step, [{ key: q.key, choice: ion }]);
+      const ran = st().runStep(step);
+      await settle();
+      await settle();
+      const file = readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)!;
+      expect([file.running!.jobs.length, file.running!.asks!.answered!.map((a) => a.chosen)]).toEqual([3, [ion]]);
+      expect(asked.started).toHaveLength(4);
+      end(4);
+      await st().lookAtJobs();
+      await ran;
+      expect(now().ran).toMatchObject({ ok: true, said: expect.stringMatching(/3 of 3 \u00b7 2 reused$/), answered: [{ key: q.key, chosen: ion }] });
+    } finally {
+      worker.prepare.mockImplementation(each);
+    }
+  });
+
   it("done at once by its plugin, asks how the one without its hydrogens is protonated too: the rest sent, then it as chosen; set aside by the answer, no failure and said so", async () => {
     const decl = PLUGINS.find((p) => p.id === "tightbind")!.steps.find((s) => s.kind === "optimise") as unknown as { programs?: string[] };
     const was = decl.programs;

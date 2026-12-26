@@ -1465,7 +1465,9 @@ export function compareTorsionsNeeds(v: OptionValues): string | undefined {
 export function compareTorsionsHow(v: OptionValues): string {
   const needs = compareTorsionsNeeds(v);
   if (needs) return needs;
-  return `trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)${v.reference === "property" ? `, matched on ${String(v.property).trim()}` : ""}`;
+  // (matched, said first and the rest in fewer words: its card, shut, has four lines, and the name is as long as the chemist made it)
+  if (v.reference === "property") return `matched on ${String(v.property).trim()} \u00b7 trans there, cis here \u00b7 trans: over 90\u00b0 (Klyne\u2013Prelog)`;
+  return "trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)";
 }
 
 /** What an Atom map step still needs of its options. */

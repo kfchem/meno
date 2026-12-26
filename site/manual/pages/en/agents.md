@@ -100,6 +100,7 @@ A step whose questions the person handed to you gives them (questions): each by 
 an entry that matches by its name in its set, a map by the bonds it changes (is);
 "every" one, or "aside", the row set aside.
 With more than read gives at once (moreQuestions), answer those, then read again.
+Those answered already (answered) are given with the answer each has and whose it is ("person", or "conversation", proposed by one and kept): the person's, to go by, never yours to change.
 An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies;
 a reaction arrow its form, its words, and the structures at its tail and past its point;
 words what they say, where they lie, and the arrow or structure they go with.

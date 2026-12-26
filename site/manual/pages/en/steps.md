@@ -44,6 +44,8 @@ With *Stereo left open* set to *Ask*, *Stereoisomers* asks which stereoisomer yo
 2. Click *Choose...* and pick one of the stereoisomers drawn, *Both* (or *Every stereoisomer*), or *Set aside*. With more than three structures waiting, *All ... not answered* gives them all one answer.
 3. The step says it has changed. Run it again to send on what you answered. Calculations already done are not repeated.
 
+To change an answer, click *3 answered*, or as many as there are, at the foot of the card. It opens on the structures answered, each with its answer. Click the answer, pick another, and run the step again. Click the line once more to close it. When no structure waits, the card is only this line.
+
 A structure drawn with an OR group, one of two stereoisomers and not known which, is asked about too: *Which of the two?* offers the one as drawn, then the other, *Both*, and *Set aside*. An AND group is a mixture of both, so both are made and nothing is asked.
 
 A calculation step asks about a molecule in 3D that has no hydrogens, because its charge and spin depend on how it is protonated. The other molecules are calculated at once. *How is it protonated?* draws the forms it can have, an acid and its anion or an amine and its cation, for example. Pick one, or *Set aside*, and run the step again: the hydrogens of that form are added for the calculation, and the molecule on the page stays as it is. A molecule you set aside comes out of the step's second exit with why, and is not counted as failed: the exit is then named *Set aside*. If its bond orders are not known, or it has nothing to choose, the molecule goes out of *Failed*, and you add its hydrogens on the page.

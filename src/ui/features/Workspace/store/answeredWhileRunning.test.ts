@@ -94,6 +94,24 @@ describe("a step answered while the run goes on", () => {
     expect(p.step("C").runs).toHaveLength(1);
   });
 
+  it("goes again where one it had carried out is answered otherwise meanwhile, by that", async () => {
+    const p = page({ A: ["in"], B: ["A"] });
+    await p.st().runAll();
+    p.answer("radical");
+    const open = gate(p.ids.B);
+    began.length = 0;
+    const all = p.st().runStep(p.ids.B);
+    await until(() => began.includes(p.ids.B));
+    const [q] = p.step("A").ran!.answered!;
+    expect([q.chosen, p.out("A"), p.state("A")]).toEqual(["radical", 1, "done"]);
+    p.st().answerQuestions(p.ids.A, [{ key: q.key, choice: "paired" }]);
+    expect(p.state("A")).toBe("changed");
+    open();
+    await all;
+    expect([p.order(), p.step("A").ran!.answered![0].chosen]).toEqual(["A B A B", "paired"]);
+    expect(["A", "B"].map((n) => [p.out(n), p.state(n)])).toEqual([[2, "done"], [2, "done"]]);
+  });
+
   it("does not run what comes after where the answer leaves that as it was", async () => {
     const p = page({ A: ["in"], B: ["A"] });
     const open = gate(p.ids.B);

@@ -12,7 +12,7 @@ import type { WorkspaceDocument } from "../document";
 import { PAIR, RADICAL } from "./answers";
 import { CARRIER, UNSAID } from "./checkStructures";
 import { kindInfo, type StepKind } from "./kinds";
-import type { AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, WorkflowStep } from "../store/types";
+import type { AnsweredQuestion, AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, StepRan, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
 import type { Offered } from "./askedCard";
@@ -90,6 +90,17 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
   return a && offers(q, a.choice) ? a : undefined;
 }
 
+/** What a step's run found open in what came into it: the questions that wait, those answered - each with the answer it went on by -, and the key of every one it met. */
+export type LeftAsked = { asked: AskedQuestion[]; answered: AnsweredQuestion[]; met: Set<string> };
+export const nothingAsked = (): LeftAsked => ({ asked: [], answered: [], met: new Set() });
+/** A step's run has met question `q`, `given` its answer or none: kept as the one or the other, once however often it is met - of one structure that came in twice. */
+export function questionMet(left: LeftAsked, q: AskedQuestion, given: Pick<AskedAnswer, "choice"> | undefined): void {
+  if (left.met.has(q.key)) return;
+  left.met.add(q.key);
+  if (given) left.answered.push({ ...q, chosen: given.choice });
+  else left.asked.push(q);
+}
+
 /** What is asked, by the kind of question, as the card's head says it. */
 export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?", electrons: "Are its electrons paired?", carrier: "Which atom carries the H?" };
 /** Whether stereoisomers are all that is asked about, left open or an OR group's. */
@@ -131,6 +142,12 @@ export const drawnForAll = (questions: readonly Pick<AskedQuestion, "kind" | "ch
 export const drawnNamed = (kind: AskedQuestion["kind"] | undefined, i: number, n: number): string =>
   `${kind === "hydrogens" ? "Form" : kind === "carrier" ? "Tautomer" : "Stereoisomer"} ${i + 1} of ${n}${kind === "carrier" && i === 0 ? ", as drawn" : ""}`;
 
+/** What an answer a question has is called: as it is offered, in words, or by what is drawn. */
+export const answerNamed = (w: Waiting, choice: string): string => {
+  const { question: q, drawn } = w;
+  return wordsOf(q).find(([c]) => c === choice)?.[1] ?? drawn?.get(choice)?.name ?? drawnNamed(q.kind, q.choices.indexOf(choice), q.choices.length);
+};
+
 /** What a row's question offers. */
 export const offeredOf = ({ question: q, drawn }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q), ...(drawn ? { called: q.choices.map((c) => drawn.get(c)!.name) } : {}), ...(q.kind === "map" ? { wide: true } : {}), of: q.kind });
 /** What the row that answers them all offers. */
@@ -139,10 +156,11 @@ export const offeredAll = (waiting: readonly Waiting[]): Offered => ({ of: waiti
 /** Whether a question offers an answer. */
 export const offers = (q: Pick<AskedQuestion, "kind" | "every" | "choices">, choice: string): boolean => q.choices.includes(choice) || wordsOf(q).some(([c]) => c === choice);
 
-/** `answers` but for those to `asked`: what a run that left those questions waiting ran on. */
-export const answersLess = (answers: WorkflowStep["answers"], asked: readonly Pick<AskedQuestion, "key">[]): WorkflowStep["answers"] => {
+/** The answers a run went on by, of `answers`, the step's now: none to those it left waiting, and to those it met answered what it was answered then. */
+export const answersRan = (answers: WorkflowStep["answers"], { asked = [], answered = [] }: Pick<StepRan, "asked" | "answered">): WorkflowStep["answers"] => {
   const waited = new Set(asked.map((q) => q.key));
-  const kept = Object.entries(answers ?? {}).filter(([key]) => !waited.has(key));
+  const then = new Map(answered.map((q) => [q.key, q.chosen]));
+  const kept = Object.entries(answers ?? {}).flatMap(([key, a]) => (waited.has(key) ? [] : [[key, { ...a, choice: then.get(key) ?? a.choice }] as const]));
   return kept.length ? Object.fromEntries(kept) : undefined;
 };
 
@@ -170,27 +188,47 @@ export function unanswered(step: Pick<WorkflowStep, "kind" | "ran" | "answers" |
   return step.ran.asked.filter((q) => !answerTo(step.answers, q));
 }
 
+/** Those answered, each with the answer the step has now: the ones its last run met so, and the ones it left waiting that have been answered since. */
+export function answeredOnes(step: Pick<WorkflowStep, "kind" | "ran" | "answers" | "options">): { question: AskedQuestion; answer: AskedAnswer }[] {
+  const { asked = [], answered = [] } = step.ran ?? {};
+  if ((!asked.length && !answered.length) || !asks(step.kind, stepValues(step))) return [];
+  return [...answered, ...asked].flatMap((question) => {
+    const answer = answerTo(step.answers, question);
+    return answer ? [{ question, answer }] : [];
+  });
+}
+
+/** What was answered at a step, as it stands: its question as one that waits is told, and the answer it has now. */
+export type Answered = Waiting & { answer: AskedAnswer };
+
 /**
  * What waits for an answer at a step, and of how many rows: the questions its
  * last run left, not answered since, each whose row still comes in as it was
  * drawn then. One whose row was drawn as another, or taken away, asks
  * nothing any more; the next run says what is open in it now. Nor does one
- * of whose choices an entry comes in no more.
+ * of whose choices an entry comes in no more. Apart from them, those that
+ * have an answer, which may be another: they wait for nothing.
  */
-export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; of: number } {
-  const open = unanswered(step);
-  if (!open.length) return { waiting: [], of: 0 };
+export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; answered: Answered[]; of: number } {
+  const had = new Map(answeredOnes(step).map((a) => [a.question.key, a.answer]));
+  const open = [...unanswered(step), ...answeredOnes(step).map((a) => a.question)];
+  if (!open.length) return { waiting: [], answered: [], of: 0 };
   const rows = cameIn(doc, step.id);
   const at = new Map(rows.map((r, i) => [r.id ?? "", i]));
   const [mine, others] = open.some((q) => q.kind === "match" || q.kind === "map") ? entriesIn(doc, step.id) : [new Map(), new Map()];
-  const waiting = open.flatMap((question): Waiting[] => {
+  const all = open.flatMap((question): Waiting[] => {
     // (one with no lasting id: known by its place and its drawing, worked out for those alone)
     const place = at.get(question.row) ?? rows.findIndex((r, i) => r.id == null && rowOf({ place: i, drawn: r.drawn() }) === question.row);
     const row = rows[place];
     const drawn = choicesDrawn(question, mine, others);
     return row && drawn !== null ? [{ question, place, ...(row.ids ? { ids: row.ids } : { held: row.drawn() }), ...(drawn ? { drawn } : {}) }] : [];
   });
-  return { waiting: waiting.sort((p, q) => p.place - q.place), of: rows.length };
+  all.sort((p, q) => p.place - q.place);
+  return {
+    waiting: all.filter((w) => !had.has(w.question.key)),
+    answered: all.flatMap((w) => (had.has(w.question.key) ? [{ ...w, answer: had.get(w.question.key)! }] : [])),
+    of: rows.length,
+  };
 }
 
 /** `step` without what was proposed for the questions `keys`: itself, where nothing was. */
@@ -202,10 +240,10 @@ function proposedLess(step: WorkflowStep, keys: Iterable<string>): WorkflowStep 
   return left.length ? { ...rest, proposed: Object.fromEntries(left) } : rest;
 }
 
-/** `doc` with questions of a step answered, each with its choice: those it does not ask, or does not offer, left out - `doc` itself where none is left. `at`: when; `by`: a conversation's, kept. What was proposed for them goes. */
+/** `doc` with questions of a step answered, each with its choice - one answered before, with another: those it does not ask, or does not offer, and those answered so already, left out - `doc` itself where none is left. `at`: when; `by`: a conversation's, kept. What was proposed for them goes. */
 export function answered(doc: WorkspaceDocument, id: number, given: readonly { key: string; choice: string }[], at: number, by?: "conversation"): WorkspaceDocument {
   const step = stepOf(doc, id);
-  const askedNow = new Map((step?.ran?.asked ?? []).map((q) => [q.key, q]));
+  const askedNow = new Map([...(step?.ran?.answered ?? []), ...(step?.ran?.asked ?? [])].map((q) => [q.key, q]));
   const good = given.filter((g) => askedNow.has(g.key) && offers(askedNow.get(g.key)!, g.choice) && step?.answers?.[g.key]?.choice !== g.choice);
   if (!step || !good.length) return doc;
   const answers = { ...step.answers, ...Object.fromEntries(good.map((g) => [g.key, { choice: g.choice, at, ...(by ? { by } : {}) }])) };
@@ -304,8 +342,8 @@ export function proposedBetween(was: Steps, now: Steps): { step: number; keys: s
   });
 }
 
-/** `doc` with what step `id`'s run left waiting kept with that run, and its answers settled by the questions it met. */
-export function askedKept(doc: WorkspaceDocument, id: number, asked: readonly AskedQuestion[], met: ReadonlySet<string>): WorkspaceDocument {
+/** `doc` with what step `id`'s run left waiting, and what it met answered, kept with that run, and its answers settled by the questions it met. */
+export function askedKept(doc: WorkspaceDocument, id: number, { asked, answered, met }: LeftAsked): WorkspaceDocument {
   return {
     ...doc,
     steps: doc.steps?.map((s) => {
@@ -313,7 +351,7 @@ export function askedKept(doc: WorkspaceDocument, id: number, asked: readonly As
       // (what was proposed, for the questions met again alone: one no longer asked has nothing to be kept for)
       const { answers, ...rest } = proposedLess(s, Object.keys(s.proposed ?? {}).filter((key) => !met.has(key)));
       const kept = answersKept(answers, met);
-      return { ...rest, ran: { ...s.ran, ...(asked.length ? { asked: [...asked] } : {}) }, ...(kept ? { answers: kept } : {}) };
+      return { ...rest, ran: { ...s.ran, ...(asked.length ? { asked: [...asked] } : {}), ...(answered.length ? { answered: [...answered] } : {}) }, ...(kept ? { answers: kept } : {}) };
     }),
   };
 }
@@ -348,6 +386,13 @@ export function readAsked(v: unknown): AskedQuestion[] {
     return [{ key: q.key, kind: q.kind as AskedQuestion["kind"], row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every, ...(q.kind === "map" ? { pair: pair! } : {}) }];
   });
 }
+
+/** Those a file kept with a run as answered: each whole, with an answer it offers, or left out. */
+export const readAnswered = (v: unknown): AnsweredQuestion[] =>
+  (Array.isArray(v) ? v : []).flatMap((one: { chosen?: unknown } | null) => {
+    const chosen = one?.chosen;
+    return typeof chosen === "string" ? readAsked([one]).flatMap((q) => (offers(q, chosen) ? [{ ...q, chosen }] : [])) : [];
+  });
 
 /** The answers a file kept with a step: each whole, or left out; none, where there are none. */
 export function readAnswers(v: unknown): WorkflowStep["answers"] {

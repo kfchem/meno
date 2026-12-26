@@ -1098,12 +1098,26 @@ stereoisomer is meant, and only of the structures that leave something open.
   runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
   *Run* carries it out. The structure made says *chosen by you* on its record
   (`configuration_chosen`), and which of how many it is.
+- **An answer can be another**, carried out or not. A run keeps with it the
+  questions it met answered, each with what it went on by
+  (`StepRan.answered`; a file of before has none, and its card is of what
+  waits). Those that have an answer stand folded under one line at the foot
+  of the card, *3 answered*, which eases open on them in place, three at a
+  time: each with the answer it has beside its structure, drawn or in words,
+  and the same row of choices, the one it has lit. Where none waits the card
+  is that line alone. Another choice is one step of the history; the step
+  says *Changed*, and is as it was run once more where the first is chosen
+  again. *Run* works at what comes of it: a plugin's jobs already done are
+  taken up by their keys, so only the molecule answered otherwise is sent;
+  Meno's own steps work all of it out again. The same choice again changes
+  nothing. One whose structure was drawn as another, or that the step no
+  longer asks, is not among them.
 - **Answered while the run goes on** (workflow/runOrder `runsInOrder`), a step
   of that run goes again by itself once all of the run's steps have had their
   turn, and after it those of them it leads to, each once: what an answer
   leaves as it was is not run, nor is a step after one that failed. So on,
   until no more of the run is answered; an answer given as the last step ends
-  is taken up too. The jobs already done are taken up by their keys, so only
+  is taken up too, and one that is another than the step ran on. The jobs already done are taken up by their keys, so only
   the new rows are worked at. The two runs of a step count as one among its
   earlier runs; each is its own step of the history. Nothing goes again where
   a step of the run was stopped, or where something else of the step answered

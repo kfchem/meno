@@ -19,7 +19,7 @@ import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "../pageGl/wireLook";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import QuestionCard2D from "./QuestionCard2D";
-import { ASK, asks, waitingAt, type Waiting } from "../workflow/asked";
+import { ASK, asks, waitingAt, type Answered, type Waiting } from "../workflow/asked";
 import { stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
@@ -539,7 +539,7 @@ const PORTS_ORDER = PAGE_GL_ORDER + 4;
 const towards = (f: Frame, p: { x: number; y: number }, k: number): Frame => ({ x0: p.x + (f.x0 - p.x) * k, x1: p.x + (f.x1 - p.x) * k, y0: p.y + (f.y0 - p.y) * k, y1: p.y + (f.y1 - p.y) * k });
 
 /** A step with nothing left to answer. */
-const NONE_WAIT: ReturnType<typeof waitingAt> = { waiting: [], of: 0 };
+const NONE_WAIT: ReturnType<typeof waitingAt> = { waiting: [], answered: [], of: 0 };
 
 /** A step's id from its card's key ("step:12"). */
 const stepOfKey = (key: string) => Number(key.slice(key.indexOf(":") + 1));
@@ -1099,7 +1099,7 @@ export default function Workflow2D() {
   // --- what is drawn ---------------------------------------------------------
   // (what the sets hold and the steps take in: of a stack of drawings, every record, not the one shown alone - workflow/wholeFlow)
   const flow = useEditor(useShallow(wholeFlow));
-  const waits = useMemo(() => new Map(steps.filter((s) => s.ran?.asked && !s.running).map((s) => [s.id, waitingAt(flow, s)])), [flow, steps]);
+  const waits = useMemo(() => new Map(steps.filter((s) => (s.ran?.asked || s.ran?.answered) && !s.running).map((s) => [s.id, waitingAt(flow, s)])), [flow, steps]);
   const stepById = useMemo(() => new Map(steps.map((s) => [s.id, s])), [steps]);
   // (which conversations' frames hold a step that asks, and which its questions are handed to: one taken away since holds none)
   const conversations = useEditor((s) => s.conversations);
@@ -1298,7 +1298,7 @@ export default function Workflow2D() {
   );
   // sets and steps, each drawn as it is - and those just gone, as they last were, fading out; the steps' cards shut drawn by WebGL
   const faceList: CardFaceOf[] = [];
-  const askedList: { step: number; x: number; y: number; waiting: readonly Waiting[]; of: number }[] = [];
+  const askedList: { step: number; x: number; y: number; waiting: readonly Waiting[]; answered: readonly Answered[]; of: number }[] = [];
   // (and of each step that failed or cannot run, why: said in the mark beside its card's top right corner - NotesMark3D)
   const whyList: { key: number; why: string; x: number; y: number }[] = [];
   const parts = [
@@ -1365,9 +1365,9 @@ export default function Workflow2D() {
           high: cardHighOf(s.kind) / PX,
         });
       }
-      // (what its last run left for the person to say: a card of its own under this one, whatever its height now - workflow/asked)
-      const { waiting, of } = waits.get(s.id) ?? NONE_WAIT;
-      if (waiting.length) askedList.push({ step: s.id, x: s.x, y: s.y - cardLines(faceList[faceList.length - 1]).height * PX - ASKED_GAP, waiting, of });
+      // (what its last run left for the person to say, and what they said: a card of its own under this one, whatever its height now - workflow/asked)
+      const { waiting, answered: had, of } = waits.get(s.id) ?? NONE_WAIT;
+      if (waiting.length || had.length) askedList.push({ step: s.id, x: s.x, y: s.y - cardLines(faceList[faceList.length - 1]).height * PX - ASKED_GAP, waiting, answered: had, of });
       if (openStep !== s.id && shutting !== s.id) return [];
       return [
         // (its top at its place: the card grows downwards as it opens - over the cards below it)
@@ -1835,7 +1835,7 @@ export default function Workflow2D() {
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
       {/* what a step asks, a card under its own: drawn with the page, over the steps' cards (ASKED_ORDER) */}
       {askedCards.map(({ key, item: q, opacity, leaving }) => (
-        <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} proposed={stepById.get(q.step)?.proposed} {...handing.get(q.step)} onHand={(id) => store.getState().handQuestions(q.step, id)} onSettle={(how, keys) => store.getState()[how === "keep" ? "keepProposed" : "discardProposed"](q.step, keys)} />
+        <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} answered={q.answered} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} proposed={stepById.get(q.step)?.proposed} {...handing.get(q.step)} onHand={(id) => store.getState().handQuestions(q.step, id)} onSettle={(how, keys) => store.getState()[how === "keep" ? "keepProposed" : "discardProposed"](q.step, keys)} />
       ))}
       {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
       {whys.map(({ key, item, leaving }) => (

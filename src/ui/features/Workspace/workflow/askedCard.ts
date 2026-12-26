@@ -39,10 +39,10 @@ export const proposedHigh = (p: ProposedShown): number => PROPOSED.gap + 2 * PRO
 /** A line at the card's foot, in page px: the answers proposed, all at once; and the conversation its questions are handed to. */
 export const FOOT = { line: 28, box: 24 } as const;
 
-/** How tall it is with `waiting` questions, every row closed, in the page's units; `more`, what is proposed in the rows it shows and its foot make it taller by, in page px. */
+/** How tall it is with `waiting` questions, every row closed, in the page's units; `more`, what is proposed in the rows it shows and its foot - what is answered, folded - make it taller by, in page px. With none that waits, its foot alone. */
 export function askedHigh(waiting: number, more = 0): number {
   const rows = Math.min(waiting, ROWS_SHOWN);
-  return (ASKED.head + (answersAll(waiting) ? ASKED.all + ASKED.more : 0) + rows * ASKED.row + more + 2 * ASKED.pad) * PX;
+  return ((waiting ? ASKED.head : 0) + (answersAll(waiting) ? ASKED.all + ASKED.more : 0) + rows * ASKED.row + more + 2 * ASKED.pad) * PX;
 }
 
 /** The first row it shows, asked to show from `first`: never past the last ones, so that rows answered bring those before them back. */
@@ -78,19 +78,29 @@ export function answersLaid(o: Offered): { choice: string; name?: string; called
 /** A row where it is now: its place among those shown - between two while it goes from one to the other - and how much taller its open answers make it, in page px. */
 export type RowNow = { key: string; slot: number; more: number };
 
+/** Where rows lie now, down from `from`: each under what is open in those above it, one on its way past another moved by as much of it as it has passed. */
+function stacked(now: readonly RowNow[], from: number): Map<string, number> {
+  const above = (r: RowNow) => now.reduce((sum, o) => (o === r ? sum : sum + o.more * Math.min(1, Math.max(0, r.slot - o.slot))), 0);
+  return new Map(now.map((r) => [r.key, from + r.slot * ASKED.row + above(r)]));
+}
+
 /**
  * Where the card's rows lie now, in page px down from its top, and how tall
  * it is: `rows` of them counted, `all` how far the row that answers all is
  * there (0 to 1) and `allMore` how much taller its open answers make it.
- * What is open above a row moves it down; a row on its way past another is
- * moved by as much of it as it has passed. `foot`: how tall the lines under
- * them all are now.
+ * `foot`: how tall the lines under them all are now. `head`: how far its
+ * head is there, gone where none waits.
  */
-export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number, foot = 0): { tops: Map<string, number>; high: number } {
-  const from = ASKED.head + ASKED.pad + all * ASKED.all + allMore;
-  const above = (r: RowNow) => now.reduce((sum, o) => (o === r ? sum : sum + o.more * Math.min(1, Math.max(0, r.slot - o.slot))), 0);
+export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number, foot = 0, head = 1): { tops: Map<string, number>; high: number } {
+  const from = head * ASKED.head + ASKED.pad + all * ASKED.all + allMore;
   return {
-    tops: new Map(now.map((r) => [r.key, from + r.slot * ASKED.row + above(r)])),
+    tops: stacked(now, from),
     high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + foot + ASKED.pad,
   };
+}
+
+/** Those answered, under their one line at the card's foot, `top` page px down: where each row lies, how tall they are all out - `rows` of them counted, `paged`, how far the chips on to more are there -, and how tall now, `out` of the way, 0 to 1. */
+export function answeredLaid(now: readonly RowNow[], rows: number, paged: number, top: number, out: number): { tops: Map<string, number>; whole: number; high: number } {
+  const whole = rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + paged * ASKED.more;
+  return { tops: stacked(now, top + FOOT.line), whole, high: out * whole };
 }

@@ -3894,7 +3894,12 @@ that draws a molecule in 3D as a formula). Pure logic in
   ligand…* in its atoms': a card over the canvas, *How it is
   protonated*, with a row for each of its sites and the forms to choose
   from, the site lit on the
-  molecule while the pointer is over its row; any other nitrogen, oxygen
+  molecule while the pointer is over its row. A site is named by what it is
+  - *Carboxyl*, *Carboxyl (2 of 3)* where several are alike -, and an atom,
+  where one has to be told, by its number in the molecule, *H on atom 3*:
+  never by its symbol and a number, which reads as the third of its element.
+  An entry's atoms have names, and go by them (*Imidazole ND1, NE2*). Any
+  other nitrogen, oxygen
   or sulfur can be given a charge of its own (*Charge another atom…*);
   and the charge and spin the molecule would have. Nothing is chosen for
   the chemist: a pH model may come later.

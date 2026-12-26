@@ -76,8 +76,6 @@ describe("a step's setting on its card", () => {
         const gate = options.find((g) => g.id === o.when?.id);
         for (const v of otherValues(o)) {
           for (const own of [chosen(o, v), ...(gate && !o.when!.in.includes(gate.default) ? [{ ...chosen(gate, o.when!.in[0]), ...chosen(o, v) }] : [])]) {
-            // (a property's name to match on is the chemist's own, however long, after what the step says of itself)
-            if (k.kind === "compare-torsions" && Object.keys(own).length > 1) continue;
             const text = settingOf(k.name, howOf(options, own, k.how));
             expect(settingLines(text, WORDS_COL).join(" "), `${k.kind}: ${JSON.stringify(own)}`).toBe(text);
             walked++;
@@ -86,6 +84,18 @@ describe("a step's setting on its card", () => {
       }
     }
     expect(walked).toBeGreaterThan(200);
+  });
+
+  it("is whole for Compare torsions matched on a property, by a name of two dozen ordinary letters, set to ask or not", () => {
+    const k = KINDS.find((x) => x.kind === "compare-torsions")!;
+    const options = [...(k.options ?? []), ...(k.own ?? [])];
+    for (const property of ["Entry", "product", "reaction coordinate step", "Compound number (parent)"])
+      for (const several of ["aside", "ask"]) {
+        const text = settingOf(k.name, howOf(options, { reference: "property", property, several }, k.how));
+        expect(text).toContain(`matched on ${property}`);
+        expect(text).toContain("Klyne");
+        expect([property, settingLines(text, WORDS_COL).join(" ")]).toEqual([property, text]);
+      }
   });
 
   it("says Render by its width and what is chosen: a look alone, not the parts it is made of, and a part that is not as the look has it", () => {

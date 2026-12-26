@@ -7,7 +7,7 @@
  */
 import { byItself } from "../utils/superposition3d";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
-import type { AskedQuestion, DrawnModel, DrawnRecord, ExitKept, Member, Model, Molecule3D, SeriesCore, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, ExitKept, Member, Model, Molecule3D, SeriesCore, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { levelOf } from "../../../../lib/calc/output";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -34,7 +34,7 @@ export { frameAt, placeFor } from "./place";
 export { LEAST_W, ROW_MOST } from "./look";
 import { keptNames, takeFrames, type Which } from "./takeFrames";
 import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMenoPair, type CalcLevel, type Outcome, type Outcome3D } from "./meno";
-import { answersLess, answerTo, asks, askedKept, MAPS, SEVERAL } from "./asked";
+import { answeredOnes, answersRan, asks, askedKept, MAPS, SEVERAL, type LeftAsked } from "./asked";
 import { CARRIER, UNSAID } from "./checkStructures";
 import type { OptionValues } from "../../../../lib/options";
 import { ontoStructures } from "./ontoStructures";
@@ -186,23 +186,24 @@ export const asksNotInRepeat = (else_: string): string => `Inside a Repeat it ca
 export const elseThanAsk = (kind: StepKind, values: OptionValues): string => [...(asks(kind, values, SEVERAL) || asks(kind, values, UNSAID) ? ["Set aside"] : []), ...(asks(kind, values, CARRIER) ? ["Keep as drawn"] : []), ...(asks(kind, values, MAPS) ? ["First map or Every map"] : [])].join(", and ");
 
 /** A step's run put in (`ran`, on the key it is given), with what it left waiting and its answers settled by the questions it met (workflow/asked `askedKept`); without `left`, a step that asked nothing, the run alone. */
-export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }, by = "meno"): WorkspaceDocument {
+export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: LeftAsked, by = "meno"): WorkspaceDocument {
   const was = stepOf(x, id);
   if (!left || !was) return ran(key);
-  const kept = askedKept(ran(key), id, left.asked, left.met);
+  const kept = askedKept(ran(key), id, left);
   // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
   const now = stepOf(kept, id)!;
-  // (a question it left waiting answered while it ran: not among those it ran on, and so the step has changed)
-  const on = (answers: WorkflowStep["answers"]) => inputKey(x, { ...was, answers: answersLess(answers, left.asked) }, by);
+  // (a question it left waiting answered while it ran, or one it had the answer of answered otherwise: not what it ran on, and so the step has changed)
+  const on = (answers: WorkflowStep["answers"]) => inputKey(x, { ...was, answers: answersRan(answers, left) }, by);
   if (on(was.answers) !== key) return kept;
   const { on: _on, ...ranNow } = now.ran!;
   return setRan(kept, id, { ...ranNow, input: on(now.answers) });
 }
 
-/** Whether a step has been answered since its last run asked, and nothing else of what it runs on has changed: run again, it takes up those answers, and those alone. */
+/** Whether a step has been answered since its last run asked, or answered otherwise than that ran on, and nothing else of what it runs on has changed: run again, it takes up those answers, and those alone. */
 export function answeredSince(doc: WorkspaceDocument, step: WorkflowStep, by: string): boolean {
-  const asked = (step.ran?.ok && step.ran.asked) || [];
-  return asked.some((q) => answerTo(step.answers, q)) && asks(step.kind, stepValues(step, by)) && stateOf(doc, { ...step, answers: answersLess(step.answers, asked) }, by) === "done";
+  if (!step.ran?.ok) return false;
+  const then = answersRan(step.answers, step.ran);
+  return answeredOnes(step).some(({ question: { key }, answer }) => then?.[key]?.choice !== answer.choice) && asks(step.kind, stepValues(step, by)) && stateOf(doc, { ...step, answers: then }, by) === "done";
 }
 
 /**

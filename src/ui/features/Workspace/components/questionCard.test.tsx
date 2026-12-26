@@ -19,10 +19,11 @@ import { CARD_TALL, PX } from "../workflow/look";
 import { hitAt, type Rect } from "../pageGl/hits";
 import { placed } from "../pageGl/texts";
 import PageHits from "../pageGl/PageHits";
-import { answerPart, questionCard, type QuestionCardOf } from "../pageGl/questionCard";
+import { answeredKey, answerPart, questionCard, type AnsweredRow, type QuestionCardOf } from "../pageGl/questionCard";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import { fittedModel } from "./fittedModel";
 import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
+import { COLORS } from "../../../theme/colors";
 import { SELECTION_SHADE } from "./selectionShade";
 
 // (letters set by nothing here: a batch that holds none)
@@ -123,7 +124,7 @@ describe("the card of what a step asks", () => {
   it("of ninety that wait among a hundred shows three, one row to answer them all, and how many more", async () => {
     const { read } = await asked(90, 100);
     const { waiting, of } = read();
-    const card = rest({ waiting, of });
+    const card = rest({ waiting, answered: [], of });
     const said = card.texts.map((t) => t.text);
     expect(waiting).toHaveLength(90);
     expect(said).toEqual(expect.arrayContaining(["90 of 100 structures to answer", "All 90 not answered", "Later \u00b7 87 more"]));
@@ -358,11 +359,124 @@ describe("the card of what a step asks", () => {
     for (const c of fills) for (let i = 0; i < c.count; i++) expect([c.getX(i), c.getY(i), c.getZ(i)].map((v) => v.toFixed(4))).toEqual([light.r, light.g, light.b].map((v) => v.toFixed(4)));
   });
 
+  /** Rows answered, each `more` page px taller than closed. */
+  const hadRows = (more: readonly number[]): AnsweredRow[] => more.map((m, slot) => ({ key: answeredKey(`q${slot}`), slot, more: m, place: slot + 4, said: "1 stereocentre not specified", there: 1, onPage: true, answer: slot === 1 ? { choice: "aside", name: "Set aside", drawn: false } : { choice: "C[C@H](O)CO", name: "Stereoisomer 1 of 2", drawn: true } }));
+  const folded = { there: 1, n: 3, out: 0, rows: [], count: 0, paged: 0, earlier: 0, later: 0 };
+
+  it("folds those answered under one line at its foot, as tall as is kept clear of; where none waits it is that line alone", async () => {
+    const { read } = await asked(2, 7);
+    const card = rest(read(), { answered: folded });
+    const said = card.texts.map((t) => t.text);
+    expect([said[0], said.filter((t) => t === "3 answered").length]).toEqual(["Which stereoisomer?", 1]);
+    expect(card.rect.y1 - card.rect.y0).toBeCloseTo(askedHigh(2, FOOT.line), 9);
+    const part = (c: ReturnType<typeof rest>, down: number) => hitAt([c.regions], 30 * PX, -down * PX, 1)?.part;
+    const high = (c: ReturnType<typeof rest>) => (c.rect.y1 - c.rect.y0) / PX;
+    expect(part(card, high(card) - ASKED.pad - FOOT.line / 2)).toBe("answered");
+    const alone = rest({ waiting: [], answered: [], of: 7 }, { answered: folded, head: 0 });
+    expect([alone.texts.map((t) => t.text), alone.icons.map((i) => i.icon), part(alone, ASKED.pad + 10)]).toEqual([["3 answered"], ["chevron-down"], "answered"]);
+    expect(alone.rect.y1 - alone.rect.y0).toBeCloseTo(askedHigh(0, FOOT.line), 9);
+    expect(high(alone)).toBe(2 * ASKED.pad + FOOT.line);
+  });
+
+  it("eased open, has their rows under that line, each with the answer it has - drawn, or in words -, its choices on it; and the way to more", async () => {
+    const offered: Offered = { of: "stereo", pictures: ["C[C@H](O)CO", "C[C@@H](O)CO"], words: [["every", "Both"], ["aside", "Set aside"]] };
+    const taller = answersHigh(linesOf(offered));
+    const rows = hadRows([0, taller, 0]).map((r, i) => (i === 1 ? { ...r, out: 1, offered } : r));
+    const nothing = { waiting: [], answered: [], of: 7 };
+    const open = rest(nothing, { head: 0, answered: { ...folded, n: 5, out: 1, rows, count: 3, paged: 1, later: 2 } });
+    const said = open.texts.map((t) => t.text);
+    expect(said).toEqual(expect.arrayContaining(["5 answered", "5", "6", "7", "Stereoisomer 1 of 2", "Set aside", "Later \u00b7 2 more"]));
+    expect(said).not.toContain("Choose...");
+    const high = (c: ReturnType<typeof rest>) => (c.rect.y1 - c.rect.y0) / PX;
+    expect(high(open)).toBeCloseTo(2 * ASKED.pad + FOOT.line + 3 * ASKED.row + taller + ASKED.more, 9);
+    // (what each was answered beside its structure where that is drawn, and the one answered in words with what was open in it)
+    const mine = (i: number) => open.answers.filter((a) => a.row === answeredKey(`q${i}`));
+    expect([mine(0).map((a) => a.choice), mine(1).map((a) => a.choice), said.join(" ")]).toEqual([["C[C@H](O)CO"], offered.pictures, expect.stringContaining("1 stereocentre not")]);
+    expect(mine(0)[0].rect.x0).toBeGreaterThan(open.drawings.get(answeredKey("q0"))!.x1);
+    // (the answer it has, lit among its choices, and no other)
+    expect(open.shapes.flatMap((s) => (s.kind === "box" && s.fill === COLORS.lightBase ? [s.key] : []))).toEqual([`asked:1:${answerPart(answeredKey("q1"), 3)}`]);
+    // (on its way: nothing of a row there is no room for yet, nothing past the card's end that can be seen)
+    for (const out of [0.1, 0.3, 0.5, 0.8]) {
+      const half = rest(nothing, { head: 0, answered: { ...folded, n: 5, out, rows, count: 3, paged: 1, later: 2 } });
+      expect(high(half)).toBeCloseTo(2 * ASKED.pad + FOOT.line + out * (3 * ASKED.row + taller + ASKED.more), 9);
+      for (const [key, r] of half.drawings) if (r.y0 < half.rect.y0) expect(half.strong.get(key)).toBe(0);
+    }
+  });
+
+  it("with all answered shows none of them till its line is pressed, and folds them away as it is pressed again", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    extend(THREE as never);
+    const { doc, step, read } = await asked(2, 7);
+    const all = read().waiting.map((w) => w.question);
+    doc.edit("answer", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === step ? { ...s, answers: Object.fromEntries(all.map((q) => [q.key, { choice: "aside", at: 2 }])) } : s)) }));
+    const { answered, of } = read();
+    const page: DrawnLayout = { atoms: [], bonds: [], opts, layout: lay({ atoms: [], bonds: [] }), laidAt: 20 };
+    const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+    const heard = new Map<string, (e: unknown) => void>();
+    const up = new Set<(e: unknown) => void>();
+    const was = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = { addEventListener: (type: string, f: (e: unknown) => void) => void (type === "pointerup" && up.add(f)), removeEventListener: (_type: string, f: (e: unknown) => void) => void up.delete(f) };
+    mounted.push(async () => void ((globalThis as { window?: unknown }).window = was));
+    vi.stubGlobal("requestAnimationFrame", (f: (t: number) => void) => setTimeout(() => f(performance.now()), 16));
+    vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+    mounted.push(async () => void vi.unstubAllGlobals());
+    const root = createRoot(canvas);
+    let scene!: THREE.Object3D;
+    let state!: () => { advance: (t: number) => void; gl: { domElement: unknown } };
+    await act(async () => {
+      await root.configure({ gl: nothingDrawn(heard) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
+      const at = root.render(
+        <EditorProvider tabId="answered-scene" document={doc}>
+          <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
+            <DrawnLayoutContext.Provider value={page}>
+              <PageHits>
+                <QuestionCard2D step={step} x={0} y={0} waiting={[]} answered={answered} of={of} order={106} onAnswer={() => {}} />
+              </PageHits>
+            </DrawnLayoutContext.Provider>
+          </DrawnZoomContext.Provider>
+        </EditorProvider>,
+      );
+      scene = at.getState().scene;
+      state = at.getState as never;
+    });
+    mounted.unshift(() => act(async () => void root.unmount()));
+    const settle = async () => {
+      for (let i = 0; i < 12; i++) await act(async () => (await new Promise((r) => setTimeout(r, 40)), state().advance(i)));
+    };
+    const drawn = () => {
+      let n = 0;
+      scene.traverse((o) => void (o.userData.orderWas != null && n++));
+      return n;
+    };
+    const press = async () => {
+      const at = { clientX: 400 + 30 * PX, clientY: 300 + (ASKED.pad + FOOT.box / 2) * PX, button: 0, buttons: 1, target: state().gl.domElement, preventDefault: () => undefined, stopImmediatePropagation: () => undefined, stopPropagation: () => undefined };
+      await act(async () => heard.get("pointerdown")!(at));
+      await act(async () => [...up].forEach((f) => f(at)));
+      await settle();
+    };
+    await settle();
+    expect(drawn()).toBe(0);
+    await press();
+    expect(drawn()).toBeGreaterThanOrEqual(4);
+    await press();
+    expect(drawn()).toBe(0);
+  });
+
   it("is kept clear of by a card put down after it", async () => {
     const { doc } = await asked(3, 7);
     const top = -CARD_TALL - ASKED_GAP;
     const p = placeCard(doc.getState(), 0, top - PX);
     // (beside it, or under it - where the step's card alone would have left the place asked for)
     expect(p.x >= ASKED_W || p.y <= top - askedHigh(3)).toBe(true);
+  });
+
+  it("is kept clear of folded, too, where all are answered", async () => {
+    const { doc, step, read } = await asked(3, 7);
+    const all = read().waiting.map((w) => w.question);
+    doc.edit("answer", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === step ? { ...s, answers: Object.fromEntries(all.map((q) => [q.key, { choice: "every", at: 2 }])) } : s)) }));
+    expect([read().waiting.length, read().answered.length]).toEqual([0, 3]);
+    const top = -CARD_TALL - ASKED_GAP;
+    const p = placeCard(doc.getState(), 0, top - PX);
+    expect(p.x >= ASKED_W || p.y <= top - askedHigh(0, FOOT.line)).toBe(true);
   });
 });

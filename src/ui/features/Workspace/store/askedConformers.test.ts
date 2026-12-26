@@ -84,9 +84,11 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     expect(p.at().ran!.said).toBe("1 compound \u00b7 2 \u00b7 1 set aside");
     expect([p.given("out"), p.given("rest"), p.state()]).toEqual([[{ el: "I", frames: 2 }], [{ el: "Br", frames: 1 }], "done"]);
 
+    // (answered otherwise, though carried out)
     p.st().answerQuestions(p.step, [{ key, choice: "leave" }]);
-    // (answered already: asked of the run's questions alone)
-    expect(p.at().answers![key].choice).toBe("aside");
+    expect([p.at().answers![key].choice, p.state()]).toEqual(["leave", "changed"]);
+    await p.run();
+    expect([p.given("out"), p.given("rest"), p.state()]).toEqual([[{ el: "I", frames: 2 }], [], "done"]);
   });
 
   it("leaves it out of every exit where that is the answer", async () => {

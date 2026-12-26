@@ -8,7 +8,7 @@
  */
 import { COLORS, colourMix } from "../../../theme/colors";
 import { POINTED_SHADE } from "../components/selectionShade";
-import { ANSWERS, answersLaid, ASKED, ASKED_W, CHOICE_AT, FOOT, PROPOSED, proposedHigh, rowsLaid, whyLines, type Offered, type ProposedShown, type RowNow } from "../workflow/askedCard";
+import { answeredLaid, ANSWERS, answersLaid, ASKED, ASKED_W, CHOICE_AT, FOOT, PROPOSED, proposedHigh, rowsLaid, whyLines, type Offered, type ProposedShown, type RowNow } from "../workflow/askedCard";
 import { CARD } from "./cardFace";
 import type { Rect, Region } from "./hits";
 import type { PageIcon } from "./icons";
@@ -22,6 +22,11 @@ export const CHOOSE = "Choose...";
 /** The chevron on them (pageGl/icons). */
 export const CHOOSE_ICON = "chevron-down";
 
+/** A row of it: its place among what came in, from 0, and what is open in it; `there` how present, `out` how far its answers are out, 0 to 1, and what they are; `onPage`, its structure can be shown on the page; `proposed`, what a conversation proposes for it, and `block`, how much of the row that takes now, in page px, under its answers. */
+export type QuestionRow = RowNow & { place: number; said: string; there: number; onPage: boolean; going?: boolean; out?: number; offered?: Offered; proposed?: ProposedShown; block?: number };
+/** One answered: the answer it has, by its choice and as its line says it, and, `drawn`, that drawn beside its structure. */
+export type AnsweredRow = QuestionRow & { answer: { choice: string; name: string; drawn: boolean } };
+
 /** The card as it is told to be drawn: where its top left is on the page, how many wait of how many, its rows as they stand, how present each is. */
 export type QuestionCardOf = {
   key: string;
@@ -31,14 +36,18 @@ export type QuestionCardOf = {
   asks: string;
   waiting: number;
   of: number;
-  /** Its rows, those going among them: `there` how present, `out` how far its answers are out, 0 to 1, and what they are; `onPage`, its structure can be shown on the page; `proposed`, what a conversation proposes for it, and `block`, how much of the row that takes now, in page px, under its answers. */
-  rows: readonly (RowNow & { place: number; said: string; there: number; onPage: boolean; going?: boolean; out?: number; offered?: Offered; proposed?: ProposedShown; block?: number })[];
+  /** How far its head is there, 0 to 1: gone where none waits. There, unless said. */
+  head?: number;
+  /** Its rows, those going among them. */
+  rows: readonly QuestionRow[];
   /** How many rows it has room for now, eased as they come and go. */
   count: number;
   /** The row that answers all: how far it is there, how far its answers are out and how much taller they make it. */
   all: { there: number; more: number; out?: number; offered?: Offered };
   /** Its foot: how far each line is there, 0 to 1 - the answers proposed, so many, kept or discarded all at once; whom its questions may be handed to, that choice opening as a row's does, or whom they are handed to (`with`), how far that is said (`handed`). */
   foot?: { all: { there: number; n: number }; hand: { there: number; handed: number; with: string; more: number; out?: number; offered?: Offered } };
+  /** Those answered, `n` of them, under one line at its foot: how far that is there, how far they are out of it, and their rows as those that wait are told - `paged`, how far the chips on to more of them are there, `earlier` and `later` how many. */
+  answered?: { there: number; n: number; out: number; rows: readonly AnsweredRow[]; count: number; paged: number; earlier: number; later: number };
   earlier: number;
   later: number;
   /** How pointed at each part is, 0 to 1 and eased by the caller, by its name (`part`). */
@@ -64,12 +73,19 @@ export type QuestionCardDrawn = {
   regions: Region[];
   rect: Rect;
   drawings: Map<string, Rect>;
+  /** How strong each row's drawing is. */
+  strong: Map<string, number>;
   /** Where each row of choices ends, its left: the unseen buttons laid from there (components/QuestionCard2D `ChoiceButtons`). */
   choices: Map<string, { x: number; y: number }>;
   answers: AnswerDrawn[];
 };
 
 export const structures = (n: number): string => `${n} structure${n === 1 ? "" : "s"}`;
+
+/** What of the card folds those answered away, and has them out: its part's name, and the beginning of their rows' (`key`), so that one answered and waiting again are two. */
+export const ANSWERED = "answered";
+export const answeredKey = (key: string): string => `${ANSWERED}-${key}`;
+export const answeredSaid = (n: number): string => `${n} answered`;
 
 /** How tall the foot is now, in page px. */
 const footHigh = (f: QuestionCardOf["foot"]): number => (f ? f.all.there * FOOT.line + f.hand.there * FOOT.line + f.hand.more : 0);
@@ -78,13 +94,19 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
   const P = pagePx;
   const o = c.opacity ?? 1;
   const wide = ASKED_W / PAGE_PX;
-  const { tops, high } = rowsLaid(c.rows, c.count, c.all.there, c.all.more, footHigh(c.foot));
+  const head = c.head ?? 1;
+  const had = c.answered;
+  // (those answered, the last of the foot: their line, and under it their rows, as far as they are out)
+  const hadRows = had ? answeredLaid(had.rows, had.count, had.paged, 0, had.out).high : 0;
+  const hadHigh = had ? had.there * (FOOT.line + hadRows) : 0;
+  const { tops, high } = rowsLaid(c.rows, c.count, c.all.there, c.all.more, footHigh(c.foot) + hadHigh, head);
   const rect = { x0: c.x, y0: c.y - P(high), x1: c.x + ASKED_W, y1: c.y };
   const shapes: Shape[] = [{ kind: "box", key: `${c.key}:card`, ...rect, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: CARD.hair, color: COLORS.hairline }, shadow: CARD.shadow, opacity: o }];
   const texts: PageText[] = [];
   const icons: PageIcon[] = [];
   const regions: Region[] = [{ key: c.key, part: "card", rect, cursor: "default" }];
   const drawings = new Map<string, Rect>();
+  const strong = new Map<string, number>();
   const choices = new Map<string, { x: number; y: number }>();
   const answers: AnswerDrawn[] = [];
   /** A box `w` by `h` page px whose top left is `x` right of and `top` below the card's. */
@@ -98,22 +120,24 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
   // its head, set off by a hairline: the warning's sign, what is asked, and how many are to answer
   const textLeft = ASKED.side + CARD.icon + CARD.gap;
   const headWide = wide - textLeft - ASKED.side;
-  icons.push({ key: `${c.key}:sign`, icon: "warning", x: c.x + P(ASKED.side + CARD.icon / 2), y: c.y - P(ASKED.head / 2), sizePx: CARD.icon, color: COLORS.attention, opacity: o, z: 2 });
-  words("asks", textLeft, (ASKED.head - 36) / 2, CARD.whoLine, c.asks, 13, COLORS.ink, o, { weight: 500, maxWidthPx: headWide });
-  words("count", textLeft, (ASKED.head - 36) / 2 + CARD.whoLine, CARD.line, `${c.waiting} of ${structures(c.of)} to answer`, 11, COLORS.quiet, o, { maxWidthPx: headWide });
-  shapes.push({ kind: "box", key: `${c.key}:rule`, ...at(0, ASKED.head - 1, wide, 1), radiusPx: 0, fill: COLORS.hairline, opacity: o, z: 1 });
+  const h = o * Math.max(0, 2 * head - 1);
+  if (head > 0) icons.push({ key: `${c.key}:sign`, icon: "warning", x: c.x + P(ASKED.side + CARD.icon / 2), y: c.y - P(ASKED.head / 2), sizePx: CARD.icon, color: COLORS.attention, opacity: h, z: 2 });
+  if (head > 0) words("asks", textLeft, (ASKED.head - 36) / 2, CARD.whoLine, c.asks, 13, COLORS.ink, h, { weight: 500, maxWidthPx: headWide });
+  if (head > 0) words("count", textLeft, (ASKED.head - 36) / 2 + CARD.whoLine, CARD.line, `${c.waiting} of ${structures(c.of)} to answer`, 11, COLORS.quiet, h, { maxWidthPx: headWide });
+  if (head > 0) shapes.push({ kind: "box", key: `${c.key}:rule`, ...at(0, head * ASKED.head - 1, wide, 1), radiusPx: 0, fill: COLORS.hairline, opacity: h, z: 1 });
 
   /**
    * A row's choices: one line, its chevron at its end, darker at its edge as
    * it is pointed at or open; and under it the answers, as far as they are
    * out (`room` page px): each box as tall as there is room for, what it
    * holds coming over the second half of that and as strong as the row.
+   * `chosen`: the one that is its answer now, as a chosen card is.
    */
-  const choose = (row: string, top: number, opacity: number, room: number, { out = 0, offered, going, line = CHOOSE }: { out?: number; offered?: Offered; going?: boolean; line?: string }) => {
+  const choose = (row: string, top: number, opacity: number, room: number, { out = 0, offered, going, line = CHOOSE, chosen }: { out?: number; offered?: Offered; going?: boolean; line?: string; chosen?: string }) => {
     const part = `choice:${row}`;
     const box = at(ASKED.side, top, wide - 2 * ASKED.side, ASKED.choice);
     shapes.push({ kind: "box", key: `${c.key}:${part}`, ...box, radiusPx: 6, fill: COLORS.background, line: { widthPx: CARD.hair, color: colourMix(COLORS.hairline, COLORS.quiet, Math.max(out, c.pointed(part))) }, opacity, z: 1 });
-    words(part, ASKED.side + 8, top + (ASKED.choice - CARD.line) / 2, CARD.line, line, 11, COLORS.quiet, opacity);
+    words(part, ASKED.side + 8, top + (ASKED.choice - CARD.line) / 2, CARD.line, line, 11, chosen != null ? COLORS.ink : COLORS.quiet, opacity, { maxWidthPx: wide - 2 * ASKED.side - 8 - 20 });
     icons.push({ key: `${c.key}:${part}:chevron`, icon: CHOOSE_ICON, x: box.x1 - P(8 + 6), y: (box.y0 + box.y1) / 2, sizePx: 12, color: COLORS.quiet, turn: Math.PI * out, opacity, z: 2 });
     choices.set(row, { x: box.x0, y: box.y0 });
     if (!going) takes(part, box, opacity);
@@ -124,7 +148,7 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
       const key = answerPart(row, i);
       const [x, down] = [ASKED.side + a.x, top + ASKED.choice + a.top];
       const inside = opacity * Math.min(1, Math.max(0, (2 * now) / a.h - 1));
-      shapes.push({ kind: "box", key: `${c.key}:${key}`, ...at(x, down, a.w, now), radiusPx: Math.min(6, now / 2), fill: colourMix(COLORS.background, COLORS.ground, c.pointed(key)), line: { widthPx: CARD.hair, color: COLORS.ink }, opacity, z: 1 });
+      shapes.push({ kind: "box", key: `${c.key}:${key}`, ...at(x, down, a.w, now), radiusPx: Math.min(6, now / 2), fill: a.choice === chosen ? COLORS.lightBase : colourMix(COLORS.background, COLORS.ground, c.pointed(key)), line: { widthPx: CARD.hair, color: COLORS.ink }, opacity, z: 1 });
       const come = a.name == null ? (c.drawn?.(a.choice) ?? (c.drawn ? null : 1)) : null;
       if (come != null) {
         const side = ANSWERS.side;
@@ -169,9 +193,22 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     whyLines(p.why).forEach((text, k) => words(`proposed:${row}:why:${k}`, x, inner + high + k * PROPOSED.line, PROPOSED.line, text, PROPOSED.size, COLORS.quiet, inside));
   };
 
+  /** The chips on to the rows before those shown and after them, side by side in the middle, `of` naming their parts. */
+  const others = (of: string, top: number, { earlier, later }: { earlier: number; later: number }, f: number) => {
+    const more = [...(earlier > 0 ? [["earlier", `Earlier \u00b7 ${earlier} more`] as const] : []), ...(later > 0 ? [["later", `Later \u00b7 ${later} more`] as const] : [])];
+    const widths = more.map(([, t]) => textWidth(t, 11));
+    let x = (wide - widths.reduce((sum, w) => sum + w, 0) - 16 * (more.length - 1)) / 2;
+    more.forEach(([name, t], i) => {
+      const part = `${of}${name}`;
+      words(part, x, top + (ASKED.more - CARD.line) / 2, CARD.line, t, 11, colourMix(COLORS.quiet, COLORS.ink, c.pointed(part)), f);
+      takes(part, at(x - 4, top, widths[i] + 8, ASKED.more), f);
+      x += widths[i] + 16;
+    });
+  };
+
   if (c.foot) {
     const { all, hand } = c.foot;
-    let top = high - ASKED.pad - footHigh(c.foot);
+    let top = high - ASKED.pad - hadHigh - footHigh(c.foot);
     if (all.there > 0) {
       // (gone by half way: the line under it comes up over where it was)
       const f = o * Math.max(0, 2 * all.there - 1);
@@ -189,39 +226,53 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     }
   }
   if (c.all.there > 0) {
-    const top = ASKED.head + ASKED.pad;
+    const top = head * ASKED.head + ASKED.pad;
     const f = o * c.all.there;
     words("all", ASKED.side, top, CHOICE_AT.all, `All ${c.waiting} not answered`, 11, COLORS.ink, f);
     choose("all", top + CHOICE_AT.all, f, c.all.more, c.all);
     // (and where more wait than it shows, the way to them at its foot)
-    const more = [...(c.earlier > 0 ? [["earlier", `Earlier \u00b7 ${c.earlier} more`] as const] : []), ...(c.later > 0 ? [["later", `Later \u00b7 ${c.later} more`] as const] : [])];
-    const widths = more.map(([, t]) => textWidth(t, 11));
-    let x = (wide - widths.reduce((sum, w) => sum + w, 0) - 16 * (more.length - 1)) / 2;
-    const foot = high - ASKED.pad - footHigh(c.foot) - ASKED.more;
-    more.forEach(([part, t], i) => {
-      words(part, x, foot + (ASKED.more - CARD.line) / 2, CARD.line, t, 11, colourMix(COLORS.quiet, COLORS.ink, c.pointed(part)), f);
-      takes(part, at(x - 4, foot, widths[i] + 8, ASKED.more), f);
-      x += widths[i] + 16;
-    });
+    others("", high - ASKED.pad - hadHigh - footHigh(c.foot) - ASKED.more, c, f);
   }
-  for (const r of c.rows) {
-    const top = tops.get(r.key)!;
-    const f = o * r.there;
+  /** One row, `top` page px down: its structure's place, what is said of it - or, answered with one that is drawn, that - and its choices. */
+  const rowDrawn = (r: QuestionRow & Partial<AnsweredRow>, top: number, f: number) => {
     const drawing = at(ASKED.side, top + 4, ASKED.drawingW, ASKED.drawing);
     drawings.set(r.key, drawing);
+    strong.set(r.key, f);
     const x = ASKED.side + ASKED.drawingW + CARD.gap;
     const col = wide - x - ASKED.side;
     // (its number, then what is open in it, whole: on as many lines as that takes, closer where they are many)
-    const said = wrapText(r.said, 11, col);
+    const { answer } = r;
+    const said = answer?.drawn ? [] : wrapText(r.said, 11, col);
     const line = Math.min(CARD.line, CHOICE_AT.row / (said.length + 1));
     const from = top + (CHOICE_AT.row - (said.length + 1) * line) / 2;
     if (!r.going) regions.push({ key: c.key, part: `row:${r.key}`, rect: at(0, top, wide, ASKED.row + r.more), z: 0.5, cursor: "default" });
+    if (answer?.drawn) answers.push({ key: `${r.key}:is`, row: r.key, choice: answer.choice, rect: at(x + ANSWERS.line, top + 4, col - ANSWERS.line, ASKED.drawing), opacity: f * (c.drawn?.(answer.choice) ?? (c.drawn ? 0 : 1)) });
     words(`${r.key}:place`, x, from, line, String(r.place + 1), 11, COLORS.ink, f, { maxWidthPx: col });
     said.forEach(({ text }, k) => words(`${r.key}:said:${k}`, x, from + (k + 1) * line, line, text, 11, COLORS.quiet, f));
     if (r.onPage && !r.going) takes(`show:${r.key}`, drawing, f);
     const block = r.block ?? 0;
-    choose(r.key, top + CHOICE_AT.row, f, r.more - block, r);
+    choose(r.key, top + CHOICE_AT.row, f, r.more - block, { ...r, ...(answer ? { line: answer.name, chosen: answer.choice } : {}) });
     if (r.proposed && block > 0) propose(r.key, top + CHOICE_AT.row + ASKED.choice + r.more - block, r.proposed, block, f, r.going);
+  };
+  for (const r of c.rows) rowDrawn(r, tops.get(r.key)!, o * r.there);
+  if (had && had.there > 0) {
+    // (its line: how many, its chevron at its end; pressed, their rows come out under it, each once there is room for it)
+    const top = high - ASKED.pad - hadHigh;
+    const f = o * Math.max(0, 2 * had.there - 1);
+    const line = at(ASKED.side, top, wide - 2 * ASKED.side, FOOT.box);
+    words(ANSWERED, ASKED.side, top + (FOOT.box - CARD.line) / 2, CARD.line, answeredSaid(had.n), 11, colourMix(COLORS.quiet, COLORS.ink, Math.max(had.out, c.pointed(ANSWERED))), f, { weight: 500 });
+    icons.push({ key: `${c.key}:${ANSWERED}:chevron`, icon: CHOOSE_ICON, x: line.x1 - P(8 + 6), y: (line.y0 + line.y1) / 2, sizePx: 12, color: COLORS.quiet, turn: Math.PI * had.out, opacity: f, z: 2 });
+    takes(ANSWERED, line, f);
+    if (had.out > 0) {
+      const laid = answeredLaid(had.rows, had.count, had.paged, top, had.out);
+      const come = (from: number, tall: number) => f * Math.min(1, Math.max(0, (2 * (top + FOOT.line + laid.high - from)) / tall - 1));
+      for (const r of had.rows) {
+        const from = laid.tops.get(r.key)!;
+        rowDrawn({ ...r, going: r.going || had.out < 1 }, from, r.there * come(from, ASKED.row + r.more));
+      }
+      const chips = top + FOOT.line + laid.whole - ASKED.more;
+      if (had.paged > 0) others(`${ANSWERED}-`, chips, had, had.paged * come(chips, ASKED.more));
+    }
   }
-  return { shapes, texts, icons, regions: c.going ? [] : regions, rect, drawings, choices, answers };
+  return { shapes, texts, icons, regions: c.going ? [] : regions, rect, drawings, strong, choices, answers };
 }

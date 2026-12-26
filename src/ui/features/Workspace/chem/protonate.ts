@@ -17,6 +17,7 @@ import { chargeText, COORDINATION_BOND, mostBonds } from "../../../../lib/chem/m
 import { componentsNamed } from "../../../../lib/net/components";
 import { hydrogensFromComponent, type GivenHydrogen, type ResidueAtom } from "../../../../lib/chem/ccdHydrogens";
 import { chargesFor, countsInValence, hydrogensRooms, protonated, protonationSites, startingForms, type Chosen, type OrdersBy, type ProtonAtom, type ProtonBond, type Site, valenceSums } from "../../../../lib/chem/protonation";
+import { ELEMENTS } from "../../../../lib/chem/elements";
 import { AROMATIC_BOND, kekulized } from "../../../../lib/chem/kekulize";
 import { knownOf } from "../../../../lib/io/writers";
 import type { EditorStore } from "../store";
@@ -38,7 +39,8 @@ export type OtherAtom = { atom: number; label: string; charges: number[]; now: n
  * bonds among all of these; aromatic ones, a file's bond type 4, drawn as
  * single and double, `aromatic`; as the molecule has them, `given`), or why
  * it cannot be (`why`), what its atoms are bonded to outside it, by name
- * (`out`), its sites, its atoms' names, where its orders came from and the
+ * (`out`), its sites, its atoms' names in an entry and what each is called
+ * in words, where its orders came from and the
  * forms the card starts at, the other atoms that can be charged, and
  * whether the CCD's own hydrogens can be given it (a PDB entry's ligand
  * whose orders the CCD gave).
@@ -53,6 +55,7 @@ export type Protonation = {
   aromatic: boolean;
   why?: string;
   sites: Site[];
+  names: (string | undefined)[];
   labels: string[];
   by: OrdersBy;
   start: (number | null)[];
@@ -143,8 +146,9 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
   const unkekulized = aromatic
     ? [...new Set(counted.flatMap((b) => (b.order === AROMATIC_BOND ? [b.a1, b.a2] : [])))].filter((k) => partAtoms[k].el === "C" && !part.bonds.some((b) => (b.a1 === k || b.a2 === k) && b.order === 2))
     : [];
-  // (an entry's atoms by their names in it; any other's by element and number: N3)
-  const labels = atoms.map((i) => m.biopolymer?.names[i] || `${m.atoms[i].el}${i + 1}`);
+  // (an entry's atoms by their names in it; any other's by its number in the molecule, "atom 3": never with its element's symbol, as the third of its element)
+  const names = atoms.map((i) => m.biopolymer?.names[i] || undefined);
+  const labels = names.map((name, k) => name ?? `atom ${atoms[k] + 1}`);
   const sites = protonationSites(part.atoms, part.bonds, (k) => labels[k], own);
   const inSite = new Set(sites.flatMap((s) => s.atoms));
   const sum = valenceSums(part.atoms, part.bonds);
@@ -154,7 +158,7 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
     const now = a.charge ?? 0;
     const can = inSite.has(k) ? [] : chargesFor(a, Math.round(sum[k]));
     const charges = can.length && !can.includes(now) ? [...can, now].sort((p, q) => p - q) : can;
-    return charges.length > 1 ? [{ atom: k, label: labels[k], charges, now }] : [];
+    return charges.length > 1 ? [{ atom: k, label: names[k] ? `Atom ${names[k]}` : sentence(`${elementNamed(a.el)}, ${labels[k]}`), charges, now }] : [];
   });
   return {
     id: m.id,
@@ -164,8 +168,9 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
     given,
     out: bondedOut(m, atoms).map((b) => ({ atom: atoms.indexOf(b.atom), to: atomCalled(m, b.to) })),
     aromatic,
-    ...(unkekulized.length ? { why: `${unkekulized.map((k) => labels[k]).join(", ")} cannot be drawn with single and double bonds as ${unkekulized.length === 1 ? "its aromatic bonds are" : "their aromatic bonds are"}: nothing can be added.` } : {}),
+    ...(unkekulized.length ? { why: `${sentence(unkekulized.map((k) => labels[k]).join(", "))} cannot be drawn with single and double bonds as ${unkekulized.length === 1 ? "its aromatic bonds are" : "their aromatic bonds are"}: nothing can be added.` } : {}),
     sites,
+    names,
     labels,
     by,
     start: startingForms(by, sites, aromatic),
@@ -174,10 +179,24 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
   };
 }
 
-/** A site as its row names it: what it is, and the atoms whose hydrogens it moves - "Carboxyl O4, O5", "Thiazole nitrogen N3". */
-export const siteName = (p: Protonation, s: Site) => `${s.title} ${s.changing.map((k) => p.labels[k]).join(", ")}`;
+/** An element by its name, "nitrogen": its symbol, where it has none. */
+const elementNamed = (el: string): string => ELEMENTS.find((e) => e.symbol === el)?.name ?? el;
+/** `text` as a sentence begins. */
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** A form as its choice says it: what it is, its charge, where its hydrogens are - "Imidazole - H on N3". */
+/**
+ * A site as its row names it: what it is - "Carboxyl", "Thiazole nitrogen", and which of how many where several are one kind,
+ * "Carboxyl (2 of 3)"; its atoms are lit on the molecule as the row is pointed at. Of an entry's, whose atoms have names, theirs too:
+ * "Imidazole ND1, NE2".
+ */
+export function siteName(p: Protonation, s: Site): string {
+  const names = s.changing.map((k) => p.names[k]);
+  if (names.every((n) => n)) return `${s.title} ${names.join(", ")}`;
+  const alike = p.sites.filter((x) => x.title === s.title);
+  return alike.length > 1 ? `${s.title} (${alike.indexOf(s) + 1} of ${alike.length})` : s.title;
+}
+
+/** A form as its choice says it: what it is, its charge, where its hydrogens are - "Imidazole - H on atom 3". */
 export const formName = (f: Site["forms"][number]) => `${f.name}${f.charge ? ` (${chargeText(f.charge)})` : ""} - ${f.where}`;
 
 /**
@@ -194,7 +213,7 @@ export function drawnAs(p: Protonation, chosen: Chosen): ReturnType<typeof proto
   for (const { atom, to } of p.out) {
     const most = mostBonds(atoms[atom].el, atoms[atom].charge, atoms[atom].radical);
     const has = Math.round(sum[atom]) + r.hydrogens[atom];
-    if (most != null && has > most) return { why: `${p.labels[atom]} has ${has} bonds with the one to ${to}, and can have ${most} with ${atoms[atom].charge ? "its" : "no"} charge. Its bond orders or its charge must be those of the bound ligand.` };
+    if (most != null && has > most) return { why: `${sentence(p.labels[atom])} has ${has} bonds with the one to ${to}, and can have ${most} with ${atoms[atom].charge ? "its" : "no"} charge. Its bond orders or its charge must be those of the bound ligand.` };
   }
   return r;
 }
@@ -266,7 +285,7 @@ function hydrogensOn(m: Molecule3D, atoms: readonly number[]): number[] {
 /** Why the hydrogens a part was given are not those it should have, by the atoms whose are not: none where they all are. */
 function mismatch(p: Protonation, have: readonly number[], want: readonly number[]): string | null {
   const off = want.flatMap((w, k) => (have[k] !== w ? [p.labels[k]] : []));
-  return off.length ? `${off.join(", ")} would not have the hydrogens chosen for ${off.length === 1 ? "it" : "them"}: nothing was added.` : null;
+  return off.length ? `${sentence(off.join(", "))} would not have the hydrogens chosen for ${off.length === 1 ? "it" : "them"}: nothing was added.` : null;
 }
 
 /** How far from a part's own atoms, in ångströms, one about it is still told of as its hydrogens are placed: past the longest bond to one and as far as it is kept clear beyond. */
@@ -395,7 +414,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   }
   // (each atom's hydrogens those its bonds - to atoms whose valence counts - and its charge leave room for)
   const placedOn = [...new Set([...p.atoms, ...residueAtoms.flat()])];
-  const labelOf = (i: number) => bp.names[i] || `${m.atoms[i].el}${i + 1}`;
+  const labelOf = (i: number) => bp.names[i] || `atom ${i + 1}`;
   // (an atom on a metal: its bond to it in place of a hydrogen, or not - either, as the CCD has it)
   const all = m.atoms.map((_, i) => i);
   const bonds = boundAmong(m, all);

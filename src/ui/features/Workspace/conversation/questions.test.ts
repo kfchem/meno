@@ -258,6 +258,32 @@ describe("a step's questions handed to a conversation", () => {
     expect([choice, by, p.at().proposed]).toEqual([BUTANOLS[1], undefined, undefined]);
   });
 
+  it("answered already are read with their answers and whose they are, and are not changed by the conversation, only by the person", async () => {
+    const p = page();
+    p.st().answerQuestions(p.step, [{ key: p.asked[0].key, choice: BUTANOLS[1] }, { key: p.asked[2].key, choice: "aside" }]);
+    await p.turn([p.answers({ question: p.asked[1].key, choice: BUTANOLS[0] })]);
+    p.st().keepConversationChanges(p.id);
+    // (none waits: read all the same)
+    const [got] = await p.turn([p.read]);
+    const open = "1 stereocentre not specified";
+    expect(got.answer).toMatchObject({ questions: [] });
+    expect((got.answer as unknown as { answered: unknown }).answered).toEqual([
+      { question: p.asked[0].key, row: 1, structure: "structure:101", atoms: ["atom:102"], open, answer: { choice: BUTANOLS[1], stereo: { "3": "R" }, by: "person" } },
+      { question: p.asked[1].key, row: 2, structure: "structure:201", atoms: ["atom:202"], open, answer: { choice: BUTANOLS[0], stereo: { "3": "S" }, by: "conversation" } },
+      { question: p.asked[2].key, row: 3, open, answer: { choice: "aside", by: "person" } },
+    ]);
+    const stood = p.at().answers;
+    for (const q of p.asked) {
+      const [no] = await p.turn([p.answers({ question: q.key, choice: "every" })]);
+      expect([no.ok, String(no.answer).includes(ANSWERED_BY_PERSON)]).toEqual([false, true]);
+    }
+    expect([p.at().answers, p.at().proposed]).toEqual([stood, undefined]);
+    // (handed to it no more: nothing of them read)
+    p.st().handQuestions(p.step, null);
+    const [after] = await p.turn([p.read]);
+    expect(Object.keys(after.answer)).not.toContain("answered");
+  });
+
   it("answered by two conversations keep the first's till the person settles it", async () => {
     const p = page();
     const other = p.conversation();

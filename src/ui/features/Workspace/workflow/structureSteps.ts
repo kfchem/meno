@@ -35,7 +35,7 @@ import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
-import { asks, MAPS, SEVERAL } from "./asked";
+import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
 import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
 import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
 
@@ -538,7 +538,7 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
   let none = 0;
   let notHeld = 0;
   const nothing: NothingRow[] = [];
-  const left: LeftAsked | undefined = asking && { asked: [], met: new Set() };
+  const left = asking && nothingAsked();
   let waits = 0;
   let chosen = 0;
   entries.forEach((e, i) => {
@@ -710,7 +710,7 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   }
   const groups = new Map<number, number[][]>();
   const aside: { entry: number; why: string }[] = [];
-  const left: LeftAsked | undefined = asking && { asked: [], met: new Set() };
+  const left = asking && nothingAsked();
   const chosen = new Map<number[], { onto: number; by: string }>();
   let waits = 0;
   for (const { entries: side, to: before } of sides) {

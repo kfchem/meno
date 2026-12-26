@@ -14,7 +14,7 @@ import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { reactionText } from "../../../../lib/chem/reactionMap";
 import { writeSmiles } from "../../../../lib/chem/smiles";
 import type { Molecule3D } from "../store/types";
-import { answerTo, ASIDE, questionOn } from "./asked";
+import { answerTo, ASIDE, nothingAsked, questionMet, questionOn } from "./asked";
 import { frameXyz, setEntries, type SetEntry } from "./entries";
 import { entryRow } from "./entryRows";
 import { chosenBy, type Asking, type LeftAsked } from "./matchAsked";
@@ -118,7 +118,7 @@ function entryWhole(e: SetEntry, m: Molecule3D, said: string): SetEntry {
  */
 export function hydrogensAsked(entries: readonly SetEntry[], molecules: readonly Molecule3D[], asking: Asking): HydrogensNow {
   if (!entries.some((e) => e.skeleton)) return { entries: [...entries], refused: [] };
-  const left: LeftAsked = { asked: [], met: new Set() };
+  const left = nothingAsked();
   const out: SetEntry[] = [];
   const refused: HydrogensNow["refused"] = [];
   let waits = 0;
@@ -146,12 +146,10 @@ export function hydrogensAsked(entries: readonly SetEntry[], molecules: readonly
     }
     const atoms = [...new Set(p.sites.flatMap((s) => s.changing))].sort((a, b) => a - b);
     const q = questionOn(entryRow(e), { kind: "hydrogens", said: `no hydrogens: ${sitesSaid(p.sites)}`, atoms, bonds: [], choices: [...forms.keys()], every: 0 });
-    left.met.add(q.key);
     const given = answerTo(asking.answers, q);
-    if (!given) {
-      waits++;
-      if (!left.asked.some((o) => o.key === q.key)) left.asked.push(q);
-    } else if (given.choice === ASIDE) {
+    questionMet(left, q, given);
+    if (!given) waits++;
+    else if (given.choice === ASIDE) {
       refused.push({ entry: out.length, why: "It has no hydrogens, and how it is protonated was not chosen: set aside when asked", aside: true });
       out.push(e);
     } else {

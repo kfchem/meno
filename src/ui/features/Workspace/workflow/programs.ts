@@ -1034,7 +1034,7 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues, matching
         entries.push({ ...sidesChosen(guess, [reactants[i], r.chosen?.[k]], [products[j], p.chosen?.[k]]), sides: { reactant: reactants[i], product: products[j] } });
       }
   });
-  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), met: new Set([...r.left.met, ...p.left.met]) } : undefined;
+  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), answered: [...r.left.answered, ...p.left.answered], met: new Set([...r.left.met, ...p.left.met]) } : undefined;
   return { entries, holds: "molecules", refused, ...(left ? { waits, left } : {}) };
 }
 

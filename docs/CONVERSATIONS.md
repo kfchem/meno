@@ -1710,15 +1710,19 @@ step's card, to one conversation whose frame holds the step
   words (`paired`, `radical`, `aside`). The
   structure and its atoms are named only where the structure lies in the
   frame: the frame does not grow by what is handed over. Forty at a time, those with
-  nothing proposed first. Once they are taken back, or the step has left the
-  frame, what was read of them is not sent again.
+  nothing proposed first. Those answered already come with them (`answered`),
+  also where none waits: each with what was open, its answer, and whose it
+  is, the person's own or a conversation's they kept. They are to go by, and
+  no conversation can change one. Once they are taken back, or the step has
+  left the frame, what was read of them is not sent again.
 - **Answered.** `change` with `"command": "answer"`, under *may propose
   changes*: each question with a `choice`, written as `read` writes it, and
   why, in at most 160 characters; or with why alone, where it is left open.
   All of a call is put down, or nothing. Refused: a choice that is none of the
   question's; a question the step no longer asks, its structure changed or
-  gone; one the person has answered, whose answer stands; one another
-  conversation's proposal stands on; and questions not handed to it.
+  gone; one that has its answer, which stands till the person changes it on
+  the card; one another conversation's proposal stands on; and questions not
+  handed to it.
 - **Proposed, till the person keeps it** (`WorkflowStep.proposed`): no answer
   yet, so that nothing says *Changed* and nothing runs on it. It is counted
   on the conversation's card - *Proposed 2 answers and left a question open* -
