@@ -701,9 +701,27 @@ describe("a charge set at a label", () => {
     ["-O2C", "CC(=O)[O-]", "C2H3O2-"],
     ["PO3(2-)", "CP(=O)([O-])[O-]", "CH3O3P-2"],
     ["CH2SO3-", "CCS(=O)(=O)[O-]", "C2H5O3S-"],
+    ["-O2CCH2", "CCC(=O)[O-]", "C3H5O2-"],
+    ["-O2C(HO)CH", "CC(O)C(=O)[O-]", "C3H5O3-"],
+    ["Me3N+CH2", "CC[N+](C)(C)C", "C5H14N+"],
+    ["CH(OH)PO3(2-)", "CC(O)P(=O)([O-])[O-]", "C2H5O4P-2"],
+    ["CH(NH3+)CO2-", "CC([NH3+])C(=O)[O-]", "C3H7NO2"],
   ])("%s typed at a left end is the ion it says", (label, smiles, formula) => {
     const { s } = page(place(1, -1));
     s().writeLabel([1], label);
+    expect(said()).toEqual([]);
+    is(s().model, smiles, formula);
+  });
+
+  it.each([
+    ["CH(OH)CO2-", "O=C([O-])C(O)c1ccccc1", "C8H7O3-"],
+    ["CH(OH)SO2-", "O=S([O-])C(O)c1ccccc1", "C7H7O3S-"],
+    ["CH(OH)OPO3H-", "O=P(O)([O-])OC(O)c1ccccc1", "C7H8O5P-"],
+    ["CH2CH(NH3+)CO2-", "O=C([O-])C([NH3+])Cc1ccccc1", "C9H11NO2"],
+    ["CH2CH(OH)NHMe2+", "C[NH+](C)C(O)Cc1ccccc1", "C10H16NO+"],
+  ])("%s on a phenyl, right of its bond, is the ion it says", (label, smiles, formula) => {
+    const { s } = page(chain("Ph", "C"));
+    s().writeLabel([2], label);
     expect(said()).toEqual([]);
     is(s().model, smiles, formula);
   });
@@ -769,6 +787,26 @@ describe("a charge set at a label", () => {
     expect(keyOf(s().model)).toBe(keyOf(drawnOut("CC[N+](C)(C)C")));
     s().writeLabel([1], "BF3");
     expect(said()).toEqual(["Kept as words: BF3 takes this bond only as BF3-: it is kept as words until its - is set. Undo brings the carbon back."]);
+  });
+
+  it("on two bonds NMe3 is not advised its charge, with which it is words there too: a charge is advised only where the label is then read", () => {
+    const on = (bonds: 1 | 2, label: string) => {
+      const { s } = page(place(bonds));
+      s().writeLabel([1], label);
+      return s().model;
+    };
+    for (const [label, sign] of [["NMe3", "+"], ["NEt3", "+"], ["NHMe2", "+"], ["NPh3", "+"], ["SMe2", "+"], ["SPh2", "+"], ["N2", "+"], ["BF3", "-"], ["BPh3", "-"], ["SO3", "-"], ["OSO3", "-"], ["PO3H", "-"]] as const) {
+      expect(keptAsWords(on(1, label), 1), label).toBe(sign);
+      expect(keptAsWords(on(1, label + sign), 1), label + sign).toBeNull();
+      const two = on(2, label);
+      words(two, label);
+      expect(["compound", "nothing"], label).toContain(keptAsWords(two, 1));
+      // (N2+ is the diazonium wherever it is, marked there: too many bonds)
+      if (label !== "N2") words(on(2, label + sign), label + sign);
+    }
+    useNotices.setState({ notices: [] });
+    on(2, "NMe3");
+    expect(said()).toEqual(["Kept as words: NMe3 is a compound, not a group, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back."]);
   });
 
   it("with more bonds than the charge leaves it is marked or words, never written as another compound", () => {

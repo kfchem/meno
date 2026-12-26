@@ -6,6 +6,7 @@ import type { Failure } from "../workflow/failures";
 import { lookOf, rowAbout, solidOf } from "./molecule3d";
 import { extensionOf, kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
 import { atomAs } from "./figures";
+import { notGivenRead } from "./arrangementInFiles";
 import { calcOf, frameReads, marksOf, type CalcSource, type ReaderOutput } from "../../../../lib/calc/output";
 import { atomsTogether, bondsByDistance } from "../../../../utils/structureParsers";
 import { rememberOutput } from "../../../../lib/calc/asks";
@@ -178,7 +179,7 @@ export function editorModelOf(mdl: { atoms: any[]; bonds: any[] }): Model {
   mdl.atoms.forEach((a, i) => {
     if (a.hChosen) atoms[i].unsure = { said: [H_CHOSEN_SAID], as: atomAs(atoms[i], bonds), ...(a.hChosen.length ? { or: [...a.hChosen] } : {}) };
   });
-  return { atoms, bonds };
+  return notGivenRead({ atoms, bonds });
 }
 
 /** What an atom says whose H the file did not place, put on it where another atom could have carried it: an imidazole's, a tetrazole's, a purine's. */

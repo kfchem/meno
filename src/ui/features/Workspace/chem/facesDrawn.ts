@@ -2,7 +2,7 @@
  * Which face of a ring its metal is on, read from the page and given by a structure's text (lib/chem/perception/faceHands;
  * docs/LAYOUT-2D.md, section 7, *Which face the metal is on*): what Clean-up keeps of it, and the front edge of such a ring turned over.
  */
-import { ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
+import { backDrawn, depthAgainstEdge, frontDrawn, ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { isMetal, type LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
@@ -22,6 +22,20 @@ function faceOnIn(m: Model): { metal: number; ring: number[] }[] {
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const bonds = m.bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
   return ringsFaceOn(m.atoms.map((a) => ({ el: readAs(a) })), bonds);
+}
+
+/** The rings of `m` bound face-on through all their atoms, each in order round, by atom id. */
+export const ringsBound = (m: Model): number[][] => faceOnIn(m).map((r) => r.ring.map((i) => m.atoms[i].id));
+
+/**
+ * The atoms of `m`'s rings bound face-on with no wedge drawn from them out of the ring, by id: a wedge on the ring's own bond, or a depth, is
+ * how the ring lies and no configuration of an atom of it - which face its metal is on is the ring's to say (`facesDrawn`), or nobody's.
+ */
+export function onlyInRing(m: Model): Set<number> {
+  const rings = ringsBound(m);
+  if (!rings.length) return new Set();
+  const out = new Set(m.bonds.flatMap((b) => ((b.stereo === "up" || b.stereo === "down") && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [b.narrow ?? b.a] : [])));
+  return new Set(rings.flat().filter((id) => !out.has(id)));
 }
 
 const placeOf = (m: Model) => (i: number) => m.atoms[i];
@@ -170,15 +184,22 @@ export function facesHeld(was: readonly FaceHand[], now: Model): boolean {
   });
 }
 
+/** How a bond of a ring's edge is drawn once the ring is turned over: its front edge, and its own wedge or hashes taken off where it had any. */
+type EdgeOver = Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow" | "stereo">>;
+
 /**
  * The bonds of each ring bound face-on and drawn with its front edge, as they are drawn once `turned` is turned over: what was behind is in
- * front, so that the edge drawn bold is the other one, and the drawing the same compound seen from its other side.
+ * front, so that the edge drawn bold is the other one, and the drawing the same compound seen from its other side. An edge drawn by hand,
+ * of wedges, is one as well (faceHands `frontDrawn`), and hashes in the ring are its edge behind (`backDrawn`). One at the ring's end,
+ * neither toward the metal nor away from it, shows no face, and shows none turned over: it stays on its bonds.
  */
-export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow">>)[] {
-  const out = new Map<number, Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow">>>();
+export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): EdgeOver[] {
+  const out = new Map<number, EdgeOver>();
   const at = new Map(m.atoms.map((a) => [a.id, a]));
-  for (const { metal, ring: places } of faceOnIn(m)) {
-    const ring = places.map((i) => m.atoms[i].id);
+  const rings = faceOnIn(m).map((r) => ({ metal: r.metal, ring: r.ring.map((i) => m.atoms[i].id) }));
+  // (a wedge or hashes on a bond of such a ring are of its edge; on one of what is fused to it, they state a centre)
+  const ofEdge = (b: Bond) => rings.some(({ ring }) => ring.includes(b.a) && ring.includes(b.b));
+  for (const { metal, ring } of rings) {
     if (!ring.every((id) => turned.has(id))) continue;
     // (the ring, and what is fused to it and drawn in depth with it: an indenyl's)
     const own = new Set(ring);
@@ -186,29 +207,44 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bon
       const a = todo.pop()!;
       for (const b of m.bonds) {
         const o = b.a === a ? b.b : b.b === a ? b.a : null;
-        if (o == null || own.has(o) || b.endpoints?.length || at.get(o)?.z == null || at.get(o)!.el === "*" || b.coordination || (b.display == null && at.get(a)!.z == null)) continue;
+        // (not on into another ring bound face-on, a biferrocene's: that one has an edge of its own)
+        if (o == null || own.has(o) || rings.some((r) => r.ring.includes(o) && !r.ring.includes(a)) || b.endpoints?.length || at.get(o)?.z == null || at.get(o)!.el === "*" || b.coordination || (b.display == null && at.get(a)!.z == null)) continue;
         if (!turned.has(o) || Math.abs(at.get(o)!.z!) < 1e-6) continue;
         own.add(o);
         todo.push(o);
       }
     }
     const edges = m.bonds.filter((b) => own.has(b.a) && own.has(b.b) && !b.endpoints?.length);
-    if (!edges.some((b) => b.display === "bold")) continue;
-    const front = new Set(edges.flatMap((b) => (b.display === "bold" ? [b.a, b.b] : b.display === "wedge" ? [(b.narrow ?? b.a) === b.a ? b.b : b.a] : [])));
+    const ofRings = edges.map((b) => (ofEdge(b) ? b : { ...b, stereo: undefined }));
+    const front = frontDrawn([...own], ofRings);
+    // (one drawn by its hashes at the back: what is behind is in front once turned over)
+    const back = backDrawn([...own], ofRings);
+    const shown = front ?? back;
+    if (!shown) continue;
+    const place = (a: number) => at.get(a)!;
+    if ((frontDrawn(ring, edges) ?? backDrawn(ring, edges)) && senseDrawn(ring, m.atoms[metal].id, place, edges) == null) {
+      // (its wedges and hashes drawn by hand too. With no depth to speak, one in a ring bound by a line to each atom is turned as a centre's)
+      const byLines = m.bonds.some((b) => ring.includes(b.a) !== ring.includes(b.b) && [b.a, b.b].includes(m.atoms[metal].id));
+      if (!byLines || senseDrawn(ring, m.atoms[metal].id, place, []) != null) for (const b of edges) if ((b.stereo === "up" || b.stereo === "down") && ofEdge(b)) out.set(b.id, { id: b.id, stereo: b.stereo, narrow: b.narrow });
+      continue;
+    }
     const mid = { x: ring.reduce((s, a) => s + at.get(a)!.x, 0) / ring.length, y: ring.reduce((s, a) => s + at.get(a)!.y, 0) / ring.length };
     // (how near each is as it lies: its depth, or, with none, its place along the line to the metal, which the ring is square to, from the
     //  edge drawn in front)
     const line = { x: m.atoms[metal].x - mid.x, y: m.atoms[metal].y - mid.y };
     const along = (a: number) => (at.get(a)!.x - mid.x) * line.x + (at.get(a)!.y - mid.y) * line.y;
-    const toward = [...front].reduce((s, a) => s + along(a), 0) > 0 ? 1 : -1;
+    const toward = [...shown].reduce((s, a) => s + along(a), 0) > 0 === !!front ? 1 : -1;
     const deep = ring.every((a) => at.get(a)!.z != null) && ring.some((a) => Math.abs(at.get(a)!.z!) > 1e-6);
-    const depth = (a: number) => (deep ? (at.get(a)!.z ?? 0) : toward * along(a));
+    // (a depth that says otherwise than the edge drawn is taken the other way: what the page shows is what is turned over)
+    const way = depthAgainstEdge(ring, m.atoms[metal].id, (a) => at.get(a)!, edges) ? -1 : 1;
+    const depth = (a: number) => (deep ? way * (at.get(a)!.z ?? 0) : toward * along(a));
     const least = 1e-3 * greatest(ring.map((a) => Math.abs(depth(a))));
     const nearAfter = (a: number) => depth(a) < -least;
     for (const b of edges) {
       const [p, q] = [nearAfter(b.a), nearAfter(b.b)];
       const next: Partial<Pick<Bond, "display" | "narrow">> = p && q ? { display: "bold" } : p !== q ? { display: "wedge", narrow: p ? b.b : b.a } : { display: undefined };
-      out.set(b.id, { id: b.id, narrow: undefined, ...next });
+      const wedged = b.stereo && b.stereo !== "none" && ofEdge(b);
+      out.set(b.id, { id: b.id, narrow: undefined, ...(wedged ? { stereo: "none" as const } : {}), ...next });
     }
   }
   return [...out.values()];

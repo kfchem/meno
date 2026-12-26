@@ -24,7 +24,7 @@ import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
-import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
@@ -35,7 +35,7 @@ import { shapeLaid, type ShapeToLay } from "./shapesLaid";
 import { chelatesRoom } from "./chelatesRoom";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
-import { arrangementNotGiven } from "./arrangementsMarked";
+import { arrangementNotGiven, donorsRead, donorValence, viewOf } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
@@ -45,6 +45,7 @@ import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, narrowEnd, readAs, readIn } from "./drawing";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
+import { labelsDrawnOut } from "./identityOf";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
@@ -65,6 +66,8 @@ export type LayoutJob = {
   asNew?: true;
   /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal as Meno's reader reads it, its `arrangements`), its form kept (`laidOut`) and so not marked. */
   arranged?: ReadonlySet<number>;
+  /** The palladium precatalysts' metals, by input index, nobody gave the arrangement of: laid out as their crystals have it (./chelatePairs), however the page has their donors. */
+  loose?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];
   /**
@@ -523,7 +526,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const n = ids.length;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (a four-bond metal's donors opposite each other as they were drawn: transplatin cleaned up is transplatin - but not a plugin's drawing, which gives none)
-  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : undefined;
+  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
@@ -548,6 +551,15 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     });
     if (!onLines) throw new Error(`the ${a.el} with its tridentate could not be laid out as three lines through it, so nothing was moved`);
   }
+  // (a metal's donors, asked for once: one written by its name - OMs, OAc, PPh3 - read as the group it stands for, as identity reads the
+  //  drawing. A label has no valence of its own: a metal bound to one, its oxidation state not counted, would pass for one nothing is asked of)
+  let donors: (ReturnType<typeof donorsRead> & { at: (i: number) => number }) | null = null;
+  const read = () => {
+    if (donors) return donors;
+    const whole = labelsDrawnOut(part);
+    const places = whole === part ? null : new Map(whole.atoms.map((a, j) => [a.id, j]));
+    return (donors = places ? { ...donorsRead(whole), at: (i) => places.get(ids[i]) ?? i } : { input, view: viewOf(input), at: (i) => i });
+  };
   // (a four-bond metal drawn in one form - the X or the upright cross, by the chemist, or a plugin's for an arrangement its input
   // gave - laid out in the other would say another thing of its arrangement: refused, saying so, its donors left as drawn; the X
   // grown as the X where its donors go on is backlog 118)
@@ -561,7 +573,10 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       }, 0);
     // (not one bound to a pi system's centre or to another metal: its form is no X or cross)
     if (round.length !== 4 || round.some((o) => input.atoms[o].el === "*" || drawnRoundMetal.has(input.atoms[o].el))) continue;
-    if (a.fourForm === "x" && off(0) <= off(45)) throw new Error(`the ${a.el} drawn as an X could not be laid out as one, so nothing was moved`);
+    // (one its text gives the arrangement of, surely square planar, is as well drawn as the upright cross, which states its pairs there too:
+    //  whether they are the text's is asked of the drawing, chem/fromSmiles `marksKept`)
+    const eitherWay = !!job.arranged?.has(ids[i]) && !!squarePlanarMetal(read().view, read().at(i), donorValence, true)?.sure;
+    if (a.fourForm === "x" && off(0) <= off(45) && !eitherWay) throw new Error(`the ${a.el} drawn as an X could not be laid out as one, so nothing was moved`);
     if (a.fourForm === "cross" && off(45) < off(0)) throw new Error(`the ${a.el} drawn as an upright cross could not be laid out as one, so nothing was moved`);
   }
   // at the style's bond length, whatever the drawing's was - a structure put
@@ -581,25 +596,17 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // (a square-planar centre whose donors can lie round it more than one way, laid out with none given - not as the chemist drew
   // it, or drawn so and still marked: the upright cross, marked "which donors are next to each other is not given")
   const nbOf = input.atoms.map(() => [] as number[]);
-  const orders = new Map<string, number>();
   for (const b of input.bonds) {
     nbOf[b.a].push(b.b);
     nbOf[b.b].push(b.a);
-    orders.set(pairKey(b.a, b.b), b.order);
   }
+  const notGiven = (i: number) => arrangedCentre(input.atoms[i].el, nbOf[i].length + (input.atoms[i].hs ?? 0)) && arrangementNotGiven(read().input, read().view, read().at(i));
   const open = (i: number) => {
     const was = byId.get(ids[i]);
     const marked = arrangementMarked(was, model.atoms, model.bonds);
     // (a metal as the chemist drew it - four donors in their form, six on a chemist's spokes - or whose arrangement the input gave:
     // never marked, but where it was marked already and is still as it was)
     // (a chelated square-planar centre has no form of its own to keep: drawn so where it was not laid out anew, as six donors are)
-    const view = {
-      el: (j: number) => input.atoms[j].el,
-      charge: (j: number) => input.atoms[j].charge ?? 0,
-      hs: (j: number) => input.atoms[j].hs ?? 0,
-      neighbours: (j: number) => nbOf[j],
-      order: (p: number, q: number) => orders.get(pairKey(p, q)) ?? 1,
-    };
     const chelated = nbOf[i].length === 4 && nbOf[i].some((d) => {
       // (any two of its donors joined other than through it)
       const seen = new Set([d, i]);
@@ -615,7 +622,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     // (and one with a hydrogen counted on it, not drawn: no drawing of it says where that hydrogen is)
     const drawnSo = !input.atoms[i].hs && (nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm);
     if ((drawnSo && !marked) || job.arranged?.has(ids[i])) return false;
-    return arrangementNotGiven(input, view, i);
+    return notGiven(i);
   };
   // (laid flat, a chair drawn by hand: each centre whose group its reading could not place - drawn half way between its
   //  two places - left open, and why: lib/chem/perception/projection/depth)

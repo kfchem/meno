@@ -26,7 +26,7 @@ import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/gra
 import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
 import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { facesShown } from "./facesDrawn";
+import { facesShown, onlyInRing } from "./facesDrawn";
 import { shapesOfDrawing } from "./shapesOfDrawing";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
@@ -209,10 +209,12 @@ export function withGroups(given: IdentityInput, part: Model, faces = true): Ide
 /**
  * `input` with the face each ring bound to a metal face-on has its metal on, where its groups make the two unlike and the drawing shows it
  * (chem/facesDrawn): each of the ring's atoms marked by the two beside it, its metal and its own group or hydrogen, as its SMILES marks it.
+ * Where it shows none, a wedge on the ring's own bond is none of an atom's: as the SMILES has it too (`onlyInRing`).
  */
 function withFaces(input: IdentityInput, part: Model): IdentityInput {
+  const bare = onlyInRing(part);
+  if (!bare.size) return input;
   const faces = facesShown(part);
-  if (!faces.length) return input;
   const place = new Map(part.atoms.map((a, i) => [a.id, i]));
   const marks = new Map<number, NonNullable<IdentityInput["atoms"][number]["tetra"]>>();
   for (const { metal, ring, sense } of faces)
@@ -221,7 +223,15 @@ function withFaces(input: IdentityInput, part: Model): IdentityInput {
       const others = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((o) => o !== before && o !== after && o !== m);
       if (others.length <= 1) marks.set(i, { neighbours: [before, after, m, others[0] ?? -1], volume: sense === 1 ? -1 : 1 });
     });
-  return { ...input, atoms: input.atoms.map((a, i) => (marks.has(i) ? { ...a, tetra: marks.get(i)! } : a)) };
+  return {
+    ...input,
+    atoms: input.atoms.map((a, i) => {
+      if (marks.has(i)) return { ...a, tetra: marks.get(i)! };
+      if (!a.tetra || !bare.has(part.atoms[i]?.id)) return a;
+      const { tetra: _t, ...rest } = a;
+      return rest;
+    }),
+  };
 }
 
 /**
@@ -362,8 +372,8 @@ const X_SLACK = 22.5;
  * wedge form, two bonds wedged and two hashed, each narrow at the metal -
  * or where it is surely square planar (lib/layout/perceive
  * `squarePlanarMetal`: Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and drawn as
- * a cross (upright, ST-2.6's acceptable form, or turned any way: `crossDrawn`)
- * by the chemist: not still
+ * a cross (upright, ST-2.6's acceptable form, or turned any way: `crossDrawn`),
+ * a chelate's as any other, by the chemist: not still
  * marked "Which donors are next to each other is not given", as Meno lays
  * one out where nothing gave its arrangement. Any other metal's upright cross
  * states no geometry, and is read as none; so is any metal still carrying
@@ -433,7 +443,7 @@ export function squareStated(part: Model, m: number): boolean {
     around[b.a].push(b.b);
     around[b.b].push(b.a);
   }
-  return squareByWedges(drawing, m) || surelySquare(drawing, m, around, true);
+  return squareByWedges(drawing, m) || surelySquare(drawing, m, around);
 }
 
 /**
@@ -471,11 +481,11 @@ function bridgedSquare(drawing: ReturnType<typeof drawingOf>, m: number, around:
       }
       return donors.some((d) => d !== from && reached.has(d));
     });
-  return joined(true) && !joined(false) && surelySquare(drawing, m, around, true);
+  return joined(true) && !joined(false) && surelySquare(drawing, m, around);
 }
 
-/** Whether metal `m` is surely square planar as the drawing makes it (lib/layout/perceive `squarePlanarMetal`); `bridged`, asked of a metal whose donors are joined through another. */
-function surelySquare(drawing: ReturnType<typeof drawingOf>, m: number, around: readonly number[][], bridged = false): boolean {
+/** Whether metal `m` is surely square planar as the drawing makes it (lib/layout/perceive `squarePlanarMetal`), a chelate's, or one held to another by bridges, as any other: Pt(gly)(NH3)Cl's. */
+function surelySquare(drawing: ReturnType<typeof drawingOf>, m: number, around: readonly number[][]): boolean {
   const order = new Map(drawing.bonds.map((b) => [b.a < b.b ? `${b.a},${b.b}` : `${b.b},${b.a}`, b.order]));
   const sq = squarePlanarMetal(
     {
@@ -487,7 +497,7 @@ function surelySquare(drawing: ReturnType<typeof drawingOf>, m: number, around: 
     },
     m,
     donorValence,
-    bridged,
+    true,
   );
   return !!sq?.sure;
 }

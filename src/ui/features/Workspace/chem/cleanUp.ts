@@ -49,6 +49,7 @@ import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { withChelatePairs } from "./chelatePairs";
 import { labelsDrawnOut } from "./identityOf";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
@@ -1184,7 +1185,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   const plain = read.asNew
     ? { ...job0, asNew: true as const, ...(arranged.size ? { arranged } : {}), input: { ...job0.input, atoms: job0.input.atoms.map(({ fourForm, ...a }, i) => (fourForm && arranged.has(job0.ids[i]) ? { ...a, fourForm } : a)) } }
     : job0;
-  const asRead: LayoutJob = { ...plain, ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
+  const asRead: LayoutJob = { ...withChelatePairs(plain, written), ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
   let job: LayoutJob = given && givenFits(asRead, written) ? withGiven(asRead, written, given) : asRead;
   // (a run so given is drawn as given, not kept straight at its ends as the plugin's drawing of it may have them - a drawing of the
   //  structure with nothing given, which leaves an odd cumulene open: layout/drawn `openDoubleBonds`)
@@ -1895,7 +1896,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * SMILES; `arranged`, of such a drawing, the metals (by id) whose arrangement its input gave: their donors kept opposite each other as it
  * has them, and not marked as not given. `unplaced`: a structure nobody has drawn yet - Meno's own reading of a SMILES, its atoms not laid
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
- * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out. `signal`: `From.signal`.
+ * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
+ * form is known only from its first layout. `signal`: `From.signal`.
  */
 export async function laidOut(
   model: Model,
@@ -1906,13 +1908,23 @@ export async function laidOut(
   arranged: ReadonlySet<number> = new Set(),
   unplaced = false,
   signal?: AbortSignal,
+  options: CleanUpOptions = PLACED,
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, PLACED, style));
-  if (piecesOf(whole).length < 2) return whole;
+  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) }, options, style));
+  // (a complex too, though it is one piece: a metal's four bonds, as they grew, are nearer the X or the upright cross, and the key lays it
+  //  out in that form - so what is put down is what the key gives. Where the key refuses it, it stays as laid out)
+  const alone = piecesOf(whole).length < 2;
+  if (alone && !whole.atoms.some((a) => isMetal(readAs(a)))) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
   const ids = freeIdsOf({ nextId: nextFree(whole) });
-  const pieces = await Promise.all(fragmentsOf(whole, false).map((atoms) => drawnAfresh(partOf(whole, atoms), { kind: "drawn", ids, signal }, PLACED, style)));
+  const again = (atoms: Set<number>) =>
+    drawnAfresh(partOf(whole, atoms), { kind: "drawn", ids, signal }, options, style).catch((e: unknown) => {
+      if (!alone || signal?.aborted) throw e;
+      return null;
+    });
+  const pieces = (await Promise.all(fragmentsOf(whole, false).map(again))).flatMap((p) => p ?? []);
+  if (!pieces.length) return whole;
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
 

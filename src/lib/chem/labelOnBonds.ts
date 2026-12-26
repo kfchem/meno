@@ -33,9 +33,11 @@
  * label is what it is there without it, and the atom has it (`onMetalWith`).
  * One written last in the letters - NMe3+, SO3-, PO3(2-) - is that same
  * charge, where it leaves the label just the bonds drawn (`chargeSet`).
+ * Where more of a chain stands before the group it is written after, it is
+ * that group's: CH(OH)CO2-, CH2NMe3+, CH(NH3+)CO2- (`chargedEnd`).
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, labelUnits, smilesGroup } from "./abbreviations";
-import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, smilesGroup } from "./abbreviations";
+import { ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
 import type { AbbreviationStructure } from "./molecule";
 import { BAND } from "../layout/names";
@@ -88,7 +90,8 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 
 /**
  * The charge a whole molecule would be a group with on these bonds - the + of NMe3, PPh3 or SMe2 on a chain, the - of BF3 -, where the
- * label has none, or an acid's, the - of its O: PO3H, CO2. Null for any other, and for an alcohol's or an ether's O, which few mean.
+ * label has none, or an acid's, the - of its O: PO3H, CO2. Null for any other, for an alcohol's or an ether's O, which few mean, and
+ * where the charge does not leave it just the bonds drawn: NMe3 on two, which is words with its + as well.
  */
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
@@ -99,8 +102,9 @@ export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1
   const linker = linkerOf(el);
   if (linker && (!linker.acid || bonds.length > 1)) return null;
   for (const charge of [1, -1] as const) {
-    const s = readOnBonds({ el, charge }, bonds)?.s;
-    const at = s?.atoms[s.attach[0]];
+    const read = readOnBonds({ el, charge }, bonds);
+    if (!read || (read.takes != null && read.takes !== ordersOf(bonds))) continue;
+    const at = read.s.atoms[read.s.attach[0]];
     if (at && (!at.charge || (at.el !== "O" && at.el !== "C"))) return charge;
   }
   return null;
@@ -129,6 +133,8 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
   const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
+  const end = own || !charge ? null : chargedEnd(text, charge);
+  if (end) return ordersOf(bonds) === 1 ? kept(smilesGroup(end.smiles), 1, bonds) : null;
   if (own) return ordersOf(bonds) ? kept(smilesGroup(own), 1, bonds) : null;
   const { known, s } = knownOnBonds(text);
   if (known && s?.atoms.length) {
@@ -453,7 +459,7 @@ function saltWritten(text: string): { smiles: string; takes: number } | null {
   const n = m[3] ? Number(m[3]) : 1;
   // (an alkoxide's silver, as ./abbreviations has an alkali metal's: OAg)
   if (m[1] === "O") return n === 1 ? { smiles: `*[O-].[${m[2]}+]`, takes: 1 } : null;
-  const smiles = acidWithout(m[1], n, n);
+  const smiles = anionWritten(m[1], -n);
   return smiles ? { smiles: smiles + `.[${m[2]}+]`.repeat(n), takes: 1 } : null;
 }
 
@@ -475,28 +481,19 @@ const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
 /**
  * Whether a label that is no name of the dictionary's reads, as it is written, from its first atom, on bonds of `orders` in all: a salt's
  * anion with its metal and an onium with its halide on one (CO2Ag, PPh3Br), an atom with what it carries on as many as it takes (SiMe2
- * on two), an ion by its charge, set at it or written last (NMe3+, SO3-, PO3 with two -). So too, on one bond, three ions Meno draws as they
- * are written and reads as no structure: a trifluoroborate with its metal (BF3K), a phosphorus with five F and a - (PF5-), an onium at the end
- * of a chain of CH2 (CH2NMe3+). Such a label is drawn with that atom at its bonds, whichever side they come in from.
+ * on two), an ion by its charge, set at it or written last (NMe3+, SO3-, PO3 with two -). So too, on one bond, two ions Meno draws as they
+ * are written and reads as no structure: a trifluoroborate with its metal (BF3K), a phosphorus with five F and a - (PF5-). Such a label is
+ * drawn with that atom at its bonds, whichever side they come in from.
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
   const written = ionsWritten(text) ?? atomWritten(text);
   // (one that is short of bonds without the charge set at it reads by that: SO2 with a - on one)
   if (written && (!charge || written.takes <= orders)) return written.takes <= orders;
   const ion = charge ? { el: text, charge } : signWritten(text);
-  if (orders === 1 && (/^BF3(?:Li|Na|K|Rb|Cs)$/.test(text) || (ion && ((ion.el === "PF5" && ion.charge === -1) || (ion.charge === 1 && oniumOfChain(ion.el)))))) return true;
+  if (orders === 1 && (/^BF3(?:Li|Na|K|Rb|Cs)$/.test(text) || (ion?.el === "PF5" && ion.charge === -1))) return true;
   const s = ion && readOnBonds(ion, [{ order: orders }])?.s;
   // (Ph3P+ is written to its atom, not from it)
   return !!s && s.attach.length === 1 && labelUnits(ion.el)[0] === s.atoms[s.attach[0]].el;
-}
-
-/**
- * The atom an onium's charge is on, in a label of it at the end of a chain of CH2 with its three groups after it - the N of CH2NMe3 -, or null
- * for any other label.
- */
-export function oniumOfChain(text: string): string | null {
-  const m = /^(?:CH2)+(N|P|As)([A-Z(].*)$/.exec(text);
-  return m && [...carriedOn(m[2], m[1])].some((carried) => carried.length === 3 && !carried.some((g) => g.startsWith("="))) ? m[1] : null;
 }
 
 /**
@@ -521,20 +518,82 @@ export function signWritten(text: string): { el: string; charge: number } | null
   return m && { el: m[1], charge: (m[3] ? Number(m[3]) : 1) * ((m[2] ?? m[4]) === "+" ? 1 : -1) };
 }
 
-/** An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two -: as SMILES, its charge on its O. */
+/**
+ * An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two, S with one -: as SMILES,
+ * the charge on the O, or the S, the label ends in. That is the end of it that is an acid by itself, whatever stands before it, in brackets
+ * or not: the CO2 of CH(OH)CO2, the PO3H of CH(OH)PO3H, never the OH of the alcohol. Null where it is none.
+ */
 function anionWritten(text: string, charge: number): string | null {
-  const m = charge < 0 ? /^(.*O\d?)(?:H(\d?))?$/.exec(text) : null;
-  return m && acidWithout(m[1], (m[2] == null ? 0 : Number(m[2] || 1)) - charge, -charge);
+  const m = charge < 0 ? /^(.*[OS]\d?)(?:H(\d?))?$/.exec(text) : null;
+  if (!m) return null;
+  const hs = m[2] == null ? 0 : Number(m[2] || 1);
+  return chargedEnd(text, charge)?.smiles ?? acidWithout(m[1], hs - charge, -charge)?.anion ?? null;
 }
 
-/** The group of the acid that `oxygens` with `hs` H are - CO2 and one -, `n` of its OH an O- each; null where that is no group Meno reads. */
-function acidWithout(oxygens: string, hs: number, n: number): string | null {
-  const acid = abbreviationOf(`${oxygens}H${hs > 1 ? hs : ""}`);
+/**
+ * The group of the acid that `oxygens` with `hs` H are - CO2 and one -, and its `anion`, `n` of its OH an O- each; null where that is no
+ * group Meno reads.
+ */
+function acidWithout(oxygens: string, hs: number, n: number): { acid: string; anion: string } | null {
+  if (hs === 1 && n === 1 && (oxygens === "O" || oxygens === "S")) return { acid: `*${oxygens}`, anion: `*[${oxygens}-]` };
+  const acid = abbreviationOf(`${oxygens}${withH(hs)}`);
   if (!acid || acid.kind || acid.carrying) return null;
-  // (an O with nothing after it in the group's SMILES, and no double bond before it, is an OH)
+  // (an O with nothing after it in the group's SMILES, and no double bond before it, is an OH; one of a dithioacid's S an SH)
   let left = n;
-  const smiles = acid.smiles.replace(/\[OH\]|(^|[^=\]])O(?=\)|$)/g, (all, before = "") => (left > 0 ? (left--, `${before}[O-]`) : all));
-  return left ? null : smiles;
+  const anion = acid.smiles.replace(/\[([OS])H\]|(^|[^=\]])([OS])(?=\)|$)/g, (all, h?: string, before = "", bare?: string) => (left > 0 ? (left--, `${before}[${h ?? bare}-]`) : all));
+  return left ? null : { acid: acid.smiles, anion };
+}
+
+/** What stands in brackets with a charge of its own: the (NH3+) of CH(NH3+)CO2-. */
+const HELD_ION = /\(([A-Z][^()]*)([+\u2212-])\)/g;
+
+/**
+ * A label's charge on the group it is written after, where more stands before that: the group the label ends in, read by itself with the
+ * charge - an acid's anion, an O- or an S-, an onium, a borate - on the atom beside it, as the condensed formula of the rest has it
+ * (./chain). CH(OH)CO2- is a carboxylate and CH2NMe3+ an ammonium. As SMILES, and where in the text that group begins; null for a label
+ * that is no such chain, and for one that is one group.
+ */
+export function chargedEnd(text: string, charge: number): { smiles: string; at: number } | null {
+  const held: string[] = [];
+  const rest = text.replace(HELD_ION, (all, inner: string, sign: string) => {
+    const ion = ionOfOneBond(inner, sign === "+" ? 1 : -1);
+    return ion ? `(${String.fromCharCode(held.push(ion.ion) + 1)})` : all;
+  });
+  // (from the shortest: the end of CH(OH)OSO3 is its SO3)
+  for (let k = text.length - 1; k > 0; k--) {
+    const last = text.slice(k);
+    const end = /^[A-Z]/.test(last) ? ionOfOneBond(last, charge) : null;
+    const before = end && rest.slice(0, rest.length - last.length);
+    const smiles = end && chainWith(`${before}\u0001`, [end.ion, ...held]);
+    if (!smiles) continue;
+    // (the chain is what the whole acid is, read by itself: none for OOO, three O in a row)
+    if (end.acid) {
+      const plain = text.slice(0, k).replace(HELD_ION, "(Me)");
+      const whole = abbreviationOf(`${plain}${last}${withH(-charge)}`.replace(/H(\d?)H(\d?)$/, (_, a: string, b: string) => withH(Number(a || 1) + Number(b || 1))));
+      const parted = chainWith(`${plain}\u0001`, [end.acid]);
+      if (!whole || whole.kind || !parted || !sameStructure(smilesGroup(parted), smilesGroup(whole.smiles))) continue;
+    }
+    return { smiles, at: k };
+  }
+  return null;
+}
+
+const withH = (n: number) => `H${n > 1 ? n : ""}`;
+
+/** The atoms of an ion by itself on one bond that is no acid's: an onium's N, P, As, O, S or Se, an amide's N, a borate's B. */
+const ION_ATOM = /^(?:N|P|As|O|S|Se|B)(?![a-z])/;
+
+/** One group with a charge that leaves it one bond, by itself: its SMILES, "*" first - and the acid's whose anion it is. */
+function ionOfOneBond(text: string, charge: number): { ion: string; acid?: string } | null {
+  const oxygens = charge < 0 ? /^(.*[OS]\d?)(?:H(\d?))?$/.exec(text) : null;
+  const acid = oxygens && acidWithout(oxygens[1], (oxygens[2] == null ? 0 : Number(oxygens[2] || 1)) - charge, -charge);
+  if (acid) return { ion: acid.anion, acid: acid.acid };
+  if (Math.abs(charge) !== 1 || !ION_ATOM.test(text)) return null;
+  if (charge > 0 && GROUP_WITH_PLUS[text]) return { ion: GROUP_WITH_PLUS[text] };
+  const bare = /^([A-Z][a-z]?)H(\d?)$/.exec(text);
+  if (bare) return implicitHydrogens(bare[1], 1, charge) === Number(bare[2] || 1) ? { ion: `*[${text}${charge > 0 ? "+" : "-"}]` } : null;
+  const written = atomWritten(text, charge);
+  return written?.takes === 1 ? { ion: written.smiles } : null;
 }
 
 /** The atoms a label's first atom may carry, written so: each as it hangs on that atom. */

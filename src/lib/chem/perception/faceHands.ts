@@ -97,6 +97,14 @@ export function frontDrawn(ring: readonly number[], edges: readonly EdgeDrawn[])
   return front.size && front.size < ring.length ? front : null;
 }
 
+/** The atoms of `ring` behind by its edges as they are drawn: a hashed wedge's at its broad end, where nothing is drawn in front. Null where none is, or all are. */
+export function backDrawn(ring: readonly number[], edges: readonly EdgeDrawn[]): Set<number> | null {
+  if (frontDrawn(ring, edges)) return null;
+  const own = new Set(ring);
+  const back = new Set(edges.flatMap((b) => (own.has(b.a) && own.has(b.b) && !b.display && b.stereo === "down" ? [(b.narrow ?? b.a) === b.a ? b.b : b.a] : [])));
+  return back.size && back.size < ring.length ? back : null;
+}
+
 /** How far each atom of `ring` is kept nearer the reader than their middle; 0 for each where no depth is kept. */
 export function overMiddle(ring: readonly number[], at: (a: number) => { z?: number | null }): number[] {
   const depths = ring.map((a) => at(a).z ?? 0);
@@ -110,15 +118,26 @@ export function overMiddle(ring: readonly number[], at: (a: number) => { z?: num
  */
 export function senseDrawn(ring: readonly number[], metal: number, at: (a: number) => Seen, edges: readonly EdgeDrawn[]): 1 | -1 | null {
   const c = middle(ring, at);
-  // (the way the ring comes toward the reader: to the atoms in front, else along the depths its atoms are kept with)
+  // (the way the ring comes toward the reader: to the atoms in front, away from those behind, else along the depths its atoms are kept with)
   const front = frontDrawn(ring, edges);
-  const near = front ? ring.map((a) => (front.has(a) ? 1 : 0)) : overMiddle(ring, at);
+  const back = backDrawn(ring, edges);
+  const near = front ? ring.map((a) => (front.has(a) ? 1 : 0)) : back ? ring.map((a) => (back.has(a) ? -1 : 0)) : overMiddle(ring, at);
   let [gx, gy] = [0, 0];
   ring.forEach((a, k) => {
     gx += near[k] * (at(a).x - c.x);
     gy += near[k] * (at(a).y - c.y);
   });
   return senseSeen(ring, metal, at, { x: gx, y: gy });
+}
+
+/**
+ * Whether the depth `ring`'s atoms are kept with shows its metal on the other face than its edge in front, as it is drawn, does. The edge is
+ * what the page shows, and holds: a page of an earlier version that turned a ring over kept its edge where it was and turned its depth, and
+ * an edge put on a ring's other side by hand leaves the depth as it was.
+ */
+export function depthAgainstEdge(ring: readonly number[], metal: number, at: (a: number) => Seen, edges: readonly EdgeDrawn[]): boolean {
+  const [drawn, kept] = [senseDrawn(ring, metal, at, edges), senseDrawn(ring, metal, at, [])];
+  return drawn != null && kept != null && drawn !== kept;
 }
 
 /** Which way `ring`'s order runs seen from its metal, the ring nearer the reader toward `front` on the page; null where that shows no face. */

@@ -3628,7 +3628,8 @@ All hover-based, as above.
   - "C(O)O does not say which of its ends is on which bond" - both its
     bonds on one side, or upright;
   - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
-    is set" - PPh3 and SMe2 too, and BF3 with its -;
+    is set" - PPh3 and SMe2 too, and BF3 with its -; on one bond alone,
+    as NMe3+ is words on two (there: "NMe3 is a compound, not a group");
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
     group.
   Its charge may be typed in the label as well as set at it: NMe3+, PPh3+,
@@ -3694,13 +3695,14 @@ All hover-based, as above.
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
   end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). Three ions drawn as written though they
+  was typed (`readsFromFirst`). Two ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
-  left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
-  (`oniumOfChain`), as its C has none, typed or set at the label. So is a
-  minus on an acid beyond the atom at the bond: CH2SO3- is -O3SH2C at a
-  left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the acid
-  (`minusBeyond`). A metal with its ligands,
+  left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
+  charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label
+  (`oniumUnit`). So does a minus on an acid beyond it: CH2SO3- is -O3SH2C
+  at a left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the
+  acid (`minusBeyond`). Typed so, with the sign first or after the onium, at
+  a left end - -O2CCH2, Me3N+CH2 -, it is the same label (`turnedWithSign`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -4260,6 +4262,9 @@ All hover-based, as above.
     to each other is not given." (`arrangementAs`, docs/LAYOUT-2D.md, *A
     metal with four bonds*). Moving its donors round - setting which lie
     next to which - takes the mark away; one the chemist drew carries none.
+    The mark goes with the drawing wherever it goes: turned over, copied
+    and pasted, kept as a template, saved, and written to a MOL, SD or RXN
+    file and read back (docs/CTFILE.md, *Drawing*).
     A metal of six donors from such an input is marked the same where its
     donors could be set round it with other pairs across (cis or trans, fac
     or mer), and so is a main-group atom of six bonds, SF4Cl2's S, in its

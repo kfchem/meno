@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { minusBeyond, oniumOfChain, readsFromFirst } from "./labelOnBonds";
+import { chargedEnd, minusBeyond, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2790,7 +2790,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const at = fromRight ? (ring >= 0 ? ring : units.length - 1) : 0;
   const italic = italicUnits(units);
   // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
-  const onium = turned && (charge === "+" || (!charge && a.charge === 1)) ? units.indexOf(oniumOfChain(charge ? a.el.slice(0, -1) : a.el) ?? "") : -1;
+  const onium = turned && at > 0 && (charge === "+" || (!charge && a.charge === 1)) ? oniumUnit(charge ? a.el.slice(0, -1) : a.el, units) : -1;
   // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion; OSO3- as -O3SO)
   const chargeFirst = turned && at > 0 && minusBeyond(a.el, orders, a.charge);
   const plus = onium >= 0 ? unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)) : [];
@@ -2802,6 +2802,15 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const anchor = at > 0 ? before.length : 0;
   if (chargeFirst) return { runs: [...last, ...letters], anchor: last.length + anchor, chargeAt: 0 };
   return { runs: [...letters, ...last], anchor, ...(onium >= 0 && !charge ? { chargeAt: plus.length } : {}) };
+}
+
+/** Which of a label's units, turned round, is the atom its + is on where more of a chain stands before it: the N of CH2NMe3; -1 for none. */
+function oniumUnit(text: string, units: readonly string[]): number {
+  const end = chargedEnd(text, 1);
+  if (!end) return -1;
+  // (the group the label ends in is what it begins with turned round, letter for letter as long)
+  let long = 0;
+  return units.findIndex((u) => (long += u.length) === text.length - end.at);
 }
 
 /** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */

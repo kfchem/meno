@@ -1410,7 +1410,10 @@ they hang from.
   dashed ring, "Which donors are next to each other is not given." -
   while its donors lie round it as they were laid out (`arrangementAs`):
   moved round by the chemist, the arrangement is theirs and the mark goes;
-  a Clean-up that keeps the cross keeps the mark. A chemist's own X or
+  a Clean-up that keeps the cross keeps the mark. Whether a metal is such a
+  one is read with every label drawn out: OMs, OAc or PPh3 written by name
+  has the bonds of the group it stands for, so the mark is the same
+  whichever way the groups are written (`donorsRead`). A chemist's own X or
   cross carries none. (A SMILES's square-planar mark at the metal, @SP1 to
   @SP3, gives its arrangement where Meno's reader reads it: below.) Where they go on - a
   phosphine's phenyls, set on the lattice their own way - the centre is
@@ -1443,7 +1446,14 @@ they hang from.
   (ST-2.6), whatever its oxidation state, the upright cross stating no
   geometry at one not surely square planar; a metal of six on six spokes
   - and the door keeps the pairs and the form so set (`laidOut`'s
-  `arranged`): the isomer typed, no mark. Where the door cannot keep them
+  `arranged`): the isomer typed, no mark. At a metal surely square planar
+  the layout may turn that X into a cross, upright or at any angle, where
+  large ligands or a chelate leave no other room: the cross states the
+  pairs there too (cis-AuMe2Cl(PPh3)). Where a SMILES's large groups drawn
+  out leave no layout with the pairs - two PPh3 side by side - it is laid
+  out once more with its groups written by name, as Clean-up writes them,
+  and stands so where that has the pairs: the isomer typed goes before
+  every group drawn out. Where the door cannot keep them so either
   (a chelate of a metal of four across it, or one whose ring is too wide
   for the X's corner), the structure is laid out once more with no pairs
   set, as one nobody gave the arrangement of. A marked metal - chelated or not - is taken as
@@ -1500,6 +1510,21 @@ they hang from.
   metal's four bonds lie on the diagonals, its ligands set off them as
   they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors joined other than through
   it) goes by its own rules.
+  A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
+  carbon and an amine's nitrogen of one ligand, a phosphine of three
+  carbons, and a halide or a sulfonate: XPhos, SPhos and RuPhos Pd G1 to
+  G4 - whose arrangement nobody gave is drawn as its crystal structures
+  have it, the phosphorus across from the nitrogen, beside the aryl
+  carbon, and the halide or sulfonate across from the carbon
+  (`lib/layout/arylAmine`). It stays marked as not given, and Copy as
+  SMILES states none. Where its SMILES states one, or a drawing on the
+  page shows one, that one is kept, whichever it is (`chelatePairs`). The
+  two ligands out of the chelate take the places across from their
+  partners as they are set down, and no later step takes one further than
+  30 degrees off the line through its partner (`acrossKept`); where the
+  phosphine's groups are large and drawn out in full, the bond to the
+  halide may then pass over one of them. Any other chelate's metal - an
+  acetate's, a platinum's, an imine's - is as it was.
   The fan is compact,
   and once the rest of the drawing is set it is turned about its bond,
   five degrees at a time, to where the drawing reads best, its bonds kept
@@ -3054,10 +3079,29 @@ round, as elements either).
   count. A ring drawn flat, with no edge in front, says nothing, and nothing
   is made up for it: Clean-up lays it one way or the other. *Turn over* moves
   the edge in front to the one that was behind, so that the ring is the same
-  compound seen from its other side. A MOL, SD or RXN file carries the
-  edge as data on the ring's atoms in front (docs/CTFILE.md, *Drawing*), a
-  SMILES copied marks the ring's atoms, and a molecule in 3D drawn as a
-  formula gives the face it has in space.
+  compound seen from its other side. Where the depth kept says otherwise
+  than the edge drawn, the edge holds, as the page shows it, for
+  *Turn over* too (`depthAgainstEdge`): version 0.1.37 turned a ring's depth
+  and left its edge in front, and an edge drawn on the ring's other side
+  by hand leaves the depth as it was. Opening such a page changes
+  nothing on it. An edge drawn by hand with plain wedges is turned over as
+  one drawn bold, and leaves no hashes in the ring; hashed wedges in the
+  ring, where nothing is drawn in front, show what is behind
+  (`backDrawn`), so that they say the same face as an edge drawn in front
+  across the ring, and *Turn over* makes them that edge; an edge at the ring's
+  end, neither toward the metal nor away from it, shows no face, and stays
+  on its bonds, drawn bold or by hand with wedges or hashes, so that none is made up
+  for it. A MOL, SD or RXN file carries the edge as data on the
+  ring's atoms in front (docs/CTFILE.md, *Drawing*), a SMILES copied
+  marks the ring's atoms, and a molecule in 3D drawn as a formula gives
+  the face it has in space. A ring whose faces are alike, or that shows
+  none, has no mark on any atom, turned over or round as before: a
+  ferrocene's CH is no centre. So a wedge on the ring's own bond states no
+  configuration of an atom of it, whether the metal is joined to the ring's
+  middle or by a line to each atom (`onlyInRing`): two drawings that differ
+  by it alone are one compound, and *Copy as SMILES* does not say that
+  stereochemistry was left out for it. A wedge from the ring out to a group,
+  or to the metal, is read as any other.
 - **Drawn as Haworth drew rings.** A ring in perspective - bound face-on,
   or a phenyl turned on its bond (below) - has a bond with both its atoms
   near drawn bold (the edge in front), a bond running from its far half
@@ -3399,6 +3443,13 @@ new structure, a ring by its size. The door lays the structure out once,
 on the structure with the groups a chemist would write by name written so
 (OAc, OBz, NHBz, PPh3), reading what is given and what its text leaves
 open the same way for both kinds.
+A complex placed goes through it twice (`laidOut`):
+a metal's four bonds, as they grow among large ligands, lie between the X
+and the upright cross, and the second time it is laid out in the nearer
+one, as the key does - so what is put down is what the key gives. Where the
+names the key writes leave the skeleton another shape than the groups drawn
+out have room in (the two Cy of XPhos beside a palladacycle), the two still
+differ: a structure placed keeps every group drawn out.
 
 - **What it is asked: one record** (`src/lib/chem/cleanUpOptions.ts`),
   given by whoever asks and kept nowhere - not in the style, not in the

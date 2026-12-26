@@ -16,6 +16,7 @@ import { formulaOfDrawn, formulaWritten } from "../chem/nameLookup";
 import { ringSizeTyped } from "../chem/resolve";
 import { drawnOf } from "../fileActions";
 import type { Drawn, EditorState, Model } from "../store/types";
+import { arrangementMarked, arrangementSaid } from "./arrangement";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
 import { freeSelected, orbitalNamed } from "./orbitals";
 import { atomsTaken } from "./selection";
@@ -66,7 +67,8 @@ export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
     .filter((c) => !c.number)
     .map(({ from: _f, ...c }) => c);
   return {
-    atoms: part.atoms.map(({ seen: _s, unsure: _u, stack: _k, ...a }) => a),
+    // (a mark of the figure it was read from is this page's; that nobody gave a metal's arrangement is the drawing's, or its lines would give it)
+    atoms: part.atoms.map(({ seen: _s, unsure, stack: _k, ...a }) => (arrangementMarked({ ...a, unsure }, part.atoms, part.bonds) ? { ...a, unsure: { said: [arrangementSaid(a.el)], as: unsure!.as } } : a)),
     bonds: inLineOpen(part).bonds.map(({ unsure: _u, ...b }) => b),
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills ? { ringFills: part.ringFills } : {}),

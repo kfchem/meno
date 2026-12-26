@@ -22,6 +22,7 @@ import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
 import type { Bond, Model } from "../store/types";
+import { notGivenWritten } from "../utils/arrangementInFiles";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
 import { degrees, drawingOf, narrowEnd, readAs, statedHydrogens, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
@@ -359,9 +360,16 @@ function saidFlat(s: AbbreviationStructure, toward: readonly { x: number; y: num
  * it is, unread - and so is a label's group (`groupsSaidFlat`).
  * `recognised` false leaves those out, for a reader that
  * asks nothing of stereochemistry (the valence marks): reading every ring
- * of a page is not done on the page's own thread for nothing.
+ * of a page is not done on the page's own thread for nothing. A metal whose
+ * arrangement is marked as not given is said to be (utils/arrangementInFiles).
  */
 export function forFlatReaders(drawnGiven: Model, recognised = true): WriterModel {
+  const flat = wedgesSaid(drawnGiven, recognised);
+  return recognised ? notGivenWritten(flat, drawnGiven) : flat;
+}
+
+/** `forFlatReaders`, its configuration alone. */
+function wedgesSaid(drawnGiven: Model, recognised: boolean): WriterModel {
   // (each line read as stating a centre written as the wedge it states: the reading the page labels, the one reading)
   const given = recognised ? groupsSaidFlat(statedAsWedges(drawnGiven)) : statedAsWedges(drawnGiven);
   if (!given.atoms.some((a) => a.z != null) && !(recognised && holdsRing(given))) return given;

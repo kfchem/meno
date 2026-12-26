@@ -2,7 +2,7 @@ import type { Axial } from "../layout/stereo";
 import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers } from "./enantiomers";
 import { anionOf, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
-import { hydrogenCounts } from "./perception/hydrogens";
+import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
 import { coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
@@ -69,6 +69,23 @@ export type GroupStructure = {
   /** A piece of a chain between two atoms (./labelBetween), OCH2O: its atoms from the one end to the other. */
   chain?: number[];
 };
+
+/** Whether two groups are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */
+export function sameStructure(a: GroupStructure, b: GroupStructure): boolean {
+  // (what is round an atom, as one number for one text, the two groups' alike)
+  const seen = new Map<string, number>();
+  const one = (text: string) => seen.get(text) ?? (seen.set(text, seen.size), seen.size - 1);
+  const atomsOf = ({ atoms, bonds, attach }: GroupStructure): string => {
+    const near = atoms.map((_, i) => bonds.flatMap((x) => (x.a1 === i ? [{ to: x.a2, order: x.order }] : x.a2 === i ? [{ to: x.a1, order: x.order }] : [])));
+    let is = atoms.map(({ el, isotope = "", charge = 0, hs }, i) => {
+      const bound = near[i].reduce((sum, x) => sum + x.order, attach.includes(i) ? 1 : 0);
+      return one([el, isotope, charge, hs ?? implicitHydrogens(el, bound, charge), attach.includes(i)].join());
+    });
+    for (let round = 0; round < atoms.length; round++) is = is.map((own, i) => one(`${own}:${near[i].map((x) => `${x.order}-${is[x.to]}`).sort()}`));
+    return is.sort((x, y) => x - y).join();
+  };
+  return atomsOf(a) === atomsOf(b);
+}
 
 export type Ligand = {
   label: string;

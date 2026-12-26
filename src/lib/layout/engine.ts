@@ -9,6 +9,7 @@
  * best is kept. Bonds come out of length 1.
  */
 import {
+  acrossKept,
   antiKept,
   flip,
   framesFor,
@@ -1825,7 +1826,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const sides = sidesOf(mol);
   // (a biaryl's groups beside its bond kept anti, as they were grown: no
   // drawing that turns them syn is taken on the way)
-  const keepsAnti = antiKept(mol, sides);
+  const [anti, across] = [antiKept(mol, sides), acrossKept(mol)];
+  const keepsAnti = (pos: Grown) => anti(pos) && across(pos);
   const kept = (score: Score): Score => (pos, under) => (keepsAnti(pos) ? score(pos, under) : Infinity);
   // (a flip mirrors a side across a bond's line, which would tip a cage over)
   const flips = flippable(mol, sides).filter(([a, b]) => {

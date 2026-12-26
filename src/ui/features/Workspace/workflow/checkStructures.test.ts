@@ -368,13 +368,13 @@ describe("Check structures, Meno's", () => {
   });
 
   it("reads the charge an atom's label states, and says of a charged group it does not know that it cannot tell", () => {
-    // (on a carbon, by hand: CH3NH3+, CH3O-, CH3NH-, (CH3)OH2+, CH3CO2-, CH3PPh3+)
-    for (const [label, count] of [["NH3+", 18], ["O-", 18], ["N-", 18], ["O+", 18], ["CO2-", 32], ["PPh3+", 146]] as const) {
+    // (on a carbon, by hand: CH3NH3+, CH3O-, CH3NH-, (CH3)OH2+, CH3CO2-, CH3PPh3+, CH3CH2NMe3+)
+    for (const [label, count] of [["NH3+", 18], ["O-", 18], ["N-", 18], ["O+", 18], ["CO2-", 32], ["PPh3+", 146], ["CH2NMe3+", 50]] as const) {
       const drawn = typed(["C", label]);
       expect(electrons(drawn), label).toEqual([count]);
       expect(ofDrawing(drawn), label).toEqual({ as: "drawn" });
     }
-    for (const label of ["Ph-", "CH2NMe3+", "CH2\u2022"]) expect(ofDrawing(typed(["C", label])), label).toEqual({ as: "drawn", untold: [label] });
+    for (const label of ["Ph-", "C6H4NMe3+", "CH2\u2022"]) expect(ofDrawing(typed(["C", label])), label).toEqual({ as: "drawn", untold: [label] });
   });
 
   it("keeps a metal's odd number of electrons and says it is one, wherever the metal's own are not told", () => {

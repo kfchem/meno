@@ -407,14 +407,15 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
 *Atom map* (`ui/features/Workspace/chem/atomMap.ts`, `useAtomMaps.ts`):
 
 - **Which structures.** The reactants are the structure nearest the arrow's
-  tail and those standing on from it, each within four bonds of the last
-  (room for a "+"); the products, likewise from its point. Reagents written
-  over or under the arrow are not of the reaction. The menu offers the map
-  only where something stands on either side. Two drawn one above and one
-  below the arrow's line may stand farther apart, up to eight bonds each from
-  a "+" midway between them: A gives B and C by two aslant arrows, and B + C,
-  the "+" at the tail of a third, give D. Each of the first two arrows has
-  what it points at alone. With no "+", as near the tail the one as the
+  tail and those standing on from it, each within four bonds of the last (room
+  for a "+"); the products, likewise from its point. Reagents written over or
+  under the arrow are not of the reaction. The menu offers the map only where
+  something stands on either side. Two joined by a "+" midway between them may
+  stand farther apart, up to eight bonds each from it, in the arrow's row or
+  one above and one below its line: A gives B and C by two aslant arrows, and
+  B + C, the "+" at the tail of a third, give D. Each of the first two arrows
+  has what it points at alone; that B stands level with the arrow drawn aslant to C
+  makes it no reagent of that one. With no "+", as near the tail the one as the
   other, the nearer is taken and Meno names the other.
 - **Beside the page's other arrows** (`reactionOf`). An arrow is never read
   as if it stood alone:
@@ -457,6 +458,9 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     second arrow has it. Joined by a "+" on the side away from the second
     arrow, it is the first's. What goes on from the one to the other is
     both's, a salt drawn as two ions with both of them.
+  - One arrow's two products with a "+" between them, one over the other, and
+    the next arrow starting between the two, at the "+": it starts from both.
+    Level with one of them, it starts from that one.
   - Two products drawn one over the other, one of them going on: the arrow
     has both where it stands midway between them. Level with the one that
     goes no farther, it has that one and says so of the other.

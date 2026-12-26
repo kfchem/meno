@@ -539,6 +539,18 @@ class ArrowSides {
     return (["reactants", "products"] as const).some((name) => sameStructure(first(b, name), lead) && this.fromLine(b, name, lead.box) <= near);
   }
 
+  /** The arrows that point at a structure, or start from it: it is the nearest thing at that end, and in the arrow's line. */
+  private arrowsAt(s: Placed, side: SideName): Arrow[] {
+    const at: Arrow[] = [];
+    for (const { b, name, off } of this.linesBy(s.box)) {
+      if (off > NEARER_BONDS * NOMINAL_BOND_LENGTH) break;
+      if (name !== side || headless(b)) continue;
+      const first = this.byDistance(b, name)[0];
+      if (first && first.off < NEAR_BONDS * NOMINAL_BOND_LENGTH && sameStructure(first.s, s)) at.push(b);
+    }
+    return at;
+  }
+
   /**
    * Whether a structure is a reagent of another arrow than `arrow`, written over or under it: of one farther on in the scheme
    * (`fartherOn`), or no nearer the line of this one. As near the two, and not in this one's row: `either`.
@@ -546,8 +558,13 @@ class ArrowSides {
   private reagentOf(arrow: Arrow, side: SideName, s: Placed): "no" | "either" | "another's" {
     let said: "no" | "either" = "no";
     const own = this.fromLine(arrow, side, s.box);
+    // (what an arrow gives and a "+" joins to another is no reagent of the arrow it stands level with - A gives B and C by two drawn aslant -
+    //  but the next step's: unless an arrow of its own starts from it too)
+    const { all } = this.page();
+    const given = () =>
+      this.arrowsAt(s, "products").length > 0 && !this.arrowsAt(s, side).some((c) => c.id !== arrow.id) && all.some((t) => t !== s && plusJoins(s.box, t.box, this.pluses, all));
     for (const { b, off } of this.oversOf(s.box)) {
-      if (b.id === arrow.id) continue;
+      if (b.id === arrow.id || given()) continue;
       if (off <= own || this.fartherOn(arrow, side, b, s)) return "another's";
       if (own > NEARER_BONDS * NOMINAL_BOND_LENGTH && off <= own + NEARER_BONDS * NOMINAL_BOND_LENGTH) said = "either";
     }
@@ -558,7 +575,7 @@ class ArrowSides {
    * The structures of one side: the nearest to that end of the arrow, then those standing on from it one after another, with no other
    * arrow between - the nearest first in what is given. One that `elsewhere` says is another arrow's (told the nearest, or null of the
    * nearest itself) is taken only where a "+" joins it. One farther off than one stands on from another is taken where a "+" midway joins
-   * it, the one over the other, and no other arrow starts from it, or points at it, itself; with none near the end, the side begins at a "+" there (`atPlus`).
+   * it, in a row or one over the other, and no other arrow starts from it, or points at it, itself; with none near the end, the side begins at a "+" there (`atPlus`).
    * `begun`: the one to begin with, where that is not the nearest.
    */
   private grown(arrow: Arrow, side: SideName, elsewhere: (s: Placed, first: Placed | null) => boolean, begun?: Placed): Placed[] {
@@ -592,7 +609,7 @@ class ArrowSides {
     const on = () => {
       if (next === taken.length) return false;
       const t = taken[next++];
-      const far = this.joinedFarTo(t).flatMap((i) => open.get(i) ?? []).filter(({ s }) => this.oneOverOther(arrow, side, t.box, s.box) && !this.endsAt(arrow, side, s));
+      const far = this.joinedFarTo(t).flatMap((i) => open.get(i) ?? []).filter(({ s }) => !this.endsAt(arrow, side, s));
       const near = [...this.besideOf(t).flatMap((i) => open.get(i) ?? []), ...far, ...salts.filter(({ s }) => beside(t.box, s.box))].sort((p, q) => p.rank - q.rank);
       for (const of of near) {
         const { s } = of;
@@ -936,7 +953,9 @@ class ArrowSides {
         const split = !corner && of.every((s) => this.asNear(arrow, "products", s, main) && this.fromLine(next, "reactants", s.box) > this.fromLine(next, "reactants", main.box) + NEARER_BONDS * NOMINAL_BOND_LENGTH);
         // (round a corner one over the other for this arrow is one before the other for the next: this step's where it stands behind the first)
         const behind = !corner || of.every((s) => spanOf(next, s.box).middle < spanOf(next, main.box).lo);
-        const step = (split || told === "either" || told === "unsaid") && column && behind && joins(of) ? "made" : told;
+        // (and where the next one starts from between the two, at the "+", as near the one's line as the other's: both's)
+        const midway = !corner && of.every((s) => this.fromLine(next, "reactants", s.box) > 0 && Math.abs(this.fromLine(next, "reactants", s.box) - this.fromLine(next, "reactants", main.box)) <= NEARER_BONDS * NOMINAL_BOND_LENGTH);
+        const step = (split || told === "either" || told === "unsaid") && column && behind && joins(of) ? (midway ? "both" : "made") : told;
         for (const s of of) held!.set(s.ids[0], step);
         if (!alone && step === "either" && says[i] === "starts") {
           const looks = this.looksNext.get(arrow) ?? new Set();

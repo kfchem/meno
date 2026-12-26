@@ -61,7 +61,7 @@ import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
 import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
-import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
+import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
 import { placesSaid } from "./placesSaid";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { unmarked } from "../../../../lib/chem/askedAs";
@@ -750,7 +750,20 @@ export function stereoRows(made: Pick<ToMake, "halves" | "said">, i: number): { 
  */
 export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: IsomerConfiguration): { label: string; text: string }[] {
   const missed = notKept(c, part, isomer) ?? [];
-  return missed.length ? [{ label: STEREO_ROW, text: `configuration at ${placesSaid(missed, part)} not kept in 3D` }] : [];
+  return [...(missed.length ? [{ label: STEREO_ROW, text: `configuration at ${placesSaid(missed, part)} not kept in 3D` }] : []), ...arrangementRows(c, part)];
+}
+
+/**
+ * The rows that say where the donors of a metal in conformers made of `part` do not stand as they are drawn, and where nobody gave how
+ * they stand: what was made shows one arrangement all the same, which is no answer (chem/pageMirror `arrangementsMade`).
+ */
+export function arrangementRows(c: Pick<Conformers, "frames">, part: Model): { label: string; text: string }[] {
+  const { otherwise, open } = arrangementsMade(c, part);
+  const at = (atoms: readonly number[]) => placesSaid(atoms.map((i) => ({ of: "atom", atoms: [i] })), part);
+  return [
+    ...(otherwise.length ? [{ label: STEREO_ROW, text: `arrangement round ${at(otherwise)} not kept in 3D` }] : []),
+    ...(open.length ? [{ label: STEREO_ROW, text: `arrangement round ${at(open)} not given: this is one it can have` }] : []),
+  ];
 }
 
 /**
