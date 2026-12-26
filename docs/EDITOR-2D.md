@@ -1293,9 +1293,13 @@ conversations' frames), however near. Only where it touches something
 does it go to the nearest free room, a bond's length clear, by the finder
 a conversation's frame and a file opened use (utils/freePlace
 `freeRoomFor`), and the view goes to it where it is not seen whole
-(`requestShow`). A conversation's frame is taken whole, the point asked
-inside it or not: never inside one, nor half - what lies inside it is what
-it may send, and goes in only by the chemist's own drag; so are a set's
+(`requestShow`). In a conversation's frame it goes only where the
+chemist's own pointer was in it: where Quick Add was double-clicked open
+there, or, from Space's field, where the pointer and the place it goes to
+both lie in it - what lies inside may be sent to the conversation's model
+(CONVERSATIONS.md, *The frame is its scope*, which says what else goes in
+so, and where in the frame). Any other time the frame is taken whole, the
+point asked inside it or not: never inside one, nor half. So are a set's
 frame, steps' cards and renders under way. A slide is not a thing, nor a
 shape (a rectangle or an ellipse drawn round things or under them): only
 what stands on or in them is taken, and a structure asked for there is put

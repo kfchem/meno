@@ -7,17 +7,22 @@ import { arrowFrom } from "../components/arrowFrom";
 import { inScope } from "../conversation/scope";
 import { exitsOf } from "../workflow/kinds";
 import { resultOf } from "../workflow/flow";
-import { placeAgain, placeFor } from "../workflow/place";
+import { cardFrameOf, clearOf, frameAt, placeAgain, placeFor } from "../workflow/place";
+import { CARD_TALL, CARD_W, PORT_DOWN } from "../workflow/look";
 import { besideSlide } from "../presenting/pairs";
 import { slideOfView, WIDE } from "../presenting/slides";
 import { ICON_ROOMS, iconPlace, unpointedPaste } from "./arrivalPlace";
-import { putAndShown } from "./arrivalView";
+import { arrivedRoom, putAndShown } from "./arrivalView";
+import { cardRect } from "../pageGl/conversationCard";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { putDownFound, putDownGroup, putDownSmiles, putDownTemplate } from "./quickAddSmiles";
+import { groupRead } from "./grow";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { putIcon } from "./quickAddPut";
 import { viewToShow } from "./viewShow";
 import type { QuickAddChoice } from "../QuickAdd";
 import { compoundSetPlace } from "./compoundRowsNow";
-import { conversationRooms, freeOutside, pageBoxes } from "./freePlace";
+import { conversationRooms, freeOutside, pageBoxes, roomInFrame } from "./freePlace";
 import { placedBeside } from "./figures";
 import { putAnswered, putSeveral, putStructure, readOne } from "./readEach";
 import { textsPlace } from "./textsPlace";
@@ -50,25 +55,57 @@ const MIDDLE = { x: 0, y: 0 };
 const to = { texts: () => {}, failed: () => {}, ask: async () => null };
 const PDF = (x: number) => ({ name: "a.pdf", sha256: "0".repeat(64), pages: [[200, 200]], x, y: 0 });
 
-/** Each way a thing comes onto the page by itself, asked for in the middle of a conversation's frame - or beside it, where what it is made of lies: what it adds, by count of things. */
-const WAYS: [string, (p: Page) => unknown][] = [
+/** Quick Add as a double-click opens it at `at`. */
+const opened = (p: Page, at = MIDDLE) => {
+  p.st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 } });
+  return p.st().quickAdd!;
+};
+/** Quick Add as Space pressed twice opens it: its field at the view's middle, the pointer elsewhere. */
+const spaced = (p: Page) => {
+  p.st().setQuickAdd({ at: MIDDLE, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, aim: { at: { x: p.frame().x0 - 5 * B, y: 0 } } });
+  return p.st().quickAdd!;
+};
+
+/** Each way a thing goes that comes by itself, or without a place of the person's own, asked for in the middle of a conversation's frame - or beside it, where what it is made of lies: outside it, every one. */
+const OUTSIDE: [string, (p: Page) => unknown][] = [
   ["Open, a drawing's file", async (p) => putStructure(p.st(), (await read("a.mol", MOL)).result, MIDDLE, "opened")],
   ["Open, a molecule's file in 3D", async (p) => putStructure(p.st(), (await read("a.xyz", XYZ)).result, MIDDLE, "opened")],
   ["Open, a text", (p) => p.st().addTexts([{ name: "a.txt", text: "words" }], textsPlace(p.st(), [{ name: "a.txt", text: "words" }], MIDDLE, true))],
   ["Open, a picture or a PDF (their room)", (p) => p.st().pasteModel(drawn(freeOutside(pageBoxes(p.st(), MENO), conversationRooms(p.st()), { x0: -2 * B, y0: -B, x1: 2 * B, y1: B }, MIDDLE, B)))],
   ["a paste, the pointer off the drawing", (p) => p.st().pasteModel(drawn(unpointedPaste(p.st(), MIDDLE, drawn())))],
-  ["Quick Add, a step and its exits", (p) => p.st().putDownStep("optimise", "meno", 0, 0)],
   ["a table's rows put on the page", (p) => p.st().placeAsSet([water()], MIDDLE, "From a table")],
   ["a PDF's compounds as a set", (p) => p.st().addSet(boxAt(compoundSetPlace([], PDF(p.frame().x0 - 210) as never, conversationRooms(p.st()))))],
+  ["a slide's copy, a slide and a print's frame made in it", (p) => (["slide", "print", "column"] as const).forEach((k) => putIcon(p.store, k, MIDDLE, SEEN))],
+  ["a structure typed, the pointer not in the frame", (p) => putDownSmiles(p.store, spaced(p), drawn())],
+  ["a compound found once its Quick Add has gone", (p) => {
+    const asked = opened(p);
+    p.st().setQuickAdd(null);
+    putDownFound(p.store, asked, drawn(), "add ethanol", () => false);
+  }],
   ["a structure read from a PDF", (p) => p.st().putRead(placedBeside({ model: drawn() }, { x0: p.frame().x0 - 10 * B, x1: p.frame().x0 - B, y0: -B, y1: B }, conversationRooms(p.st()), MENO).model)],
+];
+/** Each way the person puts a thing at a place of their own in the frame, about its middle: in it, every one. */
+const INSIDE: [string, (p: Page) => unknown][] = [
+  ["a file dropped", async (p) => putStructure(p.st(), (await read("a.xyz", XYZ)).result, { x: -4 * B, y: 0 }, "dropped")],
+  ["a structure typed", (p) => putDownSmiles(p.store, opened(p), drawn())],
+  ["a group typed", (p) => putDownGroup(p.store, opened(p), groupRead("Ph", "point", false, () => false) as never)],
+  ["a template by its name", (p) => {
+    useAppSettings.setState({ templates: [{ id: "t", name: "mine", saved: 0, drawing: { format: "meno-structure", version: 1, ...drawn() } }] as never });
+    putDownTemplate(p.store, opened(p), { typed: "mine", as: "template", id: "t", name: "mine", formula: "C3H8" });
+  }],
+  ...(["bond", "arrow", "plus", "cycle", "chair", "haworth", "newman"] as const).map((k): [string, (p: Page) => unknown] => [`Quick Add's icon: ${k}`, (p) => putIcon(p.store, k, MIDDLE, SEEN)]),
 ];
 const water = () => ({ atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.96, y: 0, z: 0 }, { el: "H", x: -0.24, y: 0.93, z: 0 }], bonds: [] }) as never;
 const boxAt = (p: { x: number; y: number }) => ({ x0: p.x, x1: p.x + 10 * B, y0: p.y - 5 * B, y1: p.y });
-const things = (p: Page) => { const s = p.st(); return s.model.atoms.length + s.molecules3d.length + s.texts.length + s.pluses.length + s.arrows.length + s.sets.length + s.steps.length; };
+const things = (p: Page) => { const s = p.st(); return s.model.atoms.length + s.molecules3d.length + s.texts.length + s.pluses.length + s.arrows.length + s.sets.length + s.steps.length + s.slides.length + s.cycles.length; };
+type Room = { x0: number; x1: number; y0: number; y1: number };
+const off = (a: Room, b: Room) => a.x1 <= b.x0 + 1e-9 || a.x0 >= b.x1 - 1e-9 || a.y1 <= b.y0 + 1e-9 || a.y0 >= b.y1 - 1e-9;
+/** Whether a room lies whole in the frame, off its card. */
+const inFrame = (p: Page, r: Room) => r.x0 >= p.frame().x0 - 1e-9 && r.x1 <= p.frame().x1 + 1e-9 && r.y0 >= p.frame().y0 - 1e-9 && r.y1 <= p.frame().y1 + 1e-9 && off(r, cardRect(p.frame())!);
 
 describe("what comes onto the page by itself stays out of a conversation's frame", () => {
   for (const [w, h] of [[24, 14], [90, 70]])
-    it.each(WAYS)(`%s (a frame ${w} by ${h})`, async (_name, put) => {
+    it.each(OUTSIDE)(`%s (a frame ${w} by ${h})`, async (_name, put) => {
       const p = page(w, h);
       expect(things(p)).toBe(0);
       await put(p);
@@ -82,10 +119,9 @@ describe("what comes onto the page by itself stays out of a conversation's frame
       expect(p.seen()).toEqual([]);
     });
 
-  it("near where it was asked for: a bond's length clear of the frame's nearest side, and exactly there where no frame is", () => {
+  it("asked for just beside the frame, and reaching into it: a bond's length clear of its nearest side; exactly there where no frame is", () => {
     const p = page(90, 20);
-    const at = iconPlace(p.st(), "plus", { x: 0, y: 8 * B });
-    expect(at).toEqual({ x: 0, y: p.frame().y1 + 1.5 * B });
+    expect(iconPlace(p.st(), "plus", { x: 0, y: p.frame().y1 + 0.2 * B })).toEqual({ x: 0, y: p.frame().y1 + 1.5 * B });
     expect(iconPlace(p.st(), "plus", { x: 0, y: 40 * B })).toEqual({ x: 0, y: 40 * B });
     expect(iconPlace(p.st(), "slide", MIDDLE)).toEqual(MIDDLE);
   });
@@ -135,6 +171,115 @@ describe("what comes onto the page by itself stays out of a conversation's frame
 });
 
 describe("where the person points, a thing goes in", () => {
+  for (const [w, h] of [[24, 14], [90, 70]])
+    it.each(INSIDE)(`%s: whole in the frame, off its card, the frame as it was (a frame ${w} by ${h})`, async (_name, put) => {
+      const p = page(w, h);
+      const [was, frame] = [p.st(), p.frame()];
+      await put(p);
+      const room = arrivedRoom(was, p.st())!;
+      expect(inFrame(p, room)).toBe(true);
+      expect(p.frame()).toEqual(frame);
+      // (a cycle is told by what stands on it: nothing yet)
+      const cycle = p.st().cycles.length;
+      expect(p.seen()).toHaveLength(cycle ? 0 : 1);
+      p.doc.undo();
+      expect(things(p)).toBe(0);
+      p.doc.redo();
+      expect(arrivedRoom(was, p.st())).toEqual(room);
+    });
+
+  it("a step's card in the frame, whole and off its card, its exits' sets outside every frame", () => {
+    for (const [w, h] of [[24, 14], [90, 70]]) {
+      const p = page(w, h);
+      // (pressed at the card's edge: the card moved off it)
+      const x = cardRect(p.frame())!.x0 - B;
+      const id = p.st().putDownStep("optimise", "meno", x, 0);
+      expect(p.seen()).toEqual([`step:${id}`]);
+      expect(inFrame(p, cardFrameOf(p.st().steps[0]))).toBe(true);
+      expect(p.st().sets).toHaveLength(exitsOf("optimise").length);
+      for (const b of p.st().sets) expect(off(b, p.frame())).toBe(true);
+      // (another at the same place: beside it, in the frame, clear of it)
+      p.st().putDownStep("optimise", "meno", x, 0);
+      const [one, two] = p.st().steps.map(cardFrameOf);
+      expect([inFrame(p, two), off(one, two)]).toEqual([true, true]);
+    }
+  });
+  it("a step's card pressed for by the frame's top comes down into it; over a wire that crosses the frame, it goes clear of the wire", () => {
+    const p = page(40, 24);
+    const f = p.frame();
+    p.st().putDownStep("optimise", "meno", -10 * B, f.y1 - 0.2 * B + PORT_DOWN);
+    expect(inFrame(p, cardFrameOf(p.st().steps[0]))).toBe(true);
+    const wired = page(40, 24);
+    const set = wired.st().addSet({ x0: f.x0 - 20 * B, x1: f.x0 - 10 * B, y0: -3 * B, y1: 3 * B })!;
+    wired.st().putDownStep("duplicates", "meno", f.x1 + 10 * B, 0, { set });
+    const before = wired.doc.getState();
+    const at = { x: -10 * B, y: PORT_DOWN };
+    expect(clearOf(before, frameAt(at.x, at.y, CARD_W, CARD_TALL), { within: MIDDLE })).toBe(false);
+    const id = wired.st().putDownStep("optimise", "meno", at.x, at.y);
+    const s = wired.st().steps.find((k) => k.id === id)!;
+    expect(inFrame(wired, cardFrameOf(s))).toBe(true);
+    expect(clearOf(before, frameAt(s.x, s.y, CARD_W, CARD_TALL), { within: MIDDLE })).toBe(true);
+  });
+  it("a Repeat, larger than the frame has room for: outside, with its frame", () => {
+    const p = page();
+    p.st().putDownStep("repeat", "meno", -8 * B, 0);
+    const s = p.st().steps[0];
+    expect(off({ x0: s.x, x1: s.x + s.frame!.w, y0: s.y - s.frame!.h, y1: s.y }, p.frame())).toBe(true);
+  });
+
+  it("moved the least: up to the frame's side, or its card's; a bond's length clear of a thing there; not at all where it touches none", () => {
+    const p = page();
+    const { x0, y1 } = p.frame();
+    const card = cardRect(p.frame())!;
+    const at = (x: number, y: number) => iconPlace(p.st(), "plus", { x, y });
+    const is = (q: { x: number; y: number }, x: number, y: number) => expect([q.x, q.y].map((v) => +v.toFixed(6))).toEqual([x, y].map((v) => +v.toFixed(6)));
+    is(at(x0 + 0.1 * B, 2 * B), x0 + 0.5 * B, 2 * B);
+    is(at(x0 + 0.1 * B, y1 - 0.2 * B), x0 + 0.5 * B, y1 - 0.5 * B);
+    is(at(card.x0 - 0.2 * B, 2 * B), card.x0 - 0.5 * B, 2 * B);
+    is(at(-6 * B, 2 * B), -6 * B, 2 * B);
+    p.st().addTexts([{ name: "a.txt", text: "words" }], { x: -6 * B, y: 0 });
+    const text = pageBoxes(p.st(), MENO).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) }));
+    const q = at((text.x0 + text.x1) / 2, text.y1 - 0.1);
+    expect(q).not.toEqual({ x: (text.x0 + text.x1) / 2, y: text.y1 - 0.1 });
+    // (a "+" half a bond about its middle, and a bond's length between)
+    expect(Math.max(q.x - text.x1, text.x0 - q.x, q.y - text.y1, text.y0 - q.y)).toBeCloseTo(1.5 * B, 6);
+    // (as near as it may be, by trying every place in the frame a tenth of a bond apart)
+    const from = { x: (text.x0 + text.x1) / 2, y: text.y1 - 0.1 };
+    let least = Infinity;
+    for (let x = x0 + 0.5 * B; x <= card.x0 - 0.5 * B; x += B / 10)
+      for (let y = p.frame().y0 + 0.5 * B; y <= y1 - 0.5 * B; y += B / 10)
+        if (Math.max(x - text.x1, text.x0 - x, y - text.y1, text.y0 - y) >= 1.5 * B) least = Math.min(least, Math.hypot(x - from.x, y - from.y));
+    expect(Math.hypot(q.x - from.x, q.y - from.y)).toBeLessThanOrEqual(least + 1e-9);
+  });
+  it("a \"+\" stands on a catalytic cycle's line as asked; another cycle stands clear of the first", () => {
+    const p = page(90, 70);
+    putIcon(p.store, "cycle", MIDDLE, SEEN);
+    const r = p.st().cycles[0].r;
+    putIcon(p.store, "plus", { x: r + 0.2 * B, y: 0 }, SEEN);
+    expect(p.st().pluses[0]).toMatchObject({ x: r + 0.2 * B, y: 0 });
+    p.doc.undo();
+    putIcon(p.store, "cycle", { x: 1.5 * r, y: 0 }, SEEN);
+    expect(p.st().cycles[1].x).toBeGreaterThan(2 * r);
+    expect(inFrame(p, { x0: p.st().cycles[1].x - r, x1: p.st().cycles[1].x + r, y0: -r, y1: r })).toBe(true);
+  });
+  it("of places as near, to the right, then below", () => {
+    const one = { conversations: [{ x0: -30 * B, y0: -20 * B, x1: 30 * B, y1: 20 * B }] } as never;
+    const foot = { x0: -B, x1: B, y0: -B, y1: B };
+    const from = (x: number, y: number) => roomInFrame(one, foot, MIDDLE, [MIDDLE], () => [{ x0: -x * B, x1: x * B, y0: -y * B, y1: y * B }])!;
+    expect([from(2, 2), from(5, 2)].map((q) => [q.x / B, q.y / B].map((v) => +v.toFixed(6) + 0))).toEqual([[4, 0], [0, -4]]);
+  });
+  it("no room in the frame: outside, and seen; in two frames laid over each other, in both", () => {
+    const p = page(12, 5);
+    putIcon(p.store, "cycle", { x: -4 * B, y: 0 }, SEEN);
+    const box = p.st().showRequest!.box;
+    expect(off(box, p.frame())).toBe(true);
+    const two = { conversations: [{ x0: 0, y0: 0, x1: 40 * B, y1: 20 * B }, { x0: 10 * B, y0: 0, x1: 60 * B, y1: 20 * B }, { x0: 0, y0: 0, x1: 0, y1: 0, wholePage: true }] } as never;
+    const foot = { x0: -B, x1: B, y0: -B, y1: B };
+    expect(roomInFrame(two, foot, { x: 10.2 * B, y: 10 * B }, [{ x: 10.2 * B, y: 10 * B }], () => [])!.x).toBeCloseTo(11 * B, 6);
+    expect(roomInFrame(two, foot, { x: 9.5 * B, y: 10 * B }, [{ x: 9.5 * B, y: 10 * B }], () => [])!.x).toBeCloseTo(8 * B, 6);
+    expect(roomInFrame(two, foot, { x: -B, y: 10 * B }, [{ x: -B, y: 10 * B }], () => [])).toBeNull();
+  });
+
   it("a file, or several, dropped with the pointer in the frame: in it", async () => {
     const one = page();
     putStructure(one.st(), (await read("a.xyz", XYZ)).result, MIDDLE, false);
@@ -165,13 +310,18 @@ describe("where the person points, a thing goes in", () => {
 const SEEN = { x0: -12 * B, x1: 12 * B, y0: -8 * B, y1: 8 * B };
 const VIEW = { x: 0, y: 0, zoom: 30 / B };
 const SCREEN = { w: 900, h: 640, cover: 200 };
-type Room = { x0: number; x1: number; y0: number; y1: number };
 const inView = (v: { x: number; y: number; zoom: number }, b: Room) => b.x0 >= v.x - SCREEN.w / 2 / v.zoom && b.x1 <= v.x + (SCREEN.w / 2 - SCREEN.cover) / v.zoom && b.y0 >= v.y - SCREEN.h / 2 / v.zoom && b.y1 <= v.y + SCREEN.h / 2 / v.zoom;
 const clearOfFrame = (p: Page, b: Room) => b.x1 <= p.frame().x0 || b.x0 >= p.frame().x1 || b.y1 <= p.frame().y0 || b.y0 >= p.frame().y1;
 
+/** Where each of Quick Add's icons, pressed with it opened in a conversation's frame, puts its thing: in that frame, outside it, at a place of its own - or nothing is put down by the press. */
+const GOES: Record<QuickAddChoice, "in" | "outside" | "own" | "nothing"> = {
+  bond: "in", text: "in", arrow: "in", plus: "in", cycle: "in", chair: "in", haworth: "in", newman: "in",
+  slide: "outside", print: "outside", column: "outside", conversation: "own", push: "nothing", link: "nothing", pen: "nothing",
+};
+
 describe("Quick Add's icons, opened in a conversation's frame", () => {
   // (every one the code has: the record is by its type the whole of the choices)
-  const icons = Object.keys(ICON_ROOMS) as QuickAddChoice[];
+  const icons = Object.keys(GOES) as QuickAddChoice[];
   const pointer = icons.filter((k) => ICON_ROOMS[k] === "pointer");
   it("those that put nothing down by the press: an arrow between atoms, an electron-pushing one, the pen", () => {
     expect([...pointer].sort()).toEqual(["link", "pen", "push"]);
@@ -182,7 +332,22 @@ describe("Quick Add's icons, opened in a conversation's frame", () => {
       expect(p.doc.history().undoDepth).toBe(undo);
     }
   });
-  it.each(icons.filter((k) => !pointer.includes(k) && k !== "text"))("%s: whole outside the frame, and the view eases to the whole of it, clear of the column", (k) => {
+  it.each(icons.filter((k) => GOES[k] === "in" && k !== "text"))("%s: just where it was opened, and the view stays; moved off the card, the view eases to it", (k) => {
+    const p = page(90, 70);
+    const [was, n] = [p.st(), p.st().showRequest?.n];
+    putIcon(p.store, k, MIDDLE, SEEN);
+    const room = arrivedRoom(was, p.st())!;
+    expect([(room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2].map((v) => Math.abs(v) < 1.5 * B)).toEqual([true, true]);
+    expect(inFrame(p, room)).toBe(true);
+    expect(p.st().showRequest?.n).toBe(n);
+    const by = page(90, 70);
+    const first = by.st();
+    putIcon(by.store, k, { x: cardRect(by.frame())!.x0 - 0.1 * B, y: 0 }, SEEN);
+    const shown = by.st().showRequest!.box;
+    expect(inFrame(by, arrivedRoom(first, by.st())!)).toBe(true);
+    expect(inView(viewToShow(VIEW, SCREEN, shown) ?? VIEW, shown)).toBe(true);
+  });
+  it.each(icons.filter((k) => GOES[k] === "outside" || GOES[k] === "own"))("%s: whole outside the frame, and the view eases to the whole of it, clear of the column", (k) => {
     const p = page(90, 70);
     putIcon(p.store, k, MIDDLE, SEEN);
     const room = p.st().showRequest!.box;
@@ -193,10 +358,8 @@ describe("Quick Add's icons, opened in a conversation's frame", () => {
     // (the zoom as it was, where the whole of it can be seen at that)
     const fits = room.x1 - room.x0 <= (SCREEN.w - SCREEN.cover - 96) / VIEW.zoom && room.y1 - room.y0 <= (SCREEN.h - 96) / VIEW.zoom;
     if (fits) expect(to.zoom).toBe(VIEW.zoom);
-    // (a chair, a plus: each does fit)
-    if (["bond", "arrow", "plus", "chair", "haworth", "newman"].includes(k)) expect(fits).toBe(true);
   });
-  it("the arrow's own press: a click puts it outside; led by a drag it is drawn where the pointer goes", () => {
+  it("the arrow's own press: a click puts it where Quick Add was opened; led by a drag it is drawn where the pointer goes", () => {
     const at = new EventTarget();
     vi.stubGlobal("window", Object.assign(at, { setTimeout, clearTimeout }));
     const ev = (type: string, x: number) => at.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: 0, pointerId: 1 }));
@@ -205,7 +368,7 @@ describe("Quick Add's icons, opened in a conversation's frame", () => {
     arrowFrom(p.store, press, MIDDLE, (x, y) => ({ x, y }));
     ev("pointerup", 0);
     expect(p.st().arrows).toHaveLength(1);
-    expect(p.seen()).toEqual([]);
+    expect(p.seen()).toEqual([`arrow:${p.st().arrows[0].id}`]);
     const led = page();
     arrowFrom(led.store, press, MIDDLE, (x, y) => ({ x: (x * B) / 20, y }));
     ev("pointermove", 80);
@@ -213,11 +376,12 @@ describe("Quick Add's icons, opened in a conversation's frame", () => {
     expect(led.seen()).toEqual([`arrow:${led.st().arrows[0].id}`]);
     vi.unstubAllGlobals();
   });
-  it("words: the caret outside the frame", () => {
+  it("words: the caret where Quick Add was opened, or moved off the card, three bonds of room each way", () => {
     const p = page();
+    putIcon(p.store, "text", { x: -5 * B, y: 0 }, SEEN);
+    expect(p.st().captionEdit!.at).toEqual({ x: -5 * B, y: 0 });
     putIcon(p.store, "text", MIDDLE, SEEN);
-    const { at } = p.st().captionEdit!;
-    expect(at.y > p.frame().y1 || at.y < p.frame().y0 || at.x < p.frame().x0 || at.x > p.frame().x1).toBe(true);
+    expect(p.st().captionEdit!.at.x).toBeCloseTo(cardRect(p.frame())!.x0 - 3 * B, 6);
   });
   it("where no frame is in the way: just where it was asked for, and the view stays", () => {
     const p = page();

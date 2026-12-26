@@ -247,8 +247,8 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
  * it, half as high - or lower, where something is there already: clear of
  * the page's sets, cards, structures, molecules and wires (place
  * `placeBelow`). Of a card in a conversation's frame they stand in it with
- * the card - or, `outside`, the person having put the card there by a wire,
- * out of every such frame: what a step gives goes into one by the person's
+ * the card - or, `outside`, the person having put the card there, out of
+ * every such frame: what a step gives goes into one by the person's
  * own drag alone (docs/CONVERSATIONS.md, *The frame is its scope*).
  */
 export function withExits(doc: WorkspaceDocument, stepId: number, outside = false): WorkspaceDocument {
@@ -407,7 +407,7 @@ export function removeWire(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 }
 
 /** A Repeat's frame put down alone: room for three cards across and two down, beside its own. */
-const REPEAT_EMPTY = { w: 4 * CARD_W + 5 * GAP, h: 3 * CARD_H + 4 * GAP };
+export const REPEAT_EMPTY = { w: 4 * CARD_W + 5 * GAP, h: 3 * CARD_H + 4 * GAP };
 
 /**
  * `doc` with a Repeat made round steps `ids` (*Repeat these steps*): its card above them, its frame round them all, and each wire

@@ -18,8 +18,9 @@ type Pt = { x: number; y: number };
 /**
  * What one of Quick Add's icons puts down, put on the page (docs/EDITOR-2D.md,
  * *Quick Add*): where Quick Add was opened, `asked` - or, that being in a
- * conversation's frame, just outside it (./arrivalPlace), and the view then
- * eases to it (./arrivalView). `seen`: the view's box, which a slide is made of.
+ * conversation's frame, in the room it has nearest (./arrivalPlace), and
+ * where it was moved the view eases to it (./arrivalView); a slide and a
+ * print's frame go outside it. `seen`: the view's box, which a slide is made of.
  */
 export function putIcon(store: Pick<EditorStore, "getState">, what: QuickAddChoice, asked: Pt, seen: Box | null = null): void {
   const st = store.getState();

@@ -327,6 +327,12 @@ export function placeCard(doc: WorkspaceDocument, x: number, y: number, within?:
   return { x: f.x0, y: f.y1 };
 }
 
+/** What a step's card put down in the frame the point `within` lies in keeps clear of, by `placeCard`'s own rule, as boxes: a wire's points and a structure's atoms each a box of no size. */
+export function cardKeepsOff(doc: WorkspaceDocument, within: Pt): Frame[] {
+  const { frames, points } = takenOn(doc, { within });
+  return [...frames, ...points.map((p) => ({ x0: p.x, x1: p.x, y0: p.y, y1: p.y }))];
+}
+
 /**
  * Where the card goes of a step added from an exit's port or a set, a wire
  * let go on empty space, the step chosen there (docs/WORKFLOWS.md, *A step

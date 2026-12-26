@@ -5,7 +5,7 @@ import type { QuickAddChoice } from "../QuickAdd";
 import type { Drawn, EditorState } from "../store/types";
 import { conversationRooms, outOfRooms } from "./conversationRooms";
 import type { Box } from "./extent";
-import { drawnFoot } from "./freePlace";
+import { drawnFoot, roomInFrame, standing } from "./freePlace";
 import { centredAt } from "./copyPaste";
 
 type Pt = { x: number; y: number };
@@ -43,10 +43,19 @@ export const ICON_ROOMS: Readonly<Record<QuickAddChoice, Box | "pointer" | "shee
   newman: about(2.5),
 };
 
-/** Where the thing one of Quick Add's icons puts down goes: where it was opened, exactly - or, that being in a conversation's frame, just outside it (./conversationRooms). */
+/**
+ * Where the thing one of Quick Add's icons puts down goes: where it was
+ * opened, exactly - or, that being in a conversation's frame, in that
+ * frame, moved the least that keeps the whole of it there and off its card
+ * and what is there (./freePlace `roomInFrame`); just outside the frame,
+ * where it has no room, and beside one it would only reach into.
+ */
 export function iconPlace(st: EditorState, icon: QuickAddChoice, at: Pt): Pt {
   const foot = ICON_ROOMS[icon];
-  return typeof foot === "string" ? at : outOfRooms(conversationRooms(st), foot, at);
+  if (typeof foot === "string") return at;
+  // (a cycle stands clear of another, but one it was asked for in)
+  const there = () => standing(st, styleOf(st.docStyle), icon === "cycle" ? at : undefined);
+  return roomInFrame(st, foot, at, [at], there) ?? outOfRooms(conversationRooms(st), foot, at);
 }
 
 /**

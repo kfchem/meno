@@ -1,6 +1,7 @@
 import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
 import { labelBoxes, labelledPart } from "./labelBoxes";
-import { conversationRooms, cycleRooms, outOfRooms, touching } from "./conversationRooms";
+import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
+import { cardRect } from "../pageGl/conversationCard";
 import { wordsAsLaid } from "./arrowWords";
 export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
 import type { Drawn, EditorState, Model } from "../store/types";
@@ -214,6 +215,30 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
+/** What is in the way of a thing the person asks for at a point: all there is, but slides, shapes and catalytic cycles - or, `off` given, the cycles round that point alone - which a thing may be put on. */
+export const standing = (st: EditorState, style: DrawingStyle, off?: Pt): Box[] => pageBoxes(offCycles({ ...st, slides: [], shapes: [] }, off), style);
+
+/**
+ * Where a thing whose box is `foot` goes that the person themselves puts at
+ * `at` in a conversation's frame - one that holds each of `by`, the points
+ * they put it by: there exactly, where the whole of it lies in the frame,
+ * off its card, and touches nothing `there`; else moved the least that does
+ * so, `gap` clear of what is there and of another conversation's frame. In
+ * two frames laid over each other, in both. Null, where no frame holds them
+ * all, or it has no room: then the thing goes outside. The frame stays as
+ * it is (docs/CONVERSATIONS.md, *The frame is its scope*).
+ */
+export function roomInFrame(st: Pick<EditorState, "conversations">, foot: Box, at: Pt, by: readonly Pt[], there: () => readonly Box[], gap = NOMINAL_BOND_LENGTH): Pt | null {
+  const frames = conversationRooms(st);
+  const own = frames.filter((f) => by.every((p) => holds(f, p)));
+  if (!own.length) return null;
+  const area = own.reduce((u, f) => ({ x0: Math.max(u.x0, f.x0), y0: Math.max(u.y0, f.y0), x1: Math.min(u.x1, f.x1), y1: Math.min(u.y1, f.y1) }));
+  const cards = own.flatMap((f) => cardRect(f) ?? []);
+  const taken = [...there(), ...frames.filter((f) => !own.includes(f))];
+  const whole = at.x + foot.x0 >= area.x0 && at.x + foot.x1 <= area.x1 && at.y + foot.y0 >= area.y0 && at.y + foot.y1 <= area.y1;
+  return whole && !touching([...cards, ...taken], foot, at) ? at : nearestWithin(area, cards, taken, gap, foot, at);
+}
+
 /**
  * Where a drawing asked for at `at` goes on `st`'s page (its own box `foot`
  * about the point it is put at, half a bond round its atoms already): the
@@ -223,14 +248,17 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
  * frame is put down (conversationsSlice `freeFrame`). A conversation's
  * frame is taken whole, `at` inside it or not: never inside one, nor half -
  * what lies inside it is what it may send, and goes in only by the
- * chemist's own drag; so are a set's frame, steps' cards and renders under
- * way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
+ * chemist's own hand: a drag, or asked for in it with the `pointer`, where
+ * the chemist has it on the page, in it too (`roomInFrame`). So are a set's
+ * frame, steps' cards and renders under way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
  * things or under them - nor a catalytic cycle's circle: only what stands on
  * or in them is taken, and a drawing asked for there is put there, as
  * anything on the page is (docs/PRESENTING.md).
  */
-export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
-  const there = pageBoxes(offCycles({ ...st, slides: [], shapes: [] }), style);
+export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, pointer: Pt | null = null): Pt {
+  const there = standing(st, style);
+  const inside = pointer && roomInFrame(st, foot, at, [at, pointer], () => there);
+  if (inside) return inside;
   const rooms = conversationRooms(st);
   if (!touching([...there, ...rooms], foot, at)) return at;
   return freeOutside(there, rooms, foot, at, NOMINAL_BOND_LENGTH);

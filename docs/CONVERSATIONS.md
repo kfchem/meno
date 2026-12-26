@@ -111,12 +111,23 @@ The same holds for the exchange as it is saved and opened again.
   - Put a thing inside to let the conversation see it; move it out to
     stop that.
   - **Nothing goes in by itself** (`utils/conversationRooms`): what lies
-    inside may be sent, so a thing goes in only where the person puts it.
+    inside may be sent to the conversation's model, so a thing goes in only
+    where the person puts it, by an act of their own at a place in the
+    frame. Quick Add opened by a double-click in the frame is one: a
+    structure, a group or a template typed in its field, the thing one of
+    its icons puts down (`utils/arrivalPlace` `ICON_ROOMS`: a bond, words,
+    an arrow, a "+", a catalytic cycle, a chair, a Haworth ring, a Newman
+    projection) and a step's card go in there. So does what is typed in
+    Space's field, where the pointer and the place it goes to both lie in
+    the frame. It goes just there - or is moved the least that keeps the
+    whole of it in the frame, off the card, and clear of what is there
+    (`utils/freePlace` `roomInFrame`). Where the frame has no room for it,
+    it goes outside. The frame never grows by it.
     What comes onto the page otherwise goes in the nearest free room
     outside every frame, whole, though the point it was asked for lies in
-    one: a file, a text, a picture or a PDF opened; what Quick Add puts
-    down, each of its icons, a procedure and a step's card among them
-    (`utils/quickAddPut`, `utils/arrivalPlace` `ICON_ROOMS`); a paste with the pointer off the drawing
+    one: a file, a text, a picture or a PDF opened; a saved procedure, and
+    an output or coordinates pasted in Quick Add's field; a compound found
+    by its name once its Quick Add has gone; a paste with the pointer off the drawing
     (`unpointedPaste`); a structure read from a PDF or a picture; a PDF's
     compounds as a set; a table's rows put on the page; a render; a
     slide's copy; a step's result set, though its card lies in the frame.
@@ -129,8 +140,8 @@ The same holds for the exchange as it is saved and opened again.
     drag, an orbital, a table, brackets, an arrow between atoms or an
     electron-pushing one, and the pen's writing. A drop, or a paste with the pointer
     in the frame, is the person's own and goes in; so do a card let go
-    there with a wire - its exits' sets go outside (workflow/model
-    `withExits`) - and what the conversation itself puts down, its steps'
+    there with a wire - the exits' sets of a card put in either way go
+    outside (workflow/model `withExits`) - and what the conversation itself puts down, its steps'
     exits with them. A step's result set that lies in or over a frame already
     stays there as the step runs again (workflow/place `roomsKept`), and
     what is made of a thing inside a frame - its shape in 3D, an edited

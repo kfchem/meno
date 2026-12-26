@@ -21,7 +21,8 @@ export function arrivedRoom(was: EditorState, now: EditorState): Box | null {
 
 /**
  * What is put down where nobody asked for it - opened, pasted with the
- * pointer off the drawing, kept out of a conversation's frame - is seen:
+ * pointer off the drawing, moved within a conversation's frame or kept out
+ * of one - is seen:
  * `put` puts it down, and the view eases to it, by no more than takes the
  * whole of it in beside the column, and not at all where it is seen already
  * (./viewShow; docs/WORKSPACE.md, *Putting things down*).
