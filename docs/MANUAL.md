@@ -110,6 +110,22 @@ made again, and reads the tools back from each page to check them against
 the same ones required. The page names no program: how to register the
 command in one is on the plugin's own page.
 
+## The website's page for agents
+
+`agents/` on the website (`site/agents/index.html`) is the one address a
+person sends an agent: what it can do in the app, how it is joined, what it
+never does, and what it can make from files without the app.
+`site/llms.txt` is its twin in plain text: what Meno is, and the few links.
+Both are made by `scripts/site/agentsSite.ts` from one source and committed
+as made - the website is built without installing anything - so their words
+are changed there, never in the two files. The tools' names come from
+`outsideTools()`, each with a short line written in the script, and *What it
+never does* from the English manual's page for agents. The same
+`npm run manual-agents` writes them, and `scripts/site/agentsSite.test.ts`
+fails until it has been run: a tool added or taken away, a line without its
+tool, the manual's list changed, or a file edited by hand. The page is in
+English, as the website's front page is, which links to it from its foot.
+
 ## Finding it
 
 Every page names its own address (canonical) and the same page in the other

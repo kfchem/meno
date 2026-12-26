@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- Made by scripts/site/agentsSite.ts (npm run manual-agents): change the words there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For agents - Meno</title>
+<meta name="description" content="What an agent - a program that works for a person - can do in Meno, and what it can make from files without the app.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6fafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://kfchem.github.io/meno/agents/">
+<link rel="alternate" type="text/plain" href="../llms.txt">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="honeycomb" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="Meno">
+      <svg viewBox="0 0 2464 399" aria-hidden="true"><use href="../assets/wordmark.svg#mark"/></svg>
+    </a>
+    <nav aria-label="Site">
+      <a href="../manual/">Manual</a>
+      <a href="../#download">Download</a>
+      <a href="https://github.com/kfchem/meno">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap doc">
+  <span class="eyebrow">For agents</span>
+  <h1>What an agent can do in Meno.</h1>
+  <p class="lead">Meno is a free and open source desktop app for chemists, for Windows and Mac: draw a molecule, see it in 3D, look through its conformers and run calculations on it, with the paper you are reading beside it. It is pre-alpha.</p>
+  <p>This page is for an agent, a program that works for a person, and for the person who works with one. In plain text: <a href="../llms.txt">llms.txt</a>.</p>
+
+  <section aria-labelledby="in-h">
+    <h2 id="in-h">In the app</h2>
+    <p>An agent reads and changes what a person has shown it, and never more. It works in one conversation on the page: inside that conversation's frame, or over the whole page where the person turns that on, and only as far as the conversation's switches let it. What it changes is lit on the page and waits for the person to keep or discard it.</p>
+  </section>
+
+  <section aria-labelledby="join-h">
+    <h2 id="join-h">How it is joined</h2>
+    <p>The person joins it: one conversation's card to one session.</p>
+    <ol>
+      <li>Once, the person adds the plugin <i>Sessions outside Meno</i>, copies the command from Settings, <i>Conversations</i>, and gives it to the agent's program as a server of tools.</li>
+      <li>On a conversation, the person presses <i>Join a session</i>, and Meno shows a code.</li>
+      <li>The person gives the code to the session, which calls <code>join</code> with it and gets a key for its later calls.</li>
+    </ol>
+    <p>A join never comes back by itself. On Windows, a program outside Meno cannot connect yet.</p>
+  </section>
+
+  <section aria-labelledby="tools-h">
+    <h2 id="tools-h">The tools</h2>
+    <dl class="tools">
+      <div><dt><code>join</code></dt><dd>Join a conversation, with the code the person gives.</dd></div>
+      <div><dt><code>joined</code></dt><dd>Say which conversation the session is joined to, and what it may do there.</dd></div>
+      <div><dt><code>leave</code></dt><dd>End the join, when the person asks.</dd></div>
+      <div><dt><code>list</code></dt><dd>List what lies in the conversation's reach, and what of it the person has selected.</dd></div>
+      <div><dt><code>read</code></dt><dd>Read one thing in full: a structure's atoms, bonds and SMILES, a molecule in 3D, a text.</dd></div>
+      <div><dt><code>search</code></dt><dd>Find the structures that are the compound a SMILES names, or hold it.</dd></div>
+      <div><dt><code>look</code></dt><dd>See a picture of what lies in the conversation's frame.</dd></div>
+      <div><dt><code>ask</code></dt><dd>Ask the person to pick an atom of a structure.</dd></div>
+      <div><dt><code>put</code></dt><dd>Add something new: a structure from a SMILES, a reaction arrow, a text, a workflow step.</dd></div>
+      <div><dt><code>change</code></dt><dd>Change what is there: set, delete, move, turn, rewrite, clean up, number or grow.</dd></div>
+    </dl>
+    <p>Each tool's exact words and form are on <a href="../manual/en/agents/#tools">the manual's page for agents</a>.</p>
+  </section>
+
+  <section aria-labelledby="never-h">
+    <h2 id="never-h">What it never does</h2>
+    <ul>
+      <li>It never chooses or changes its conversation: no tool names a conversation, and which one a call is for is Meno's to say, from the key.</li>
+      <li>It never reaches outside the frame, unless the conversation sees the whole page: nothing outside is listed, read or changed. Another conversation's things are not there for it, even by their names.</li>
+      <li>It never changes the frame: no tool moves or sizes it, and a change that would move, stretch or take away anything outside the frame is refused, nothing changed.</li>
+      <li>It never changes what the conversation may do, or what it sees: those switches are the person's.</li>
+      <li>It never keeps a change: each waits for the person's <i>Keep</i> or <i>Discard</i>.</li>
+      <li>It never runs a step: a step it adds runs only when the person runs it.</li>
+    </ul>
+    <p>What a session reads in Meno, its program may send on, and Meno cannot see where. The joins are kept apart inside Meno; they are no wall against a program that runs as the person on this computer.</p>
+  </section>
+
+  <section aria-labelledby="files-h">
+    <h2 id="files-h">Without the app</h2>
+    <p>With a copy of <a href="https://github.com/kfchem/meno">the repository</a> and its dependencies installed, an agent can make figures and documents from files. Each script reads a manifest, a JSON file saying what to make; its README describes the manifest and what else it needs. These are development scripts, not part of the app, and a manifest's fields may change from one version of Meno to the next.</p>
+    <dl class="scripts">
+      <div><dt><code>npm run draw-figures -- manifest.json</code></dt><dd>Figures of structures, as SVG: rows and grids with their captions, reaction arrows, highlights and arrows between atoms. <a href="https://github.com/kfchem/meno/blob/main/scripts/figure/draw/README.md">README</a></dd></div>
+      <div><dt><code>npm run still -- manifest.json</code></dt><dd>A still picture of a molecule in 3D, as PNG, from an XYZ file, with chosen distances measured. <a href="https://github.com/kfchem/meno/blob/main/scripts/figure/still/README.md">README</a></dd></div>
+      <div><dt><code>npm run build-document -- manifest.json</code></dt><dd>A workspace (.meno) to open in Meno: texts, structures from MOL, SD and RXN files, molecules in 3D from XYZ files. <a href="https://github.com/kfchem/meno/blob/main/scripts/document/README.md">README</a></dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="links-h">
+    <h2 id="links-h">Links</h2>
+    <ul>
+          <li><a href="../manual/en/agents/">The manual's page for agents</a></li>
+          <li><a href="https://github.com/kfchem/meno/blob/main/scripts/figure/draw/README.md">scripts/figure/draw/README.md</a></li>
+          <li><a href="https://github.com/kfchem/meno/blob/main/scripts/figure/still/README.md">scripts/figure/still/README.md</a></li>
+          <li><a href="https://github.com/kfchem/meno/blob/main/scripts/document/README.md">scripts/document/README.md</a></li>
+          <li><a href="https://github.com/kfchem/meno">The repository</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <svg class="foot-mark" viewBox="0 0 2464 399" role="img" aria-label="Meno"><use href="../assets/wordmark.svg#mark"/></svg>
+    <p>Meno is pre-alpha: its interface and the files it saves may change without notice. It is free and open source under the Apache License 2.0, at <a href="https://github.com/kfchem/meno">github.com/kfchem/meno</a>. The website's <a href="../#disclaimer-h">disclaimer</a> holds for this page too.</p>
+  </div>
+</footer>
+</body>
+</html>

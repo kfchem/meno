@@ -197,6 +197,8 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
                           wordmark, and scripts/site/structures.stage.ts the structures behind the
                           home page's heading (Meno's own Clean-up and SVG, npm run site-structures);
                           frames/ holds the app's pictures its story steps through
+  agents/, llms.txt       the page for agents and its twin in plain text, made from one source by
+                          scripts/site/agentsSite.ts (npm run manual-agents; docs/MANUAL.md)
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
 scripts/figure/draw, scripts/figure/still, scripts/document
