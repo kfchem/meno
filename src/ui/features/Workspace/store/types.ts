@@ -2215,6 +2215,8 @@ export type EditorState = {
   bracketTyping: { shape: number } | { unit: number } | null;
   /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
   orbitalDraft: OrbitalDraft | null;
+  /** A table being carried from Quick Add: its middle, where it would be put down now (components/tableFrom) - the view's. */
+  tableDraft: { x: number; y: number } | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
   conversations: Conversation[];
   selConversations: Set<number>;
@@ -2277,6 +2279,7 @@ export type EditorState = {
   setHoveredShape: (id: number | null) => void;
   setShapeDraft: (draft: ShapeDraft | null) => void;
   setOrbitalDraft: (draft: OrbitalDraft | null) => void;
+  setTableDraft: (draft: EditorState["tableDraft"]) => void;
   selectShapes: (ids: Iterable<number>, add?: boolean) => void;
   toggleShapeSel: (id: number) => void;
   /** A shape put on the page, over the others; its id. */

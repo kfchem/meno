@@ -524,6 +524,7 @@ export function createEditorStore(
     bracketTyping: null,
     selLetGo: null,
     orbitalDraft: null,
+    tableDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
     inkMode: null,

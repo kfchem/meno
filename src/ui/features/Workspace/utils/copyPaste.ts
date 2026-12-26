@@ -499,7 +499,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
   const captions = readOnLevels(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
-    if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string" || !c.text.trim()) return null;
+    if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string") return null;
+    // (words without a letter are none - but a table's cells, none of them written in yet)
+    if (!c.text.trim() && !gridRead(c.grid)) return null;
     const from = wordsFromOf(c.from);
     // (words over an arrow not there are over none - and so said)
     if (c.arrow != null && !(isNum(c.arrow) && arrowIds.has(c.arrow))) leftOut("captionArrow");

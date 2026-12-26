@@ -19,7 +19,7 @@ import ScrollRail from "../../controls/ScrollRail";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -350,6 +350,7 @@ export default function PartMenu({
   onFitWords,
   captionAlign,
   tableLines,
+  tableChanges,
   onRunStep,
   onStepOptions,
   step,
@@ -487,6 +488,8 @@ export default function PartMenu({
   /** How the words' lines lie, and setting it. */
   /** The lines the table right-clicked is drawn with. */
   tableLines?: { now: TableLines; set: (lines: TableLines) => void };
+  /** What is done to its rows and columns, at the cell right-clicked. */
+  tableChanges?: readonly { name: string; run: () => void }[];
   captionAlign?: { now: "left" | "center" | "right" | "justify"; /** A table's cells. */ cells?: boolean; set: (align: "left" | "center" | "right" | "justify") => void };
   /**
    * What the words right-clicked can do besides (docs/EDITOR-2D.md,
@@ -1386,7 +1389,8 @@ export default function PartMenu({
           // (how its lines lie: one row, after its size, line spacing and typeface - `font`, drawn before the list - the ways easing
           //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
           ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
-          // (a table's lines: one row, its three ways easing open under it)
+          // (a table's rows and columns, easing open under one row; and its lines, their three ways under another)
+          ...(tableChanges?.length ? [choiceItem(tableChoice(tableChanges))] : []),
           ...(tableLines ? [choiceItem(tableLinesChoice(tableLines))] : []),
           ...group([
             ...lieOwn(),

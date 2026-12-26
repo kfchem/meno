@@ -30,7 +30,7 @@ describe("Quick Add", () => {
     const { first, scheme, orbitals, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
     // (Scheme: the "+", the electron-pushing arrow, the orbitals, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Catalytic cycle", "Slide", "Print frame"]);
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Table", "Catalytic cycle", "Slide", "Print frame"]);
     // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
     expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
     // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse, a line and brackets - and the pen)

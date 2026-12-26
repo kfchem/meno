@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { captionPlaceAt, captionSet, marksAll, stylesOf, wordsSet, type Words } from "./captions";
-import { CELL_BREAK, cellsOf, cellsOnWay, cellText, DEFAULT_TABLE_LINES, gridRead, keptTable, ruleEnds, rulesBetween, tableLaid, tablePlaces, tableText, type WordsGrid } from "./tableWords";
+import { CELL_BREAK, cellsOf, cellsOnWay, cellText, DEFAULT_TABLE_LINES, gridRead, keptTable, ruleEnds, rulesBetween, tableChanged, tableLaid, tablePlaces, tableText, type WordsGrid } from "./tableWords";
 
 const SIZES = { fontPx: 10 };
 const ROWS = [
@@ -169,5 +169,58 @@ describe("a table as it changes", () => {
     expect(all.filter((r) => r.strength === 1).map((r) => r.key)).toEqual(["row-0", "row-1", "foot"]);
     expect(all.filter((r) => r.strength === 0.25)).toHaveLength(3 + 5);
     expect(rulesBetween(three, b.rules, 1)).toEqual(b.rules.map((r) => ({ ...r, strength: 1 })));
+  });
+});
+
+describe("a table's rows and columns", () => {
+  // (b's letters bold; d a number tied to the compound of atom 7)
+  const small = { ...table([["a", "b"], ["c", "4d"]], { widths: [40, null], aligns: ["left", "right"] }), marks: [{ from: 2, to: 3, bold: true as const }, { from: 6, to: 8, of: 7 }] };
+  const rowsOf = (text: string) => text.split("\n").map((r) => r.split("\t"));
+
+  it("are put in beside a cell, empty, and that cell followed", () => {
+    const at = { row: 1, column: 0 };
+    const put = (what: Parameters<typeof tableChanged>[1]) => tableChanged(small, what, at)!;
+    expect([rowsOf(put("rowAbove").text), put("rowAbove").at]).toEqual([[["a", "b"], ["", ""], ["c", "4d"]], { row: 2, column: 0 }]);
+    expect([rowsOf(put("rowBelow").text), put("rowBelow").at]).toEqual([[["a", "b"], ["c", "4d"], ["", ""]], at]);
+    expect([rowsOf(put("columnLeft").text), put("columnLeft").at]).toEqual([[["", "a", "b"], ["", "c", "4d"]], { row: 1, column: 1 }]);
+    expect([rowsOf(put("columnRight").text), put("columnRight").at]).toEqual([[["a", "", "b"], ["c", "", "4d"]], at]);
+  });
+
+  it("go with their letters' styles and tied numbers, each column with its width and how its cells lie", () => {
+    const put = tableChanged(small, "columnLeft", { row: 0, column: 0 })!;
+    expect(put.marks).toEqual([{ from: 3, to: 4, bold: true }, { from: 8, to: 10, of: 7 }]);
+    expect(put.text.slice(8, 10)).toBe("4d");
+    expect(put.grid).toEqual({ widths: [null, 40, null], aligns: ["left", "left", "right"] });
+    const gone = tableChanged(small, "deleteColumn", { row: 0, column: 0 })!;
+    expect(gone).toEqual({ text: "b\n4d", marks: [{ from: 0, to: 1, bold: true }, { from: 2, to: 4, of: 7 }], grid: { aligns: ["right"] }, at: { row: 0, column: 0 } });
+    expect(tableChanged(small, "deleteRow", { row: 1, column: 1 })).toMatchObject({ text: "a\tb", marks: [{ from: 2, to: 3, bold: true }], at: { row: 0, column: 1 } });
+    expect(tableChanged(small, "deleteColumn", { row: 0, column: 1 })!.at).toEqual({ row: 0, column: 0 });
+  });
+
+  it("keep the head's line under the rows it was under, one row the head at least; and a table keeps one row and one column", () => {
+    const headOf = (what: Parameters<typeof tableChanged>[1], row: number, grid: WordsGrid = {}) => tableChanged({ ...small, grid }, what, { row, column: 0 })!.grid.head;
+    expect(headOf("rowAbove", 0)).toBe(2);
+    expect(headOf("rowBelow", 0)).toBeUndefined();
+    expect(headOf("rowBelow", 0, { head: 2 })).toBe(3);
+    expect(headOf("deleteRow", 0)).toBeUndefined();
+    expect(headOf("deleteRow", 0, { head: 2 })).toBeUndefined();
+    expect(headOf("rowAbove", 0, { head: 0 })).toBe(0);
+    expect(tableChanged(table([["a", "b"]]), "deleteRow", { row: 0, column: 0 })).toBeNull();
+    expect(tableChanged(table([["a"], ["b"]]), "deleteColumn", { row: 0, column: 0 })).toBeNull();
+  });
+
+  it("put in or taken away, those after them go over from where they were", () => {
+    const was = table(ROWS);
+    const from = { x: 0, y: 0 };
+    for (const [what, at] of [["rowBelow", { row: 1, column: 0 }], ["columnRight", { row: 0, column: 0 }], ["deleteRow", { row: 1, column: 0 }], ["deleteColumn", { row: 0, column: 0 }]] as const) {
+      const next = tableChanged(was, what, at)!;
+      const [a, b] = [tableLaid(was, 10), tableLaid({ ...was, ...next }, 10)];
+      const on = cellsOnWay(a, b, from, from)!(0);
+      // (the last cell, 85: where it stood, and not yet where it is to be)
+      const last = (items: typeof on) => ({ x: items[items.length - 1].x, y: items[items.length - 1].y });
+      expect(last(on).x, what).toBeCloseTo(last(a.items).x, 9);
+      expect(last(on).y, what).toBeCloseTo(last(a.items).y, 9);
+      expect(Math.abs(last(b.items).x - last(a.items).x) + Math.abs(last(b.items).y - last(a.items).y), what).toBeGreaterThan(5);
+    }
   });
 });

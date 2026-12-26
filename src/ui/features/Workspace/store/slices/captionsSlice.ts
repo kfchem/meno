@@ -48,6 +48,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       }),
     setWordsWriting: (wordsWriting: EditorState["wordsWriting"]) => set({ wordsWriting }),
     captionShown: (id: number) => set((prev: EditorState) => (prev.captionLeft?.id === id ? { ...prev, captionLeft: null } : prev)),
+    setTableDraft: (tableDraft: EditorState["tableDraft"]) => set({ tableDraft }),
     setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
     addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"]; grid?: Caption["grid"] }) => {
       const id = doc.getState().nextCaptionId ?? 1;
@@ -81,23 +82,23 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     updateCaption: (id: number, patch: Parameters<EditorState["updateCaption"]>[1], gesture?: string) =>
       doc.edit(
-        patch.text != null
-          ? "edit text"
-          : patch.width !== undefined
-            ? "resize text"
-            : patch.align !== undefined
-              ? "align text"
-              : patch.size !== undefined
-                ? "size text"
-                : patch.font !== undefined
-                  ? "change typeface"
-                  : patch.lines !== undefined
-                    ? "change line spacing"
-                    : patch.marks !== undefined
-                      ? "mark text"
-                      : patch.grid !== undefined
-                        ? "change table"
-                      : "move text",
+        patch.grid !== undefined
+          ? "change table"
+          : patch.text != null
+            ? "edit text"
+            : patch.width !== undefined
+              ? "resize text"
+              : patch.align !== undefined
+                ? "align text"
+                : patch.size !== undefined
+                  ? "size text"
+                  : patch.font !== undefined
+                    ? "change typeface"
+                    : patch.lines !== undefined
+                      ? "change line spacing"
+                      : patch.marks !== undefined
+                        ? "mark text"
+                        : "move text",
         (d) => ops.updateCaption(d, id, asWritten(d, id, patch)),
         {
           ...(gesture ? gestureStep(`caption:${id}:${gesture}`) : {}),

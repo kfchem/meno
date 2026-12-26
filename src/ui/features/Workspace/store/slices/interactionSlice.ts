@@ -275,6 +275,7 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         extend: prev.extend.active ? ended : prev.extend,
         shapeDraft: null,
         orbitalDraft: null,
+        tableDraft: null,
         arrowDraft: null,
         inkDraft: null,
         // (the electron-pushing mode itself stays: only the arrow begun goes)
@@ -306,6 +307,7 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         hoveredShape: null,
         shapeDraft: null,
         orbitalDraft: null,
+        tableDraft: null,
         morphFrom: null,
         hoveredInk: null,
         inkDraft: null,

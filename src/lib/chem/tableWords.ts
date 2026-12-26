@@ -52,14 +52,18 @@ export function tableText(rows: readonly (readonly string[])[]): string {
   return rows.map((r) => Array.from({ length: wide }, (_, k) => cellText(r[k] ?? "")).join("\t")).join("\n");
 }
 
+/** A table as it is first put down: three rows of three cells, none with a letter yet. */
+export const NEW_TABLE = "\t\t\n\t\t\n\t\t";
+
 /** Text as it is kept in one cell: its line ends breaks in it, its tabs spaces. */
 export const cellText = (text: string): string => text.replace(/\r\n?|\n/g, CELL_BREAK).replace(/\t/g, " ");
 
 /**
  * A table's words as they are kept once typed: each cell without the spaces and breaks at its ends, no row without a letter after its last
- * that has any, and as many cells in every row as in the longest; each letter kept with its own style. Nothing at all where no cell has any.
+ * that has any - but as many as it had when it was opened (`had`) -, and as many cells in every row as in the longest; each letter kept with
+ * its own style.
  */
-export function keptTable(text: string, styles: readonly (WordsStyle | undefined)[]): { text: string; styles: (WordsStyle | undefined)[] } {
+export function keptTable(text: string, styles: readonly (WordsStyle | undefined)[], had = 0): { text: string; styles: (WordsStyle | undefined)[] } {
   const rows = cellsOf(text).map((r) =>
     r.map(({ from, to }) => {
       const said = text.slice(from, to);
@@ -68,12 +72,72 @@ export function keptTable(text: string, styles: readonly (WordsStyle | undefined
       return { text: text.slice(start, end), styles: styles.slice(start, end) };
     }),
   );
-  while (rows.length && rows[rows.length - 1].every((c) => !c.text)) rows.pop();
+  while (rows.length > had && rows[rows.length - 1].every((c) => !c.text)) rows.pop();
+  return joined(rows);
+}
+
+/** A cell by itself: its words, and how each letter of them is set. */
+type Cell = { text: string; styles: readonly (WordsStyle | undefined)[] };
+
+/** The words of a table of `rows`, as many cells in every row as in the longest. */
+function joined(rows: readonly (readonly Cell[])[]): { text: string; styles: (WordsStyle | undefined)[] } {
   const wide = rows.reduce((most, r) => Math.max(most, r.length), 0);
-  const cells = rows.map((r) => Array.from({ length: wide }, (_, k) => r[k] ?? { text: "", styles: [] }));
+  const cells = rows.map((r) => Array.from({ length: wide }, (_, k): Cell => r[k] ?? { text: "", styles: [] }));
   return {
     text: cells.map((r) => r.map((c) => c.text).join("\t")).join("\n"),
-    styles: cells.flatMap((r, i) => r.flatMap((c, k) => (i || k ? [undefined, ...c.styles] : c.styles))),
+    styles: cells.flatMap((r, i) => r.flatMap((c, k) => (i || k ? [undefined, ...c.styles] : [...c.styles]))),
+  };
+}
+
+/** A row or a column put in beside a cell, or taken away with it. */
+export type TableChange = "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRow" | "deleteColumn";
+
+/**
+ * A table with a row or a column put in beside its cell at `at`, or the cell's taken away - none where it is the only one -, and where that
+ * cell is then: the one that took its place, where it went. Each cell's letters keep their styles, a number tied to its compound among
+ * them; a column its width and how its cells lie. What was under the head's line stays under it.
+ */
+export function tableChanged(c: Pick<Words, "text" | "marks"> & { grid: WordsGrid }, what: TableChange, at: { row: number; column: number }): { text: string; marks: WordsMark[]; grid: WordsGrid; at: { row: number; column: number } } | null {
+  const styles = stylesOf(c.text.length, c.marks);
+  const spans = cellsOf(c.text);
+  const wide = spans.reduce((most, r) => Math.max(most, r.length), 0);
+  const cells: Cell[][] = spans.map((r) => Array.from({ length: wide }, (_, k) => (r[k] ? { text: c.text.slice(r[k].from, r[k].to), styles: styles.slice(r[k].from, r[k].to) } : { text: "", styles: [] })));
+  const none = (): Cell => ({ text: "", styles: [] });
+  const { grid } = c;
+  if (what === "deleteRow" || what === "rowAbove" || what === "rowBelow") {
+    const goes = what === "deleteRow";
+    if (goes && cells.length < 2) return null;
+    const to = at.row + (what === "rowBelow" ? 1 : 0);
+    if (goes) cells.splice(at.row, 1);
+    else cells.splice(to, 0, Array.from({ length: wide }, none));
+    const had = grid.head ?? 1;
+    const head = goes ? (at.row < had ? Math.max(1, had - 1) : had) : to < had ? had + 1 : had;
+    const { head: _was, ...rest } = grid;
+    const { text, styles: set } = joined(cells);
+    return { text, marks: marksOf(set), grid: head === 1 ? rest : { ...rest, head }, at: { row: goes ? Math.min(at.row, cells.length - 1) : at.row + (what === "rowAbove" ? 1 : 0), column: at.column } };
+  }
+  const goes = what === "deleteColumn";
+  if (goes && wide < 2) return null;
+  const to = at.column + (what === "columnRight" ? 1 : 0);
+  /** A column's own of `had`, as the columns are now: a new one's `fresh`. */
+  const moved = <V>(had: readonly V[], unsaid: V, fresh: V): V[] => {
+    const all = Array.from({ length: wide }, (_, k) => had[k] ?? unsaid);
+    if (goes) all.splice(at.column, 1);
+    else all.splice(to, 0, fresh);
+    return all;
+  };
+  for (const r of cells) {
+    if (goes) r.splice(at.column, 1);
+    else r.splice(to, 0, none());
+  }
+  const widths = grid.widths ? moved(grid.widths, null, null) : [];
+  const { widths: _w, aligns: _a, ...rest } = grid;
+  const { text, styles: set } = joined(cells);
+  return {
+    text,
+    marks: marksOf(set),
+    grid: { ...rest, ...(widths.some((w) => w != null) ? { widths } : {}), ...(grid.aligns ? { aligns: moved(grid.aligns, "center" as const, grid.aligns[at.column] ?? "center") } : {}) },
+    at: { row: at.row, column: goes ? Math.min(at.column, wide - 2) : at.column + (what === "columnLeft" ? 1 : 0) },
   };
 }
 
@@ -247,11 +311,26 @@ export function rulesBetween(a: readonly RuleSeen[], b: readonly Rule[], u: numb
 /** How many of a table's texts go over to a new place at once, eased: more, each is where it is to be. (A default: every one of them is placed again in every frame.) */
 export const MOST_EASED = 400;
 
+/** Which of `was` rows, or columns, each of the `now` there are is: itself, where they are as many; else those before the first that is not the same as it was, and those after what was put in there or taken away - none, one put in. */
+function stoodAt(was: number, now: number, same: (was: number, now: number) => boolean): (now: number) => number | null {
+  const more = now - was;
+  if (!more) return (i) => i;
+  let first = 0;
+  while (first < Math.min(was, now) && same(first, first)) first++;
+  return (i) => (i < first ? i : i < first + more ? null : i - more);
+}
+
 /** The cells of `now` on their way from where those of `was` with the same words stand, `u` of it gone - both from their corners, `from` and `to` on the page; null where none has another place, or more than `MOST_EASED` texts have. */
 export function cellsOnWay(was: TableLaid, now: TableLaid, from: Pt, to: Pt): ((u: number) => TextItem[]) | null {
+  // (a row or a column put in or taken away: those after it are the ones that were there, each going over from its own place)
+  const [a, b] = [was.cells, now.cells];
+  const [wasWide, nowWide] = [a[0]?.length ?? 0, b[0]?.length ?? 0];
+  const rowOf = stoodAt(a.length, b.length, (p, q) => a[p].every((c, k) => c.set === b[q][k]?.set));
+  const columnOf = stoodAt(wasWide, nowWide, (p, q) => a.every((r, i) => r[p]?.set === b[i]?.[q]?.set));
   const ways = now.cells.map((r, i) =>
     r.map((c, k) => {
-      const p = was.cells[i]?.[k];
+      const [row, column] = [rowOf(i), columnOf(k)];
+      const p = row == null || column == null ? undefined : a[row]?.[column];
       const d = p && p.set === c.set ? { x: p.x + from.x - (c.x + to.x), y: p.y + from.y - (c.y + to.y) } : { x: 0, y: 0 };
       return Math.abs(d.x) + Math.abs(d.y) > 1e-9 ? d : null;
     }),

@@ -63,7 +63,7 @@ import type { TypingField } from "../../TextEditor/typingField";
 import { enterKey, pageField } from "./pageField";
 import { TableRules2D } from "./TableRules2D";
 import { TableEditor } from "../utils/tableEditor";
-import { keptTable, tableLaid, tablePlaces } from "../../../../lib/chem/tableWords";
+import { cellsOf, keptTable, tableLaid, tablePlaces } from "../../../../lib/chem/tableWords";
 
 /** How far round the words they are lit, and taken as theirs by a press, in ems; how strongly the light shows. */
 const MARGIN = 0.3;
@@ -212,7 +212,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (the word last typed ended as they are kept)
     if (keep) ed.kept();
     // (without the spaces hung at its lines' ends - nothing drawn moves - nor blank lines around it; the letters' marks with what is kept)
-    const words = (grid ? keptTable : keptWords)(ed.text, ed.styles);
+    // (a table's rows: those it had as it was opened stay, letters in them or none)
+    const words = grid ? keptTable(ed.text, ed.styles, cellsOf(caption!.text).length) : keptWords(ed.text, ed.styles);
     const text = words.text;
     // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
     const one = oneFace(text, words.styles);
@@ -249,7 +250,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
           still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
         }
-      } else if (!text.trim()) {
+      } else if (!text.trim() && !(grid && !caption?.text.trim())) {
+        // (all their letters taken away - not a table that had none as it was opened, which stays as it was put down)
         s.removeCaption(edit.id);
         still = null;
       } else if (caption && (text !== caption.text || !sameMarks || own !== caption.size || (face !== undefined && face !== (caption.font ?? null)))) {

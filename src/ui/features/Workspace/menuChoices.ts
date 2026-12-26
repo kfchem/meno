@@ -160,6 +160,11 @@ export function tableLinesChoice(table: { now: TableLines; set: (lines: TableLin
   return { name: "Lines", now: nowOf(options, ""), options };
 }
 
+/** A table's rows and columns put in beside the cell right-clicked, or that cell's taken away (utils/tableMenu): none is on, each pressed does so. */
+export function tableChoice(changes: readonly { name: string; run: () => void }[]): ChoiceSet {
+  return { name: "Table", now: "", options: changes.map((c) => ({ name: c.name, on: false, pick: c.run })) };
+}
+
 /** A shape's line: as wide as the drawing's bonds, or a width of its own in points. */
 export function shapeLineChoice(shape: { width: number | null; onWidth: (width: number | null) => void }): ChoiceSet {
   const options = [

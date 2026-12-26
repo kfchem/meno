@@ -138,7 +138,7 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
 ];
 
 /** What *Scheme* opens below the row, in order. */
-const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbitals" })[] = [
+const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbitals" | "table" })[] = [
   {
     id: "plus",
     name: "Plus",
@@ -171,6 +171,17 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
     id: "orbitals",
     name: "Orbital",
     icon: ORBITALS_ICON,
+  },
+  {
+    id: "table",
+    name: "Table",
+    // (a table as it is first put down: three columns, three rows)
+    icon: (
+      <g strokeWidth={1.5}>
+        <rect x="3" y="4" width="14" height="12" rx="1" />
+        <path d="M3 8 H17 M3 12 H17 M7.7 4 V16 M12.3 4 V16" />
+      </g>
+    ),
   },
   {
     id: "cycle",
@@ -282,6 +293,7 @@ export default function QuickAdd({
   onArrow,
   onShape,
   onOrbital,
+  onTable,
   onSmiles,
   onNamed,
   onFound,
@@ -329,6 +341,8 @@ export default function QuickAdd({
   onShape?: (kind: ShapeKind, press: React.PointerEvent) => void;
   /** An orbital taken from the orbitals' row by a press on its icon: it goes with the pointer to the atom or the bond it is put on (docs/EDITOR-2D.md, *Orbital lobes*). */
   onOrbital?: (form: OrbitalForm, press: React.PointerEvent) => void;
+  /** A table's icon pressed: it comes along from there. */
+  onTable?: (press: React.PointerEvent) => void;
   /** A SMILES drawn where Quick Add was opened: done, or failing with what to say - or let go of as `drawing` ends, by Stop in the field. */
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
@@ -503,6 +517,9 @@ export default function QuickAdd({
               {SCHEME.map((c) =>
                 c.id === "orbitals" ? (
                   <RowIcon key={c.id} name={c.name} icon={c.icon} shown={open === "orbitals"} onClick={(e) => togglesOn(e.detail) && setOpen((o) => toggledPanel(o, "orbitals"))} />
+                ) : c.id === "table" ? (
+                  // (the table itself, taken by a press, as a shape is)
+                  <RowIcon key={c.id} name={c.name} icon={c.icon} onPointerDown={(e) => e.button === 0 && onTable?.(e)} />
                 ) : (
                   <RowIcon key={c.id} name={c.name} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
                 ),

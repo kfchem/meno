@@ -33,7 +33,7 @@ import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
 import { TableRules2D } from "./TableRules2D";
-import { cellsOnWay, MOST_EASED, tableLaid, type TableLaid } from "../../../../lib/chem/tableWords";
+import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type TableLaid } from "../../../../lib/chem/tableWords";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { numbersAlone } from "../utils/mentions";
@@ -138,10 +138,23 @@ export default function Captions2D() {
           .map((c) => (
             <CaptionWords key={c.id} c={shownOf(c)} out={c.arrow != null ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} numbersLit={together.letters.get(c.id)} />
           ))}
+        <TableDraft2D set={set} />
         {anyTied && <CompoundsLit2D lit={together} />}
       </group>
     </PartFramesProvider>
   );
+}
+
+/** A table coming along from Quick Add (./tableFrom): its lines, where it would be put down. */
+function TableDraft2D({ set }: { set: LabelSet }) {
+  const at = useEditor((s) => s.tableDraft);
+  const { opts } = useDrawnLayout();
+  const rules = useMemo(() => tableSet({ text: NEW_TABLE, x: 0, y: 0, grid: {} }, opts, set).rules, [opts, set]);
+  return at && rules ? (
+    <group position={[at.x, at.y, 0]}>
+      <TableRules2D rules={rules} fadeIn />
+    </group>
+  ) : null;
 }
 
 /** One caption: its words - each set drawn whole, about its middle - and where it is taken hold of. */

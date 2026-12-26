@@ -269,6 +269,25 @@ describe("a table typed in", () => {
     expect(p.ed.text).toBe("x y\u2028z\t\n\t");
   });
 
+  it("just put down, stays with no letter in it, in a file too; written in, keeps the rows it had, and a row put in after them goes where it is empty", async () => {
+    const EMPTY = [["", "", ""], ["", "", ""], ["", "", ""]];
+    const left = await opened(EMPTY);
+    const steps = left.doc.history().undoDepth;
+    await left.keep();
+    expect(left.table().text).toBe("\t\t\n\t\t\n\t\t");
+    expect(left.doc.history().undoDepth).toBe(steps);
+    const read = readWorkspace(workspaceText(left.st()))!.drawn.captions!;
+    expect(read.map((c) => c.text)).toEqual(["\t\t\n\t\t\n\t\t"]);
+    const p = await opened(EMPTY);
+    await p.caret(0);
+    await p.type("Entry");
+    await p.caret(p.ed.text.length);
+    await p.press("Tab");
+    expect(p.ed.text.split("\n")).toHaveLength(4);
+    await p.keep();
+    expect(p.table().text).toBe("Entry\t\t\n\t\t\n\t\t");
+  });
+
   it("keeps its top left corner as it grows, and goes where every cell is empty", async () => {
     const p = await opened();
     const corner = () => p.texts().find((t) => t.text === "a")!;
