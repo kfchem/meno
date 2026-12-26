@@ -462,7 +462,19 @@ export const KINDS: readonly KindInfo[] = [
     ],
     how: (v) => takeFramesHow((v.which as Which) ?? "highest", Number(v.either ?? 1), keptNames(String(v.keep ?? ""))),
   },
-  { kind: "as-conformers", name: "As conformers", icon: "grouped", family: "structures", takes: ["molecules"], gives: "conformers", runs: "entries", made: "Conformers", perceives: "configurations" },
+  // (an entry whose stereoisomer is not known asked about, and set aside where that is the answer - workflow/asked)
+  {
+    kind: "as-conformers",
+    name: "As conformers",
+    icon: "grouped",
+    family: "structures",
+    takes: ["molecules"],
+    gives: "conformers",
+    runs: "entries",
+    made: "Conformers",
+    perceives: "configurations",
+    others: [{ id: "rest", name: "Set aside", gives: "molecules", of: "rest" }],
+  },
   {
     kind: "choose",
     name: "Choose one",

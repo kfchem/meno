@@ -27,6 +27,8 @@ export type QuestionCardOf = {
   key: string;
   x: number;
   y: number;
+  /** What is asked, at its head (workflow/asked `ASKED_AS`). */
+  asks: string;
   waiting: number;
   of: number;
   /** Its rows, those going among them: `there` how present, `out` how far its answers are out, 0 to 1, and what they are; `onPage`, its structure can be shown on the page; `proposed`, what a conversation proposes for it, and `block`, how much of the row that takes now, in page px, under its answers. */
@@ -97,7 +99,7 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
   const textLeft = ASKED.side + CARD.icon + CARD.gap;
   const headWide = wide - textLeft - ASKED.side;
   icons.push({ key: `${c.key}:sign`, icon: "warning", x: c.x + P(ASKED.side + CARD.icon / 2), y: c.y - P(ASKED.head / 2), sizePx: CARD.icon, color: COLORS.attention, opacity: o, z: 2 });
-  words("asks", textLeft, (ASKED.head - 36) / 2, CARD.whoLine, "Which stereoisomer?", 13, COLORS.ink, o, { weight: 500, maxWidthPx: headWide });
+  words("asks", textLeft, (ASKED.head - 36) / 2, CARD.whoLine, c.asks, 13, COLORS.ink, o, { weight: 500, maxWidthPx: headWide });
   words("count", textLeft, (ASKED.head - 36) / 2 + CARD.whoLine, CARD.line, `${c.waiting} of ${structures(c.of)} to answer`, 11, COLORS.quiet, o, { maxWidthPx: headWide });
   shapes.push({ kind: "box", key: `${c.key}:rule`, ...at(0, ASKED.head - 1, wide, 1), radiusPx: 0, fill: COLORS.hairline, opacity: o, z: 1 });
 

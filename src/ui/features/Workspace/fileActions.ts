@@ -82,7 +82,10 @@ import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
+import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
+import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
+import { sheetRoom } from "./utils/textSheets";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
@@ -718,6 +721,8 @@ export function drawingLayout(
   model: Drawn,
   aromatic: PictureState,
   style: DrawingStyle,
+  // (the pictures on the page, where an SVG is to hold them: utils/pictureShown)
+  pictures: readonly PictureLaid[] = [],
 ): { layout: PictureLayout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
   // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
   const bracketed = bracketsSaid(model.shapes, model);
@@ -742,7 +747,7 @@ export function drawingLayout(
   const levels = atomLevels(model);
   const { byLevel, ...laid } = layoutByStructure(atoms, bonds, opts, exportPxPerWorld(style), structureLayouts(), [], false, levels);
   const layout: Layout = laid;
-  const parts = pictureByLevel(layout, anyLevel({ ...model, model }), byLevel);
+  const parts = pictureByLevel(layout, anyLevel({ ...model, model }) || pictures.some((p) => p.level), byLevel);
   // (what the drawing reaches so far: nothing, with no atoms)
   let drawn = model.atoms.length > 0;
   const take = (xs: number[], ys: number[]) => {
@@ -754,6 +759,11 @@ export function drawingLayout(
     };
     drawn = true;
   };
+  for (const { level, ...p } of pictures) {
+    parts.put(level, { pictures: [p] });
+    const at = cornersOf(p);
+    take(at.map((q) => q.x), at.map((q) => q.y));
+  }
   // (R, S, E and Z, as the canvas shows them, where it shows them: chem/marks stereoPictureItems - the maintainer, 2026-10-21)
   if (aromatic.shownMarks) {
     const marks = stereoPictureItems({ atoms, model, marks: aromatic.shownMarks, texts: layout.texts, opts });
@@ -1034,9 +1044,9 @@ export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingS
 }
 
 /** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
-function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
+function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle, pictures: readonly PictureLaid[] = []) {
   const seenModel = seenDrawing(model);
-  return drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style);
+  return drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style, pictures);
 }
 
 /**
@@ -1044,10 +1054,11 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
  * - their measurements' values among them (./render3d) - at the resolution
  * copied pictures are made at (or `dpi`: a print frame's, the printer's), a
  * step at a time, the page drawn between steps. Where they cannot be drawn,
- * refused (`SolidsNotDrawn`).
+ * refused (`SolidsNotDrawn`). The `pictures` handed in lie under the drawing
+ * of their level (utils/pictureShown).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
-  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi);
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi, pictures: readonly PictureLaid[] = []): Promise<string> {
+  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, pictures);
   return pictureSvg(layout, opts, letters);
 }
 
@@ -1062,10 +1073,10 @@ export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, styl
 }
 
 /** The drawing laid out, its molecules in 3D drawn. */
-async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number) {
+async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = []) {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
-  const lay = () => seenLayout(model, aromatic, style);
+  const lay = () => seenLayout(model, aromatic, style, pictures);
   const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
   const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach);
   for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
@@ -1344,12 +1355,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           let svg: string;
           // (the faces it carries the letters of, ready to be cut)
           await embeddableFacesReady();
+          const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true);
+            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true, undefined, laid);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
           await writeDocument(path, svg);
+          // (what lies there and is not in it: said)
+          const left = notInSvg({ ...(part ?? { pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) }), missing });
+          if (left) useNotices.getState().show({ id: `not-in-the-svg ${path}`, title: "Not in the SVG", text: left });
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)

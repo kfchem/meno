@@ -275,6 +275,12 @@ describe("the right-click menu", () => {
     expect(menu(target({ kind: "bond", id: 2 }), { pageMap: { onMake: none, held } }).listed).toEqual([]);
   });
 
+  it("says a metal alone is mapped, under the export that holds no more of it", () => {
+    const metalAlone = "Only LnPd is mapped, not what is bonded to it";
+    const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onExport: none, metalAlone };
+    expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Export reaction in 3D…", metalAlone, ...SELECTION_ROWS]);
+  });
+
   it("offers a map's conformers paired, the line saying how many", () => {
     const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onExport: none, conformers: ["Conformers: 6 × 3 = 18 pairs"], pair: { name: "Pair conformers: 6 × 3 = 18 pairs", run: none } };
     expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Export reaction in 3D…", "Conformers: 6 × 3 = 18 pairs", "Pair conformers: 6 × 3 = 18 pairs", ...SELECTION_ROWS]);

@@ -30,10 +30,11 @@ import type { PictureToAdd } from "./ui/features/Workspace/store/types";
 import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
+import { closedByKey, isCloseTabKey } from "./lib/doc/closeTab";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { useNamesBeingWritten } from "./lib/doc/beingWritten";
-import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
+import { editFromMenu, editMenuState, fieldStep, tellCloseMenu, tellEditMenu, watchCloseMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed, slidesPdfOf } from "./lib/doc/savers";
@@ -868,6 +869,32 @@ export default function App() {
   const ctlNow = useRef(ctl);
   ctlNow.current = ctl;
   useEffect(() => useSettingsAsked.subscribe(() => void ctlNow.current.openByKind?.("settings", { label: "Settings" })), []);
+
+  // Cmd+W, Ctrl+W on Windows and Linux: the tab in front closed as its × closes it; with one tab, the window's, as it was
+  // (lib/doc/closeTab). Whether the key was taken.
+  const closeByKey = (): boolean => {
+    const s = stateRef.current;
+    const closes = closedByKey(s.tabOrder.length, pendingClose != null || !!document.querySelector?.('[aria-modal="true"]'));
+    if (closes === "tab" && s.activeId) ctlNow.current.close(s.activeId);
+    else if (closes === "window" && IS_MAC) void getCurrentWindow().close().catch(() => {});
+    return closes !== "window";
+  };
+  const closeByKeyNow = useRef(closeByKey);
+  closeByKeyNow.current = closeByKey;
+  useEffect(() => {
+    if (!isTauri()) return;
+    if (IS_MAC) return watchCloseMenu(() => void closeByKeyNow.current());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isCloseTabKey(e) || !closeByKeyNow.current()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+  useEffect(() => {
+    if (isTauri() && IS_MAC) tellCloseMenu(state.tabOrder.length);
+  }, [state.tabOrder.length]);
   // (files asked to be opened from inside a view - a workspace file dropped onto a canvas - as Open opens them)
   const openFilesRef = useRef(openFiles);
   openFilesRef.current = openFiles;

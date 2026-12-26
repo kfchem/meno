@@ -220,10 +220,10 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
  * atoms are listed in as many orders, take seconds - saying after each how
  * many entries it has been through, and given up between two where it is
  * stopped: null. The other steps take no time to speak of, and are done
- * at once.
+ * at once. `past`: entries As conformers passes over, asked about.
  */
-export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>): Promise<Outcome3D | null> {
-  if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due), how);
+export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>, past?: ReadonlySet<SetEntry>): Promise<Outcome3D | null> {
+  if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due, past), how);
   if (kind !== "duplicates" || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
   const options = optionsOf(kindInfo(kind).options ?? [], own);
   return inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
@@ -287,6 +287,12 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
   return groups;
 }
 
+/** Why which stereoisomer an entry is is not known; none, where it is. */
+export function isomerUnknown({ stereo }: Pick<SetEntry, "stereo">): string | null {
+  if (stereoIdentity(stereo) != null) return null;
+  return !stereo ? "it has not been asked" : !stereo.perceived ? stereo.why : "a centre or double bond of it is left unspecified";
+}
+
 /** `asConformersInTurns`, done at once. */
 export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained(asConformersInTurns(entries, never));
 
@@ -306,20 +312,18 @@ export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained
  * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
  * with it, and counted - of its equal atoms, each the one that lays it
  * nearest the first, or said that a nearer could be missed (`matchedSaid`);
- * where which atom is which is not certain, not at all, and why.
+ * where which atom is which is not certain, not at all, and why. Those of
+ * `past`, which the chemist is asked about, are passed over, the others
+ * numbered as they came in.
  */
-function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean): Generator<number, Outcome3D> {
-  const unknown = entries.findIndex((e) => stereoIdentity(e.stereo) == null);
-  if (unknown >= 0) {
-    const st = entries[unknown].stereo;
-    const why = !st ? "it has not been asked" : !st.perceived ? st.why : "a centre or double bond of it is left unspecified";
-    return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${why}` };
-  }
-  const keys = entries.map((e) => compoundKey(e));
+function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean, past?: ReadonlySet<SetEntry>): Generator<number, Outcome3D> {
+  const unknown = entries.findIndex((e) => !past?.has(e) && isomerUnknown(e) != null);
+  if (unknown >= 0) return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${isomerUnknown(entries[unknown])}` };
+  const keys = entries.map((e) => (past?.has(e) ? "" : compoundKey(e)));
   const none = keys.findIndex((k) => k == null);
   if (none >= 0) return { ok: false, said: `Which compound entry ${none + 1} is was not worked out in time` };
   const groups = new Map<string, SetEntry[]>();
-  entries.forEach((e, i) => pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
+  entries.forEach((e, i) => past?.has(e) || pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
   const kept: SetEntry[] = [];
   const matched = noneMatched();
   for (const [compound, came] of [...groups.values()].entries()) {

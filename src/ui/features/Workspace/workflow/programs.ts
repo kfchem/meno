@@ -999,7 +999,7 @@ export type DrawnAsked = { ask: Open; made: DrawnMade };
 export function asAnswered(a: DrawnAsked, choice: string, by?: "conversation"): DrawnAnswer | null {
   const { made } = a;
   if (choice === EVERY) return made;
-  if (choice === ASIDE) return { aside: `stereo left open: ${made.made.length} stereoisomers, set aside when asked`, kind: "stereo open" };
+  if (choice === ASIDE) return a.ask.kind === "half" ? { aside: `${a.ask.said}, set aside when asked`, kind: "one of the two" } : { aside: `stereo left open: ${made.made.length} stereoisomers, set aside when asked`, kind: "stereo open" };
   const k = made.smiles?.indexOf(choice) ?? -1;
   if (k < 0) return null;
   return { ...made, made: [made.made[k]], smiles: [choice], ...(made.configurations ? { configurations: [made.configurations[k]] } : {}), chosen: { at: k, of: made.made.length, ...(by ? { by } : {}) } };

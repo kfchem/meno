@@ -73,6 +73,7 @@ function rest({ waiting, of }: ReturnType<typeof waitingAt>, more?: Partial<Ques
   const shown = waiting.slice(0, 3);
   const all = waiting.length > 3 ? 1 : 0;
   return questionCard({
+    asks: "Which stereoisomer?",
     key: "asked:1",
     x: 0,
     y: 0,

@@ -1,7 +1,8 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { bracketLine, groupBrackets, lastBracket } from "./brackets";
+import { bracketLine, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
+import { segmentsCross } from "../layout/geometry";
 import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
@@ -698,8 +699,13 @@ export function measureLabelBox(
   };
 }
 
+/** A picture on the page, as an SVG of it holds it: the image (a data URL), its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */
+export type PictureOnPage = { href: string; x: number; y: number; w: number; h: number; turn?: number };
+
 export type Layout = {
-  /** Shapes on the page, under all of it, from the back. */
+  /** The pictures on the page, under all of it, from the back: in an SVG alone. */
+  pictures?: PictureOnPage[];
+  /** Shapes on the page, under the drawing, from the back. */
   shapes?: ShapeMark[];
   /** Writing by hand: a marker's over the shapes and under the drawing, a pen's over everything. */
   inks?: InkMark[];
@@ -5802,6 +5808,29 @@ function bracketLabel(g: SgroupMark): string {
   }
 }
 
+/** What `make` gives, made once, as it is first asked for. */
+function lazily<T>(make: () => T): () => T {
+  let made: { it: T } | undefined;
+  return () => (made ??= { it: make() }).it;
+}
+
+/** The boxes the labels' ink takes on the page, a letter's or a sign's each. */
+const inkBoxes = (labels: readonly TextItem[], font: number, set: LabelSet): Box2[] =>
+  labels.flatMap((t) =>
+    labelHulls(t, font, set).map((hull) => {
+      const [xs, ys] = [hull.map((p) => t.x + p.x), hull.map((p) => t.y + p.y)];
+      return { minX: least(xs), maxX: greatest(xs), minY: least(ys), maxY: greatest(ys) };
+    }),
+  );
+
+/** The box what is written by a bracket takes, with the room it keeps from what is beside it (`bracketWords`). */
+function wordsBox(t: TextItem, opts: LayoutOptions, zoom: number): Box2 {
+  const size = toWorld(t.fontPx, zoom, opts.units);
+  const b = labelBox(t, size, labelSetOf(opts));
+  const room = WORDS_CLEAR * size;
+  return { minX: t.x - b.left - room, maxX: t.x + b.right + room, minY: t.y - b.bottom - room, maxY: t.y + b.top + room };
+}
+
 /** One bracketed group as it is drawn: the line of each of its brackets, what it is by its last bracket's lower outside end, its connectivity by the upper. */
 export type BracketedGroup = { id: number; mark: SgroupMark; round: boolean; lines: Vec2[][]; text: TextItem | null; connect: TextItem | null };
 
@@ -5823,9 +5852,17 @@ function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: numb
   return lens[lens.length >> 1] ?? font * 3;
 }
 
-/** The bracketed groups of a drawing as they are drawn, worked out from where their atoms are (`sgroupDrawing`). */
-export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms)): BracketedGroup[] {
+/**
+ * The bracketed groups of a drawing as they are drawn, worked out from where
+ * their atoms are (`sgroupDrawing`). A repeat unit's brackets are a bond
+ * tall; where its count, or its connectivity, would stand on a label or a
+ * bond beside it, both are as much taller as takes it clear, still by the
+ * bracket's end - so it reads as the bracket's, not as the label's. `labels`:
+ * the drawing's, where the caller has them.
+ */
+export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms), labels?: readonly TextItem[]): BracketedGroup[] {
   if (!groups.size) return [];
+  const boxes = lazily(() => inkBoxes(labels ?? buildTextLabels([...atoms], opts, [...bonds]), toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts)));
   const font = toWorld(opts.fontPx, zoom, opts.units);
   // (as large as every note beside an atom or a bond is)
   const small = opts.fontPx * ANNOTATION_SIZE * labelSetOf(opts).subscriptSize;
@@ -5839,19 +5876,37 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
       if (b.endpoints?.length || within === members.has(b.a2)) return [];
       return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
     });
-    const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round);
-    const last = lastBracket(brackets);
-    const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
-    return [
-      {
-        id,
-        mark,
-        round,
+    const reaching = (half?: number) => {
+      const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round, half);
+      const last = lastBracket(brackets);
+      const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
+      return {
         lines: brackets.map((k) => bracketLine(k, round)),
         text: words(bracketLabel(mark), "lower"),
         connect: mark.connect === "HH" || mark.connect === "HT" ? words(mark.connect.toLowerCase(), "upper") : null,
-      },
-    ];
+      };
+    };
+    // (how many labels and bonds stand where a bracket of these, or what is written by it, is drawn: none in the way of most)
+    const others = lazily(() => bonds.filter((b) => !b.endpoints?.length && members.has(b.a1) === members.has(b.a2)).map((b) => [atoms[b.a1], atoms[b.a2]] as const));
+    const met = (g: ReturnType<typeof reaching>) => {
+      const written = [g.text, g.connect].flatMap((t) => (t ? [wordsBox(t, opts, zoom)] : []));
+      const strokes = g.lines.flatMap((l) => l.slice(1).map((q, j) => [l[j], q] as const));
+      return (
+        written.reduce((n, w) => n + boxes().filter((b) => b.minX < w.maxX && b.maxX > w.minX && b.minY < w.maxY && b.maxY > w.minY).length + others().filter(([p, q]) => segmentMeetsBox(p, q, w)).length, 0) +
+        boxes().filter((b) => strokes.some(([p, q]) => segmentMeetsBox(p, q, b))).length +
+        others().filter(([p, q]) => strokes.some(([r, s]) => segmentsCross(p, q, r, s))).length
+      );
+    };
+    let drawn = reaching();
+    if (out.length && (drawn.text || drawn.connect)) {
+      let least = met(drawn);
+      for (let half = UNIT_HALF + 0.05; least && half <= UNIT_HALF_MOST + 1e-9; half += 0.05) {
+        const taller = reaching(half);
+        const n = met(taller);
+        if (n < least) [drawn, least] = [taller, n];
+      }
+    }
+    return [{ id, mark, round, ...drawn }];
   });
 }
 
@@ -5866,7 +5921,7 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
  * (hh, ht) at the upper. A data Sgroup's data is set small beneath its atoms.
  * A multiple group and an abbreviation shown expanded are their atoms alone.
  */
-function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number): { lines: LineSeg[]; texts: TextItem[] } {
+function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number, labels: readonly TextItem[]): { lines: LineSeg[]; texts: TextItem[] } {
   const lines: LineSeg[] = [];
   const texts: TextItem[] = [];
   const groups = groupsOf(atoms);
@@ -5889,7 +5944,7 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
       if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text);
     }
   }
-  for (const { round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups)) {
+  for (const { round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups, labels)) {
     for (const p of drawn)
       for (let j = 0; j + 1 < p.length; j++) {
         // (its line between two corners drawn on by half its width, so that its ends meet it square; a round one's pieces, each on into the next)
@@ -5970,7 +6025,7 @@ export function layoutMolecule(
   }
   // (each list put on as it is, not spread into one call: one may be as long as the drawing's atoms - lib/chem/lists)
   pushAll(prim.lines, centreStrokes(atoms, bonds, opts, zoom));
-  const sgroups = sgroupDrawing(atoms, bonds, opts, zoom);
+  const sgroups = sgroupDrawing(atoms, bonds, opts, zoom, labels);
   pushAll(prim.lines, sgroups.lines);
   const texts = [
     ...sgroups.texts,
@@ -6350,7 +6405,12 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
   s += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"` +
     ` width="${width * zoom}" height="${height * zoom}" fill="none">`;
   const rootEnd = s.length;
-  // under it all: the shapes on the page, each filled, its line over its fill
+  // under it all: the pictures on the page, each turned about its middle
+  for (const p of layout.pictures ?? []) {
+    s += `<image href="${xmlAttr(p.href)}" x="${p.x - p.w / 2}" y="${-p.y - p.h / 2}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"` +
+      (p.turn ? ` transform="rotate(${(-p.turn * 180) / Math.PI} ${p.x} ${-p.y})"` : "") + " />";
+  }
+  // over them, the shapes on the page, each filled, its line over its fill
   const curvePath = (pts: readonly Vec2[]) => {
     let d = `M${pts[0].x} ${-pts[0].y}`;
     for (let i = 1; i + 2 < pts.length; i += 3) d += `C${pts[i].x} ${-pts[i].y} ${pts[i + 1].x} ${-pts[i + 1].y} ${pts[i + 2].x} ${-pts[i + 2].y}`;

@@ -13,6 +13,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import App from "./App";
 import type { DocumentStore } from "./lib/doc";
 import { beingWritten } from "./lib/doc/beingWritten";
+import { IS_MAC } from "./lib/doc/shortcuts";
 import type { TabsController } from "./ui/layouts/TopBar";
 import type { LeavingAsked } from "./ui/views/leaving";
 
@@ -27,6 +28,9 @@ const app = vi.hoisted(() => ({
   said: null as unknown,
   closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
   left: [] as string[],
+  /** Who hears the app menu's items, and how often the window was told to close. */
+  menu: new Set<(e: { payload: unknown }) => void>(),
+  windowClosed: 0,
 }));
 // (Meno's back end has nothing to say: no page before this one that stopped, Meno not started from inside another app, no file opened, no plugin set up)
 vi.mock("@tauri-apps/api/core", async (real) => ({
@@ -35,10 +39,16 @@ vi.mock("@tauri-apps/api/core", async (real) => ({
   invoke: async (what: string) => (what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : []),
 }));
 vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
-vi.mock("@tauri-apps/api/event", async (real) => ({ ...(await real<object>()), listen: async () => () => undefined }));
+vi.mock("@tauri-apps/api/event", async (real) => ({
+  ...(await real<object>()),
+  listen: async (name: string, run: (e: { payload: unknown }) => void) => {
+    if (name === "edit-menu") app.menu.add(run);
+    return () => void app.menu.delete(run);
+  },
+}));
 vi.mock("@tauri-apps/api/window", async (real) => ({
   ...(await real<object>()),
-  getCurrentWindow: () => ({ onCloseRequested: async (asked: typeof app.closeRequested) => ((app.closeRequested = asked), () => undefined), close: async () => undefined }),
+  getCurrentWindow: () => ({ onCloseRequested: async (asked: typeof app.closeRequested) => ((app.closeRequested = asked), () => undefined), close: async () => void app.windowClosed++ }),
 }));
 vi.mock("./lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void app.left.push(how), startUpdates: () => () => undefined }));
 // (nothing eases away here: gone as it is gone)
@@ -130,7 +140,7 @@ async function writing(path: string, tab?: string) {
 
 let unmount: () => Promise<void>;
 beforeEach(() => {
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout, clearTimeout, getSelection: () => null }));
   vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible", body: {}, documentElement: { style: {} } }));
 });
 afterEach(async () => {
@@ -209,6 +219,34 @@ describe("the app's shell, left", () => {
     await ended();
     await w.waits(20);
     expect([w.asked(), app.left]).toEqual([null, ["none"]]);
+  });
+
+  it("closes the tab in front by Cmd+W, or Ctrl+W, as its × does, asking what it asks; not under a question, and with one tab the window as before", async () => {
+    const w = await shell();
+    /** The key pressed: on a Mac, the menu's item chosen by it. Whether the page took it. */
+    const pressed = async () => {
+      const e = Object.assign(new Event("keydown", { cancelable: true }), { key: "w", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false });
+      await w.does(() => (IS_MAC ? app.menu.forEach((run) => run({ payload: "close" })) : window.dispatchEvent(e)));
+      return e.defaultPrevented;
+    };
+    const [first] = w.ctl().tabOrder;
+    await w.does(() => w.ctl().add());
+    await w.does(() => w.ctl().add());
+    const [, second, third] = w.ctl().tabOrder;
+    expect([w.ctl().activeId, await pressed()]).toEqual([third, !IS_MAC]);
+    expect([w.ctl().tabOrder, w.asked()]).toEqual([[first, second], null]);
+    await w.changes(second);
+    await w.does(() => w.ctl().select(second));
+    await pressed();
+    expect(w.asked()!.title).toMatch(/^Close "/);
+    // (again, under its question: nothing)
+    const came = app.came;
+    await pressed();
+    expect([w.ctl().tabOrder, app.came]).toEqual([[first, second], came]);
+    await w.does(w.asked()!.onDiscard);
+    expect([w.ctl().tabOrder, app.windowClosed]).toEqual([[first], 0]);
+    expect(await pressed()).toBe(false);
+    expect([w.ctl().tabOrder, app.windowClosed, app.left]).toEqual([[first], IS_MAC ? 1 : 0, []]);
   });
 
   it("lets go of a page's document once the page is closed, the first one's as any other's: its undo history goes with it", async () => {

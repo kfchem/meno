@@ -137,13 +137,13 @@ describe("what a slide's own Export writes", () => {
     expect(framed.length).toBeLessThan(14);
   });
 
-  it("is not there for a slide with nothing on it that is drawn: empty, or holding a picture alone", () => {
+  it("is not there for a slide with nothing on it that is drawn - and is for one that holds a picture alone", () => {
     const { state } = editor();
     const style = styleOf(state().docStyle);
     state().addSlide({ x: 0, y: 0, w: 32, h: 18 });
     state().addBondedPair({ x: 199, y: 0 }, { x: 201, y: 0 });
     expect(slideExport(state(), state().slides[0], style)).toBeNull();
-    expect(slideExport({ ...state(), pictures: [picture(1, 0, 0, 4, 4)] }, state().slides[0], style)).toBeNull();
+    expect(slideExport({ ...state(), pictures: [picture(1, 0, 0, 4, 4), picture(2, 200, 0, 4, 4)] }, state().slides[0], style)!.part.pictures!.map((p) => p.id)).toEqual([1]);
   });
 });
 

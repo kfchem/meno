@@ -18,6 +18,7 @@ import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severa
 import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, type RowIn } from "./asked";
+import { entryDrawn, entryRow } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
 
@@ -347,10 +348,25 @@ export function inputOf(
 /** The molecules in 3D a wire from `end` gives of `set` (entries `setMolecules`): none from a set's *To check*, which gives rows drawn alone. */
 const wiredMolecules = (doc: Flow, end: WireEnd, set: WorkflowSet): Molecule3D[] => (end.exit === TO_CHECK ? [] : setMolecules(doc, set));
 
-/** The structures drawn that come into a step, in the order it runs on them (run `inputEntries`), each drawn only where it is asked for. */
+/** The rows of a molecule in 3D, each frame's, worked out once for each molecule: a molecule changed is a new one. */
+const rowsOf3d = new WeakMap<Molecule3D, RowIn[]>();
+function rowsIn3d(m: Molecule3D): RowIn[] {
+  let rows = rowsOf3d.get(m);
+  if (!rows) {
+    rows = setEntries([m], "molecules").map((e) => {
+      let drawn: DrawnModel | undefined;
+      return { id: entryRow(e), drawn: () => (drawn ??= entryDrawn(e)) };
+    });
+    rowsOf3d.set(m, rows);
+  }
+  return rows;
+}
+
+/** What comes into a step, in the order it runs on it (run `inputEntries`): the structures drawn, or each entry in 3D, each drawn only where it is asked for. */
 export function cameIn(doc: Flow, step: number): RowIn[] {
   const input = inputOf(doc, step);
   if (!input) return [];
+  if (input.holds !== "structures") return input.molecules.flatMap(rowsIn3d);
   const row = (record: DrawnRecord | undefined) => (record ? { record, ...(record.id ? { id: record.id } : {}) } : {});
   return [
     ...input.structures.map((ids, i): RowIn => ({ ids, drawn: () => partOf(doc.model, new Set(ids)), ...row(input.records[i]) })),

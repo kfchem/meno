@@ -62,8 +62,10 @@ page; a talk is a way through it.
   the rest of a selection, and a box or a lasso takes it by its middle.
   Selected, a handle at each corner makes it larger or smaller, its
   proportions kept.
-- **Its number dragged onto another slide** puts it there in the talk, the
-  others moving up or down one. Its menu has *Earlier in the talk* and
+- **Its number dragged onto another slide's number** puts it there in the
+  talk, the others moving up or down one; that slide is lit while it would.
+  Let go anywhere else, on a slide or off one, it goes back and the order is
+  as it was. Its menu has *Earlier in the talk* and
   *Later in the talk*.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
   it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
@@ -742,7 +744,8 @@ size: a figure for a paper, a page of a handout, a poster's panel.
     inch - never as vectors;
   - pictures as they show (a film as the frame it shows); the pages of
     PDFs as they lie, as their authors allow printing them - one that may
-    not be printed is left out of the print, and that is said.
+    not be printed is left out of the print, and that is said; so is a
+    picture whose image cannot be read (`usePrintFrame` `leftOutOfPrint`).
   Under the drawing: the PDFs' pages, then the pictures - and where things
   were brought to the front or sent to the back, all of them in that order
   (docs/EDITOR-2D.md, *Front and back*). Nothing else of
@@ -768,9 +771,12 @@ The talk to send round, hand in, or give from a machine without Meno.
   workspace was opened from.
 - **A page to a slide**, all of them, in the talk's order, whichever slide
   it was asked for on. A print frame is in no talk and is no page.
-- **A page is its slide's size** at the page's scale - 1 pt on the page is
-  1 pt on paper - to a hundredth of a point, so that slides alike are
-  pages alike: a 4:3 slide among 16:9 ones is a 4:3 page among them.
+- **Every page is as wide**: 960 pt, a wide slide's usual 13 1/3 inches (the
+  maintainer's ruling), however large its slide lies on the page, so that
+  no page of the talk opens smaller than the one before it. **Its height is
+  by the slide's own proportions**, to a hundredth of a point: a 16:9 slide
+  is a page 960 by 540, a 4:3 one among them 960 by 720. A slide is never
+  squeezed or cut to another's shape.
 - **All that lies on the slide, once, whatever its steps** bring, take
   away or make of one another: a structure that becomes another is there,
   and so is the other. A slide built in steps is one page, not one to a
@@ -780,10 +786,10 @@ The talk to send round, hand in, or give from a machine without Meno.
   of a film as they show, the pages of PDFs as their authors allow
   printing them, the slide's edge cutting what reaches past it. Three
   things differ, since this is a file and not a print:
-  - **Molecules in 3D are drawn for a screen the page fills**: 1920 pixels
-    across the slide, and 300 dots an inch at least. A slide round one
-    molecule may be 47 mm wide on the page, and 300 dots an inch of that
-    are 555 pixels, blurred on a screen.
+  - **Molecules in 3D are drawn for the PDF's page, not the slide's size on
+    the page**: 300 dots an inch of it, 4000 pixels across. A slide round
+    one molecule may be 47 mm wide on the page, and 300 dots an inch of
+    that are 555 pixels, blurred on a screen.
   - **Its words are words**: they can be searched, selected and copied,
     each found as it is written - "H2SO4", "α", a name in Japanese - in
     any reader. The letters are the typeface's own, only those used kept in
@@ -1301,8 +1307,8 @@ on the page shows there).
 
 - `presenting/slidesPdf.ts`: the pages (`slidesPdf`): each slide of
   `talkOf` through a print frame's own `frameContents` and `printPage`
-  (`paperSvg` with the slide's size for the paper's), so that what lies on
-  a slide is found and drawn as what lies in a frame is; `pageSize`,
+  (`paperSvg` with the page's size, `pageSize`, for the paper's), so that
+  what lies on a slide is found and drawn as what lies in a frame is;
   `pageDpi` (what molecules in 3D are drawn at), `leftOutSaid` (what is
   said), `suggestedPdfPath`, and `slideDrawing`, Export's drawing without
   a molecule's own notes.

@@ -3216,6 +3216,10 @@ same way.
   store's `model` back, which would drop the records out of sight. Save,
   Export and a document's link carry the whole drawing, the record each
   stack shows marked (`carriedDrawing`).
+- **As a step's input.** A set round a stack holds every record of it, in the
+  file's order: its count, its table and its step's state are read off the
+  whole drawing (`workflow/wholeFlow`), as a run reads it. Showing another
+  record changes nothing of what comes in.
 - **Edits keep it whole** (the document's `settle`, `settledRecords`). An
   atom drawn onto a record - bonded to it, however far along - is of that
   record; records bonded together become one. A stack left with one record

@@ -21,6 +21,7 @@ import { cycleThings } from "../utils/cycles";
 import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
+import { metalAloneSaid } from "./atomMap";
 import { stepMapAt } from "./cycleMaps";
 import type { Block } from "./make3d";
 import { drawnAt } from "./testdata/reactionStep";
@@ -169,6 +170,28 @@ describe("a cycle's arrow knows its map again", () => {
       expect(known(e)).toEqual(arrows.map((_, i) => (i < k ? [standing[i], i + 1] : ["none", undefined])));
     }
     expect(numbered(e)).toBe(0);
+  });
+
+  it("says where a metal alone is mapped of what is drawn on it, its ligands not stated - LnPd, or one with an L - and of no other", async () => {
+    const said = async (...structures: (Model | string)[]) => {
+      const e = editing(round(structures));
+      const arrows = arrowsOf(structures.length);
+      for (const a of arrows) await e.map(a);
+      expect(e.errors).toEqual([]);
+      return arrows.map((a) => metalAloneSaid(e.at(a).map!.map, e.now().model));
+    };
+    const ln = "Only LnPd is mapped, not what is bonded to it";
+    expect(await said(complex("LnPd"), complex("LnPd", "Ph", "Br"), complex("LnPd", "Ph", "OH"))).toEqual([ln, ln, ln]);
+    expect(await said(complex("Pd", "L", "Ph"), complex("Pd", "L", "Me"), complex("Pd", "PMe3", "Me"))).toEqual(Array(3).fill("Only Pd is mapped, not what is bonded to it"));
+    // (LnPd by itself has nothing on it that is left out; one not paired is named among those not mapped, and not here)
+    expect(await said(complex("LnPd"), complex("LnPd"), complex("LnPd"))).toEqual([null, null, null]);
+    expect(await said("CC(=O)CC", "CC(O)=CC", "C=C(O)CC")).toEqual([null, null, null]);
+    // (two metals in one reaction, the second paired with nothing in the map chosen)
+    const two: Model = { atoms: [...complex("LnPd", "Ph").atoms, ...complex("LnZn", "Me").atoms.map((x) => ({ ...x, id: x.id + 100, x: x.x + 20 * L }))], bonds: [...complex("LnPd", "Ph").bonds, ...complex("LnZn", "Me").bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] };
+    const side = { atoms: ["LnPd", "LnZn"].map((el) => ({ el, x: 0, y: 0, z: 0 })), bonds: [], drawnFrom: [1, 101] };
+    const map = { drawnAs: "", reactant: side, product: side, maps: [[0, 1], [0, -1]], complete: true, chosen: 0, shown: true } as unknown as Parameters<typeof metalAloneSaid>[0];
+    expect(metalAloneSaid(map, two)).toBe("Only LnPd and LnZn are mapped, not what is bonded to them");
+    expect(metalAloneSaid({ ...map, complete: false, chosen: 1 }, two)).toBe(ln);
   });
 
   it("with a plain hydrogen drawn since on a stereocentre, the same structure still; with a carbon there, changed", async () => {

@@ -906,6 +906,9 @@ too (an atom of two such rings goes where both are regular), never stretched;
 the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
+An atom with one bond, to a metal, goes round the metal at the length that bond
+is drawn - as Clean-up lays a ligand, 1.4 bond lengths off, no farther, and one
+bond length at least (`reachAbout`) - never drawn in onto the metal's letters.
 
 **A bond dragged** (`utils/dragBond`; `bondMoveSnap` in `utils/moveSnap`). A
 bond not selected, dragged past a click's wobble (`MOV_PX`), moves by
@@ -2324,7 +2327,7 @@ WORKFLOWS.md, *An input*): level with the handle, over the port - and,
 where a structure shown magnified would bring its mark onto the button as
 the page is zoomed out, just clear above the mark (`make3dButtonAt`,
 `make3dButtonHigh`). A structure read from a figure has its notice's mark
-(WORKSPACE.md, *A thing's notice*) beside its top right corner, hanging
+(WORKSPACE.md, *A thing's notice*) at the top right of its ink, hanging
 from the top edge's level and scaled with the page as the button is: the
 button, three quarters of a bond over the top, stands half a bond clear
 of it at every zoom. Where the structure is also shown magnified, the
@@ -3702,7 +3705,11 @@ All hover-based, as above.
   - **How they stand**: both square to the way the chain runs, from the
     middle of the one bond to the middle of the other; where the chain
     leaves the unit at more than 45 degrees to that, each square to its
-    own bond. One bond long, square or round.
+    own bond. One bond long, square or round - or both as much longer as it
+    takes for the count by the end of one to stand clear of the labels and
+    the bonds there (`layout2d` `bracketedGroups`): a group written by its
+    name at the unit's end has the count below it by the bracket, not under
+    its letters.
   - **They belong to the atoms**, and are worked out from their bonds: they
     move, turn, copy and are laid out with them, and are neither dragged
     nor sized. An edit that takes the unit's atoms away takes them away.
@@ -4728,7 +4735,9 @@ All hover-based, as above.
     takes hold of the end, lit before or not; nearer the atom, the atom
     does, as anywhere (within a handle, the handle is taken over a bond).
     Beside the atom it is on, an end shares the place so only once the
-    arrow is lit: unlit, the atom is taken wherever it is pressed.
+    arrow is lit: unlit, the atom is taken wherever it is pressed. So with
+    an end on a bond: unlit, the bond is taken where the pointer is nearer
+    its line than the handle's centre (`utils/pushHandle`).
   - A click on its line, its middle or an end's handle selects it, and a
     long press takes hold of it (*Electron-pushing arrows, marks and wires
     are selected*); selected, it is shaded as the selection is and shows

@@ -7,7 +7,7 @@ How to make a talk of what is on the page - slides, and presenting them - how to
 A slide is a frame on the page: what lies under it is what the audience sees. Choose what a slide should hold, right-click, and choose *Slide around these* (*Slide around this*, for one structure or one thing); or make one of what is in view: double-click empty space, choose *Scheme*, then *Slide*. A new slide goes last in the talk.
 
 - Its number stands at its upper left, and a dashed arrow leads on to the next slide. Neither shows in the talk, nor in any picture of the page.
-- Drag its number onto another slide to give it that slide's place in the talk; nothing moves on the page. *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
+- Drag its number onto another slide's number to give it that slide's place in the talk; nothing moves on the page. Let go anywhere else, the order stays as it was. *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
 - Press and hold its edge, then drag, to move it. Click its edge to choose it, then drag a corner to make it larger or smaller.
 - Its right-click menu, on its edge or its number, also has *Shape*, which says 16:9 or 4:3 and opens to both, *Select what is on it*, *Show the page around it* and *Delete slide*. *Duplicate* puts a copy of the slide beside it, next in the talk ([One thing becoming another](#slide-morph)).
 
@@ -79,7 +79,7 @@ With a second screen, the talk goes to the one the audience sees, and you have a
 
 ## Slides as a PDF {#slides-pdf}
 
-To send a talk round or hand it in, right-click a slide and choose *Slides as PDF…*, or press and hold the *Save* button and choose it there. Every slide of the talk becomes a page, in the talk's order and at the slide's own proportions.
+To send a talk round or hand it in, right-click a slide and choose *Slides as PDF…*, or press and hold the *Save* button and choose it there. Every slide of the talk becomes a page, in the talk's order. All pages are equally wide, and each is as high as its slide's own proportions make it.
 
 - A page holds everything that lies on its slide, whatever its steps bring in or take away. Slide numbers, step numbers and the slide's edge are not in the PDF.
 - Words and atom labels stay text: they can be searched for, selected and copied. Molecules in 3D are pictures at 300 dots an inch, and a film is the frame it shows on the page.
@@ -96,7 +96,7 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 - Press and hold its edge, then drag, to move it; copy, paste, delete and undo it as anything else on the page.
 - Its right-click menu, on its edge or its paper's name, has *Print…*, *Paper*, which says the paper it has - such as *A4 portrait* - and opens to A4 and Letter, portrait and landscape, *Select what is on it* and *Delete print frame*.
 - *Print…* opens the print dialog on the frame's paper. On a Mac, *PDF* in the dialog saves the page as a PDF; on Windows, choose a PDF printer.
-- Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, and Meno says so. Slides, text files placed on the page, workflows and conversations are not printed.
+- Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, as is a picture that cannot be read, and Meno says so. Slides, text files placed on the page, workflows and conversations are not printed.
 - One frame prints at a time.
 
 ## Words {#words}

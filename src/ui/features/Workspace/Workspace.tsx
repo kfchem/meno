@@ -116,6 +116,7 @@ import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
 import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
+import { wholeFlow } from "./workflow/wholeFlow";
 import { stepEnterOpens } from "./workflow/clickAgain";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
@@ -311,7 +312,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, metalAloneSaid, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
@@ -690,7 +691,7 @@ function WorkspaceContent({
   }, [store, viewBox]);
   const runShown = useCallback(
     async (targets: readonly number[], run: () => Promise<void>) => {
-      const ran = ranBy(store.getState(), targets);
+      const ran = ranBy(wholeFlow(store.getState()), targets);
       const began = pageNow();
       await run();
       if (!untouchedSince(began, pageNow())) return;
@@ -699,7 +700,7 @@ function WorkspaceContent({
     },
     [store, pageNow],
   );
-  const runAllShown = () => runShown(allToRun(store.getState()), () => store.getState().runAll());
+  const runAllShown = () => runShown(allToRun(wholeFlow(store.getState())), () => store.getState().runAll());
   // a talk given from the slide that is most nearly what is seen (docs/PRESENTING.md)
   const presentHere = useCallback(() => {
     const st = store.getState();
@@ -2305,7 +2306,7 @@ function WorkspaceContent({
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(store.getState()) },
+          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
           ...(steps.some((x) => x.running) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
@@ -2940,7 +2941,7 @@ function WorkspaceContent({
             const jobs = !!(s.running?.jobs.length || (s.ran?.jobs?.length && st.jobsKept(s)));
             return {
               // (its jobs under way, or Meno's own working in turns: Stop)
-              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(st, s.id) }),
+              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
@@ -3248,7 +3249,7 @@ function WorkspaceContent({
                     onRenumber: () => store.getState().renumberStructureMaps(ids),
                     ...(numbering ? { numbering } : {}),
                     onExport: () => map && void files.exportReaction3d({ structureMap: map.id }),
-                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined } : {}),
+                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined, metalAlone: metalAloneSaid(map.map, st.model) ?? undefined } : {}),
                     ...(closing ? { closing } : {}),
                     ...(notNumbered ? { notNumbered } : {}),
                   },
@@ -3797,7 +3798,7 @@ function WorkspaceContent({
                     onRenumber: () => store.getState().renumberAtomMap(a.id),
                     ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
-                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
+                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined, metalAlone: metalAloneSaid(a.atomMap, st.model) ?? undefined } : {}),
                     ...(scheme && closingSaid(scheme.closing, scheme.ring) ? { closing: closingSaid(scheme.closing, scheme.ring)! } : {}),
                     ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
@@ -3886,6 +3887,7 @@ function WorkspaceContent({
                       ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
                       unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
+                      metalAlone: metalAloneSaid(first.map, st.model) ?? undefined,
                       ...(closing ? { closing } : {}),
                       ...(notNumbered ? { notNumbered } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),

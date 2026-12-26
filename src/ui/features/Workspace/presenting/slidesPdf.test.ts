@@ -93,7 +93,7 @@ vi.mock("../render3d", async (real) => {
 });
 
 describe("the slides as a PDF", () => {
-  it("are a page each, in the talk's order, at each one's own size - print frames none - with the words on each found on its page alone", async () => {
+  it("are a page each, in the talk's order, all 960 points wide and in each one's own proportions - print frames none - with the words on each found on its page alone", async () => {
     const { state, doc } = editor();
     const point = pointOfStyle(undefined);
     const a = state().addSlide({ x: 0, y: 0, ...WIDE })!;
@@ -106,10 +106,7 @@ describe("the slides as a PDF", () => {
     const { bytes, said } = await slidesPdf(state(), styleOf(state().docStyle), deps(state), "/talks/My talk.pdf");
     const pages = read(bytes);
     expect(pages.map((p) => p.words)).toEqual(["third", "first", "second"]);
-    expect(pages.map((p) => p.size)).toEqual([pageSize(WIDE, point), pageSize(WIDE, point), pageSize(STANDARD, point)]);
-    // (a slide 16 wide to 9 tall, in points at the page's scale)
-    expect(pages[0].size[0] / pages[0].size[1]).toBeCloseTo(16 / 9, 3);
-    expect(pages[0].size[0]).toBeCloseTo(WIDE.w / point, 2);
+    expect(pages.map((p) => p.size)).toEqual([[960, 540], [960, 540], [960, 720]]);
     expect(said).toBeNull();
     // (named as its file is)
     expect(new TextDecoder("latin1").decode(bytes)).toContain("/Title <FEFF004D0079002000740061006C006B>");
@@ -132,7 +129,21 @@ describe("the slides as a PDF", () => {
     expect(page.words).toBe("");
   });
 
-  it("have molecules in 3D drawn for a screen the page fills - 1920 pixels across the slide, a print frame's 300 dots an inch at least", async () => {
+  it("are the same page however large the slide lies on the page: all of it, as large as the page takes it, neither squeezed nor cut", async () => {
+    // (its page's size, and how the slide lies on it: its scale across and down, and where its middle is)
+    const pageOf = async (w: number, h: number) => {
+      const { state } = editor();
+      state().addSlide({ x: 0, y: 0, w, h });
+      state().addBondedPair({ x: -w / 2, y: -h / 2 }, { x: w / 2, y: h / 2 });
+      const [page] = read((await slidesPdf(state(), styleOf(state().docStyle), deps(state), "a.pdf")).bytes);
+      return [page.size, page.ops.match(/^\S+ 0 0 \S+ 480 \S+ cm$/m)![0].split(" ").slice(0, 6).map(Number)];
+    };
+    expect(await pageOf(32, 40)).toEqual([[960, 1200], [30, 0, 0, 30, 480, 600]]);
+    expect(await pageOf(96, 120)).toEqual([[960, 1200], [10, 0, 0, 10, 480, 600]]);
+    expect(await pageOf(8, 2)).toEqual([[960, 240], [120, 0, 0, 120, 480, 120]]);
+  });
+
+  it("have molecules in 3D drawn at a print frame's 300 dots an inch of the PDF's page: 4000 pixels across it, however large the slide", async () => {
     const { state } = editor();
     const seen: string[] = [];
     const point = pointOfStyle(state().docStyle);
@@ -143,11 +154,11 @@ describe("the slides as a PDF", () => {
     for (const x of [-4, large]) state().addBondedPair({ x, y: 0 }, { x: x + 2, y: 0 });
     await slidesPdf(state(), styleOf(state().docStyle), deps(state, seen), "a.pdf");
     const [a, b] = seen.map((s) => Number(s.slice("drawn at ".length)));
-    expect((a * pageSize({ w: small, h: 1 }, point)[0]) / 72).toBeGreaterThanOrEqual(1920);
-    expect((a * pageSize({ w: small, h: 1 }, point)[0]) / 72).toBeLessThan(1925);
-    expect(b).toBe(300);
-    // (460.8 pt are 1920 pixels at 300 dots an inch: finer below, the printer's from there on)
-    expect([230.4, 460.8, 960].map(pageDpi)).toEqual([600, 300, 300]);
+    for (const [dpi, wide] of [[a, 133.2], [b, 2834.6]]) {
+      expect((dpi * wide) / 72).toBeGreaterThanOrEqual(4000);
+      expect((dpi * wide) / 72).toBeLessThan(4040);
+    }
+    expect([240, 480, 960, 1920].map(pageDpi)).toEqual([1200, 600, 300, 150]);
   });
 
   it("have a picture on two slides in the file once", async () => {
@@ -208,7 +219,6 @@ describe("the slides as a PDF", () => {
   });
 
   it("make pages alike of slides alike, however far a drag left them apart in the last figures", () => {
-    const point = pointOfStyle(undefined);
-    expect(pageSize({ w: 32.0000001, h: 18 }, point)).toEqual(pageSize(WIDE, point));
+    expect(pageSize({ w: 32.0000001, h: 18 })).toEqual(pageSize(WIDE));
   });
 });

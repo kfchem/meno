@@ -23,7 +23,8 @@ const hidden = (c: TableColumn) => c.kind === "entry" || c.name === WHAT_COLUMN;
 export default function StructuresTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
   const steps = useEditor((s) => s.steps);
-  const model = useEditor((s) => s.model);
+  // (of a stack of drawings, every record: what the set holds, and a step takes)
+  const model = useEditor((s) => s.fullModel);
   // (worked out again as the set changes, or the drawing it reads)
   // (a structure's record read as it stands now, its identity worked out off the drawing thread: the table made again as each answer lands)
   const answered = useIdentitiesAnswered((s) => s.answered);
