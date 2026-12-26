@@ -768,9 +768,12 @@ The talk to send round, hand in, or give from a machine without Meno.
   workspace was opened from.
 - **A page to a slide**, all of them, in the talk's order, whichever slide
   it was asked for on. A print frame is in no talk and is no page.
-- **A page is its slide's size** at the page's scale - 1 pt on the page is
-  1 pt on paper - to a hundredth of a point, so that slides alike are
-  pages alike: a 4:3 slide among 16:9 ones is a 4:3 page among them.
+- **Every page is as wide**: 960 pt, a wide slide's usual 13 1/3 inches (the
+  maintainer's ruling), however large its slide lies on the page, so that
+  no page of the talk opens smaller than the one before it. **Its height is
+  by the slide's own proportions**, to a hundredth of a point: a 16:9 slide
+  is a page 960 by 540, a 4:3 one among them 960 by 720. A slide is never
+  squeezed or cut to another's shape.
 - **All that lies on the slide, once, whatever its steps** bring, take
   away or make of one another: a structure that becomes another is there,
   and so is the other. A slide built in steps is one page, not one to a
@@ -780,10 +783,10 @@ The talk to send round, hand in, or give from a machine without Meno.
   of a film as they show, the pages of PDFs as their authors allow
   printing them, the slide's edge cutting what reaches past it. Three
   things differ, since this is a file and not a print:
-  - **Molecules in 3D are drawn for a screen the page fills**: 1920 pixels
-    across the slide, and 300 dots an inch at least. A slide round one
-    molecule may be 47 mm wide on the page, and 300 dots an inch of that
-    are 555 pixels, blurred on a screen.
+  - **Molecules in 3D are drawn for the PDF's page, not the slide's size on
+    the page**: 300 dots an inch of it, 4000 pixels across. A slide round
+    one molecule may be 47 mm wide on the page, and 300 dots an inch of
+    that are 555 pixels, blurred on a screen.
   - **Its words are words**: they can be searched, selected and copied,
     each found as it is written - "H2SO4", "α", a name in Japanese - in
     any reader. The letters are the typeface's own, only those used kept in
@@ -1301,8 +1304,8 @@ on the page shows there).
 
 - `presenting/slidesPdf.ts`: the pages (`slidesPdf`): each slide of
   `talkOf` through a print frame's own `frameContents` and `printPage`
-  (`paperSvg` with the slide's size for the paper's), so that what lies on
-  a slide is found and drawn as what lies in a frame is; `pageSize`,
+  (`paperSvg` with the page's size, `pageSize`, for the paper's), so that
+  what lies on a slide is found and drawn as what lies in a frame is;
   `pageDpi` (what molecules in 3D are drawn at), `leftOutSaid` (what is
   said), `suggestedPdfPath`, and `slideDrawing`, Export's drawing without
   a molecule's own notes.

@@ -79,7 +79,7 @@ With a second screen, the talk goes to the one the audience sees, and you have a
 
 ## Slides as a PDF {#slides-pdf}
 
-To send a talk round or hand it in, right-click a slide and choose *Slides as PDF…*, or press and hold the *Save* button and choose it there. Every slide of the talk becomes a page, in the talk's order and at the slide's own proportions.
+To send a talk round or hand it in, right-click a slide and choose *Slides as PDF…*, or press and hold the *Save* button and choose it there. Every slide of the talk becomes a page, in the talk's order. All pages are equally wide, and each is as high as its slide's own proportions make it.
 
 - A page holds everything that lies on its slide, whatever its steps bring in or take away. Slide numbers, step numbers and the slide's edge are not in the PDF.
 - Words and atom labels stay text: they can be searched for, selected and copied. Molecules in 3D are pictures at 300 dots an inch, and a film is the frame it shows on the page.

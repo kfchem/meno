@@ -1,6 +1,7 @@
 /**
  * The talk's slides as a PDF (docs/PRESENTING.md, *Slides as a PDF*): a page
- * to a slide, in the talk's order, each its slide's own size and holding all
+ * to a slide, in the talk's order, each as wide and in its slide's own
+ * proportions, holding all
  * that lies on it, whatever its steps bring or take away - found and drawn
  * as a print frame finds and draws what it prints (./printPage) - with
  * nothing of the slide itself: no edge, no number, no steps. Written by Meno
@@ -17,17 +18,16 @@ import { talkOf } from "./printFrames";
 import { notDrawnOn } from "./notDrawn";
 import { frameContents, PAPER_DPI, printPage, type PageDeps } from "./printPage";
 
-/** A slide's page in points, at the page's scale: to a hundredth, so that slides alike are pages alike however they were dragged. */
-export function pageSize(s: Pick<Slide, "w" | "h">, point: number): [number, number] {
-  const pt = (v: number) => Math.max(1, Math.round((v / point) * 100) / 100);
-  return [pt(s.w), pt(s.h)];
+/** How wide every page is, in points: a wide slide's usual 13 1/3 inches (the maintainer's ruling), however large its slide lies on the page. */
+export const PAGE_WIDTH = 960;
+
+/** A slide's page in points: `PAGE_WIDTH` wide, as high as the slide's own proportions make it - to a hundredth, so that slides alike are pages alike however they were dragged. */
+export function pageSize(s: Pick<Slide, "w" | "h">): [number, number] {
+  return [PAGE_WIDTH, Math.max(1, Math.round((PAGE_WIDTH * s.h * 100) / s.w) / 100)];
 }
 
-/** How many pixels a slide's molecules in 3D are drawn at across it, at least: a talk's PDF is read on a screen, a page of it filling one, however small the slide lies on the page. */
-export const ACROSS_A_SCREEN = 1920;
-
-/** The resolution molecules in 3D are drawn at on a page `width` points wide, in dots an inch of it: a screen's (`ACROSS_A_SCREEN`), and no less than the printer's. */
-export const pageDpi = (width: number): number => Math.max(PAPER_DPI, Math.ceil((ACROSS_A_SCREEN * 72) / width));
+/** The resolution molecules in 3D are drawn at for a slide `width` points wide on the page, in dots an inch of it: the printer's, on the PDF's page. */
+export const pageDpi = (width: number): number => Math.ceil((PAPER_DPI * PAGE_WIDTH) / width);
 
 /**
  * How what lies on a slide is drawn for its page: as Export draws it, but for what a molecule in 3D says of itself in words over it
@@ -64,8 +64,7 @@ export async function slidesPdf(st: EditorState, style: DrawingStyle, deps: Page
   const notDrawn: string[][] = [];
   const refused = new Set<string>();
   for (const s of talk) {
-    const size = pageSize(s, point);
-    const page = await printPage(frameContents(st, s, style), s, deps, size, pageDpi(size[0]));
+    const page = await printPage(frameContents(st, s, style), s, deps, pageSize(s), pageDpi(s.w / point));
     page.refused.forEach((n) => refused.add(n));
     notDrawn.push([...notDrawnOn(st, s), ...page.missing]);
     pages.push(page.svg);
