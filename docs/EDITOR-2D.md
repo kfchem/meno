@@ -5578,7 +5578,7 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
-  - **A step put in** (`utils/stepPutIn`, `lib/chem/schemeRoom`): *Add a
+  - **A step put in** (`utils/stepPutIn`, `utils/stepGoing`, `lib/chem/schemeRoom`): *Add a
     reaction step* in a reaction arrow's menu puts a copy of its starting
     material past its point - of several, of the first along the arrow - and an
     arrow on from there, and all that lies further along the row goes on
@@ -5620,9 +5620,43 @@ All hover-based, as above.
       one has its kind, heads, line, look and colour, and no words, no map
       and no corners. Every side stands as far from its arrow as before,
       so the steps are read as they were, with the one more.
-    - The new compound has no number, and the numbers there are stay as
-      they are until *Number compounds* is asked for. A row that grows past
-      its slide or print frame runs on past it, as one moved by hand does.
+    - *Its numbers run on* (the maintainer, 2026-12-26; `utils/stepNumbers`):
+      where every compound of the scheme has a number, or a name of its
+      own (A, S3), they are numbered again from the scheme's first number,
+      the new compound among them, as *Number compounds* does it
+      (`numberedAnew`: families, a compound drawn twice, a name kept), and
+      numbers in words tied to a compound follow: in the same undo, from
+      the first frame on. A copy put in by the menu, to be changed, is a
+      compound of its own there. Where one compound has none, or could be
+      one arrow's or another's, all numbers stay as they are, the new
+      compound with none, until *Number compounds* is asked for.
+    - *A full row* (the maintainer, 2026-12-26; `utils/stepRows`,
+      `lib/chem/schemeRows`). Where the row then passes the side edge of the
+      slide, print frame or column it lies in (of several, the smallest),
+      what does not fit goes on to the next row, each step whole and its
+      arrow first, starting where the row starts. Every row keeps one arrow
+      at least, which the next is read from (`lib/chem/arrowSides`
+      `fromAbove`). A row that goes on from this one already takes it in
+      before its own first arrow, and passes on in turn what it has no room
+      for; else a row is opened under this one, as far from it as the rows
+      of the frame are apart, a bond at least and six at the most, two
+      where there is no other. What lies below in the frame, or in the
+      scheme, goes down by as much as the rows over it grew: tables and
+      pictures stay; words, a sign or a mark by a compound that goes to
+      another row go with that.
+      - Only a row to the right by arrows of one head is broken. One with a
+        branched arrow, an arrow out of the row or round, or a cycle runs on
+        past the edge as it did, and so does one after which any arrow would
+        be read otherwise than before (`readAsBefore`: rows farther apart
+        than the first is long). That is said once, "The row now runs past
+        the edge of the print frame.". A row that goes on from this one and
+        may not be broken itself is not filled: one is opened over it.
+      - A slide or a sheet whose height is full takes the row all the same,
+        said once; a column is as high as what is in it.
+      - Without a frame the row grows, as far as it goes.
+    - The compound put in stands no nearer the arrow there than that is
+      drawn out for its words (*An arrow is drawn as long as its words*),
+      so words on one line stay on it.
     - *A structure carried over an arrow's line* (`utils/arrowDrop`) -
       dragged, or a copy of it dragged - lights the arrow, and the row
       eases open to show the room it takes; let go there, it is put in, on

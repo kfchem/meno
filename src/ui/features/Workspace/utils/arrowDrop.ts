@@ -8,13 +8,15 @@
 import { DURATION, easeOut } from "../../../theme/motion";
 import { headSides } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { roomTaken } from "../../../../lib/chem/schemeRoom";
 import type { EditorStore } from "../store";
 import { selectedOf } from "../store/slices/selectionSlice";
 import type { EditorState } from "../store/types";
 import type { selectionCarried } from "./dragSelection";
 import { goTogether, together } from "./lineUpMove";
-import { arrowLike, carriedAlone, movedOn, overRow, placeOver, sayStep, sideAt, type MovedOn, type StepPlace } from "./stepPutIn";
+import { partOf, type StepPlace } from "./stepGoing";
+import { numbersRunOn, runsOnFrom } from "./stepNumbers";
+import { arrowLike, overRow, placeOver, sayStep, sideAt } from "./stepPutIn";
+import { stepRoom, underIt, type Side, type StepRoom } from "./stepRows";
 import { drawnStructureBox, structureOf } from "./tiedCaptions";
 
 type Pt = { x: number; y: number };
@@ -57,17 +59,20 @@ function without(st: EditorState, atoms: ReadonlySet<number>): EditorState {
   return { ...st, model, captions: st.captions.filter((c) => !(c.of && "atom" in c.of && atoms.has(c.of.atom))) };
 }
 
-/** `of` from `part` of the way `by` on, the rest of its way to `to` of it. */
-const onFrom = (of: Carried, by: Pt, part: number, to: number) => ({
-  of: { ...of, at: (dx: number, dy: number) => of.at(by.x * part + dx, by.y * part + dy) },
-  by: { x: by.x * (to - part), y: by.y * (to - part) },
-});
+/** The words of the structure of the atoms `atoms`. */
+const wordsOf = (st: EditorState, atoms: ReadonlySet<number>) => st.captions.filter((c) => c.of && "atom" in c.of && atoms.has(c.of.atom));
+
+/** How far something is with the row `e` of the way open, and the arrow there `t` of the way over from standing before the compound to standing past it. */
+const part = (by: Record<Side, Pt>, e: number, t: number): Pt => ({ x: e * (by.head.x + (by.tail.x - by.head.x) * t), y: e * (by.head.y + (by.tail.y - by.head.y) * t) });
+
+/** `of`, `from` as far on, all the way back. */
+const onFrom = (of: Carried, from: Pt) => ({ of: { ...of, at: (dx: number, dy: number) => of.at(from.x + dx, from.y + dy) }, by: { x: -from.x, y: -from.y } });
 
 export function arrowDrop(store: EditorStore) {
   const began = store.getState();
   const framed = began.writing();
   /** The room opened: worked out once, as the arrow is come upon; how far it is open, and how far the arrow with its words has gone over to the other side of it. */
-  let room: (MovedOn & { place: StepPlace; by: Pt; foot: ReturnType<typeof roomTaken>; open: Eased; past: Eased; put: [number, number]; gesture: string }) | null = null;
+  let room: (StepRoom & { place: StepPlace; /** What its scheme is numbered from, where the numbers run on (./stepNumbers). */ from: number | null; open: Eased; past: Eased; put: [number, number]; gesture: string }) | null = null;
   let over = false;
   const light = (id: number | null) => {
     if (id != null || (room && store.getState().hoveredArrow === room.place.arrow.id)) store.setState({ hoveredArrow: id });
@@ -94,8 +99,9 @@ export function arrowDrop(store: EditorStore) {
     const was = began.arrows.find((a) => a.id === place.arrow.id);
     const sides = was && headSides(began.model, was, began.pluses, began.arrows, began.cycles);
     if (sides && [...sides.reactants, ...sides.heads.flatMap((h) => h.products)].flat().some((id) => atoms.has(id))) return null;
-    const foot = roomTaken(place.row, box);
-    return { place, ...movedOn(page, place), by: foot.by, foot, open: new Eased(), past: new Eased(), put: [0, 0] as [number, number], gesture };
+    const from = runsOnFrom(page, place.arrow.id);
+    const its = { atoms: st.model.atoms.filter((a) => atoms.has(a.id)), bonds: st.model.bonds.filter((b) => atoms.has(b.a)), box, under: underIt(st, box, wordsOf(st, atoms), from != null) };
+    return { place, from, ...stepRoom(page, place, its), open: new Eased(), past: new Eased(), put: [0, 0] as [number, number], gesture };
   };
 
   /** The row as far open as it is to be now: an edit only where that is not where it was put last. */
@@ -104,7 +110,7 @@ export function arrowDrop(store: EditorStore) {
     const [e, t] = [room.open.at(now), room.past.at(now)];
     if (e === room.put[0] && t === room.put[1]) return;
     room.put = [e, t];
-    const at = [room.on.at(room.by.x * e, room.by.y * e), room.arrow.at(room.by.x * e * t, room.by.y * e * t)];
+    const at = [...room.going, room.arrow].map(({ of, by }) => (({ x, y }) => of.at(x, y))(part(by, e, t)));
     store.getState().moveAtoms(at.flatMap((q) => q.atoms), gesture, together(at.map((q) => q.marks)));
   };
 
@@ -137,25 +143,34 @@ export function arrowDrop(store: EditorStore) {
     drop(gesture: string, atoms: ReadonlySet<number>): boolean {
       if (!room || room.gesture !== gesture) return false;
       const now = performance.now();
-      const { place, on, arrow, by, open, past, parted } = room;
+      const { place, from, going, arrow, made, compound, open, past, put, parted, said } = room;
       const [e, t] = [open.at(now), past.at(now)];
       light(null);
       room = null;
       if (!over) {
-        goTogether(store, gesture, [onFrom(on, by, e, 0), onFrom(arrow, by, e * t, 0)], framed);
+        goTogether(store, gesture, [...going, arrow].map(({ of, by }) => onFrom(of, part(by, e, t))), framed);
         return false;
       }
-      const tail = past.goal === 1;
+      const side: Side = past.goal === 1 ? "tail" : "head";
       const st = store.getState();
       const box = drawnStructureBox(st.model, atoms, st.docStyle)!;
       const { x, y, ...way } = place.straight;
       const selected = { sel: st.sel, selCaptions: st.selCaptions, selArrows: st.selArrows };
-      st.pasteModel({ atoms: [], bonds: [], arrows: [arrowLike(place.arrow, { ...way, x: x + (tail ? 0 : by.x), y: y + (tail ? 0 : by.y) })] }, undefined, gesture);
+      st.pasteModel({ atoms: [], bonds: [], arrows: [arrowLike(place.arrow, { ...way, x: x + made[side].x, y: y + made[side].y })] }, undefined, gesture);
       store.setState(selected);
-      const words = new Set(st.captions.flatMap((c) => (c.of && "atom" in c.of && atoms.has(c.of.atom) ? [c.id] : [])));
-      const own = carriedAlone(store.getState(), { sel: { atoms: new Set(atoms), bonds: new Set() }, selCaptions: words });
-      goTogether(store, gesture, [onFrom(on, by, e, 1), onFrom(arrow, by, e * t, tail ? 1 : 0), { of: own, by: roomTaken(place.row, box).compound }], framed);
-      sayStep(st, { parted });
+      const words = new Set(wordsOf(st, atoms).map((c) => c.id));
+      const page = store.getState();
+      const own = partOf(page, { sel: { atoms: new Set(atoms), bonds: new Set() }, selCaptions: words });
+      // (each from where it was put last: the row part of the way open already)
+      const steps = [
+        ...[...going, arrow].map(({ of, by }) => {
+          const now = part(by, ...put);
+          return { of: partOf(page, of.sel), by: { x: by[side].x - now.x, y: by[side].y - now.y } };
+        }),
+        { of: own, by: { x: compound[side].x0 - box.x0, y: compound[side].y0 - box.y0 } },
+      ];
+      goTogether(store, gesture, numbersRunOn(store, gesture, place.arrow.id, from, steps), framed);
+      sayStep(st, { parted }, said[side]);
       return true;
     },
     /** The drag taken back: nothing lit. */

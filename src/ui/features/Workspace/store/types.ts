@@ -2977,6 +2977,8 @@ export type EditorState = {
    * - all of one gesture one step.
    */
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: MarkPlaces) => void;
+  /** An edit of the page in the step a move's gesture is (moveAtoms): one undo for both, and Escape drops both. */
+  editMoving: (gesture: string, to: (d: WorkspaceDocument) => WorkspaceDocument) => void;
   /** Atoms put at the places and depths of another picture of the same solid - a chair flipped (../projections/chair) - as one undo step. */
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => void;
   /** Atoms with their depth, and bonds to them or from them to atoms already there, added together - a ring fused on a chair (../projections/fuse) - as one undo step. */

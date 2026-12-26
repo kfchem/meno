@@ -133,10 +133,10 @@ export const saidWords = <D extends Doc>(doc: D, at: readonly { caption: number;
  * `compoundsNumbered`), the numbers in words that read as theirs and are not
  * tied left as they are, each keeping what it read as. The one place a
  * scheme is numbered again: whatever comes to number it - a step put in -
- * goes through it.
+ * goes through it (`apart`: the copy that step puts in, a compound of its own).
  */
-export function numberedAnew<D extends Doc>(doc: D, of: Numbered, from: number): D {
-  const next = compoundsNumbered(doc, of, from);
+export function numberedAnew<D extends Doc>(doc: D, of: Numbered, from: number, apart?: ReadonlySet<number>): D {
+  const next = compoundsNumbered(doc, of, from, apart);
   if (next === doc) return doc;
   const all = numbersFound(doc, of);
   // (of those read together, all or none)

@@ -133,6 +133,13 @@ export function notNumberedSaid(page: Page, of: Numbered): string | null {
 /** Names in words: "A", "A and B", "A, B and C". */
 const listed = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
+/** Whether each compound of a scheme or a cycle has a number, or a name it keeps - and one at least a number: none without, and none that could be one of its arrows' or another's. */
+export function allNumbered(page: Page, of: Numbered): boolean {
+  const under = structuresNumbered(page, of).map((ids) => numberUnder(page.captions, new Set(ids))?.text);
+  const left = "cycle" in of ? [] : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => headSides(page.model, a, page.pluses, page.arrows, page.cycles).left);
+  return !left.length && under.every((text) => text != null) && under.some((text) => numberParts(text!));
+}
+
 /**
  * The number a scheme or a cycle's compounds (`of`) are numbered from, as
  * its numbers read now: the lowest among the numbers under its compounds
@@ -162,8 +169,10 @@ export function numberedFrom(page: Page, of: Numbered): number {
  * (lib/chem/compoundMentions `familyNumbers`): 5a and 5b together, 6a and
  * 6b; one numbered by a name takes no number, and is not among them. In the
  * order of their numbers: `number` its place, `text` as it is written.
+ * `apart`: atoms of a drawing that is a compound of its own whatever it is
+ * drawn as - a copy put in to be changed (utils/stepPutIn).
  */
-export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: number[]; number: number; text: string }[] {
+export function compoundNumbers(page: Page, of: Numbered, from = 1, apart?: ReadonlySet<number>): { ids: number[]; number: number; text: string }[] {
   const drawings = new Map<string, number[]>();
   const keyOf = new Map<string, string>();
   const key = (ids: number[]): string => {
@@ -171,7 +180,7 @@ export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: numb
     const known = keyOf.get(drawn);
     if (known != null) return known;
     drawings.set(drawn, ids);
-    const same = identityRead(page.model, ids);
+    const same = apart?.has(ids[0]) ? null : identityRead(page.model, ids);
     const k = same ? `same ${same}` : `drawn ${drawn}`;
     keyOf.set(drawn, k);
     return k;
@@ -268,10 +277,10 @@ export function paperNumbered<D extends Page & { captions?: Caption[]; nextCapti
  * compound's number is set, centred under its drawn box a line's height
  * below it, as *Add text* puts them - under its own words where those
  * stand below it - that belong to it and are marked as its number. Words typed under a structure
- * are left as they are. `doc` itself where nothing changes.
+ * are left as they are. `doc` itself where nothing changes. `apart`: as `compoundNumbers` takes it.
  */
-export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, of: Numbered, from = 1): D {
-  const numbered = compoundNumbers(doc, of, from);
+export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, of: Numbered, from = 1, apart?: ReadonlySet<number>): D {
+  const numbered = compoundNumbers(doc, of, from, apart);
   if (!numbered.length) return doc;
   let captions = [...(doc.captions ?? [])];
   let next = doc.nextCaptionId ?? 1;
