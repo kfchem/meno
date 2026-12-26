@@ -33,7 +33,8 @@
  *
  * So too of the N, P, As or Sb of a five-membered ring bound by all five of its atoms, however the bond is drawn - a pyrrolyl, a phospholyl,
  * an imidazolyl, the ring of an indolyl or a carbazolyl (`azolyl`): azaferrocene's nitrogen has no hydrogen. One whose three bonds are drawn
- * or stated already - N-methylpyrrole's, a pyrrole's with its H drawn - lends its pair with the ring's electrons: nothing. A pyrrole bound by
+ * or stated already - N-methylpyrrole's, a pyrrole's with its H drawn - lends its pair with the ring's electrons: nothing. One drawn with a plus
+ * for a borane or a proton on it (`onium`) has a bond more, and gives the metal one as the neutral one does. A pyrrole bound by
  * its four carbons alone keeps its N-H, its nitrogen no atom of the ligand's face. In a ring of another size (1H-azepine, 1,2-dihydro-1,2-azaborine)
  * the drawing does not say which it is: a plain line to the atom takes one, a bond to the centre or a lent line none, and it is told of.
  */
@@ -209,6 +210,9 @@ function azolyl(s: FaceOnSystem, atoms: readonly FaceOnAtom[], bonds: readonly F
   return (without === 1 || without === 5) && !s.atoms.some((i) => atoms[i].el === "B") && ringOfFive(s, bonds);
 }
 
+/** Whether atom `i` of `s` is the cation of a ring of five's N, P, As or Sb with no double bond of its own - azaferrocene's nitrogen on a borane or a proton, drawn with its charge: it has one bond more than the neutral one, and that is all its charge says. */
+const onium = (i: number, s: FaceOnSystem, atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): boolean => GROUP_15.has(atoms[i].el) && atoms[i].charge === 1 && !atoms[i].radical && ringOfFive(s, bonds);
+
 /** Of a chain of four atoms or more with a line to each, one of its atoms between two double bonds, the two at its ends: the metal is in the chain's plane, on them as in the ring they make (a metallacyclocumulene), and over none of it. */
 function endsInPlane(s: FaceOnSystem, bonds: readonly FaceOnBond[], orders: readonly number[]): ReadonlySet<number> {
   if (s.atoms.length < 4 || !s.lines.length) return new Set();
@@ -222,7 +226,7 @@ function endsInPlane(s: FaceOnSystem, bonds: readonly FaceOnBond[], orders: read
 
 /** The atoms of `systems` whose electrons are the ligand's own (`own`): a multiple bond within the ligand, a charge or an unpaired electron; and the bonds an atom has but those to metals, its hydrogens stated with them (`bonded`). */
 function ownElectrons(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], orders: readonly number[], systems: readonly FaceOnSystem[]): { own: Set<number>; bonded: (i: number) => number } {
-  const own = new Set(systems.flatMap((s) => s.atoms).filter((i) => atoms[i].charge || atoms[i].radical));
+  const own = new Set(systems.flatMap((s) => s.atoms.filter((i) => (atoms[i].charge || atoms[i].radical) && !onium(i, s, atoms, bonds))));
   const taken = atoms.map((a) => a.hs ?? 0);
   bonds.forEach((b, k) => {
     if (b.hydrogen || lent(b) || metal.has(atoms[b.a]?.el ?? "") || metal.has(atoms[b.b]?.el ?? "")) return;
@@ -253,7 +257,7 @@ export function faceOnValence(atoms: readonly FaceOnAtom[], bonds: readonly Face
     const gives = (i: number, line: number | undefined): boolean => {
       const { el } = atoms[i];
       if (GROUP_14.has(el)) return true;
-      if (GROUP_15.has(el) && bonded(i) > 2) return false;
+      if (GROUP_15.has(el) && bonded(i) > 2 + (atoms[i].charge ?? 0)) return false;
       return (ofAzolyl && GROUP_15.has(el)) || (line != null && !lent(bonds[line]) && el !== "B");
     };
     s.atoms.forEach((i, n) => {
