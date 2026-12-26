@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { identityText } from "../../../../lib/chem/identity";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../../lib/figure/drawn";
-import { nearEdgeSides } from "../../../../lib/figure/nearEdge";
+import { nearEdgeSides, turnedLevel } from "../../../../lib/figure/nearEdge";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { identityOfDrawn } from "../chem/identityOf";
 import { seenPlaces } from "../projections/chair";
@@ -58,6 +58,22 @@ function page(m: Model, more: { paths: FigurePath[]; letters: FigureLetter[] } =
     return [...(p.ring ? "O" : "OH")].map((c, i) => ({ c, box: [p.x - 3.4 + 6.8 * i, p.y - 3.6, p.x + 3.4 + 6.8 * i, p.y + 3.6], at: [p.x - 3.4 + 6.8 * i, p.y + 3.6], size: 10 }));
   });
   return { paths: [...paths, ...more.paths], letters: [...letters, ...more.letters], pictures: [] };
+}
+/** A page's drawing turned `deg` degrees about its middle, its letters upright still, each label where its O has gone. */
+function turned(f: FigureDrawn, deg: number): FigureDrawn {
+  const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+  const at = (x: number, y: number): [number, number] => [200 + (x - 200) * c + (y - 200) * s, 200 - (x - 200) * s + (y - 200) * c];
+  let [dx, dy] = [0, 0];
+  const letters = f.letters.map((l): FigureLetter => {
+    const [x0, y0, x1, y1] = l.box;
+    if (l.c === "O") {
+      const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
+      const [tx, ty] = at(x, y);
+      [dx, dy] = [tx - x, ty - y];
+    }
+    return { ...l, box: [x0 + dx, y0 + dy, x1 + dx, y1 + dy], at: l.at && [l.at[0] + dx, l.at[1] + dy] };
+  });
+  return { ...f, paths: f.paths.map((p) => ({ ...p, d: p.d.map((q): PathStep => (q[0] === "M" || q[0] === "L" ? [q[0], ...at(q[1], q[2])] : q)) })), letters };
 }
 const read = (f: FigureDrawn): Model => {
   const r = figureFrom(f, "a".repeat(64), 0);
@@ -113,6 +129,56 @@ describe("a Haworth ring read from a figure", () => {
     const bar: FigurePath = { fill: null, stroke: "#000000ff", width: 3, d: [["M", 300, 200], ["L", 300, 225]] };
     const m = read({ paths: [chain(14.4), bar], letters: [], pictures: [] });
     expect(m.bonds.filter((b) => b.unsure)).toHaveLength(1);
+  });
+
+  it("turned on the page, 12 degrees or 30 either way, is the same compound, stood level, nothing said to be open", () => {
+    for (const drawn of [glucose(true), glucose(false), furanose()])
+      for (const deg of [12, -12, 30, -30]) {
+        const m = read(turned(page(drawn), deg));
+        expect([deg, identityOfDrawn(m).text]).toEqual([deg, identityOfDrawn(drawn).text]);
+        expect(m.atoms.filter((a) => a.unsure)).toEqual([]);
+        const front = m.bonds.find((b) => b.display === "bold")!;
+        const [p, q] = [front.a, front.b].map((id) => m.atoms.find((a) => a.id === id)!);
+        expect(Math.abs(p.y - q.y)).toBeLessThan(0.01 * Math.abs(p.x - q.x));
+        expect(wideToTall(m, ringOf(m))).toBeCloseTo(wideToTall(drawn, ringOf(drawn)), 1);
+      }
+  });
+
+  it("is left as it stands where it is level within ten degrees, where a bond out of it goes neither up nor down of it, and where two rings of one structure are turned unlike", () => {
+    // (as the figure's reader has it, y up: each side a wedge narrow at its `a`)
+    const plain = (m: Model, deg: number, from = 0) => {
+      const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+      const i = (id: number) => from + m.atoms.findIndex((a) => a.id === id);
+      return {
+        places: m.atoms.map((a) => ({ x: a.x * c - a.y * s, y: a.x * s + a.y * c })),
+        bonds: m.bonds.map((b) => ({ a: i(b.narrow ?? b.a), b: i(b.narrow === b.b ? b.a : b.b), order: 1, ...(b.display === "wedge" ? { stereo: "up" } : {}), ...(b.display === "bold" ? { bold: true } : {}) })),
+      };
+    };
+    const lean = (at: readonly { x: number; y: number }[], m: Model, from = 0) => {
+      const b = m.bonds.find((x) => x.display === "bold")!;
+      const [p, q] = [b.a, b.b].map((id) => at[from + m.atoms.findIndex((a) => a.id === id)]);
+      const l = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      return Math.round((l > 90 ? l - 180 : l < -90 ? l + 180 : l) * 10) / 10;
+    };
+    const one = (m: Model, deg: number) => {
+      const { places, bonds } = plain(m, deg);
+      return lean(turnedLevel(places, bonds), m);
+    };
+    const g = glucose(true);
+    expect([12, -40, 9, -9].map((d) => one(g, d))).toEqual([0, 0, 9, -9]);
+    // (its OH at C-1 drawn 30 degrees off the ring's own up)
+    const oh = g.bonds.find((b) => b.id === 202)!;
+    const c1 = g.atoms.find((a) => a.id === oh.a)!;
+    const slanted = { ...g, atoms: g.atoms.map((a) => (a.id === oh.b ? { ...a, x: c1.x + 0.75, y: c1.y + 1.3 } : a)) };
+    expect(one(slanted, 20)).toBe(20);
+    // (two rings in one structure, a bond from an OH of one to an OH of the other: turned alike, and one of them 30 degrees more)
+    const two = (d1: number, d2: number) => {
+      const [p, q] = [plain(g, d1), plain(g, d2, g.atoms.length)];
+      const at = turnedLevel([...p.places, ...q.places.map((v) => ({ x: v.x + 20, y: v.y }))], [...p.bonds, ...q.bonds, { a: g.atoms.length - 1, b: 2 * g.atoms.length - 1, order: 1 }]);
+      return [lean(at, g), lean(at, g, g.atoms.length)];
+    };
+    expect(two(20, 20)).toEqual([0, 0]);
+    expect(two(20, 50)).toEqual([20, 50]);
   });
 
   it("leaves another molecule of the figure to be made regular", () => {

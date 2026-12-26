@@ -481,7 +481,17 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **Straight pieces** along each centre line (U. Ramer, Comput. Graph.
   Image Process. 1 (1972) 244-256; D. H. Douglas, T. K. Peucker, Can.
   Cartogr. 10 (1973) 112-122), each fitted away from its ends, and set
-  where it meets others where their lines cross.
+  where it meets others where their lines cross. Two pieces cut at a bend
+  that their fitted lines do not have - they run on one way within 4
+  degrees, both no thicker than a line - are one: beside a wedge's tip thinning leads the centre line
+  aside (else a cage's bond had a carbon in it).
+- **A corner behind other bonds is no letter.** What is left at an atom
+  whose bonds are cut round bonds in front of them is as small as a
+  letter, its lines joined as a letter's are. Where two of its lines or
+  more run on, past a bond that crosses the gap, in a line of a
+  structure, they are lines. What crosses is a bond where its patch is
+  longer than a letter: an S's strokes may run on in the 3's beside it
+  (H3Si), and only a stroke of the 3 crosses there.
 - **Joints closed again** (2026-11-18): where lines meet, thinning may
   leave the joint as two or three nodes a short piece apart - a wedge's
   wide end cut along the bond that goes on from it, a centred double
@@ -1888,7 +1898,15 @@ it where it lies out of view.
     hash has its dots at its narrow end, never past its wide one. A hash
     to an H, or to another label, cut by a wedge or a bond in front of it
     is one bond to the label: its part before the cut, under three quarters
-    of a bond long, ends at no carbon. A disc
+    of a bond long, ends at no carbon. So is any hash cut round a bond in
+    front of it one hash, with an atom at each end alone: its lines on both
+    sides of a gap of up to 0.65 of a bond, a bond passing between them, are
+    taken together where there are three at the least, their middles lie on
+    one way at even steps with those in the gap left out, and their lengths
+    grow evenly all along - two hashes whose wide ends face each other
+    across a bond stay two. And one short line by a corner with the filled
+    pieces that round the corner off is no hash where the line runs on to
+    that corner under a bond in front: it is the bond's. A disc
     over a line's end, up to 1.3 of the line's width across - a joint, or a
     round end, as many programs write one - is part of the line: taken for
     a hash's first line, it made a carbon more. In a picture, a
@@ -1915,11 +1933,21 @@ it where it lies out of view.
     quarters (else the broken bond was lost, and two hydrogens
     more were read); and a plain line cut short right at its atom, a bond
     passing in front of it there, is carried on along its own line to the
-    atom. A bond behind two others is in three pieces, a cage's back edge
+    atom, a piece as short as 0.15 of a bond too where its other end comes
+    to a label. A bond behind two others is in three pieces, a cage's back edge
     behind both methyls of its bridge: joined at each gap, and no row of
     dashes. A short piece's way is told no better than a fiftieth of a
     bond at its ends, so pieces are on one line where their ends at the
     gap lie on the line from the one's far end to the other's;
+  - a bond led through the corner of a label's letters to the next label,
+    which it points at, goes to that one where the first has as many bonds
+    as it takes without it; a wedge's or a hash's wide end that points at
+    an H alone, with another bond's end by it that points at another label,
+    meets it at no carbon: each goes to its own;
+  - a label and an H set close by it, OHH or HOH, with a wedge or a hash
+    that comes to the H at its end and another bond to the element, are two
+    atoms: a stereocentre's H by an OH. A plain bond's end there says
+    nothing, and the letters stay one label;
   - a wedge's wide end cut slantwise along the bond it meets, two wedges
     at a bridge's carbon, has its middle off its atom, up to two fifths of
     a bond: it comes to the nearest line's end that lies in the wedge
@@ -2473,7 +2501,8 @@ it where it lies out of view.
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its
-    letter kept.");
+    letter kept."). A line far thicker than the figure's thinnest, a bar's,
+    goes first, however near the letter it ends;
   - a molecule written as words in a scheme (below).
 
 **What is put on the page**: the structure, beside the PDF or the picture -
@@ -2683,7 +2712,12 @@ words are: by itself, not by a box drawn round it.
   ring whose near edge is marked: its front bond bold and the two ring bonds
   that run to it wedge-shaped, which show how near they are and no
   configuration (`nearEdgeSides`, lib/figure/nearEdge) - its groups are read
-  up or down, as in one Meno draws. A Haworth ring in plain lines is kept
+  up or down, as in one Meno draws. Drawn askew, 12 degrees say, such a
+  structure is stood level (`turnedLevel`), for the page reads a ring as one
+  seen from above only where its front is level within ten degrees: turned
+  only where every bond out of the ring goes up or down of the ring itself,
+  and where all such rings of the structure are turned alike; else it is
+  left as drawn, its open centres said. A Haworth ring in plain lines is kept
   where its groups, drawn straight up and down, say its configuration.
   Crowded, or crossing what the
   drawing does not cross, it is cleared, its arrangement kept; where it

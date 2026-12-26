@@ -165,6 +165,21 @@ describe("a small i in a picture's label", () => {
   });
 });
 
+describe("a picture's label whose letters' strokes lie on one line with one another", () => {
+  it("is read by its letters, none taken for the corner of a bond drawn behind another", { timeout: measured(4000) }, () => {
+    // (each at the size where a stroke of one letter runs on in the next: S and 3, C and 3, F and 3, O and e, s and H)
+    const set: [string, number, "right" | "left", number, string][] = [
+      ["H3Si", 2, "left", 14.4, "C6H8Si"],
+      ["F3C", 2, "left", 20, "C6H5CF3"],
+      ["F3CO", 3, "left", 20, "C6H5OCF3"],
+      ["OCF3", 0, "right", 17, "C6H5OCF3"],
+      ["MeO", 2, "left", 14.4, "C6H5OMe"],
+      ["AsH2", 0, "right", 14.4, "C6H7As"],
+    ];
+    expect(set.map(([text, i, side, bond]) => [text, told(picture(text, i, side, "Regular", bond))])).toEqual(set.map(([text, , , , formula]) => [text, [formula, []]]));
+  });
+});
+
 describe("ink beside a label read as nothing", () => {
   const ink = "#000000ff";
   const dot = (x: number, y: number, r: number): FigurePath => ({

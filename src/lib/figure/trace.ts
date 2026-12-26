@@ -39,7 +39,7 @@ import { chargeMarks } from "./charges";
 import { distances, type Pixels } from "./inkFit";
 import { boxOf, type Blob, type Box, type Curve, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
-import { figureBond, type FigureRead } from "./read";
+import { brokenAcross, figureBond, type FigureRead } from "./read";
 
 /** A picture traced: its shapes, how wide its lines are drawn and how long its bonds, in its pixels. */
 export type Traced = { shapes: Shapes; line: number; bond: number; shaded: number };
@@ -55,6 +55,8 @@ const SPUR = 2;
 const STRAIGHT_DEG = 8;
 /** Two lines from one join running within this, in degrees, of each other are a double bond's two lines (a fork): each kept on its own line. */
 const FORK_DEG = 15;
+/** Two pieces cut at a bend are one line's where the lines they are fitted to go on within this many degrees of one way: a carbon in a cage's drawing bends more. */
+const SAME_WAY_DEG = 4;
 /** A line widening from one end is a wedge where its wide end is this many times its figure's line, and its narrow end at most this share of its wide end. */
 const WEDGE_WIDE = 2;
 const WEDGE_NARROW = 0.5;
@@ -668,11 +670,28 @@ function piecesOf(nodes: readonly Node[], chains: readonly Chain[], line: number
     }
   }
   // (each piece fitted away from where it meets others)
-  for (const p of pieces) {
+  const fitted = (p: Piece) => {
     const trim = (v: Vertex) => (v.free ? 0 : Math.max(1.5, 1.5 * v.deep, line));
     const inner = p.pts.filter((q) => dist(q, p.a.at) >= trim(p.a) && dist(q, p.b.at) >= trim(p.b));
     p.inner = inner.length >= 3 ? inner : p.pts;
     p.fit = fitLine(p.inner);
+  };
+  pieces.forEach(fitted);
+  // (two pieces of one line, cut where thinning leads it aside by a joint of its - a wedge's tip - though the lines they are fitted to run on
+  // the same way: one)
+  // (both as thin as a line: a wedge, and a bond that runs on from its wide end, are two)
+  const thin = (p: Piece) => p.inner!.every((q) => deepAt(q) <= Math.max(2, line));
+  for (const v of vertices) {
+    const [p, q] = v.pieces;
+    if (v.free || v.pieces.length !== 2 || p === q || p.a === p.b || q.a === q.b) continue;
+    const [far, end] = [p, q].map((o) => (o.a === v ? o.b : o.a));
+    if (![p, q].every(thin) || far === end || between(wayFrom(p, v), wayFrom(q, v)) < 180 - SAME_WAY_DEG) continue;
+    p.pts = [...(p.b === v ? p.pts : [...p.pts].reverse()), ...(q.a === v ? q.pts : [...q.pts].reverse()).slice(1)];
+    [p.a, p.b] = [far, end];
+    end.pieces[end.pieces.indexOf(q)] = p;
+    v.pieces = [];
+    pieces.splice(pieces.indexOf(q), 1);
+    fitted(p);
   }
   // (where pieces meet: where their lines cross - a fork's two lines taken as their middle line, each end set on its own)
   for (const v of vertices) {
@@ -1002,6 +1021,15 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     });
     return stops.length >= 2;
   };
+  // (whether patch `k` is what is left of a corner whose bonds are cut round bonds in front of them: two of its lines or more run on,
+  //  past a bond that crosses the gap, in a line of a structure. A bond in front is longer than a letter's strokes, or part of a patch longer than
+  //  a letter: a letter's strokes may lie on one line with the next letter's, an S's with a 3's, and only a stroke of that letter crosses
+  //  between them)
+  const cornerBehind = (own: readonly number[]) => {
+    const all = asStrokes(lines);
+    const bonds = all.filter((_, j) => lines[j].length >= LETTER_PIECE * bond || extent(lines[j].piece.patch) >= LETTER * bond);
+    return own.filter((i) => laid[i].length && lines.some((l, j) => l.piece.patch !== laid[i].piece.patch && extent(l.piece.patch) >= SMALL * bond && brokenAcross({ a: laid[i].a, b: laid[i].b, w: line }, all[j], bonds, bond))).length >= 2;
+  };
   for (let k = 0; k < count; k++) {
     if (dropped[k]) continue;
     const own = byPatch.get(k) ?? [];
@@ -1025,7 +1053,7 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     const closed = own.some((i) => laid[i].piece.a === laid[i].piece.b) || chains.some((c) => !c.gone && c.patch === k && !c.from);
     // (a letter: small, its strokes short and joined, bent or closed - its outlines, for the letters' matcher; or of three lines or more,
     //  as large as a letter, where a structure's bonds stop short of it - `LABEL_STOPS`)
-    const letter = across < LETTER * bond && (joined || closed || own.length >= 3) && (longest < LETTER_PIECE * bond || (own.length >= 3 && stoppedAt(k, box)));
+    const letter = across < LETTER * bond && (joined || closed || own.length >= 3) && (longest < LETTER_PIECE * bond || (own.length >= 3 && stoppedAt(k, box))) && !(own.length >= 3 && cornerBehind(own));
     if (across < SMALL * bond || letter) {
       const parts = outlinesOf(patch, k, width, box);
       const all = parts.flat();
