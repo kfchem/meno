@@ -734,7 +734,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A repeat unit's brackets - "These brackets" | Delete brackets (the atoms stay) | write count, form - square or round (one row), select what is in them, add a step (one row; on a slide) |
 | Writing by hand | colour, cut, copy; Delete | add a step (one row; on a slide) |
 | A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, steps (docs/PRESENTING.md, *Steps*), export |
-| A print frame's edge or paper name - "This print frame" | print, cut, copy; Delete | paper - A4 or Letter, portrait or landscape (one row), select what is on it (docs/PRESENTING.md, *Print frames*) |
+| A print frame's edge or paper name - "This print frame" | print, cut, copy; Delete | paper - A4 or Letter, portrait or landscape (one row) - or a journal's column, 84 mm, 178 mm or a width typed (one row), select what is on it (docs/PRESENTING.md, *Print frames*) |
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
@@ -1609,7 +1609,7 @@ an electron-pushing arrow (from the first atom or bond pressed,
 atom pressed, *Arrows between atoms* below), a table (*A table* below), a
 catalytic cycle, an orbital
 (its icon opens a row of the kinds, *Orbital lobes* below), a slide of what
-is seen (docs/PRESENTING.md) and a print frame, A4 standing (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
+is seen (docs/PRESENTING.md) and a print frame, A4 standing, or a journal's column (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
 from its icon, or traced with the button up until a click
 (docs/PRESENTING.md, *Shapes*), and *Pen*, its card opened, to write by

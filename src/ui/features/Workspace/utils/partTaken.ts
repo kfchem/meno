@@ -83,7 +83,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
   const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
-  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps, (step) => runsCarried(pageOf(state), step)), state.fullModel);
+  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps, (step) => runsCarried(pageOf(state), step, state.repeatPasses?.[step.id]?.was)), state.fullModel);
   const pointed = only == null && !anySelected(state);
   const front = state.chosen3d && pointedAt(state);
   const around = pointed ? hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null : null;

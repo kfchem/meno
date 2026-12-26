@@ -313,6 +313,7 @@ export default function App() {
     documentsRef.current.delete(id);
     forgetFiles(id);
     const store = held?.kind === "workspace" ? madeStoreOf(held.doc as DocumentStore<WorkspaceDocument>) : undefined;
+    store?.getState().leaveSteps();
     return store ? stopRenders(store) : Promise.resolve();
   };
 

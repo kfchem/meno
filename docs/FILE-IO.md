@@ -1223,7 +1223,9 @@ How these behave:
     since its save began once more.
   - **An answer is for what the question named**, no more. What came up after
     it - a tab changed while its save, or another's, was written, a job begun -
-    is asked about in its turn, that alone, once nothing is being written; none
+    is asked about in its turn, that alone, once nothing is being written - what was changed while the jobs let go
+    of were being stopped too, whichever tab it is in, though not that they were stopped (`onlyStoppedSince`), and a
+    file begun to be written in that moment is waited for; a tab closed by its × likewise -; none
     of its jobs is stopped before. What the chemist let go stays let go. So too
     where a tab is saved as it closes, and changed again while that is written.
     An answer about what was changed since a save began counts once that save is
@@ -1244,8 +1246,8 @@ How these behave:
     "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
     something first." - for all that its tab holds would go by now. It comes in
     anew and takes no press for a moment, as one that comes after an answer.
-  - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once), its
-    back end sees to what is still being written, for a page that has stopped
+  - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
+    could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
     end (2.5 s; a document none, where *Leave at once* was pressed), and else
     given up. What it had made is then taken away - each file by the very name
@@ -1257,6 +1259,9 @@ How these behave:
     let finish. In all this holds Meno's going 4 s at the most, whatever the
     disk does; what a disk that no longer answers has not let be taken away by
     then stays beside the file.
+  - **A save left by a page that stopped** (docs/ARCHITECTURE.md, *When the page stops*) is a file being written to
+    the page started again too (`Back.waits`, `Back.ended`): closing Meno then waits for it as for its own, where the
+    save alone has the chemist's work.
   - **The computer shutting down** is not asked to wait: Windows gives a
     program some five seconds, a Mac asks as for a quit. A save that is not
     done within the 2.5 s is given up on Windows, the file as it was before
@@ -1469,7 +1474,8 @@ As this part of step 5 was built (#155, from main beside step 3):
     0.48 pt." - the style's own sizes times the factor, and the smallest
     letters on the page where some are smaller than the labels
     (`fileActions.ts` `pictureDrawn` measures them, by the layout the file is
-    made from).
+    made from). A column of the page has a width of its own, which *Width*
+    says with nothing to choose (docs/PRESENTING.md, *A column*).
     - An SVG so made is the one *As drawn* writes but for the width and
       height it says (`sizedSvg`): its view and everything in it are the
       same. Molecules in 3D, which are pixels in it, are drawn again at the
@@ -1670,6 +1676,8 @@ work.meno (zip)
   listed among them with its `paper` - its `size`, `a4` or `letter`, and
   `landscape: true` where it lies on its side - its width and height its
   paper's at the workspace's point (docs/PRESENTING.md, *Print frames*);
+  or, a journal's column, `paper` is its `width` in millimetres, 10 to 2000,
+  and its height is what was in it as it was saved;
   a paper that does not read leaves a slide, and a file from before print
   frames has none. A slide's `steps` (docs/PRESENTING.md, *Steps*) are in
   the order they happen, each with its `things`, its `motion` (`in`, `out`

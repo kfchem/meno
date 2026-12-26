@@ -18,12 +18,12 @@ import { stopJob } from "../../lib/jobs";
 import { windowLeft } from "../../lib/update";
 import type { WorkspaceDocument } from "../features/Workspace/document";
 import { madeStoreOf } from "../features/Workspace/store";
-import { jobsUnderWay, onlyJobsSince } from "../features/Workspace/workflow/flow";
+import { jobsUnderWay, onlyJobsSince, onlyStoppedSince } from "../features/Workspace/workflow/flow";
 
 /** The object in an Office document a tab was opened from, if it was (lib/ole). */
 export const officeIdOf = (tab: TabInstance | undefined) => (tab?.content.data as { officeId?: number } | undefined)?.officeId;
 
-/** What is asked as something is left: about a tab - saved as it was to close, and changed meanwhile (`again`) -; about the window, `after` so many questions of it -; or nothing, a file waited for (`wait`). */
+/** What is asked as something is left: about a tab - changed since that was asked (`again`), while it was saved or its jobs were stopped -; about the window, `after` so many questions of it -; or nothing, a file waited for (`wait`). */
 export type Leave = { kind: "tab"; id: string; again?: boolean } | { kind: "window"; after: number } | { kind: "wait" };
 
 /** What leaving needs of the shell, as it is when asked. */
@@ -86,6 +86,8 @@ export function leavingOf(shell: LeavingShell): Leaving {
   const stopJobs = async (ids: readonly string[]) => void (await Promise.all(jobsIn(ids).map((j) => stopJob(j).catch(() => {}))));
   /** Whether what came of tab `id` from the state `was` on is only how its jobs of then went on. */
   const onlyJobs = (id: string, was: unknown, now: unknown) => workspaceOf(id) !== undefined && onlyJobsSince(was as WorkspaceDocument, now as WorkspaceDocument);
+  /** Whether what came of tab `id` from the state `was` on is only that its jobs were stopped. */
+  const onlyStopped = (id: string, was: unknown, now: unknown) => workspaceOf(id) !== undefined && onlyStoppedSince(was as WorkspaceDocument, now as WorkspaceDocument);
   const goes = (): Goes[] =>
     unsaved().flatMap((id) => {
       const doc = shell.documentOf(id)?.doc;
@@ -108,6 +110,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
   const closing: Closing = closingOf({
     goes,
     nothingNew: (then, now) => Object.is(quietlyAmended(then.state), now.state) || onlyJobs(now.id, then.state, now.state),
+    onlyStopped: (then, now) => onlyStopped(now.id, then.state, now.state),
     unsaved,
     show: (what, anew) => {
       if (anew) after++;
@@ -123,8 +126,9 @@ export function leavingOf(shell: LeavingShell): Leaving {
     giveUp: (yes) => tellLeavingAtOnce(yes),
     left: windowLeft,
   });
+  const isLastAsWritten = (id: string): boolean => namesBeingWritten().length > 0 && shell.tabs().tabOrder.every((x) => x === id);
   const lastAsWritten = (id: string): boolean => {
-    if (!namesBeingWritten().length || !shell.tabs().tabOrder.every((x) => x === id)) return false;
+    if (!isLastAsWritten(id)) return false;
     closing.asked();
     return true;
   };
@@ -135,6 +139,17 @@ export function leavingOf(shell: LeavingShell): Leaving {
     const doc = shell.documentOf(id)?.doc;
     if (doc?.history().dirty && !onlyJobs(id, doc.saved(), doc.getState())) return shell.show({ kind: "tab", id, again: true });
     if (!lastAsWritten(id)) shell.close(id);
+  };
+  /** Tab `id` let go of as it is now, its jobs stopped; asked about again where it was changed while they were, and nothing else is lost: a file begun to be written is waited for, where Meno goes with the tab. */
+  const discardThenClose = async (id: string) => {
+    const doc = shell.documentOf(id)?.doc;
+    const then: unknown = doc?.getState();
+    shell.show(null);
+    await stopJobs([id]);
+    const now: unknown = doc?.getState();
+    if (doc && !Object.is(quietlyAmended(then), now) && !onlyStopped(id, then, now)) return shell.show({ kind: "tab", id, again: true });
+    if (isLastAsWritten(id)) return closing.discard();
+    shell.close(id);
   };
   return {
     closing,
@@ -165,10 +180,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
           message: tabClosingSaid(jobsIn([id]).length, !!what.again),
           discardLabel: "Close without saving",
           onCancel: () => shell.show(null),
-          onDiscard: () => {
-            shell.show(null);
-            void stopJobs([id]).then(() => shell.close(id));
-          },
+          onDiscard: () => void discardThenClose(id),
           onSave: saverOf(id) && (() => void saveThenClose(id)),
         };
       }

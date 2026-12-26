@@ -30,10 +30,10 @@ function typedParts(text: string): { value: number; unit: "mm" | "in" } | null {
   return value * (unit === "in" ? MM_PER_INCH : 1) >= 1 ? { value, unit } : null;
 }
 
-/** A width typed, in millimetres; null where it reads as none. */
+/** A width typed, in millimetres, to a thousandth: 3.5 in is 88.9 mm, wherever it is shown; null where it reads as none. */
 export function readWidth(text: string): number | null {
   const w = typedParts(text);
-  return w && w.value * (w.unit === "in" ? MM_PER_INCH : 1);
+  return w && Math.round(w.value * (w.unit === "in" ? MM_PER_INCH : 1) * 1000) / 1000;
 }
 
 /** A width typed, as the choice it becomes is called: "120 mm", "4.5 in"; null where it reads as none. */

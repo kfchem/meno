@@ -4,10 +4,10 @@
  * run the chemist keeps; a run drops the others, and the menu that starts
  * it says which, and what they gave, before it is pressed.
  */
-import type { StepRunKept, WorkflowStep } from "../store/types";
-import { allToRun, stepsAfter, stepsRun } from "./flow";
+import type { StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
+import { allToRun, resultsOf, stepsAfter, stepsRun, type Flow } from "./flow";
 import { kindInfo } from "./kinds";
-import { dropsOnRun } from "./run";
+import { dropsOnRun, standing } from "./run";
 import { countedIn } from "./runGave";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -32,6 +32,21 @@ const counted = (n: number, one: string, many: string) => `${n.toLocaleString("e
 /** What an earlier run gave, in words: how many of each kind of thing its exits held (runGave `countedIn`) - "118 molecules", "4 molecules and 1 table" - or none. */
 export function gaveOf(run: StepRunKept): string {
   return countedIn(run).map(({ n, name }) => `${n.toLocaleString("en-US")} ${name}`).join(" and ") || "no results";
+}
+
+/** Whether anything stands in a step's set: on the page, or held in the set. */
+const holdsAny = (b: WorkflowSet) => !!(b.members?.length || b.collection?.length || b.drawnCollection?.length || b.table || b.number || b.chart || b.unread || b.notKept);
+
+/**
+ * Whose results stand under a step whose last run brought nothing in (`nothing`), in few words - "results from 14:02", as the card's row
+ * names that run - for its card to say with *Stopped* or *Failed*. None where nothing stands there. *Earlier results*, where a file of
+ * before runs said so kept them with a run that was itself stopped.
+ */
+export function resultsFrom(doc: Flow, step: WorkflowStep, now = Date.now()): string | undefined {
+  const of = step.ran?.nothing ? standing(step) : undefined;
+  if (!of || !resultsOf(doc, step.id).some(holdsAny)) return undefined;
+  if (of.stopped && of.kind !== "repeat") return "earlier results";
+  return `results from ${namesOf([step.ran!, ...step.runs!].map((r) => r.at), now)[1 + step.runs!.indexOf(of)]}`;
 }
 
 /** The most runs named one by one; the rest are counted. */

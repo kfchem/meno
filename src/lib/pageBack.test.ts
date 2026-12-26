@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { namesBeingWritten } from "./doc/beingWritten";
 import { type Back, cameBack, openableNow, openUnlessHeld, saveTokenFor, sayCameBack, tellOpenFiles, whileSaving } from "./pageBack";
 
 type Heard = (event: string, handler: () => void) => Promise<() => void>;
@@ -40,6 +41,24 @@ describe("the page started again after it stopped", () => {
       sayCameBack((w) => said.push(w), to, hear);
       await settle();
       expect(said).toEqual([words]);
+    }
+  });
+
+  it("holds a save the page before it left as a file being written till that has ended, however it ends and whoever hears it", async () => {
+    for (const written of [true, false]) {
+      const { to, hear, setLater, tell } = app({ ...back(PENDING), waits: [{ token: 3, path: "C:\\w\\Route.meno" }], ended: null });
+      const said: string[] = [];
+      // (mounted twice, the first let go of at once: the second hears of the end)
+      sayCameBack((w) => said.push(w), to, hear)();
+      await settle();
+      expect(namesBeingWritten()).toEqual(["Route.meno"]);
+      sayCameBack((w) => said.push(w), to, hear);
+      await settle();
+      setLater({ ...back(ENDED), waits: [], ended: { token: 3, written } });
+      tell();
+      await settle();
+      expect(namesBeingWritten()).toEqual([]);
+      expect(said).toEqual([PENDING, ENDED]);
     }
   });
 

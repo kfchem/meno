@@ -36,7 +36,7 @@ import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
 
 /** What Quick Add puts down where it was opened. */
-export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "pen" | "conversation" | "chair" | "haworth" | "newman";
+export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "column" | "pen" | "conversation" | "chair" | "haworth" | "newman";
 
 /** Each icon's size, in px; and the gap between two in a row (gap-0.5). */
 const SIZE = 36;
@@ -215,6 +215,17 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
       <>
         <path d="M5.5 2.5 H12 L15.5 6 V17.5 H5.5 Z" />
         <path d="M12 2.5 V6 H15.5" />
+      </>
+    ),
+  },
+  {
+    id: "column",
+    name: "Column print frame",
+    // (a frame as wide as a journal's column, its height going on down with what is in it: docs/PRESENTING.md, *A column*)
+    icon: (
+      <>
+        <path d="M5.5 11.5 V3.5 H15.5 V11.5" />
+        <path d="M10.5 9 V17 M8 14.5 L10.5 17 L13 14.5" />
       </>
     ),
   },

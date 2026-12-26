@@ -94,7 +94,10 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 - Its paper's name stands at its upper left. Neither it nor the frame's edge is ever printed. A print frame is no slide: it has no number and a talk never shows it.
 - It is never made larger or smaller, and nothing in it is shrunk to fit: what is larger than the paper reaches past its edge, and is cut there in the print.
 - Press and hold its edge, then drag, to move it; copy, paste, delete and undo it as anything else on the page.
-- Its right-click menu, on its edge or its paper's name, has *Print…*, *Paper*, which says the paper it has - such as *A4 portrait* - and opens to A4 and Letter, portrait and landscape, *Select what is on it* and *Delete print frame*.
+- Its right-click menu, on its edge or its paper's name, has *Print…*, *Paper*, which says the paper it has - such as *A4 portrait* - and opens to A4 and Letter, portrait and landscape, *Column*, *Select what is on it* and *Delete print frame*.
+- A print frame can also be a journal's column. Choose *Column* on its menu, then *84 mm*, *178 mm* or a width typed under *Other*, in millimetres or in inches (`4.5 in`), and press Enter. Or double-click empty space and choose *Scheme*, then *Column print frame*, for an empty one 84 mm wide.
+- A column is as high as what is in it. Its top edge stays where it is, and its bottom edge moves as you draw, move and delete. An empty one is 20 mm high, and what you put up to 20 mm under the lowest thing in it is in it too. What is wider than the column reaches past its side edge, and is cut there in print and in a file.
+- *Export…* on a column's menu writes SVG, PNG and PDF at the column's own width. There is no width to choose.
 - *Print…* opens the print dialog on the frame's paper. On a Mac, *PDF* in the dialog saves the page as a PDF; on Windows, choose a PDF printer.
 - Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, as is a picture that cannot be read, and Meno says so. Text files placed on the page, tables and charts of a workflow, workflows and conversations are not printed: Meno says which of them lay in the frame. Nor is a slide's frame, its edge or its number.
 - One frame prints at a time.

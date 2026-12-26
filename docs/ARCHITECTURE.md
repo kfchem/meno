@@ -544,6 +544,10 @@ The page itself can stop under Meno: the system takes its process away
     it."; then "Route.meno is open again.", once it is. Past the limit it is
     not opened, and it is said: "that save has not
     ended yet: open Route.meno again later, to see what it holds."
+  - A save waited for so is a file being written to the page started again as
+    well (`Back.waits`, noted by `noteWrites` in `lib/pageBack.ts` till
+    `Back.ended` names it): Meno closed meanwhile waits for it, as for any
+    save (FILE-IO.md, *Not closed on a file being written*).
   - A page may stop again while the save an earlier one left is still being
     written: that save is waited for on, from the stop it was under way at,
     its file held back from the next page as from the last and opened in

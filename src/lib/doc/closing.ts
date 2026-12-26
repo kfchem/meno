@@ -43,6 +43,8 @@ export type ClosingWindow = {
   goes: () => Goes[];
   /** Whether a tab let go of as it was `then` holds nothing more `now`: it is the same, or its jobs of then went on. */
   nothingNew: (then: Goes, now: Goes) => boolean;
+  /** Whether what came of a tab since it was let go of as it was `then` is only that its jobs were stopped. */
+  onlyStopped: (then: Goes, now: Goes) => boolean;
   /** The tabs with changes not saved, one whose save is under way among them: what giving that up lets go of. */
   unsaved: () => string[];
   /** Asks about the changes no save has - `anew`, a question of its own, though one stood or was answered -; says that a file is waited for; or neither. */
@@ -80,6 +82,8 @@ export function closingOf(w: ClosingWindow): Closing {
   let turn = 0;
   // (the tabs let go of, each as it was when that was said; whether an answer was given; whether a file was waited for)
   const letGo = new Map<string, Goes>();
+  // (those of them whose jobs were stopped since: their steps say so, and that is nothing new)
+  const stopped = new Set<string>();
   let answered = false;
   let waited = false;
   // (what Meno was told of giving up what is being written: one after another, so that what was said last holds)
@@ -106,7 +110,7 @@ export function closingOf(w: ClosingWindow): Closing {
   const open = () =>
     w.goes().filter((g) => {
       const then = letGo.get(g.id);
-      if (then && (!then.since || then.since.written()) && w.nothingNew(then, g)) return false;
+      if (then && (!then.since || then.since.written()) && (w.nothingNew(then, g) || (stopped.has(g.id) && w.onlyStopped(then, g)))) return false;
       return !g.had || !(g.since !== undefined || waited || answered);
     });
   const about = (): About => ({ tabs: open(), again: answered, unwritten: stands?.now() ?? [] });
@@ -133,8 +137,10 @@ export function closingOf(w: ClosingWindow): Closing {
       const gone = w.goes().filter((g) => letGo.has(g.id) && (!g.had || letGo.get(g.id)!.had));
       await w.stopJobs(gone.map((g) => g.id));
       if (turn !== mine) return;
-      // (the jobs stopped, the tabs they were in say so: that is nothing new)
-      if (open().some((g) => !gone.some((x) => x.id === g.id))) return show("ask", true);
+      for (const g of gone) stopped.add(g.id);
+      // (changed while they were being stopped, a tab let go of too: nobody was asked about that; a file begun to be written then is waited for)
+      if (open().length) return show("ask", true);
+      if (namesBeingWritten().length) return leave(how, mine);
     }
     show(null);
     await w.left(how);
@@ -143,6 +149,7 @@ export function closingOf(w: ClosingWindow): Closing {
     asked: () => {
       const mine = next();
       letGo.clear();
+      stopped.clear();
       answered = waited = false;
       if (open().length) show("ask");
       else void leave("none", mine);
@@ -151,7 +158,10 @@ export function closingOf(w: ClosingWindow): Closing {
     discard: async ({ tabs } = about()) => {
       const mine = next();
       answered = true;
-      for (const g of tabs) letGo.set(g.id, g);
+      for (const g of tabs) {
+        letGo.set(g.id, g);
+        stopped.delete(g.id);
+      }
       show(null);
       await leave("discarded", mine);
     },
@@ -217,9 +227,9 @@ export function closingSaid({ tabs, again, unwritten }: About, label: (id: strin
   return `${unwrittenSaid(unwritten)}${what} Closing the window throws ${it ? "it" : "them"} away${jobsSaid(jobs, one ? "it is" : "they are")}.${names.length ? ` ${stillSaved(names)}` : ""}`;
 }
 
-/** The question as one tab closes: its changes - or, saved as it was to close, what was changed meanwhile (`again`) - and the jobs it runs. */
+/** The question as one tab closes: its changes - or what was changed after it was asked (`again`), as it was saved or its jobs were stopped - and the jobs it runs. */
 export const tabClosingSaid = (jobs: number, again: boolean): string =>
-  `${again ? "What was changed in it while it was being saved has not been saved. Closing it throws that away" : "Its changes have not been saved. Closing it throws them away"}${jobsSaid(jobs, "it is")}.`;
+  `${again ? "What was changed in it since you were asked has not been saved. Closing it throws that away" : "Its changes have not been saved. Closing it throws them away"}${jobsSaid(jobs, "it is")}.`;
 
 /** Said while a file is waited for: what comes of leaving at once - `changes`, whether a tab holds changes not saved; `jobs`, how many jobs such a tab runs. */
 export function waitSaid(names: readonly string[], changes: boolean, jobs: number): string {

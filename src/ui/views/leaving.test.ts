@@ -15,8 +15,8 @@ import { setRunning } from "../features/Workspace/workflow/model";
 import { leavingOf, questionKey, type Leave, type LeavingAsked } from "./leaving";
 
 // (what Meno is told, in the order it is told)
-const app = vi.hoisted(() => ({ told: [] as string[] }));
-vi.mock("../../lib/jobs", async (real) => ({ ...(await real<object>()), stopJob: async (id: string) => void app.told.push(`stops ${id}`) }));
+const app = vi.hoisted(() => ({ told: [] as string[], stops: undefined as undefined | (() => void) }));
+vi.mock("../../lib/jobs", async (real) => ({ ...(await real<object>()), stopJob: async (id: string) => void (app.told.push(`stops ${id}`), app.stops?.()) }));
 vi.mock("../../lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void app.told.push(`left: ${how}`) }));
 vi.mock("../../lib/doc/unsavedWork", async (real) => ({ ...(await real<object>()), tellLeavingAtOnce: async (yes: boolean) => void app.told.push(yes ? "gives up" : "gives nothing up") }));
 
@@ -107,6 +107,7 @@ afterEach(() => {
   expect(namesBeingWritten()).toEqual([]);
   for (const u of undo.splice(0)) u();
   app.told.length = 0;
+  app.stops = undefined;
   vi.useRealTimers();
 });
 
@@ -477,7 +478,7 @@ describe("closing a tab", () => {
     w.draws("Route");
     await w.saves.Route[0].end();
     expect(w.seen.closed).toEqual([]);
-    expect(w.asked()!.message).toBe("What was changed in it while it was being saved has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
+    expect(w.asked()!.message).toBe("What was changed in it since you were asked has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
     w.asked()!.onSave!();
     await settle();
     // (its job's log shown grew meanwhile: had again as the file is opened)
@@ -495,6 +496,46 @@ describe("closing a tab", () => {
     w.asked()!.onDiscard();
     await settle();
     expect([w.seen.closed, app.told]).toEqual([["Route", "Other"], ["stops o1", "stops o2"]]);
+  });
+
+  it("asks once more about what was changed while its jobs were being stopped - their stopping alone is nothing new -, in the window's question and a tab's", async () => {
+    for (const way of ["window", "tab"] as const) {
+      for (const drawn of [false, true]) {
+        app.told.length = 0;
+        const w = windowOf({ Route: ["r1"] });
+        w.draws("Route");
+        w.logs("Route", "step 1");
+        if (way === "window") w.leaving.closing.asked();
+        else w.leaving.closeTab("Route");
+        // (its step says that it was stopped; and, `drawn`, one more line is drawn in that moment)
+        app.stops = () => {
+          w.docOf("Route").edit("run step", (d) => ({ ...setRunning(d, 1, undefined) }) as never);
+          w.docOf("Route").amend((d) => ({ ...d, texts: d.texts!.map((t) => ({ ...t, text: "stopped" })) }), { unsaved: true });
+          if (drawn) w.draws("Route");
+        };
+        w.asked()!.onDiscard();
+        await settle();
+        app.stops = undefined;
+        const gone = way === "window" ? app.told.includes("left: discarded") : w.seen.closed.includes("Route");
+        expect([gone, !!w.asked()], `${way} ${drawn}`).toEqual([!drawn, drawn]);
+      }
+    }
+  });
+
+  it("waits, the last tab let go of, for a file begun to be written as its jobs were being stopped", async () => {
+    const w = windowOf({ Route: ["r1"] });
+    w.draws("Route");
+    w.leaving.closeTab("Route");
+    let end!: (ok: boolean) => void;
+    app.stops = () => void beingWritten("C:/w/scheme.svg", () => new Promise<boolean>((done) => (end = done)));
+    w.asked()!.onDiscard();
+    await settle();
+    app.stops = undefined;
+    await aWhile();
+    expect([w.seen.closed, w.asked()?.title]).toEqual([[], "Closing once scheme.svg is saved"]);
+    end(true);
+    await settle();
+    expect(app.told[app.told.length - 1]).toBe("left: discarded");
   });
 
   it("is the window's closing where it is the last, a file still being written - after its save too", async () => {

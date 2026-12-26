@@ -16,6 +16,8 @@ import { beingWritten } from "./lib/doc/beingWritten";
 import { IS_MAC } from "./lib/doc/shortcuts";
 import type { TabsController } from "./ui/layouts/TopBar";
 import { useNotices } from "./ui/notices";
+import type { WorkspaceDocument } from "./ui/features/Workspace/document";
+import { storeOf } from "./ui/features/Workspace/store";
 import type { LeavingAsked } from "./ui/views/leaving";
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
@@ -265,6 +267,17 @@ describe("the app's shell, left", () => {
     await w.does(() => w.ctl().close(second));
     expect(useNotices.getState().notices.map((n) => n.of)).toEqual([first]);
     useNotices.setState({ notices: [] });
+  });
+
+  it("has a workspace's steps leave what Meno itself was working out for them as its tab is closed, no other's", async () => {
+    const w = await shell();
+    const [first] = w.ctl().tabOrder;
+    await w.does(() => w.ctl().add());
+    const second = w.ctl().tabOrder.find((id) => id !== first)!;
+    const left: string[] = [];
+    for (const id of [first, second]) storeOf(w.docOf(id) as DocumentStore<WorkspaceDocument>).setState({ leaveSteps: () => void left.push(id) });
+    await w.does(() => w.ctl().close(second));
+    expect(left).toEqual([second]);
   });
 
   it("lets go of a page's document once the page is closed, the first one's as any other's: its undo history goes with it", async () => {

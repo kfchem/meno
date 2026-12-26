@@ -11,7 +11,7 @@ import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
 import type { Paper, StepMotion } from "./store/types";
-import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
+import { COLUMN_CHOICES, PAPER_CHOICES, isColumn, paperName, samePaper } from "./presenting/printFrames";
 import { MORPH_INTO, MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
 import type { LineUpWay } from "./utils/lineUp";
 
@@ -327,7 +327,14 @@ export function stepChoice(onStep: (motion: StepMotion) => void, onMorph?: () =>
  */
 export function paperChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
   const options = PAPER_CHOICES.map((p) => ({ name: paperName(p), on: samePaper(p, frame.paper), pick: () => frame.onPaper(p) }));
-  return { name: "Paper", now: paperName(frame.paper), options };
+  return { name: "Paper", now: isColumn(frame.paper) ? "" : paperName(frame.paper), options };
+}
+
+/** A print frame as a journal's column (docs/PRESENTING.md, *A column*): one row, its widths easing open under it - a single and a double column, and the one typed that it has - and the width it has now said in it; nothing, where it is a paper. */
+export function columnChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
+  const typed = isColumn(frame.paper) && !COLUMN_CHOICES.some((c) => samePaper(c, frame.paper)) ? [frame.paper] : [];
+  const options = [...COLUMN_CHOICES, ...typed].map((c) => ({ name: paperName(c), on: samePaper(c, frame.paper), pick: () => frame.onPaper(c) }));
+  return { name: "Column", now: isColumn(frame.paper) ? paperName(frame.paper) : "", options };
 }
 
 /** Each way things line up, as the menu says it: by their edges or their middles, not the words' lines *Align* sets. */

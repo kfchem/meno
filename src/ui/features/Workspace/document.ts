@@ -56,6 +56,7 @@ import { wordsAsLaid } from "./utils/arrowWords";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
+import { columnsSettled } from "./presenting/columnFrame";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, SlideNaming, TextOf, Thing, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText, Turn3D, PaperNumber } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
@@ -335,7 +336,8 @@ export function createWorkspaceDocument(
       const settled = bracketsSettled(mentionsSettled(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before), before);
       // (and each slide's steps on what is still there, last: those on what a step gave, run again, on what it now gives - workflow/inPlace -
       //  and what the edit and its settling took away leaves them - presenting/slideSteps)
-      return slideStepsSettled(resultsInPlace(settled, before), before);
+      // (and each column as high as what the edit leaves in it: presenting/columnFrame)
+      return columnsSettled(slideStepsSettled(resultsInPlace(settled, before), before), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -2798,7 +2800,8 @@ export type MarkPlaces = {
   sets?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
   steps?: { id: number; x: number; y: number }[];
   /** Slides moved with the rest: where each one's middle now is. */
-  slides?: { id: number; x: number; y: number }[];
+  /** (`h`: how high a column was where its place was taken, its height going with what is in it: it is put with its top edge where that has it) */
+  slides?: { id: number; x: number; y: number; h?: number }[];
   /** Writing by hand moved or carried round with the rest: each piece's strokes where they now are. */
   inks?: { id: number; strokes: InkStroke[] }[];
   /** Catalytic cycles moved, sized, carried round or turned over with the rest: where each one's middle now is, and its radius, the way it goes and its arrows in and out. */
@@ -2870,7 +2873,7 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
   if (places?.orbitals?.length) return placeMarks(placeFreeOrbitals(doc, places.orbitals), { ...places, orbitals: [] });
   if (places?.slides?.length) {
     const at = new Map(places.slides.map((p) => [p.id, p]));
-    const placed = { ...doc, slides: (doc.slides ?? []).map((s) => (at.has(s.id) ? { ...s, x: at.get(s.id)!.x, y: at.get(s.id)!.y } : s)) };
+    const placed = { ...doc, slides: (doc.slides ?? []).map((s) => (at.has(s.id) ? { ...s, x: at.get(s.id)!.x, y: at.get(s.id)!.y + ((at.get(s.id)!.h ?? s.h) - s.h) / 2 } : s)) };
     return placeMarks(placed, { ...places, slides: [] });
   }
   if (places?.texts?.length) {

@@ -100,6 +100,9 @@ const NO_RECORD = "it has no record of how it ran";
 /** How long before its run a job may have been asked for and be the run's own: the moments a run takes to ready its jobs. */
 const STARTED_BEFORE_MS = 60_000;
 
+/** What a run stopped says of itself, whichever way its step works: not run well, and nothing brought in - its step's sets left as they were. A Repeat's alone keeps what its passes gave. */
+const STOPPED = { ok: false, stopped: true, nothing: true } as const;
+
 /** How long Meno waits for a stopped job to end before its files are taken away - one started for a step gone since. */
 const STOP_WAIT_MS = 15_000;
 
@@ -300,6 +303,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * out leaves by *Out*, marked so, and its line says how many.
    */
   async function runRepeat(id: number, at: number): Promise<void> {
+    // (nobody is there to be given it: its page gone before it began)
+    if (pageGone) return;
     const d0 = doc.getState();
     const step = stepOf(d0, id)!;
     const key = inputKey(d0, step, "meno");
@@ -335,7 +340,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let ranOutCount = 0;
     let broken: string | null = null;
     menoStops.delete(id);
-    // (what *This pass* held before the passes write over it: what the run before this one is kept with)
+    /** Whether it is to make no more passes: stopped, or its page gone (`leaveSteps`). */
+    const over = () => pageGone || menoStops.has(id);
+    // (what *This pass* held before the passes write over it: what the run before this one is kept with - and what a copy of it carries meanwhile)
     const passWas = { [THIS_PASS]: exitHeld(d0, resultOf(d0, id, THIS_PASS)) };
     for (pass = 1; ; pass++) {
       const { go, spent } = passEntries(current, r, pass);
@@ -347,25 +354,25 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         break;
       }
       // (the pass under way, said on its tab - Stop pressed meanwhile kept)
-      set((prev) => ({ ...prev, repeatPasses: { ...prev.repeatPasses, [id]: { pass, ...(r.repeat !== "until" ? { of: r.passes } : {}), ...(prev.repeatPasses[id]?.stopping ? { stopping: true as const } : {}) } } }));
+      set((prev) => ({ ...prev, repeatPasses: { ...prev.repeatPasses, [id]: { pass, was: passWas, ...(r.repeat !== "until" ? { of: r.passes } : {}), ...(prev.repeatPasses[id]?.stopping ? { stopping: true as const } : {}) } } }));
       comingIntoView(() => doc.amend((x) => (stepOf(x, id) ? fillExit(x, stepOf(x, id)!, THIS_PASS, go, holds, undefined, w) : x), { unsaved: true }));
       for (const s of inner) {
-        if (menoStops.has(id) || !stepOf(doc.getState(), s)) break;
+        if (over() || !stepOf(doc.getState(), s)) break;
         await runOnce(s);
         // (a step inside that failed ends the passes, and the Repeat says which and why - never read as a pass run well: found in review)
         const ran = stepOf(doc.getState(), s)?.ran;
-        if (ran && !ran.ok && !menoStops.has(id)) {
+        if (ran && !ran.ok && !over()) {
           broken = `${kindInfo(stepOf(doc.getState(), s)!.kind).name} failed in pass ${pass}: ${ran.said}`;
           break;
         }
       }
-      if (menoStops.has(id) || broken) break;
+      if (over() || broken) break;
       out.push(...landed("done"));
       again = landed("again");
       if (lastPass(r, pass, again.length)) break;
       current = startsFrom(again, r.starts, cameIn);
     }
-    const stopped = menoStops.has(id);
+    const stopped = over();
     menoStops.delete(id);
     set((prev) => {
       const { [id]: _done, ...rest } = prev.repeatPasses;
@@ -513,7 +520,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!answers) {
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
-      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     // (whether electrons in no bond are paired, and which atom carries an H the file does not place: as answered, or left waiting, in none of its exits, the rest going on - workflow/asked)
     const left = nothingAsked();
@@ -639,7 +646,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (stopped) {
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
-      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     // (those that wait: in none of its exits)
     const said = entries.flatMap((e, i) => (answers[i] ? [{ e, a: answers[i] }] : []));
@@ -709,7 +716,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (!still) return;
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
-      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     const outcome = made.ok ? { ...made, said: `${made.said} \u00b7 ${open}` } : made;
     edit("run step", (x) => ranAs(x, id, outcome, key, { ...w, byOf, now: at }));
@@ -767,6 +774,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   const menoStops = new Set<number>();
   /** How to stop at once a step worked in a plugin's worker as Meno's are (a conformer search on structures drawn): its worker stopped. */
   const menoKills = new Map<number, () => void>();
+  /** Whether its page is gone, its tab closed (`leaveSteps`): it never comes back to this store. */
+  let pageGone = false;
   /** Meno's steps waiting on what they ask before they run, shown working or not yet (`askedFirst`): Run pressed again meanwhile starts nothing. */
   const waiting = new Set<number>();
 
@@ -827,7 +836,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!still) return;
     const took = Date.now() - at;
     const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
-    if (!outcome) return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+    if (!outcome) return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     // (what came in changed meanwhile - an edit, an undo, its set deleted: its results are of what came in when it started, put in all the same, and the step says it has changed)
     // (how long Duplicates took said first, as a program's step says it: it may take seconds)
     let said = outcome.ok && still.kind === "duplicates" ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
@@ -902,7 +911,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
     if (stopped || menoStops.has(id) || mapped.length < plan.groups.length) {
       menoStops.delete(id);
-      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     // (no time said: Meno's own steps say none)
     const outcome = atomMapSet(entries, references, m.holds as Holds3D, v, mapped, asking);
@@ -963,7 +972,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!still) return false;
     if (ended !== "stopped") return true;
     const took = Date.now() - at;
-    edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, kind: still.kind, ...(still.options ? { options: still.options } : {}) }));
+    edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, kind: still.kind, ...(still.options ? { options: still.options } : {}) }));
     return false;
   }
 
@@ -1005,14 +1014,15 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. */
   function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = [], left?: LeftAsked, by?: string) {
     const d = doc.getState();
-    const put = (x: WorkspaceDocument, give: (kept: WorkspaceDocument) => WorkspaceDocument) => withAsked(x, id, ran.input, (input) => setRan(give(keepRun(x, stepOf(x, id)!)), id, { ...ran, input }), left, by);
+    const put = (x: WorkspaceDocument, give: (kept: WorkspaceDocument) => WorkspaceDocument, nothing?: true) =>
+      withAsked(x, id, ran.input, (input) => setRan(give(keepRun(x, stepOf(x, id)!)), id, { ...ran, input, ...(nothing ? { nothing } : {}) }), left, by);
     const step = stepOf(d, id);
     if (!step) return;
     const before = new Set((d.molecules3d ?? []).map((m) => m.id));
     // (what it did before kept among its runs)
     // (nothing it gave and nothing set aside: its run alone - those that failed out of its Failed exit even where none was done,
     //  for a run again to start from)
-    if (!worked.length && !aside.length && !asideDrawn.length) return void edit("run step", (x) => put(x, (kept) => kept));
+    if (!worked.length && !aside.length && !asideDrawn.length) return void edit("run step", (x) => put(x, (kept) => kept, true));
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
     const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
@@ -1350,7 +1360,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (!still) return;
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
-      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     const of = drawnIn(input);
     // (each not made said: those that could not be, and those whose stereo is left open)
@@ -2155,7 +2165,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (!stepOf(x, id)) return x;
       const kept = keepRun(x, stepOf(x, id)!);
       const next = made.length ? placePictures(kept, stepOf(kept, id)!, made) : kept;
-      return setRan(next, id, { ...ran, ok, said });
+      return setRan(next, id, { ...ran, ok, said, ...(made.length ? {} : { nothing: true as const }) });
     });
     // (laid as the view is: a step's pictures come in its set, not where the chemist looks)
     if (made.length) set((prev) => ({ ...prev, picturesLaid: new Set([...prev.picturesLaid, ...made.map((_, i) => first + i)]) }));
@@ -2295,7 +2305,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const unrecorded = records.map((r) => r?.state === "gone" && r.why === NO_RECORD);
       const lost = records.map((r, k) => (!r || r.state === "gone") && !unrecorded[k]);
       if (records.some((r) => r?.state === "stopped") || (run.jobs.length > 0 && lost.every(Boolean) && !unrecorded.some(Boolean))) {
-        bringIn(id, [], "molecules", { at: run.at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: run.input, took, jobs: ids, ...as });
+        bringIn(id, [], "molecules", { at: run.at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: run.input, took, jobs: ids, ...as });
         return close();
       }
       // (what each job gave, as one digest - its log and every file it wrote: kept with the run, and one taken up again
@@ -2712,6 +2722,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       void stopJobAlone(job)
         .catch(() => {})
         .then(() => lookAtJobs());
+    },
+    /** The page gone, its tab closed: what Meno itself was working out for its steps is let go of, as by Stop - nobody is there to be given it - and a Repeat makes no pass after the one under way. The programs' jobs go on, or were stopped with it (ui/views/leaving). */
+    leaveSteps: () => {
+      pageGone = true;
+      for (const id of Object.keys(get().menoWorking)) menoStops.add(Number(id));
+      menoKills.forEach((kill) => kill());
     },
     stopAll: () => {
       for (const id of Object.keys(get().menoWorking)) menoStops.add(Number(id));

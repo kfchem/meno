@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, columnChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -238,6 +238,19 @@ describe("a slide's shape", () => {
 });
 
 describe("a print frame's paper", () => {
+  it("has a journal's column beside its paper: 84 and 178 mm, and the width typed that it has; the one it is not says nothing", () => {
+    const picked: unknown[] = [];
+    const onPaper = (p: unknown) => picked.push(p);
+    const on = (width: number) => columnChoice({ paper: { width }, onPaper });
+    expect([on(84).name, on(84).now, on(84).options.map((o) => [o.name, o.on])]).toEqual(["Column", "84 mm", [["84 mm", true], ["178 mm", false]]]);
+    expect(on(114.3).options.map((o) => [o.name, o.on])).toEqual([["84 mm", false], ["178 mm", false], ["114.3 mm", true]]);
+    expect(paperChoice({ paper: { width: 84 }, onPaper }).now).toBe("");
+    const a4 = columnChoice({ paper: { size: "a4" }, onPaper });
+    expect([a4.now, a4.options.some((o) => o.on)]).toEqual(["", false]);
+    a4.options[1].pick();
+    expect(picked).toEqual([{ width: 178 }]);
+  });
+
   it("is one row saying the paper it has and the way it lies, the four easing open under it; one picked gives that paper alone", () => {
     const onPaper = vi.fn();
     const set = paperChoice({ paper: { size: "letter", landscape: true }, onPaper });

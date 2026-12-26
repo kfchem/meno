@@ -35,6 +35,8 @@ function windowWith(...unsaved: string[]) {
   const anews: number[] = [];
   const states = new Map<string, object>();
   const jobWentOn = new Set<string>();
+  /** Tabs whose change, since they were let go of, is only that their jobs were stopped. */
+  const jobStopped = new Set<string>();
   const stateOf = (id: string) => states.get(id) ?? states.set(id, {}).get(id)!;
   const change = (id: string) => {
     states.set(id, {});
@@ -48,6 +50,7 @@ function windowWith(...unsaved: string[]) {
         return [{ id, state: stateOf(id), jobs: [], since: save, had: jobWentOn.has(id) }];
       }),
     nothingNew: (then, now) => then.state === now.state,
+    onlyStopped: (_then, now) => jobStopped.has(now.id),
     unsaved: () => [...unsaved],
     show: (what, anew) => {
       did.push(`shows ${what ?? "nothing"}`);
@@ -67,7 +70,7 @@ function windowWith(...unsaved: string[]) {
   const closing = closingOf(w);
   /** Whether what is shown now came anew, as a question of its own. */
   const anew = () => anews.includes(did.length);
-  return { w, closing, did, unsaved, askedAbout, anew, jobWentOn, stateOf, change };
+  return { w, closing, did, unsaved, askedAbout, anew, jobWentOn, jobStopped, stateOf, change };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(5);
@@ -280,8 +283,9 @@ describe("closing Meno's window", () => {
   });
 
   it("asks once more about what is changed while the jobs of the rest are being stopped", async () => {
-    const { w, closing, did, askedAbout, anew, change } = windowWith("a");
+    const { w, closing, did, askedAbout, anew, jobStopped, change } = windowWith("a");
     w.stopJobs = async (ids) => {
+      jobStopped.add("a");
       did.push(`stops the jobs of ${ids.join()}`);
       // (the tab's own steps say that they were stopped; another tab is changed)
       change("a");
@@ -291,7 +295,40 @@ describe("closing Meno's window", () => {
     await closing.discard();
     expect(did).toEqual(["shows ask", "shows nothing", "stops the jobs of a", "shows ask"]);
     expect(anew()).toBe(true);
-    expect(askedAbout[1]).toContain("b");
+    expect(askedAbout[1]).toEqual(["b"]);
+  });
+
+  it("asks once more about a tab let go of that is changed while its own jobs are being stopped, and closes on the next answer", async () => {
+    const { w, closing, did, askedAbout, anew, change } = windowWith("a");
+    const stop = w.stopJobs;
+    w.stopJobs = async (ids) => (change("a"), await stop(ids));
+    closing.asked();
+    await closing.discard();
+    expect(did).toEqual(["shows ask", "shows nothing", "stops the jobs of a", "shows ask"]);
+    expect([anew(), askedAbout]).toEqual([true, [["a"], ["a"]]]);
+    w.stopJobs = stop;
+    await closing.discard();
+    expect(did.slice(4)).toEqual(["shows nothing", "stops the jobs of a", "shows nothing", "left: discarded"]);
+  });
+
+  it("waits for a file begun to be written while the jobs are being stopped, asking nothing more", async () => {
+    const { w, closing, did, jobStopped, change } = windowWith("a");
+    let exported!: ReturnType<typeof saveOf>;
+    const stop = w.stopJobs;
+    w.stopJobs = async (ids) => {
+      exported ??= saveOf("C:/w/scheme.svg");
+      jobStopped.add("a");
+      change("a");
+      await stop(ids);
+    };
+    closing.asked();
+    void closing.discard();
+    await aWhile();
+    expect(did).toEqual(["shows ask", "shows nothing", "stops the jobs of a", "shows wait"]);
+    await exported.ended();
+    await settle();
+    expect(did.filter((d) => d === "shows ask").length).toBe(1);
+    expect(did[did.length - 1]).toBe("left: discarded");
   });
 
   it("never asks twice about a tab it has just saved, but where it was changed since", async () => {
@@ -760,6 +797,6 @@ describe("closing Meno's window", () => {
       "2 files were not saved. ",
     ]);
     expect(tabClosingSaid(0, false)).toBe("Its changes have not been saved. Closing it throws them away.");
-    expect(tabClosingSaid(1, true)).toBe("What was changed in it while it was being saved has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
+    expect(tabClosingSaid(1, true)).toBe("What was changed in it since you were asked has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
   });
 });

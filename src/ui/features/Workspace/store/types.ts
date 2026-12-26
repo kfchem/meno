@@ -577,8 +577,14 @@ export type SlideNaming<T> = Omit<Slide, "steps" | "change"> & { steps?: readonl
 
 /** The papers a print frame can be: ISO A4, or US Letter. */
 export type PaperSize = "a4" | "letter";
-/** A print frame's paper: its size, and whether it lies on its side (landscape) or stands (portrait). */
-export type Paper = { size: PaperSize; landscape?: true };
+/** A sheet of paper: its size, and whether it lies on its side (landscape) or stands (portrait). */
+export type Sheet = { size: PaperSize; landscape?: true };
+/** A journal's column, `width` millimetres wide and as high as what is in it (presenting/columnFrame). */
+export type Column = { width: number };
+/** What a print frame is as large as: a sheet of paper, or a journal's column. */
+export type Paper = Sheet | Column;
+/** A print frame that is a column. */
+export type ColumnFrame = Slide & { paper: Column };
 
 /**
  * A shape on the page (docs/PRESENTING.md, *Shapes*): a rectangle - its
@@ -1298,6 +1304,8 @@ export type StepRan = {
   /** What the structures drawn that came in are, and the map numbers of the molecules in 3D, beside `input`: a structure drawn another way since is no change, another map number is one (workflow/flow `ranOnStill`). None in a page saved before, nor where neither came in. */
   on?: RanOn;
   stopped?: true;
+  /** It brought nothing in - stopped, or none of its jobs gave anything -: its step's sets were left as they were, holding still what a run before it gave (workflow/run `standing`). */
+  nothing?: true;
   took?: number;
   jobs?: string[];
   /** Its jobs' keys, one for each of `jobs` (lib/jobKeys): what a later run finds a job to take up again by. */
@@ -1568,6 +1576,8 @@ export type Drawn = Model & {
   pdfNames?: Record<string, string>;
   /** Of what is exported or copied from the page, what went with it, or lies on the slide it is, that no picture of it has a drawing of, by name ("a text", "2 tables": presenting/notDrawn): said once it is written. Never kept or pasted. */
   undrawn?: string[];
+  /** Of what is exported from the page, the journal's column it is all that lies in: its pictures are the column's page, at its own width (presenting/columnPicture). Never kept or pasted. */
+  column?: ColumnFrame;
 };
 
 /** What a copy took of the page: the part, the molecules in 3D that went with it, and the page as it was then (utils/partTaken `partTaken`). */
@@ -2665,6 +2675,8 @@ export type EditorState = {
   stopJobAlone: (job: string) => void;
   /** Every step's jobs asked to stop. */
   stopAll: () => void;
+  /** The page gone: what Meno itself was working out for its steps let go of, a Repeat making no pass after the one under way; the programs' jobs go on. */
+  leaveSteps: () => void;
   /** A step's run kept, or no longer (docs/WORKFLOWS.md, *Earlier runs*): the one it shows at -1, an earlier one by its place among them - one step to undo. */
   keepRunOf: (id: number, index: number, keep: boolean) => void;
   /** An earlier run of a step shown again - its results in its result set - what it showed kept among its runs instead: one step to undo. */
@@ -2682,8 +2694,8 @@ export type EditorState = {
   lookAtJobs: () => Promise<void>;
   /** Each step's jobs, as last looked at, by job id. */
   jobsSeen: Record<string, JobSeen>;
-  /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it. Not the document's. */
-  repeatPasses: Record<number, { pass: number; of?: number; stopping?: true }>;
+  /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it; and what the exits it writes over held before its passes (`was`), which a copy of it carries (workflow/run `runsCarried`). Not the document's. */
+  repeatPasses: Record<number, { pass: number; of?: number; stopping?: true; was?: Readonly<Record<string, ExitKept | undefined>> }>;
   /** The runs of steps under way in this window (workflow/runOrder): a step of one answered meanwhile waits for it. Not the document's. */
   runsGoing: readonly RunGoing[];
   /** Meno's steps working in turns (Duplicates and As conformers, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */

@@ -611,23 +611,33 @@ type PassesOver = Readonly<Record<string, ExitKept | undefined>>;
  * starts (`starts`): one refused before it began drops nothing, what the
  * step last did kept with the rest. One that did nothing is not kept
  * itself, and then none is dropped - but what the chemist changed in the
- * results since the run that gave them is (`changedSince`). `was`: what
- * exits the run has written over already held before it.
+ * results since the run that gave them is (`changedSince`). Nor is one that
+ * brought nothing in (`nothing`) kept with what stands in the sets: the run
+ * that gave that (`standing`) stays beside it, with what was changed since.
+ * `was`: what exits the run has written over already held before it.
  */
 export function keepRun(doc: WorkspaceDocument, step: WorkflowStep, starts = true, was?: PassesOver): WorkspaceDocument {
-  if (didAnything(step.ran)) return withStepRuns(doc, step.id, [lastRun(doc, step, step.ran, was), ...(step.runs ?? []).filter((r) => !starts || r.keep)]);
-  const changed = starts ? changedSince(doc, step, was) : undefined;
-  return changed ? withStepRuns(doc, step.id, [changed, ...(step.runs ?? [])]) : doc;
+  const last = didAnything(step.ran) ? [lastRun(doc, step, step.ran, was)] : [];
+  const changed = starts && gaveNone(step.ran) ? changedSince(doc, step, was) : undefined;
+  if (!last.length && !changed) return doc;
+  const drops = new Set(starts ? dropsOnRun(step) : []);
+  return withStepRuns(doc, step.id, [...last, ...(changed ? [changed] : []), ...(step.runs ?? []).filter((r) => !drops.has(r))]);
 }
 
 /** Whether a run did anything there is to keep: one refused before it began did not. */
 const didAnything = (ran: StepRan | undefined): ran is StepRan => !!ran && (ran.ok || ran.took != null);
 
-/** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result sets hold now. */
+/** Whether what a step's sets hold is none of what it last did: it did nothing (`didAnything`), or brought nothing in. */
+const gaveNone = (ran: StepRan | undefined): boolean => !didAnything(ran) || !!ran.nothing;
+
+/** The one of a step's earlier runs whose results its sets hold still, where what it last did gave none (`gaveNone`): the last before it that brought anything in, whatever ran and was stopped between. */
+export const standing = (step: Pick<WorkflowStep, "runs">): StepRunKept | undefined => step.runs?.find((r) => !r.nothing);
+
+/** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result sets hold now - none, where it brought nothing in. */
 function lastRun(doc: WorkspaceDocument, step: WorkflowStep, ran: StepRan, was?: PassesOver): StepRunKept {
   // (its sets hold what the run gave: by the exits of the kind it ran as, the step made another kind since)
   const kind = ran.kind ?? step.kind;
-  const results = resultsNow(doc, { ...step, kind }, was);
+  const results = ran.nothing ? undefined : resultsNow(doc, { ...step, kind }, was);
   return { ...ran, kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
 }
 
@@ -636,15 +646,15 @@ const CHANGED = " \u00b7 changed since";
 
 /**
  * What a step's result sets hold that none of its runs does, as a run of its
- * own - where what it last did did nothing, or it was pasted and has not run
- * (docs/WORKFLOWS.md, *Copying*): its sets hold what the first of its runs
- * gave, and what the chemist changed there is on the page alone. That run
+ * own - where what it last did gave none (`gaveNone`), or it was pasted and has not run
+ * (docs/WORKFLOWS.md, *Copying*): its sets hold what the first of its runs that brought anything in
+ * gave (`standing`), and what the chemist changed there is on the page alone. That run
  * again, saying so, with what the sets hold now - and, of an exit whose set
  * was pasted holding nothing, what it gave then. None where nothing would be
  * lost with the sets.
  */
 function changedSince(doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOver): StepRunKept | undefined {
-  const [of] = step.runs ?? [];
+  const of = standing(step);
   // (by the exits of the kind that run was of, as `lastRun`)
   const kind = of?.kind ?? step.kind;
   const now = heldByExit(doc, { ...step, kind }, was);
@@ -660,14 +670,17 @@ function changedSince(doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOv
   return { ...of, said: !of.results || of.said.endsWith(CHANGED) ? of.said : `${of.said}${CHANGED}`, ...(results ? { results } : {}) };
 }
 
-/** What a step's sets hold as a run of it: what it last did, where that did anything - else what was changed there since (`changedSince`). */
-const runNow = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept | undefined => (didAnything(step.ran) ? lastRun(doc, step, step.ran) : changedSince(doc, step));
-
 /**
- * A step's runs as a copy of it carries them (docs/WORKFLOWS.md, *Copying*): what it last did, with what that gave, first among those it
- * keeps from before - every one of them, whether the chemist keeps it or not. A copy of a step has not run, and can show each again.
+ * A step's runs as a copy of it carries them (docs/WORKFLOWS.md, *Copying*): what it last did, with what that gave - and what was changed
+ * in what stands in its sets, where that is none of it (`changedSince`) - first among those it keeps from before: every one of them,
+ * whether the chemist keeps it or not. A copy of a step has not run, and can show each again. `was`: what exits a run under way has
+ * written over held before it - a Repeat copied as it goes round.
  */
-export const runsCarried = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept[] => [...[runNow(doc, step)].flatMap((r) => r ?? []), ...(step.runs ?? [])];
+export const runsCarried = (doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOver): StepRunKept[] => [
+  ...(didAnything(step.ran) ? [lastRun(doc, step, step.ran, was)] : []),
+  ...[gaveNone(step.ran) ? changedSince(doc, step, was) : undefined].flatMap((r) => r ?? []),
+  ...(step.runs ?? []),
+];
 
 /** `doc` with a step's run kept, or no longer (`keep`): what it last did at -1, an earlier run by its place among them. */
 export function keptRun(doc: WorkspaceDocument, id: number, index: number, keep: boolean): WorkspaceDocument {
@@ -679,18 +692,21 @@ export function keptRun(doc: WorkspaceDocument, id: number, index: number, keep:
   return index < runs.length ? withStepRuns(doc, id, runs.map((r, i) => (i === index ? (set(r) as StepRunKept) : r))) : doc;
 }
 
-/** The earlier runs a step drops as it runs again (`keepRun`): those it does not keep - none, where what it last did is not kept in their place. */
+/** The earlier runs a step drops as it runs again (`keepRun`): those it does not keep - none, where what it last did is not kept in their place; and never the one whose results its sets hold still (`standing`). */
 export function dropsOnRun(step: WorkflowStep): StepRunKept[] {
-  const ran = step.ran;
-  if (!ran || (!ran.ok && ran.took == null)) return [];
-  return (step.runs ?? []).filter((r) => !r.keep);
+  if (!didAnything(step.ran)) return [];
+  const stands = step.ran.nothing ? standing(step) : undefined;
+  return (step.runs ?? []).filter((r) => !r.keep && r !== stands);
 }
 
 /**
  * `doc` with an earlier run of a step shown again: its results in the
  * step's result set and it as what the step last did - and what the step
  * showed till then kept among its runs in its place, with what the chemist
- * changed in it: of a step pasted, too, which has not run (`changedSince`).
+ * changed in it: of a step pasted, too, which has not run, and of one
+ * whose last run brought nothing in (`changedSince`). A run that brought
+ * nothing in has nothing to put there: what stands stays, and its card says
+ * whose it is (earlierRuns `resultsFrom`).
  */
 export function showRun(
   doc: WorkspaceDocument,
@@ -704,8 +720,8 @@ export function showRun(
   if (!step || !shown) return doc;
   const { results, ...ran } = shown;
   const others = step.runs!.filter((_, i) => i !== index);
-  const before = step.ran ? lastRun(doc, step, step.ran) : changedSince(doc, step);
-  doc = withStepRuns(doc, id, [...(before ? [before] : []), ...others]);
+  const changed = !step.ran || step.ran.nothing ? changedSince(doc, step) : undefined;
+  doc = withStepRuns(doc, id, [...(step.ran ? [lastRun(doc, step, step.ran)] : []), ...(changed ? [changed] : []), ...others]);
   if (results) doc = placeResults(doc, stepOf(doc, id)!, results, w, lay?.(results, ran.kind ?? step.kind));
   return setRan(doc, id, ran);
 }

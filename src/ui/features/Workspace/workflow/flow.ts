@@ -761,6 +761,31 @@ export function onlyJobsSince(saved: WorkspaceDocument, now: WorkspaceDocument):
   return (amendsOf(saved) as unknown as Record<string, unknown>[][]).every(([was, is]) => Object.keys({ ...was, ...is }).every((k) => JOBS_CHANGE.has(k) || Object.is(was[k], is[k])));
 }
 
+/** What a run's end changes of its step, and a job's log of the text it is shown in. */
+const RUN_CHANGES: ReadonlySet<string> = new Set(["running", "ran", "runs"]);
+const LOG_CHANGES: ReadonlySet<string> = new Set(["text"]);
+
+/** Whether each of `now` is what stands in its place in `was`, but for the ones `may` be changed so, changed in nothing but `keys`. */
+function sameBut<T extends object>(was: readonly T[] = [], now: readonly T[] = [], keys: ReadonlySet<string>, may: (was: T) => boolean): boolean {
+  if (was.length !== now.length) return false;
+  return now.every((x, i) => x === was[i] || (may(was[i]) && Object.keys({ ...was[i], ...x }).every((k) => keys.has(k) || Object.is(was[i][k as keyof T], x[k as keyof T]))));
+}
+
+/**
+ * Whether what came of a page between `then` and `now` is only that the jobs it ran then were stopped, or went on till they were: the
+ * steps they were of, and the logs shown. Not where anything else was drawn, moved, set or begun.
+ */
+export function onlyStoppedSince(then: WorkspaceDocument, now: WorkspaceDocument): boolean {
+  const [was, is] = [then, now] as unknown as Record<string, unknown>[];
+  const named = new Set(jobsUnderWay(then));
+  return (
+    Object.keys({ ...was, ...is }).every((k) => JOBS_CHANGE.has(k) || Object.is(was[k], is[k])) &&
+    jobsUnderWay(now).every((j) => named.has(j)) &&
+    sameBut(then.steps, now.steps, RUN_CHANGES, (s) => !!s.running) &&
+    sameBut(then.texts, now.texts, LOG_CHANGES, (t) => !!t.of)
+  );
+}
+
 /**
  * What a step's card says it is: nothing coming in; ready to run; its jobs
  * waiting or running; done, failed or stopped - or changed since, in what

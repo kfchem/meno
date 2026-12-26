@@ -1708,7 +1708,7 @@ no step after it would have anything to work on.
 | Done | a tick, the base colour | *2:03 · E −42.108710 Eh* (its electronic energy), or *81 of 81*, or *23 kept* - how long, and the number the step is for |
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
-| Stopped | a stop, grey | *Stopped after 0:31* |
+| Stopped | a stop, grey | *Stopped after 0:31*; and, as nothing of a stopped run comes in, whose results stand under it, where any do: *Stopped after 0:31 · results from 14:02* (`earlierRuns.ts` `resultsFrom`). So too *Failed · results from 14:02*, where a run failed with nothing brought in |
 | Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
 
 ### A job that writes nothing
@@ -2323,6 +2323,11 @@ is not held to one.
 - **Jobs go on** (decided). Closing with jobs waiting or running says how
   many will go on, and asks nothing else; those waiting start in turn,
   without Meno.
+- **What Meno itself was working out goes with the page** (`leaveSteps`,
+  `stepRuns.ts`). A tab closed, the keys of a *Re-bond*, a mapping, a list
+  of stereoisomers still being worked out for its steps are let go of as
+  *Stop* lets go of them: nobody is there to be given them. A *Repeat* makes
+  no pass after the one under way, and one not begun yet makes none.
 - **An update waits for them** (Windows). Installing a newer Meno ends
   every process of Meno's executable, the jobs' runners among them, and
   with each the program it runs. So while any job - of any workspace -
@@ -2940,6 +2945,12 @@ Decided while building it, for the maintainer to confirm:
   step keeping its last ten). A step keeps, each with what it gave, in the
   workspace:
   - its last run, and the run before it, in full;
+  - where runs since brought nothing in - stopped, or every job of one
+    failed - the run whose results its sets hold still (`run.ts`
+    `standing`), however many were stopped after it. A run that brought
+    nothing in says so (`StepRan` `nothing`) and is kept with none of what
+    stands: run, stopped and run again, a step keeps the stopped run with no
+    results and the first with its own;
   - every run the chemist keeps: *Keep* on its row of the card's *Runs*
     holds it, *Kept* lets it go again. A run kept is never dropped, however
     many there are: what bounds them is the workspace file's own size -
@@ -2994,7 +3005,8 @@ Decided while building it, for the maintainer to confirm:
   takes its place. What a run is kept with is what its sets hold as the
   next one takes over: a molecule renamed, a structure's atom moved, are in
   it. A step pasted with its result sets has not run, and what it holds is
-  what the first of its runs gave; so has a step whose last run was refused.
+  what the first of its runs that brought anything in gave; so does a step
+  whose last run was refused, or brought nothing in.
   Where something there was changed since, *Show* and *Run* keep it as a run
   of its own, first among the others, its words ending *changed since*, and
   drop none (`workflow/run` `changedSince`). Where nothing was, no run is
@@ -3303,6 +3315,9 @@ Decided while building it, for the maintainer to confirm:
   gave: a chart, a table, a number and pictures as well as molecules and
   structures (*Earlier runs*). A picture whose bytes this Meno does not have
   is left out, and counted on the run's row.
+  - A *Repeat* copied as it goes round carries its last run with what its
+    exits held before the passes under way (`repeatPasses` `was`), never
+    the pass it is in.
   - What a run gave is tied to the drawing pasted with the step where that
     was copied too, else to none (`utils/drawnLink` `relinked`).
   - Each run names its jobs as before: a job is then named by two steps, and
