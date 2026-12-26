@@ -284,9 +284,10 @@ export function hydrogensWhereUnread(
  * eight atoms or more: a ring atom cannot be kept straight on), a wavy bond on a group (`either`, by bond: the bond's "either", drawn as a
  * wavy bond on a single group, a ring's bond beside it - `layout2d` `unspecifiedDoubles`). Never bent as if stated. Which double bonds could
  * have one is the reader's own test (`readStereo`): a group on each end, not in a ring of seven atoms or fewer, not cumulated, not a bond of
- * a Hückel ring (an aromatic macrocycle's: `huckelBonds`), not a C=N whose E/Z is none of its own (`movingCN`: an amidine's), each end a
- * trigonal-planar centre (`trigonalEnd`: not a sulfilimine's S) - and not an end with two groups that are alike (`symmetryOrbits`), which has
- * none either way. One given a configuration (`LayoutBond.stereo`) is left as it is. An odd cumulene's cis or trans, across its run's two
+ * a Hückel ring (an aromatic macrocycle's: `huckelBonds`), not a C=N whose E/Z is none of its own (`movingCN`: an amidine's) - unless its N
+ * bears an H drawn as an atom, which would show a side nobody gave - each end a trigonal-planar centre (`trigonalEnd`: not a sulfilimine's
+ * S) - and not an end with two groups that are alike (`symmetryOrbits`), which has none either way. One given a configuration
+ * (`LayoutBond.stereo`) is left as it is. An odd cumulene's cis or trans, across its run's two
  * ends, is open as a double bond's is, by its ends' groups (a run given one, `LayoutInput.cumulated`, left as it is); an allene's axis is not
  * a double bond's to open.
  */
@@ -329,6 +330,12 @@ function openOf(input: LayoutInput, doubles: boolean): { straight: number[]; eit
     const orders = neighbours[at].reduce((t, m) => t + order.get(key(at, m))!, 0);
     return trigonalEnd(input.atoms[at].el, input.atoms[at].charge ?? 0, neighbours[at].length, orders, input.atoms[at].hs ?? 0);
   };
+  // (a C=N whose N bears an H drawn as an atom, and nothing more)
+  const hydrogenDrawn = ({ a, b }: { a: number; b: number }) => {
+    const [n, c] = input.atoms[a].el === "N" ? [a, b] : [b, a];
+    const on = neighbours[n].filter((m) => m !== c);
+    return on.length === 1 && input.atoms[on[0]].el === "H";
+  };
   const straight = new Set<number>();
   const either: number[] = [];
   input.bonds.forEach((b, i) => {
@@ -339,7 +346,8 @@ function openOf(input: LayoutInput, doubles: boolean): { straight: number[]; eit
     if (facts.inRingSmallerThan(bondOf(b.a, b.b), OPEN_RING) || runs.cumulatedAt(b.a, b.b) || runs.cumulatedAt(b.b, b.a)) return;
     // (a bond of a Hückel ring - an aromatic macrocycle's, a porphyrin's - has no cis or trans: its Kekulé form is only one way of writing it)
     if ((huckel ??= huckelBonds(n, input.bonds)).has(key(b.a, b.b))) return;
-    if ((moving ??= movingCN(input.atoms, input.bonds)).has(i)) return;
+    // (but an N-H whose H is drawn: that H shows a side, as any group does)
+    if ((moving ??= movingCN(input.atoms, input.bonds)).has(i) && !hydrogenDrawn(b)) return;
     if ((ga.length === 2 && alike(ga[0], ga[1])) || (gb.length === 2 && alike(gb[0], gb[1]))) return;
     if (ga.length === 1 && gb.length === 1 && !facts.inRing[bondOf(b.a, b.b)]) {
       straight.add(b.a);

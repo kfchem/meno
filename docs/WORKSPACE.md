@@ -2640,7 +2640,11 @@ as R and S are, cannot be told from its neighbours'.
   stand across from each other as they are drawn - "arrangement round atom 1
   (atom order) not kept in 3D" - and one whose arrangement nobody gave
   ("... not given: this is one it can have"), since what was made shows one
-  of them all the same (`arrangementRows`, `chem/make3d.ts`). A haptic bond's star (*) is no atom, and
+  of them all the same (`arrangementRows`, `chem/make3d.ts`). And so a C=N
+  whose E and Z are none of its own (docs/WORKFLOWS.md: an imine's N-H, an
+  amidine's), which is asked about nowhere: where the drawing shows no side
+  of it, "cis or trans at the double bond 2=3 (atom order) not given: this
+  is one it can have". A haptic bond's star (*) is no atom, and
   is not counted; nor is a label bound to a metal through its ring or its
   pi system (Cp, cod), whose own atoms come after the drawing's
   (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the
@@ -3430,6 +3434,14 @@ that draws a molecule in 3D as a formula). Pure logic in
   itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
   out as a SMILES of the same compound is, by the same call, so the two
   are one drawing.
+  - Its plain hydrogens are counted on the atoms they are on, but one: the
+    H of a C=N whose N bears nothing else, where the C's two groups are
+    not alike - an imine's N-H, an amidine's, an imidic acid's. It is
+    drawn as an atom, on the side it is on in 3D, since nothing else would
+    say that side. The E and Z of such a bond are none of its own
+    (docs/WORKFLOWS.md), so the drawing is the same compound with or
+    without it. The groups of any other C=N (an N-substituted amidine's,
+    an iminium ion's) are drawn on the sides they are on too.
   - Its bonds' orders and charges are the molecule's own; where every bond
     is single and its atoms have room for more, they are estimated from
     its shape (`lib/chem/ordersFromGeometry`) and taken only where every

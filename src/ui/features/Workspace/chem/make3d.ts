@@ -61,7 +61,7 @@ import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
 import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
-import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
+import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers, sidesNotGiven } from "./pageMirror";
 import { placesSaid } from "./placesSaid";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { unmarked } from "../../../../lib/chem/askedAs";
@@ -755,14 +755,17 @@ export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: 
 
 /**
  * The rows that say where the donors of a metal in conformers made of `part` do not stand as they are drawn, and where nobody gave how
- * they stand: what was made shows one arrangement all the same, which is no answer (chem/pageMirror `arrangementsMade`).
+ * they stand: what was made shows one arrangement all the same, which is no answer (chem/pageMirror `arrangementsMade`). And so of an
+ * imine's N-H and its kind, whose side is asked about nowhere and is one or the other in 3D (chem/pageMirror `sidesNotGiven`).
  */
 export function arrangementRows(c: Pick<Conformers, "frames">, part: Model): { label: string; text: string }[] {
   const { otherwise, open } = arrangementsMade(c, part);
+  const sides = sidesNotGiven(part);
   const at = (atoms: readonly number[]) => placesSaid(atoms.map((i) => ({ of: "atom", atoms: [i] })), part);
   return [
     ...(otherwise.length ? [{ label: STEREO_ROW, text: `arrangement round ${at(otherwise)} not kept in 3D` }] : []),
     ...(open.length ? [{ label: STEREO_ROW, text: `arrangement round ${at(open)} not given: this is one it can have` }] : []),
+    ...(sides.length ? [{ label: STEREO_ROW, text: `cis or trans at ${placesSaid(sides.map((atoms) => ({ of: "double bond", atoms })), part)} not given: this is one it can have` }] : []),
   ];
 }
 

@@ -4676,7 +4676,10 @@ of its own, and Meno never chooses one for it.
   it, unsaid. Now each is counted, made and refused alike.
 
 The C=N's E/Z is left to the 3D structure: a molecule made in 3D from it
-has whichever the embedding places, as a single bond has its turn.
+has whichever the embedding places, as a single bond has its turn, and its
+card says that the side was not given (docs/WORKSPACE.md, *Atom numbers*).
+Where the drawing shows a side, the H on the N drawn as an atom, the 3D
+structure has that side; drawn as a formula again, it keeps it, its H drawn.
 
 ### A structure drawn's record (2026-10-22)
 

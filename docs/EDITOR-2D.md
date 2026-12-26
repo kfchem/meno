@@ -6849,7 +6849,8 @@ lipids each have their own way of being drawn, which it should know.
      bent as if it were stated. Which double bonds could have one is,
      until Meno's stereo units are in, the reader's own test: a group on
      each end, not in a ring of seven atoms or fewer, not cumulated, not a
-     C=N whose E/Z is none of its own (an amidine's), and not an end with
+     C=N whose E/Z is none of its own (an amidine's) unless its N bears an
+     H drawn as an atom, which would show a side, and not an end with
      two groups alike (`layout/drawn` `openDoubleBonds`). A double bond
      the text gives E or Z is drawn as given. A double bond drawn straight
      on carries no other mark of being open - not a plugin's either
