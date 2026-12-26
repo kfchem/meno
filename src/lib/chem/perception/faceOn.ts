@@ -26,7 +26,8 @@
  * - the atoms of a multi-centre bond.
  *
  * What the metal takes (`faceOnValence`): of an atom with a double or a triple bond of its own, a charge or an unpaired electron, nothing -
- * its electrons are the ligand's own; nor of a boron, which has none left over: each of its three is in a bond (a borole's B-H). Of one with none of these - the fifth carbon of a cyclopentadienyl drawn with its two double bonds, an
+ * its electrons are the ligand's own (but of the two ends of a chain of four or more with cumulated double bonds, a plain line each, one: a
+ * metallacyclocumulene's, `endsInPlane`); nor of a boron, which has none left over: each of its three is in a bond (a borole's B-H). Of one with none of these - the fifth carbon of a cyclopentadienyl drawn with its two double bonds, an
  * allyl's end, each atom of a ring drawn with no double bonds - one, over all the metals it is so bound to: the ring's odd electron, shared
  * with the metal as a bond is.
  *
@@ -208,6 +209,17 @@ function azolyl(s: FaceOnSystem, atoms: readonly FaceOnAtom[], bonds: readonly F
   return (without === 1 || without === 5) && !s.atoms.some((i) => atoms[i].el === "B") && ringOfFive(s, bonds);
 }
 
+/** Of a chain of four atoms or more with a line to each, one of its atoms between two double bonds, the two at its ends: the metal is in the chain's plane, on them as in the ring they make (a metallacyclocumulene), and over none of it. */
+function endsInPlane(s: FaceOnSystem, bonds: readonly FaceOnBond[], orders: readonly number[]): ReadonlySet<number> {
+  if (s.atoms.length < 4 || !s.lines.length) return new Set();
+  const near = new Map(s.atoms.map((i) => [i, [] as number[]]));
+  bonds.forEach((b, k) => {
+    if (!b.endpoints?.length && near.has(b.a) && near.has(b.b)) for (const i of [b.a, b.b]) near.get(i)!.push(orders[k]);
+  });
+  if (![...near.values()].some((of) => of.length === 2 && of.every((o) => o === 2))) return new Set();
+  return new Set([...near].flatMap(([i, of]) => (of.length === 1 ? [i] : [])));
+}
+
 /** The atoms of `systems` whose electrons are the ligand's own (`own`): a multiple bond within the ligand, a charge or an unpaired electron; and the bonds an atom has but those to metals, its hydrogens stated with them (`bonded`). */
 function ownElectrons(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], orders: readonly number[], systems: readonly FaceOnSystem[]): { own: Set<number>; bonded: (i: number) => number } {
   const own = new Set(systems.flatMap((s) => s.atoms).filter((i) => atoms[i].charge || atoms[i].radical));
@@ -236,6 +248,7 @@ export function faceOnValence(atoms: readonly FaceOnAtom[], bonds: readonly Face
   const shared = new Set<number>();
   for (const s of systems) {
     const ofAzolyl = azolyl(s, atoms, bonds, own);
+    const ends = endsInPlane(s, bonds, orders);
     /** Whether the metal has an electron of atom `i`, its line `line`, where it is not the ligand's own. */
     const gives = (i: number, line: number | undefined): boolean => {
       const { el } = atoms[i];
@@ -245,7 +258,8 @@ export function faceOnValence(atoms: readonly FaceOnAtom[], bonds: readonly Face
     };
     s.atoms.forEach((i, n) => {
       const line = s.lines[n] as number | undefined;
-      const takes = !shared.has(i) && (s.bridging || (!own.has(i) && gives(i, line))) ? 1 : 0;
+      const bondOfItsOwn = s.bridging || (ends.has(i) && !lent(bonds[line!]) && bonded(i) < 4);
+      const takes = !shared.has(i) && (bondOfItsOwn || (!own.has(i) && gives(i, line))) ? 1 : 0;
       if (takes) shared.add(i);
       if (line != null) lines.set(line, takes);
       else if (takes) held.set(i, 1);
