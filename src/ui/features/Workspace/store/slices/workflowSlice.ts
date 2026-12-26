@@ -1,6 +1,6 @@
 import type { Table } from "../../../../../lib/table";
 import { moveSteps } from "../../../../../lib/doc/takeSteps";
-import { gestureStep } from "../../../../../lib/doc/document";
+import { amendedState, gestureStep } from "../../../../../lib/doc/document";
 import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { givenOnly, valuesOf } from "../../../../../lib/options";
@@ -306,18 +306,28 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     holdUndo: (by: number) => {
       // (where they would come to, however many: a step running now and not there is taken away)
-      const gone = wf.runningGone(doc.getState(), doc.peek(by));
-      if (!gone.length) return false;
-      set({ askUndo: { by, steps: gone.length } });
+      const to = doc.peek(by);
+      const gone = wf.runningGone(doc.getState(), to);
+      if (!to || !gone.length) return false;
+      set({ askUndo: { by, to, steps: gone.map((s) => s.id) } });
       return true;
     },
     letUndo: (go: boolean) => {
       const asked = get().askUndo;
       set({ askUndo: null });
       if (!asked || !go) return;
+      // (to the page asked about, as many steps away as it is now: a step that came to its end meanwhile put its results on the page, one
+      //  step more - none, where it is no longer among them)
+      const way = Math.sign(asked.by);
+      let by = way;
+      for (let to = doc.peek(by); to && amendedState(to) !== amendedState(asked.to); to = doc.peek(by)) by += way;
+      if (!doc.peek(by)) return;
+      // (a step begun meanwhile that they would take away too: asked about first)
+      const gone = wf.runningGone(doc.getState(), doc.peek(by));
+      if (gone.some((s) => !asked.steps.includes(s.id))) return set({ askUndo: { by, to: asked.to, steps: [...new Set([...asked.steps, ...gone.map((s) => s.id)])] } });
       // (stopped as deleting them stops them: their jobs, and their files once ended)
-      for (const step of wf.runningGone(doc.getState(), doc.peek(asked.by))) forgetJobs(step);
-      moveSteps(doc, asked.by);
+      for (const step of gone) forgetJobs(step);
+      moveSteps(doc, by);
     },
     putDownProcedure: (id: string, x: number, y: number) => {
       const procedure = proceduresSaved().find((p) => p.id === id);

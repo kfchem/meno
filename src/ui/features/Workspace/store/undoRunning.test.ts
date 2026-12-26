@@ -13,7 +13,8 @@ vi.mock("../../../../lib/jobs", async (actual) => ({
 
 const { connectStoreToDocument, createEditorStore } = await import(".");
 const { createWorkspaceDocument } = await import("../document");
-const { setRunning } = await import("../workflow/model");
+const { setRan, setRunning } = await import("../workflow/model");
+const { undoAsked } = await import("../workflow/deleteAsked");
 
 /** A canvas with an Input set wired into a step whose job runs - as a run leaves it, amended, no step to undo. */
 function running() {
@@ -43,7 +44,7 @@ describe("an undo that would take away a running step", () => {
     expect(st().wires).toHaveLength(0);
     const depth = doc.history().undoDepth;
     expect(st().holdUndo(-1)).toBe(true);
-    expect(st().askUndo).toEqual({ by: -1, steps: 1 });
+    expect(st().askUndo).toMatchObject({ by: -1, steps: [step] });
     expect(st().steps.map((s) => s.id)).toEqual([step]);
     expect(doc.history().undoDepth).toBe(depth);
   });
@@ -76,7 +77,7 @@ describe("an undo that would take away a running step", () => {
     const run = { at: 2, input: "k", options: {}, jobs: [{ id: "job-2", entries: [0], reads: [] }], kind: "conformers" as const };
     doc.amend((d) => setRunning(d, step, run), { unsaved: true });
     expect(st().holdUndo(1)).toBe(true);
-    expect(st().askUndo).toEqual({ by: 1, steps: 1 });
+    expect(st().askUndo).toMatchObject({ by: 1, steps: [step] });
   });
 });
 
@@ -90,7 +91,7 @@ describe("many steps back at once that would take away a running step", () => {
     const { doc, st, step } = running();
     const depth = doc.history().undoDepth;
     expect(st().holdUndo(-2)).toBe(true);
-    expect(st().askUndo).toEqual({ by: -2, steps: 1 });
+    expect(st().askUndo).toMatchObject({ by: -2, steps: [step] });
     expect(st().steps.map((s) => s.id)).toEqual([step]);
     expect(doc.history().undoDepth).toBe(depth);
   });
@@ -103,5 +104,45 @@ describe("many steps back at once that would take away a running step", () => {
     expect(st().steps).toHaveLength(0);
     expect(doc.history().undoDepth).toBe(depth - 2);
     await vi.waitFor(() => expect(asked.stopped).toContain("job-1"));
+  });
+});
+
+/** The page changes while the question stands: the step comes to its end, and what it gave is one step more to undo; or another begins to run. */
+describe("an undo asked about while its step runs, answered later", () => {
+  const RUN = "Its jobs are stopped, and their files go with it.";
+  it("goes to the page it was asked for, the step's results with it, and says no longer that it runs", () => {
+    const { doc, st, step } = running();
+    const depth = doc.history().undoDepth;
+    st().holdUndo(-2);
+    expect(undoAsked(st())).toEqual({ title: "Delete a step that is running?", message: RUN, label: "Delete step" });
+    doc.edit("run", (d) => setRan(setRunning(d, step, undefined), step, { at: 2, ok: true, said: "3 conformers", input: "k" }));
+    expect(undoAsked(st())).toEqual({ title: "Delete the step?", message: "Redo brings it back until the workspace is closed.", label: "Delete step" });
+    st().letUndo(true);
+    expect([st().steps.length, st().askUndo, doc.history().undoDepth]).toEqual([0, null, depth - 2]);
+  });
+
+  it("asks again where another it takes away has begun to run since, and then stops both", async () => {
+    const { doc, st, step } = running();
+    const other = st().addStep("conformers", "confsweep", 20, 0);
+    st().holdUndo(-3);
+    expect(st().askUndo!.steps).toEqual([step]);
+    doc.amend((d) => setRunning(d, other, { at: 3, input: "k", options: {}, jobs: [{ id: "job-3", entries: [0], reads: [] }], kind: "conformers" as const }), { unsaved: true });
+    st().letUndo(true);
+    expect([st().steps.length, st().askUndo!.steps]).toEqual([2, [step, other]]);
+    expect(undoAsked(st())!.title).toBe("Delete steps that are running?");
+    st().letUndo(true);
+    expect([st().steps.length, st().askUndo]).toEqual([0, null]);
+    await vi.waitFor(() => expect(asked.stopped).toContain("job-3"));
+  });
+
+  it("does nothing where the page it was asked for is no longer among the steps: a redo's, once something is done", () => {
+    const { doc, st, step } = running();
+    st().removeStep(step, true);
+    doc.undo();
+    doc.amend((d) => setRunning(d, step, { at: 4, input: "k", options: {}, jobs: [], kind: "conformers" as const }), { unsaved: true });
+    st().holdUndo(1);
+    doc.edit("run", (d) => setRan(setRunning(d, step, undefined), step, { at: 5, ok: true, said: "done", input: "k" }));
+    st().letUndo(true);
+    expect([st().steps.length, st().askUndo]).toEqual([1, null]);
   });
 });

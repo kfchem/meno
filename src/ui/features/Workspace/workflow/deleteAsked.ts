@@ -70,6 +70,19 @@ export function deleteAsked(page: Parameters<typeof heldOwn>[0] & Parameters<typ
   return { title: `Delete ${listed(things)}?`, message: words(...said), label };
 }
 
+/** The question asked before an undo or a redo that takes away steps that were running as it was asked for (`askUndo`): of those still there, as each is now. None where none is asked. */
+export function undoAsked(st: Pick<EditorState, "askUndo" | "steps">): DeleteQuestion | null {
+  const ask = st.askUndo;
+  if (!ask) return null;
+  const steps = st.steps.filter((s) => ask.steps.includes(s.id));
+  const running = steps.filter((s) => s.running).length;
+  const [one, label] = [steps.length <= 1, steps.length <= 1 ? "Delete step" : "Delete steps"];
+  // (all come to their end while it was asked: their results go with them)
+  if (!running) return { title: `Delete ${several(Math.max(1, steps.length), "the step", "steps")}?`, message: `${ask.by < 0 ? "Redo" : "Undo"} brings ${one ? "it" : "them"} back until the workspace is closed.`, label };
+  if (running < steps.length) return { title: `Delete ${steps.length} steps?`, message: `${running === 1 ? "One is running: its jobs are stopped, and their files go with it." : `${running} are running: their jobs are stopped, and their files go with them.`}`, label };
+  return { title: one ? "Delete a step that is running?" : "Delete steps that are running?", message: one ? "Its jobs are stopped, and their files go with it." : "Their jobs are stopped, and their files go with them.", label };
+}
+
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**

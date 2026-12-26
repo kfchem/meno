@@ -24,7 +24,9 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * whether the drawing carries stereo that it does not write. Written: its
  * constitution, bonds in Kekulé form, each atom's hydrogens as Meno counts
  * them, a label that stands for a group - OH, Ph, NO2, Boc - as the
- * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it), one
+ * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it) -
+ * and one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or
+ * cod on an iron, bound by each of the atoms it is bound by -, one
  * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*"; a lent bond, an
  * arrow or a coordination line, in its one form (`lentFormDrawn`): between
  * two main-group atoms a single bond with its charges, Me3N->O as
@@ -230,7 +232,7 @@ export type DrawnWritten = {
 
 /** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
 function ringsByAtoms(given: Model, from?: Map<number, number>) {
-  const stood = lentFormDrawn(labelsDrawnOut(given, from));
+  const stood = lentFormDrawn(labelsDrawnOut(given, from, false, true));
   const hs = undrawnHydrogens(stood);
   return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
 }

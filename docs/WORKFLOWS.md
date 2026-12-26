@@ -2373,7 +2373,10 @@ is not held to one.
   undo, or a redo, that would take a running step away (the step made, a
   delete undone and the step run again): it asks the same; answered yes,
   the step's jobs are stopped as deleting it stops them, and the undo is
-  done; cancelled, the history stays where it was. An undo that takes
+  done; cancelled, the history stays where it was. It goes to the page it
+  was asked for: a step that comes to its end while the question stands
+  puts its results on the page, the question says no longer that it runs,
+  and *Delete step* takes it and its results away. An undo that takes
   away only the wire into a running step is done at once: the step runs
   on, on what came in.
 - **Drawn another way, a structure is no change** (flow `stateOf`): its
@@ -3010,7 +3013,10 @@ Decided while building it, for the maintainer to confirm:
 - **Showing a run again** puts its results in the result set and makes
   it what the step last did - one step to undo - and keeps what was shown
   among the runs in its place. The step's options stay as they are: where
-  they differ from the run shown, its card says *Changed*.
+  they differ from the run shown, its card says *Changed*. A run whose
+  results its file did not have - a chart's, saved before a run kept one -
+  puts none there: what stands stays, and the card says whose it is beside
+  the run's own words (*4 points · results from 14:05*).
 - **What the chemist changed in a result is kept**, whichever way another
   takes its place. What a run is kept with is what its sets hold as the
   next one takes over: a molecule renamed, a structure's atom moved, are in

@@ -286,3 +286,11 @@ describe("an axis kept with the neighbours its sense is taken against", () => {
     expect(keptBondMoved({ set: { refs: [1, 3], cis: true, ends: [1, 2] } }, new Map([[1, 7], [2, 6], [3, 8]]))).toEqual({ set: { refs: [7, 8], cis: true, ends: [7, 6] } });
   });
 });
+
+describe("a wavy bond, its narrow end not said", () => {
+  it.each([["from the carbon to the hydrogen", 1, 4], ["from the hydrogen to the carbon", 4, 1]])("drawn %s keeps the carbon's configuration as not known, and nothing of the hydrogen", (_, a, b) => {
+    const m = butanol();
+    const wavy = { atoms: m.atoms.map((x) => (x.id === 4 ? { ...x, el: "H" } : x)), bonds: m.bonds.map((x) => (x.id === 12 ? { id: 12, a, b, order: 1 as const, stereo: "wavy" as const } : x)) } as Model;
+    expect([...keptFrom(wavy, readingOf(wavy)).atoms]).toEqual([[1, "open"]]);
+  });
+});
