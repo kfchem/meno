@@ -30,6 +30,8 @@ import { cageViews } from "../layout/recognised";
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
 /** What a stereocentre whose configuration nothing drawn at it states says: no wedge, no line, no depth read. */
 export const NOT_DRAWN = "A stereocentre whose configuration is not drawn: none is read.";
+/** What is said of a stereocentre whose wedge or hash states nothing, two of its bonds in one line or on one another (from2d `IN_LINE`). */
+export const WEDGE_OPEN = "A wedge or hash is drawn at this stereocentre, but its bonds do not say which way it points: no configuration is read.";
 
 /** What a label reads as - an element, with its charge, or a label Meno keeps as a group's name - or null, where it reads as nothing. */
 export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number; /** How many D it writes on its atom, each an atom of its own. */ deuterium?: number } | null;
@@ -190,6 +192,8 @@ const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
 const SHORT_END = 0.72;
+/** The same of a hash, which is measured from its corner, not from its first line, a tenth of a bond on. */
+const SHORT_HASH = 0.8;
 /** What is said of an open end drawn longer than `LONG_END`. */
 export const LONG_OPEN = "Its bond is drawn far longer than the figure's others, with no label at its end: it may be a line beside the structure.";
 /** The longest a bond's open end with no label is drawn, in the figure's bonds: a longer line may be a pointer, an axis or a bar that touches the structure. */
@@ -552,8 +556,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. The drawing is read as the page
   // reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`: its wedges, its hashed and bold lines, a ring's depth
   // recognised, a cage's fit), and the core's one answer asked of it with what that reads (lib/chem/identity `placesOpen`): each centre
-  // left open - none read, and one would say something, every other place left open held as it stands - with no wedge narrow at it and
-  // no wavy bond, which says "either", is said; why, where its lines say why (lib/layout/drawn `linesOpen`)
+  // left open - none read, and one would say something, every other place left open held as it stands - with no wavy bond, which says
+  // "either", is said; why, where its lines say why (lib/layout/drawn `linesOpen`), and where it has a wedge or a hash, that it says nothing
   const shown = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.a));
   const wavy = new Set(bonds.filter((b) => b.stereo === "wavy").flatMap((b) => [b.a, b.b]));
   const around: number[][] = atoms.map(() => []);
@@ -593,12 +597,12 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   const places = placesOpen(identityRead(atoms, drawing, stated));
   // (one read by how its cage lies, no mark at it: so said, for a cage may be drawn so with no configuration meant - a camphor)
   atoms.forEach((a, i) => a.centre && stated.tetra.has(i) && (a.unsure ??= []).push(CAGE_READ));
-  const open = atoms.flatMap((_, i) => (shown.has(i) || wavy.has(i) || places.centre(i) !== "open" ? [] : [i]));
+  const open = atoms.flatMap((_, i) => (wavy.has(i) || places.centre(i) !== "open" ? [] : [i]));
   if (open.length) {
     const why = linesOpen(drawing.atoms, drawing.bonds);
     for (const i of open) {
       const words = why.get(i);
-      (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
+      (atoms[i].unsure ??= []).push(shown.has(i) ? WEDGE_OPEN : crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
     }
   }
   // (a corner of a cage with no wedge, where others have theirs, and not read by how the cage lies: said, though the others leave it one way only)
@@ -614,7 +618,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     const drawn = read.bond && other.box ? Math.hypot(Math.max(other.box[0] - a.x, 0, a.x - other.box[2]), Math.max(other.box[1] - a.y, 0, a.y - other.box[3])) / read.bond : Infinity;
     // (one read from shapes: a dash or a sign by the label may have been read as a bond)
     const line = other.shaped ? drawn : Infinity;
-    if (long < SHORT_END || line < (long > STUB.from && long < STUB.to ? STUB.atBond : STUB.line)) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    if (long < (b.stereo === "down" && b.b === i ? SHORT_HASH : SHORT_END) || line < (long > STUB.from && long < STUB.to ? STUB.atBond : STUB.line)) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
     // (far off a wide label's atom, its line from the label's edge no longer than a bond: it is not long)
     if (long > LONG_END && drawn > STUB.to) (atoms[i].unsure ??= []).push(LONG_OPEN);
   });

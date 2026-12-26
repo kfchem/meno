@@ -2360,9 +2360,13 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     }
   }
   for (const g of groups) {
-    // (a wedge's or a hash's narrow end lies where the atom is; a bond's plain end may stop short of it)
+    // (a wedge's narrow end lies where the atom is; a bond's plain end may stop short of it. A hash's lies at the first of its lines, up to
+    // a tenth of a bond from its atom: it gives way to a wedge's, and to plain lines that end at one point)
     const narrow = g.filter((e) => e.side === 0 && drawnBonds[e.bond].stereo && drawnBonds[e.bond].stereo !== "wavy");
-    const at = (narrow.length ? narrow : g).reduce((p, e) => ({ x: p.x + e.p.x / (narrow.length || g.length), y: p.y + e.p.y / (narrow.length || g.length) }), { x: 0, y: 0 });
+    const tips = narrow.filter((e) => drawnBonds[e.bond].stereo === "up");
+    const plain = narrow.length && !tips.length ? g.filter((e) => drawnBonds[e.bond].order === 1 && !drawnBonds[e.bond].stereo && !drawnBonds[e.bond].either) : [];
+    const corner = plain.filter((e) => plain.some((f) => f !== e && dist(e.p, f.p) < ONE_POINT * bond));
+    const at = middleOf([tips, corner, narrow, g].find((of) => of.length)!.map((e) => e.p));
     const n = atoms.length;
     atoms.push({ x: at.x, y: at.y });
     for (const e of g) atomOfEnd.set(e, n);
@@ -3201,6 +3205,9 @@ function segmentsCross(a: Point, b: Point, p: Point, q: Point, m: Point): boolea
   const along = dot(unit(a, b), { x: m.x - a.x, y: m.y - a.y });
   return along > 0 && along < dist(a, b);
 }
+
+/** How near two lines' ends lie to be drawn to one point, in bonds: a corner's lines meet there but for the rounding of a file, or of a picture traced. */
+const ONE_POINT = 0.04;
 
 const middleOf = (pts: readonly Point[]): Point => pts.reduce((p, q) => ({ x: p.x + q.x / pts.length, y: p.y + q.y / pts.length }), { x: 0, y: 0 });
 

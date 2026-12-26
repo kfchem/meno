@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
 import { shapesOf, type FigureDrawn, type FigureLetter, type FigurePath } from "../../../../lib/figure/drawn";
 import { EVEN_RING, figureBond, UNEVEN_LINE } from "../../../../lib/figure/read";
-import { BOLD_BAR, LONG_OPEN } from "../../../../lib/figure/structure";
+import { BOLD_BAR, LONG_OPEN, WEDGE_OPEN } from "../../../../lib/figure/structure";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/cleanUp";
@@ -187,7 +187,8 @@ describe("a wedge with a thick line's end beside it is a bond", () => {
 
   it("1-chloro-1-fluoroethane, its chlorine on a hash, a bar over the fluorine's wedge as wide as sixteen lines: a bond read of the bar is said, for the hash's lines are the bonds' width", () => {
     const hashed = around([[30, "wedge", "F"], [150, "hash", "Cl"], [270, "line", ""]]);
-    expect(read(hashed)).toMatchObject({ formula: "C2H4ClF", said: [] });
+    // (a wedge and a hash with a plain bond, 120 degrees apart each, state no side for the fourth: so said)
+    expect(read(hashed)).toMatchObject({ formula: "C2H4ClF", said: [WEDGE_OPEN] });
     for (const width of [10, 11]) expect([width, read(hashed, thick(width, 6, 80, 10)).said.includes(BOLD_BAR)]).toEqual([width, true]);
   });
 

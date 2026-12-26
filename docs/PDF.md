@@ -2448,7 +2448,8 @@ it where it lies out of view.
   - a bond drawn twice over, its lines not quite the same ones - a line, a
     wedge or a letter's shape drawn again on itself is seen once, and is
     read once (`withoutCopies`), with nothing said;
-  - a bond's open end drawn short, as a bond to a label is, with no label
+  - a bond's open end drawn short (under 0.72 of a bond, a hash under 0.8),
+    as a bond to a label is, with no label
     read at it - a letter there not read (an I set alone), or a wavy line
     across it, the point a group is attached at: never a methyl, sure
     ("Its bond is drawn short, as one to a label is, but no label is read
@@ -2502,7 +2503,11 @@ it where it lies out of view.
     stereocentres states neither: none is read here." - the one sentence
     the page's mark on such a centre gives too, `lineOpenSaid`); four plain bonds
     as a cross, the Fischer cross's words; else "A stereocentre whose
-    configuration is not drawn: none is read.". A wedge of which the
+    configuration is not drawn: none is read.". One with a wedge
+    or a hash that states nothing - its other bonds in one line, or on one
+    another - says that too. A centre lies where its plain lines meet, or
+    at the tip of a wedge, not at the first line of a hash, which is drawn
+    up to a tenth of a bond off it. A wedge of which the
     figure shows only the nearer end is narrow at the end that is a place
     for a configuration, nothing read (the same answer) - a sulfoxide's
     S, a phosphine's P among them;
@@ -2588,7 +2593,9 @@ being arrows.
   chevron of two strokes or an outline; or a single barb, a half head's.
   Two strokes that each go on at their far end into another line, not one
   line from the one to the other, are bonds: prismane's top corner over the
-  bond broken behind it.
+  bond broken behind it. So are two strokes under a third as thick as the
+  line that ends by them: a thick line drawn over a structure takes none
+  of its bonds for a head.
   A head may be small beside the bonds, as RDKit's reaction drawing
   draws one - a twelfth of a bond - but is two of its line's widths long
   at least. It narrows to its point: a quarter of its length back from
