@@ -3,14 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 // (the app's reader played here: a figure drawn - empty, unless a test sets one - or one that cannot be read)
 const answers: ((ok: boolean) => void)[] = [];
 let drawing: unknown = { paths: [], letters: [], pictures: [] };
+let objects: { kind: "text" | "path"; box: [number, number, number, number] }[] = [];
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => true,
   invoke: () => new Promise((done, fail) => answers.push((ok) => (ok ? done(drawing) : fail(new Error("no"))))),
 }));
-vi.mock("../../../../lib/pdf/figures", async (real) => ({ ...(await real<object>()), objectsHad: () => [], figuresHad: () => null, figuresOn: async () => [] }));
+vi.mock("../../../../lib/pdf/figures", async (real) => ({ ...(await real<object>()), objectsHad: () => objects, figuresHad: () => null, figuresOn: async () => [] }));
 vi.mock("../../../../lib/pdf/text", () => ({ textHad: () => null }));
 
-const { figureStructuresHad, figureStructuresOn } = await import("./pdfStructures");
+const { figureStructuresHad, figureStructuresOn, pdfPageLabels } = await import("./pdfStructures");
 const { noteBusy, CALM_MS } = await import("../../../../lib/core/calm");
 const { readFileSync } = await import("node:fs");
 const { join } = await import("node:path");
@@ -19,7 +20,7 @@ const answer = async (ok: boolean) => {
   await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
   answers.shift()!(ok);
 };
-const { labelPlaces } = await import("./compoundIndex");
+const { labelPlaces, wideLeft } = await import("./compoundIndex");
 const FIG: [number, number, number, number][] = [[0, 0, 100, 100]];
 
 describe("a figure's structures, waited for", () => {
@@ -122,5 +123,30 @@ describe("where a figure is read", () => {
     expect(here).not.toMatch(/\bpageStructuresOf\b|JSON\.parse/);
     expect(here).toContain("figureReadOff");
     expect(here).toContain('"pdf_figure_raw"');
+  });
+});
+
+describe("a drawing as wide as its page, left out of its figures", () => {
+  const line = (pts: [number, number][], close = false) => ({ fill: null, stroke: "#000000ff", width: 0.6, d: [...pts.map(([x, y], i) => [i ? "L" : "M", x, y]), ...(close ? [["Z"]] : [])] });
+  const words: typeof objects = [50, 62, 74].map((y) => ({ kind: "text", box: [60, y, 530, y + 9] }));
+  const [w, h] = [14.4 * 0.866, 7.2];
+  const chain = Array.from({ length: 40 }, (_, i): [number, number] => [60 + i * w, 260 + (i % 2 ? h : 0)]);
+
+  it("is counted on its page where it reads as a structure from edge to edge, and a frame there is not", async () => {
+    objects = [...words, { kind: "path", box: [60, 260, 60 + 39 * w, 260 + h] }];
+    drawing = { paths: [line(chain)], letters: [], pictures: [] };
+    const read = pdfPageLabels("wide")(4);
+    await answer(true);
+    expect(await read).toEqual([]);
+    expect(wideLeft("wide")).toEqual([4]);
+    // (a frame of four lines, two of them as long as it is wide; a graph's line of a few long stretches; and a short chain in a shape across the page)
+    for (const paths of [[line([[60, 260], [546, 260], [546, 380], [60, 380]], true)], [line([[60, 260], [141, 300], [222, 260], [303, 300], [384, 260], [465, 300], [546, 260]])], [line(chain.slice(0, 12))]]) {
+      drawing = { paths, letters: [], pictures: [] };
+      const other = pdfPageLabels("frame")(4);
+      await answer(true);
+      await other;
+      expect(wideLeft("frame")).toEqual([]);
+    }
+    objects = [];
   });
 });

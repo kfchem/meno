@@ -12,7 +12,7 @@
 import { styleOf } from "../../../../lib/chem/style";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
-import { figuresRead, indexGoing, indexProgress, onIndexGrown } from "./compoundIndex";
+import { figuresRead, indexGoing, indexProgress, onIndexGrown, wideLeft } from "./compoundIndex";
 import type { WorkspaceDocument } from "../document";
 import { findSet } from "../workflow/flow";
 import { onPageOrder } from "../pdfMake";
@@ -94,7 +94,7 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[]): voi
   const say = () => {
     const parts = from.map(({ sha256, id: pdf, name, pages }): PdfFill => {
       const progress = indexProgress(sha256) ?? { read: 0, of: pages.length };
-      return { sha256, pdf, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), ...(from.length > 1 ? { name } : {}) };
+      return { sha256, pdf, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), wide: wideLeft(sha256), ...(from.length > 1 ? { name } : {}) };
     });
     const fill: CompoundFill = { ...parts[0], ...(parts.length > 1 ? { rest: parts.slice(1) } : {}) };
     useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: fill } }));

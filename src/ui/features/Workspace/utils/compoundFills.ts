@@ -11,7 +11,7 @@ import { create } from "zustand";
  * read now; how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
  * whose structures are not taken.
  */
-export type PdfFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[]; pictures: number[]; name?: string };
+export type PdfFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
 /** How a set stands as it fills: how its PDF does - or, of one filled from several, how the first of them does, and the `rest` in their order, each by its `name`. */
 export type CompoundFill = PdfFill & { rest?: PdfFill[] };
 
@@ -32,13 +32,18 @@ export function fillReading(fill: CompoundFill | undefined, pdfs?: readonly stri
   return now ? `reading p. ${Math.min(now.read + 1, now.of)} of ${now.of}${parts.length > 1 && now.name ? ` of ${now.name}` : ""}` : null;
 }
 
-/** What a set's table head says of the figures that are pictures, which gives none of their structures - and, resting on it, their pages: nothing where there is none. */
-export function fillPictures(fill: CompoundFill | undefined, pdfs?: readonly string[]): { said: string; pages: string } | null {
+/** What a set's table head says of what gives none of its structures, `pagesOf` each PDF - and, resting on it, their pages: nothing where there is none. */
+function fillLeft(fill: CompoundFill | undefined, pdfs: readonly string[] | undefined, pagesOf: (p: PdfFill) => readonly number[], [one, more]: [string, string]): { said: string; pages: string } | null {
   const parts = fillParts(fill, pdfs);
-  const n = parts.reduce((all, p) => all + p.pictures.length, 0);
+  const n = parts.reduce((all, p) => all + pagesOf(p).length, 0);
   if (!n) return null;
-  return { said: `${n.toLocaleString("en-US")} ${n === 1 ? "figure is a picture" : "figures are pictures"}`, pages: parts.flatMap((part) => (part.pictures.length ? [inPdf(part, [...new Set(part.pictures.map((p) => `p. ${p + 1}`))].join(", "), parts)] : [])).join("; ") };
+  return { said: `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`, pages: parts.flatMap((part) => (pagesOf(part).length ? [inPdf(part, [...new Set(pagesOf(part).map((p) => `p. ${p + 1}`))].join(", "), parts)] : [])).join("; ") };
 }
+
+/** Of the figures that are pictures (`fillLeft`). */
+export const fillPictures = (fill: CompoundFill | undefined, pdfs?: readonly string[]) => fillLeft(fill, pdfs, (p) => p.pictures, ["figure is a picture", "figures are pictures"]);
+/** Of the drawings as wide as their page, left out (`fillLeft`). */
+export const fillWide = (fill: CompoundFill | undefined, pdfs?: readonly string[]) => fillLeft(fill, pdfs, (p) => p.wide ?? [], ["drawing as wide as the page left out", "drawings as wide as the page left out"]);
 
 /** Each set of a PDF's compounds filling - or filled - this session, by its workspace and id (`fillKey`). */
 export const useCompoundFills = create<{ fills: Record<string, CompoundFill> }>(() => ({ fills: {} }));

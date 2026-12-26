@@ -12,7 +12,7 @@ import { partOf } from "../chem/cleanUp";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillParts, fillPictures, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
+import { fillOf, fillParts, fillPictures, fillWide, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
 import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
@@ -237,16 +237,19 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const unread = notRead.length ? `${notRead.reduce((k, p) => k + p.unread.length, 0)} not read` : null;
   const pictures = fillPictures(fill, filledFrom);
   const picturesTitle = pictures ? `Figures that are pictures, their structures not taken: ${pictures.pages}. Draw a box round one in the PDF to read it as a structure.` : undefined;
+  const wide = fillWide(fill, filledFrom);
+  const wideTitle = wide ? `Drawings as wide as the page, not taken: ${wide.pages}. Draw a box round one in the PDF to read it as a structure.` : undefined;
   const unreadTitle = notRead.length ? `Numbered structures that could not be read: ${notRead.map((p) => inPdf(p, pagesSaid([...new Set(p.unread.map((u) => u.page + 1))]), parts)).join("; ")}. Point at each in the PDF to read it again.` : undefined;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-white text-xs text-gh-black">
       <div className="h-9 shrink-0 flex items-center gap-2 px-3 border-b border-gh-line">
-        <span className="flex-1 min-w-0 truncate text-gh-gray" title={[unreadTitle, picturesTitle].filter(Boolean).join("\n") || name}>
+        <span className="flex-1 min-w-0 truncate text-gh-gray" title={[unreadTitle, picturesTitle, wideTitle].filter(Boolean).join("\n") || name}>
           {picked.length ? `${picked.length.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
           {reading ? ` · ${reading}` : ""}
           {unread ? ` · ${unread}` : ""}
           {pictures ? ` · ${pictures.said}` : ""}
+          {wide ? ` · ${wide.said}` : ""}
         </span>
         {copied && <span className="shrink-0 text-gh-gray">{copied}</span>}
         <button onClick={putOnPage} disabled={!picked.length} title="The rows chosen, copied as a set of their own beside this one" className={BUTTON}>
