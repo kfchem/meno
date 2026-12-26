@@ -150,6 +150,9 @@ const PLUS_LEAST_PT = 2.5;
 const CONDITIONS_PT = 24;
 const SHORT_WORD_PT = 40;
 const NUMBER_PT = 14;
+/** What is written under one compound - its number, its name, its yield - is this many lines at most, each the last one's height below it at most, under a compound this wide at most: more is a column's, a wider figure a scheme. */
+const UNDER_LINES = 3;
+const COMPOUND_WIDE_PT = 150;
 /**
  * A charge drawn by a word - a ring with its sign, or a sign set high - is
  * this large at most, and this near the word; a counter-ion so marked is
@@ -333,7 +336,9 @@ export function figuresOf(objects: readonly PageObject[], wordsIn?: (box: Box) =
       const was = b;
       b = words.reduce((acc, w) => (labelOf(g, was, w) && !ruled.some((r) => between(r, g, w)) ? union(acc, w) : acc), b);
     }
-    return b;
+    // (what is written under one compound, whole: a third line of it, or one wider than a short word a little way off)
+    const under = writtenUnder(g, words);
+    return under && !ruled.some((r) => between(r, g, under)) ? union(b, under) : b;
   });
   // (none that is a page scanned after all - most of the page, most of it
   // picture, and the page's words within it: its picture in strips further
@@ -377,6 +382,25 @@ function withIons(figures: Box[], words: readonly Box[], charges: readonly Box[]
     }
   }
   return out;
+}
+
+/**
+ * What is written under a compound `g`, as one box: the lines of words from `NUMBER_PT` under it down, each no wider than the compound
+ * and within its width, `UNDER_LINES` at most. None where there are more, or where one runs on past the compound to a side: a column's.
+ */
+function writtenUnder(g: Box, words: readonly Box[]): Box | null {
+  if (g[2] - g[0] > COMPOUND_WIDE_PT) return null;
+  const below = words.filter((w) => w[1] >= g[3] - 1 && w[0] < g[2] && w[2] > g[0]).sort((a, b) => a[1] - b[1]);
+  const lines: Box[] = [];
+  for (const w of below) {
+    const last = lines[lines.length - 1];
+    // (words side by side are one line)
+    if (last && w[1] < (last[1] + last[3]) / 2) lines[lines.length - 1] = union(last, w);
+    else if (w[1] - (last ? last[3] : g[3]) <= (last ? last[3] - last[1] : NUMBER_PT)) lines.push(w);
+    else break;
+  }
+  if (!lines.length || lines.length > UNDER_LINES || lines.some((l) => l[0] < g[0] - LABEL_PT || l[2] > g[2] + LABEL_PT)) return null;
+  return lines.reduce(union);
 }
 
 /** Whether a rule - level or upright - lies between a figure and a word: across the way from the one to the other, over all the span they share. */
