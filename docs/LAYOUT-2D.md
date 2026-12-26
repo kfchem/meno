@@ -3608,7 +3608,8 @@ differ: a structure placed keeps every group drawn out.
   `fewestNamed`). It is first drawn out whole, and stays so where that
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
   another or on a bond, two atoms not bound to each other nearer than half
-  of the drawing's own middle bond, a label's letters on a bond) and shows
+  of the drawing's own middle bond, a label's letters on a bond as wide as
+  it is drawn) and shows
   what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
@@ -3676,8 +3677,14 @@ differ: a structure placed keeps every group drawn out.
     again from there.
   - Not turned or set out: a chelate, a ligand held by a ring's face
     elsewhere too (dppf), and any ligand of a metal drawn in space, with a
-    wedge on it, of six donors, or of four that are each a ligand of its
-    own, which stand as an X or a cross. A side the chemist set for a label
+    wedge on it, or of six donors. Four donors that are each a ligand of
+    its own stand as an X or a cross, and stay there: what is on one of
+    them is turned about it, as the C(CH3)(CF3)2 on an O of Schrock's
+    catalyst is, whose F stood right after the NDipp. A bond that says
+    nothing of a wedge, as those read from a SMILES do, has none, so a
+    complex pasted is cleared as the one put down by its name is. Two
+    ligands' labels on each other are cleared where neither is the metal's
+    or a donor's too: a mesylate's O on an OPh. A side the chemist set for a label
     stays as set. Clear is measured of the letters' outlines, the room the
     page keeps round a label asked for first and no touch second; where
     nothing tried is clear, the drawing with the fewest such places is

@@ -5769,7 +5769,9 @@ All hover-based, as above.
     resonance forms, and a line with no head, number nothing. Each number
     is text that belongs to its structure, as above: bold, centred a
     line's height under its drawn box - under the structure's own text,
-    where that stands below it - and marked as the compound's number
+    where that stands below it; where a table is there, at the nearest
+    place clear of it and of what else is drawn (of the table its structure
+    stands in, clear of its lines and words) - and marked as the compound's number
     (`Caption.number`). Asked again - a step added, a compound drawn or
     moved - the numbers written before are written anew where they stand,
     set as their first letter was; text typed under a structure is left
@@ -6412,7 +6414,9 @@ All hover-based, as above.
     table's left edge and its top stay. No narrower than a letter's size; as
     wide as another column of the table, or something near, where it comes
     near that width (docs/PRESENTING.md, *Guides*), the mark of it over that
-    column where it is now. One step a drag.
+    column where it is now - but never one narrower than its own longest word,
+    which would break in itself: a first column *Entry* beside one of *Yield*
+    keeps the width it is dragged to. One step a drag.
     Double-clicked, the column is as wide as its cells again. So too while the table is typed
     in, the caret staying where it is: the drag is a step of its own, undone
     once the typing has ended. The width is in
@@ -7663,7 +7667,7 @@ traced from reference drawings.
   Save As… (Ctrl/Cmd+Shift+S) and Open… (Ctrl/Cmd+O), which were on the
   menu on empty space before (the maintainer); Export is on the selection's menu; Clean-up
   and 3D structures of everything are Select all and the selection's menu
-  (or Ctrl/Cmd+Shift+K on nothing); a SMILES is drawn from Quick Add.
+  (or Ctrl/Cmd+Shift+K on nothing, with nothing selected); a SMILES is drawn from Quick Add.
   (Meno's menu, from its logo, held them until 2026-10-10.) Open adds a
   file to the workspace in front, never over what is drawn; a file
   dropped on the drawing is added to it, where it is dropped.

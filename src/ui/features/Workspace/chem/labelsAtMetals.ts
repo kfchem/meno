@@ -47,8 +47,8 @@ type Placed = readonly Drawn[];
 type Tried = { at: Placed; lying: number };
 /** Where a label comes too near something: the labels, by atom, and the two atoms of the line, where it is one. */
 type Lies = { labels: number[]; line: number[] };
-/** An atom with what may be turned about it: its neighbours, and those turned - each with all that hangs on it -, the smallest first. A metal's: its donors, and the ligands held by one atom; a donor's: a methyl on the N of a chelate. */
-type Hub = { at: number; next: readonly number[]; metal: boolean; turned: readonly { by: number; atoms: ReadonlySet<number> }[] };
+/** An atom with what may be turned about it: its neighbours, and those turned - each with all that hangs on it -, the smallest first. A metal's: its donors, and the ligands held by one atom; a donor's: a methyl on the N of a chelate. `stands`: a metal whose donors stay where they are, so that a ligand is turned about its donor alone. */
+type Hub = { at: number; next: readonly number[]; metal: boolean; stands?: boolean; turned: readonly { by: number; atoms: ReadonlySet<number> }[] };
 
 /** `m` with every label at a metal clear of the others and of the other ligands' bonds, in each of Meno's styles and in `style`; `m` itself where all are, or where nothing tried is clearer. `still`: no atom of it may move, its labels alone turned. A side the chemist set (`labelSide`) is read as they set it, whatever is tried. */
 export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = false): Model {
@@ -89,7 +89,7 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
     .sort((p, q) => q.touching.length - p.touching.length);
   const lyingAt = (at: Placed) => styles.flatMap(({ as }) => lies(at, as));
   const was = styles.flatMap((s) => s.touching);
-  if (!was.some((p) => p.labels.some(ofMetal))) return m;
+  if (!was.length) return m;
   /** The ways the bonds of `a` leave it, as unit vectors. */
   const waysOf = (at: Placed, a: number): Pt[] =>
     next[a].map((b) => {
@@ -160,8 +160,8 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
         if (![...atoms, ...(hub.metal ? [] : [hub.at])].some((a) => of.has(a))) return [];
         // (about the metal; and what one atom of it is bound by - a mesylate's S on its O - about that atom)
         const bent = hub.metal && next[by].length === 2 && atoms.size > 1 ? next[by].find((a) => a !== hub.at) : undefined;
-        const turns = (bent == null ? [hub.at] : [hub.at, by]).flatMap((about) => [deg, -deg].map((t) => turnedAbout(from, about, atoms, t)));
-        const out = hub.metal ? (deg * Math.PI * reach(from, hub.at, by)) / 180 : Infinity;
+        const turns = [...(hub.stands ? [] : [hub.at]), ...(bent == null ? [] : [by])].flatMap((about) => [deg, -deg].map((t) => turnedAbout(from, about, atoms, t)));
+        const out = hub.metal && !hub.stands ? (deg * Math.PI * reach(from, hub.at, by)) / 180 : Infinity;
         return [...turns.filter((at) => bent == null || between(at[by], at[hub.at], at[bent]) >= LEAST_BENT - ROUNDED), ...(out <= MOST_OUT ? [setOut(from, hub.at, by, atoms, out)] : [])].filter((at) => roomFor(at, from, hub, by, atoms, bonds));
       }),
     );
@@ -226,22 +226,22 @@ function ligandsOf(next: readonly (readonly number[])[], metals: ReadonlySet<num
   return of;
 }
 
-/** Whether metal `at` stays as it is drawn: one in space, or with a wedge on it. */
+/** Whether metal `at` stays as it is drawn: one in space, or with a wedge on it. A bond that says nothing of one - as those of a SMILES do - has none. */
 function staysDrawn(m: Model, at: number): boolean {
   const { id, z } = m.atoms[at];
-  return z != null || m.bonds.some((b) => b.stereo !== "none" && (b.a === id || b.b === id));
+  return z != null || m.bonds.some((b) => b.stereo && b.stereo !== "none" && (b.a === id || b.b === id));
 }
 
 /**
  * Metal `at` with the ligands that may be turned about it: those bound by one atom, to it alone, with nothing of them drawn in space; and the
  * donors of a chelate with a methyl or the like on them, that may be turned about its donor. None at a metal drawn in space, or with a wedge
- * on it, or of six donors; nor of four that are each a ligand of its own, which stand as an X or a cross for their own sake
- * (docs/LAYOUT-2D.md, *At an atom in no ring*).
+ * on it, or of six donors. Four donors that are each a ligand of its own stand as an X or a cross for their own sake
+ * (docs/LAYOUT-2D.md, *At an atom in no ring*): what is on one of them is turned about it, and no donor about the metal (`stands`).
  */
 function hubsRound(m: Model, next: readonly (readonly number[])[], ligand: readonly number[], metals: ReadonlySet<number>, at: number): Hub[] {
   const donors = next[at];
   if (staysDrawn(m, at) || donors.length > 5) return [];
-  if (donors.length > 3 && new Set(donors.map((d) => ligand[d])).size === donors.length) return [];
+  const stands = donors.length > 3 && new Set(donors.map((d) => ligand[d])).size === donors.length;
   const turned = donors.flatMap((by) => {
     const atoms = new Set(ligand.flatMap((l, a) => (l === ligand[by] ? [a] : [])));
     const bound = [...atoms].flatMap((a) => next[a].filter((b) => !atoms.has(b)));
@@ -249,7 +249,7 @@ function hubsRound(m: Model, next: readonly (readonly number[])[], ligand: reado
   });
   const held = donors.filter((d) => m.atoms[d].z == null && !metals.has(d) && donors.some((o) => o !== d && ligand[o] === ligand[d]));
   const ends = held.map((d) => ({ at: d, next: next[d], metal: false, turned: next[d].filter((a) => next[a].length === 1 && m.atoms[a].z == null).map((a) => ({ by: a, atoms: new Set([a]) })) }));
-  return [{ at, next: donors, metal: true, turned: turned.sort((p, q) => p.atoms.size - q.atoms.size) }, ...ends.filter((h) => h.turned.length)];
+  return [{ at, next: donors, metal: true, stands, turned: turned.sort((p, q) => p.atoms.size - q.atoms.size) }, ...ends.filter((h) => h.turned.length)];
 }
 
 /** The chelates of metal `at` that it may be set out from, each its donors and all that hangs on the metal but the chelate - the metal too -: none that another way joins to the rest, nor one with a part drawn in space or bound by a ring's face. */

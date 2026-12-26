@@ -2148,7 +2148,9 @@ and nothing selected (`chem/cleanUpAsked` `askedByKey`).
   too, those as ever: a structure in no set, partly selected, by its part. A
   set that holds no structure on the page - molecules in 3D, a large
   result - has no such row, and the key on it moves nothing: never the page
-  round it.
+  round it. Nor with only a step's card selected, an arrow or words: the key
+  then cleans the structure the pointer is on, or nothing. The whole page is
+  cleaned with nothing selected at all.
 - The key stands beside the row where it does just that; not where something
   else is selected, which it would clean.
 - The structures stay the set's, in its order and each with what is known of

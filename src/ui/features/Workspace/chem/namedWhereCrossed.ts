@@ -6,14 +6,15 @@
  *
  * Pure but for the layout, which the door gives.
  */
-import { labelsLanding } from "../../../../lib/layout/labelsRead";
+import { MENO } from "../../../../lib/chem/style";
+import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
 import { isMetal } from "../../../../lib/layout/perceive";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import * as ownMath from "../../../../lib/ownMath";
 import type { WrittenAsLabel } from "../document";
 import type { Model } from "../store/types";
 import { middleBond, ON_EACH_OTHER, onEachOther } from "../utils/onEachOther";
-import { drawingOf, readAs } from "./drawing";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { readAs } from "./drawing";
 import { segmentsCross } from "./engineLayout";
 
 /** What a layout is asked of the groups that have a name: those of `groups`, of `model`, to write by it, every other drawn out; null, the layout's own way with each drawn out. */
@@ -56,11 +57,9 @@ export function liesOnItself(model: Model): number[][] {
       if (apart >= ON_EACH_OTHER && apart < TOO_NEAR && !joined.has(`${id}|${other}`)) out.push([id, other]);
     }
   });
-  const drawn = drawingOf(model);
-  const read = drawn.atoms.map((a, i) => ({ ...a, el: a.el ?? "C", x: model.atoms[i].x / NOMINAL_BOND_LENGTH, y: model.atoms[i].y / NOMINAL_BOND_LENGTH, side: model.atoms[i].labelSide, reads: model.atoms[i].reads }));
+  // (as the page draws it: a ring's bold front edge is as wide as it is drawn)
   const place = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const plain = bonds.map((b) => ({ a: place.get(b.a)!, b: place.get(b.b)!, order: b.order }));
-  for (const k of labelsLanding(read, plain)) {
+  for (const k of labelsLandingIn(model.atoms.map((a) => layoutAtomOf(a)), layoutBonds(bonds, place), editorLayoutOptions(MENO, { minLinePx: 0, ownCuts: false }))) {
     const ids = k.split(/[/~-]/).map((i) => model.atoms[Number(i)]);
     if (ids.every((a) => a.el !== "*")) out.push(ids.map((a) => a.id));
   }

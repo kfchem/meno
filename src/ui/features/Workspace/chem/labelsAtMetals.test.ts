@@ -39,14 +39,14 @@ const cleaned = async (m: Model, options: Partial<CleanUpOptions> = {}): Promise
   return store.getState().model;
 };
 
-/** Each label at a metal of `m` that lies on another label, or on a line not its own, or reads on into another label, as `style` draws it: `O~N`, `N/Pd-O`. */
-const lying = (m: Model, style: DrawingStyle): string[] => {
+/** Each label at a metal of `m` that lies on another label, or on a line not its own, or reads on into another label, as `style` draws it: `O~N`, `N/Pd-O`. `any`: any label, at a metal or not. */
+const lying = (m: Model, style: DrawingStyle, any = false): string[] => {
   const metals = new Set(m.atoms.filter((a) => isMetal(readAs(a))).map((a) => a.id));
   const round = new Set([...metals, ...m.bonds.flatMap((b) => (metals.has(b.a) ? [b.b] : metals.has(b.b) ? [b.a] : []))]);
   const drawn = [m.atoms.map((a) => layoutAtomOf(a)), layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])))] as const;
   const as = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   return [...new Set([...labelsLandingIn(...drawn, as), ...labelsReadingOn(...drawn, as)])]
-    .filter((k) => k.split("/")[0].split("~").some((i) => round.has(m.atoms[Number(i)].id)))
+    .filter((k) => any || k.split("/")[0].split("~").some((i) => round.has(m.atoms[Number(i)].id)))
     .map((k) => k.replace(/\d+/g, (i) => m.atoms[Number(i)].el))
     // (dppf's own iron beside a phenyl's name on its phosphorus: a ligand held by a ring's face, drawn as it is)
     .filter((k) => k !== "Ph~Fe");
@@ -105,6 +105,25 @@ describe("the labels round a metal", () => {
     expect(inEveryStyle(await complexPlaced(drawn, MENO))).toEqual(NOWHERE);
   });
 
+  // (a SMILES's bonds say nothing of a wedge, where a named one's say there is none: the ligands may move all the same. The last two have
+  //  a label of one ligand on another's that is neither the metal's nor a donor's: a mesylate's O on an OPh, a CF3's F on a donor's Dipp)
+  const PASTED = ["PhDavePhos Pd G4", "XPhos Pd G3", "GPhos Pd G4", "BrettPhos Pd G2", "tBuMePhos Pd G2", "P(OPh)3 Pd G3", "Schrock's catalyst"];
+  it.each(PASTED)("lie on nothing and read into nothing pasted as Meno's own SMILES either, in every style: %s", async (name) => {
+    const named = await complexPlaced(namedDrawn(name), MENO);
+    const pasted = withoutStereoOpen(await structureFromSmiles(smilesToCopy(named).smiles, MENO));
+    expect(STYLE_PRESETS.map((p) => [p.id, lying(pasted, p.style, true)])).toEqual(NOWHERE);
+  }, 20_000);
+  it("and those laid out alike are one drawing by either way: PhDavePhos Pd G4, XPhos Pd G3", async () => {
+    // (how far apart its atoms stand, each two: the two texts name them in another order)
+    const between = (m: Model) => m.atoms.flatMap((a, i) => m.atoms.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))).sort((p, q) => p - q);
+    for (const name of ["PhDavePhos Pd G4", "XPhos Pd G3"]) {
+      const named = await complexPlaced(namedDrawn(name), MENO);
+      const [one, other] = [named, await structureFromSmiles(smilesToCopy(named).smiles, MENO)].map(between);
+      expect([name, other.length]).toEqual([name, one.length]);
+      expect([name, Math.max(...one.map((d, i) => Math.abs(d - other[i]))) < 0.01 * L]).toEqual([name, true]);
+    }
+  }, 20_000);
+
   // (HN there would set the H right over the palladium, before its bond)
   it("have an N's H on the side away from the metal: PhDavePhos Pd G4 is NH, its palladium down on the left", async () => {
     const m = await complexPlaced(namedDrawn("PhDavePhos Pd G4"), MENO);
@@ -151,6 +170,10 @@ describe("a ligand set where there is room", () => {
     const wedged = { ...crowded, bonds: crowded.bonds.map((b) => (b.id === 31 ? { ...b, stereo: "up" as const, narrow: 1 } : b)) };
     expect(labelsClearAtMetals(wedged, MENO).atoms.map((a) => [a.x, a.y])).toEqual(crowded.atoms.map((a) => [a.x, a.y]));
   });
+  it("as one whose bonds say nothing of a wedge, as those read from a SMILES do", () => {
+    const unsaid = { ...crowded, bonds: crowded.bonds.map(({ stereo: _none, ...b }) => b) };
+    expect(labelsClearAtMetals(unsaid, MENO).atoms).toEqual(labelsClearAtMetals(crowded, MENO).atoms);
+  });
   it("not where the chemist set the label's side", () => {
     // (MsO on the H of the N beside it: that H goes over its N, but where it was set under it)
     const under = chelate([["PMe3", -45], ["OMs", -90]]);
@@ -190,6 +213,20 @@ describe("a ligand set where there is room", () => {
     const cross: Model = { atoms: [atom(1, "Pd", 0, 0), ...["OMs", "PMe3", "OMs", "PMe3"].map((el, i) => atom(10 + i, el, ...deg(20 + 50 * i)))], bonds: [0, 1, 2, 3].map((i) => bond(30 + i, 1, 10 + i)) };
     expect(lying(cross, MENO)).not.toEqual([]);
     expect(labelsClearAtMetals(cross, MENO).atoms.map((a) => [a.x, a.y])).toEqual(cross.atoms.map((a) => [a.x, a.y]));
+  });
+  it("but what is on one of the four is turned about its donor, no donor about the metal", () => {
+    // (a phenoxide, its Ph on the chloride beside it)
+    const ends = [["O", 0], ["Cl", 90], ["Cl", 180], ["Cl", 270]] as const;
+    const at = deg(120);
+    const cross: Model = {
+      atoms: [atom(1, "Pd", 0, 0), ...ends.map(([el, d], i) => atom(10 + i, el, ...deg(d))), atom(20, "Ph", 1 + at[0], at[1])],
+      bonds: [...ends.map((_, i) => bond(30 + i, 1, 10 + i)), bond(40, 10, 20)],
+    };
+    expect(inEveryStyle(cross)).not.toEqual(NOWHERE);
+    const now = labelsClearAtMetals(cross, MENO);
+    expect(inEveryStyle(now)).toEqual(NOWHERE);
+    expect(movedIn(now, cross)).toEqual([20]);
+    expect(apart(now, 10, 20)).toBeCloseTo(1, 9);
   });
   /** A palladium with a chelate alone, its two N at `first` and `second`, each giving its pair; on the first a methyl at `methyl`, where given. */
   const biting = (first: number, second: number, more: Partial<Atom> = {}, methyl?: number, ends: readonly (readonly [string, number])[] = []): Model => {

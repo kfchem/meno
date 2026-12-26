@@ -44,7 +44,7 @@ describe("the complexes kept", () => {
 
   it("lie on themselves nowhere, but these, which no name mends", async () => {
     const lying = [...(await complexesKept()).values()].flatMap((k) => (liesOnItself(unpacked(k)).length ? [k.name] : []));
-    expect(lying).toEqual(["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "Pd(dppf)2", "[Ir(cod)Cl]2"]);
+    expect(lying).toEqual(["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"]);
   });
 });
 

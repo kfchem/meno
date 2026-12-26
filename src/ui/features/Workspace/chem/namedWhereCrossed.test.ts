@@ -75,15 +75,24 @@ describe("a complex put down by its name in the dictionary", () => {
     expect(identity(m)).toBe(identity(drawn));
   }, measured(4300));
   it("as the dictionary draws it where that shows well, and where nothing written by name helps", async () => {
-    for (const name of ["Pd(PPh3)4", "XPhos Pd G4", "Grubbs II", "Pd(dppf)2"]) {
+    for (const name of ["Pd(PPh3)4", "XPhos Pd G4", "Grubbs II", "[Ir(cod)Cl]2"]) {
       const drawn = namedDrawn(name);
       expect(await complexPlaced(drawn, style)).toBe(drawn);
     }
   }, measured(14_200));
 });
 
-it("a dictionary's drawing no name makes better stays as it lies", async () => {
+it("with its phenyls by name where those leave the two dppf clear of each other", async () => {
   const drawn = namedDrawn("Pd(dppf)2");
+  expect(liesOnItself(drawn).length).toBeGreaterThan(0);
+  const m = await complexPlaced(drawn, style);
+  expect(names(m)).toEqual({ Ph: 8 });
+  expect(liesOnItself(m)).toEqual([]);
+  expect(identity(m)).toBe(identity(drawn));
+}, 60000);
+
+it("a dictionary's drawing no name makes better stays as it lies", async () => {
+  const drawn = namedDrawn("[Ir(cod)Cl]2");
   const turned = { ...drawn, atoms: drawn.atoms.map((a) => ({ ...a, x: a.x * 0.8 - a.y * 0.6, y: a.x * 0.6 + a.y * 0.8 })) };
   expect(liesOnItself(turned).length).toBeGreaterThan(0);
   expect(await complexPlaced(turned, style)).toBe(turned);
@@ -130,10 +139,10 @@ describe("a complex put down and then cleaned up", () => {
     expect(names(await cleaned(await typed(out[0][1])))).toEqual({ PPh3: 2 });
     expect(names(await cleaned(await typed(out[3][1])))).toEqual({ PPh3: 4 });
   });
-  it("and where it does, with the fewest names that show it well, others than the key would write", async () => {
-    // (the key's own: the isopropyl by name, and a mesityl's methyl bond through a chloride's letters)
+  // (its chlorides are turned about the metal, clear of the mesityls' methyls, as those of the same complex by its name are)
+  it("and by the key's own rule where a label at the metal can be turned clear: a Hoveyda catalyst's isopropyl by name", async () => {
     const once = await cleaned(await typed("Cl[Ru]1(Cl)(=Cc2ccccc2O->1C(C)C)=C1N(c2c(C)cc(C)cc2C)CCN1c1c(C)cc(C)cc1C"));
-    expect(names(once)).toEqual({ Mes: 2 });
+    expect(names(once)).toEqual({ iPr: 1 });
     expect(liesOnItself(once)).toEqual([]);
   });
   it("by its options: every group drawn out where that is asked, and what is written kept as it is", async () => {
@@ -194,6 +203,9 @@ describe("where a drawing lies on itself", () => {
     const by = (off: number) => made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["N", 10.5 * L, off * L]], [[1, 2]]);
     expect(liesOnItself(by(0.2))).toEqual([[3, 1, 2]]);
     expect(liesOnItself(by(1))).toEqual([]);
+    // (and on a bond as wide as it is drawn: a ring's bold front edge)
+    const bold = (m: Model): Model => ({ ...m, bonds: m.bonds.map((b) => ({ ...b, display: "bold" })) });
+    expect([by(0.34), bold(by(0.34)), bold(by(0.42))].map((m) => liesOnItself(m).length)).toEqual([0, 1, 0]);
   });
 });
 

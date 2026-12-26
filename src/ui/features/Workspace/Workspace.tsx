@@ -76,7 +76,7 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { molblockArriving, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -2795,7 +2795,10 @@ function WorkspaceContent({
               //  of as one is: chem/resolve, utils/quickAddSmiles `namedArriving`)
               const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
               const drawn = await whileOpen(store, quickAdd, (signal) => namedArriving(label, style, signal), drawing).finally(done);
-              if (drawn) putDownSmiles(store, quickAdd, drawn);
+              if (!drawn) return;
+              // (and what its name leaves open, said as of one read from a SMILES)
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownSmiles(store, quickAdd, drawn)) sayPutDown({ ...drawn, opens: opensDrawn(drawn) }, had);
             }}
             onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only

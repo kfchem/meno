@@ -17,7 +17,7 @@ import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, complexPlaced } from "./cleanUp";
 import { smilesToCopy } from "./drawnSmiles";
-import { structureFromSmiles } from "./fromSmiles";
+import { opensDrawn, structureFromSmiles, type StereoOpen } from "./fromSmiles";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 
 // (Meno's own engine draws them: no plugin is asked)
@@ -95,4 +95,15 @@ describe("a formula that two arrangements share, and a name whose arrangement is
   it.each(["Grubbs III", "PdCl2(PPh3)2", "Pd(OAc)2(PPh3)2", "PdCl2(PCy3)2", "PdCl2(P(o-tol)3)2", "IrCl(CO)(PPh3)2"])("%s: its arrangement is not given", (name) => {
     expect([across(namedDrawn(name), { G: "Ru", I: "Ir" }[name[0]] ?? "Pd"), marked(namedDrawn(name)), marked(alone(name))]).toEqual(["", true, true]);
   }, 60_000);
+});
+
+describe("what a name leaves open", () => {
+  // (a palladacycle's NHMe bound to its palladium: H, methyl, aryl and metal on the one N)
+  it.each([["PhDavePhos Pd G4", 1, "N"], ["PPh3 Pd G4", 1, "N"], ["proline", 1, "C"], ["XPhos Pd G3", 0, ""]] as const)("is what its SMILES does: %s", async (name, centres, el) => {
+    const put = await namedArriving(name, style);
+    const pasted = await structureFromSmiles(smilesToCopy(put).smiles, style);
+    const named = await opensDrawn(put)();
+    const said = [[put, named], [pasted, pasted.stereoOpen]] as [Model, StereoOpen | undefined][];
+    for (const [m, open] of said) expect([open?.centres ?? 0, (open?.at ?? []).map((i) => m.atoms[i].el).join()]).toEqual([centres, el]);
+  }, 20_000);
 });

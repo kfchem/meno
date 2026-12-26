@@ -267,8 +267,8 @@ describe("a column's edge on the page", () => {
     const laid = tableLaid({ ...c, grid: c.grid! }, opts.fontPx, labelSetOf(opts));
     return { xs: laid.xs.map((x) => c.x - laid.w / 2 + x), top: c.y + laid.h / 2, foot: c.y - laid.h / 2, middle: c.y, widths: c.grid!.widths };
   };
-  const opened = async () => {
-    const p = await page(SAID);
+  const opened = async (rows = SAID) => {
+    const p = await page(rows);
     await p.frames(60);
     const was = now(p);
     await p.over(2, 1);
@@ -355,7 +355,8 @@ describe("a column's edge on the page", () => {
   });
 
   it("goes no narrower than a letter's room, and comes to another column's width near it, the guides held off by their key", async () => {
-    const p = await opened();
+    // (the second column's words are no wider than the first column: none of them would break there)
+    const p = await opened([["entry", "Ar"], ["1", "Ph"], ["2", "a b"]]);
     const { xs, middle } = p.was;
     const first = xs[1] - xs[0];
     await p.pointer("pointerdown", xs[2], middle);
@@ -812,10 +813,11 @@ describe("a table typed in", () => {
   });
 
   it("has its column's edge dragged while it is typed in, the caret where it is: a step of its own, and what is typed kept as before", async () => {
-    const p = await opened([["entry", "yield"], ["1", "92"]]);
+    // (the first column's words no wider than the second is: none of them would break there)
+    const p = await opened([["no.", "yield"], ["1", "92"]]);
     await p.frames(3);
     await p.press("Tab", { shiftKey: true });
-    await p.type("a long word here");
+    await p.type("a bit of it all");
     const cells = () => p.ed.layout!.places.cells!;
     const [{ x0, x1, y0, y1 }] = cells();
     const sel = p.ed.sel;
@@ -851,9 +853,9 @@ describe("a table typed in", () => {
     await p.keep();
     const wide = p.table().grid!.widths![0];
     expect(wide).toBeCloseTo(x1 - 2 - x0 - columnGap(opts.fontPx), 6);
-    expect(p.table().text).toBe("entry\tyields\na long word here\t92");
+    expect(p.table().text).toBe("no.\tyields\na bit of it all\t92");
     await act(async () => p.doc.undo());
-    expect([p.table().text, p.table().grid!.widths![0]]).toEqual(["entry\tyield\n1\t92", wide]);
+    expect([p.table().text, p.table().grid!.widths![0]]).toEqual(["no.\tyield\n1\t92", wide]);
     await act(async () => p.doc.undo());
     expect(p.table().grid!.widths).toBeUndefined();
   });

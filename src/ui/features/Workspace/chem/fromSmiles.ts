@@ -69,9 +69,17 @@ export async function structureFromSmiles(text: string, style?: DrawingStyle, af
 /** `structureFromSmiles`, not waiting for the stereo it leaves open: that is asked once it is on the page (`Arrived.opens`). Dropped with `signal`. */
 export async function smilesArriving(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<Arrived> {
   const drawn = await smilesDrawing(text, style, after, signal);
+  return { ...drawn, opens: opensDrawn(drawn) };
+}
+
+/**
+ * What `drawn`, a structure just put down whole, leaves open, its atoms and bonds told by their places in it: of one read from a SMILES, and
+ * of one put down by its name alike (utils/quickAddSmiles `namedArriving`) - the N of a palladacycle's NHMe is a stereocentre either way.
+ */
+export function opensDrawn(drawn: SmilesDrawn): Opens {
   // (read from the drawing itself, its block's atoms the drawing's own in order. The page given back between the drawing, its block and
   //  that reading - which places decide worked out off it (chem/openStereo `within`) - so that none holds it for the next)
-  const opens: Opens = async (stop) => {
+  return async (stop) => {
     await turn();
     if (stop?.aborted) return undefined;
     const block = blockOf(withoutStereoOpen(drawn));
@@ -85,7 +93,6 @@ export async function smilesArriving(text: string, style?: DrawingStyle, after: 
     });
     return opensOf(block.molblock, own, allyls.ends.length, stop);
   };
-  return { ...drawn, opens };
 }
 
 /**
