@@ -45,6 +45,9 @@ const boundFaceOn = ({ input }: Named): boolean => input.atoms.some((a) => a.pi)
 /** The texts of those, written another way since: on a line of their own, so that the others' stay the ones written before. */
 const FACE_ON = "bound face-on";
 
+/** Whether it has an unpaired electron, which belongs to its pi system (lib/chem/perception/openShell): one on a ligand bound face-on stays that ligand's, and no other structure here has one. */
+const openShell = ({ input }: Named): boolean => input.atoms.some((a) => a.radical);
+
 describe("the texts identity writes", () => {
   it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: 120_000 }, async () => {
     const all = await corpora();
@@ -56,6 +59,7 @@ describe("the texts identity writes", () => {
     }
     const { [FACE_ON]: faceOn, ...before }: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
     expect(others.length).toBe(26);
+    expect(Object.values(all).flat().filter((s) => openShell(s) && !boundFaceOn(s))).toEqual([]);
     expect(others.flatMap((s, i) => (faceOn.split(" ")[i] === kept(s) ? [] : [s.name]))).toEqual([]);
     expect(Object.keys(before)).toEqual(Object.keys(all));
     expect(Object.values(before).join(" ")).not.toContain("-");

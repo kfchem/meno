@@ -2046,6 +2046,12 @@ opens: it is converted to the form this build saves as it is read, once.
     (`Property.of`) keep the key they have, and are taken for the structure's
     where it is this Meno's or that Meno's (`projections/flatAgain`
     `sameAsKept`, `lib/steps/restructure`);
+  - a radical had a key for each atom of its pi system its unpaired electron
+    and its charge were drawn on: its record takes the key of its one form as
+    the file opens, where the key it has is the one that Meno gave the drawing,
+    and a flat drawing kept under a chair is taken for the structure's by either
+    key. A value of a step's structure (`Property.of`) has the key it had: that
+    structure names no unpaired electron;
   - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
     search for a structure's identity ran out of steps where many groups are
     alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the

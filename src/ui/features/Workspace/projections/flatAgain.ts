@@ -162,7 +162,7 @@ export function withFlatKept(part: Model, ring: readonly number[], made: FromFla
   return { atoms: [...atomsOut.values()], bonds: [...bondsOut.values()] };
 }
 
-/** Whether `part` is the structure a drawing was kept of, by its key there: this Meno's, or the one version 0.1.37 gave it, which had a complex by how its ligands are drawn. */
+/** Whether `part` is the structure a drawing was kept of, by its key there: this Meno's, or the one version 0.1.37 gave it, which had a complex by how its ligands are drawn, and a radical by the atom its electron is drawn on. */
 export const sameAsKept = (part: Model, kept: string): boolean => structureKey(part) === kept || structureKey(part, true) === kept;
 
 /**

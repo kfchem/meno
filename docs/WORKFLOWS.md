@@ -4996,7 +4996,9 @@ the build settled:
   how many products a duplicate may have been missed among. A complex is one
   however its ligands are drawn on the metal: of ferrocene by lines, by arrows,
   by its rings' middles, by its labels or typed whole, one is kept
-  (docs/WORKFLOWS-FOUNDATION.md, *a ligand bound to a metal face-on*).
+  (docs/WORKFLOWS-FOUNDATION.md, *a ligand bound to a metal face-on*). So is a
+  radical whichever atom of its pi system its unpaired electron and its charge
+  are drawn on (*an unpaired electron in a pi system*, there).
 - **Known answers against RDKit.** The fixture
   (`workflow/testdata/enumerate.rdkit.json`, made by
   `scripts/identity/rdkit.py`) holds each product of the cases in

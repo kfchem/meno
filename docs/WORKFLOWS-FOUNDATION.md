@@ -355,7 +355,8 @@ collection.
 
 What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
 - each atom's element, charge, mass number and unpaired electrons, and the
-  bonds between them;
+  bonds between them; the unpaired electron and the charge of a pi system
+  are the system's (*Identity*, below: `perception/openShell`);
 - a lent bond - an arrow, or a coordination line - in the one form Meno
   writes it in (`src/lib/chem/perception/lentBond.ts`, the maintainer's
   ruling of 2026-12-03): between two main-group atoms as the drawing with
@@ -1295,6 +1296,43 @@ drawn, aromatic rings as one form.* What that means, plainly:
   wedge read at one of its carbons is compared as drawn. The key a file
   keeps of a structure with such an allyl is another than it was, so a step's
   values for one are asked for again;
+- **an unpaired electron in a pi system** (`perception/openShell`) belongs to
+  the system, wherever it is drawn, and so do the system's charges. The radical
+  cation of N,N-dimethyl-p-phenylenediamine drawn with its mark at either
+  nitrogen or in the ring is one compound, as are a semiquinone's anion, a
+  benzyl and a phenoxyl radical, but-2-enyl from its two ends, a ketyl, a
+  nitroxide drawn N-O(.) and N(+.)-O(-), a peroxyl, an alpha-amino radical, a
+  verdazyl, a nitronyl nitroxide and a carbazolyl. The system is the atoms
+  reached from the one with the electron over bonds between atoms that have an
+  orbital for it: a C, N, P or B of three neighbours at most, an O or S of two,
+  hydrogens counted, whatever bonds and charges they are drawn with - so it is
+  the compound's and not the drawing's. Its bonds are written of one kind, its
+  atoms with no charge and no mark, each with how many unpaired electrons the
+  system is drawn with and its charge.
+  - Apart stay: the neutral compound, its cation and its anion; one unpaired
+    electron, two in one system, and two on one atom, singlet or triplet, which
+    stay at that atom; tautomers, since the hydrogens stay where they are
+    (phenoxyl and the hydroxyphenyls, a distonic ion and its conventional
+    isomer); and two systems with a saturated atom between them, each with its
+    own electrons and charge. A charge at an atom of four single bonds is none
+    of the system's.
+  - An electron on a metal and one on its ligand are two statements: a metal is
+    in no system, nor is an atom it is bound to face-on.
+  - An electron or a charge in the plane of its atom's own double bond stays at
+    the atom: a phenyl's, a vinyl's, an acyl's, an iminyl's. It is shared where
+    an atom beside it has two pi bonds, as a propargyl radical drawn as an
+    allenyl. A hole at an N+, O+ or S+ with a double bond (pyridine's, a
+    ketone's radical cation) is taken as the system's: a drawing does not say
+    which electron of the molecule is gone.
+  - A cis or trans stated on a bond of the system stands, and one not stated is
+    another than one stated, as everywhere. So but-2-enyl drawn from its CH2
+    with its double bond trans is another than one drawn from its CH, which can
+    state none. With an allene in it whose hand is stated, a system is compared
+    as drawn.
+  - A halogen, and an atom of the third period or below other than P and S, is
+    in no system: an electron drawn on it stays there. So is a P or S with more
+    neighbours than above. A charge alone, with no unpaired electron, is at the
+    atom it is drawn on: an amidinium's two drawings are two;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
   - two octahedra that share an edge drawn in plain lines, their axial

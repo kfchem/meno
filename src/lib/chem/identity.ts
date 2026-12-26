@@ -40,6 +40,7 @@ import type { Polyhedral } from "./perception/polyhedral";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { donorsShared } from "./perception/donorEnds";
 import { faceOnShared, faceOnStarred } from "./perception/faceOnForm";
+import { openShellShared } from "./perception/openShell";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
@@ -176,11 +177,14 @@ const METALS_ASKED = 4;
  * anti (perception/allylEnds `allylsShared`). A ligand bound to a metal
  * face-on is one form, however it is drawn: on one star, its bonds of one
  * kind, its charge the metal's, which face of a ring its metal is on said
- * by all its atoms (perception/faceOnForm).
+ * by all its atoms (perception/faceOnForm). An unpaired electron drawn in
+ * a pi system is the system's, with its charges, whichever atom it is
+ * drawn on (perception/openShell).
  * Every search of it is told an alike atom by its first order
  * (`alikeByFirst`), and so runs its course where alike groups are many.
  * `before`: as Meno compared one before a ligand's donors shared
- * (`identityBefore`), each line to a ligand bound face-on a bond, and
+ * (`identityBefore`), each line to a ligand bound face-on a bond, an
+ * unpaired electron and a charge at the atoms they are drawn on, and
  * searched for it: atom by atom, and cut where that took too long.
  */
 function compared(input: IdentityInput, before = false): LayoutInput & Pick<SymmetryInput, "alikeByFirst"> {
@@ -194,7 +198,9 @@ function compared(input: IdentityInput, before = false): LayoutInput & Pick<Symm
   const plain = before ? uncharged : faceOnStarred(uncharged);
   const form = aromaticForm(plain);
   if (before) return smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true));
-  return { ...allylsShared(faceOnShared(smallRingSidesDropped(endsShared(donorsShared(plain, form))))), alikeByFirst: true };
+  // (written before a ligand's donors and a centre's ends are asked: the bonds and charges of a system with an unpaired electron are its own)
+  const shared = donorsShared(openShellShared(plain, plain), openShellShared(plain, form));
+  return { ...allylsShared(faceOnShared(smallRingSidesDropped(endsShared(shared)))), alikeByFirst: true };
 }
 
 /** A structure's identity (`identity`); `cut` only where it is not complete, and is known at all. */

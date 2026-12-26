@@ -12,7 +12,8 @@
  *   before (workflow/entries `recordNow`). So it is where the structure reads as another compound now than that Meno had it: a label
  *   read otherwise (chem/labelsSince), which is marked, or a group under a label found turned over or bound otherwise (chem/groupsSince),
  *   which is put right, and marked only where the file does not tell which it was. A record of a structure whose identity that Meno had
- *   not worked out in full, its key made of the drawing as well (`ofUntold: "cut"`), is likewise of the structure as this Meno has it.
+ *   not worked out in full, its key made of the drawing as well (`ofUntold: "cut"`), is likewise of the structure as this Meno has it; and
+ *   one of a radical, whose key went by the atom the unpaired electron and the charge were drawn on.
  */
 import { identity, identityBefore } from "../../../../lib/chem/identity";
 import { groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
@@ -99,7 +100,7 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
  * an atom bound by its ring's middle; and the drawing itself with it, where that Meno's search had not finished or a wedge did not read,
  * whichever this one finds. `of` as it is for any other, where a group under a label is another as it is settled or a label is read
  * otherwise, and where a structure of a damaged file cannot be drawn out: the page is read all the same. `cut`: only what a search not
- * finished left in the key is asked, the rest being the same in both.
+ * finished left in the key is asked, the rest being the same in both but for a structure with an unpaired electron.
  */
 function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[], cut: boolean): string {
   try {
@@ -108,9 +109,11 @@ function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[],
     const key = (text: string) => hash(text).toString(36);
     // (no ring's faces, no label on a metal as bound: chem/identityOf `structureInputOf`, `readBefore`)
     const drawnThen = labelsDrawnOut(had, undefined, true);
-    const { text } = identityBefore(readBefore(structureInputOf(drawnThen, false).input, drawnThen));
+    const then = readBefore(structureInputOf(drawnThen, false).input, drawnThen);
+    const { text } = identityBefore(then);
     const whole = key(text) === of;
-    if (whole ? cut : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
+    // (an unpaired electron in a pi system was told by the atom it is drawn on: lib/chem/perception/openShell)
+    if (whole ? cut && !then.atoms.some((a) => a.radical) : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
     const part = partOf(model, own);
     const now = structureInputOf(part);
     const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);
