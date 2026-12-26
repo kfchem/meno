@@ -8,6 +8,7 @@
  */
 import { electronsOf } from "../../../../lib/chem/electrons";
 import { overBonded } from "../../../../lib/chem/perception/overBonded";
+import { LEFT_WITH } from "../../../../lib/whyCounted";
 import type { Molecule3D, WorkflowStep } from "../store/types";
 import { checked, CHECKS, type Check, type ReadAtom, type ReadStructure } from "./checkStructures";
 import { stepValues } from "./doers";
@@ -41,7 +42,8 @@ export function foundIn3d(m: Molecule3D, keep: ReadonlySet<Check>): string {
 
 /**
  * What a step's line says of the molecules in 3D beside the structures drawn it worked on, each by its name, else its place among them:
- * "2 in 3D not taken beside drawings: aspirin, ferrocene"; of *Check structures*, what it found in each, those with something found first.
+ * "2 in 3D not taken beside drawings: aspirin, ferrocene"; of *Check structures*, what it found, each with something found named
+ * first, with what, then those with nothing: "3 in 3D checked and left in the set: salt, 2 parts; nothing found in 2: aspirin, ferrocene".
  */
 export function beside3dSaid(step: Pick<WorkflowStep, "kind" | "by" | "options">, molecules: readonly Molecule3D[]): string | null {
   if (!molecules.length) return null;
@@ -51,7 +53,9 @@ export function beside3dSaid(step: Pick<WorkflowStep, "kind" | "by" | "options">
   const own = stepValues(step);
   const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
   const each = molecules.map((m, i) => ({ name: names[i], found: foundIn3d(m, keep) }));
-  const clear = ({ found }: { found: string }) => found === "nothing found";
-  const first = [...each.filter((e) => !clear(e)), ...each.filter(clear)];
-  return `${names.length} in 3D checked by ${names.length === 1 ? "its" : "their"} own bonds and left in the set: ${first.slice(0, NAMED).map((e) => `${e.name}, ${e.found}`).join("; ")}${more}`;
+  const [some, clear] = [each.filter((e) => e.found !== "nothing found"), each.filter((e) => e.found === "nothing found")];
+  const listed = (said: readonly string[], by: string) => `${said.slice(0, NAMED).join(by)}${said.length > NAMED ? ` and ${said.length - NAMED} more` : ""}`;
+  const nothing = clear.length ? `nothing found${some.length ? ` in ${clear.length}` : ""}: ${listed(clear.map((e) => e.name), ", ")}` : "";
+  // (those something was found in first, each with what: what the card has room for)
+  return `${names.length} in 3D checked and ${some.length ? `${LEFT_WITH}${listed(some.map((e) => `${e.name}, ${e.found}`), "; ")}${nothing ? `; ${nothing}` : ""}` : `left in the set, ${nothing}`}`;
 }

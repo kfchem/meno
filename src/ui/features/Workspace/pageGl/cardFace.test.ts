@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLORS } from "../../../theme/colors";
 import { cardState } from "../workflow/cardState";
-import { CARD_H, CARD_W, PORT_STEP, portDown } from "../workflow/look";
+import { CARD_H, CARD_TALL, CARD_W, PORT_STEP, portDown, PX } from "../workflow/look";
 import { CARD, cardFace, cardLines, clamped, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "./cardFace";
 import { stepToward } from "./faded";
 import type { Box } from "./shapes";
@@ -63,6 +63,19 @@ describe("a step's card, shut, drawn by WebGL", () => {
     expect(lines[1].endsWith("…")).toBe(true);
     expect(textWidth(lines[1], 11)).toBeLessThanOrEqual(158);
     expect(cardFace(card({ summary: long, state: { text: long, tone: "attention" } })).heightPx).toBeGreaterThan(CARD.h);
+  });
+
+  it("says what a check found on the card itself once it has ended, on the room its log's line and bar had - no taller than placing keeps clear", () => {
+    const text = "2 of 2 kept \u00b7 3 in 3D checked and left in the set: caffeine.xyz, an odd number of electrons (C); nothing found in 2: ethanol.xyz, water.xyz";
+    const ended = cardLines({ summary: "Check structures", state: { text, tone: "quiet" } });
+    expect(ended.state).toHaveLength(4);
+    expect(ended.state.join(" ")).toMatch(/caffeine\.xyz, an odd number of electrons/);
+    expect(ended.height).toBeLessThanOrEqual(CARD_TALL / PX);
+    // (while it runs, its log's line and its bar have theirs)
+    expect(cardLines({ summary: "Check structures", state: { text, tone: "quiet" }, said: "x", progress: 0.5 }).state).toHaveLength(2);
+    expect(cardLines({ summary: "Check structures", state: { text, tone: "quiet" }, said: "x" }).state).toHaveLength(3);
+    // (one that two lines hold, on those)
+    expect(cardLines({ summary: "Check structures", state: { text: "2 of 2 kept \u00b7 rest 1", tone: "quiet" } }).state).toHaveLength(1);
   });
 
   it("names its inputs left of it, half a port's step above each, where it takes more than one", () => {

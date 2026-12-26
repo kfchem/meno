@@ -8,7 +8,7 @@
  */
 import { COLORS, colourMix } from "../../../theme/colors";
 import { POINTED_SHADE } from "../components/selectionShade";
-import { answeredLaid, ANSWERS, answersLaid, ASKED, ASKED_W, CHOICE_AT, FOOT, PROPOSED, proposedHigh, rowsLaid, whyLines, type Offered, type ProposedShown, type RowNow } from "../workflow/askedCard";
+import { answeredLaid, ANSWERS, answersLaid, ASKED, ASKED_W, CHOICE_AT, FOOT, PROPOSED, proposedHigh, rowsLaid, soleAnswer, whyLines, type Offered, type ProposedShown, type RowNow } from "../workflow/askedCard";
 import { FIGURE, type FigureLaid } from "../workflow/figureAsked";
 import { CARD } from "./cardFace";
 import type { Rect, Region } from "./hits";
@@ -150,14 +150,16 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
    * it is pointed at or open; and under it the answers, as far as they are
    * out (`room` page px): each box as tall as there is room for, what it
    * holds coming over the second half of that and as strong as the row.
-   * `chosen`: the one that is its answer now, as a chosen card is.
+   * `chosen`: the one that is its answer now, as a chosen card is. `sole`:
+   * its only answer's name, on the line itself, with nothing to open - a
+   * button.
    */
-  const choose = (row: string, top: number, opacity: number, room: number, { out = 0, offered, going, line = CHOOSE, chosen }: { out?: number; offered?: Offered; going?: boolean; line?: string; chosen?: string }) => {
+  const choose = (row: string, top: number, opacity: number, room: number, { out = 0, offered, going, line = CHOOSE, chosen, sole }: { out?: number; offered?: Offered; going?: boolean; line?: string; chosen?: string; sole?: string }) => {
     const part = `choice:${row}`;
     const box = at(ASKED.side, top, wide - 2 * ASKED.side, ASKED.choice);
     shapes.push({ kind: "box", key: `${c.key}:${part}`, ...box, radiusPx: 6, fill: COLORS.background, line: { widthPx: CARD.hair, color: colourMix(COLORS.hairline, COLORS.quiet, Math.max(out, c.pointed(part))) }, opacity, z: 1 });
-    words(part, ASKED.side + 8, top + (ASKED.choice - CARD.line) / 2, CARD.line, line, 11, chosen != null ? COLORS.ink : COLORS.quiet, opacity, { maxWidthPx: wide - 2 * ASKED.side - 8 - 20 });
-    icons.push({ key: `${c.key}:${part}:chevron`, icon: CHOOSE_ICON, x: box.x1 - P(8 + 6), y: (box.y0 + box.y1) / 2, sizePx: 12, color: COLORS.quiet, turn: Math.PI * out, opacity, z: 2 });
+    words(part, ASKED.side + 8, top + (ASKED.choice - CARD.line) / 2, CARD.line, sole ?? line, 11, chosen != null || sole != null ? COLORS.ink : COLORS.quiet, opacity, { maxWidthPx: wide - 2 * ASKED.side - 8 - (sole != null ? 8 : 20) });
+    if (sole == null) icons.push({ key: `${c.key}:${part}:chevron`, icon: CHOOSE_ICON, x: box.x1 - P(8 + 6), y: (box.y0 + box.y1) / 2, sizePx: 12, color: COLORS.quiet, turn: Math.PI * out, opacity, z: 2 });
     choices.set(row, { x: box.x0, y: box.y0 });
     if (!going) takes(part, box, opacity);
     if (!offered || room <= 0) return;
@@ -287,7 +289,7 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     said.forEach(({ text }, k) => words(`${r.key}:said:${k}`, x, from + (k + 1) * line, line, text, 11, COLORS.quiet, f));
     if (r.onPage && !r.going && !r.several) takes(`show:${r.key}`, drawing, f);
     const block = r.block ?? 0;
-    choose(r.key, top + CHOICE_AT.row, f, r.more - block - over, { ...r, ...(answer ? { line: answer.name, chosen: answer.choice } : {}) });
+    choose(r.key, top + CHOICE_AT.row, f, r.more - block - over, { ...r, ...(answer ? { line: answer.name, chosen: answer.choice } : { sole: soleAnswer(r.offered)?.[1] }) });
     if (r.proposed && block > 0) propose(r.key, top + CHOICE_AT.row + ASKED.choice + r.more - block - over, r.proposed, block, f, r.going);
   };
   for (const r of c.rows) rowDrawn(r, tops.get(r.key)!, o * r.there);

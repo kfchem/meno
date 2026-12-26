@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { emptyWorkspaceDocument } from "../document";
 import { addStep } from "./model";
 import { setsOnPage, unseenSets } from "./onPage";
-import { madeByRun, ranBy, untouchedSince, type PageNow } from "./runShown";
+import { madeByRun, ranBy, shownAfterRun, untouchedSince, type PageNow } from "./runShown";
 import { createWorkspaceDocument } from "../document";
 import { editFromMenu, watchEditMenu, type EditCommand } from "../../../../lib/doc/editMenu";
 import { actsSoFar, chosenFromMenu, heard, pressHeld, typing } from "../components/pressHeld";
 import { heldByRepeats } from "./flow";
+import { askedFrame, cardFrameOf } from "./place";
 
 const view = { x0: 0, x1: 800, y0: -600, y1: 0 };
 
@@ -31,6 +32,33 @@ describe("what the end of Run all shows", () => {
     expect(without === null || without.x1 <= Math.max(...rest.map((x) => x.x1))).toBe(true);
     expect(madeByRun(wired, [a])).not.toEqual(madeByRun(two, [a]));
     expect(madeByRun(two, [])).toBeNull();
+  });
+
+  it("keeps a step that still asks in sight with what the run made, where the view takes both in at its scale - else the questions, never zooming out from them", () => {
+    const base = addStep(emptyWorkspaceDocument(), "stereoisomers", 0, 0);
+    const id = base.steps![0].id;
+    const asked = [{ key: "q", kind: "stereo" as const, row: "r", said: "", atoms: [], bonds: [], choices: ["C", "N"] }];
+    const ran = { ...base, steps: base.steps!.map((s) => ({ ...s, options: { ...s.options, open: "ask" }, ran: { at: 1, asked } })) } as unknown as typeof base;
+    const card = cardFrameOf(ran.steps![0]);
+    const [questions] = askedFrame(ran.steps![0]);
+    expect(questions).toBeDefined();
+    // (the result put far below the card, as a second run puts it)
+    const far = (by: number) => ({ ...ran, sets: ran.sets!.map((b) => ({ ...b, y0: b.y0 - by, y1: b.y1 - by })) }) as typeof ran;
+    const made = (d: typeof ran) => madeByRun(d, [id])!;
+    const seen = (w: number, h: number) => ({ x0: 0, x1: w, y0: -h, y1: 0 });
+    const near = far(100);
+    const both = shownAfterRun(near, [id], seen(5000, 5000), 10)!;
+    expect(both).toEqual({ x0: Math.min(card.x0, questions.x0, made(near).x0), x1: Math.max(card.x1, questions.x1, made(near).x1), y0: Math.min(questions.y0, made(near).y0), y1: Math.max(card.y1, made(near).y1) });
+    // (too far apart for the view: the card and its questions alone - and a view too small for those stays)
+    const cardsHigh = card.y1 - questions.y0;
+    const apart = far(5000);
+    expect(shownAfterRun(apart, [id], seen(5000, cardsHigh + 30), 10)).toEqual({ x0: card.x0, x1: Math.max(card.x1, questions.x1), y0: questions.y0, y1: card.y1 });
+    expect(shownAfterRun(apart, [id], seen(5000, cardsHigh + 10), 10)).toBeNull();
+    // (a step that asks nothing, or answered: what was made, however far)
+    const answered = { ...apart, steps: apart.steps!.map((s) => ({ ...s, answers: { q: { choice: "C", at: 2 } } })) } as typeof ran;
+    expect(shownAfterRun(answered, [id], seen(100, 100), 10)).toEqual(made(apart));
+    // (one that asks, but was not run: not this run's)
+    expect(shownAfterRun(apart, [], seen(5000, 5000), 10)).toBeNull();
   });
 
   it("moves the view only where the chemist has done nothing on the page since the press", () => {

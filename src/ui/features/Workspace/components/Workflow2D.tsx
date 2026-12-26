@@ -37,7 +37,7 @@ import { lookEvery } from "../workflow/lookEvery";
 import { repeatBox } from "../workflow/repeat";
 import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { unseenSets } from "../workflow/onPage";
-import { checkName, exitChip, exitNames } from "../workflow/exitNames";
+import { checkName, exitChip, exitNames, nameBacks } from "../workflow/exitNames";
 import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
@@ -504,7 +504,8 @@ function ExitNames({ items, chip }: { items: readonly PageText[]; chip: Drawn | 
           control: true,
           draw: (at) => ({
             // (and what a held exit's set holds, said beside its port as the pointer is on it: workflow/exitNames `exitChip`)
-            shapes: (chip?.shapes ?? []).map((s) => (s.kind === "box" ? { ...s, x0: s.x0 + at.x, x1: s.x1 + at.x, y0: s.y0 + at.y, y1: s.y1 + at.y } : moved(s, at))),
+            // (each name on a piece of the page of its own, so that no wire is drawn through its letters: `nameBacks`)
+            shapes: [...nameBacks(items), ...(chip?.shapes ?? [])].map((s) => (s.kind === "box" ? { ...s, x0: s.x0 + at.x, x1: s.x1 + at.x, y0: s.y0 + at.y, y1: s.y1 + at.y } : moved(s, at))),
             texts: [...items, ...(chip?.texts ?? [])].map((t) => moved(t, at)),
           }),
         }

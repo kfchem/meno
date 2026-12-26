@@ -15,7 +15,7 @@ import type { PageTipAt } from "./PagePlaced";
 import type { Shape } from "./shapes";
 import { baselineIn, fitted, textWidth, wrapText, type PageText } from "./texts";
 import { pagePx } from "./units";
-import { countsOnly } from "../../../../lib/whyCounted";
+import { countsOnly, LEFT_WITH } from "../../../../lib/whyCounted";
 
 /** Its lengths, in page px, as its HTML has them: its width and least height; its room inside (px-3 pt-2 pb-2.5), its icon column and the gap after it; its lines; the bar; the big icons, shut small. */
 export const CARD = {
@@ -97,13 +97,17 @@ export function clamped(text: string, sizePx: number, maxPx: number, most: numbe
   return kept;
 }
 
+/** How many lines a step's state has at the least room for: beside its log's last line and its bar, while it runs. */
+export const STATE_LINES = 2;
+
 /**
- * A step's state on its card, in at most two lines: the whole line where it fits; else the same line with its whys in
- * parentheses left out, its counts only (lib/whyCounted `countsOnly`) - never a count or a why cut off. Its tip says it whole.
+ * A step's state on its card: the whole line where two lines hold it; else the same line with its whys in parentheses left out, its
+ * counts only (lib/whyCounted `countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is
+ * read on the card. Its tip says it whole.
  */
-export function stateLines(text: string, maxPx: number): string[] {
+export function stateLines(text: string, maxPx: number, most: number = STATE_LINES): string[] {
   const whole = partLines(text, 11, maxPx);
-  return clamped(whole.length <= 2 ? text : countsOnly(text), 11, maxPx, 2, partLines);
+  return clamped(whole.length <= STATE_LINES ? text : countsOnly(text), 11, maxPx, most, partLines);
 }
 
 /** Words in lines no wider than `maxPx`, broken after any space (texts `wrapText`). */
@@ -174,7 +178,9 @@ export const settingWhole = (text: string, maxPx: number): string[] => partLines
 export function cardLines(c: Pick<CardFaceOf, "summary" | "state" | "said" | "progress" | "high">): { summary: string[]; state: string[]; height: number; words: number } {
   const col = WORDS_COL;
   const summary = settingLines(c.summary, col);
-  const state = stateLines(c.state.text, col);
+  // (a card that has ended has no line of a log and no bar: their room is for the names of what was found - no taller than look `CARD_TALL` for it)
+  const most = c.state.text.includes(LEFT_WITH) ? STATE_LINES + (c.said ? 0 : 1) + (c.progress != null ? 0 : 1) : STATE_LINES;
+  const state = stateLines(c.state.text, col, most);
   const words = CARD.top + CARD.whoLine + summary.length * CARD.line + CARD.stateTop + state.length * CARD.line + (c.said ? CARD.line : 0) + (c.progress != null ? CARD.barTop + CARD.bar : 0) + CARD.bottom;
   // (its words in a grid at least as tall as a card, inside its hair of padding: as its HTML, StepCard)
   return { summary, state, height: Math.max(c.high ?? CARD.h, words) + 2 * CARD.hair, words };

@@ -3257,7 +3257,9 @@ certainty from the set's own port, those to check from its *To check*.
     PDF taken off the page has none.
   - *A structure read with a doubt*: its drawing, the part in doubt lit, why
     in the words of its mark, and *Checked against the figure*, the same
-    edit as that line of its menu.
+    edit as that line of its menu. Its only answer, it is a button on the
+    row at once, with nothing to open first (`workflow/askedCard`
+    `soleAnswer`), as any question's is that has one answer alone.
   - *One number under two structures* is one question for both rows, *Which
     structure is 3?*, the two figures and the two drawings called *This one*
     and *That one*, and *Both* (of three, *All of them*). The one chosen has

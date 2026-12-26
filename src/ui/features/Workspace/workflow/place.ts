@@ -95,7 +95,7 @@ type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
 
 /** Where the questions a step's run left waiting stand, and those answered (workflow/askedCard): under the step's card, as tall as they are closed, those answered folded; none where there are neither. */
-function askedFrame(s: WorkflowStep): Frame[] {
+export function askedFrame(s: WorkflowStep): Frame[] {
   const n = unanswered(s).length;
   const had = answeredOnes(s).length > 0;
   if (!n && !had) return [];

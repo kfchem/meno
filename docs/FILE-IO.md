@@ -99,7 +99,9 @@ specification writes it, except at these places, each by one rule:
    and said.
 7. The lent bonds `->`, lent by the atom before it, and `<-`, by the atom
    after it, at a ring's digit too, are read: to a metal a coordination
-   bond, between two main-group atoms a single bond with its charges
+   bond, put on the page as a MOL file's is - a plain line that keeps its
+   donor, so that *Copy as SMILES* writes the arrow again, whatever was
+   done in between -, between two main-group atoms a single bond with its charges
    (`lib/chem/perception/lentBond.ts`) - but from the atoms of a ring or a
    chain to a tin, a lead or a bismuth that binds it face-on, a stannocene
    drawn with dashed lines, as to any metal: lent, and no charge. Meno

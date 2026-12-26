@@ -5100,7 +5100,9 @@ All hover-based, as above.
   `ringFills`; layout2d `under`; `ColourCard`, `Fills2D`, `utils/rings`).
 - **Aromatic circles.** A click in the middle of a ring that can have
   one, the pointer rested there for half a second, draws its circle or
-  takes it off, one ring at a time. A ring bound to a metal through all its atoms
+  takes it off, one ring at a time. A press there that goes further than a
+  click's wobble is a drag: it moves the view, and the circle stays as it
+  was, wherever it is let go. A ring bound to a metal through all its atoms
   has its circle always, and offers none (`utils/rings` `circlesToGive`).
   The drawing keeps its double bonds under it: a MOL, SD or RXN file and a
   SMILES say the same with the circle and without. The circle is saved with

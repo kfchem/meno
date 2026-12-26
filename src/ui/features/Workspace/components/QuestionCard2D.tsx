@@ -4,7 +4,7 @@ import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { styleOf } from "../../../../lib/chem/style";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
-import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
+import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, soleAnswer, type Offered, type ProposedShown } from "../workflow/askedCard";
 import { answersOn } from "../workflow/answerOn";
 import { answerNamed, askedAs, drawnForAll, drawnNamed, offeredAll, offeredOf, type Answered, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
@@ -378,7 +378,11 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
       return;
     }
     const [what, key] = [part.slice(0, part.indexOf(":")), part.slice(part.indexOf(":") + 1)];
-    if (what === "choice") return toggle(key);
+    if (what === "choice") {
+      // (a question with one answer alone: its line is that answer)
+      const one = shown.some((w) => w.question.key === key) ? soleAnswer(offers.get(key)) : undefined;
+      return one ? onAnswer([{ key, choice: one[0] }]) : toggle(key);
+    }
     if (what === "keep" || what === "discard") return onSettle?.(what, key === "all" ? standing : [key]);
     const ids = what === "show" ? idsOf(key) : undefined;
     const atoms = ids ? store.getState().model.atoms.filter((a) => ids.includes(a.id)) : [];
