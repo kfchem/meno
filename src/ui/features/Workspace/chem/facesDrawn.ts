@@ -2,7 +2,7 @@
  * Which face of a ring its metal is on, read from the page and given by a structure's text (lib/chem/perception/faceHands;
  * docs/LAYOUT-2D.md, section 7, *Which face the metal is on*): what Clean-up keeps of it, and the front edge of such a ring turned over.
  */
-import { ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
+import { depthAgainstEdge, ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { isMetal, type LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
@@ -202,7 +202,9 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bon
     const along = (a: number) => (at.get(a)!.x - mid.x) * line.x + (at.get(a)!.y - mid.y) * line.y;
     const toward = [...front].reduce((s, a) => s + along(a), 0) > 0 ? 1 : -1;
     const deep = ring.every((a) => at.get(a)!.z != null) && ring.some((a) => Math.abs(at.get(a)!.z!) > 1e-6);
-    const depth = (a: number) => (deep ? (at.get(a)!.z ?? 0) : toward * along(a));
+    // (a depth that says otherwise than the edge drawn is taken the other way: what the page shows is what is turned over)
+    const way = depthAgainstEdge(ring, m.atoms[metal].id, (a) => at.get(a)!, edges) ? -1 : 1;
+    const depth = (a: number) => (deep ? way * (at.get(a)!.z ?? 0) : toward * along(a));
     const least = 1e-3 * greatest(ring.map((a) => Math.abs(depth(a))));
     const nearAfter = (a: number) => depth(a) < -least;
     for (const b of edges) {

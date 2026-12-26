@@ -121,6 +121,16 @@ export function senseDrawn(ring: readonly number[], metal: number, at: (a: numbe
   return senseSeen(ring, metal, at, { x: gx, y: gy });
 }
 
+/**
+ * Whether the depth `ring`'s atoms are kept with shows its metal on the other face than its edge in front, as it is drawn, does. The edge is
+ * what the page shows, and holds: a page of an earlier version that turned a ring over kept its edge where it was and turned its depth, and
+ * an edge put on a ring's other side by hand leaves the depth as it was.
+ */
+export function depthAgainstEdge(ring: readonly number[], metal: number, at: (a: number) => Seen, edges: readonly EdgeDrawn[]): boolean {
+  const [drawn, kept] = [senseDrawn(ring, metal, at, edges), senseDrawn(ring, metal, at, [])];
+  return drawn != null && kept != null && drawn !== kept;
+}
+
 /** Which way `ring`'s order runs seen from its metal, the ring nearer the reader toward `front` on the page; null where that shows no face. */
 export function senseSeen(ring: readonly number[], metal: number, at: (a: number) => Seen, front: { x: number; y: number }): 1 | -1 | null {
   const c = middle(ring, at);

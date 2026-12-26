@@ -3054,10 +3054,15 @@ round, as elements either).
   count. A ring drawn flat, with no edge in front, says nothing, and nothing
   is made up for it: Clean-up lays it one way or the other. *Turn over* moves
   the edge in front to the one that was behind, so that the ring is the same
-  compound seen from its other side. A MOL, SD or RXN file carries the
-  edge as data on the ring's atoms in front (docs/CTFILE.md, *Drawing*), a
-  SMILES copied marks the ring's atoms, and a molecule in 3D drawn as a
-  formula gives the face it has in space.
+  compound seen from its other side. Where the depth kept says otherwise
+  than the edge drawn, the edge holds, as the page shows it, for
+  *Turn over* too (`depthAgainstEdge`): version 0.1.37 turned a ring's depth
+  and left its edge in front, and an edge drawn on the ring's other side
+  by hand leaves the depth as it was. Opening such a page changes
+  nothing on it. A MOL, SD or RXN file carries the edge as data on the
+  ring's atoms in front (docs/CTFILE.md, *Drawing*), a SMILES copied
+  marks the ring's atoms, and a molecule in 3D drawn as a formula gives
+  the face it has in space.
 - **Drawn as Haworth drew rings.** A ring in perspective - bound face-on,
   or a phenyl turned on its bond (below) - has a bond with both its atoms
   near drawn bold (the edge in front), a bond running from its far half
