@@ -14,6 +14,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
 import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { OVER_ALL } from "../pageGl/levels";
 import { pageEvents } from "../utils/pageEvents";
 import { wordsAsLaid, type Laid } from "../utils/arrowWords";
 import type { WordsEditor } from "../utils/wordsEditor";
@@ -153,8 +154,20 @@ async function page(text: string | null = LONG) {
     });
     return on;
   };
+  /** Where the page is shaded for what is selected, from the bottom up. */
+  const shades = () => {
+    const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    three.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.userData !== OVER_ALL || !(o.material as THREE.Material).visible) return;
+      o.updateWorldMatrix(true, false);
+      const box = new THREE.Box3().setFromObject(o);
+      out.push({ x0: box.min.x, y0: box.min.y, x1: box.max.x, y1: box.max.y });
+    });
+    return out.sort((p, q) => p.y0 - q.y0);
+  };
   const field = () => io.fields[io.fields.length - 1] as Opened;
   return {
+    shades,
     st,
     words,
     arrow,
@@ -272,6 +285,26 @@ describe("words over an arrow as something comes to stand beside them", () => {
     await settled(p);
     expect([em, -em, 0].map((y) => p.pressed(0, y))).toEqual([true, true, false]);
     for (const y of [0.15 * em, -0.15 * em]) expect(p.pressed(0, y)).toBe(false);
+  });
+
+  it("are shaded each half by itself while they are selected, the arrow and its head between them left as they are", async () => {
+    const p = await page();
+    await act(async () => p.st().selectAlone("caption", p.st().captions[0].id));
+    await settled(p);
+    // (on the one line it is typed in: one shade, round all of it)
+    expect(p.shades()).toHaveLength(1);
+    await p.beside();
+    await settled(p);
+    const [low, up] = p.shades();
+    expect(p.shades()).toHaveLength(2);
+    // (the words stand half an em clear of the arrow; their shade reaches a tenth of one toward it, short of its head)
+    expect(up.y0).toBeCloseTo(0.4 * em, 6);
+    expect(low.y1).toBeCloseTo(-0.4 * em, 6);
+    // (each round its own words, three tenths of an em beyond them on the other sides)
+    const [above, below] = p.laid().parts!;
+    const c = p.laid();
+    expect([up.x0, up.x1, up.y1]).toEqual([c.x + above.x0 - 0.3 * em, c.x + above.x1 + 0.3 * em, c.y + above.y1 + 0.3 * em].map((v) => expect.closeTo(v, 6)));
+    expect([low.x0, low.x1, low.y0]).toEqual([c.x + below.x0 - 0.3 * em, c.x + below.x1 + 0.3 * em, c.y + below.y0 - 0.3 * em].map((v) => expect.closeTo(v, 6)));
   });
 });
 

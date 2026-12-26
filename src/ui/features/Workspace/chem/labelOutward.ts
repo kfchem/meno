@@ -7,7 +7,7 @@ import { labelRead, placedStructure, standingBeside } from "../../../../lib/chem
 import { linkerOf } from "../../../../lib/chem/labelBetween";
 import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import { bondsFromRight } from "../../../../lib/layout/names";
-import { turnedRound } from "../../../../lib/chem/labelTurned";
+import { turnedOnBond } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Atom, Model } from "../store/types";
@@ -22,7 +22,7 @@ export function labelsOutward(was: Model, moved: Model): Atom[] {
   const outward = new Map(
     typed.flatMap((a) => {
       if (labelRead(a, after(a.id)) || !had.has(a.id) || !labelRead(a, before(a.id))) return [];
-      const text = turnedRound(a.el).find((el) => labelRead({ ...a, el }, after(a.id)));
+      const text = turnedOnBond(a.el).find((el) => labelRead({ ...a, el }, after(a.id)));
       return text ? [[a.id, text] as const] : [];
     }),
   );
@@ -36,7 +36,7 @@ export function labelsOutward(was: Model, moved: Model): Atom[] {
 export function typedOutward(model: Model, id: number, label: string): string {
   const ways = standingBeside(model)(id);
   if (!ways.length || !bondsFromRight(ways) || readOnBonds(label, ways)) return label;
-  return turnedRound(label).find((text) => readOnBonds(text, ways)) ?? label;
+  return turnedOnBond(label).find((text) => readOnBonds(text, ways)) ?? label;
 }
 
 /**

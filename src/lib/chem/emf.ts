@@ -728,8 +728,8 @@ function draw(
     const width = 2 * lineHalfOf(opts, zoom) * zoom;
     for (const c of layout.circles) {
       const id = penFor(width, c.color ? colorRef(c.color) : stroke);
-      // (an ellipse in perspective: as the points round it)
-      if (c.squash != null && c.squash < 1) {
+      // (an ellipse in perspective, or a part of a circle: as the points round it)
+      if (c.arc || (c.squash != null && c.squash < 1)) {
         const pts = points(circlePoints(c, 48));
         w.plus(PLUS.DRAW_LINES, id, 4 + 8 * pts.length, (v) => {
           v.setUint32(0, pts.length, true);

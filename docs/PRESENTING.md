@@ -746,7 +746,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said; so is a
     picture whose image cannot be read, or is damaged - in a notice, *Not in
-    the print*, as of an SVG (`usePrintFrame` `leftOutOfPrint`).
+    the print*, as of an SVG (`usePrintFrame` `leftOutOfPrint`). It stays
+    until it is let go, with its workspace: out of sight while another tab
+    is in front, back with it, and gone as it is closed.
   Under the drawing: the PDFs' pages, then the pictures - and where things
   were brought to the front or sent to the back, all of them in that order
   (docs/EDITOR-2D.md, *Front and back*). Nothing else of
@@ -793,9 +795,11 @@ The talk to send round, hand in, or give from a machine without Meno.
     that are 555 pixels, blurred on a screen.
   - **Its words are words**: they can be searched, selected and copied,
     each found as it is written - "H2SO4", "α", a name in Japanese - in
-    any reader. The letters are the typeface's own, only those used kept in
-    the file (*As built*). A typeface whose maker does not let it be put in
-    a file is drawn as IBM Plex Sans, and that is said.
+    any reader. The letters are the typeface's own, bold and italic ones
+    of its own bold and italic as on the page, only those used kept in the
+    file (*As built*). A typeface whose maker does not let it be put in a
+    file is drawn as IBM Plex Sans, and that is said; so is a bold or an
+    italic of which that is true, by its name (*Arial Bold*).
   - **Nothing of Meno's own**: no slide's edge or number, no step's, and
     not what a molecule in 3D says of its file ("Bond orders unknown"),
     which a picture made by Export writes over it.
@@ -1333,13 +1337,19 @@ on the page shows there).
   taught to it too, and its test over every kind of mark says so. A word
   is one text object from its first letter to its last, its letters where
   the SVG puts them, so that a search finds "CH3" whole; a halo is drawn
-  but not read twice. Bold and italic are drawn as the canvas draws them
-  (components/textBatch `BOLD`, `ITALIC_SLANT`), from the upright face.
+  but not read twice. Bold and italic are drawn as the canvas draws them:
+  in the typeface's own bold, italic or bold italic, a font of its own in
+  the file, its letters as wide as the page has them; and, where it has
+  none, or for a letter that lacks (a Japanese one in a Latin typeface),
+  in the upright letters thickened or leaned as much as the canvas's
+  (components/textBatch `BOLD`, `ITALIC_SLANT`), the thickening's corners
+  round as the canvas's are. The drawing waits for those files before its
+  words are placed (`seenDrawingSvgs`).
 - `lib/pdf/drawnFonts.ts`: a typeface's letters in the file: a TrueType
   face cut to the letters used (`lib/chem/fontSubset`), its characters
   kept with a map back to what was written; one of PostScript outlines
   as the outlines used; what its maker allows read from the face itself
-  (`mayCarry`: OS/2 `fsType`).
+  (`mayCarry`: OS/2 `fsType`), of its bold and italic each for itself.
 - `lib/pdf/write.ts`: the file - objects, streams packed, the table at its
   end (PDF 1.7, ISO 32000-1) - with no producer, author or date in it.
 - `lib/picture/jpegParts.ts`: a JPEG goes in as it is, less what a camera

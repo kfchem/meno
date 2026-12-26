@@ -643,7 +643,7 @@ export function withHeldGroups(doc: WorkspaceDocument, groups: ReadonlyMap<numbe
  */
 export function placeAtoms(
   doc: WorkspaceDocument,
-  moves: readonly { id: number; x: number; y: number; z?: number; reads?: "left" | "right" | null }[],
+  moves: readonly { id: number; x: number; y: number; z?: number; reads?: LabelSide | null }[],
   stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid" | "doubleMode">> & { close?: boolean })[] = [],
 ): WorkspaceDocument {
   const to = new Map(moves.map((m) => [m.id, m]));
@@ -887,7 +887,7 @@ export type Relayout = {
     stereoCentre?: boolean;
     arrangementOpen?: boolean;
     configurationOpen?: string;
-    reads?: "left" | "right";
+    reads?: LabelSide;
     onAnother?: true;
     unwedged?: string;
     hydrogenKept?: true;

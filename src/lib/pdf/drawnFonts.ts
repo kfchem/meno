@@ -1,8 +1,8 @@
 /**
  * The letters a PDF written by Meno carries (./drawnPages): of each typeface
- * its pages are set in, the letters they use and no others, each numbered by
- * its character, so that the words are found, copied and read aloud as the
- * characters they are.
+ * its pages are set in, and of its own bold, italic and bold italic, the
+ * letters they use and no others, each numbered by its character, so that
+ * the words are found, copied and read aloud as the characters they are.
  *
  * A TrueType file's letters are cut out of it (lib/chem/fontSubset) and
  * carried as a font of the same kind (ISO 32000-1, 9.7.4.3); one that may be
@@ -143,12 +143,14 @@ class TrueTypeInFile implements FontInFile {
     const ascent = v.getInt16(hhea + 4);
     const cap = os2 && os2.length >= 90 && v.getUint16(os2.offset) >= 2 ? v.getInt16(os2.offset + 88) : ascent;
     const slant = post && post.length >= 8 ? v.getInt32(post.offset + 4) / 65536 : 0;
+    // (what its style is, by the file's own word: Table 123's "italic" flag, and about how wide its stems are)
+    const style = v.getUint16(head + 44);
     const name = nameOf(`${this.whole ? "" : `${tagOf(this.n)}+`}${this.family.replace(/\s+/g, "")}`);
     const fontFile = await w.stream(`/Length1 ${file.length}`, file);
     // (a font of Unicode letters: "nonsymbolic", as the format calls it)
     const descriptor = w.add(
-      `<< /Type /FontDescriptor /FontName ${name} /Flags 32 /FontBBox [${[36, 38, 40, 42].map((at) => em(v.getInt16(head + at))).join(" ")}]` +
-        ` /ItalicAngle ${num(slant)} /Ascent ${em(ascent)} /Descent ${em(v.getInt16(hhea + 6))} /CapHeight ${em(cap)} /StemV 80 /FontFile2 ${ref(fontFile)} >>`,
+      `<< /Type /FontDescriptor /FontName ${name} /Flags ${style & 2 ? 96 : 32} /FontBBox [${[36, 38, 40, 42].map((at) => em(v.getInt16(head + at))).join(" ")}]` +
+        ` /ItalicAngle ${num(slant)} /Ascent ${em(ascent)} /Descent ${em(v.getInt16(hhea + 6))} /CapHeight ${em(cap)} /StemV ${style & 1 ? 140 : 80} /FontFile2 ${ref(fontFile)} >>`,
     );
     const glyphs = new Uint8Array(2 * (this.held.length + 1));
     this.held.forEach((h, i) => new DataView(glyphs.buffer).setUint16(2 * (i + 1), cut.glyphOf(h.drawn)));
@@ -246,7 +248,7 @@ class DrawnInFile implements FontInFile {
 /** A font file to set words in, and - asked for only where its outlines are not TrueType's - the same file read letter by letter. */
 export type FontFile = { bytes: Uint8Array; read: () => Promise<ReadFont> };
 
-/** The typeface `family` in the file being written, the `n`th; null where it may not be put in a document. */
+/** The typeface - or its bold, italic or bold italic - called `family` in the file being written, the `n`th; null where it may not be put in a document. */
 export async function fontInFile(family: string, file: FontFile, n: number): Promise<FontInFile | null> {
   const may = mayCarry(file.bytes);
   if (may === "no") return null;

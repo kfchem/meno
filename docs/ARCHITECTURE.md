@@ -2414,7 +2414,9 @@ to be able to work with nothing going out at all.
   (`ui/CornerStack.tsx`): at the bottom what a workspace says is under way
   - a structure made in 3D, atoms mapped, a copy made (`InCorner`,
   `CornerPill`) - over it the notices and the network's cards, 8 px apart,
-  each moving along as one under it comes or goes. Nothing is placed there
+  each moving along as one under it comes or goes. A notice about one
+  workspace (`ui/notices.ts` `of`, its tab) is shown while that is in
+  front, and gone as it is closed. Nothing is placed there
   at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the

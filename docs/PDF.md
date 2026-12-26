@@ -665,6 +665,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   degrees of a line and are together no longer than 1.3 bonds: a wedge
   traced as two lines bends more. Ethyne's, a nitrile's, an allene's and a
   cumulene's straight carbons are not said.
+- **A line ending on another bond**: read from a picture, a carbon with no
+  label and three single bonds, none a wedge or a hash, two of them within
+  four degrees of a line and together one bond long (0.88 to 1.12 of it),
+  is no corner of that bond: a methyl on a cage's bridge, its end drawn on
+  the ring bond behind it. The two are read as the one bond they are, the
+  carbon keeps its third bond, and says its bond ends at the middle of
+  another bond. A carbon's own two bonds in line are a bond long each.
 - **A label lost** (2026-11-19): read from a picture, two carbons with
   no label and one bond each, whose bonds carried on past them cross
   within three quarters of a bond of each, where no atom was read
@@ -692,13 +699,31 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   atoms not bonded to each other and within 0.35 of a bond of each other
   are both unsure and say they may be one atom, its bonds traced apart -
   a ring so read gains a carbon, or opens. They are not merged.
-- **A cage's corner with no wedge**: read from a picture, a carbon in
+- **A cage's corner with no wedge**: read from a picture or from lines, a carbon in
   a bridged ring system with three single bonds, all in its rings and
   leading to three different neighbours, that has no wedge or hash though
   two atoms or more of the system have theirs, is unsure and says how its
   bonds point was not read (`bareInCage`). A cage drawn in perspective
-  tells such a corner by how it lies alone - paeoniflorin's two - and the
-  reading, which takes wedges and hashes, leaves it with no arrangement.
+  tells such a corner by how it lies alone - paeoniflorin's two - and
+  where the reading cannot tell how the cage lies (below), the corner is
+  left with no arrangement.
+- **A cage drawn in perspective** (`lib/figure/cages`,
+  `lib/figure/structure` `cageDepth`), from a picture or from lines: where
+  one of its bonds is drawn broken and another of them crosses it at the
+  gap, within a quarter of a bond of its middle, the broken one is the
+  farther there (`drawnBehind`). With that mark the drawing is read as the
+  page reads a cage with no depth (docs/EDITOR-2D.md, *A chair recognised
+  where the drawing gives no depth*): only where it is one of the ways Meno
+  draws that cage, by the bounds kept there, and all its marks say the
+  same. Its atoms then have their depth, as a cage Meno draws has. Each centre so read says "Read from the ring as drawn in
+  perspective.": a cage may be drawn so with no configuration meant, a
+  camphor's. A bridgehead N is given none: the other end of its bridges
+  says it. With no gap, with a bold or a gap that says otherwise, or drawn
+  another way, no depth is read, none guessed, and each centre says its
+  configuration is not drawn. (Limits: a cage whose drawing depends on its
+  centres - tetrodotoxin's, aconitine's - is none of the ways found from
+  its rings alone and is not read; nor is a bond broken right at a label,
+  only one piece of it drawn: quinuclidin-3-ol's in three styles.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -1890,7 +1915,15 @@ it where it lies out of view.
     quarters (else the broken bond was lost, and two hydrogens
     more were read); and a plain line cut short right at its atom, a bond
     passing in front of it there, is carried on along its own line to the
-    atom;
+    atom. A bond behind two others is in three pieces, a cage's back edge
+    behind both methyls of its bridge: joined at each gap, and no row of
+    dashes. A short piece's way is told no better than a fiftieth of a
+    bond at its ends, so pieces are on one line where their ends at the
+    gap lie on the line from the one's far end to the other's;
+  - a wedge's wide end cut slantwise along the bond it meets, two wedges
+    at a bridge's carbon, has its middle off its atom, up to two fifths of
+    a bond: it comes to the nearest line's end that lies in the wedge
+    itself, where no bond's end is by it;
   - a ring with a circle drawn in it is given its double bonds, as an
     aromatic ring is, the circle one curve, lines, dashes or a filled band;
     a circle too small to be that one, or a dot in the ring, is not read,
@@ -2265,7 +2298,8 @@ it where it lies out of view.
     chart's line drawn dashed. It is read as no bond, and each atom at an
     end of it (within a third of a bond) says so: "A dashed line meets
     it - a bond forming or breaking, or a weak bond: read as no bond." A
-    hash's strokes lie across their line, not along it;
+    hash's strokes lie across their line, not along it; and where a bond
+    passes in front at every gap, the row is one bond behind them;
   - **a repeat unit in brackets, counted** (2026-11-05), where it is not
     read: a pair of brackets drawn across bonds - square, a line and its
     ticks, or round, a curve - with a count at the foot of one: digits, as
@@ -2512,6 +2546,9 @@ being arrows.
   with a head at its end. The head can be filled, whole or half (its
   edges stroked as well, as some programs draw one, go with it); an open
   chevron of two strokes or an outline; or a single barb, a half head's.
+  Two strokes that each go on at their far end into another line, not one
+  line from the one to the other, are bonds: prismane's top corner over the
+  bond broken behind it.
   A head may be small beside the bonds, as RDKit's reaction drawing
   draws one - a twelfth of a bond - but is two of its line's widths long
   at least. It narrows to its point: a quarter of its length back from

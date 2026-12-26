@@ -151,7 +151,7 @@ export type Geometry = {
    * Which way each label reads where its one bond is upright, where it is put to (lib/chem/layout2d `Atom.reads`): HO or OH, H2N
    * or NH2. Measured as the page draws it; under a side the chemist set.
    */
-  reads?: readonly ("left" | "right" | undefined)[];
+  reads?: readonly (LabelSide | undefined)[];
   /** Each atom's formal charge, where given: a four-coordinate metal's oxidation state is counted with it. */
   charges?: readonly number[];
   /** A four-bond metal's form as the chemist drew it, where it is kept (`LayoutAtom.fourForm`): over the form chosen. */
@@ -854,14 +854,13 @@ function atBondsOf(edges: readonly Edge[], atoms: number): AtBonds {
 }
 
 /**
- * The way an atom's label is drawn to read (`Geometry.reads`): on its upright bond either way, else on a row side its bonds leave free -
+ * The way an atom's label is drawn to read (`Geometry.reads`): on a side its bonds leave free -
  * and so one on a group of a sugar's chair, beside a ring drawn in perspective, that the chairs put to read so (chairTurns), as the page
  * draws it.
  */
-function readDrawn(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): "left" | "right" | undefined {
+function readDrawn(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): LabelSide | undefined {
   const r = g.reads?.[a];
   if (!r) return undefined;
-  if (readsEitherWay(g, a, neighbours)) return r;
   const onChair = (g.hydrogens?.[a] ?? 0) > 0 && !g.perspective?.[a] && !g.sides?.[a] && neighbours[a].some((b) => g.perspective?.[b]);
   return (readsAside(g, a, neighbours) || onChair) && rowSideFree(waysAt(g, a, neighbours), r) ? r : undefined;
 }
@@ -869,15 +868,16 @@ function readDrawn(g: Geometry, a: number, neighbours: readonly (readonly number
 /**
  * The ways each label may be put to read as the page draws it (`Geometry.reads`): either way on an upright bond
  * (`readsEitherWay`); otherwise, for an element's label with H whose side nobody set (`readsAside`), on its row on each side its
- * bonds leave free. None for any other label.
+ * bonds leave free; and last its H over or under it, on the side away from its bonds, where that is free. None for any other label.
  */
-export function readingsOpen(g: Geometry): ("left" | "right")[][] {
+export function readingsOpen(g: Geometry): LabelSide[][] {
   const neighbours = neighboursOf(g);
   return g.x.map((_, a) => {
-    if (readsEitherWay(g, a, neighbours)) return ["left", "right"];
     if (!readsAside(g, a, neighbours)) return [];
     const ways = waysAt(g, a, neighbours);
-    return (["right", "left"] as const).filter((side) => rowSideFree(ways, side));
+    const row: LabelSide[] = readsEitherWay(g, a, neighbours) ? ["left", "right"] : ["right", "left"];
+    const away = ways.reduce((sum, w) => sum + w.y, 0) >= 0 ? "below" : "above";
+    return [...row, away as LabelSide].filter((side) => rowSideFree(ways, side));
   });
 }
 
@@ -897,11 +897,11 @@ function sidesRead(g: Geometry): (LabelSide | undefined)[] {
  * crowding cleared so moves no atom: the layout's scorer reads every drawing so, and its last step reads the finished one so
  * before it straightens a bent angle (engine `straightened`).
  */
-export function readingsChosen(g: Geometry, given?: Cells): ("left" | "right" | undefined)[] {
+export function readingsChosen(g: Geometry, given?: Cells): (LabelSide | undefined)[] {
   const L = 1;
   const { neighbours, spotAt } = atBondsOf(g.edges, g.x.length);
   const either = g.x.map((_, a) => !g.reads?.[a] && readsEitherWay(g, a, neighbours));
-  const out: ("left" | "right" | undefined)[] = g.x.map((_, a) => g.reads?.[a]);
+  const out: (LabelSide | undefined)[] = g.x.map((_, a) => g.reads?.[a]);
   if (!either.some(Boolean)) return out;
   const way = (a: number, b: number) => {
     const d = ownMath.hypot(g.x[b] - g.x[a], g.y[b] - g.y[a]) || 1;

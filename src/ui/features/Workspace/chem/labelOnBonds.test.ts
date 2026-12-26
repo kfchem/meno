@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { useNotices } from "../../../notices";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
+import { setCustomAbbreviations } from "../../../../lib/chem/abbreviations";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -14,7 +15,7 @@ import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { labelReading } from "../utils/labelTyping";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
-import { shortLabel } from "./keptAsWords";
+import { keptAsWords, shortLabel, wordsSaid, type Words } from "./keptAsWords";
 import { blocksOf } from "./make3d";
 import { marksOf, valenceMessage } from "./marks";
 import { bondedByNumbers, blockOf, formulaByNumbers } from "./testdata/contractedBlock";
@@ -684,6 +685,62 @@ describe("a charge set at a label", () => {
     }
   });
 
+  it.each(CHARGED.filter(([, , at]) => at === 1))("%s typed with its %s last in its letters is that ion in every place, left and right of its bond, nothing said", (label, sign, at, smiles) => {
+    for (const side of [1, -1]) {
+      const { s } = page(place(at, side));
+      s().writeLabel([1], `${label}${sign}`);
+      expect(said()).toEqual([]);
+      is(s().model, smiles, formulaOf(drawnOut(smiles))!);
+    }
+  });
+
+  it.each([
+    ["Me3N+", "C[N+](C)(C)C", "C4H12N+"],
+    ["Ph3P+", "C[P+](c1ccccc1)(c1ccccc1)c1ccccc1", "C19H18P+"],
+    ["O3S-", "CS(=O)(=O)[O-]", "CH3O3S-"],
+    ["-O2C", "CC(=O)[O-]", "C2H3O2-"],
+    ["PO3(2-)", "CP(=O)([O-])[O-]", "CH3O3P-2"],
+    ["CH2SO3-", "CCS(=O)(=O)[O-]", "C2H5O3S-"],
+  ])("%s typed at a left end is the ion it says", (label, smiles, formula) => {
+    const { s } = page(place(1, -1));
+    s().writeLabel([1], label);
+    expect(said()).toEqual([]);
+    is(s().model, smiles, formula);
+  });
+
+  it("choline and betaine typed with the charges in their labels' letters are written out whole as SMILES", () => {
+    const { s } = page(chain("C", "C", "C", "O"));
+    s().writeLabel([1], "NMe3+");
+    is(s().model, "OCC[N+](C)(C)C", "C5H14NO+");
+    const betaine = page(chain("C", "C", "C"));
+    betaine.s().writeLabel([1], "NMe3+");
+    betaine.s().writeLabel([3], "CO2-");
+    is(betaine.s().model, "C[N+](C)(C)CC(=O)[O-]", "C5H11NO2");
+  });
+
+  it("a sign that does not leave the label just its bonds is no charge: words, said as before", () => {
+    for (const label of ["NMe2+", "Ph-", "Me-", "NHAc-", "CHO-", "NMe3++", "NO2+"]) {
+      const { s } = page(place(1));
+      s().writeLabel([1], label);
+      expect(said()[0], label).toContain(`Kept as words: ${label} is not an element or a group Meno reads, so it is kept as words`);
+      words(s().model, label);
+    }
+    // (an acid's anion with two bonds, and an ammonium with two)
+    for (const label of ["CO2-", "OSO2-", "NMe3+"]) words(page({ ...place(2), atoms: place(2).atoms.map((a) => (a.id === 1 ? { ...a, el: label } : a)) }).s().model, label);
+    // (a name the dictionary has with its sign is that compound)
+    const { s } = page(place(1));
+    s().writeLabel([1], "OMe-");
+    expect(said()[0]).toContain("OMe- is a compound, not a group");
+    // (and a user's own name that ends in one is what they made it)
+    setCustomAbbreviations([{ label: "SO3-", smiles: "*S(=O)(=O)OC", name: "a methyl ester" }]);
+    try {
+      s().writeLabel([1], "SO3-");
+      expect(formulaOf(s().model)).toBe("C2H6O3S");
+    } finally {
+      setCustomAbbreviations([]);
+    }
+  });
+
   it("choline and betaine, typed so, are the compounds, and stay them through Clean-up with every choice of labels", async () => {
     for (const [m, at, smiles, formula] of [
       [chain("HO", "C", "C", "NMe3"), 4, "OCC[N+](C)(C)C", "C5H14NO+"],
@@ -770,5 +827,22 @@ describe("a charge set at a label", () => {
       expect(said).toEqual(atoms);
       if (!formula.includes("Fe")) expect(files.V3000).not.toContain("COORD");
     }
+  });
+});
+
+describe("what is said of a label that is words on a carbon", () => {
+  const onCarbon = (el: string): Words | null =>
+    keptAsWords({ atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1.8, y: 0, r: 0.9, el }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] }, 2);
+  const said = (el: string) => wordsSaid(el, onCarbon(el) as Exclude<Words, "nothing">);
+
+  it("a charge is asked for only where the label with it is one Meno reads there", () => {
+    for (const [el, sign] of [["NMe3", "+"], ["PPh3", "+"], ["SMe2", "+"], ["N2", "+"], ["BF3", "-"], ["SO3", "-"], ["CO2", "-"], ["PO3H", "-"]]) {
+      expect(said(el)).toBe(`${el} takes this bond only as ${el}${sign}: it is kept as words until its ${sign} is set.`);
+      expect(onCarbon(el + sign), el).toBeNull();
+    }
+  });
+
+  it("no second charge is asked for of one that says its own: PO2- and PO3H2- are said to be compounds", () => {
+    for (const el of ["PO2-", "PO2\u2212", "PO3H2-"]) expect(said(el)).toBe(`${el} is a compound, not a group, so with this bond on it, it is kept as words.`);
   });
 });

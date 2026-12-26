@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { readsFromFirst } from "./labelOnBonds";
+import { minusBeyond, oniumOfChain, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -73,10 +73,11 @@ export type Atom = AtomChem & {
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
    * projections/haworthLabels). An element's label with H, put so by the layout where a bond would run through it as its bonds
-   * set its H (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO. Drawn where that side is free
+   * set its H, or another label into it (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO - or over or
+   * under it. Drawn where that side is free
    * (`labelSidesFree`), as a side set by hand is, under it; unset, or not free, its bonds decide.
    */
-  reads?: "left" | "right";
+  reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it: to the left (HO, MeO, HOH2C) or the right (OH, OMe, CH2OH) - an
    * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H, on a line above
@@ -537,20 +538,101 @@ export type PlacedRun = {
 /**
  * A ring's circle: round, or - a ring seen in perspective - an ellipse,
  * `r` its long half-axis along `angle` and `squash` its short one's share
- * of that.
+ * of that. `arc`: the part of it drawn, where a label is in its way
+ * (`clearOfLetters`), from one angle to a larger, as `circlePoints` counts
+ * them - from the long half-axis on, on the circle the ellipse is a squashed
+ * one of.
  */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; arc?: readonly [number, number] };
 
-/** The points round a circle or an ellipse, `n` of them, closed. */
+/** The points round a circle or an ellipse, `n` of them, closed - or along the part of it drawn, from its one end to its other. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
   const out: Vec2[] = [];
+  const on = circleAt(c);
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  for (let k = 0; k <= n; k++) out.push(on(from + (k / n) * (to - from)));
+  return out;
+}
+
+/** The point of a circle or an ellipse at each angle, as `Circle.arc` counts them. */
+export function circleAt(c: Circle): (t: number) => Vec2 {
   const cos = ownMath.cos(c.angle ?? 0);
   const sin = ownMath.sin(c.angle ?? 0);
-  for (let k = 0; k <= n; k++) {
-    const t = (k / n) * Math.PI * 2;
+  return (t) => {
     const u = ownMath.cos(t) * c.r;
     const v = ownMath.sin(t) * c.r * (c.squash ?? 1);
-    out.push({ x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos });
+    return { x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos };
+  };
+}
+
+/** The part of a circle or an ellipse drawn, as cubic Bezier segments end to end (`Curve.points`), none more than an eighth of the way round. */
+function arcCurve(c: Circle): Vec2[] {
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  const n = Math.max(1, Math.ceil((to - from) / (Math.PI / 4) - 1e-9));
+  const step = (to - from) / n;
+  const k = (4 / 3) * (ownMath.sin(step / 4) / ownMath.cos(step / 4));
+  const on = circleAt(c);
+  const out = [on(from)];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [from + i * step, from + (i + 1) * step];
+    // (a control lies along the line's way at its end: the way at an angle is the place a quarter round from it, from the middle)
+    const way = (t: number) => vsub(on(t + Math.PI / 2), c.c);
+    const [p, q] = [on(a), on(b)];
+    out.push({ x: p.x + k * way(a).x, y: p.y + k * way(a).y }, { x: q.x - k * way(b).x, y: q.y - k * way(b).y }, q);
+  }
+  return out;
+}
+
+/** How far `p` is from a letter's convex outline `hull`, in order round: 0 within it. */
+function offLetter(p: Vec2, hull: readonly Vec2[]): number {
+  if (aroundOrigin(hull.map((q) => vsub(q, p)))) return 0;
+  let least = Infinity;
+  hull.forEach((q, i) => {
+    const e = vsub(hull[(i + 1) % hull.length], q);
+    const d = vsub(p, q);
+    const t = Math.min(1, Math.max(0, vdot(d, e) / (vdot(e, e) || 1)));
+    least = Math.min(least, ownMath.hypot(d.x - t * e.x, d.y - t * e.y));
+  });
+  return least;
+}
+
+/** How many places round a ring's circle are looked at for a letter in its way. */
+const ROUND_LOOKS = 180;
+
+/**
+ * A ring's circle stopped short of the letters in its way, as a bond is:
+ * what of it lies `room` or more from each of `letters` (their outlines) -
+ * itself where all of it does, a part for each stretch that does where not,
+ * none shorter than `room`.
+ */
+export function clearOfLetters(c: Circle, letters: readonly (readonly Vec2[])[], room: number): Circle[] {
+  const on = circleAt(c);
+  const free = (t: number) => letters.every((h) => offLetter(on(t), h) >= room);
+  const step = (2 * Math.PI) / ROUND_LOOKS;
+  const looks = Array.from({ length: ROUND_LOOKS }, (_, k) => free(k * step));
+  const stopped = looks.indexOf(false);
+  if (stopped < 0) return [c];
+  /** The angle at which the line is free no longer, or first is, between a look and the next. */
+  const edge = (k: number) => {
+    let [lo, hi] = [k * step, (k + 1) * step];
+    const was = free(lo);
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (free(mid) === was) lo = mid;
+      else hi = mid;
+    }
+    return was ? lo : hi;
+  };
+  const out: Circle[] = [];
+  let from: number | null = null;
+  for (let k = stopped; k < stopped + ROUND_LOOKS; k++) {
+    const [here, next] = [looks[k % ROUND_LOOKS], looks[(k + 1) % ROUND_LOOKS]];
+    if (!here && next) from = edge(k);
+    if (here && !next && from != null) {
+      const part: Circle = { ...c, arc: [from, edge(k)] };
+      const pts = circlePoints(part, 16);
+      if (pts.slice(1).reduce((l, p, i) => l + ownMath.hypot(p.x - pts[i].x, p.y - pts[i].y), 0) >= room) out.push(part);
+    }
   }
   return out;
 }
@@ -2650,9 +2732,10 @@ export function labelSidesFree(
  * R₁); an atom list in brackets (GR-9.1); any other label - an
  * abbreviation, a class such as Ar, a reserved atom type such as A or Q -
  * with its counts subscript, read outward from its bond where that comes in
- * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom.
+ * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
+ * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number; chargeAt?: number } | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2676,11 +2759,14 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
   // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
   // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
-  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders));
+  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
+  // (a charge written last in parentheses - PO3(2-) - stays last too, raised: the bond runs under it)
+  const signs = (turned && /\(\d[+−-]\)$/.exec(a.el)?.[0]) || "";
+  const el = a.el.slice(0, a.el.length - signs.length);
   const allUnits =
-    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
+    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(el, turned) ?? (turned ? reversedUnits(el) : labelUnits(el)));
   // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
   //  are turned - and no unit of the label: it never takes the atom)
   const charge = allUnits.length > 1 ? trailingCharge(a.el) : null;
@@ -2703,11 +2789,19 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const ring = ringFirst ? units.lastIndexOf("C6") : -1;
   const at = fromRight ? (ring >= 0 ? ring : units.length - 1) : 0;
   const italic = italicUnits(units);
-  const before = unitRuns(units.slice(0, at), italic.slice(0, at));
+  // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
+  const onium = turned && (charge === "+" || (!charge && a.charge === 1)) ? units.indexOf(oniumOfChain(charge ? a.el.slice(0, -1) : a.el) ?? "") : -1;
+  // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion; OSO3- as -O3SO)
+  const chargeFirst = turned && at > 0 && minusBeyond(a.el, orders, a.charge);
+  const plus = onium >= 0 ? unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)) : [];
+  const before = [...plus, ...(onium >= 0 && charge ? [chargeRun(charge)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at))];
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge ? [chargeRun(charge)] : [])];
-  return { runs, anchor: at > 0 ? before.length : 0 };
+  const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
+  const letters = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
+  const anchor = at > 0 ? before.length : 0;
+  if (chargeFirst) return { runs: [...last, ...letters], anchor: last.length + anchor, chargeAt: 0 };
+  return { runs: [...letters, ...last], anchor, ...(onium >= 0 && !charge ? { chargeAt: plus.length } : {}) };
 }
 
 /** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */
@@ -3136,14 +3230,15 @@ export function buildTextLabels(
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0));
     if (special) {
-      const runs = [...head, ...special.runs, ...tail];
+      const at = special.chargeAt ?? special.runs.length;
+      const runs = [...(at ? [] : tail), ...head, ...special.runs.slice(0, at), ...(at ? tail : []), ...special.runs.slice(at)];
       push({
         x: a.x,
         y: a.y,
         text: runs.map((r) => r.text).join(""),
         fontPx: opts.fontPx,
         runs,
-        anchorRun: head.length + special.anchor,
+        anchorRun: head.length + special.anchor + (at <= special.anchor ? tail.length : 0),
         atom: i,
       });
       continue;
@@ -3425,6 +3520,54 @@ export function seenTrims(trims: readonly [number, number], ink: readonly [numbe
   return [base[0] - d0, base[1] - d1];
 }
 
+/**
+ * How far a bond `length` long is drawn short of the labels at its ends, of what they ask (`labelTrims`): labels at both ends may not take
+ * more than nine tenths of it between them - if they would, each gives up its share - and whatever the labels, a bond is seen for a third of
+ * its length at least (BOND_SEEN_LEAST): its end may touch a label's letters or digits - 13C's - and a wedge shows its width (the
+ * maintainer, 2026-10-14). How the two ends give way: `seenTrims`.
+ */
+function trimsDrawn(asked: ReturnType<typeof labelTrims>, length: number, lineHalf: number): [number, number] {
+  let { a, b } = asked;
+  if (a + b > asked.room) {
+    const k = asked.room / (a + b);
+    a *= k;
+    b *= k;
+  }
+  const seen = length * BOND_SEEN_LEAST;
+  return a + b > 0 && length - a - b < seen ? seenTrims([a, b], [asked.inkA, asked.inkB], Math.max(0, length - seen), lineHalf) : [a, b];
+}
+
+/**
+ * A ring in perspective's tapered edge whose broad end a label has taken - an azaferrocene's N in its ring's front edge - keeps its breadth
+ * at the label where at least four times that breadth is seen of it. Shorter, it would read as a wedge of its own, a stereobond's, or as a
+ * speck: from there down to three times it is narrowed to the line's own width, a little at a time, so that nothing jumps while a label is
+ * written or an atom dragged, and under that it is the plain line it stands for (`taperAsLine`). By eye, a matter of look: what a label
+ * leaves of the edge of a ring bound to a metal is 0.7 to 2.1 breadths, of a Haworth ring's 5.9 to 7.5 (measured in this layout, at the
+ * default style and ACS 1996's).
+ */
+const TAPER_LEAST = 3;
+
+/** How much of its breadth past the line's own such an edge keeps, 0 to 1, with `seen` of it seen and `broad` its whole breadth. */
+const taperKept = (seen: number, broad: number): number => (broad > 0 ? Math.min(1, Math.max(0, seen / broad - TAPER_LEAST)) : 0);
+
+/** Whether a bond is a ring in perspective's tapered edge drawn as a plain line, so little of it a label at its broad end leaves (`TAPER_LEAST`). */
+function taperAsLine(atoms: Atom[], b: Bond, opts: LayoutOptions, zoom: number, deg: Map<number, number>, labelShapes: Map<number, Vec2[][]>, doubleSides: Map<Bond, number | undefined>): boolean {
+  if (b.display !== "wedge" || !inPerspective(b)) return false;
+  if (!labelStands(atoms[wedgeBaseAtom(b, deg)], opts)) return false;
+  const length = ownMath.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
+  const [a, c] = trimsDrawn(labelTrims(atoms, b, opts, zoom, deg, labelShapes, doubleSides), length, lineHalfOf(opts, zoom));
+  return taperKept(length - a - c, 2 * boldHalfOf(opts, zoom)) === 0;
+}
+
+/** Whether an atom's bonds stop at a label: its own, or one being written over it. */
+const labelStands = (at: Atom, opts: LayoutOptions): boolean => (writingShare(at, opts) ?? (showsLabel(at, opts) ? 1 : 0)) > 0;
+
+/** Half a bold bond's width, in the drawing's coordinates. */
+function boldHalfOf(opts: LayoutOptions, zoom: number): number {
+  const units = opts.units ?? "px";
+  return (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+}
+
 export function buildBondPrimitives(
   atoms: Atom[],
   bond: Bond,
@@ -3455,33 +3598,12 @@ export function buildBondPrimitives(
   const hasLabel = (at: Atom) => showsLabel(at, opts) || (!!at.writing && writtenAs);
   const lineHalf = pxToWorld(lwPx * 0.5, zoom);
   // how wide a bold bond is, and a wedge at its broad end, either side of its line
-  const boldHalf =
-    (opts.boldWidthPx != null
-      ? toWorld(opts.boldWidthPx, zoom, units)
-      : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const boldHalf = boldHalfOf(opts, zoom);
   const broadHalf = toWorld(opts.wedgeWidthPx * 0.5, zoom, units);
   const dir0 = vsub(p2o, p1o);
   const L0 = vlen(dir0);
   const dir = L0 > 1e-9 ? vscale(dir0, 1 / L0) : { x: 1, y: 0 };
-  // Labels at both ends may not take more than nine tenths of the bond
-  // between them; if they would, each gives up its share.
-  const trims = labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides);
-  let trimA = trims.a;
-  let trimB = trims.b;
-  const room = trims.room;
-  if (trimA + trimB > room) {
-    const k = room / (trimA + trimB);
-    trimA *= k;
-    trimB *= k;
-  }
-  // And whatever the labels, a bond is seen for a third of its length at
-  // least (BOND_SEEN_LEAST): its end may touch a label's letters or digits
-  // - 13C's - and a wedge shows its width (the maintainer, 2026-10-14). How
-  // the two ends give way: `seenTrims`.
-  const seen = L0 * BOND_SEEN_LEAST;
-  if (trimA + trimB > 0 && L0 - trimA - trimB < seen) {
-    [trimA, trimB] = seenTrims([trimA, trimB], [trims.inkA, trims.inkB], Math.max(0, L0 - seen), lineHalf);
-  }
+  const [trimA, trimB] = trimsDrawn(labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides), L0, lineHalf);
   const p1 = vadd(p1o, vscale(dir, trimA));
   const p2 = vadd(p2o, vscale(dir, -trimB));
   // Where a label has taken the bond's end, the line simply stops there, and
@@ -3490,6 +3612,10 @@ export function buildBondPrimitives(
   if (hasLabel(a) && trimA > 0) labelEnds.push(p1);
   if (hasLabel(c) && trimB > 0) labelEnds.push(p2);
   const round = (opts.joinStyle ?? "round") === "round";
+  // how broad a ring in perspective's tapered edge is at its broad end, either side of its line: as the bold front edge it runs into - less
+  // where a label there leaves little of it (`TAPER_LEAST`)
+  const taperHalf = (at: number) =>
+    hasLabel(atoms[at]) ? lineHalf + Math.max(0, boldHalf - lineHalf) * taperKept(L0 - trimA - trimB, 2 * boldHalf) : boldHalf;
   /** Whether `b` is broad at `at`: a bold bond at either end, a solid wedge at its wide end. */
   const broadAt = (b: Bond, at: number): boolean => {
     const k = bondKind(b);
@@ -3672,9 +3798,7 @@ export function buildBondPrimitives(
   }
   if (kind === "wedge" || kind === "hashedWedge") {
     const baseAtP1 = wedgeBaseAtom(bond, deg) === bond.a1;
-    // (a ring in perspective's bond toward the viewer as broad as its bold
-    // front edge, which it runs into)
-    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? boldHalf : broadHalf;
+    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? taperHalf(baseAtP1 ? bond.a1 : bond.a2) : broadHalf;
     // The narrow end is a bond's width, matching the join caps at atoms.
     const tipHalf = pxToWorld(lwPx * 0.5, zoom);
     const wideO = baseAtP1 ? p1o : p2o;
@@ -3921,7 +4045,7 @@ export function buildBondPrimitives(
         buildWedgeTriangle(
           baseAtP1 ? p1 : p2,
           baseAtP1 ? p2 : p1,
-          boldHalf,
+          taperHalf(baseIdx),
           pxToWorld(lwPx * 0.5, zoom),
           neighboursAt(baseIdx, tipIdx),
           round,
@@ -4096,8 +4220,10 @@ export function ringCircles(
   bonds: Bond[],
   opts: LayoutOptions,
   adjBonds: Map<number, Bond[]> = bondsByAtom(bonds),
-): { circles: Circle[]; edges: Set<string> } {
+): { circles: Circle[]; edges: Set<string>; faceOn: Map<Circle, readonly number[]> } {
   const circles: Circle[] = [];
+  // (the atoms of each ring bound face-on, by its circle)
+  const faceOn = new Map<Circle, readonly number[]>();
   // Every six-membered cycle, as found walking out from each atom in turn
   // (each once from each of its atoms, either way round), its atoms in
   // order: a path of six led back to where it started.
@@ -4191,7 +4317,9 @@ export function ringCircles(
     const long = Math.sqrt(2 * (mid + span));
     const short = Math.sqrt(2 * Math.max(0, mid - span));
     const angle = 0.5 * ownMath.atan2(2 * xy, xx - yy);
-    circles.push({ c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle });
+    const circle: Circle = { c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle };
+    circles.push(circle);
+    faceOn.set(circle, ring);
     for (const e of bonds) {
       if (e.endpoints?.length || !ring.includes(e.a1) || !ring.includes(e.a2)) continue;
       const u = atoms[e.a1].id;
@@ -4254,7 +4382,7 @@ export function ringCircles(
       }
     });
   }
-  return { circles, edges: aromaticEdges };
+  return { circles, edges: aromaticEdges, faceOn };
 }
 
 /**
@@ -4423,12 +4551,21 @@ function primitivesOf(
   // where they share an atom instead of stopping short of it - by the one rule
   // the editor reads them by too (doubleSides, IUPAC 2008 GR-1.10).
   const doubleSides = new Map<Bond, number | undefined>();
-  for (const [i, sgn] of doubleBondSides(atoms, bonds, opts)) doubleSides.set(bonds[i], sgn);
+  const sidesOf = (of: Bond[]) => {
+    for (const [i, sgn] of doubleBondSides(atoms, of, opts)) doubleSides.set(of[i], sgn);
+  };
+  sidesOf(bonds);
 
   // measure the labels once: the bonds are trimmed to them
   const labelShapes = new Map<number, Vec2[][]>();
   for (const tx of labels) {
     if (tx.atom != null) labelShapes.set(tx.atom, hulls.get(tx));
+  }
+  // (a ring in perspective's tapered edge that a label leaves too little of: the plain line it stands for, to all that is drawn with it)
+  const asLines = bonds.map((b) => (taperAsLine(atoms, b, opts, zoom, deg, labelShapes, doubleSides) ? { ...b, display: undefined } : b));
+  if (asLines.some((b, i) => b !== bonds[i])) {
+    bonds = asLines;
+    sidesOf(bonds);
   }
   // bonds at each atom
   const adjBonds = bondsByAtom(bonds);
@@ -4447,9 +4584,12 @@ function primitivesOf(
     }
     return out;
   };
+  // (a ring's in perspective, its short way no more than a label's height, stopped short of its own atoms' labels as a bond is: the N of an azaferrocene)
+  const roomAtLabel = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, opts.units) : toWorld(opts.fontPx, zoom, opts.units) * 0.16) + lineHalfOf(opts, zoom);
   for (const c of ringed.circles) {
     const color = c.key ? sameColor(ringBonds(c.key)) : undefined;
-    circles.push(color ? { ...c, color } : c);
+    const letters = (ringed.faceOn.get(c) ?? []).flatMap((i) => (labelShapes.get(i) ?? []).map((h) => h.map((p) => ({ x: atoms[i].x + p.x, y: atoms[i].y + p.y }))));
+    for (const part of letters.length ? clearOfLetters(c, letters, roomAtLabel) : [c]) circles.push(color ? { ...part, color } : part);
   }
   const aromaticEdges = ringed.edges;
   // join fill caps for degree==2 to avoid wedge gaps at ~120°
@@ -4689,12 +4829,10 @@ function inPerspective(b: Bond): boolean {
  * atom - or another bold edge - each cut square: the notch between their
  * outer edges filled to the point where those edges meet (a mitre, as a
  * pen drawing them as one stroke would), or across, where they meet too far
- * out.
+ * out. None at an atom with a label, which both stop short of.
  */
 function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number, deg: Map<number, number>, lineHalf: number): Poly[] {
-  const units = opts.units ?? "px";
-  const half =
-    (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const half = boldHalfOf(opts, zoom);
   const out: Poly[] = [];
   const broadAt = new Map<number, Bond[]>();
   for (const b of bonds) {
@@ -4707,7 +4845,8 @@ function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, z
     }
   }
   for (const [at, here] of broadAt) {
-    if (here.length < 2) continue;
+    // (at a label there is no corner: each of the two stops short of it, and what filled one would lie between its letters' strokes)
+    if (here.length < 2 || labelStands(atoms[at], opts)) continue;
     const v = { x: atoms[at].x, y: atoms[at].y };
     // each shape's way out of the atom, and the line of its edge on a side
     const shapes = here.map((b) => {
@@ -4968,7 +5107,8 @@ export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | und
  * PARALLEL to the bond in front, flat, with no cap; ends away from a cut keep the style's. A line that is cut is drawn as the shape it fills.
  * The break is a true gap - the pieces with nothing between - for every writer. A piece left shorter than the clear space is not drawn, nor
  * one between two breaks shorter than a break (twice the clear space and a line width): what is left of a short bond behind two others is
- * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. And
+ * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. Where one
+ * so made leaves less than half of the bond, the breaks are narrowed instead, each still a gap seen, and the piece between them drawn. And
  * what is left always reads as the bond: where the breaks would leave too little of it, they are narrowed while each still leaves a gap
  * seen (`CROSSING_LEAST_GAP`), and past that none is made - the bond drawn whole, a stroke the front lies on left out where two others
  * are left; bonds
@@ -5048,9 +5188,10 @@ function brokenBehind(
   /**
    * The bond with every band, `share` of its width about its middle, taken out of each of its lines and shapes: the pieces left either side
    * of each band, cut along its edges; crumbs left out - a piece shorter than the clear space, and one between two breaks shorter than a
-   * break (`leastBetween`), the two breaks then one. Each line or shape with the pieces kept of it.
+   * break (`least`), the two breaks then one (`joined`). Each line or shape with the pieces kept of it.
    */
-  const broken = (share: number) => {
+  const broken = (share: number, least = leastBetween) => {
+    let joined = false;
     const narrowed = bands.map((band) => {
       const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
       return { ...band, lo: middle - half, hi: middle + half };
@@ -5075,7 +5216,9 @@ function brokenBehind(
         const along = piece.map(alongOf);
         const [lo, hi] = [Math.min(...along), Math.max(...along)];
         const atAnEnd = lo <= from + 1e-9 || hi >= to - 1e-9;
-        return hi - lo >= (atAnEnd ? clear : leastBetween);
+        const kept = hi - lo >= (atAnEnd ? clear : least);
+        if (!kept && !atAnEnd) joined = true;
+        return kept;
       });
     };
     const out = { lines: [] as LineSeg[], polys: [] as Poly[], kept: [] as { span: [number, number]; pieces: Vec2[][] }[] };
@@ -5107,7 +5250,7 @@ function brokenBehind(
       for (const piece of pieces) out.polys.push(reached.length ? { ...poly, points: piece } : poly);
       out.kept.push({ span, pieces });
     }
-    return out;
+    return { ...out, joined };
   };
   // A break is the bond in front's, and never costs the bond behind its being seen: what is left must read as that bond. A bond of strokes
   // (hashed, a hashed wedge, dashed, dotted) keeps two strokes, or as many as it has; any other keeps, of each of its own lines and shapes
@@ -5127,14 +5270,25 @@ function brokenBehind(
     if (own.length) return own.every((k) => k.pieces.some((piece) => seenOf(piece) >= clear - 1e-9));
     return out.kept.reduce((sum, k) => sum + k.pieces.reduce((t, piece) => t + seenOf(piece), 0), 0) >= clear - 1e-9;
   };
+  /** Whether half of the bond or more is left, of each of its own lines and shapes. */
+  const halfLeft = (out: ReturnType<typeof broken>) =>
+    out.kept.every(({ span, pieces }) => {
+      const left = pieces.map((piece) => piece.map(alongOf)).reduce((sum, along) => sum + Math.max(...along) - Math.min(...along), 0);
+      return span[1] - span[0] < length / 2 || left >= length / 2;
+    });
   // (a break is seen or absent: narrowed only while the gap it leaves each side of the front's ink is a gap to the eye -
   // `CROSSING_LEAST_GAP` line widths - and below that, none)
   const leastGap = CROSSING_LEAST_GAP * lineWidth;
   const seenGap = (share: number) => Math.min(...bands.map((band, k) => ((band.hi - band.lo) / 2) * share - inkHalves[k]));
-  for (const share of [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]) {
-    if (share < 1 && seenGap(share) < leastGap - 1e-9) break;
+  const shares = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].filter((share) => share === 1 || seenGap(share) >= leastGap - 1e-9);
+  for (const share of shares) {
     const out = broken(share);
-    if (reads(out)) return { lines: out.lines, polys: out.polys, ends: [] };
+    if (!reads(out)) continue;
+    // (two breaks made one that leave less than half of the bond: its two ends alone, far apart, are not seen for one bond - camphor laid
+    // flat, a ring bond behind both methyls of its bridge. Narrowed on until the piece between them is as long as a break is then, and
+    // so is drawn; where it never is, the two stay one)
+    const parted = out.joined && !halfLeft(out) ? shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) : undefined;
+    return { lines: (parted ?? out).lines, polys: (parted ?? out).polys, ends: [] };
   }
   // (drawn whole, which is in front no longer shown; a bond of strokes leaves out a stroke the front's line lies on - no small cross of
   // the two - where two others are left)
@@ -6482,6 +6636,11 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
       ` stroke-linecap="${c.round ? "round" : "butt"}" stroke-linejoin="round" />`;
   }
   for (const c of layout.circles || []) {
+    if (c.arc) {
+      const [start, ...on] = arcCurve(c).map((p) => `${p.x} ${-p.y}`);
+      s += `<path d="M${start}${on.map((p, i) => `${i % 3 ? " " : "C"}${p}`).join("")}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+      continue;
+    }
     s +=
       c.squash != null && c.squash < 1
         ? `<ellipse cx="${c.c.x}" cy="${-c.c.y}" rx="${c.r}" ry="${c.r * c.squash}"` +

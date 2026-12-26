@@ -7,7 +7,7 @@ import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
 import { readAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
 import { placedBetween } from "./labelBetween";
-import { turnedRound } from "./labelTurned";
+import { turnedOnBond } from "./labelTurned";
 import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
@@ -82,7 +82,7 @@ export function labelOnBonds(label: Labelled, ways: readonly WayOut[]): OnBonds 
   const read = readOnBonds(label, ways) ?? readBetween(label, ways);
   if (read || !bondsFromRight(ways)) return read;
   // (turned round only into the same group: ./labelTurned)
-  for (const el of turnedRound(typeof label === "string" ? label : label.el)) {
+  for (const el of turnedOnBond(typeof label === "string" ? label : label.el)) {
     const turned = readOnBonds(typeof label === "string" ? el : { ...label, el }, ways);
     if (turned) return turned;
   }

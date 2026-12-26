@@ -408,6 +408,11 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
         return dist(at, tip) < tol && dot(unit(far, at), back) < Math.cos((20 * Math.PI) / 180);
       });
       if (atAtom) continue;
+      // (nor two bonds each of whose far ends meets another line than one from the one to the other: a head's strokes end in the open, or at
+      //  its back - prismane's top corner, over the bond broken behind its front face)
+      const goesOnFrom = (far: Point, other: Point) =>
+        lines.some((m) => m !== p && m !== q && ((dist(m.a, far) < tol && dist(m.b, other) >= tol) || (dist(m.b, far) < tol && dist(m.a, other) >= tol)));
+      if (goesOnFrom(pf, qf) && goesOnFrom(qf, pf)) continue;
       chevrons.push({ pts: [tip, pf, qf], open: true, of: [...p.of, ...q.of] });
     }
   }

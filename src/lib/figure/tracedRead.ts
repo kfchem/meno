@@ -9,14 +9,12 @@
 import type { Box, FigureDrawn, FigureLetter, Point } from "./drawn";
 import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
-import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
+import { ENDS_AT_BOND, labelText, readFigure, wordsOf, type FigureRead } from "./read";
 import { LEFT_NEAR, onPage, tracePicture, unreadInk } from "./trace";
 import { NORMAL_VALENCES, valenceOrder } from "../chem/perception/hydrogens";
 import { halogens, metal } from "../chem/perception/elements";
 import { overBonded, valenceTaken } from "../chem/perception/overBonded";
 import { AROMATIC_BOND } from "../chem/perception/kekule";
-import { ringSystemsOf, sharesThreeAtoms, smallestRings } from "../chem/perception/rings";
-import { classesIn } from "../chem/wholeMatch";
 
 /** Where the picture's pixels lie: a pixel is `scale` of the place's units, its top left at `x`, `y` there. */
 export type PictureAt = { scale: number; x: number; y: number };
@@ -105,6 +103,8 @@ function readOnce(
   const shapes = onPage(t.shapes, at.scale, at.x, at.y);
   const read = readFigure({ paths: [], letters: [...letters], pictures: [] }, reads, known, shapes, true);
   if (!read.atoms.length || !read.bonds.length) return { none: "No structure was found in the picture." };
+  // (a line ending on another bond - a bridge's methyl on a cage's back edge: that bond whole, the end a carbon there, said)
+  for (const i of endsOnBonds(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ENDS_AT_BOND];
   // (ink beside the structure read as nothing: the atom nearest it said)
   for (const [i, said] of unreadInk(read, shapes, known)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), said];
   // (a small piece of carbons alone, no label in it: said - a number or a letter traced may read so - never left out)
@@ -120,8 +120,6 @@ function readOnce(
   for (const i of besidePieces(read)) if (!read.atoms[i].unsure?.includes(APART_SAID)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), APART_SAID];
   for (const i of alkaliOnCarbon(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ALKALI_SAID];
   for (const i of atOnePlace(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ONE_PLACE_SAID];
-  // (a corner of a cage with no wedge, where others have theirs: the drawing leaves its arrangement to how the cage lies, which is not read)
-  for (const i of bareInCage(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), CAGE_SAID];
   // (an atom written as its element alone, no charge read, whose bonds the element cannot hold uncharged - too few: an O with one bond,
   //  a Cl with none; too many: an N with four - a charge's sign, a bond or an H not read: said wherever it stands, never filled with H in
   //  silence; and a lone ion's word standing apart where the structure by it is not whole without it - said once, with the atom it
@@ -328,6 +326,34 @@ export function inLineCarbons(read: Pick<FigureRead, "atoms" | "bonds">): number
   });
 }
 
+/** How near a line two halves of one bond lie, and how long they are together, in the read's bonds (`endsOnBonds`). */
+const HALVES_IN_LINE = (4 * Math.PI) / 180;
+const HALVES_LONG = [0.88, 1.12] as const;
+
+/**
+ * Where a line ends on another bond of a read, traced as a joint of three: a carbon - no label - with exactly three single bonds, none a
+ * wedge or a hash, two of them in line (`HALVES_IN_LINE`) and together as long as one bond (`HALVES_LONG`). A carbon's own two bonds in line
+ * are each a bond long. The two are made one, past it, and it keeps its third bond: gives those carbons.
+ */
+export function endsOnBonds(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
+  const one = bondAsRead(read);
+  return read.atoms.flatMap((a, i) => {
+    const mine = read.bonds.filter((b) => b.a === i || b.b === i);
+    if (a.label || (a.el && a.el !== "C") || mine.length !== 3 || mine.some((b) => b.order !== 1 || b.stereo || b.bold)) return [];
+    const far = mine.map((b) => (b.a === i ? b.b : b.a));
+    for (const [j, k] of [[0, 1], [0, 2], [1, 2]]) {
+      const [p, q] = [read.atoms[far[j]], read.atoms[far[k]]];
+      const turn = Math.abs(Math.atan2((p.x - a.x) * (q.y - a.y) - (p.y - a.y) * (q.x - a.x), (p.x - a.x) * (q.x - a.x) + (p.y - a.y) * (q.y - a.y)));
+      const long = Math.hypot(p.x - a.x, p.y - a.y) + Math.hypot(q.x - a.x, q.y - a.y);
+      if (Math.PI - turn > HALVES_IN_LINE || long < HALVES_LONG[0] * one || long > HALVES_LONG[1] * one || read.bonds.some((b) => (b.a === far[j] && b.b === far[k]) || (b.a === far[k] && b.b === far[j]))) continue;
+      read.bonds[read.bonds.indexOf(mine[j])] = { ...mine[j], a: far[j], b: far[k] };
+      read.bonds.splice(read.bonds.indexOf(mine[k]), 1);
+      return [i];
+    }
+    return [];
+  });
+}
+
 /**
  * A piece of a picture read - atoms joined by bonds - of this many atoms or fewer is said where all of it is carbons with no label: a
  * compound's number or a letter traced may read as such bonds (a 1 or a 7 as a line, a % as a few); and where it holds such a carbon and
@@ -441,38 +467,6 @@ export function atOnePlace(read: Pick<FigureRead, "atoms" | "bonds" | "bond">): 
     }),
   );
   return [...out].sort((p, q) => p - q);
-}
-
-export const CAGE_SAID = "No wedge or hash is drawn at this corner of a cage: how its bonds point was not read.";
-/** How many atoms of a cage have a wedge or a hash of their own, at the least, for one without to be said (`bareInCage`). */
-const CAGE_STATED = 2;
-
-/**
- * The carbons of a read that a cage's drawing gives no wedge or hash, though it gives `CAGE_STATED` others of the cage theirs: each with
- * no label and three single bonds, all in the cage's rings, two of those rings bridged at it (sharing three atoms or more), and three
- * neighbours that differ. Drawn in perspective such a corner is told by how the cage lies, which a picture's reading does not take.
- */
-export function bareInCage(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
-  const { atoms, bonds } = read;
-  const states = (i: number) => bonds.some((b) => b.stereo && b.a === i);
-  const rings = smallestRings(atoms.length, bonds.map((b) => [b.a, b.b] as const));
-  let classes: number[] | null = null;
-  return ringSystemsOf(atoms.length, rings).flatMap((system) => {
-    if (system.atoms.filter(states).length < CAGE_STATED) return [];
-    const own = new Set(system.atoms);
-    return system.atoms.filter((i) => {
-      const at = bonds.filter((b) => b.a === i || b.b === i);
-      const near = at.map((b) => (b.a === i ? b.b : b.a));
-      if (atoms[i].label || (atoms[i].el && atoms[i].el !== "C") || at.length !== 3 || at.some((b) => b.order !== 1) || states(i) || !near.every((n) => own.has(n))) return false;
-      const mine = system.rings.map((k) => rings[k]).filter((r) => r.includes(i));
-      if (!mine.some((r, j) => mine.some((q, k) => k > j && sharesThreeAtoms(r, q)))) return false;
-      classes ??= classesIn({
-        kinds: atoms.map((a, k) => `${a.label ?? a.el ?? "C"} ${bonds.reduce((t, b) => (b.a === k || b.b === k ? t + b.order : t), 0)}`),
-        bonds: bonds.map((b) => ({ a1: b.a, a2: b.b })),
-      });
-      return new Set(near.map((n) => classes![n])).size === 3;
-    });
-  });
 }
 
 /**

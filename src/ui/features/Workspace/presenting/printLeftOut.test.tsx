@@ -29,14 +29,16 @@ describe("a print with a picture whose image cannot be had", () => {
     const said: string[] = [];
     let print: ((id: number) => Promise<void>) | undefined;
     function Probe() {
-      print = usePrintFrame(store, (words) => said.push(words));
+      print = usePrintFrame(store, "tab 1", (words) => said.push(words));
       return null;
     }
     renderToString(<Probe />);
     await print!(store.getState().slides[0].id);
     vi.unstubAllGlobals();
     expect(said).toEqual([]);
-    expect(useNotices.getState().notices.map((n) => [n.title, n.text, n.stays])).toEqual([["Not in the print", "A picture could not be read.", true]]);
+    expect(useNotices.getState().notices.map((n) => [n.title, n.text, n.stays, n.of])).toEqual([["Not in the print", "A picture could not be read.", true, "tab 1"]]);
+    // (a frame of the same number in another workspace says its own beside it)
+    expect(useNotices.getState().notices[0].id).toContain("tab 1");
     expect(printed.svgs).toHaveLength(1);
     expect(printed.svgs[0]).not.toContain("<image");
   });

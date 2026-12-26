@@ -1093,14 +1093,18 @@ describe("a label put to read on a free side of its row, as the page draws it", 
   };
   const reading = (r: "left" | "right") => [r, undefined, undefined, undefined, undefined];
 
-  it("may put an NH's H on its row only on a side its bonds leave free; an OH on an upright bond either way", () => {
+  it("may put an NH's H on its row only on a side its bonds leave free; an OH on an upright bond either way; and last each over or under it, away from its bonds", () => {
     expect(stacked.y).toBeLessThan(0);
-    expect(readingsOpen(ringNH)[0]).toEqual(["right"]);
+    expect(readingsOpen(ringNH)[0]).toEqual(["right", "below"]);
+    // (one bond up, one down to the right: under it, never up on the bond)
+    expect(readingsOpen({ ...ringNH, x: [0, at(90).x, at(-36).x, 3, 4], y: [0, at(90).y, at(-36).y, 3, 3] })[0]).toEqual(["left", "below"]);
+    // (both bonds up, 60 degrees each side of straight up: free there, and not offered)
+    expect(readingsOpen({ ...ringNH, x: [0, at(30).x, at(150).x, 3, 4], y: [0, at(30).y, at(150).y, 3, 3] })[0]).toEqual(["below"]);
     expect(readingsOpen({ ...ringNH, sides: ["below", undefined, undefined, undefined, undefined] })[0]).toEqual([]);
     expect(readingsOpen({ ...ringNH, depth: [0.5, null, null, null, null] })[0]).toEqual([]);
     expect(readingsOpen({ ...ringNH, perspective: [false, true, false, false, false] })[0]).toEqual([]);
     const upright = { x: [0, 0], y: [0, -1], edges: [[0, 1]] as [number, number][], orders: [1], elements: ["O", "C"], hydrogens: [1, 3], labelled: [true, false] };
-    expect(readingsOpen(upright)[0]).toEqual(["left", "right"]);
+    expect(readingsOpen(upright)[0]).toEqual(["left", "right", "above"]);
   });
 
   it("is measured as it reads: the H stacked onto the bond is in the way, put on the row to the right it is not; to the left, not free, as its bonds give it", () => {

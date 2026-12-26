@@ -5,14 +5,14 @@
  */
 import { useCallback, useRef } from "react";
 import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
-import { DEFAULT_LABEL_FAMILY } from "../../../../lib/chem/labelFonts";
+import { DEFAULT_LABEL_FAMILY, type Cut } from "../../../../lib/chem/labelFonts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { takenBeside, withEnding } from "../../../../lib/io/beside";
 import { writeDocument } from "../../../../lib/io/writeDocument";
 import type { FontFile } from "../../../../lib/pdf/drawnFonts";
 import type { PageImage, PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { plainJpeg } from "../../../../lib/picture/jpegParts";
-import { FALLBACK_TYPEFACE, readFont, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
+import { cutName, cutRead, FALLBACK_TYPEFACE, readFont, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
 import { BOLD, ITALIC_SLANT } from "../components/textBatch";
 import { exists, saveDialog } from "../fileActions";
 import type { EditorStore } from "../store";
@@ -21,15 +21,25 @@ import type { PageDeps } from "./printPage";
 import { slideDrawing, slidesPdf, suggestedPdfPath } from "./slidesPdf";
 import { pageDeps } from "./usePrintFrame";
 
-/** The file the canvas draws a typeface's letters from: null where it draws them from the default one's. */
-async function fontOf(family: string): Promise<FontFile | null> {
+/** The file the canvas draws a typeface's letters from - its own bold, italic or both, asked for `as` those: null where it draws them from the default one's, or has none of its own so. */
+export async function fontOf(family: string, as: Cut = {}): Promise<FontFile | null> {
   await typefaceRead(family);
-  const { state, urls } = useLabelFonts.getState();
-  if (state[family] !== "ready" || !urls[family]) {
-    if (family === DEFAULT_LABEL_FAMILY || family === FALLBACK_TYPEFACE) throw new Error("the letters of the words could not be read");
+  const { state } = useLabelFonts.getState();
+  if (state[family] !== "ready") {
+    if (!as.bold && !as.italic && (family === DEFAULT_LABEL_FAMILY || family === FALLBACK_TYPEFACE)) throw new Error("the letters of the words could not be read");
     return null;
   }
-  const buffer = await (await fetch(urls[family])).arrayBuffer();
+  if (as.bold || as.italic) {
+    await cutRead(family, as);
+    const name = cutName(family, as);
+    return useLabelFonts.getState().state[name] === "ready" ? fileAt(useLabelFonts.getState().urls[name]) : null;
+  }
+  return fileAt(useLabelFonts.getState().urls[family]);
+}
+
+/** The font file held at an address. */
+async function fileAt(url: string): Promise<FontFile> {
+  const buffer = await (await fetch(url)).arrayBuffer();
   return { bytes: new Uint8Array(buffer), read: async () => (await readFont(buffer)) as never };
 }
 

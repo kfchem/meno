@@ -10,7 +10,7 @@
  * value it does not know is refused, never passed over, so that nothing on a
  * page is left out unsaid.
  */
-import { DEFAULT_LABEL_FAMILY, labelFont } from "../chem/labelFonts";
+import { DEFAULT_LABEL_FAMILY, labelFont, type Cut } from "../chem/labelFonts";
 import { EMBED_FALLBACK_FAMILY } from "../chem/svgFonts";
 import { fontInFile, type FontFile, type FontInFile, type Inked } from "./drawnFonts";
 import { num, PdfWriter, ref, textString } from "./write";
@@ -22,21 +22,26 @@ export type PageImage =
 
 /** What writing the pages needs of the window. */
 export type PagesDeps = {
-  /** The file a typeface's letters are drawn from; null where there is none to be had, which is then set in Meno's own. */
-  font: (family: string) => Promise<FontFile | null>;
+  /**
+   * The file a typeface's letters are drawn from: its upright ones, or - asked for `as` bold, italic or both - its own of those.
+   * Null where there is none to be had: a typeface is then set in Meno's own, and one with no bold or italic of its own in its
+   * upright letters, thickened or leaned.
+   */
+  font: (family: string, as?: Cut) => Promise<FontFile | null>;
   /** The image an address in the SVG holds. */
   image: (href: string) => Promise<PageImage>;
-  /** How the page draws letters marked bold and italic: a line round them, in ems; how far they lean. */
+  /** How the page draws upright letters that stand in for bold and italic ones: a line round them, in ems; how far they lean. */
   bold: number;
   slant: number;
 };
 
 type Paint = { fill: string | null; opacity: number; stroke: string | null; width: number; cap: number; join: number; miter: number };
 type Matrix = readonly [number, number, number, number, number, number];
+type TextMark = { is: "text"; family: string; size: number; bold: boolean; italic: boolean; paint: Paint; y: number; pieces: { x: number; text: string }[] };
 /** One thing on a page, y down, in the units of the view it is in. */
 type Mark =
   | { is: "path"; d: string; paint: Paint }
-  | { is: "text"; family: string; size: number; bold: boolean; italic: boolean; paint: Paint; y: number; pieces: { x: number; text: string }[] }
+  | TextMark
   | { is: "image"; href: string; at: Matrix; opacity: number }
   | { is: "in"; at: Matrix }
   | { is: "out" };
@@ -192,7 +197,7 @@ export function readPage(svg: string): ReadPage {
   const marks: Mark[] = [];
   const open: string[] = [];
   let page: ReadPage | null = null;
-  let text: Extract<Mark, { is: "text" }> | null = null;
+  let text: TextMark | null = null;
   let at = 0;
   const tag = /<(\/?)([\w:]+)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/y;
   while (at < svg.length) {
@@ -275,24 +280,44 @@ export async function pdfOfPages(pages: readonly string[], deps: PagesDeps, titl
   if (!read.length) throw new Error("there are no pages");
   const w = new PdfWriter();
 
-  // ---- the typefaces: each family's own, the one that stands in for it, and the one a letter it lacks comes from ----
-  const fonts = new Map<string, FontInFile | null>();
+  // ---- the typefaces: each family's own, its own bold and italic, the one that stands in for it, and the one a letter it lacks comes from ----
+  const fonts = new Map<string, FontInFile | "none" | "kept">();
   const notCarried: string[] = [];
   let n = 0;
-  const fontFor = async (family: string): Promise<FontInFile | null> => {
-    if (!fonts.has(family)) {
-      const file = await deps.font(family);
-      const made = file ? await fontInFile(family, file, ++n) : null;
-      if (file && !made) notCarried.push(family);
-      fonts.set(family, made);
+  /** A family's letters, upright or `as` asked for, in the file: "none" where there are none to be had, "kept" where they may not be put in a document. */
+  const fontFor = async (family: string, as: Cut = {}): Promise<FontInFile | "none" | "kept"> => {
+    const name = faceName(family, as);
+    let font = fonts.get(name);
+    if (!font) {
+      const file = await deps.font(family, as);
+      font = file ? ((await fontInFile(name, file, ++n)) ?? "kept") : "none";
+      if (font === "kept") notCarried.push(name);
+      fonts.set(name, font);
     }
-    return fonts.get(family)!;
+    return font;
   };
-  for (const p of read) for (const m of p.marks) if (m.is === "text") await fontFor(m.family);
-  const own = read.some((p) => p.marks.some((m) => m.is === "text")) ? await fontFor(DEFAULT_LABEL_FAMILY) : null;
-  const lacking = read.some((p) => p.marks.some((m) => m.is === "text" && m.pieces.some((x) => [...x.text].some((ch) => !(fonts.get(m.family) ?? own)?.has(labelFont(m.family).shown(ch).codePointAt(0) ?? 32)))))
-    ? await fontFor(EMBED_FALLBACK_FAMILY)
-    : null;
+  const carried = (font: FontInFile | "none" | "kept") => (typeof font === "string" ? null : font);
+  const faces = new Map<TextMark, Faces>();
+  for (const p of read)
+    for (const m of p.marks) {
+      if (m.is !== "text") continue;
+      const own = await fontFor(m.family);
+      const upright = carried(own) ?? carried(await fontFor(DEFAULT_LABEL_FAMILY));
+      if (!m.bold && !m.italic) {
+        faces.set(m, { upright, cut: null });
+        continue;
+      }
+      const cut = own === "none" ? own : await fontFor(m.family, m);
+      // (Meno's own bold and italic, as its upright letters, for a typeface set in Meno's own; none, where the page itself thickens or leans)
+      const standsIn = cut === "kept" || (cut === "none" && upright !== own);
+      faces.set(m, { upright, cut: carried(standsIn ? await fontFor(DEFAULT_LABEL_FAMILY, m) : cut) });
+    }
+  const lacks = (m: TextMark) => {
+    const { upright, cut } = faces.get(m)!;
+    const set = labelFont(m.family).cut(m);
+    return m.pieces.some((x) => [...set.shown(x.text)].some((ch) => !cut?.has(ch.codePointAt(0)!) && !upright?.has(ch.codePointAt(0)!)));
+  };
+  const lacking = [...faces.keys()].some(lacks) ? carried(await fontFor(EMBED_FALLBACK_FAMILY)) : null;
 
   // ---- the images, each once ----
   const images = new Map<string, number>();
@@ -322,12 +347,12 @@ export async function pdfOfPages(pages: readonly string[], deps: PagesDeps, titl
       } else if (m.is === "path") {
         if (m.paint.opacity !== 1) used.solid.add(m.paint.opacity);
         ops.push(...painted(m.d, m.paint));
-      } else ops.push(...lettered(m, fonts.get(m.family) ?? own, lacking, deps, used.fonts));
+      } else ops.push(...lettered(m, faces.get(m)!, lacking, deps, used.fonts));
     }
     contents.push({ stream: await w.stream("", new TextEncoder().encode(ops.join("\n"))), ...used, width: p.width, height: p.height });
   }
   const named = new Map<string, number>();
-  for (const f of fonts.values()) if (f) for (const [name, id] of await f.write(w)) named.set(name, id);
+  for (const f of fonts.values()) if (typeof f !== "string") for (const [name, id] of await f.write(w)) named.set(name, id);
   for (const c of contents) {
     const part = (name: string, entries: string[]) => (entries.length ? ` /${name} << ${entries.join(" ")} >>` : "");
     kids.push(
@@ -363,37 +388,57 @@ function painted(d: string, p: Paint): string[] {
   return out;
 }
 
-/** Words, letter by letter where the page has them, in the font of the file that has each. */
-function lettered(m: Extract<Mark, { is: "text" }>, font: FontInFile | null, lacking: FontInFile | null, deps: PagesDeps, used: Set<string>): string[] {
-  const set = labelFont(m.family);
+/** What a typeface's letters set `as` asked for are called: "Arial", "Arial Bold Italic". */
+const faceName = (family: string, as: Cut) => `${family}${as.bold ? " Bold" : ""}${as.italic ? " Italic" : ""}`;
+
+/** What some words are set in: the upright letters of their typeface, and - of words set bold or italic - its own of those, where it has them. */
+type Faces = { upright: FontInFile | null; cut: FontInFile | null };
+
+/**
+ * Words, letter by letter where the page has them, in the font of the file
+ * that has each: bold and italic ones in the typeface's own bold and italic.
+ * Where it has none of its own, or not that letter, the upright one is
+ * thickened or leaned, as on the page (components/letterCuts).
+ */
+function lettered(m: TextMark, { upright, cut }: Faces, lacking: FontInFile | null, deps: PagesDeps, used: Set<string>): string[] {
+  const set = labelFont(m.family).cut(m);
   const halo = !m.paint.fill && !!m.paint.stroke;
-  const ink: Inked = halo ? { how: "line", line: m.paint.width / m.size } : m.bold ? { how: "both", line: 2 * deps.bold } : { how: "fill", line: 0 };
-  const colours = halo ? [`${m.paint.stroke} RG`] : m.paint.fill ? [`${m.paint.fill} rg`, ...(ink.how === "both" ? [`${m.paint.fill} RG`] : [])] : [];
-  if (!colours.length || !(m.size > 0)) return [];
-  const mode = { fill: 0, both: 2, line: 1 }[ink.how];
-  // (a line round letters is no words of its own: a reader finds, and copies, the letters over it alone - 14.9.4)
-  const out = ["q", ...(halo ? ["/Span << /ActualText <FEFF> >> BDC"] : []), ...colours, `1 j ${num(ink.line * m.size)} w`, "BT"];
+  if (!(m.paint.fill || halo) || !(m.size > 0)) return [];
+  const line = halo ? m.paint.width / m.size : 2 * deps.bold;
+  const mode = { fill: 0, both: 2, line: 1 };
+  const words: string[] = [];
   let now = "";
+  let thickens = false;
   for (const piece of m.pieces) {
-    out.push(`1 0 ${num6(m.italic ? deps.slant : 0)} -1 ${num(piece.x)} ${num(m.y)} Tm`);
-    // (where the page has the next letter, and where the file's pen stands, in ems)
+    // (where the page has the next letter, and where the file's pen stands, in ems; and how far the letters lean there)
     let [at, pen] = [0, 0];
+    let leaning: number | null = null;
     let shown = "";
     const flush = () => {
-      if (shown) out.push(`[${shown}] TJ`);
+      if (shown) words.push(`[${shown}] TJ`);
       shown = "";
     };
     for (const ch of piece.text) {
       const drawn = set.shown(ch).codePointAt(0);
       if (drawn === undefined) continue;
-      const from = font?.has(drawn) ? font : lacking?.has(drawn) ? lacking : null;
+      const own = !!cut?.has(drawn);
+      const from = own ? cut : upright?.has(drawn) ? upright : lacking?.has(drawn) ? lacking : null;
       if (from) {
+        const ink: Inked = halo ? { how: "line", line } : m.bold && !own ? { how: "both", line } : { how: "fill", line: 0 };
+        thickens ||= ink.how === "both";
+        const lean = m.italic && !own ? deps.slant : 0;
+        if (lean !== leaning) {
+          flush();
+          words.push(`1 0 ${num6(lean)} -1 ${num(piece.x + at * m.size)} ${num(m.y)} Tm`);
+          leaning = lean;
+          pen = at;
+        }
         const c = from.code(drawn, ch.codePointAt(0)!, ink);
         used.add(c.font);
-        const wanted = `/${c.font} ${num(m.size)} Tf ${from.lined ? 0 : mode} Tr`;
+        const wanted = `/${c.font} ${num(m.size)} Tf ${from.lined ? 0 : mode[ink.how]} Tr`;
         if (wanted !== now) {
           flush();
-          out.push(wanted);
+          words.push(wanted);
           now = wanted;
         }
         if (Math.abs(at - pen) > 5e-5) {
@@ -407,8 +452,9 @@ function lettered(m: Extract<Mark, { is: "text" }>, font: FontInFile | null, lac
     }
     flush();
   }
-  out.push("ET", ...(halo ? ["EMC"] : []), "Q");
-  return out;
+  const colours = halo ? [`${m.paint.stroke} RG`] : [`${m.paint.fill} rg`, ...(thickens ? [`${m.paint.fill} RG`] : [])];
+  // (a line round letters is no words of its own: a reader finds, and copies, the letters over it alone - 14.9.4)
+  return ["q", ...(halo ? ["/Span << /ActualText <FEFF> >> BDC"] : []), ...colours, `1 j ${num(halo || thickens ? line * m.size : 0)} w`, "BT", ...words, "ET", ...(halo ? ["EMC"] : []), "Q"];
 }
 
 /** An image written: a JPEG's own bytes, or its pixels, with how solid each is where any is seen through. */

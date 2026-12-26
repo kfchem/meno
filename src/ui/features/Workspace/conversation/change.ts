@@ -534,7 +534,9 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
       if (words && typeof words === "object") return { ok: false, why: `${label} takes two bonds, and ${atomSaid(atom)} has one: add the atom after it first, then set the label` };
       if (words === "+" || words === "-") {
         const charged = `${label}${words}`;
-        const how = readLabel(charged, isElementSymbol).kind === "element" ? `set the label ${charged}` : "a group's label is given no charge here, so add its atoms and set the charge on the one bonded";
+        // (its charge written last in the label is read as one set at it: lib/chem/labelOnBonds; one that is a compound's name so, PO2-, is not)
+        const reads = readLabel(charged, isElementSymbol).kind === "element" || !keptAsWords({ ...written!, atoms: written!.atoms.map((a) => (a.id === atom.id ? { ...a, el: charged } : a)) }, atom.id);
+        const how = reads ? `set the label ${charged}` : "a group's label is given no charge here, so add its atoms and set the charge on the one bonded";
         return { ok: false, why: `${label} takes this bond only as ${charged}: ${how}` };
       }
       if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))

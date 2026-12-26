@@ -24,7 +24,7 @@ import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
 import { useWordsAsLaid } from "./drawnArrows";
-import { asTyped, pressedIn, type Laid as InLines } from "../utils/arrowWords";
+import { asTyped, pressedIn, type PartBox, type Laid as InLines } from "../utils/arrowWords";
 import { branchDropped } from "../utils/cycles";
 import { type Held } from "./held";
 import { HeldGlow } from "./HeldLight";
@@ -41,6 +41,8 @@ type Pt = { x: number; y: number };
 
 /** How far round its words a caption is taken hold of, and lit as the pointer is on it, in ems. */
 const MARGIN = 0.3;
+/** How far the light and the shade of words over an arrow and under it reach toward it, in ems: short of its head, its two lines or a letter's drop. */
+const TO_ARROW = 0.1;
 /** How strongly the light behind a caption under the pointer shows. */
 const LIT = 0.16;
 /** A caption's edges, taken hold of to make it wider or narrower: how wide each is seen, on the page in page pixels, and held, on the screen in pixels; and how narrow it may be made, in ems. */
@@ -564,7 +566,7 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       {pressedIn(c, laid, margin).map((b, i) => (
         <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
       ))}
-      {glowing && <LitAndShaded w={box.x1 - box.x0} h={box.y1 - box.y0} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
+      {glowing && <LitAndShaded boxes={pressedIn(c, laid, margin, TO_ARROW * fs)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
       {(hovered || resizing) && (
         <>
@@ -579,9 +581,10 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
 /**
  * The light behind a caption under the pointer (`lit`) and the selection's
  * shade under it while it is selected (`shaded`): each coming and going,
- * `gone` told once neither shows.
+ * `gone` told once neither shows. `boxes`, its words' room: over an arrow and
+ * under it, one for each part, the arrow between them seen as it is.
  */
-function LitAndShaded({ w, h, lit, shaded, gone }: { w: number; h: number; lit: boolean; shaded: boolean; gone: () => void }) {
+function LitAndShaded({ boxes, lit, shaded, gone }: { boxes: readonly PartBox[]; lit: boolean; shaded: boolean; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
@@ -617,8 +620,12 @@ function LitAndShaded({ w, h, lit, shaded, gone }: { w: number; h: number; lit: 
   return (
     <>
       {/* (the selection's shade, under the words and the drawing - and seen on whatever covers them) */}
-      <mesh args={[SQUARE, shade]} position={[0, 0, -0.05]} scale={[w, h, 1]} userData={OVER_ALL} raycast={NO_RAYCAST} />
-      <mesh args={[SQUARE, light]} renderOrder={5} scale={[w, h, 1]} raycast={NO_RAYCAST} />
+      {boxes.map(({ x0, y0, x1, y1 }, i) => (
+        <group key={i} position={[(x0 + x1) / 2, (y0 + y1) / 2, 0]} scale={[x1 - x0, y1 - y0, 1]}>
+          <mesh args={[SQUARE, shade]} position={[0, 0, -0.05]} userData={OVER_ALL} raycast={NO_RAYCAST} />
+          <mesh args={[SQUARE, light]} renderOrder={5} raycast={NO_RAYCAST} />
+        </group>
+      ))}
     </>
   );
 }

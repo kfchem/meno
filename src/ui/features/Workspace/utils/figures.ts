@@ -270,6 +270,9 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     ...(a.charge ? { charge: a.charge } : {}),
     ...(a.isotope ? { isotope: a.isotope } : {}),
     ...(a.radical ? { radical: a.radical } : {}),
+    // (a cage in perspective: its depth, and which atoms the drawing itself shows as centres, as a cage Meno draws holds them)
+    ...(a.z != null ? { z: a.z } : {}),
+    ...(a.centre ? { stereoCentre: true } : {}),
     // (a repeat unit's copy where the figure draws the unit it copies)
     seen: spot(read.atoms[a.of ?? i].x, read.atoms[a.of ?? i].y),
   }));

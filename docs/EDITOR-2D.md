@@ -2894,6 +2894,18 @@ Both go together, because both touch every layer.
   the canvas does.
 - **A bold bond's free end** is square, its corners rounded as a line's end
   is when ends are round - not a half circle (the maintainer, 2026-10-24).
+- **A label in the front edge of a ring in perspective** - an
+  azaferrocene's N, a Haworth ring's O put there. The thick edge stops at
+  the label's room, where a plain bond would, cut straight across, and
+  nothing is drawn between the letters' strokes: the corner filled between
+  two such edges is a bare atom's alone. A tapered edge whose broad end the
+  label takes keeps its breadth where at least four times that breadth is
+  seen of it, as in every Haworth ring; it narrows from there down, and
+  under three times it is the plain line it stands for, as in a ring bound
+  to a metal, where what is left would read as a wedge of its own
+  (lib/chem/layout2d `TAPER_LEAST`; by eye). One whose narrow end is at the
+  label - the N at the ring's side - keeps its taper, which runs on into the
+  thick edge. The page, copies and exports draw it alike.
 - **More bond types.** Besides single, double, triple, wedge, hashed wedge and
   wavy: a quadruple bond, a plain bold bond, a bold dashed bond, a thin dashed
   bond, and a dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
@@ -3591,7 +3603,8 @@ All hover-based, as above.
   What it does not say there it is not made to say. It is kept as words
   and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
   a bond or a charge is changed under it:
-  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
+  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon,
+    and PO2-, an ion's formula that no second charge makes a group;
   - "CHOH takes two bonds, and this atom has one: it is kept as words
     until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
   - "C(O)O does not say which of its ends is on which bond" - both its
@@ -3600,6 +3613,9 @@ All hover-based, as above.
     is set" - PPh3 and SMe2 too, and BF3 with its -;
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
     group.
+  Its charge may be typed in the label as well as set at it: NMe3+, PPh3+,
+  SO3- and CO2- are the ions they say, on the bonds that charge leaves
+  them (`chargeSet`).
   It is said too where a label becomes words by what is done beside it: a
   metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
   put down with a CHOH or a CMe2 cut from one of its two bonds
@@ -3657,7 +3673,16 @@ All hover-based, as above.
   atom: MeCN and CH3CN are drawn as typed at a left end, NCMe and NCCH3
   at a right end, turned unit by unit, an atom with its H and count one
   unit. A prefix stays before its group, never turned: P(o-Tol)3 is
-  (o-Tol)3P at a left end (`turnedLabel`). A metal with its ligands,
+  (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
+  is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
+  end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
+  was typed (`readsFromFirst`). Three ions drawn as written though they
+  read as no structure are turned so too, on one bond: BF3K is KF3B at a
+  left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
+  (`oniumOfChain`), as its C has none, typed or set at the label. So is a
+  minus on an acid beyond the atom at the bond: CH2SO3- is -O3SH2C at a
+  left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the acid
+  (`minusBeyond`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -5524,9 +5549,17 @@ All hover-based, as above.
     did (`textSets`). And none is shown before it is drawn whole: a batch
     of letters was packed only as it was first shown, after that
     frame, and words shown in place of others were a blank for two or
-    three frames (`textBatch`, the maintainer's rule against jumps).
+    three frames (`textBatch`, the maintainer's rule against jumps). And
+    the first letter a page's typeface has not, a degree sign or a Japanese
+    one, has IBM Plex Sans JP read for it and the page laid out anew: what is
+    on the page is set again each in its place, drawn as it was until then,
+    never let go of first (`Labels2D`).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
-    Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
+    Pd₂(dba)₃, Pd(PPh₃)₄), each of them, those within a group's name that
+    is a formula itself with them (C₆H₅, C₆F₅, C₅Me₅: `apartAtCounts` in
+    lib/chem/abbreviations, a label's and a word's one rule) or that a
+    ligand's name holds (Me₄tBuXPhos, SPhos-SO₃Na, dF(CF₃)ppy; T3P, a name
+    that is no formula, as typed), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
     typed.
@@ -5638,7 +5671,8 @@ All hover-based, as above.
       going over from where it is, with no undo step of its own. They are
       written as they lie, the caret going on from the lines over the arrow
       to those under it; a press on either part is theirs, and one on the
-      arrow's line between them the arrow's. The arrow's other words make
+      arrow's line between them the arrow's. Selected, each half is shaded
+      by itself, short of the arrow. The arrow's other words make
       room as they are written. A copy's pictures, an exported file and a
       picture of a part of the page have the lines the page has.
     - *Whose.* Words by an arrow nearer level than upright; by an upright
@@ -6207,7 +6241,10 @@ lipids each have their own way of being drawn, which it should know.
        scale and a shift; not to a view of its solid, since Meno draws a
        cage the way textbooks do, and for the larger cages that is further
        from any true view than some flat drawings are. Its near and far go
-       by a mark only: a bold ring bond is the nearer edge. With no mark it
+       by a mark only: a bold ring bond is the nearer edge, and in a
+       figure a bond drawn broken where another crosses it is the farther
+       of the two there (docs/PDF.md, *A cage drawn in perspective*);
+       marks that say otherwise than one another say nothing. With no mark it
        is unread, and the words ask for the near bonds drawn bold: the
        texts' convention is for ring systems in general, but Meno does not
        apply it to a bridged system yet, since which of its rings is the

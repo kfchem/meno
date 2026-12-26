@@ -15,6 +15,7 @@ import type { DocumentStore } from "./lib/doc";
 import { beingWritten } from "./lib/doc/beingWritten";
 import { IS_MAC } from "./lib/doc/shortcuts";
 import type { TabsController } from "./ui/layouts/TopBar";
+import { useNotices } from "./ui/notices";
 import type { LeavingAsked } from "./ui/views/leaving";
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
@@ -24,6 +25,8 @@ const app = vi.hoisted(() => ({
   drawn: null as unknown,
   /** How many questions came, each of its own. */
   came: 0,
+  /** The tab whose workspace's notices the corner is given to show. */
+  noticesOf: undefined as string | null | undefined,
   /** What is said at the window's edge. */
   said: null as unknown,
   closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
@@ -83,7 +86,7 @@ vi.mock("./ui/layouts/ConfirmDiscard", async () => {
   }
   return { default: Asked };
 });
-vi.mock("./ui/network/NetworkToasts", none);
+vi.mock("./ui/network/NetworkToasts", () => ({ default: (p: { front?: string | null }) => ((app.noticesOf = p.front), null) }));
 vi.mock("./ui/network/ConsentDialog", none);
 vi.mock("./ui/network/FirstSetUpCard", none);
 vi.mock("./ui/network/UpdateNotice", none);
@@ -247,6 +250,21 @@ describe("the app's shell, left", () => {
     expect([w.ctl().tabOrder, app.windowClosed]).toEqual([[first], 0]);
     expect(await pressed()).toBe(false);
     expect([w.ctl().tabOrder, app.windowClosed, app.left]).toEqual([[first], IS_MAC ? 1 : 0, []]);
+  });
+
+  it("has the corner show the notices of the workspace in front, and lets go of a workspace's as it is closed", async () => {
+    const w = await shell();
+    const [first] = w.ctl().tabOrder;
+    expect(app.noticesOf).toBe(first);
+    await w.does(() => w.ctl().add());
+    const second = w.ctl().tabOrder.find((id) => id !== first)!;
+    expect(app.noticesOf).toBe(second);
+    for (const of of [first, second]) useNotices.getState().show({ id: `print ${of}`, title: "Not in the print", text: "Said.", stays: true, of });
+    await w.does(() => w.ctl().select(first));
+    expect(app.noticesOf).toBe(first);
+    await w.does(() => w.ctl().close(second));
+    expect(useNotices.getState().notices.map((n) => n.of)).toEqual([first]);
+    useNotices.setState({ notices: [] });
   });
 
   it("lets go of a page's document once the page is closed, the first one's as any other's: its undo history goes with it", async () => {

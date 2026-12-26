@@ -23,7 +23,7 @@ import { againstLowest, compared, saidOf, type Alike, type Difference, type Ques
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
-import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
+import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
@@ -527,8 +527,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
-  const lined = octahedraKept(job, opposite && !opposite.size ? given : oppositesKept(ids.map((id) => byId.get(id)!), input, given, opposite, labels, job.hydrogenBonds));
-  const laid = shapesLaid(job, chelatesRoom(input, lined));
+  // (which way a metal's donors read is found again below, once they stand where they are drawn)
+  const toMetals = new Set(input.bonds.flatMap(({ a, b }) => (isMetal(input.atoms[a].el) ? [b] : isMetal(input.atoms[b].el) ? [a] : [])));
+  const unread = given.reads?.map((r, i) => (toMetals.has(i) ? undefined : r));
+  const bare = given.reads?.some((r, i) => r && toMetals.has(i)) ? { ...given, reads: unread?.some(Boolean) ? unread : undefined } : given;
+  const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
+  const shaped = shapesLaid(job, chelatesRoom(input, lined));
+  const laid = shaped === bare ? given : labelsClear(input, shaped);
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
   // layout cannot yet put a fused tridentate's metal on its spokes, and a picture off the lines can show two donors
   // side by side that are across - refused, saying so, rather than drawn so)

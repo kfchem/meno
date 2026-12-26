@@ -363,6 +363,13 @@ written with a plain bond, and the - of Cp is on one of its carbons. The
 N2 with a + - N2+ typed - is the diazonium, its one charge on the N bonded;
 N2 without it, and either bonded to nothing, are words.
 
+A charge written last in the letters - NMe3+, SO3-, CO2-, PO3(2-) - is that
+same charge, wherever it leaves the label just the bonds drawn: choline
+with NMe3+ typed at its end is written out whole in a SMILES, a formula, a
+file and 3D. Elsewhere the sign is no charge and the label is words: NMe2+
+on one bond, Ph-, CO2- between two atoms. A name the dictionary has with
+its sign (OTf-, BF4-) is that ion, bonded to nothing.
+
 A label bonded to nothing is the molecule its name is, or its group with an
 H where it would be attached. NO and NO2 are nitric oxide and nitrogen
 dioxide there, each with one electron unpaired and no H; NO2 with a charge,

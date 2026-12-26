@@ -72,6 +72,7 @@ import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp"
 import ConsentDialog from "./ui/network/ConsentDialog";
 import FirstSetUpCard from "./ui/network/FirstSetUpCard";
 import NetworkToasts from "./ui/network/NetworkToasts";
+import { useNotices } from "./ui/notices";
 import UpdateNotice from "./ui/network/UpdateNotice";
 import TextMenuHost from "./ui/features/TextEditor/TextMenuHost";
 import { startUpdates } from "./lib/update";
@@ -348,6 +349,7 @@ export default function App() {
     const stopped = letGoOf(id);
     const last = stateRef.current.tabOrder.every((x) => x === id);
     act({ type: "CLOSE_TAB", id });
+    useNotices.getState().closed(id);
     // (asked within 2 s at most: a backend that does not answer keeps no window open)
     const asked = Promise.race([stopped.catch(() => {}), new Promise<void>((done) => setTimeout(done, 2000))]);
     if (last) void asked.then(() => getCurrentWindow().destroy()).catch(() => {});
@@ -997,6 +999,7 @@ export default function App() {
       )}
       </AnimatePresence>
       <NetworkToasts
+        front={state.activeId}
         onOpen={() => {
           showSettingsSection("network");
           void ctl.openByKind?.("settings", { label: "Settings" });

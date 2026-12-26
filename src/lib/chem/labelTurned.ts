@@ -10,6 +10,7 @@
  * A label that is two compounds, one as likely as the other, is turned into neither (`twoWays`).
  */
 import { abbreviationOf, abbreviationStructure, alkylsNamed, LEFT_OF_BOND, labelUnits, readsAsResidue, readsInward, reversedLabel, smilesGroup, writtenFromBond } from "./abbreviations";
+import { signWritten } from "./labelOnBonds";
 import type { GroupStructure } from "./ligands";
 import { isElementSymbol } from "../roles/molblock";
 import { implicitHydrogens } from "./perception/hydrogens";
@@ -18,6 +19,12 @@ import { residueWays } from "./residueTable";
 /** The texts a label typed as on a bond's left may be kept as, the first the likeliest. */
 export function turnedRound(label: string): string[] {
   return turnedTexts(label).filter((text) => !nameByChance(label, text));
+}
+
+/** The texts a label on a bond at its right may be kept as (`turnedRound`), a charge written last staying last: O3S- is SO3-, Me3N+ NMe3+. */
+export function turnedOnBond(label: string): string[] {
+  const letters = signWritten(label)?.el ?? label;
+  return turnedRound(letters).map((text) => text + label.slice(letters.length));
 }
 
 /**

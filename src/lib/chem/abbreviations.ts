@@ -1403,7 +1403,14 @@ function unitsRead(text: string, longest: readonly string[], whole: boolean): st
   if (!seen.has(text)) seen.set(text, read());
   return seen.get(text)!;
   function read(): string[] | null {
-    const s = whole || isGroup(text) ? abbreviationStructure(text) : null;
+    // (an acid's ion, its sign written or not, is split as its acid: NHSO3- as NHSO3H)
+    const signed = /^(.+O\d?)([+\u2212-])$/.exec(text);
+    if (signed) {
+      const bare = unitsRead(signed[1], longestUnits(signed[1]), whole);
+      return bare && [...bare, signed[2]];
+    }
+    const read = whole || isGroup(text) ? text : /O\d?$/.test(text) && isGroup(`${text}H`) ? `${text}H` : null;
+    const s = read && abbreviationStructure(read);
     if (!s) return null;
     const holds = atomsIn(s);
     const has = atomsOfAll(longest);
@@ -1683,6 +1690,7 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
 }
 
 const REAGENT_NAMES = new Set(REAGENT_UNITS);
+const LIGAND_NAMES = new Set(LIGAND_UNITS);
 
 /** The runs `units` are set in, those `italic` marks in italics, what a parenthesis holds as `held` sets it. */
 export function unitRuns(units: readonly string[], italic: readonly boolean[] = [], held: (text: string) => TextRun[] = labelRuns): TextRun[] {
@@ -1721,12 +1729,36 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
       push(prefixed[1], false, true);
       unit = prefixed[2];
     }
-    const m = /^(.*?)(\d+)$/.exec(unit);
-    // (a count after something, not a label that is a number)
-    if (m && m[1]) {
-      push(m[1]);
-      push(m[2], true);
-    } else push(unit);
+    for (const part of LIGAND_NAMES.has(unit.replace(/\d+$/, "")) ? ligandApart(unit) : apartAtCounts(unit)) {
+      const m = /^(.*?)(\d+)$/.exec(part);
+      // (a count after something, not a label that is a number)
+      if (m && m[1]) {
+        push(m[1]);
+        push(m[2], true);
+      } else push(part);
+    }
   });
   return runs;
+}
+
+/**
+ * A unit split at its counts where it is a group's name that is itself a formula - C6H5, C6F5, C5Me5 -, so that each of them is set low
+ * as those of C6H4 are; any other, a name that holds a digit and is no formula (T3P) with them, is whole.
+ */
+export function apartAtCounts(unit: string): string[] {
+  if (!/\d\D/.test(unit) || !/^(?:\p{Lu}\p{Ll}?\d*){2,}$/u.test(unit)) return [unit];
+  const parts = unit.match(/\p{Lu}\p{Ll}?\d*/gu)!;
+  const counts = (name: string) => isAtom(name) || name === "R" || name === "X" || UNITS.includes(name);
+  return parts.every((p) => counts(p.replace(/\d+$/, ""))) ? parts : [unit];
+}
+
+/**
+ * A ligand's name split at the counts of the formulas in it, each set low too - the Me4 of Me4tBuXPhos, the SO3 of SPhos-SO3Na, the CF3 of
+ * dF(CF3)ppy, and its own count: a formula starts where the name does, or after a parenthesis or a hyphen.
+ */
+function ligandApart(name: string): string[] {
+  const ends = [...name.matchAll(/(?<=^|[(-])(?:\p{Lu}\p{Ll}?\d*)+/gu)].flatMap((m) =>
+    [...m[0].matchAll(/\d+/g)].map((t) => m.index + t.index + t[0].length),
+  );
+  return [0, ...ends].map((from, k) => name.slice(from, ends[k])).filter(Boolean);
 }

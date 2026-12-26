@@ -23,7 +23,7 @@ const ZOOM = 40;
 export const LANDS_WITHIN = 0.02;
 
 /** An atom of the drawing read: where it is, what it is, how many H it carries, and the way its label is put to read. */
-export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: number; side?: LabelSide; reads?: "left" | "right" };
+export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: number; side?: LabelSide; reads?: LabelSide };
 /** A bond of the drawing read, by its atoms' places, with its wedge where it has one (narrow at `narrow`). */
 export type ReadBond = { a: number; b: number; order: number; stereo?: "up" | "down"; narrow?: number };
 
@@ -269,7 +269,7 @@ export function landingOf(
   bonds: readonly { a: number; b: number; order: number }[],
   at: (a: number) => Point,
   stereo: { wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]; hydrogens: readonly { on: number; at: Point }[] },
-  reads?: readonly ("left" | "right" | undefined)[],
+  reads?: readonly (LabelSide | undefined)[],
   within = LANDS_WITHIN,
   of?: ReadonlySet<number>,
   onLabels = LANDS_WITHIN,
