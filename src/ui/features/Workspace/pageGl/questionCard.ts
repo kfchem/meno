@@ -128,12 +128,14 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
       const come = a.name == null ? (c.drawn?.(a.choice) ?? (c.drawn ? null : 1)) : null;
       if (come != null) {
         const side = ANSWERS.side;
-        answers.push({ key: `${row}:${a.choice}`, row, choice: a.choice, rect: at(x + side, down + side + (now - a.h) / 2, a.w - 2 * side, a.h - 2 * side), opacity: inside * come });
+        const under = a.called != null ? ANSWERS.called : 0;
+        answers.push({ key: `${row}:${a.choice}`, row, choice: a.choice, rect: at(x + side, down + side + (now - a.h) / 2, a.w - 2 * side, a.h - 2 * side - under), opacity: inside * come });
+        if (a.called != null) words(`${key}:called`, x + a.w / 2, down + (now + a.h) / 2 - side - under, under, a.called, ANSWERS.size - 1, COLORS.quiet, inside, { anchor: "middle", maxWidthPx: a.w - 2 * side });
         return;
       }
       const size = a.name == null ? ANSWERS.size - 1 : ANSWERS.size;
       const line = a.name == null ? ANSWERS.line - 4 : ANSWERS.line;
-      const lines = wrapText(a.name ?? a.choice, size, a.w - 2 * ANSWERS.side);
+      const lines = wrapText(a.name ?? a.called ?? a.choice, size, a.w - 2 * ANSWERS.side);
       const from = down + (now - lines.length * line) / 2;
       lines.forEach(({ text }, k) => words(`${key}:${k}`, x + a.w / 2, from + k * line, line, text, size, COLORS.ink, inside, { anchor: "middle" }));
     });

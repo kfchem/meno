@@ -1127,6 +1127,56 @@ stereoisomer is meant, and only of the structures that leave something open.
   that leaves stereo open too only *Every stereoisomer* and *Set aside* are
   offered, its halves being no answers to what is left open. Inside a Repeat the choice is not offered,
   and a step set to ask before it was put there says that it cannot.
+- **Several entries match on a property.** *Re-bond*, *Compare bonding* and
+  *Compare torsions*, matching on a property and set to *Where several match:
+  Ask*, ask which of the entries that have an entry's value is meant
+  (workflow/matchAsked). *Set aside* stays the default, and does as the steps
+  did before there was a choice: the entry goes out of the second exit,
+  saying how many have its value. The card, *Which entry?*, shows the entry
+  as it shows any in 3D, and each that matches so too, with its letter and
+  number in its set, then *Set aside*. An entry answered goes on as if that
+  one alone had matched, and says which and who chose it (`match_chosen`).
+  Two that match and are one geometry are told apart by no answer: the entry
+  is set aside, as without the option. A question one of whose entries comes
+  in no more asks nothing till the next run. *Atom map*, *Path search*,
+  *Barrier* and *Optimise to a saddle point* with its sides have the same
+  choice, matching on a property (workflow/pairs `matchesOf`), and
+  *Torsion restraints* with its torsions *From the reference*: its rows are
+  a table, so its line says for how many a reference was chosen, and one
+  refused for another reason - no ID, a strength it cannot take - is not
+  asked about. An entry that
+  waits is in no exit and no job is started for it; it is not counted among
+  those mapped. A guess that several match on both sides is asked about each
+  apart, and goes on once both are answered; one with nothing to pair with on
+  one side is refused, and not asked about the other. A step that runs a
+  program starts the jobs of the rest at once, and asks when they have ended:
+  what it asked, and the answers it ran on, are kept with the run under way
+  (`StepRunning.asks`), so that an answer given meanwhile loses none of its
+  results. The choice left at *Set aside* is no part of what a step ran on, so
+  a run made before there was a choice is not said to have changed.
+- **Several maps of one side.** *Atom map* set to *Maps: Ask* asks which of a
+  side's maps is taken (workflow/matchAsked `mapsAsked`); *First map* stays
+  the default, and what the step does by itself. Maps that make the same
+  reaction are one choice, the first of them in the mapper's order: those
+  that differ only in which of atoms alike is which, an ethylene's two ends
+  or a methyl's hydrogens (lib/chem/reactionMap `reactionText`: the
+  structure before with each bond's order before and after, compared whole).
+  So the 64 maps of butadiene and ethylene onto cyclohexene ask nothing, and
+  the 6 of methyl acetate and water onto acetic acid and methanol leave
+  three to choose from. Atoms alike in their bonds but not in space, a CH2's
+  two hydrogens beside a stereocentre, count as alike: which of them moves is
+  not asked. The card, *Which map?*, shows one pair to a line, each atom with
+  its map number, called by the bonds the map changes, then *Every map*, one
+  of each choice, and *Set aside*. A side that waits is in no exit and not
+  counted among those mapped; one answered says which map of how many and who
+  chose it (`map_chosen`), and keeps the numbers the card showed. A
+  conformer goes in one compound with the first of its compound whose map
+  makes the same reaction. Matched on a property too, a step can ask which
+  entry and, that answered, which map.
+- **What a choice is drawn as**: a stereoisomer is laid out from its SMILES;
+  an entry, and a map on its pair, are drawn from the entries that come in
+  now (workflow/entryRows `choicesDrawn`), by the same layers, so that a file
+  opened shows them with no run and keeps no drawing of them.
 - **As conformers asks of itself**, with no option: an entry whose
   stereoisomer is not known would else stop the whole step. That entry waits
   and the others are made conformers, the line saying *1 compound · 2 · 1 to
@@ -1523,7 +1573,7 @@ no step after it would have anything to work on.
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31* |
-| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals and isotopes, their places, its frames), changed since its run; its results stay as they are |
+| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals and isotopes, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
 
 ### A job that writes nothing
 
@@ -2175,6 +2225,26 @@ is not held to one.
   done; cancelled, the history stays where it was. An undo that takes
   away only the wire into a running step is done at once: the step runs
   on, on what came in.
+- **Drawn another way, a structure is no change** (flow `stateOf`): its
+  other Kekulé structure, a nitro group drawn out or as its label, a
+  hydrogen drawn out, an allene or a wedge drawn otherwise, cleaned up, or
+  drawn anew. The run keeps which compound each structure drawn was
+  (`StepRan.on`), by Meno's identity, beside the key of its drawing; only
+  one whose drawing is another has its identity worked out, once, off the
+  drawing thread where it is large, and until that is known the card says
+  *Changed*. A run asked for meanwhile waits for it, so no step before is
+  run again for want of it.
+  In doubt it has changed. Compared by the drawing alone are: a structure
+  whose identity is not known for certain, or whose atoms carry map
+  numbers; one whose double bonds could shift to another compound, a
+  cyclooctatetraene's, or are in a ring of more than seven; one drawn with
+  its charges, a sulfoxide's, and then without (`workflow/compoundOf`); what
+  came into a run that failed; and what comes into a step that reads the
+  drawing itself: *Check structures*, a step that names atoms - by an
+  option (Enumerate's positions), by restraints wired in, by what it asked
+  or was answered - and *3D results onto structures* and each step before
+  it, which find a structure by an id its drawing makes. A molecule in 3D
+  and a table are compared as they are, value by value.
 - **A step ends on what came in when it started** (2026-10-16): an undo, a
   molecule moved out of its set, its input set deleted - its results are
   of what it started on, put in all the same, and its card then says

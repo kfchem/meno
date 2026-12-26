@@ -2002,6 +2002,14 @@ opens: it is converted to the form this build saves as it is read, once.
   by a move, as ever. A file whose slides have neither is written as it
   always was.
 
+  A step's run keeps which compound each structure drawn that came in was
+  (`steps[].ran.on`, `workflow/flow` `ranOn`; docs/WORKFLOWS.md, *Drawn
+  another way*): the key of all else it ran on, and for each structure two
+  short hashes, its drawing's and its compound's. A field a file may hold
+  or not, so the form stays: a run saved before holds none, or one that
+  does not read, and is compared by its drawing alone, as it was; a Meno of
+  before leaves it out as it reads the file.
+
   A map between two structures (`structureMaps`) also keeps the catalytic
   cycle it was made on, by the `id` the cycle has in the file (`cycle`,
   docs/ATOM-MAPPING.md, *On a catalytic cycle*). It too is a field a file

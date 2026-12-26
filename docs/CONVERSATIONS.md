@@ -1726,8 +1726,8 @@ step's card, to one conversation whose frame holds the step
   go those that still stand and leaves the row kept. A proposal whose
   question has changed meanwhile is let go, never kept. A new turn leaves what is
   proposed standing.
-- **The exchange says it**: *Which stereoisomer? Proposed answers for 2
-  structures, left one open*.
+- **The exchange says it**: *A step asked: proposed answers to 2 questions,
+  left one open*, whatever kind of question each was.
 
 New questions wake no conversation: those of a later run wait until the
 person asks. A session outside Meno has the same through the conversation it

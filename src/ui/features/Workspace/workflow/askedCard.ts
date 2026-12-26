@@ -15,8 +15,8 @@ export const ROWS_SHOWN = 3;
 export const ASKED = { head: 46, all: 48, row: 84, drawing: 46, drawingW: 104, choice: 24, more: 22, pad: 8, side: 12 } as const;
 /** How far below its top a row's choices are: under its drawing; the row's that answers all, under its words. */
 export const CHOICE_AT = { row: ASKED.drawing + 8, all: 20 } as const;
-/** An open row's answers, two beside each other, in page px: a drawing's height, a line of words and the least height of words, their size and the room at their sides, the gap between. */
-export const ANSWERS = { drawing: 72, line: 16, words: 24, size: 11, side: 4, gap: 4 } as const;
+/** An open row's answers, two beside each other, in page px: a drawing's height (a pair's, over the width of both, `pair`, and of what a drawing is called under it, `called`), a line of words and the least height of words, their size and the room at their sides, the gap between. */
+export const ANSWERS = { drawing: 72, line: 16, words: 24, size: 11, side: 4, gap: 4, called: 12, pair: 96 } as const;
 
 /** How wide it is: wider than its step's card, short of the set the step gives beside it. */
 export const ASKED_W = CARD_W + GAP - 8 * PX;
@@ -57,17 +57,21 @@ export function answerLines(pictures: number, words: readonly string[]): number[
 /** How far a row's choices reach below their closed row, all of them open, in page px. */
 export const answersHigh = (lines: readonly number[]): number => lines.reduce((sum, h) => sum + ANSWERS.gap + h, 0);
 
-/** An open row's answers, as they are offered: the stereoisomers to be drawn, then those in words. */
-export type Offered = { pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[] };
+/** An open row's answers, as they are offered: those to be drawn - each called as `called` says, a stereoisomer nothing; `wide`, one to a line - then those in words. */
+export type Offered = { pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
 /** How tall each line of them is. */
-export const linesOf = (o: Offered): number[] => answerLines(o.pictures.length, o.words.map(([, name]) => name));
+export const linesOf = (o: Offered): number[] => [...(o.wide ? o.pictures.map(() => ANSWERS.pair as number) : []), ...answerLines(o.wide ? 0 : o.pictures.length, o.words.map(([, name]) => name))];
 
 /** Where each answer's box lies, all of them open, in the order they are offered: right of the choices' left edge and below their closed row, in page px. */
-export function answersLaid(o: Offered): { choice: string; name?: string; x: number; top: number; w: number; h: number }[] {
+export function answersLaid(o: Offered): { choice: string; name?: string; called?: string; x: number; top: number; w: number; h: number }[] {
   const lines = linesOf(o);
   const w = (ASKED_W / PX - 2 * ASKED.side - ANSWERS.gap) / 2;
-  const each = [...o.pictures.map((choice) => ({ choice })), ...o.words.map(([choice, name]) => ({ choice, name }))];
-  return each.map((a, i) => ({ ...a, x: (i % 2) * (w + ANSWERS.gap), top: ANSWERS.gap + answersHigh(lines.slice(0, Math.floor(i / 2))), w, h: lines[Math.floor(i / 2)] }));
+  const each = [...o.pictures.map((choice, i) => ({ choice, ...(o.called ? { called: o.called[i] } : {}) })), ...o.words.map(([choice, name]) => ({ choice, name }))];
+  const alone = o.wide ? o.pictures.length : 0;
+  return each.map((a, i) => {
+    const [line, right] = i < alone ? [i, 0] : [alone + Math.floor((i - alone) / 2), (i - alone) % 2];
+    return { ...a, x: right * (w + ANSWERS.gap), top: ANSWERS.gap + answersHigh(lines.slice(0, line)), w: i < alone ? 2 * w + ANSWERS.gap : w, h: lines[line] };
+  });
 }
 
 /** A row where it is now: its place among those shown - between two while it goes from one to the other - and how much taller its open answers make it, in page px. */

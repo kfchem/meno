@@ -97,6 +97,7 @@ A set gives its rows by name;
 a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`).
 A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), its measures with their values in that frame, and the pairs of atoms marked as joined by a forming bond (forming).
 A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1;
+an entry that matches by its name in its set, a map by the bonds it changes (is);
 "every" one, or "aside", the row set aside.
 With more than read gives at once (moreQuestions), answer those, then read again.
 An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies;

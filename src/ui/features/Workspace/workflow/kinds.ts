@@ -110,6 +110,8 @@ export type StepExit = { id: string; name: string; gives: ValueKind | "chart" | 
 
 /** The one input a kind takes where it declares none of its own. */
 export const ONE_INPUT = "in";
+/** What a step matching entries on a property (`by`, its option that says so) does with one that several of the other input match: as it is without the option, or asked about (workflow/matchAsked). */
+const severalMatch = (by: string): Option => ({ id: "several", label: "Where several match", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: by, in: ["property"] } });
 /** The exit a kind gives where it declares none of its own. */
 export const ONE_EXIT = "out";
 
@@ -184,6 +186,7 @@ const PAIRS_OWN: readonly Option[] = [
     default: "order",
   },
   { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+  severalMatch("pairs"),
 ];
 
 /** How many pairs *Path search*'s each with each makes at most: its own, as every pair is a path search run (workflow/mostPairs). */
@@ -878,6 +881,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+      severalMatch("pairs"),
     ],
     how: (v) => (v.pairs === "property" ? (String(v.property ?? "").trim() ? `Paired on ${String(v.property).trim()}` : "Name the property to pair them on") : "Each geometry with each bonding"),
     needs: (v) => (v.pairs === "property" && !String(v.property ?? "").trim() ? "Name the property to pair them on" : undefined),
@@ -908,6 +912,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       { id: "writes", label: "The match as", type: "text", default: "matches", when: { id: "reference", in: ["each"] } },
       { id: "from", label: "Its value of (blank: its number)", type: "text", default: "", when: { id: "reference", in: ["each"] } },
       { id: "rs", label: "R or S too", type: "switch", default: false },
@@ -1078,6 +1083,7 @@ export const KINDS: readonly KindInfo[] = [
         when: { id: "torsions", in: ["reference"] },
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         id: "hold",
         label: "Each held",
@@ -1121,6 +1127,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
     ],
     how: (v) => compareTorsionsHow(v),
     needs: (v) => compareTorsionsNeeds(v),
@@ -1205,6 +1212,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         // (no default: whether an input's entries are each a side of its own, or one side together, is the chemist's - a reaction's products, or its reactants)
         id: "moleculesAre",
@@ -1244,6 +1252,7 @@ export const KINDS: readonly KindInfo[] = [
         choices: [
           { value: "first", label: "First map" },
           { value: "every", label: "Every map" },
+          { value: "ask", label: "Ask" },
         ],
         default: "first",
       },
@@ -1479,7 +1488,7 @@ export function atomMapHow(v: OptionValues): string {
     ...(v.moleculesAre === "together" ? [`molecules as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     ...(v.referenceIs === "together" ? [`reference as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     v.bonds === "same" ? "bonds stay the same" : "bonds may change",
-    ...(v.maps === "every" ? ["every map"] : []),
+    ...(v.maps === "every" ? ["every map"] : v.maps === "ask" ? ["asks which map"] : []),
     ...(v.reference === "order" ? ["in order"] : []),
     ...(v.reference === "property" ? [`matched on ${String(v.property).trim()}`] : []),
   ].join(", ");

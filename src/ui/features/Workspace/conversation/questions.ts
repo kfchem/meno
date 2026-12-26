@@ -26,6 +26,9 @@ export const questionsThing = (step: number): string => `questions:${step}`;
 /** The steps whose questions a conversation may read and answer now: handed to it, and in its scope. */
 export const stepsHanded = (d: Pick<WorkspaceDocument, "steps">, scope: Scope, conversation: number): WorkflowStep[] => (d.steps ?? []).filter((s) => s.handed === conversation && stepWithin(s, scope));
 
+/** Whether a question's choices are SMILES of its row's stereoisomers: what `choiceStereo` reads. */
+const ofStereo = (w: Waiting) => !w.drawn;
+
 const stereoSaid = (choice: string) => {
   const stereo = choiceStereo(choice);
   return stereo ? { stereo } : {};
@@ -41,7 +44,7 @@ const stepRead = (d: WorkspaceDocument, scope: Scope, conversation: number, ref:
 /** The R or S, E or Z of each choice `questionsRead` is about to give, worked out before it is asked: a few at a time, the page going on meanwhile. */
 export async function questionsReady(d: WorkspaceDocument, scope: Scope, conversation: number, ref: unknown): Promise<void> {
   const step = stepRead(d, scope, conversation, ref);
-  if (step) await choicesTold(readNow(d, step).first.flatMap((w) => w.question.choices));
+  if (step) await choicesTold(readNow(d, step).first.flatMap((w) => (ofStereo(w) ? w.question.choices : [])));
 }
 
 /** One question as `read` gives it: its name, the row it is about - and the structure and atoms on the page, where all of it lies in scope (`at`: each atom's place among the page's) -, what is open, the answers there are, and what is proposed for it already. */
@@ -56,7 +59,7 @@ function questionRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<num
     row: w.place + 1,
     ...(inside ? { structure: seenId("structure", Math.min(...inside)), atoms: named.map((i) => `atom:${inside[i]}`) } : {}),
     open: q.said,
-    choices: [...q.choices.map((choice) => ({ choice, ...stereoSaid(choice) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
+    choices: [...q.choices.map((choice) => ({ choice, ...(ofStereo(w) ? stereoSaid(choice) : { is: w.drawn!.get(choice)!.name }) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
     ...(p ? { proposed: { ...(p.choice != null ? { choice: p.choice } : {}), ...(p.why ? { why: p.why } : {}) } } : {}),
   };
 }

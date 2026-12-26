@@ -1270,6 +1270,8 @@ export type StepRan = {
   ok: boolean;
   said: string;
   input: string;
+  /** What the structures drawn that came in are, beside `input`: one drawn another way since is no change (workflow/flow `ranOnStill`). None in a page saved before, nor where none came in. */
+  on?: RanOn;
   stopped?: true;
   took?: number;
   jobs?: string[];
@@ -1295,6 +1297,12 @@ export type StepRan = {
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
   named?: string;
 };
+/**
+ * What a run's structures drawn were (workflow/flow `ranOn`): the key of all else it ran on (`rest`), and each structure, in the order it
+ * came in: its drawing's key, and after a colon its compound's (workflow/compoundOf `compoundHash`) - left out where that is not known, or
+ * where its atoms carry map numbers (`mapped`, where any does), which no identity says.
+ */
+export type RanOn = { rest: string; structures: string[]; mapped?: true };
 /** A job's file a workspace's file keeps (docs/FILE-IO.md, *A step's jobs*): its name in the job's folder, SHA-256, size, and what it is to the job. */
 export type KeptJobEntry = { name: string; sha256: string; size: number; role: KeptRole };
 /** A job's file a workspace's file does not keep - its step keeps no raw outputs, it was not to be had, or the file had no room for it - by its name and size; and whether no job's folder gave it either as it was left out (`gone`) - then by its SHA-256 too, and what it is to the job, so that it is looked for again by every save, and kept again once it is found and there is room. */
@@ -1381,6 +1389,8 @@ export type StepRunning = {
   paired?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
   refused?: { entry: number; kind: FailureKind; why: string }[];
+  /** Of a step that asks: the questions it left waiting, how many of what came in wait, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */
+  asks?: { asked: AskedQuestion[]; waits: number; met: string[]; answers?: WorkflowStep["answers"] };
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */
   passed?: number[];
 };
@@ -1388,10 +1398,14 @@ export type StepRunning = {
  * A question a step's run left waiting (workflow/asked): its key, all an
  * answer to it hangs on; the kind of question; the row it is about, by its
  * lasting id; what is open in it, in plain words, with its atoms and bonds by
- * their places in the structure; each answer that is drawn, by its SMILES;
- * and how many structures *Every* makes of it.
+ * their places in the structure; each answer that is drawn, by its SMILES -
+ * of a match, by the entry it is (workflow/entryRows `entryRow`), of a map, by
+ * its digest, the maps themselves in `pair` -; and how many structures
+ * *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+/** What a question about a map is of: the entries mapped as one side and those they go onto, each by its `entryRow`, and of each map the side's atom each of the other's is, from 0, in the order of the question's choices. */
+export type AskedPair = { side: string[]; onto: string[]; orders: number[][] };
 /** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */
 export type AskedAnswer = { choice: string; at: number; by?: "conversation"; missed?: true };
 /** What a conversation (`by`, its id) says of one, waiting for the person to keep or discard: the choice it proposes, or none - it leaves the question open - and why, in a line. No answer: nothing runs on it. */

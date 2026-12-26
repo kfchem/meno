@@ -60,7 +60,7 @@ What a step gives is in its exits.
 
 Right-click a step and choose *Run*: it runs, after any step before it that has not run, or has changed, failed or stopped. *Run from here* runs it and every step after it. Right-click empty space for *Run all*, and for *Stop all* while anything runs.
 
-- A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again.
+- A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again. A structure only drawn another way is no change: its double bonds in a benzene ring shifted, a nitro group drawn out or as a label, or the drawing cleaned up.
 - *Show log* and *Show files* are on a step's menu once it has run.
 - Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again. What you changed in a result by hand - a molecule renamed, an atom moved - is kept as a run of its own, *changed since*, when another run takes its place.
 - A step's results come in as one step to undo.

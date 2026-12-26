@@ -23,10 +23,12 @@ import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
-import { ASIDE, EVERY, type Open } from "./asked";
+import { ASIDE, asks, EVERY, type Open } from "./asked";
 import { inputOf, type Flow } from "./flow";
-import { levelKey, levelSaid, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { matchAsks, type LeftAsked, type MatchAsks } from "./matchAsked";
 import type { OptionValues } from "../../../../lib/options";
+import type { WorkflowStep } from "../store/types";
 import { bondedPairs } from "../../../../utils/structureParsers";
 import type { Worked } from "./run";
 import { failureKindOf, WORDS_MOST, type Failure, type FailureKind } from "./failures";
@@ -896,16 +898,22 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
   });
 }
 
+/** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said; and, of one that asks, how many wait and what was asked. */
+type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[]; paired?: string; waits?: number; left?: LeftAsked };
+
 /**
  * What a program step takes as its entries now, from the flow `d`: what
  * came into its one input (`jobEntries`) - or, for a kind of two inputs
  * whose program works on pairs (Path search), each start paired with an end
  * as its options say (workflow/pairs), those that cannot be worked out
  * refused, with why; or why nothing can be taken. None where nothing comes in.
+ * Of a step that asks which of several is meant, with the answers it has
+ * (`answers`): how many wait, in none of its entries, and what was asked.
  */
-export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues): { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[]; paired?: string } | { why: string } | null {
+export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"]): ProgramEntries | { why: string } | null {
   const ports = inputsOf(kind);
-  if (kind === "saddle-point") return guessesWithSides(d, step, options);
+  const matching = matchAsks(asks(kind, options) ? { answers } : undefined);
+  if (kind === "saddle-point") return guessesWithSides(d, step, options, matching);
   if (kind === "path-search") {
     const [start, end] = ports.map((p) => inputOf(d, step, p.id));
     if (!start || start.holds === "structures") return null;
@@ -918,6 +926,7 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
       String(options.property ?? ""),
       PATH_PAIR,
       mostOf(options),
+      matching,
     );
     // (two conformer sets paired in order: by place alone - said on the step's line, so that it is never taken for a match)
     const byPlace = (options.pairs ?? "order") === "order" && (start.holds === "conformers" || end.holds === "conformers");
@@ -936,7 +945,7 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
  * or with a side of other atoms, another numbering, charge or spin, kept
  * and refused with why. One side wired without the other: none of it runs.
  */
-function guessesWithSides(d: Flow, step: number, options: OptionValues): { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[] } | { why: string } | null {
+function guessesWithSides(d: Flow, step: number, options: OptionValues, matching?: MatchAsks): ProgramEntries | { why: string } | null {
   const [guesses, reactant, product] = ["guesses", "reactant", "product"].map((port) => inputOf(d, step, port));
   if (!guesses || guesses.holds === "structures") return null;
   const taken = setEntries(guesses.molecules, guesses.holds);
@@ -948,14 +957,23 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues): { entri
   const as = (second: string, other: string): PairAs => ({ first: "Guesses", second, one: "guess", other, unlike: sideUnlike(other) });
   const [reactants, products] = [reactant, product].map((x) => setEntries(x.molecules, x.holds as "molecules" | "conformers"));
   // (its sides paired each with each as many as they make: At most is Path search's alone)
-  const r = matchesOf(taken, reactants, pairing, property, as("Reactant side", "reactant side"), Infinity);
+  const r = matchesOf(taken, reactants, pairing, property, as("Reactant side", "reactant side"), Infinity, matching);
   if (!("ends" in r)) return r;
-  const p = matchesOf(taken, products, pairing, property, as("Product side", "product side"), Infinity);
+  const p = matchesOf(taken, products, pairing, property, as("Product side", "product side"), Infinity, matching);
   if (!("ends" in p)) return p;
   // (each guess with each reactant side and each product side it is paired with - one of each, but each with each)
   const entries: SetEntry[] = [];
   const refused: { entry: number; why: string }[] = [];
+  // (asked about, those alone that wait for no more than an answer: one with no side to pair with on the other hand is refused, whatever is answered)
+  const waiting = new Set<string>();
+  let waits = 0;
   taken.forEach((guess, k) => {
+    const asked = [r.waits?.[k], p.waits?.[k]].filter((key) => key != null);
+    if (asked.length && !r.why[k] && !p.why[k]) {
+      waits++;
+      asked.forEach((key) => waiting.add(key));
+      return;
+    }
     const none = r.why[k] ?? p.why[k] ?? (!r.ends[k].length ? "it is paired with no reactant side" : !p.ends[k].length ? "it is paired with no product side" : undefined);
     if (none) {
       refused.push({ entry: entries.length, why: none });
@@ -966,10 +984,17 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues): { entri
       for (const j of p.ends[k]) {
         const why = sideUnlike("reactant side")(guess, reactants[i]) ?? sideUnlike("product side")(guess, products[j]);
         if (why) refused.push({ entry: entries.length, why });
-        entries.push({ ...guess, sides: { reactant: reactants[i], product: products[j] } });
+        entries.push({ ...sidesChosen(guess, [reactants[i], r.chosen?.[k]], [products[j], p.chosen?.[k]]), sides: { reactant: reactants[i], product: products[j] } });
       }
   });
-  return { entries, holds: "molecules", refused };
+  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), met: new Set([...r.left.met, ...p.left.met]) } : undefined;
+  return { entries, holds: "molecules", refused, ...(left ? { waits, left } : {}) };
+}
+
+/** A guess with which of its sides were chosen for it written on it, both in one text where both were. */
+function sidesChosen(guess: SetEntry, ...sides: [side: SetEntry, chosen: string | undefined][]): SetEntry {
+  const said = sides.flatMap(([side, chosen]) => (chosen ? [matchChosen(guess, side, chosen).properties![MATCH_CHOSEN].value] : []));
+  return said.length ? { ...guess, properties: { ...guess.properties, [MATCH_CHOSEN]: { value: said.join("; "), unit: "none", status: "computed" } } } : guess;
 }
 
 /** The entries a step's jobs are prepared for: each that came in - but a conformer search on a conformer set searches each compound once, from its first conformer. */

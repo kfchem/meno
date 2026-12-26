@@ -163,13 +163,13 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   },
   "change number": () => "Numbered the compounds",
   "change grow": growSaid,
-  // (what was asked, and how many it answered: each answer and its why stand on the step's own card)
+  // (how many of a step's questions it answered, of whichever kind they are: each question, answer and why stand on the step's own card)
   "change answer": (a) => {
     const all = Array.isArray(a.answers) ? (a.answers as ({ choice?: unknown } | null)[]) : [];
     const n = all.filter((x) => x?.choice != null).length;
     const open = all.length - n;
-    const said = [...(n ? [`proposed ${n === 1 ? "an answer" : `answers for ${n} structures`}`] : []), ...(open ? [`left ${open === 1 ? "one" : open} open`] : [])];
-    return `Which stereoisomer? ${said.length ? `${said.join(", ").replace(/^./, (x) => x.toUpperCase())}` : "Not answered"}`;
+    const said = [...(n ? [`proposed ${n === 1 ? "an answer" : `answers to ${n} questions`}`] : []), ...(open ? [`left ${open === 1 ? "one" : open} open`] : [])];
+    return `A step asked: ${said.length ? said.join(", ") : "not answered"}`;
   },
   // (asked by a session outside Meno alone, of its own place here: conversation/outside `joinedSaid`)
   joined: () => "Asked what it may do here",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Molecule } from "../../../../lib/chem/molecule";
-import { dielsAlder, sn2 } from "../../../../lib/chem/reactionMap.fixtures";
+import { dielsAlder, esterHydrolysis, sn2 } from "../../../../lib/chem/reactionMap.fixtures";
 import { built, chiral, listed, ringFlipped, shuffled, type Line } from "../../../../lib/chem/atomOrder.fixtures";
 import { calcRenumbered, keptRenumbered, setEntries, unlikeMade, type SetEntry } from "./entries";
 import { dihedral } from "../../../../lib/steps/measure";
@@ -299,6 +299,28 @@ describe("Atom map, as a step: conformers onto their species", () => {
     for (const m of made) for (const xyz of [m.atoms.flatMap((a) => [a.x, a.y, a.z]), ...(m.frames ?? [])]) expect(longest({ xyz, bonds: m.bonds })).toBeLessThan(1.5);
   });
 
+  it("conformers each asked which map: two of one compound by the same reaction are its frames, by another each a compound of its own", () => {
+    const { reactants, products } = esterHydrolysis();
+    const one = (ms: Molecule[]): Molecule => ({ atoms: ms.flatMap((m) => m.atoms), bonds: ms.flatMap((m, i) => m.bonds.map((b) => ({ ...b, a1: b.a1 + (i ? ms[0].atoms.length : 0), a2: b.a2 + (i ? ms[0].atoms.length : 0) }))) });
+    const further = (ms: Molecule[]) => one([ms[0], { ...ms[1], atoms: ms[1].atoms.map((a) => ({ ...a, x: a.x + 1 })) }]);
+    const entries = [entryOf(one(products), 0, { number: 1 }), entryOf(further(products), 0, { number: 2 })];
+    const run = (answers?: Record<string, { choice: string; at: number }>) =>
+      ok(runMenoPair("atom-map", { entries, holds: "conformers" }, { entries: [entryOf(one(reactants))], holds: "molecules" }, { ...R, maps: "ask" }, { answers }));
+    const asked = run().left!.asked;
+    expect([run().said, run().kept, run().aside, asked.map((q) => q.choices.length)]).toEqual(["0 of 0 mapped, 2 to answer", [], [], [3, 3]]);
+    const by = (p: number, q: number) => run({ [asked[0].key]: { choice: asked[0].choices[p], at: 1 }, [asked[1].key]: { choice: asked[1].choices[q], at: 1 } });
+    const [alike, other] = [by(2, 2), by(0, 2)];
+    expect([alike.said, alike.kept.map((e) => [e.compound, e.number])]).toEqual(["2 of 2 mapped", [[0, 1], [0, 2]]]);
+    expect(pairs(alike.kept[0])).toBe(pairs(alike.kept[1]));
+    expect(other.said).toBe("2 of 2 mapped, 1 compound more, for maps that bond or number the atoms otherwise");
+    expect(new Set(other.kept.map((e) => e.compound)).size).toBe(2);
+    // (each by the map chosen for it, whatever the first of its compound was given)
+    expect([pairs(other.kept[1]), other.kept.map((e) => e.properties?.map_chosen?.value)]).toEqual([pairs(alike.kept[1]), ["map 1 of 3, chosen by you", "map 3 of 3, chosen by you"]]);
+    // (every one of each: no two of them one compound's one number)
+    const all = run(Object.fromEntries(asked.map((q) => [q.key, { choice: "every", at: 1 }]))).kept;
+    expect([all.length, new Set(all.map((e) => `${e.compound}#${e.number}`)).size]).toEqual([6, 6]);
+  });
+
   it("two conformers of one compound mapped onto two references numbered otherwise are two compounds: no frame on another's atoms", () => {
     const tagged = (e: SetEntry, v: string): SetEntry => ({ ...e, properties: { species: { value: v, unit: "none", status: "computed" } } });
     const [a, b] = conformers([enol(0), enol(180)], () => shuffled(7, 1));
@@ -448,6 +470,8 @@ describe("Atom map, as a step: one side per reaction, and sides in order", () =>
       ],
       aside: [],
       sides: 2,
+      waits: 0,
+      chosen: new Map(),
     });
     const o = ok(runMenoPair("atom-map", { entries: [cyc, mecl, br_], holds: "molecules" }, { entries: [bd, eth, mebr, cl_], holds: "molecules" }, together));
     // (the tags of the parts are not carried onto the side they make: said)
@@ -519,7 +543,7 @@ describe("Atom map, as a step: one side per reaction, and sides in order", () =>
     for (const referenceIs of ["each", "together"]) {
       expect(plan("order", referenceIs)).toEqual({ refused: "Nothing comes into Reference" });
       // (matched on a property: no reference has its value, so its side is not mapped, saying why)
-      expect(plan("property", referenceIs)).toEqual({ groups: [], aside: [{ entry: 0, why: "not paired: no reference with reaction = 1" }], sides: 1 });
+      expect(plan("property", referenceIs)).toEqual({ groups: [], aside: [{ entry: 0, why: "not paired: no reference with reaction = 1" }], sides: 1, waits: 0, chosen: new Map() });
     }
   });
 

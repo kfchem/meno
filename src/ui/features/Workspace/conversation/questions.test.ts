@@ -125,7 +125,7 @@ describe("a step's questions handed to a conversation", () => {
     const call = p.answers({ question: p.asked[0].key, choice: BUTANOLS[0], why }, { question: p.asked[1].key, choice: "aside" }, { question: p.asked[2].key, why: "Nothing on the page tells" });
     const [got] = await p.turn([call]);
     expect(got.answer).toEqual({ id: `step:${p.step}`, proposed: 2, leftOpen: 1, notAnswered: 0 });
-    expect(callSaid(call)).toBe("Which stereoisomer? Proposed answers for 2 structures, left one open");
+    expect(callSaid(call)).toBe("A step asked: proposed answers to 2 questions, left one open");
     expect(p.st().talking[p.id].changes).toBe("Proposed 2 answers and left a question open, as one undo step.");
     expect([p.wait(), p.at().answers, key()]).toEqual([[0, 1, 2], undefined, before]);
     expect(p.at().proposed).toMatchObject({ [p.asked[0].key]: { choice: BUTANOLS[0], why, by: p.id }, [p.asked[2].key]: { why: "Nothing on the page tells", by: p.id } });
