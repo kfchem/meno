@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { unzlibSync } from "fflate";
 import * as opentype from "opentype.js/dist/opentype.mjs";
 import { createSVG, type Layout, type LayoutOptions, type TextItem } from "../chem/layout2d";
-import { readGlyphs, registerGlyphs, addFallbackGlyphs, type ReadFont } from "../chem/labelFonts";
+import { readGlyphs, registerCut, registerGlyphs, addFallbackGlyphs, type Cut, type ReadFont } from "../chem/labelFonts";
+import { openFont } from "../chem/fontSubset";
 import { mayCarry, type FontFile } from "./drawnFonts";
 import { pdfOfPages, readPage, type PageImage, type PagesDeps } from "./drawnPages";
 import { nameOf, num, textString } from "./write";
@@ -13,13 +14,15 @@ type Pen = { moveTo(x: number, y: number): void; lineTo(x: number, y: number): v
 const { Font, Glyph, Path } = opentype as unknown as { Path: new () => Pen; Glyph: new (o: object) => object; Font: new (o: object) => { toArrayBuffer(): ArrayBuffer } };
 const { parse } = opentype;
 
-const fileOf = (name: string): FontFile => {
-  const b = readFileSync(new URL(`../../assets/fonts/${name}`, import.meta.url));
+const fileOf = (name: string, from = "../../assets/fonts"): FontFile => {
+  const b = readFileSync(new URL(`${from}/${name}`, import.meta.url));
   const bytes = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
   return { bytes, read: async () => parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), { lowMemory: true }) as unknown as ReadFont };
 };
 const PLEX = fileOf("IBMPlexSans-Regular.ttf");
 const JP = fileOf("IBMPlexSansJP-Regular.ttf");
+/** Meno's own bold, italic and bold italic, by what is asked for. */
+const cutOf = (as: Cut) => fileOf(`IBMPlexSans-${as.bold ? "Bold" : ""}${as.italic ? "Italic" : ""}.ttf`, "../../../src-tauri/resources/fonts");
 const lettersOf = async (f: FontFile) => readGlyphs(await f.read());
 
 /** A typeface of two letters whose outlines are not TrueType's: "A" a box 600 wide, "B" one 500 wide, 1000 to the em. */
@@ -44,7 +47,8 @@ function boxes(): FontFile {
 }
 
 const deps = (over: Partial<PagesDeps> = {}): PagesDeps => ({
-  font: async (family) => ({ "IBM Plex Sans": PLEX, "IBM Plex Sans JP": JP })[family] ?? null,
+  // (upright letters alone, as of a typeface with no bold or italic of its own)
+  font: async (family, as) => (as?.bold || as?.italic ? null : ({ "IBM Plex Sans": PLEX, "IBM Plex Sans JP": JP })[family] ?? null),
   image: async (href) => { throw new Error(`no image ${href}`); },
   bold: 0.035,
   slant: 0.2,
@@ -147,7 +151,7 @@ describe("pages written as a PDF", () => {
     if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, bytes);
   });
 
-  it("draw a bold run thickened and an italic one leaning, as the page does, and a halo as no words", async () => {
+  it("draw a bold run thickened and an italic one leaning where the typeface has neither, as the page does, and a halo as no words", async () => {
     registerGlyphs("IBM Plex Sans", await lettersOf(PLEX));
     const at = (more: string, paint = `fill="#000000" stroke="none"`) => `<text x="1" y="2" font-family="IBM Plex Sans" font-size="10"${more} ${paint} text-anchor="start">R</text>`;
     const { bytes } = await pdfOfPages([paper(at(' font-weight="bold"') + at(' font-style="italic"') + at("", `fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"`) + at(""))], deps());
@@ -159,10 +163,43 @@ describe("pages written as a PDF", () => {
     expect(foundOn(o, p)).toBe("RRR");
   });
 
+  it("set bold, italic and bold italic words in the typeface's own letters of those, as wide as they are; and a letter those lack in the upright one, thickened and leaned", async () => {
+    registerGlyphs("IBM Plex Sans", await lettersOf(PLEX));
+    addFallbackGlyphs(await lettersOf(JP));
+    const all: Cut[] = [{ bold: true }, { italic: true }, { bold: true, italic: true }];
+    for (const as of all) registerCut("IBM Plex Sans", as, await lettersOf(cutOf(as)));
+    const at = (y: number, words: string, as: Cut) => `<text x="1" y="${y}" font-family="IBM Plex Sans" font-size="10"${as.italic ? ' font-style="italic"' : ""}${as.bold ? ' font-weight="bold"' : ""} fill="#000000" stroke="none" text-anchor="start">${words}</text>`;
+    const asked: string[] = [];
+    const { bytes, notCarried } = await pdfOfPages([paper(at(10, "Hbm", {}) + at(20, "Hbm", all[0]) + at(30, "Hbm", all[1]) + at(40, "Hbm\u5b89b", all[2]))], deps({
+      font: async (family, as = {}) => {
+        asked.push(`${family}${as.bold ? " b" : ""}${as.italic ? " i" : ""}`);
+        return family === "IBM Plex Sans JP" ? JP : as.bold || as.italic ? cutOf(as) : PLEX;
+      },
+    }));
+    expect(asked).toEqual(["IBM Plex Sans", "IBM Plex Sans b", "IBM Plex Sans i", "IBM Plex Sans b i", "IBM Plex Sans JP"]);
+    expect(notCarried).toEqual([]);
+    const o = objectsOf(bytes);
+    const [p] = pagesOf(o);
+    expect(foundOn(o, p)).toBe("HbmHbmHbmHbm\u5b89b");
+    // (each line one stretch of letters, none moved from where the one before it ends: they are as wide as the file has them)
+    const line = (y: number) => p.ops.split("BT\n").find((x) => x.includes(` ${y} Tm`))!.split("\nET")[0];
+    expect([10, 20, 30].map(line)).toEqual([1, 2, 3].map((n) => `1 0 0 -1 1 ${10 * n} Tm\n/F${n} 10 Tf 0 Tr\n[<0001><0002><0003>] TJ`));
+    expect(line(40)).toMatch(/^1 0 0 -1 1 40 Tm\n\/F4 10 Tf 0 Tr\n\[<0001><0002><0003>\] TJ\n1 0 0\.2 -1 \S+ 40 Tm\n\/F5 10 Tf 2 Tr\n\[<0001>\] TJ\n1 0 0 -1 \S+ 40 Tm\n\/F4 10 Tf 0 Tr\n\[<0002>\] TJ$/);
+    // (each by the file's own widths)
+    const named = o.filter((x) => x.body.includes("/Subtype /CIDFontType2")).map((x) => ({ name: /\/BaseFont \/[A-Z]{6}\+(\S+)/.exec(x.body)![1], widths: /\/W \[1 \[([^\]]*)/.exec(x.body)![1] }));
+    expect(named.map((f) => f.name)).toEqual(["IBMPlexSans", "IBMPlexSansBold", "IBMPlexSansItalic", "IBMPlexSansBoldItalic", "IBMPlexSansJP"]);
+    const own = openFont(cutOf(all[0]).bytes);
+    expect(named[1].widths).toBe([..."Hbm"].map((ch) => own.advanceOf(own.glyphOf(ch.codePointAt(0)!))).join(" "));
+    expect(named[1].widths).not.toBe(named[0].widths);
+    // (which lean, by the files' own word)
+    expect(o.filter((x) => x.body.includes("/Type /FontDescriptor")).map((x) => /\/Flags (\d+)/.exec(x.body)![1])).toEqual(["32", "32", "96", "96", "32"]);
+    if (process.env.PDF_CUTS) writeFileSync(process.env.PDF_CUTS, bytes);
+  });
+
   it("carry a typeface of other outlines as drawings of its letters, its words found all the same", async () => {
     const f = boxes();
     registerGlyphs("Boxes", await lettersOf(f));
-    const { bytes, notCarried } = await pdfOfPages([paper(`<text x="1" y="2" font-family="Boxes" font-size="10" font-weight="bold" fill="#000000" stroke="none" text-anchor="start">AB</text>`)], deps({ font: async (family) => (family === "Boxes" ? f : PLEX) }));
+    const { bytes, notCarried } = await pdfOfPages([paper(`<text x="1" y="2" font-family="Boxes" font-size="10" font-weight="bold" fill="#000000" stroke="none" text-anchor="start">AB</text>`)], deps({ font: async (family, as) => (as?.bold ? null : family === "Boxes" ? f : PLEX) }));
     const o = objectsOf(bytes);
     const [p] = pagesOf(o);
     expect(notCarried).toEqual([]);
@@ -190,6 +227,17 @@ describe("pages written as a PDF", () => {
     const o = objectsOf(kept.bytes);
     expect(foundOn(o, pagesOf(o)[0])).toBe("AB");
     expect(o.some((x) => x.body.includes("Kept"))).toBe(false);
+    // (its bold alone kept back: Meno's own bold for that, its upright letters carried)
+    const bold = await pdfOfPages([paper(text + text.replace(" fill", ' font-weight="bold" fill'))], deps({ font: async (family, as) => (as?.bold ? (family === "Kept" ? { ...PLEX, bytes: bits(2) } : cutOf(as)) : PLEX) }));
+    expect(bold.notCarried).toEqual(["Kept Bold"]);
+    const b = objectsOf(bold.bytes);
+    expect(foundOn(b, pagesOf(b)[0])).toBe("ABAB");
+    expect(b.flatMap((x) => /\/Subtype \/Type0 \/BaseFont \/[A-Z]{6}\+(\S+)/.exec(x.body)?.[1] ?? [])).toEqual(["Kept", "IBMPlexSansBold"]);
+    expect(pagesOf(b)[0].ops).not.toContain(" 2 Tr");
+    // (and all of it kept back, with no bold of its own: Meno's own bold too, not its upright letters thickened)
+    const none = await pdfOfPages([paper(text.replace(" fill", ' font-weight="bold" fill'))], deps({ font: async (family, as) => (family === "Kept" ? (as?.bold ? null : { ...PLEX, bytes: bits(2) }) : as?.bold ? cutOf(as) : PLEX) }));
+    expect(none.notCarried).toEqual(["Kept"]);
+    expect(pagesOf(objectsOf(none.bytes))[0].ops).toMatch(/ 0 Tr\n\[<0001>/);
     const whole = objectsOf((await pdfOfPages([paper(text)], deps({ font: async () => ({ ...PLEX, bytes: bits(0x100) }) }))).bytes);
     expect(whole.find((x) => /\/Length1 /.test(x.body))!.stream!.length).toBe(PLEX.bytes.length);
   });

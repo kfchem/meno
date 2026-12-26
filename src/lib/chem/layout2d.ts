@@ -3425,6 +3425,54 @@ export function seenTrims(trims: readonly [number, number], ink: readonly [numbe
   return [base[0] - d0, base[1] - d1];
 }
 
+/**
+ * How far a bond `length` long is drawn short of the labels at its ends, of what they ask (`labelTrims`): labels at both ends may not take
+ * more than nine tenths of it between them - if they would, each gives up its share - and whatever the labels, a bond is seen for a third of
+ * its length at least (BOND_SEEN_LEAST): its end may touch a label's letters or digits - 13C's - and a wedge shows its width (the
+ * maintainer, 2026-10-14). How the two ends give way: `seenTrims`.
+ */
+function trimsDrawn(asked: ReturnType<typeof labelTrims>, length: number, lineHalf: number): [number, number] {
+  let { a, b } = asked;
+  if (a + b > asked.room) {
+    const k = asked.room / (a + b);
+    a *= k;
+    b *= k;
+  }
+  const seen = length * BOND_SEEN_LEAST;
+  return a + b > 0 && length - a - b < seen ? seenTrims([a, b], [asked.inkA, asked.inkB], Math.max(0, length - seen), lineHalf) : [a, b];
+}
+
+/**
+ * A ring in perspective's tapered edge whose broad end a label has taken - an azaferrocene's N in its ring's front edge - keeps its breadth
+ * at the label where at least four times that breadth is seen of it. Shorter, it would read as a wedge of its own, a stereobond's, or as a
+ * speck: from there down to three times it is narrowed to the line's own width, a little at a time, so that nothing jumps while a label is
+ * written or an atom dragged, and under that it is the plain line it stands for (`taperAsLine`). By eye, a matter of look: what a label
+ * leaves of the edge of a ring bound to a metal is 0.7 to 2.1 breadths, of a Haworth ring's 5.9 to 7.5 (measured in this layout, at the
+ * default style and ACS 1996's).
+ */
+const TAPER_LEAST = 3;
+
+/** How much of its breadth past the line's own such an edge keeps, 0 to 1, with `seen` of it seen and `broad` its whole breadth. */
+const taperKept = (seen: number, broad: number): number => (broad > 0 ? Math.min(1, Math.max(0, seen / broad - TAPER_LEAST)) : 0);
+
+/** Whether a bond is a ring in perspective's tapered edge drawn as a plain line, so little of it a label at its broad end leaves (`TAPER_LEAST`). */
+function taperAsLine(atoms: Atom[], b: Bond, opts: LayoutOptions, zoom: number, deg: Map<number, number>, labelShapes: Map<number, Vec2[][]>, doubleSides: Map<Bond, number | undefined>): boolean {
+  if (b.display !== "wedge" || !inPerspective(b)) return false;
+  if (!labelStands(atoms[wedgeBaseAtom(b, deg)], opts)) return false;
+  const length = ownMath.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
+  const [a, c] = trimsDrawn(labelTrims(atoms, b, opts, zoom, deg, labelShapes, doubleSides), length, lineHalfOf(opts, zoom));
+  return taperKept(length - a - c, 2 * boldHalfOf(opts, zoom)) === 0;
+}
+
+/** Whether an atom's bonds stop at a label: its own, or one being written over it. */
+const labelStands = (at: Atom, opts: LayoutOptions): boolean => (writingShare(at, opts) ?? (showsLabel(at, opts) ? 1 : 0)) > 0;
+
+/** Half a bold bond's width, in the drawing's coordinates. */
+function boldHalfOf(opts: LayoutOptions, zoom: number): number {
+  const units = opts.units ?? "px";
+  return (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+}
+
 export function buildBondPrimitives(
   atoms: Atom[],
   bond: Bond,
@@ -3455,33 +3503,12 @@ export function buildBondPrimitives(
   const hasLabel = (at: Atom) => showsLabel(at, opts) || (!!at.writing && writtenAs);
   const lineHalf = pxToWorld(lwPx * 0.5, zoom);
   // how wide a bold bond is, and a wedge at its broad end, either side of its line
-  const boldHalf =
-    (opts.boldWidthPx != null
-      ? toWorld(opts.boldWidthPx, zoom, units)
-      : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const boldHalf = boldHalfOf(opts, zoom);
   const broadHalf = toWorld(opts.wedgeWidthPx * 0.5, zoom, units);
   const dir0 = vsub(p2o, p1o);
   const L0 = vlen(dir0);
   const dir = L0 > 1e-9 ? vscale(dir0, 1 / L0) : { x: 1, y: 0 };
-  // Labels at both ends may not take more than nine tenths of the bond
-  // between them; if they would, each gives up its share.
-  const trims = labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides);
-  let trimA = trims.a;
-  let trimB = trims.b;
-  const room = trims.room;
-  if (trimA + trimB > room) {
-    const k = room / (trimA + trimB);
-    trimA *= k;
-    trimB *= k;
-  }
-  // And whatever the labels, a bond is seen for a third of its length at
-  // least (BOND_SEEN_LEAST): its end may touch a label's letters or digits
-  // - 13C's - and a wedge shows its width (the maintainer, 2026-10-14). How
-  // the two ends give way: `seenTrims`.
-  const seen = L0 * BOND_SEEN_LEAST;
-  if (trimA + trimB > 0 && L0 - trimA - trimB < seen) {
-    [trimA, trimB] = seenTrims([trimA, trimB], [trims.inkA, trims.inkB], Math.max(0, L0 - seen), lineHalf);
-  }
+  const [trimA, trimB] = trimsDrawn(labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides), L0, lineHalf);
   const p1 = vadd(p1o, vscale(dir, trimA));
   const p2 = vadd(p2o, vscale(dir, -trimB));
   // Where a label has taken the bond's end, the line simply stops there, and
@@ -3490,6 +3517,10 @@ export function buildBondPrimitives(
   if (hasLabel(a) && trimA > 0) labelEnds.push(p1);
   if (hasLabel(c) && trimB > 0) labelEnds.push(p2);
   const round = (opts.joinStyle ?? "round") === "round";
+  // how broad a ring in perspective's tapered edge is at its broad end, either side of its line: as the bold front edge it runs into - less
+  // where a label there leaves little of it (`TAPER_LEAST`)
+  const taperHalf = (at: number) =>
+    hasLabel(atoms[at]) ? lineHalf + Math.max(0, boldHalf - lineHalf) * taperKept(L0 - trimA - trimB, 2 * boldHalf) : boldHalf;
   /** Whether `b` is broad at `at`: a bold bond at either end, a solid wedge at its wide end. */
   const broadAt = (b: Bond, at: number): boolean => {
     const k = bondKind(b);
@@ -3672,9 +3703,7 @@ export function buildBondPrimitives(
   }
   if (kind === "wedge" || kind === "hashedWedge") {
     const baseAtP1 = wedgeBaseAtom(bond, deg) === bond.a1;
-    // (a ring in perspective's bond toward the viewer as broad as its bold
-    // front edge, which it runs into)
-    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? boldHalf : broadHalf;
+    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? taperHalf(baseAtP1 ? bond.a1 : bond.a2) : broadHalf;
     // The narrow end is a bond's width, matching the join caps at atoms.
     const tipHalf = pxToWorld(lwPx * 0.5, zoom);
     const wideO = baseAtP1 ? p1o : p2o;
@@ -3921,7 +3950,7 @@ export function buildBondPrimitives(
         buildWedgeTriangle(
           baseAtP1 ? p1 : p2,
           baseAtP1 ? p2 : p1,
-          boldHalf,
+          taperHalf(baseIdx),
           pxToWorld(lwPx * 0.5, zoom),
           neighboursAt(baseIdx, tipIdx),
           round,
@@ -4423,12 +4452,21 @@ function primitivesOf(
   // where they share an atom instead of stopping short of it - by the one rule
   // the editor reads them by too (doubleSides, IUPAC 2008 GR-1.10).
   const doubleSides = new Map<Bond, number | undefined>();
-  for (const [i, sgn] of doubleBondSides(atoms, bonds, opts)) doubleSides.set(bonds[i], sgn);
+  const sidesOf = (of: Bond[]) => {
+    for (const [i, sgn] of doubleBondSides(atoms, of, opts)) doubleSides.set(of[i], sgn);
+  };
+  sidesOf(bonds);
 
   // measure the labels once: the bonds are trimmed to them
   const labelShapes = new Map<number, Vec2[][]>();
   for (const tx of labels) {
     if (tx.atom != null) labelShapes.set(tx.atom, hulls.get(tx));
+  }
+  // (a ring in perspective's tapered edge that a label leaves too little of: the plain line it stands for, to all that is drawn with it)
+  const asLines = bonds.map((b) => (taperAsLine(atoms, b, opts, zoom, deg, labelShapes, doubleSides) ? { ...b, display: undefined } : b));
+  if (asLines.some((b, i) => b !== bonds[i])) {
+    bonds = asLines;
+    sidesOf(bonds);
   }
   // bonds at each atom
   const adjBonds = bondsByAtom(bonds);
@@ -4689,12 +4727,10 @@ function inPerspective(b: Bond): boolean {
  * atom - or another bold edge - each cut square: the notch between their
  * outer edges filled to the point where those edges meet (a mitre, as a
  * pen drawing them as one stroke would), or across, where they meet too far
- * out.
+ * out. None at an atom with a label, which both stop short of.
  */
 function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number, deg: Map<number, number>, lineHalf: number): Poly[] {
-  const units = opts.units ?? "px";
-  const half =
-    (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const half = boldHalfOf(opts, zoom);
   const out: Poly[] = [];
   const broadAt = new Map<number, Bond[]>();
   for (const b of bonds) {
@@ -4707,7 +4743,8 @@ function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, z
     }
   }
   for (const [at, here] of broadAt) {
-    if (here.length < 2) continue;
+    // (at a label there is no corner: each of the two stops short of it, and what filled one would lie between its letters' strokes)
+    if (here.length < 2 || labelStands(atoms[at], opts)) continue;
     const v = { x: atoms[at].x, y: atoms[at].y };
     // each shape's way out of the atom, and the line of its edge on a side
     const shapes = here.map((b) => {

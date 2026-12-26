@@ -2217,6 +2217,96 @@ describe("a ring's bonds in perspective", () => {
   });
 });
 
+describe("a label in the front edge of a ring in perspective", () => {
+  const L = NOMINAL_BOND_LENGTH;
+  // a ring of five bound to a metal, as Clean-up draws one: the back, the left, the front left, the front right and the right atom, in bonds
+  const PLACES = [[0, 0.347], [-0.838, 0.098], [-0.549, -0.289], [0.549, -0.289], [0.838, 0.098]];
+  const ring = (els: readonly string[], size = 1, over: (b: Bond, i: number) => Bond = (b) => b) => {
+    const atoms: Atom[] = PLACES.map(([x, y], i) => ({ id: i + 1, x: x * size * L, y: y * size * L, el: els[i] ?? "C" }));
+    const bonds: Bond[] = [
+      { a1: 0, a2: 1, order: 1 },
+      { a1: 1, a2: 2, order: 1, display: "wedge", narrow: 1 },
+      { a1: 2, a2: 3, order: 1, display: "bold" },
+      { a1: 3, a2: 4, order: 1, display: "wedge", narrow: 4 },
+      { a1: 4, a2: 0, order: 1 },
+    ];
+    return { atoms, made: layoutMolecule(atoms, bonds.map(over), opts(), 40) };
+  };
+  const bold = opts().boldWidthPx!;
+  const asLine = (k: number) => (b: Bond, i: number): Bond => (i === k ? { ...b, display: undefined } : b);
+  /** How broad the shape drawn along a bond is, across it; none where it is a line. */
+  const breadthAt = ({ atoms, made }: ReturnType<typeof ring>, from: number, at: number) => {
+    const [p, q] = [atoms[from], atoms[at]];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+    const across = made.polys.map((poly) => {
+      const on = poly.points.map((v) => ({ t: ((v.x - p.x) * u.x + (v.y - p.y) * u.y) / len, d: (v.x - p.x) * -u.y + (v.y - p.y) * u.x }));
+      // (what runs along the bond, not what fills a corner)
+      const ts = on.map((v) => v.t);
+      if (Math.max(...ts) - Math.min(...ts) < 0.2 || !on.every((v) => v.t > -0.2 && v.t < 1.05 && Math.abs(v.d) < bold)) return 0;
+      return Math.max(...on.map((v) => v.d)) - Math.min(...on.map((v) => v.d));
+    });
+    return Math.max(0, ...across);
+  };
+
+  it("is clear of anything drawn between its letters' strokes, at each end of the edge, of any element", () => {
+    for (const el of ["N", "P", "B", "O"])
+      for (const at of [2, 3]) {
+        const { atoms, made } = ring(PLACES.map((_, i) => (i === at ? el : "C")));
+        const v = atoms[at];
+        const nearest = Math.min(...made.polys.flatMap((p) => p.points).map((p) => Math.hypot(p.x - v.x, p.y - v.y)));
+        // (a capital is some 0.24 of a bond either side of its middle, and none of it is nearer than its strokes)
+        expect(nearest, `${el} at ${at}`).toBeGreaterThan(0.15 * L);
+      }
+    // (and a carbon there has its corner filled, as before)
+    const { atoms, made } = ring([]);
+    expect(Math.min(...made.polys.flatMap((p) => p.points).map((p) => Math.hypot(p.x - atoms[2].x, p.y - atoms[2].y)))).toBeLessThan(1e-9);
+  });
+
+  it("leaves the plain line of a tapered edge it takes nearly all of, as if that were drawn plain, and the thick edge cut straight across", () => {
+    for (const el of ["N", "P", "B"])
+      for (const [at, k] of [[2, 1], [3, 3]]) {
+        const els = PLACES.map((_, i) => (i === at ? el : "C"));
+        const { made } = ring(els);
+        expect(made, `${el} at ${at}`).toEqual(ring(els, 1, asLine(k)).made);
+        // (the thick edge: its two corners by the label one above the other, the whole breadth apart)
+        const side = at === 2 ? -1 : 1;
+        const bar = made.polys.find((p) => p.points.some((q) => q.x * side < -0.4 * L) && p.points.every((q) => Math.abs(q.y + 0.289 * L) < 0.51 * bold))!;
+        const end = Math.max(...bar.points.map((q) => q.x * side));
+        const corners = bar.points.filter((q) => Math.abs(q.x * side - end) < 1e-9);
+        expect(corners).toHaveLength(2);
+        expect(Math.abs(corners[0].y - corners[1].y)).toBeCloseTo(bold, 9);
+        expect(end).toBeLessThan(0.549 * L - 0.15 * L);
+      }
+  });
+
+  it("leaves a tapered edge as it is where enough of it is seen, as a Haworth ring's with its O in front; and one narrow at the label", () => {
+    // (a ring as large as a Haworth ring's: its bonds 1.8 of the style's)
+    const large = ring(["C", "C", "O"], 2.9);
+    expect(breadthAt(large, 1, 2)).toBeCloseTo(bold, 6);
+    expect(large.made.polys.length).toBe(ring([], 2.9).made.polys.length - 1);
+    // (at the ring's side the taper runs on into the thick edge, and reads as its turn)
+    const side = ring(["C", "N"]);
+    expect(breadthAt(side, 1, 2)).toBeCloseTo(breadthAt(ring([]), 1, 2), 6);
+    expect(side.made).not.toEqual(ring(["C", "N"], 1, asLine(1)).made);
+  });
+
+  it("narrows such an edge little by little as less of it is seen, never at once", () => {
+    const widths = Array.from({ length: 181 }, (_, i) => breadthAt(ring(["C", "C", "N"], 1 + i / 100), 1, 2) || opts().lineWidthPx);
+    expect(widths[0]).toBeCloseTo(opts().lineWidthPx, 9);
+    expect(widths[180]).toBeCloseTo(bold, 6);
+    const steps = widths.slice(1).map((w, i) => w - widths[i]);
+    expect(Math.min(...steps)).toBeGreaterThan(-1e-6);
+    expect(Math.max(...steps)).toBeLessThan(0.1 * bold);
+  });
+
+  it("is so for a double bond's tapered line too: the plain double bond it is", () => {
+    const els = ["C", "C", "N"];
+    const twice = (b: Bond, i: number): Bond => (i === 1 ? { ...b, order: 2 } : b);
+    expect(ring(els, 1, twice).made).toEqual(ring(els, 1, (b, i) => asLine(1)(twice(b, i), i)).made);
+  });
+});
+
 describe("two thick bonds meeting at a bare atom", () => {
   // A bold bond 0-1 and a wedge 2-0 broad at 0 - a ring in perspective's, or
   // one drawn as a wedge by hand - and whatever thin bonds atom 0 also has:

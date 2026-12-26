@@ -40,8 +40,8 @@ export function leftOutOfPrint({ refused, missing }: Pick<PrintPage, "refused" |
   return [...said, ...(missing.length ? [couldNotBeRead(missing)] : [])].join(" ") || null;
 }
 
-/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile - and `say` told why it could not be printed. */
-export function usePrintFrame(store: EditorStore, say: (words: string) => void): (id: number) => Promise<void> {
+/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile, with the workspace the frame is in, by its `tab` - and `say` told why it could not be printed. */
+export function usePrintFrame(store: EditorStore, tab: string, say: (words: string) => void): (id: number) => Promise<void> {
   const busy = useRef(false);
   return useCallback(
     async (id: number) => {
@@ -57,7 +57,7 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
         const left = leftOutOfPrint(page);
-        if (left) useNotices.getState().show({ id: `not-in-the-print ${id}`, title: "Not in the print", text: left, stays: true });
+        if (left) useNotices.getState().show({ id: `not-in-the-print ${tab} ${id}`, title: "Not in the print", text: left, stays: true, of: tab });
         await showPageToPrinter(page.svg, paperPt(f.paper));
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -67,6 +67,6 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         busy.current = false;
       }
     },
-    [store, say],
+    [store, tab, say],
   );
 }

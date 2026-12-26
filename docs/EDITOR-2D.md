@@ -2894,6 +2894,18 @@ Both go together, because both touch every layer.
   the canvas does.
 - **A bold bond's free end** is square, its corners rounded as a line's end
   is when ends are round - not a half circle (the maintainer, 2026-10-24).
+- **A label in the front edge of a ring in perspective** - an
+  azaferrocene's N, a Haworth ring's O put there. The thick edge stops at
+  the label's room, where a plain bond would, cut straight across, and
+  nothing is drawn between the letters' strokes: the corner filled between
+  two such edges is a bare atom's alone. A tapered edge whose broad end the
+  label takes keeps its breadth where at least four times that breadth is
+  seen of it, as in every Haworth ring; it narrows from there down, and
+  under three times it is the plain line it stands for, as in a ring bound
+  to a metal, where what is left would read as a wedge of its own
+  (lib/chem/layout2d `TAPER_LEAST`; by eye). One whose narrow end is at the
+  label - the N at the ring's side - keeps its taper, which runs on into the
+  thick edge. The page, copies and exports draw it alike.
 - **More bond types.** Besides single, double, triple, wedge, hashed wedge and
   wavy: a quadruple bond, a plain bold bond, a bold dashed bond, a thin dashed
   bond, and a dative (coordinate) bond. A wedge, hashes or a wavy line belong to a

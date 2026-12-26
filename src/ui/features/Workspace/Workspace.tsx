@@ -557,7 +557,7 @@ function WorkspaceContent({
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
   // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
-  const printFrame = usePrintFrame(store, setChemError);
+  const printFrame = usePrintFrame(store, tabId, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
