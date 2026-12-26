@@ -90,7 +90,8 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 
 /**
  * The charge a whole molecule would be a group with on these bonds - the + of NMe3, PPh3 or SMe2 on a chain, the - of BF3 -, where the
- * label has none, or an acid's, the - of its O: PO3H, CO2. Null for any other, and for an alcohol's or an ether's O, which few mean.
+ * label has none, or an acid's, the - of its O: PO3H, CO2. Null for any other, for an alcohol's or an ether's O, which few mean, and
+ * where the charge does not leave it just the bonds drawn: NMe3 on two, which is words with its + as well.
  */
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
@@ -101,8 +102,9 @@ export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1
   const linker = linkerOf(el);
   if (linker && (!linker.acid || bonds.length > 1)) return null;
   for (const charge of [1, -1] as const) {
-    const s = readOnBonds({ el, charge }, bonds)?.s;
-    const at = s?.atoms[s.attach[0]];
+    const read = readOnBonds({ el, charge }, bonds);
+    if (!read || (read.takes != null && read.takes !== ordersOf(bonds))) continue;
+    const at = read.s.atoms[read.s.attach[0]];
     if (at && (!at.charge || (at.el !== "O" && at.el !== "C"))) return charge;
   }
   return null;

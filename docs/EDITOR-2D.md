@@ -3628,7 +3628,8 @@ All hover-based, as above.
   - "C(O)O does not say which of its ends is on which bond" - both its
     bonds on one side, or upright;
   - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
-    is set" - PPh3 and SMe2 too, and BF3 with its -;
+    is set" - PPh3 and SMe2 too, and BF3 with its -; on one bond alone,
+    as NMe3+ is words on two (there: "NMe3 is a compound, not a group");
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
     group.
   Its charge may be typed in the label as well as set at it: NMe3+, PPh3+,

@@ -560,9 +560,9 @@ export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string)
 /**
  * A key for what a step would run on: what comes into it, its options, and who does it - so that its card can say it has changed since its
  * run. `faces` false: as Meno made it before it read a ring's faces (`keysOfEarlierForm`). `apart`: the key of all but the structures
- * drawn, which are put there instead, in the order they come in (`ranOn`).
+ * drawn, which are put there instead (`ranOn`), with what no key says: the map numbers of the molecules in 3D.
  */
-export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: number[][]): string {
+export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: Apart): string {
   const values = stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
@@ -586,8 +586,11 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   return portKey(doc, step.id, undefined, false, `${step.kind}|${by}|${takesNothing(step.kind) ? `${doerStamp(by)}|` : ""}${options}`, faces, apart) ?? "";
 }
 
+/** What of a step's input is told apart from its key (`inputKey`), in the order it comes in: each structure drawn, by its atoms, and each molecule in 3D's map numbers (`numbersSaid`). */
+type Apart = { drawn: number[][]; numbers: string[] };
+
 /** A key for what comes into one of a step's inputs - a table's columns and rows, molecules' atoms, places and energies, structures as drawn - and `named`, the names its molecules go by; none where nothing does. */
-function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = "", faces = true, apart?: number[][]): string | null {
+function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = "", faces = true, apart?: Apart): string | null {
   // (a table: its columns and rows, as they are)
   const table = tableWired(doc, step, port);
   if (table) return hash(tableText(table), hash(`table|${prefix}`)).toString(36);
@@ -596,13 +599,14 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
   let h = hash(`${input.holds}|${prefix}`);
   for (const m of input.molecules) {
     for (const text of keyTexts(m)) h = hash(text, h);
+    apart?.numbers.push(numbersSaid(m));
     if (named) h = hash(`${m.title ?? ""}|${m.name ?? ""}`, h);
   }
   input.structures.forEach((s, i) => {
     // (and its record: the same structure with another value from the step before has not been run on)
     const record = input.records[i];
     if (apart) {
-      apart.push(s);
+      apart.drawn.push(s);
       // (without the lasting id of one the chemist drew, made of its drawing: entries `memberRecord`)
       const { id, ...said } = record ?? {};
       h = hash(`drawn|${recordKey(said.of && id ? { ...said, id } : said)}`, h);
@@ -634,6 +638,20 @@ function mapsSaid(model: Model, ids: readonly number[]): string {
   return model.atoms.flatMap((a) => (a.map && of.has(a.id) ? [`${a.id}:${a.map}`] : [])).join(",");
 }
 
+/**
+ * The atom-map numbers a molecule in 3D's atoms carry, as text, empty where none does: worked out once for each. Its first frame's, which
+ * are those a step reads - its results carry them on, and a file written for a program holds them (lib/chem/molWriter `writeMolfile3d`).
+ */
+const numbered = new WeakMap<Molecule3D, string>();
+function numbersSaid(m: Molecule3D): string {
+  let text = numbered.get(m);
+  if (text == null) numbered.set(m, (text = m.atoms.some((a) => a.map) ? m.atoms.map((a) => a.map || "").join(",") : ""));
+  return text;
+}
+
+/** The map numbers of the molecules in 3D that come into a step, as a run keeps them (`RanOn.maps`): "0" where none has any. */
+const numbersMark = (numbers: readonly string[]): string => (numbers.some(Boolean) ? hash(numbers.join(";")).toString(36) : "0");
+
 /** A structure's drawing as a run keeps it (`RanOn`): the key its step's is made of, and its map numbers. */
 const drawingMark = (model: Model, ids: readonly number[]): string => hash(`${drawnKey(model, ids)}|${mapsSaid(model, ids)}`).toString(36);
 
@@ -645,17 +663,22 @@ function structureMark(model: Model, ids: readonly number[]): string {
 
 /** The structures drawn on the page that come into a step, by all its inputs, in the order its key reads them. */
 export function drawnInto(doc: Flow, step: WorkflowStep, by: string): number[][] {
-  const apart: number[][] = [];
+  const apart: Apart = { drawn: [], numbers: [] };
   inputKey(doc, step, by, true, apart);
-  return apart;
+  return apart.drawn;
 }
 
-/** What the structures drawn that come into a step are, kept with its run (`StepRan.on`): none where none do. */
+/** What the structures drawn that come into a step are, and the map numbers of the molecules in 3D, kept with its run (`StepRan.on`): none where neither do. */
 export function ranOn(doc: Flow, step: WorkflowStep, by: string): RanOn | undefined {
-  const apart: number[][] = [];
-  const rest = inputKey(doc, step, by, true, apart);
-  if (!apart.length) return undefined;
-  return { rest, structures: apart.map((ids) => structureMark(doc.model, ids)), ...(apart.some((ids) => mapsSaid(doc.model, ids)) ? { mapped: true as const } : {}) };
+  const { drawn, numbers }: Apart = { drawn: [], numbers: [] };
+  const rest = inputKey(doc, step, by, true, { drawn, numbers });
+  if (!drawn.length && !numbers.length) return undefined;
+  return {
+    rest,
+    structures: drawn.map((ids) => structureMark(doc.model, ids)),
+    ...(drawn.some((ids) => mapsSaid(doc.model, ids)) ? { mapped: true as const } : {}),
+    ...(numbers.length ? { maps: numbersMark(numbers) } : {}),
+  };
 }
 
 /**
@@ -677,15 +700,16 @@ function readsAsDrawn(doc: Flow, step: WorkflowStep, by: string): boolean {
 
 /**
  * The structures that come into a step drawn otherwise than those its run kept (`RanOn`), each with the compound of the one it ran on:
- * none, where each is drawn as it was. Null where what comes in is known without them to be another - anything else of it differs, or
- * the step reads how they are drawn - or the run kept none.
+ * none, where each is drawn as it was. Null where what comes in is known without them to be another - anything else of it differs, a map
+ * number of a molecule in 3D among it, or the step reads how they are drawn - or the run kept none.
  */
 function redrawnInto(doc: Flow, step: WorkflowStep, by: string, { on }: StepRan): [ids: number[], was: string][] | null {
   if (!on) return null;
-  const apart: number[][] = [];
-  if (inputKey(doc, step, by, true, apart) !== on.rest || apart.length !== on.structures.length) return null;
+  const { drawn, numbers }: Apart = { drawn: [], numbers: [] };
+  if (inputKey(doc, step, by, true, { drawn, numbers }) !== on.rest || drawn.length !== on.structures.length) return null;
+  if (on.maps != null && on.maps !== numbersMark(numbers)) return null;
   const out: [number[], string][] = [];
-  for (const [i, ids] of apart.entries()) {
+  for (const [i, ids] of drawn.entries()) {
     const [drawing, was] = on.structures[i].split(":");
     if (drawing === drawingMark(doc.model, ids)) continue;
     if (!was || mapsSaid(doc.model, ids)) return null;
@@ -710,7 +734,8 @@ export const identityWaited = (model: Model): boolean => waitedOn.has(model);
  * out, once, and until that is known it is not said to be the same. By those too where atoms carry map numbers, which the key does not say.
  */
 function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
-  if (inputKey(doc, step, by) === ran.input && !(ran.on && (ran.on.mapped || anyMapped(doc.model)))) return true;
+  const mapped = ran.on && (ran.on.mapped || anyMapped(doc.model) || (ran.on.maps != null && (ran.on.maps !== "0" || !!doc.molecules3d?.some(numbersSaid))));
+  if (inputKey(doc, step, by) === ran.input && !mapped) return true;
   return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {
     const now = compoundHash(doc.model, ids);
     if (now === undefined) waitedOn.add(doc.model);

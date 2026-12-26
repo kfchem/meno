@@ -1119,15 +1119,16 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   };
 
   /**
-   * What the structures drawn that come into a step are, taken as it starts, their identities asked off the drawing thread; and, called
-   * once it has run, put with that run (model `withRanOn`), where they were not known as it ended or one was redrawn while it ran. The
-   * run never waits for them.
+   * What the structures drawn that come into a step are, taken as it starts, their identities asked off the drawing thread, and the map
+   * numbers of the molecules in 3D; and, called once it has run, put with that run (model `withRanOn`), where they were not known as it
+   * ended or one was redrawn, or numbered anew, while it ran. The run never waits for them.
    */
   function drawnTaken(id: number): () => Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id);
-    const drawn = step ? drawnInto(d, step, byOf(step)) : [];
-    if (!step || !drawn.length) return async () => {};
+    // (nothing but tables came in, or nothing: neither a structure drawn nor a molecule in 3D)
+    if (!step || !ranOn(d, step, byOf(step))) return async () => {};
+    const drawn = drawnInto(d, step, byOf(step));
     const [at, key] = [Date.now(), inputKey(d, step, byOf(step))];
     // (a small one's is known at once: workflow/entries `drawnHash`)
     const unknown = drawn.filter((ids) => drawnHash(d.model, ids) == null);

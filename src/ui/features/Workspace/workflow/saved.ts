@@ -164,9 +164,10 @@ function optionsIn(v: unknown): OptionValues {
 
 /** What a run's structures drawn were, as a file keeps it (store/types `RanOn`): whole, or none - the run's key alone then says whether they changed. */
 function readRanOn(v: unknown): RanOn | undefined {
-  const on = v as { rest?: unknown; structures?: unknown; mapped?: unknown } | null | undefined;
-  if (typeof on?.rest !== "string" || !Array.isArray(on.structures) || !on.structures.length || !on.structures.every((s) => typeof s === "string" && /^[0-9a-z]+(:[0-9a-z]+)?$/.test(s))) return undefined;
-  return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}) };
+  const on = v as { rest?: unknown; structures?: unknown; mapped?: unknown; maps?: unknown } | null | undefined;
+  const maps = typeof on?.maps === "string" && /^[0-9a-z]+$/.test(on.maps) ? on.maps : undefined;
+  if (typeof on?.rest !== "string" || !Array.isArray(on.structures) || (!on.structures.length && maps == null) || !on.structures.every((s) => typeof s === "string" && /^[0-9a-z]+(:[0-9a-z]+)?$/.test(s))) return undefined;
+  return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}), ...(maps != null ? { maps } : {}) };
 }
 
 function readRan(v: unknown): StepRan | undefined {

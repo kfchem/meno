@@ -1,0 +1,154 @@
+// The front edge of a ring bound face-on, drawn otherwise than Meno draws one, as it is turned over: at the ring's end, where it shows no face,
+// it shows none after; drawn by hand with wedges, it is the edge it was, now behind, and no hashes are left in the ring; and two such rings
+// bonded to each other have an edge each.
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { styleOf } from "../../../../lib/chem/style";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Bond, Model } from "../store/types";
+import { smilesToCopy } from "./drawnSmiles";
+import { nextFree } from "./engineLayout";
+import { facesDrawn } from "./facesDrawn";
+import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { CASES, CP, hands, pair } from "./testdata/planarChiral";
+
+// (no plugin at hand: a SMILES is Meno's own to read and draw)
+vi.mock("../../../../lib/roles/worker", () => ({
+  chemAtHand: async () => false,
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
+}));
+
+const over = (m: Model, axis: "vertical" | "horizontal") => {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  store.getState().turnOver(new Set(m.atoms.map((a) => a.id)), axis);
+  return store.getState().model;
+};
+const drawn = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, styleOf(createWorkspaceDocument().getState().style))) as Model;
+const flat = (m: Model): Model => ({ ...m, atoms: m.atoms.map(({ z: _z, ...a }) => a) });
+const inside = (ring: readonly number[]) => (b: Bond) => ring.includes(b.a) && ring.includes(b.b);
+/** The bonds of `ring` drawn anew, each by what `as` gives it, with nothing of what it had. */
+const edged = (m: Model, ring: readonly number[], as: (b: Bond) => Partial<Bond>): Model => ({
+  ...m,
+  bonds: m.bonds.map((b) => {
+    if (!inside(ring)(b)) return b;
+    const { display: _d, narrow: _n, ...rest } = b;
+    return { ...rest, stereo: "none", ...as(b) };
+  }),
+});
+/** The marks on the bonds of `ring`: its bold bonds, its wedges from the narrow end, and any wedge or hashes of a bond's own. */
+const marks = (m: Model, ring: readonly number[]) =>
+  m.bonds
+    .filter(inside(ring))
+    .flatMap((b) => [...(b.display === "bold" ? [`${Math.min(b.a, b.b)}=${Math.max(b.a, b.b)}`] : b.display ? [`${b.narrow}>${b.narrow === b.a ? b.b : b.a}`] : []), ...(b.stereo && b.stereo !== "none" ? [b.stereo] : [])])
+    .sort()
+    .join(" ");
+const AXES = ["vertical", "horizontal"] as const;
+const senseOf = (m: Model, ring: readonly number[]) => facesDrawn(m).find((f) => f.ring.includes(ring[0]))!.sense;
+
+describe("the front edge of a ring on a metal, turned over", () => {
+  const pages: { name: string; m: Model }[] = [];
+  beforeAll(async () => {
+    for (const [name, smiles] of CASES) {
+      const m = await drawn(smiles);
+      pages.push({ name, m }, { name: `${name}, no depth kept`, m: flat(m) });
+    }
+  }, 60_000);
+
+  it("at the ring's end, one bold bond shows no face, and none turned over: it stays on its bond", () => {
+    let ends = 0;
+    for (const { name, m } of pages)
+      for (const { ring } of facesDrawn(m))
+        for (const bold of m.bonds.filter(inside(ring))) {
+          const q = edged(m, ring, (b) => (b.id === bold.id ? { display: "bold" } : {}));
+          const was = senseOf(q, ring);
+          for (const axis of AXES) {
+            const o = over(q, axis);
+            // (as it was, face or none; where it shows one, the same: read of the ring as it lies, by its lowest atom)
+            expect(hands(o), `${name}, ${bold.a}-${bold.b}`).toBe(hands(q));
+            if (was != null) continue;
+            ends++;
+            expect(marks(o, ring)).toBe(marks(q, ring));
+          }
+        }
+    expect(ends).toBeGreaterThan(50);
+  }, 60_000);
+
+  it("drawn by hand with wedges, is Meno's own edge once turned over, the face the same, with no hashes left in the ring", () => {
+    for (const { name, m } of pages)
+      for (const { ring } of facesDrawn(m)) {
+        const was = new Map(m.bonds.map((b) => [b.id, b]));
+        const up = (b: Bond): Partial<Bond> => ({ stereo: "up", ...(was.get(b.id)!.narrow != null ? { narrow: was.get(b.id)!.narrow } : {}) });
+        const byHand: [string, (b: Bond) => Partial<Bond>][] = [
+          ["a wedge on each side of the bold bond", (b) => (was.get(b.id)!.display === "bold" ? { display: "bold" } : was.get(b.id)!.display ? up(b) : {})],
+          ["wedges alone, the bond between them plain", (b) => (was.get(b.id)!.display === "wedge" ? up(b) : {})],
+          ["wedges all along", (b) => (was.get(b.id)!.display ? up(b) : {})],
+        ];
+        for (const [how, as] of byHand) {
+          const q = edged(m, ring, as);
+          expect(senseOf(q, ring), `${name}: ${how}`).toBe(senseOf(m, ring));
+          for (const axis of AXES) {
+            const o = over(q, axis);
+            expect(hands(o), `${name}: ${how}`).toBe(hands(m));
+            expect(marks(o, ring), `${name}: ${how}`).toBe(marks(over(m, axis), ring));
+            expect(marks(o, ring)).not.toMatch(/up|down/);
+          }
+        }
+      }
+  }, 60_000);
+
+  it("2-methylferrocenecarbaldehyde, its edge drawn by hand, is written as the one of the two it is, and turned over too", async () => {
+    // (the ring's C7 one way round from C3, the iron, then C4: `O=C[C@]12`, as worked out in olderSandwiches.test.ts)
+    for (const [mark, other] of [["@", "@@"], ["@@", "@"]] as const) {
+      const m = await drawn(pair("Fe", mark));
+      const said = (x: Model) => smilesToCopy(x).smiles;
+      const [ring] = facesDrawn(m).map((f) => f.ring);
+      const q = edged(m, ring, (b) => {
+        const own = m.bonds.find((x) => x.id === b.id)!;
+        return own.display === "wedge" ? { stereo: "up", narrow: own.narrow } : own.display ? { display: own.display } : {};
+      });
+      const text = said(m);
+      expect(text).toContain(`O=C[C${mark}]12`);
+      for (const x of [q, ...AXES.map((axis) => over(q, axis)), ...AXES.map((axis) => over(over(q, axis), axis))]) expect(said(x)).toBe(text);
+      expect(said(await drawn(pair("Fe", other)))).not.toBe(text);
+    }
+  });
+
+  it("leaves a wedge on what is fused to the ring to state its centre", async () => {
+    // (a methyl on the saturated ring of a tetrahydroindenyl, its centre stated by a wedge on that ring's own bond)
+    for (const mark of ["@", "@@"]) {
+      const m = await drawn(`C[C${mark}H]9CCC[C]12[CH]3[CH]4[CH]5[C]19[Fe]23451678${CP}`);
+      const centre = m.atoms[1].id;
+      const next = m.atoms[2].id;
+      for (const stereo of ["up", "down"] as const) {
+        const at = (b: Bond, id: number) => b.a === id || b.b === id;
+        const wedged = (b: Bond): Bond => {
+          const { display: _d, narrow: _n, ...rest } = b;
+          return { ...rest, stereo: "none", ...(at(b, next) ? { stereo, narrow: centre } : {}) };
+        };
+        const q: Model = { ...m, bonds: m.bonds.map((b) => (at(b, centre) ? wedged(b) : b)) };
+        const said = smilesToCopy(q).smiles;
+        expect(said).toMatch(/C\[C@@?H\]/);
+        for (const axis of AXES) expect(smilesToCopy(over(q, axis)).smiles).toBe(said);
+        // (and is no edge of the ring's: one with none drawn has none turned over)
+        const [{ ring }] = facesDrawn(m);
+        for (const axis of AXES) expect(marks(over(edged(q, ring, () => ({})), axis), ring)).toBe("");
+      }
+    }
+  });
+
+  it("of a ring bonded to another such ring is its own: its edge on the other side than its depth says, it is the same compound turned over", async () => {
+    const m = pages.find((p) => /biferrocene/.test(p.name))!.m;
+    for (const { ring } of facesDrawn(m)) {
+      const depth = (id: number) => m.atoms.find((a) => a.id === id)!.z!;
+      const far = m.bonds.filter(inside(ring)).reduce((p, b) => (depth(b.a) + depth(b.b) < depth(p.a) + depth(p.b) ? b : p));
+      const q = edged(m, ring, (b) => (b.id === far.id ? { display: "bold" } : {}));
+      expect(senseOf(q, ring)).toBe(-senseOf(m, ring)!);
+      for (const axis of AXES) expect(hands(over(q, axis))).toBe(hands(q));
+    }
+  });
+});

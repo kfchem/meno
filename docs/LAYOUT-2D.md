@@ -3059,7 +3059,10 @@ round, as elements either).
   *Turn over* too (`depthAgainstEdge`): version 0.1.37 turned a ring's depth
   and left its edge in front, and an edge drawn on the ring's other side
   by hand leaves the depth as it was. Opening such a page changes
-  nothing on it. A MOL, SD or RXN file carries the edge as data on the
+  nothing on it. An edge drawn by hand with plain wedges is turned over as
+  one drawn bold, and leaves no hashes in the ring; an edge at the ring's
+  end, neither toward the metal nor away from it, shows no face, and stays
+  on its bonds, so that none is made up for it. A MOL, SD or RXN file carries the edge as data on the
   ring's atoms in front (docs/CTFILE.md, *Drawing*), a SMILES copied
   marks the ring's atoms, and a molecule in 3D drawn as a formula gives
   the face it has in space.

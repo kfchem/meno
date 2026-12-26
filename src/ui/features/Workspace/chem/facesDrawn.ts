@@ -2,7 +2,7 @@
  * Which face of a ring its metal is on, read from the page and given by a structure's text (lib/chem/perception/faceHands;
  * docs/LAYOUT-2D.md, section 7, *Which face the metal is on*): what Clean-up keeps of it, and the front edge of such a ring turned over.
  */
-import { depthAgainstEdge, ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
+import { depthAgainstEdge, frontDrawn, ringsFaceOn, ringsUnlike, roundRing, senseDrawn, senseInSpace, senseMarked, type FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { isMetal, type LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
@@ -170,15 +170,22 @@ export function facesHeld(was: readonly FaceHand[], now: Model): boolean {
   });
 }
 
+/** How a bond of a ring's edge is drawn once the ring is turned over: its front edge, and its own wedge or hashes taken off where it had any. */
+type EdgeOver = Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow" | "stereo">>;
+
 /**
  * The bonds of each ring bound face-on and drawn with its front edge, as they are drawn once `turned` is turned over: what was behind is in
- * front, so that the edge drawn bold is the other one, and the drawing the same compound seen from its other side.
+ * front, so that the edge drawn bold is the other one, and the drawing the same compound seen from its other side. An edge drawn by hand,
+ * of wedges, is one as well (faceHands `frontDrawn`). One at the ring's end, neither toward the metal nor away from it, shows no face, and
+ * shows none turned over: it stays on its bonds.
  */
-export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow">>)[] {
-  const out = new Map<number, Pick<Bond, "id"> & Partial<Pick<Bond, "display" | "narrow">>>();
+export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): EdgeOver[] {
+  const out = new Map<number, EdgeOver>();
   const at = new Map(m.atoms.map((a) => [a.id, a]));
-  for (const { metal, ring: places } of faceOnIn(m)) {
-    const ring = places.map((i) => m.atoms[i].id);
+  const rings = faceOnIn(m).map((r) => ({ metal: r.metal, ring: r.ring.map((i) => m.atoms[i].id) }));
+  // (a wedge or hashes on a bond of such a ring are of its edge; on one of what is fused to it, they state a centre)
+  const ofEdge = (b: Bond) => rings.some(({ ring }) => ring.includes(b.a) && ring.includes(b.b));
+  for (const { metal, ring } of rings) {
     if (!ring.every((id) => turned.has(id))) continue;
     // (the ring, and what is fused to it and drawn in depth with it: an indenyl's)
     const own = new Set(ring);
@@ -186,15 +193,17 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bon
       const a = todo.pop()!;
       for (const b of m.bonds) {
         const o = b.a === a ? b.b : b.b === a ? b.a : null;
-        if (o == null || own.has(o) || b.endpoints?.length || at.get(o)?.z == null || at.get(o)!.el === "*" || b.coordination || (b.display == null && at.get(a)!.z == null)) continue;
+        // (not on into another ring bound face-on, a biferrocene's: that one has an edge of its own)
+        if (o == null || own.has(o) || rings.some((r) => r.ring.includes(o) && !r.ring.includes(a)) || b.endpoints?.length || at.get(o)?.z == null || at.get(o)!.el === "*" || b.coordination || (b.display == null && at.get(a)!.z == null)) continue;
         if (!turned.has(o) || Math.abs(at.get(o)!.z!) < 1e-6) continue;
         own.add(o);
         todo.push(o);
       }
     }
     const edges = m.bonds.filter((b) => own.has(b.a) && own.has(b.b) && !b.endpoints?.length);
-    if (!edges.some((b) => b.display === "bold")) continue;
-    const front = new Set(edges.flatMap((b) => (b.display === "bold" ? [b.a, b.b] : b.display === "wedge" ? [(b.narrow ?? b.a) === b.a ? b.b : b.a] : [])));
+    const front = frontDrawn([...own], edges.map((b) => (ofEdge(b) ? b : { ...b, stereo: undefined })));
+    if (!front) continue;
+    if (frontDrawn(ring, edges) && senseDrawn(ring, m.atoms[metal].id, (a) => at.get(a)!, edges) == null) continue;
     const mid = { x: ring.reduce((s, a) => s + at.get(a)!.x, 0) / ring.length, y: ring.reduce((s, a) => s + at.get(a)!.y, 0) / ring.length };
     // (how near each is as it lies: its depth, or, with none, its place along the line to the metal, which the ring is square to, from the
     //  edge drawn in front)
@@ -210,7 +219,8 @@ export function frontEdgesOver(m: Model, turned: ReadonlySet<number>): (Pick<Bon
     for (const b of edges) {
       const [p, q] = [nearAfter(b.a), nearAfter(b.b)];
       const next: Partial<Pick<Bond, "display" | "narrow">> = p && q ? { display: "bold" } : p !== q ? { display: "wedge", narrow: p ? b.b : b.a } : { display: undefined };
-      out.set(b.id, { id: b.id, narrow: undefined, ...next });
+      const wedged = b.stereo && b.stereo !== "none" && ofEdge(b);
+      out.set(b.id, { id: b.id, narrow: undefined, ...(wedged ? { stereo: "none" as const } : {}), ...next });
     }
   }
   return [...out.values()];

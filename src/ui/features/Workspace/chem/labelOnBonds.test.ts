@@ -789,6 +789,26 @@ describe("a charge set at a label", () => {
     expect(said()).toEqual(["Kept as words: BF3 takes this bond only as BF3-: it is kept as words until its - is set. Undo brings the carbon back."]);
   });
 
+  it("on two bonds NMe3 is not advised its charge, with which it is words there too: a charge is advised only where the label is then read", () => {
+    const on = (bonds: 1 | 2, label: string) => {
+      const { s } = page(place(bonds));
+      s().writeLabel([1], label);
+      return s().model;
+    };
+    for (const [label, sign] of [["NMe3", "+"], ["NEt3", "+"], ["NHMe2", "+"], ["NPh3", "+"], ["SMe2", "+"], ["SPh2", "+"], ["N2", "+"], ["BF3", "-"], ["BPh3", "-"], ["SO3", "-"], ["OSO3", "-"], ["PO3H", "-"]] as const) {
+      expect(keptAsWords(on(1, label), 1), label).toBe(sign);
+      expect(keptAsWords(on(1, label + sign), 1), label + sign).toBeNull();
+      const two = on(2, label);
+      words(two, label);
+      expect(["compound", "nothing"], label).toContain(keptAsWords(two, 1));
+      // (N2+ is the diazonium wherever it is, marked there: too many bonds)
+      if (label !== "N2") words(on(2, label + sign), label + sign);
+    }
+    useNotices.setState({ notices: [] });
+    on(2, "NMe3");
+    expect(said()).toEqual(["Kept as words: NMe3 is a compound, not a group, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back."]);
+  });
+
   it("with more bonds than the charge leaves it is marked or words, never written as another compound", () => {
     const two = (label: string, sign: string) => {
       const { s } = page(place(2));

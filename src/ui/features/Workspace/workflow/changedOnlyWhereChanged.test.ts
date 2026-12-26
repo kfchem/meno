@@ -272,14 +272,88 @@ describe("a molecule in 3D", () => {
     ...more,
   });
   const page = (m: Molecule3D) => pageOf({ atoms: [], bonds: [] }, "duplicates", { molecules3d: [m] });
-  it("is the same moved and turned, and another by one coordinate, a charge or a value: by its key, nothing kept beside it", () => {
+  it("is the same moved and turned, and another by one coordinate, a charge or a value: by its key, that none of its atoms has a map number kept beside it", () => {
     const was = ran(page(water(0.96)));
-    expect(stepOn(was).ran!.on).toBeUndefined();
+    expect(stepOn(was).ran!.on).toMatchObject({ structures: [], maps: "0" });
     expect(after(was, page(water(0.96, { at: { x: 5, y: 2 }, turn: [0, 0, 1, 0] } as Partial<Molecule3D>)))).toBe("done");
     expect(after(was, page(water(0.97)))).toBe("changed");
     expect(after(was, page(water(0.96, { energies: [-76.4] })))).toBe("changed");
     const m = water(0.96);
     expect(after(was, page({ ...m, atoms: m.atoms.map((a, i) => (i ? a : { ...a, charge: 1 })) }))).toBe("changed");
+  });
+});
+
+describe("an atom map number of a molecule in 3D", () => {
+  /** Water, its atoms with these map numbers, and a drawing on the page or none. */
+  const water = (maps: readonly (number | undefined)[], more: Partial<Molecule3D> = {}): Molecule3D => ({
+    id: 60,
+    atoms: [["O", 0, 0], ["H", 0.96, 0], ["H", -0.24, 0.93]].map(([el, x, y], i) => ({ el: el as string, x: x as number, y: y as number, z: 0, ...(maps[i] ? { map: maps[i] } : {}) })),
+    bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }],
+    at: { x: 0, y: 0 },
+    ...more,
+  });
+  const page = (m: Molecule3D, model: Model = { atoms: [], bonds: [] }) => pageOf(model, "duplicates", { molecules3d: [m] });
+  const NONE = [undefined, undefined, undefined];
+  it.each([
+    ["changed", [1, 2, 3], [1, 3, 2]],
+    ["given", NONE, [1, 2, 3]],
+    ["taken away", [1, 2, 3], NONE],
+    ["given to one more", [1, undefined, undefined], [1, 2, undefined]],
+    ["moved to an atom like it", [1, 2, undefined], [1, undefined, 2]],
+  ])("%s is a change of what a step ran on: a file written of it, and its results, carry the number", (_, was, now) => {
+    const done = ran(page(water(was)));
+    expect(after(done, done)).toBe("done");
+    expect(after(done, page(water(was, { at: { x: 5, y: 2 } })))).toBe("done");
+    expect(after(done, page(water(now)))).toBe("changed");
+    // (and with the numbers back, by an undo or by hand, it is what it ran on again)
+    expect(after(done, page(water([...was])))).toBe("done");
+    // (the key itself is as it was: a job under way still knows what it started on, and a page of before keeps its runs)
+    expect(inputKey(page(water(now)), stepOn(page(water(now))), "meno")).toBe(stepOn(done).ran!.input);
+  });
+  it("on the page, but not in what comes into the step, is none", () => {
+    const beside = (maps: readonly (number | undefined)[]) => ({ ...water(maps), id: 61, at: { x: 5000, y: 0 } });
+    const done = ran(pageOf({ atoms: [], bonds: [] }, "duplicates", { molecules3d: [water(NONE), beside(NONE)] }));
+    expect(after(done, pageOf({ atoms: [], bonds: [] }, "duplicates", { molecules3d: [water(NONE), beside([1, 2, 3])] }))).toBe("done");
+  });
+  it("is kept with the page saved; a run of before, which says nothing of them, stays done", () => {
+    const back = (doc: WorkspaceDocument) => {
+      const [from, to] = [createWorkspaceDocument(), createWorkspaceDocument()];
+      from.reset({ ...from.getState(), ...doc });
+      const [store, again] = [createEditorStore(from), createEditorStore(to)];
+      connectStoreToDocument(store, from);
+      connectStoreToDocument(again, to);
+      again.getState().openWorkspace(readWorkspace(workspaceText(store.getState()))!);
+      return to.getState();
+    };
+    const done = ran(page(water([1, 2, 3])));
+    const opened = back(done);
+    expect(stepOn(opened).ran!.on).toEqual(stepOn(done).ran!.on);
+    expect(after(opened, opened)).toBe("done");
+    expect(after(opened, page(water([1, 3, 2])))).toBe("changed");
+    for (const maps of [3, "a b", ""]) {
+      const { on, ...bare } = stepOn(done).ran!;
+      const unread = back({ ...done, steps: [{ ...stepOn(done), ran: { ...bare, on: { ...on!, maps: maps as never } } }] });
+      expect(stepOn(unread).ran!.on).toBeUndefined();
+    }
+    const { on: _on, ...bare } = stepOn(done).ran!;
+    const before = back({ ...done, steps: [{ ...stepOn(done), ran: bare }] });
+    expect(after(before, before)).toBe("done");
+    expect(after(before, page(water([1, 3, 2])))).toBe("done");
+  });
+  it("numbered anew while its step ran, it says Changed", async () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    doc.reset({ ...doc.getState(), ...page(water([1, 2, 3])) });
+    const running = store.getState().runStep(stepOn(doc.getState()).id);
+    doc.edit("number", (d) => ({ ...d, molecules3d: [water([1, 3, 2])] }));
+    await running;
+    await later();
+    const step = stepOn(doc.getState());
+    expect(step.ran?.ok).toBe(true);
+    expect(stateOf(doc.getState(), step, byOf(step))).toBe("changed");
+    doc.edit("number", (d) => ({ ...d, molecules3d: [water([1, 2, 3])] }));
+    expect(stateOf(doc.getState(), stepOn(doc.getState()), byOf(step))).toBe("done");
   });
 });
 

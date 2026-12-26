@@ -1666,7 +1666,7 @@ no step after it would have anything to work on.
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31* |
-| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals and isotopes, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
+| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
 
 ### A job that writes nothing
 
@@ -2337,7 +2337,11 @@ is not held to one.
   option (Enumerate's positions), by restraints wired in, by what it asked
   or was answered - and *3D results onto structures* and each step before
   it, which find a structure by an id its drawing makes. A molecule in 3D
-  and a table are compared as they are, value by value.
+  and a table are compared as they are, value by value: the molecule's
+  atom map numbers too, which its results carry on and a file written for
+  a program holds. They are kept beside the run's key, not in it (`StepRan.on`,
+  `maps`), so that a job started before its molecule was numbered still
+  knows what it started on.
 - **A step ends on what came in when it started** (2026-10-16): an undo, a
   molecule moved out of its set, its input set deleted - its results are
   of what it started on, put in all the same, and its card then says
