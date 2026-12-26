@@ -31,6 +31,7 @@ import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
+import { allylsShared } from "./perception/allylEnds";
 import { aromaticForm } from "./perception/aromatic";
 import { arrangedCentre } from "./perception/elements";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
@@ -169,7 +170,9 @@ const METALS_ASKED = 4;
  * their uncharged form (`unchargedEnds`), its aromatic form
  * (`aromaticForm`), those ends sharing their double bonds, charges and
  * hydrogens (`endsShared`) - perception/chalcogenEnds - and the donors of
- * a delocalised ligand theirs (perception/donorEnds `donorsShared`).
+ * a delocalised ligand theirs (perception/donorEnds `donorsShared`), and
+ * the two ends of an allyl on a metal theirs, each group on them syn or
+ * anti (perception/allylEnds `allylsShared`).
  * `before`: as Meno compared one before a ligand's donors shared
  * (`identityBefore`).
  */
@@ -182,7 +185,8 @@ function compared(input: IdentityInput, before = false): LayoutInput {
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
   const plain = unchargedEnds({ ...folded, atoms });
   const form = aromaticForm(plain);
-  return smallRingSidesDropped(before ? endsShared(form, true) : endsShared(donorsShared(plain, form)));
+  if (before) return smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true));
+  return allylsShared(smallRingSidesDropped(endsShared(donorsShared(plain, form))));
 }
 
 /**
@@ -567,7 +571,7 @@ export function constitutionKey(input: IdentityInput): string {
   if (notStated(input)) return notStatedText(input.unstated);
   const bare = {
     atoms: input.atoms.map(({ tetra: _tetra, ...a }) => a),
-    bonds: input.bonds.map(({ stereo: _stereo, ...b }) => b),
+    bonds: input.bonds.map(({ stereo: _stereo, allyl: _allyl, ...b }) => b),
   };
   return hashed(canonicalWritten(compared(bare)).text);
 }

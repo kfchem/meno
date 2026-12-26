@@ -188,7 +188,14 @@ and in particular:
     end carbons across the metal's, and as far out as gives the metal's line
     0.7 of the allyl's bond seen between the metal's label and the curve,
     measured as the style draws it, however the label is set (Pd's "d"
-    reaches further right than its "P" left). Only the drawing: the file keeps the multi-centre bond
+    reaches further right than its "P" left). A group on an end carbon stays
+    on the side it was drawn on, syn or anti (lib/chem/perception/allylEnds,
+    `chem/allylEnds` `allylEndsKept`): turned about the end carbon where the
+    layout put it on the other, an anti group of more than one atom 30 degrees
+    off the end's bond, clear of the metal. One drawn on the line of that bond
+    has no side given and stays on the line; so is one of a SMILES that states
+    none. *Copy as SMILES* has no mark for it, and says the end's atom is left
+    out. Only the drawing: the file keeps the multi-centre bond
     (ENDPTS, ATTACH=ALL) as it is; a ring - Cp, an arene, a cyclopropenyl -
     keeps its line to its centre; nothing changes in 3D.
   - **An alkene bound through both its carbons** (eta2; 2026-10-17) may be

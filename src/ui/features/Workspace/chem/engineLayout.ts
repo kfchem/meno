@@ -44,6 +44,7 @@ import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, narrowEnd, readAs, readIn } from "./drawing";
+import { allylEndsKept, allylEndsStated } from "./allylEnds";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
@@ -804,6 +805,14 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       return [{ metal: star === b.b ? b.a : b.b, atoms: b.endpoints, star }];
     }),
   ];
+  // (first each group on its ends on the side it was drawn on, or its text states: chem/allylEnds)
+  const drawn = drawingOf(part);
+  const pi = piSystems(part, drawn);
+  const placeIn = (i: number) => drawn.index.get(ids[i]) ?? -1;
+  const told = job.unplaced ? allylEndsStated(part, drawn, pi, input.bonds.map((b) => ({ a: placeIn(b.a), b: placeIn(b.b), ...(b.stereo ? { stereo: { refs: [placeIn(b.stereo.refs[0]), placeIn(b.stereo.refs[1])] as const, cis: b.stereo.cis } } : {}) }))) : undefined;
+  if (!allylEndsKept(atoms, added, part, drawn, pi, told)) {
+    throw new Error("the structure could not be laid out keeping each group on its side of an allyl's end, so nothing was moved");
+  }
   const posed = poseAllyls(atoms, added, part, systems, style);
   // each ring or chain bound to its metal atom by atom: one bond to its
   // centre - an allyl's, its arc's middle - for the bonds to its atoms (chem/eta)
@@ -1250,7 +1259,7 @@ function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed"
 }
 
 /**
- * The double bonds of each ring bound to its metal through every one of its atoms, drawn atom by atom (`LayoutJob.bound`: uranocene's
+ * The double bonds of each allyl, and of each ring bound to its metal through every one of its atoms, drawn atom by atom (`LayoutJob.bound`: uranocene's
  * eight-rings drawn with a bond from U to each carbon, ferrocene's five-rings): a pair of ids each. Such a ring's double bonds have no cis
  * or trans - the ring is held flat and face-on by its metal, its double bonds one Kekule form of it - so a layout that draws the ring free
  * of its metal's bonds, as a haptic drawing is, states none of them (backlog 178). A ring of which only some atoms are bound
@@ -1263,7 +1272,9 @@ function boundRingDoubles(part: Model, job: Pick<LayoutJob, "bound">): string[] 
     const own = part.bonds.filter((b) => inSys.has(b.a) && inSys.has(b.b));
     // (a ring: as many bonds among its atoms as atoms, each atom on two of them - not a chain, an allyl's or a diene's)
     const ring = sys.atoms.length >= 3 && own.length === sys.atoms.length && sys.atoms.every((id) => own.filter((b) => b.a === id || b.b === id).length === 2);
-    return ring ? own.filter((b) => b.order === 2).map((b) => pair(b.a, b.b)) : [];
+    // (nor an allyl's: which side its groups are on is kept of the allyl whole, chem/allylEnds)
+    const allyl = !!allylChain({ endpoints: sys.atoms }, part.bonds);
+    return ring || allyl ? own.filter((b) => b.order === 2).map((b) => pair(b.a, b.b)) : [];
   });
 }
 

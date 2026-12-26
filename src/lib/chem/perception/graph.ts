@@ -20,9 +20,10 @@ export type ChemAtom = {
 
 /**
  * A bond between two atoms, by index, of an order - 4 is an aromatic bond, made only by the aromatic forms - and, a double bond, its
- * configuration; a quadruple bond is of order 3, and said so (`isQuadruple`).
+ * configuration; a quadruple bond is of order 3, and said so (`isQuadruple`); and, a bond from an end of an allyl on a metal to a group,
+ * the group's side (./allylEnds).
  */
-export type ChemBond = { a: number; b: number; order: number; stereo?: CisTrans; quadruple?: true };
+export type ChemBond = { a: number; b: number; order: number; stereo?: CisTrans; quadruple?: true; allyl?: "syn" | "anti" };
 
 /**
  * Whether a bond is a quadruple bond: held as a bond of order 3 that is said to be one, never as an order of 4, which is an aromatic
@@ -37,9 +38,10 @@ export const bondingPairs = (b: { order: number; quadruple?: boolean }): number 
 /**
  * A bond's order as a text tells it from another: its number, and for a quadruple bond, of order 3, "3q". What a structure's symmetry and
  * identity read it by, and every key that says whether a structure has changed: a triple bond made a quadruple one is another structure,
- * and a structure without such a bond has the key its bonds' orders alone give it.
+ * and a structure without such a bond has the key its bonds' orders alone give it. A group on an allyl's end is on a side of it,
+ * "1syn" or "1anti" (./allylEnds).
  */
-export const orderSaid = (b: { order: number; quadruple?: boolean }): string => (isQuadruple(b) ? "3q" : `${b.order}`);
+export const orderSaid = (b: { order: number; quadruple?: boolean; allyl?: "syn" | "anti" }): string => (isQuadruple(b) ? "3q" : b.allyl ? `${b.order}${b.allyl}` : `${b.order}`);
 
 /**
  * Whether a drawn bond is a bond of the structure: a covalent bond is, and a coordination bond; a hydrogen bond, drawn between a donor's H

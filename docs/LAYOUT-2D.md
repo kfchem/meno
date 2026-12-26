@@ -3047,7 +3047,9 @@ round, as elements either).
   with the metal being how a metallacyclopropane is drawn as well; an
   η3-allyl, once laid out, posed with its middle carbon away from the
   metal and its delocalisation curve inside it, one whose three carbons
-  came out in a line posed square to them, EDITOR-2D.md *An η3-allyl*):
+  came out in a line posed square to them, or, where a group on its end
+  is drawn syn or anti, bent to 120 degrees first, EDITOR-2D.md *An
+  η3-allyl*):
   the metal on its axis, a bond
   from its centre, the ring seen from a little above its plane (about 24
   degrees), so that it is drawn as deep as 0.4 of its width - a flattened
