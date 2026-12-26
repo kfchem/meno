@@ -84,7 +84,8 @@ import { tieRenumbered } from "./utils/tiedCaptions";
 import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
 import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
-import { picturesInSvg, picturesNotHad, type PictureLaid } from "./utils/pictureShown";
+import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
+import { sheetRoom } from "./utils/textSheets";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
@@ -1361,8 +1362,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
           await writeDocument(path, svg);
-          // (a picture whose image cannot be had is not in it: said)
-          if (missing.length) useNotices.getState().show({ id: `pictures-not-had ${path}`, title: "Not in the SVG", text: picturesNotHad(missing) });
+          // (what lies there and is not in it: said)
+          const left = notInSvg({ ...(part ?? { pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) }), missing });
+          if (left) useNotices.getState().show({ id: `not-in-the-svg ${path}`, title: "Not in the SVG", text: left });
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)

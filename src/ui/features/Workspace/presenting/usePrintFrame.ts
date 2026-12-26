@@ -16,7 +16,7 @@ import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { pictureShown } from "../utils/pictureShown";
 import { paperPt } from "./printFrames";
-import { frameContents, printPage, type PageDeps } from "./printPage";
+import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
 
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
 export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
@@ -36,6 +36,17 @@ export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): 
 /** Said where the print was made without a PDF that lay in the frame: its author does not allow printing it. */
 export const refusedSaid = (names: readonly string[]) => `${names.length === 1 ? `${names[0]} was` : `${names.join(", ")} were`} left out of the print: ${NOT_ALLOWED.charAt(0).toLowerCase()}${NOT_ALLOWED.slice(1)}.`;
 
+/** What a print was made without, in a line: the PDFs that may not be printed, and the pictures whose image cannot be had (`PrintPage.missing`: "a picture", "2 films"). Null where nothing was. */
+export function leftOutOfPrint({ refused, missing }: Pick<PrintPage, "refused" | "missing">): string | null {
+  const said = refused.length ? [refusedSaid(refused)] : [];
+  if (missing.length) {
+    const names = missing.join(" and ");
+    const one = missing.length === 1 && !/^\d/.test(names);
+    said.push(`${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "was" : "were"} left out of the print: ${one ? "it" : "they"} could not be read.`);
+  }
+  return said.length ? said.join(" ") : null;
+}
+
 /** Prints a print frame, by its id: the system's dialog on its paper; `say` told what was left out, or why it could not be printed. */
 export function usePrintFrame(store: EditorStore, say: (words: string) => void): (id: number) => Promise<void> {
   const busy = useRef(false);
@@ -52,7 +63,8 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         // (the faces whose letters its words carry, ready to be cut)
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
-        if (page.refused.length) say(refusedSaid(page.refused));
+        const left = leftOutOfPrint(page);
+        if (left) say(left);
         await showPageToPrinter(page.svg, paperPt(f.paper));
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);

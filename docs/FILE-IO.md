@@ -1457,8 +1457,10 @@ As this part of step 5 was built (#155, from main beside step 3):
   - **SVG** takes no options yet. A picture on the page is in it as its own
     bytes (a film as the frame it shows), at its place, size, turn and
     level, under the drawing on its level; one whose image cannot be read is
-    left out, and said (`utils/pictureShown.ts`). A slide's Export takes the
-    pictures lying on it. A copy's picture leaves them out: Meno's own
+    left out, and said (`utils/pictureShown.ts`). PDFs and texts' sheets are
+    not in an SVG: those on the page - of a selection those selected, of a
+    slide those lying on it - are said in the same notice (`notInSvg`). A
+    slide's Export takes the pictures lying on it. A copy's picture leaves them out: Meno's own
     record beside it carries them, and a picture copied alone goes as
     itself. Whatever a document gives an SVG as text -
     labels, words, a typeface's name, a colour - is escaped, in elements

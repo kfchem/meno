@@ -96,7 +96,7 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 - Press and hold its edge, then drag, to move it; copy, paste, delete and undo it as anything else on the page.
 - Its right-click menu, on its edge or its paper's name, has *Print…*, *Paper*, which says the paper it has - such as *A4 portrait* - and opens to A4 and Letter, portrait and landscape, *Select what is on it* and *Delete print frame*.
 - *Print…* opens the print dialog on the frame's paper. On a Mac, *PDF* in the dialog saves the page as a PDF; on Windows, choose a PDF printer.
-- Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, and Meno says so. Slides, text files placed on the page, workflows and conversations are not printed.
+- Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, as is a picture that cannot be read, and Meno says so. Slides, text files placed on the page, workflows and conversations are not printed.
 - One frame prints at a time.
 
 ## Words {#words}

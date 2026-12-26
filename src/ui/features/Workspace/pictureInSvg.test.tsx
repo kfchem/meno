@@ -16,8 +16,8 @@ import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { slideExport } from "./presenting/printPage";
 import { EditorProvider, storeOf } from "./store";
-import type { Drawn, PictureItem } from "./store/types";
-import { picturesNotHad } from "./utils/pictureShown";
+import type { Drawn, PdfItem, PictureItem } from "./store/types";
+import { notInSvg, picturesNotHad } from "./utils/pictureShown";
 
 // (the dialog and the writing, as Tauri would have them: each file written kept)
 const io = vi.hoisted(() => ({ written: new Map<string, string>() }));
@@ -36,7 +36,7 @@ const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
   io.written.clear();
-  useNotices.setState({ shown: [] } as never);
+  useNotices.setState({ notices: [] });
 });
 
 /** A page with C-C drawn round (0, 0) and these pictures on it, and its Export to SVG: the file's text, or none. */
@@ -74,6 +74,35 @@ const viewOf = (svg: string) => / viewBox="([^"]+)"/.exec(svg)![1].split(" ").ma
 const images = (svg: string) => [...svg.matchAll(/<image [^>]*>/g)].map(([tag]) => tag);
 const n = (tag: string, name: string) => Number(new RegExp(` ${name}="([-\\d.e]+)"`).exec(tag)![1]);
 
+const PDF: PdfItem = { id: 800, name: "a.pdf", sha256: "a".repeat(64), pages: [[595, 842]], x: 100, y: 0, page: 0, point: 0.02 };
+const notInIt = () => useNotices.getState().notices.filter((x) => x.title === "Not in the SVG").map((x) => x.text);
+
+describe("a PDF and a text's sheet on the page, which its SVG has no drawing of", () => {
+  it("are said not to be in it, with a picture that cannot be read; a text in the column alone is none of them", async () => {
+    const p = await page([{ id: 700, name: "p", sha256: "0".repeat(64), media: "image/png", px: [4, 2], x: 10, y: 5, w: 8, h: 4 }]);
+    p.state().addTexts([{ name: "column.txt", text: "in the column" }]);
+    p.state().addTexts([{ name: "a.txt", text: "one" }], { x: 100, y: 0 });
+    p.state().addTexts([{ name: "b.txt", text: "two" }], { x: 200, y: 0 });
+    p.doc.edit("a PDF", (d) => ({ ...d, pdfs: [PDF] }));
+    expect(await p.exported()).toContain("<line ");
+    expect(notInIt()).toEqual(["A PDF and 2 texts on the page. A picture could not be read."]);
+  });
+
+  it("are said of a selection's SVG where they are selected, and of a slide's where they lie on it", async () => {
+    const p = await page([]);
+    p.state().addTexts([{ name: "a.txt", text: "one" }], { x: 0, y: 4 });
+    p.doc.edit("a PDF", (d) => ({ ...d, pdfs: [PDF] }));
+    const { atoms, bonds } = p.state().model;
+    await p.exported({ atoms, bonds });
+    expect(notInIt()).toEqual([]);
+    p.state().addSlide({ x: 0, y: 0, w: 32, h: 18 });
+    await p.exported(slideExport(p.state(), p.state().slides[0], styleOf(p.state().docStyle))!.part);
+    expect(notInIt()).toEqual(["A text on the page."]);
+    await p.exported({ atoms, bonds, pdfs: [PDF] });
+    expect(notInIt()).toEqual(["A PDF on the page."]);
+  });
+});
+
 describe("a picture on the page, in the page's SVG", () => {
   it("is there with its own bytes, at its place and size, the view as wide as it reaches, under the drawing of its level", async () => {
     const { sha256 } = (await holdPicture(PNG))!;
@@ -89,7 +118,7 @@ describe("a picture on the page, in the page's SVG", () => {
     expect(x).toBeLessThan(-1);
     expect(y).toBeLessThanOrEqual(-7);
     expect(svg.indexOf("<image ")).toBeLessThan(svg.indexOf("<line "));
-    expect(useNotices.getState()).not.toMatchObject({ shown: [{ title: "Not in the SVG" }] });
+    expect(notInIt()).toEqual([]);
   });
 
   it("is turned as it lies, and over the drawing where its level is", async () => {
@@ -129,6 +158,7 @@ describe("a picture on the page, in the page's SVG", () => {
     expect(images(svg)).toEqual([]);
     expect(svg).toContain("<line ");
     expect(JSON.stringify(useNotices.getState())).toContain("A picture could not be read.");
+    expect(notInSvg({ missing: [] })).toBeNull();
     expect(picturesNotHad([{ media: "image/png" }, { media: "video/mp4" }, { media: "video/mp4" }])).toBe("A picture and 2 films could not be read.");
   });
 });

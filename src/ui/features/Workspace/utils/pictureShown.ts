@@ -49,10 +49,18 @@ export async function picturesInSvg(pictures: readonly PictureItem[]): Promise<{
   return { laid, missing };
 }
 
+const some = (n: number, one: string, more: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${more}`] : []);
+const sentence = (said: string) => `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+
 /** What is said of pictures that are not in a file, as their images cannot be had: "A picture and 2 films could not be read." */
 export function picturesNotHad(missing: readonly Pick<PictureItem, "media">[]): string {
   const films = missing.filter((p) => p.media === "video/mp4").length;
-  const some = (n: number, one: string, more: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${more}`] : []);
-  const said = [...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")].join(" and ");
-  return `${said.charAt(0).toUpperCase()}${said.slice(1)} could not be read.`;
+  return sentence(`${[...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")].join(" and ")} could not be read`);
+}
+
+/** What an SVG leaves out of what it was made of: the PDFs and the texts' sheets lying there, which it has no drawing of, and the pictures that cannot be read. Null where nothing is. */
+export function notInSvg(of: { pdfs?: readonly unknown[]; sheets?: readonly unknown[]; missing: readonly Pick<PictureItem, "media">[] }): string | null {
+  const lying = [...some(of.pdfs?.length ?? 0, "PDF", "PDFs"), ...some(of.sheets?.length ?? 0, "text", "texts")];
+  const said = [...(lying.length ? [sentence(`${lying.join(" and ")} on the page`)] : []), ...(of.missing.length ? [picturesNotHad(of.missing)] : [])];
+  return said.length ? said.join(" ") : null;
 }

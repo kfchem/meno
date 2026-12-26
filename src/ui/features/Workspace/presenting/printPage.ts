@@ -22,6 +22,7 @@ import { partTaken } from "../utils/partTaken";
 import { selectedBox, type Box } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
+import { sheetRoom } from "../utils/textSheets";
 import { paperPt } from "./printFrames";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 
@@ -68,7 +69,11 @@ export const draws = (part: Drawn): boolean =>
  */
 export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
   const { part: taken } = lyingIn(st, f, style, true);
-  return taken && draws(taken.part) ? taken : null;
+  if (!taken || !draws(taken.part)) return null;
+  // (and the PDFs and the texts' sheets lying on it, for what is written to say it leaves them out: utils/pictureShown `notInSvg`)
+  const pdfs = st.pdfs.filter((p) => pagesShown(p, f).length);
+  const sheets = st.texts.filter((t) => { const r = sheetRoom(t); return r && meet(r, boxOfFrame(f)); });
+  return { ...taken, part: { ...taken.part, ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) } };
 }
 
 /** What a copy would take of the drawing lying in the frame `f` - its structures' atoms in it and a little beyond, for what a picture cuts at its edge, or `whole` structures, those with an atom in it - and whether something of the page's meets it. */
