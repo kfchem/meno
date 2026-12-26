@@ -3622,6 +3622,10 @@ All hover-based, as above.
     kept by its atom's key as it goes (`usePresence`, `fadingOut`); before,
     it went in one frame. One back before it has gone - redone, or a label
     let go - fades in again in as long, from as far as it had faded.
+    What is written of a group of atoms - a bracket's n and ht, a group's
+    data - is part of its structure as its labels are (TextItem `by`): as
+    strong and as large as it in every frame, coming in, leaving and brought
+    back, drawn by its group whatever else is on the page.
 - **Labels read as they are meant** (the maintainer, 2026-10-10: nh2 is
   NH2, obz OBz, hnfmoc NHFmoc; `lib/chem/smartLabel.ts`). No list of what
   is typed: of the labels Meno reads (docs/CTFILE.md, *Atoms that are not
