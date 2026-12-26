@@ -122,8 +122,13 @@ function wordOf(way: Vec3, axis: Vec3): CageWord | null {
 }
 
 /** The word for a bond drawn `to` a point, from the atom: the place it takes by the reader's rule (this file's header), and none where the picture does not say which. */
-export function wordToward({ places, groups }: FreeOfCage, to: { x: number; y: number }): CageWord | null {
-  if (places.length === 1) return groups.length ? null : places[0].word;
+export function wordToward(free: FreeOfCage, to: { x: number; y: number }): CageWord | null {
+  return placeToward(free, to)?.word ?? null;
+}
+
+/** The place itself, with a word or without. */
+function placeToward({ places, groups }: FreeOfCage, to: { x: number; y: number }): FreeOfCage["places"][number] | null {
+  if (places.length === 1) return groups.length ? null : places[0];
   if (places.length !== 2) return null;
   const off = (d: { x: number; y: number }, k: number) => {
     const a = ownMath.atan2(d.y, d.x) - ownMath.atan2(places[k].way.y, places[k].way.x);
@@ -132,11 +137,14 @@ export function wordToward({ places, groups }: FreeOfCage, to: { x: number; y: n
   const turned = (k: number) => ownMath.cos(off(to, k)) + (groups.length ? ownMath.cos(off(groups[0], 1 - k)) : 0);
   const apart = (k: number) => off(to, k) + (groups.length ? off(groups[0], 1 - k) : 0);
   if (Math.abs(apart(0) - apart(1)) < 2 * HALF_WAY) return null;
-  return places[turned(0) >= turned(1) ? 0 : 1].word;
+  return places[turned(0) >= turned(1) ? 0 : 1];
 }
 
-/** Where the groups at a cage's atom stand: at its one free place (`only`), at one of its two that has a word (`named`), or at neither such (`unnamed`). */
-export type GroupPlace = "only" | "named" | "unnamed";
+/**
+ * Where the groups at a cage's atom stand: at its one free place (`only`), at one of its two that has a word (`named`), at one that has none
+ * (`unnamed`), or between the two (`between`).
+ */
+export type GroupPlace = "only" | "named" | "unnamed" | "between";
 
 /**
  * At what place the groups at an atom of a drawing stand, by the rule of the word at the pointer (`wordToward`), as if the bond of one of them
@@ -150,11 +158,11 @@ export function groupPlaces(atoms: readonly DrawnAtom[], drawn: readonly DrawnBo
   return (c) => {
     const inCage = facts.around[c].filter((n) => atoms[n].z != null && facts.sizeThrough(facts.bondBetween(c, n)) > 0);
     if (inCage.length > 2) return "only";
-    const words = facts.around[c].flatMap((n) => {
+    const at = facts.around[c].flatMap((n) => {
       if (inCage.includes(n)) return [];
       const free = freeOfCage(atoms, bonds.filter((b) => !((b.a === c && b.b === n) || (b.a === n && b.b === c)))).get(c);
-      return free ? [wordToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y })] : [];
+      return free ? [placeToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y })] : [];
     });
-    return !words.length ? null : words.some((w) => w != null) ? "named" : "unnamed";
+    return !at.length ? null : at.some((p) => p?.word) ? "named" : at.some((p) => p) ? "unnamed" : "between";
   };
 }

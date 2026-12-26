@@ -637,10 +637,10 @@ export function moveAtom(
   // (with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens; and `along`, the rest of a projection's group)
   const to = new Map(withDoubleHydrogens(doc.model, [{ id, x, y }, ...along]).map((m) => [m.id, m]));
   const next = doc.model.atoms.map((a) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a));
-  // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
+  // (a group of a cage led to a place that says something, or away to where nothing is said: projections/shownByPlace)
   // (and a piece of a chain, C(O)O, between the atoms it was between: chem/labelOutward)
   const placed = linkersKept(doc.model, { atoms: next, bonds: doc.model.bonds });
-  return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: placed, bonds: doc.model.bonds }, new Set([id])) });
+  return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: placed, bonds: doc.model.bonds }, new Set([id]), doc.model) });
 }
 
 /**

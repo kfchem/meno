@@ -1524,6 +1524,11 @@ function volumeInSpace(
       const ld = ownMath.hypot(d[0], d[1]);
       return ld < 1e-9 ? 0 : (vx * d[0] + vy * d[1]) / (lv * ld);
     };
+    /** How far `m` and `n` are drawn, together, from the first and the second of two free ways, as seen. */
+    const turnsTo = (m: number, n: number, [d, e]: V3[]) => [[m, d], [n, e]].reduce((sum, [k, w]) => {
+      const { x, y } = atoms[k as number];
+      return sum + apart(ownMath.atan2(y - at[1], x - at[0]), ownMath.atan2((w as V3)[1], (w as V3)[0]));
+    }, 0);
     if (unknown.length === 1) {
       const [n] = unknown;
       // (drawn half way between its two nearest free ways, as seen, or between two seen close together: neither is said)
@@ -1538,12 +1543,14 @@ function volumeInSpace(
           if (apart(near[0], near[1]) < 2 * within && between) return none(BETWEEN_WHY);
           if (apart(group, mid) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
           // (and straight across from the middle, as far from the one as from the other)
-          if (apart(group, mid + Math.PI) < BETWEEN_IN_CAGE && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
+          if (apart(group, mid + Math.PI) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
         }
       }
       dirs.set(n, free.reduce((best, d) => (fitTo(n, d) > fitTo(n, best) ? d : best)));
     } else if (unknown.length === 2 && free.length === 2) {
       const [m, n] = unknown;
+      // (a ring alone: led past the other, or the two of them as far from the one way round as from the other - which is at which is not said)
+      if (!cage && Math.abs(turnsTo(m, n, free) - turnsTo(n, m, free)) < 2 * BETWEEN) return none(BETWEEN_WHY);
       const straight = fitTo(m, free[0]) + fitTo(n, free[1]);
       const crossed = fitTo(m, free[1]) + fitTo(n, free[0]);
       dirs.set(m, straight >= crossed ? free[0] : free[1]);
