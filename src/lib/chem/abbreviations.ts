@@ -17,7 +17,7 @@
  * (2,6-diMeBz, 4-MeOC6H4: ./substitutedAryl).
  */
 import { metalNotStated } from "./ligandsNotStated";
-import { readSmiles, type Smiles, type SmilesRead } from "./smiles";
+import { readSmiles, smilesWritten, type Smiles, type SmilesRead } from "./smiles";
 import { substitutedAryl } from "./substitutedAryl";
 import { anionStructure, condensedStructure, metalSaltStructure } from "./condensed";
 import { chainGroup, chainsInward, type GroupsAt } from "./chain";
@@ -686,7 +686,11 @@ function groupBy(label: string): Abbreviation | undefined {
 const GROUPS_IN_CHAINS: GroupsAt = {
   // (a thiocyanate at a group's end is one group, with its count: PSCN2 is P(SCN)2, no P with an =S and two CN)
   at: (text, i) => (i > 0 ? /^(?:SCN|SeCN)(?=\d|\)|$)/.exec(text.slice(i))?.[0] : undefined) ?? groupLabels().find((l) => l.length > 1 && l !== "Cp" && nameAt(text, i, l)),
-  smiles: (l) => (BY_LABEL.get(l) ?? custom.get(l) ?? prefixedGroupOf(l))?.smiles,
+  smiles: (l) => {
+    const smiles = (BY_LABEL.get(l) ?? custom.get(l) ?? prefixedGroupOf(l))?.smiles;
+    // (one not written from its "*" is no piece of a chain: `starFirst`)
+    return smiles?.startsWith("*") ? smiles : undefined;
+  },
 };
 
 /** Whether a name stands at `i` in a text: its letters, its last one no capital of an element's symbol - ClZn is Cl and Zn, no ClZ (a protecting group) and n; POMe no POM. */
@@ -753,6 +757,8 @@ function prefixedGroupOf(label: string): Abbreviation | undefined {
     const g = BY_LABEL.get(rest) ?? custom.get(rest);
     // (one of the user's own is a group like any other)
     if (!g || !(c.takes(g) || custom.get(rest) === g)) continue;
+    // (one that is not written from its "*" stands only by itself: `starFirst`)
+    if (!g.smiles.startsWith("*")) return undefined;
     // (named by the group's own label: OTBDMS is OTBS)
     const own = c.prefix + g.label;
     return { label: own, ...(own !== label ? { also: [label] } : {}), smiles: c.smiles + g.smiles.slice(1), name: composedName(g.name, c.word) };
@@ -900,7 +906,8 @@ export function setCustomAbbreviations(list: readonly CustomAbbreviation[]): voi
   customList = list;
   custom.clear();
   for (const a of list) {
-    for (const l of [a.label, ...(a.also ?? [])]) if (!BY_LABEL.has(l) && !custom.has(l)) custom.set(l, a);
+    const own = starFirst(a);
+    for (const l of [a.label, ...(a.also ?? [])]) if (!BY_LABEL.has(l) && !custom.has(l)) custom.set(l, own);
   }
   COMPOSED_SEEN.clear();
   GROUP_SEEN.clear();
@@ -909,6 +916,25 @@ export function setCustomAbbreviations(list: readonly CustomAbbreviation[]): voi
   forgetComplexReadings();
   GROUP_LABELS_SORTED = null;
   setUnits();
+}
+
+/**
+ * One of the user's own with its SMILES written from its "*", as Meno's own are and as whatever puts a group behind O, S, NH, an ester
+ * or a chain's letters takes it: CC[C@H](*)C is *[C@@H](CC)C. What cannot be written so whole stays as it was typed, for the label by itself.
+ */
+function starFirst(a: Abbreviation): Abbreviation {
+  if (a.smiles.startsWith("*")) return a;
+  try {
+    const read = readSmiles(a.smiles);
+    const star = read.atoms.findIndex((x) => x.el === "*");
+    if (star < 0 || read.axes?.length || read.cumulated?.length) return a;
+    const atoms = read.atoms.map(({ aromatic: _aromatic, cls: _cls, ...x }, i) => ({ ...x, hs: read.hydrogens[i] }));
+    const { text, unwritten } = smilesWritten(atoms, read.bonds.map((b, i) => ({ ...b, order: read.orders[i] })), star);
+    return unwritten.centres.length || unwritten.bonds.length ? a : { ...a, smiles: text };
+  } catch {
+    // (one a file of an earlier version holds that is no longer read: as it was)
+    return a;
+  }
 }
 
 /** The user's own abbreviations, as last given. */
@@ -942,7 +968,7 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
 export function labelTaken(l: string, except?: CustomAbbreviation): string | null {
   if (ELEMENTS.has(l)) return `${l} is an element's symbol.`;
   if (GENERIC_SYMBOLS.has(l)) return `${l} already means ${GENERIC_SYMBOLS.get(l)}.`;
-  const own = custom.get(l);
+  const own = custom.has(l) ? customList.find((a) => [a.label, ...(a.also ?? [])].includes(l)) : undefined;
   if (own && own !== except) return `${l} is already one of yours: ${own.name || own.label}.`;
   if (!own) {
     const known = BY_LABEL.get(l) ?? NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l);

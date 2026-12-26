@@ -109,7 +109,7 @@ const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
-  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : anionWritten(text, charge);
+  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
   if (own) return ordersOf(bonds) ? kept(smilesGroup(own), 1, bonds) : null;
   const { known, s } = knownOnBonds(text);
   if (known && s?.atoms.length) {
@@ -161,6 +161,9 @@ export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: numbe
 
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
+
+/** What is a group only with a + set at it: the diazonium, N2 with a +, its charge on the N at the bond. */
+const GROUP_WITH_PLUS: Record<string, string> = { N2: "*[N+]#N" };
 
 /** What the dictionary and its rules have a label's letters for on a bond, or alone; null where they have nothing. */
 function knownOnBonds(text: string) {
@@ -272,6 +275,25 @@ export function withHydrogens({ s, takes }: OnBonds, by: number): GroupStructure
 export function bondsWantedAlone(label: string): number | null {
   const text = label.trim();
   return /^CH[A-Z(]/.test(text) && abbreviationOf(text)?.kind === "reagent" && !reagentOf(text) ? (atomWritten(text)?.takes ?? null) : null;
+}
+
+/** Groups' labels that stand alone for a molecule of their own, each with an electron unpaired: nitric oxide and nitrogen dioxide, no HNO and no HNO2. */
+const MOLECULE_ALONE: ReadonlyMap<string, string> = new Map([["NO", "[N]=O"], ["NO2", "[N+](=O)[O-]"]]);
+
+/**
+ * What a label stands for on no bond, or null for one that says nothing there (`bondsWantedAlone`): a group with an H where it would be
+ * attached (./abbreviationPlace `drawnAsSaid`), a molecule, or one of `MOLECULE_ALONE`. One of those with a charge set at it is read only
+ * where the charge leaves it no bond (NO with a -).
+ */
+export function readAlone(label: Labelled): GroupStructure | null {
+  const text = (typeof label === "string" ? label : label.el).trim();
+  if (bondsWantedAlone(text) != null) return null;
+  const molecule = MOLECULE_ALONE.get(text);
+  if (!molecule) return abbreviationStructure(text);
+  const charge = chargeOf(label);
+  if (!charge) return { ...smilesGroup(molecule), attach: [] };
+  const ion = groupWith(text, charge);
+  return ion && !ion.takes ? ion.s : null;
 }
 
 /**

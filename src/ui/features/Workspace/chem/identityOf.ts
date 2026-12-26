@@ -452,17 +452,19 @@ function bridgedSquare(drawing: ReturnType<typeof drawingOf>, m: number, around:
   const donors = around[m];
   const isM = (j: number) => isMetal(drawing.atoms[j].el ?? "");
   // (from each donor, through any atom but this metal: reaching another donor only by way of another metal is a bridge; otherwise a chelate)
-  const joined = (through: boolean) => {
-    const reached = new Set([donors[0]]);
-    for (const todo = [donors[0]]; todo.length; ) {
-      for (const w of around[todo.pop()!]) {
-        if (w === m || reached.has(w) || (!through && isM(w))) continue;
-        reached.add(w);
-        todo.push(w);
+  // (from every donor: the first may be an end, the bridges two of the others)
+  const joined = (through: boolean) =>
+    donors.some((from) => {
+      const reached = new Set([from]);
+      for (const todo = [from]; todo.length; ) {
+        for (const w of around[todo.pop()!]) {
+          if (w === m || reached.has(w) || (!through && isM(w))) continue;
+          reached.add(w);
+          todo.push(w);
+        }
       }
-    }
-    return donors.slice(1).some((d) => reached.has(d));
-  };
+      return donors.some((d) => d !== from && reached.has(d));
+    });
   return joined(true) && !joined(false) && surelySquare(drawing, m, around, true);
 }
 

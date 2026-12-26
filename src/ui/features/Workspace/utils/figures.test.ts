@@ -1181,12 +1181,12 @@ describe("an N2 or N2+ beside a bond, read by its bonds (made drawings)", () => 
     }
   });
 
-  it("leaves N2 on one single bond, uncharged, unread and marked", () => {
+  it("leaves N2 on one single bond, uncharged, unread and marked, and says that it is a group there only with its +", () => {
     const a: P = [100, 200];
     const b = step(a, 30);
     const m = structureFrom({ paths: [stroke(a, [b[0] - 1, b[1] + 0.5])], letters: labelLetters(N2, b[0], b[1]), pictures: [] }, SHA, 1) as Model;
     const n = m.atoms.find((x) => x.el === "N2");
-    expect(n?.unsure?.said).toEqual(['"N2" was not read as an element or a group.']);
+    expect(n?.unsure?.said).toEqual(['"N2" was not read as an element or a group.', "N2 takes this bond only as N2+: it is kept as words until its + is set."]);
   });
 
   it("leaves N2 on a ring nitrogen - two bonds - unread and marked, a level 2 as a 2 set lowered; a 2 set clearly high is an atom's number: N, unmarked for it", () => {

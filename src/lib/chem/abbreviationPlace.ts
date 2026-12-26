@@ -2,11 +2,10 @@ import { layout2D, type Layout2D } from "../layout/engine";
 import { key, perceive, type LayoutInput } from "../layout/perceive";
 import { placeStereo } from "../layout/stereo";
 import { bondsFromRight } from "../layout/names";
-import { abbreviationStructure } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { bondsWantedAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { readAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
 import { placedBetween } from "./labelBetween";
 import { turnedRound } from "./labelTurned";
 import { metal, takesPairGroup13 } from "./perception/elements";
@@ -73,9 +72,7 @@ export function unplacedAbbreviation(label: Labelled, neighbour: WayOut | readon
  * a label that says nothing there: a CHOH alone, whose two bonds are gone.
  */
 export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStructure | null {
-  if (ways.length) return labelOnBonds(label, ways)?.s ?? null;
-  const text = typeof label === "string" ? label : label.el;
-  return bondsWantedAlone(text) == null ? abbreviationStructure(text) : null;
+  return ways.length ? (labelOnBonds(label, ways)?.s ?? null) : readAlone(label);
 }
 
 /** A label drawn on these bonds, with how many it takes (`labelRead`); null for one on none, or that says nothing on them. */
@@ -426,6 +423,8 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
   // (a bond out: a coordination bond where the atom lends its pair)
   const singly = [...sum];
   s.attach.forEach((at, k) => {
+    // (a pair it lends, with nothing there to take it, is its own still: IMes alone is the carbene, no CH2)
+    if (s.lends?.[k] && !ways.length) return;
     const pair = { order: 1, coordination: true };
     singly[at] += s.lends?.[k] ? valenceOrder(pair, atoms[at].el) : 1;
     count(at, s.lends?.[k] ? pair : { order: 1, ...ways[k] });

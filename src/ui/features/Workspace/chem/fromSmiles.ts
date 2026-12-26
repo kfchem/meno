@@ -426,8 +426,10 @@ type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] }
  * the mark puts them, a bond from it: a metal of four on the X, each pair on a diagonal of the page - the form that states it square
  * planar, ST-2.6 (the upright cross states no geometry at a metal not surely square planar, and its mark's pairs would go unread); one of
  * six on six spokes, each pair on one line - for the door to keep, as Clean-up keeps a metal drawn so (engineLayout `layoutJob`'s form
- * of a metal of four, `tridentatesDrawn`, `oppositesKept`). Each such metal apart from the next. A donor set already, round another
- * metal - a bridge - leaves the second metal as it is: its arrangement is then the layout's, checked after (`marksKept`).
+ * of a metal of four, `tridentatesDrawn`, `oppositesKept`). Each such metal apart from the next. A metal of four that shares two donors
+ * side by side with one of four set already - the two bridges of [Pt2Cl4(PMe3)2] - is set across them from it, the two X's on one line,
+ * so that both marks are kept. Any other donor set already leaves its second metal as it is: its arrangement is then the layout's,
+ * checked after (`marksKept`).
  */
 function marksSet(model: Model, marks: readonly MarkById[]): Model {
   if (!marks.length) return model;
@@ -437,11 +439,26 @@ function marksSet(model: Model, marks: readonly MarkById[]): Model {
     around.set(b.b, [...(around.get(b.b) ?? []), b.a]);
   }
   const at = new Map<number, { x: number; y: number }>();
+  const four = new Set<number>();
   marks.forEach((mark, k) => {
     const donors = around.get(mark.metal) ?? [];
+    const bridges = donors.filter((d) => at.has(d));
+    const other = bridges.length === 2 && donors.length === 4 && !at.has(mark.metal) ? [...four].find((m) => bridges.every((d) => around.get(m)!.includes(d))) : undefined;
+    if (other != null) {
+      const [o, p, q] = [other, ...bridges].map((i) => at.get(i)!);
+      const across = (d: number) => mark.pairs.flatMap(([a, b]) => (a === d ? [b] : b === d ? [a] : []))[0];
+      // (two bridges the mark has across from each other close no such ring, nor two the first metal has so)
+      if (across(bridges[0]) === bridges[1] || ownMath.hypot(p.x + q.x - 2 * o.x, p.y + q.y - 2 * o.y) < NOMINAL_BOND_LENGTH / 2) return;
+      const metal = { x: p.x + q.x - o.x, y: p.y + q.y - o.y };
+      at.set(mark.metal, metal);
+      for (const [d, set] of [[bridges[0], p], [bridges[1], q]] as const) at.set(across(d), { x: 2 * metal.x - set.x, y: 2 * metal.y - set.y });
+      four.add(mark.metal);
+      return;
+    }
     if (donors.length !== mark.pairs.length * 2 || (donors.length !== 4 && donors.length !== 6) || donors.some((d) => at.has(d)) || at.has(mark.metal)) return;
     const o = { x: 4 * NOMINAL_BOND_LENGTH * k, y: 0 };
     at.set(mark.metal, o);
+    if (donors.length === 4) four.add(mark.metal);
     // (a pair on each line: on the X for four, every sixty degrees for six)
     const step = donors.length === 4 ? Math.PI / 2 : Math.PI / 3;
     const first = donors.length === 4 ? Math.PI / 4 : 0;

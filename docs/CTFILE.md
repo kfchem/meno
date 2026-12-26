@@ -360,6 +360,14 @@ is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
 written with a plain bond, and the - of Cp is on one of its carbons. The
 - of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
 - is on its O. A group with a charge of its own (NO2) takes no other.
+N2 with a + - N2+ typed - is the diazonium, its one charge on the N bonded;
+N2 without it, and either bonded to nothing, are words.
+
+A label bonded to nothing is the molecule its name is, or its group with an
+H where it would be attached. NO and NO2 are nitric oxide and nitrogen
+dioxide there, each with one electron unpaired and no H; NO2 with a charge,
+and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
+its pair its own and no H on that carbon.
 
 What does not fit is not written as something else. A label with fewer
 bonds than it takes (CHOH at an end), a molecule on a carbon, and a
@@ -649,7 +657,11 @@ that already means something - Meno's, one put together by rule, or
 another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
 name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
-ester as a group does.
+ester as a group does, wherever its "*" is written: CC[C@H](*)C is read
+there from its "*". One whose configuration no SMILES from there says (an
+allene's) stands only by itself.
+In a formula - of a metal, or of one element with its groups - an alkenyl's cis or trans is
+to the metal or the atom it is on.
 
 A label known any of these ways can be expanded, is counted and written out
 whole, and is what RDKit is asked about; one not known is text. Ar is
