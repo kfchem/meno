@@ -407,6 +407,12 @@ Meno's log too (*Meno's log*).
 | A tab | `ui/views/Deck.tsx`, round each tab's view | at the top of the tab | lets go of what its canvas was in the middle of |
 | The window | `App.tsx`, round all it draws | at the top of the window, which can be dragged by any of it meanwhile; **Close Meno** | lets go of what every canvas was in the middle of |
 
+What is laid over the drawing and is not it fails by itself: the selection
+and the marks on the drawing are each in a boundary of their own inside the
+canvas (`components/DrawnAlone`). Nothing is in their place then, the rest of
+the page is drawn and worked with as before, a notice says which cannot be
+shown, and it is drawn anew once the drawing or what is selected changes.
+
 Each part is caught by the nearest of them: the canvas's scene (react-three-
 fiber passes an error inside its `<Canvas>` out to the tree round it) and
 the canvas's own HTML by the canvas's; the panel beside the canvas and

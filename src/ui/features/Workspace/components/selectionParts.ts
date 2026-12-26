@@ -28,6 +28,15 @@ export function roomFor(n: number): number {
 }
 
 /**
+ * A curve given by its `points` in `n` pieces, each from one of those points to another, by its place from 1: as even as the points
+ * allow, and fewer where there are fewer - a curve drawn straight is two or three points, not seventeen (lib/chem/allylArc).
+ */
+export function inPieces<P>(points: readonly P[], n: number): [number, [P, P]][] {
+  const to = (k: number) => Math.round((k * (points.length - 1)) / n);
+  return Array.from({ length: n }, (_, i) => i + 1).flatMap((k): [number, [P, P]][] => (to(k) > to(k - 1) ? [[k, [points[to(k - 1)], points[to(k)]]]] : []));
+}
+
+/**
  * The parts selected now - each atom, and each bond between two atoms
  * there are - with where each stands, keyed as their shading is: `a<id>`,
  * `b<id>`; and `e<id>`, a round end at each atom a bond selected ends at
@@ -68,10 +77,9 @@ export function selectedParts(
     if (p && q) parts.set(`b${b.id}`, { bond: { p: { x: p.x, y: p.y }, q: { x: q.x, y: q.y } }, ...sized(b.a) });
     // (where its atom has no disc, its band ends round: never square - the maintainer, 2026-12-11)
     if (p && q) for (const end of [p, q]) if (!atoms.has(end.id) && !stars.has(end.id)) parts.set(`e${end.id}`, { end: { x: end.x, y: end.y }, ...sized(end.id) });
-    // (an η3-allyl's bond: its curve shaded with it, in four pieces - few, so that where they overlap shows little - chem/eta)
+    // (an η3-allyl's bond: its curve shaded with it, in four pieces at most - few, so that where they overlap shows little - chem/eta)
     const arc = b.endpoints?.length === 3 ? allylCurveOf(b, at, shown.bonds) : null;
-    const step = arc ? (arc.length - 1) / 4 : 0;
-    for (let k = 1; arc && k <= 4; k++) parts.set(`b${b.id}~${k}`, { bond: { p: arc[(k - 1) * step], q: arc[k * step] }, ...sized(b.a) });
+    if (arc) for (const [k, [p, q]] of inPieces(arc, 4)) parts.set(`b${b.id}~${k}`, { bond: { p, q }, ...sized(b.a) });
   }
   return parts;
 }

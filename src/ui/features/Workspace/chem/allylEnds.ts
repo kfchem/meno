@@ -41,13 +41,17 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
   const at = (i: number): Place => atoms[placeOf.get(part.atoms[i].id) ?? -1] ?? drawing.atoms[i];
   const was = given ?? allylSides(g, (i) => drawing.atoms[i]);
   const around = g.atoms.map((): number[] => []);
-  for (const b of g.bonds) if (b.a !== b.b) (around[b.a].push(b.b), around[b.b].push(b.a));
-  /** What hangs from `end` by `root`, or null where it leads back to `end`'s allyl or its metal. */
-  const hanging = (end: number, root: number, own: ReadonlySet<number>): Set<number> | null => {
+  for (const b of g.bonds) {
+    if (b.a === b.b) continue;
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  /** What hangs from `end` by `root`, or null where it leads back to `end`'s allyl or its metal: `bound`, the metal `root` itself is drawn bonded to. */
+  const hanging = (end: number, root: number, own: ReadonlySet<number>, bound?: number): Set<number> | null => {
     const seen = new Set([root]);
     for (const i of seen)
       for (const j of [...around[i], ...(pi.get(i) ?? [])]) {
-        if (j === end && i === root) continue;
+        if (i === root && (j === end || j === bound)) continue;
         if (own.has(j)) return null;
         seen.add(j);
       }
@@ -71,11 +75,10 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
     const own = new Set([metal, ...chain, ...(star != null ? [star] : [])]);
     const [p, m, q] = chain;
     const told = [p, q].filter((end) => set.has(end));
-    if (!told.length) continue;
     const bend = wrapped(way(at(m), at(q)) - way(at(m), at(p)));
     if (Math.abs(bend) > STRAIGHT) {
-      // (laid out straight it says no side of either end: left so where none is drawn, else bent, its ends toward the metal)
-      const arm = g.bonds.some((b, k) => was.has(k) && (told.includes(b.a) || told.includes(b.b))) ? hanging(m, q, new Set([...own].filter((i) => i !== q))) : null;
+      // (laid out straight it is no allyl to look at and says no side of either end: bent, its ends toward the metal)
+      const arm = hanging(m, q, new Set([...own].filter((i) => i !== q)), metal);
       if (!arm && Math.abs(ownMath.sin(bend)) < OFF_LINE) continue;
       const [u, v] = [at(q), at(metal)].map((z) => ({ x: z.x - at(m).x, y: z.y - at(m).y }));
       if (arm) turn(arm, at(m), wrapped((u.x * v.y - u.y * v.x > 0 ? -BENT : BENT) - bend));

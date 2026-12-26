@@ -332,6 +332,7 @@ import { questionNow } from "./workflow/deleteAsked";
 import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
+import DrawnAlone from "./components/DrawnAlone";
 import Slides2D from "./components/Slides2D";
 import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
@@ -4158,7 +4159,9 @@ function WorkspaceContent({
           <AtomsHoverRings2D />
           <StrokeStart2D />
           {/* what is selected, the box or lasso selecting, the handle turning it, the button making it in 3D */}
-          <Selection2D make3d={make3d} asking={ask3d != null} />
+          <DrawnAlone part="selection" of={tabId}>
+            <Selection2D make3d={make3d} asking={ask3d != null} />
+          </DrawnAlone>
           {/* a press held, for a long press: the selection spreading, or a ring */}
           <HoldProgress2D />
           {/* a long press held on any other thing: what it takes, lit as it spreads */}
@@ -4173,7 +4176,9 @@ function WorkspaceContent({
           {/* the shaders a drawing is drawn with, made ready as the page starts: the first one drawn never waits a frame on them */}
           <WarmShaders2D />
           {/* the marks on it: valence problems, R/S and E/Z, what is drawn only by luck */}
-          <DrawingMarks2D active={active} />
+          <DrawnAlone part="marks" of={tabId}>
+            <DrawingMarks2D active={active} />
+          </DrawnAlone>
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
           {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}

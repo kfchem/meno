@@ -813,7 +813,9 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   if (!allylEndsKept(atoms, added, part, drawn, pi, told)) {
     throw new Error("the structure could not be laid out keeping each group on its side of an allyl's end, so nothing was moved");
   }
-  const posed = poseAllyls(atoms, added, part, systems, style);
+  // (what a wedge or a depth is on is not turned over: it would state the other hand)
+  const handed = new Set([...laid.wedges.flatMap((w) => [ids[w.from], ids[w.to]]), ...atoms.flatMap((a) => (a.z ? [a.id] : []))]);
+  const posed = poseAllyls(atoms, added, part, systems, style, handed);
   // each ring or chain bound to its metal atom by atom: one bond to its
   // centre - an allyl's, its arc's middle - for the bonds to its atoms (chem/eta)
   const eta: NonNullable<Relayout["eta"]> = [];
@@ -968,6 +970,8 @@ export class OverlapsRefused extends Error {
  */
 /** How long the metal's line to an η3-allyl's curve is seen after Clean-up, as a share of the allyl's bond. */
 const LINE_SEEN = 0.7;
+/** What an allyl's ligand keeps from what else is on its metal, as a share of the allyl's bond, where turning it over or setting the others back gives it. */
+const ALLYL_ROOM = 0.8;
 
 function poseAllyls(
   atoms: Relayout["atoms"],
@@ -975,6 +979,7 @@ function poseAllyls(
   part: Model,
   systems: readonly { metal: number; atoms: readonly number[]; star?: number }[],
   style?: DrawingStyle,
+  handed: ReadonlySet<number> = new Set(),
 ): Posed[] {
   const posed: Posed[] = [];
   if (!systems.length) return posed;
@@ -1057,6 +1062,43 @@ function poseAllyls(
       if (i != null) atoms[i] = { ...atoms[i], ...move(atoms[i]) };
     }
     for (const h of added) if (ligand.has(h.on)) Object.assign(h, move(h));
+    // (a group on one end lying close on what else the metal holds: the ligand turned over about the metal's line, the group to that
+    //  line's other side, and what else the metal holds set back from it, as little as gives room)
+    const own = atoms.filter((a) => ligand.has(a.id));
+    const rest = atoms.filter((a) => !ligand.has(a.id) && a.id !== sys.metal && a.id !== sys.star && el.get(a.id) !== "*");
+    const two = besideAllyl(part, sys.metal, ligand);
+    const same: Moved = (q) => q;
+    const over: Moved = (q) => {
+      const along = 2 * ((q.x - metal.x) * u.x + (q.y - metal.y) * u.y);
+      return { x: 2 * metal.x + along * u.x - q.x, y: 2 * metal.y + along * u.y - q.y };
+    };
+    /** Each of the metal's two others turned about it by `by` towards the line's far end, one from either side of it. */
+    const back = (by: number): ((id: number) => Moved) | null => {
+      const sides = two?.map((side) => Math.sign(u.x * (p(side.root).y - metal.y) - u.y * (p(side.root).x - metal.x)));
+      if (!sides || sides[0] * sides[1] !== -1) return null;
+      const turned = sides.map((side): Moved => {
+        const [cb, sb] = [ownMath.cos(side * by), ownMath.sin(side * by)];
+        return (q) => ({ x: metal.x + (q.x - metal.x) * cb - (q.y - metal.y) * sb, y: metal.y + (q.x - metal.x) * sb + (q.y - metal.y) * cb });
+      });
+      return (id) => (two![0].all.has(id) ? turned[0] : two![1].all.has(id) ? turned[1] : same);
+    };
+    /** The least there is between the ligand and the rest, and between the metal's two others. */
+    const room = (lig: Moved, others: (id: number) => Moved) => {
+      const [l, r] = [own.map(lig), rest.map((a) => ({ ...others(a.id)(a), id: a.id }))];
+      const apart = (x: { x: number; y: number }, y: { x: number; y: number }) => ownMath.hypot(x.x - y.x, x.y - y.y);
+      return Math.min(...l.flatMap((x) => r.map((y) => apart(x, y))), ...(two ? r.flatMap((x) => (two[0].all.has(x.id) ? r.flatMap((y) => (two[1].all.has(y.id) ? [apart(x, y)] : [])) : [])) : []));
+    };
+    if (room(same, () => same) < ALLYL_ROOM * bond) {
+      // (of each step back the roomier of the two ways round, so that Clean-up done again finds the same)
+      const roomier = <W extends { room: number }>(ws: readonly W[]) => ws.reduce((x, y) => (y.room > x.room * 1.01 ? y : x));
+      const ways = [0, 10, 20, 30, 40].flatMap((deg) => {
+        const others = deg ? back((deg * Math.PI) / 180) : () => same;
+        return others ? [roomier((own.some((a) => handed.has(a.id)) ? [same] : [same, over]).map((lig) => ({ lig, others, room: room(lig, others) })))] : [];
+      });
+      const best = ways.find((w) => w.room >= ALLYL_ROOM * bond) ?? roomier(ways);
+      for (const a of [...own, ...rest]) atoms[at.get(a.id)!] = { ...a, ...(ligand.has(a.id) ? best.lig : best.others(a.id))(a) };
+      for (const h of added) Object.assign(h, (ligand.has(h.on) ? best.lig : best.others(h.on))(h));
+    }
     posed.push({ metal: sys.metal, chain, ligand: [...ligand, ...(sys.star != null ? [sys.star] : [])], u });
     if (sys.star != null && at.has(sys.star)) {
       const [f1, fm, f2] = chain.map(p);
@@ -1064,6 +1106,25 @@ function poseAllyls(
     }
   }
   return posed;
+}
+
+type Moved = (q: { x: number; y: number }) => { x: number; y: number };
+
+/**
+ * What `metal` holds beside its allyl, `ligand`, where that is two things each on one bond and joined to nothing else of it - a chloride
+ * and a phosphine, say: each the atom bonded to it, and all that hangs there. Null for anything else: a chelate, a bridge, a second ring.
+ */
+function besideAllyl(part: Model, metal: number, ligand: ReadonlySet<number>): { root: number; all: Set<number> }[] | null {
+  const ends = part.bonds.filter((b) => (b.a === metal || b.b === metal) && !b.endpoints?.some((e) => ligand.has(e)));
+  if (ends.some((b) => b.endpoints?.length)) return null;
+  const roots = ends.map((b) => (b.a === metal ? b.b : b.a)).filter((id) => !ligand.has(id));
+  if (roots.length !== 2) return null;
+  const two = roots.map((root) => {
+    const all = new Set([root]);
+    for (const id of all) for (const b of part.bonds) for (const [x, y] of [[b.a, b.b], [b.b, b.a]]) if (x === id && y !== metal) all.add(y);
+    return { root, all };
+  });
+  return two[0].all.has(roots[1]) || two.some(({ all }) => [...all].some((id) => ligand.has(id))) ? null : two;
 }
 
 /** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of - its star with it - and the way from the metal to it. */
