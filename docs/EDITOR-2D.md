@@ -121,7 +121,8 @@ and in particular:
     (utils/press). A label is also written by typing over the atom, or
     from its menu (*Labels typed in place*, below).
   - A pause in a drag (FREE_MS) lets a bond or a moved atom go exactly
-    where the pointer is, off the grid.
+    where the pointer is, off the grid. So does ⌘ held during a move (Alt
+    on Windows and Linux), as long as it is held (*Guides*).
   - A bond led within reach of an atom closes onto it, and so does one led
     onto an atom however far away - a long bond closes a ring too; the
     preview shows it closed before the button comes up.
@@ -844,6 +845,15 @@ is dragged is under the pointer, all of the way from the press made up. A
 structure selected by a long press and let go is moved by a plain drag from any
 of its atoms or bonds, as anything selected is.
 
+What is selected goes together, whatever its kinds are and whichever of it is
+pressed: one move of the selection (`utils/dragSelection`), one undo step, all
+of it selected still. So from an atom, a bond, an arrow, a "+", words, a table,
+a shape, brackets, a picture, a PDF, a slide, a set, a step, writing, a cycle, a
+molecule in 3D, a conversation's card or tab, a mark, an orbital, an
+electron-pushing arrow's line and a wire. A handle's drag is its own, selected
+or not: a corner, an arrow's end or middle, a table's column edge
+(`components/selectionDraggedByEach.test`).
+
 **Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
 space draws a box beside them, as it does with none written; a drag with no key
 held moves the view.
@@ -860,10 +870,12 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   - and takes hold of it, a ring opening where it is pressed as it is
   held; a drag from there moves the selection where it holds anything with
   a place of its own (`selectionMoves`). Not with Ctrl/⌘, Shift or Alt.
-- Dragged, an arrow still bends and a wire's drag still moves the view,
-  selected or not: neither has a place of its own, each following what it
+- Dragged, not selected or selected alone, an arrow bends and a wire's drag
+  moves the view: neither has a place of its own, each following what it
   joins - and so the arrow keys move neither, selected alone; nor an
-  orbital on an atom or a bond. One by itself on the page is dragged and
+  orbital on an atom or a bond, nor a repeat unit's brackets. Selected with
+  anything that has a place, a drag of one moves the selection as a drag
+  from the rest of it does. An orbital by itself on the page is dragged and
   moved by the arrow keys as a shape is (*Orbital lobes*, below). A mark
   selected is moved with the selection, by a drag of it or the arrow keys,
   and kept where it then stands; one whose atom moves with it goes along
@@ -905,7 +917,13 @@ and a structure, a "+", an arrow or a PDF moved lines up with the steps' cards a
 sets' and conversations' frames near it - not with a frame it lies inside as the move
 begins, nor with a set drawn nowhere. The arrow keys move by their step, lined up with
 nothing (*Moving by the arrow keys*). An atom dragged alone
-snaps as before, to the drawing's lengths and angles, Shift held or not.
+snaps as before, to the drawing's lengths and angles, Shift held or not; the
+key that holds the guides off lets it go of them too, as it does a bond, a mark
+or an orbital moved alone: held, it goes where the pointer is, unless that is on
+an atom, and is back at its snap as the key is let go, eased each way, the
+pointer still or not (`moveDrag.keyFree`). One key for every move, whatever is
+moved. What is turned, drawn out or given another shape - an arrow's ends, a
+bond drawn, the turn handle - is let go of its steps by a pause (`FREE_MS`).
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring
 the one outside the ring, never the one that dents it - so the ring comes back
@@ -1154,8 +1172,8 @@ still or not (`utils/dragSelection`). This holds for every drag that moves
 the selection: structures and parts of them, arrows, "+" signs and words
 with them, pictures, PDFs, text sheets, slides, shapes, ink, molecules in 3D
 selected with a drawing, steps and sets, catalytic cycles. A drag with a way
-of its own - an arrow or words alone, a molecule in 3D moved with what is
-selected - counts the keys the same: Shift and ⌘ (Alt) from the moment they
+of its own - an arrow or words alone, a projection's group selected whole -
+counts the keys the same: ⌘ (Alt), and Shift where it keeps a way, from the moment they
 are pressed or let go, and the copy key hands it over to a selection drag
 from as far as it had gone (`utils/dragCopy` `copyTakesOver`) - its own move
 taken back, what was pressed selected as a copy from the press would have
@@ -1938,7 +1956,7 @@ on a page), and the **Newman projection** (`newman`).
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
   A group's first atom **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
-  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
+  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`) or the key that holds the guides off is held: then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
@@ -1948,8 +1966,11 @@ on a page), and the **Newman projection** (`newman`).
   the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. A group longer than an atom - an
   ethyl, a phenyl, CH2OH drawn out - goes whole, held or paused, turned with its bond as *Flip chair* turns it, and is drawn so all the while (`carriedWith`,
   `carriedTo`, `moveDrag.carried`); with another chair or Haworth ring in it, it is moved and not turned, since that ring reads as drawn only as it stands. An
-  atom between two such rings, or one whose group comes back to its ring, goes as any atom, alone; so does a longer group of a Newman pair lying off every
-  spoke; and a group selected whole goes as any selection, on no position. Known answers (`groupDragged.test.ts`, `groupDrag.test.tsx`; and `chairExchange.test.ts`): at every atom
+  atom between two such rings, or one whose group comes back to its ring, goes as any atom, alone. A longer group of a Newman pair lying off every
+  spoke goes whole too, to the nearest free one (one on a spoke is turned with its atom's others: *The Newman projection*). A group **selected whole**, and nothing else with it,
+  is dragged as by its first atom, whichever of it is pressed, an atom or a bond: its first atom goes from where it is by as much as the pointer does, and all above holds
+  (`wholeGroup`, utils/dragAtom `dragSelectedGroup`); the copy key pressed during it makes it a copy's drag, as of any selection, from the pointer on no position. Selected with anything more, it goes as any
+  selection, by as much as the pointer. Known answers (`groupDragged.test.ts`, `groupDrag.test.tsx`, `dragSelectedGroup.test.ts`; and `chairExchange.test.ts`): at every atom
   with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
@@ -2408,7 +2429,8 @@ interface does under the press, its wider shadow drawn in to half.
   step - an atom selected alone with a picture, a shape, words or a
   molecule in 3D too (until 2026-10-13 it went off alone:
   `dragsSelection`); an atom that is not selected, or is selected alone,
-  moves on its own as before.
+  moves on its own as before. The one group of a chair, a Haworth ring or a
+  Newman pair selected whole goes to one of its places (*Projections*).
 - Dragging the handle turns it about its middle, in steps of 15 degrees, or
   freely after a pause - one undo step. The steps are the drawing's own:
   those of the direction of its first bond, so that a drawing laid out on
@@ -4805,14 +4827,18 @@ All hover-based, as above.
     handle, the arrow lights and a press there bends it at its middle or
     takes hold of the end, lit before or not; nearer the atom, the atom
     does, as anywhere (within a handle, the handle is taken over a bond).
-    Beside the atom it is on, an end shares the place so only once the
-    arrow is lit: unlit, the atom is taken wherever it is pressed. So with
-    an end on a bond: unlit, the bond is taken where the pointer is nearer
-    its line than the handle's centre (`utils/pushHandle`).
+    An end's handle is taken so only while it is seen, the arrow lit or
+    selected. Else what is seen under the pointer is what is pressed: the
+    atom the end is on is taken wherever it is pressed, and a bond the end
+    lies over, its own or another, where the pointer is nearer its line than
+    the handle's centre - the head's own tip is the arrow's
+    (`utils/pushHandle`).
   - A click on its line, its middle or an end's handle selects it, and a
     long press takes hold of it (*Electron-pushing arrows, marks and wires
     are selected*); selected, it is shaded as the selection is and shows
-    its handles, and a drag of it still bends it. An arrow between atoms
+    its handles, and a drag of it still bends it - of its middle's handle
+    always, of its line unless it is selected with what has a place of its
+    own: that drag moves the selection. An arrow between atoms
     is selected the same way.
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and

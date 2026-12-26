@@ -10,6 +10,10 @@ import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
+import { dragSelectedGroup } from "./dragAtom";
+import { newmanTurnable } from "./newmanTurn";
+import { carriedWith, wholeGroup } from "../projections/extend";
+import { selectedOf } from "../store/slices/selectionSlice";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { partTaken } from "./partTaken";
 import { freeSelected } from "./orbitals";
@@ -38,6 +42,13 @@ export const selectionOf = (st: EditorState): Selection => Object.fromEntries(SE
 
 /** How long what goes back where it began, or comes on under the pointer, takes, in ms: as long as the drawing takes to go anywhere (components/DrawnLayout `GLIDE_MS`). */
 export const PUT_BACK_MS = DURATION.move * 1000;
+
+/** The first atom of the group of a chair, a Haworth ring or a Newman pair that is all there is selected, and can go to a place of its own there; else none. */
+function groupHeld(st: EditorState): number | null {
+  if (selectedOf({ ...st, sel: { atoms: new Set(), bonds: new Set() } }).any) return null;
+  const first = wholeGroup(st.model, atomsTaken(st.model, st.sel));
+  return first != null && (carriedWith(st.model, first) || newmanTurnable(st.model, first)) ? first : null;
+}
 
 /**
  * The selection dragged, from the press at `from` (on the screen): moved by
@@ -73,6 +84,10 @@ export const PUT_BACK_MS = DURATION.move * 1000;
  * taken over by the copy key (utils/dragCopy `copyTakesOver`): how far it had
  * gone (`at`), from where this drag goes on, and the selection before it
  * (`was`), put back should it be let go of.
+ *
+ * A group of a projection selected whole, and nothing else - an ethyl on a
+ * chair - is dragged as by its first atom, from place to place of its ring
+ * atom (`groupHeld`; ./dragAtom), whichever of it is pressed.
  */
 export function dragSelection(
   store: EditorStore,
@@ -82,6 +97,9 @@ export function dragSelection(
   step?: { gesture?: string; letGo?: () => void; copy?: Selection; first?: PointerEvent; at?: Pt; was?: Selection },
   mac = IS_MAC,
 ) {
+  const group = step?.first && !step.copy && !step.at ? groupHeld(store.getState()) : null;
+  if (group != null)
+    return dragSelectedGroup(store, toWorld, group, from, step!.first!, (ev) => done(ev, true), (now) => dragSelection(store, toWorld, from, done, { ...step, first: now as PointerEvent, at: { x: 0, y: 0 } }, mac), mac);
   // (the selection as the drag began: what a move moves and a copy is of; and what is put back, a copy let go of)
   const own = selectionOf(store.getState());
   const was = step?.copy ?? step?.was ?? own;

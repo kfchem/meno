@@ -221,10 +221,26 @@ function groupOn(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, movi
   const next = model.bonds.flatMap((b) => (b.a === moving ? [b.b] : b.b === moving ? [b.a] : []));
   if (next.length < 2) return null;
   const rings = projectionsIn({ atoms: model.atoms as Atom[], bonds: model.bonds as Bond[] }).map((f) => f.ring);
-  const stems = next.filter((id) => rings.some((r) => r.includes(id)));
-  if (stems.length !== 1 || rings.some((r) => r.includes(moving))) return null;
+  // (or a Newman pair's: its front or its back atom)
+  const pairs = newmansIn({ atoms: model.atoms as Atom[], bonds: model.bonds as Bond[] });
+  const inPair = (id: number) => pairs.some((p) => p.front === id || p.back === id);
+  const stems = next.filter((id) => rings.some((r) => r.includes(id)) || inPair(id));
+  if (stems.length !== 1 || rings.some((r) => r.includes(moving)) || inPair(moving)) return null;
   const all = hanging(model.bonds, stems[0], moving);
   return all && { stem: stems[0], ids: all.slice(1), turns: !rings.some((r) => all.includes(r[0])) };
+}
+
+/**
+ * The first atom of the one group of a projection the atoms `taken` are, all of it and nothing more: joined to the rest of the drawing by one
+ * bond, to an atom of a chair, a Haworth ring or a Newman pair. None where they are anything else, or one atom, which is dragged by itself.
+ */
+export function wholeGroup(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, taken: ReadonlySet<number>): number | null {
+  if (taken.size < 2) return null;
+  const out = model.bonds.filter((b) => taken.has(b.a) !== taken.has(b.b));
+  if (out.length !== 1) return null;
+  const first = taken.has(out[0].a) ? out[0].a : out[0].b;
+  const group = groupOn(model, first);
+  return group && group.ids.length + 1 === taken.size && group.ids.every((id) => taken.has(id)) ? first : null;
 }
 
 /** Where the atoms that go with `moving` are, it being at `to`. */

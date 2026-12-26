@@ -4,7 +4,8 @@ import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
-import { copyTakesOver, dragCopy, withKeys } from "../utils/dragCopy";
+import { dragCopy } from "../utils/dragCopy";
+import { dragSelection, selectionCarried } from "../utils/dragSelection";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import KeyLight3D from "./KeyLight3D";
 import ScreenShade3D from "./ScreenShade3D";
@@ -32,10 +33,6 @@ import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
-import { guideMove } from "../utils/guiding";
-import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
-import { atomsTaken } from "../utils/selection";
-import { setMembers } from "../workflow/entries";
 import CalcList3D from "./CalcList3D";
 import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
 import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "../../../../lib/calc/asks";
@@ -56,7 +53,7 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
-import { superpositionsIn, wholesOf } from "../utils/superposition3d";
+import { superpositionsIn } from "../utils/superposition3d";
 import { SuperposedGlide } from "../utils/superposedGlide";
 import { memberStyle } from "../utils/memberLook";
 import SuperposedChip3D from "./SuperposedChip3D";
@@ -113,30 +110,9 @@ type Gesture =
       was: Turn3D | undefined;
       /** The latest moves: when, how far each turned, and in how long. */
       recent: { t: number; angle: number; dt: number }[];
-    })
-  | (Press & {
-      kind: "move";
-      from: { x: number; y: number };
-      /** Where each molecule moved stood when the drag began. */
-      ats: { id: number; at: { x: number; y: number } }[];
-      /** The drawing selected with it, and the arrows and pluses among it: where they were. */
-      drawn: {
-        atoms: { id: number; x: number; y: number }[];
-        arrows: { id: number; x: number; y: number }[];
-        pluses: { id: number; x: number; y: number }[];
-        captions: { id: number; x: number; y: number }[];
-        /** The words over those arrows not selected with them, each with its arrow: left where they stand (document `MarkPlaces`). */
-        left: { id: number; arrow: number }[];
-        /** A workflow's sets and steps selected with it: where their frames and cards were. */
-        sets: { id: number; x0: number; y0: number; x1: number; y1: number }[];
-        steps: { id: number; x: number; y: number }[];
-      };
-      key: string;
-      /** What it lines up with as it goes (docs/PRESENTING.md, *Guides*). */
-      guide: ReturnType<typeof guideMove>;
     });
 
-/** A press that has travelled: turning a molecule, or moving what is selected. */
+/** A press that has travelled: turning a molecule - one selected moves with the selection (utils/dragSelection). */
 type Going = Exclude<Gesture, { kind: "press" }>;
 
 /**
@@ -437,8 +413,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       return null;
     };
 
-    // (the move's latest pointer: where a key pressed or let go during it moves it to)
-    let last: PointerEvent | null = null;
     const onMove = (e: PointerEvent) => {
       const s = scrub.current;
       if (s) {
@@ -475,13 +449,13 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);
         setHold(null);
+        const r = dom.getBoundingClientRect();
+        const toPage = (cx: number, cy: number) => {
+          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
+          return { x: q.x, y: q.y };
+        };
         // (the copy key held at the press: it stays, and a copy of it - or of the selection it is in - follows the pointer)
         if (g.copy) {
-          const r = dom.getBoundingClientRect();
-          const toPage = (cx: number, cy: number) => {
-            const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-            return { x: q.x, y: q.y };
-          };
           gesture.current = null;
           const copied = dragCopy(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, (u) => {
             store.getState().endPanHold(u.pointerId);
@@ -491,11 +465,26 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           if (copied) return;
           gesture.current = g;
         }
-        // selected - by the press itself, held, or before - it moves; else it turns
-        const next = store.getState().sel3d.has(g.id) ? moveFrom(g, e) : turnFrom(g, e);
-        gesture.current = next;
-        last = e;
-        setActive({ kind: next.kind, group: next.group });
+        // selected - by the press itself, held, or before - it moves, and all that is selected with it, of every kind, as from anything
+        // else selected (utils/dragSelection); else it turns
+        if (store.getState().sel3d.has(g.id)) {
+          gesture.current = null;
+          const group = [...selectionCarried(store.getState()).molecules3d];
+          for (const id of group) spins.current.delete(id);
+          setActive({ kind: "move", group });
+          dragSelection(store, toPage, { x: g.sx, y: g.sy }, (u) => {
+            store.getState().endPanHold(u.pointerId);
+            setActive(null);
+            swallowClick();
+            hoverAt(u);
+            // (which atom is under the pointer is found once it is let go)
+            movedUnderPointer(camera);
+            invalidate();
+          }, { first: e });
+          return;
+        }
+        gesture.current = turnFrom(g, e);
+        setActive({ kind: "turn", group: [g.id] });
         return;
       }
       if (g.kind === "turn") {
@@ -511,33 +500,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           (r) => e.timeStamp - r.t <= RECENT_MS,
         );
         gesture.current = { ...g, x: e.clientX, y: e.clientY, t: e.timeStamp, axis, recent };
-      } else {
-        last = e;
-        moveBy(g, e);
-      }
-      invalidate();
-    };
-    // (what is selected moved as far as the pointer `e` has gone, with the keys it holds)
-    const moveBy = (g: Extract<Going, { kind: "move" }>, e: PointerEvent) => {
-      {
-        const p = pageOf(e);
-        const d = g.guide.step(p.x - g.from.x, p.y - g.from.y, e);
-        const dx = d.x;
-        const dy = d.y;
-        const by = <T extends { id: number; x: number; y: number }>(t: T) => ({ id: t.id, x: t.x + dx, y: t.y + dy });
-        const solids = g.ats.map(({ id, at }) => ({ id, at: { x: at.x + dx, y: at.y + dy } }));
-        // (the drawing selected with it goes with it, and a workflow's sets and steps, in the same step)
-        if (g.drawn.atoms.length || g.drawn.sets.length || g.drawn.steps.length) {
-          store.getState().moveAtoms(g.drawn.atoms.map(by), g.key, {
-            arrows: g.drawn.arrows.map(by),
-            pluses: g.drawn.pluses.map(by),
-            captions: g.drawn.captions.map(by),
-            wordsLeft: g.drawn.left,
-            molecules3d: solids,
-            sets: g.drawn.sets.map((b) => ({ id: b.id, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
-            steps: g.drawn.steps.map(by),
-          });
-        } else store.getState().moveMolecules3d(solids, g.key);
       }
       invalidate();
     };
@@ -547,47 +509,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       spins.current.delete(g.id);
       return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
     };
-    // ...and on one selected, it moves it and all that is selected with it -
-    // the drawing selected, and the arrows and pluses among it, too
-    const moveFrom = (g: Press, e: PointerEvent): Going => {
-      const st = store.getState();
-      // (a set selected takes what it holds along, selected or not)
-      const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
-      const held = sets.map((b) => setMembers(st, b));
-      // (one of a superposition selected takes the others along: utils/superposition3d)
-      const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...held.flatMap((h) => h.molecules)]));
-      const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
-      const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
-      const withDrawing = takenAtoms.size > 0;
-      // (the arrows, "+" signs and words among the atoms taken, and those selected for themselves)
-      const among = selectionScheme(st, takenAtoms);
-      for (const id of group) spins.current.delete(id);
-      const r = dom.getBoundingClientRect();
-      const from = pageAt(((g.sx - r.left) / r.width) * 2 - 1, -(((g.sy - r.top) / r.height) * 2 - 1), camera);
-      return {
-        ...g,
-        group,
-        kind: "move",
-        from: { x: from.x, y: from.y },
-        ats: st.molecules3d.filter((x) => group.includes(x.id)).map((x) => ({ id: x.id, at: { ...x.at } })),
-        drawn: {
-          atoms: withDrawing ? st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y })) : [],
-          arrows: among.arrows.map((a) => ({ id: a.id, x: a.x, y: a.y })),
-          pluses: among.pluses.map((x) => ({ id: x.id, x: x.x, y: x.y })),
-          captions: among.captions.map((x) => ({ id: x.id, x: x.x, y: x.y })),
-          // (the words over an arrow it carries that are not in it themselves: left where they stand)
-          left: wordsLeft(st.captions, among.arrows, among.captions),
-          sets: sets.map((b) => ({ id: b.id, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 })),
-          steps: st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y })),
-        },
-        key: `move-3d-${g.id}-${e.timeStamp}`,
-        guide: guideMove(store, (cx, cy) => {
-          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-          return { x: q.x, y: q.y };
-        }, { x: g.sx, y: g.sy }),
-      };
-    };
-
     const onDown = (e: PointerEvent) => {
       if (gesture.current) return;
       // what the press is on, as it is now: a molecule can have come to stand
@@ -681,11 +602,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       } catch {}
       gesture.current = null;
       store.getState().endPanHold(e.pointerId);
-      if (g.kind === "move") {
-        g.guide.end();
-        // (a mark between two bonds the move has left apart taken away, in its own step - of the drawing it carried, if any - chem/crossings)
-        if (g.drawn.atoms.length) store.getState().settleMove(g.key, g.drawn.atoms.map((a) => a.id));
-      }
       setActive(null);
       setHold(null);
       const st = store.getState();
@@ -742,12 +658,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       store.getState().setHoveredMeasure3d(null);
     };
 
-    // (the keys during a move, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
-    //  the copy key, a copy of what is selected dragged on instead, what it is of gliding back - a selection drag from here on: utils/dragCopy)
     const onKey = (k: KeyboardEvent) => {
       const g = gesture.current;
       // (Escape - or undo, which sends it - turns one being turned back to how it was: no step of the document's, so none to take back)
-      if (g?.kind === "turn" && k.key === "Escape" && k.type === "keydown") {
+      if (g?.kind === "turn" && k.key === "Escape") {
         k.preventDefault();
         k.stopPropagation();
         gesture.current = null;
@@ -758,36 +672,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         swallowRelease();
         movedUnderPointer(camera);
         invalidate();
-        return;
       }
-      if (!g || g.kind !== "move" || !last || k.key === "Escape") return;
-      if (copiesOnDrag(k, IS_MAC)) {
-        const r = dom.getBoundingClientRect();
-        const toPage = (cx: number, cy: number) => {
-          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-          return { x: q.x, y: q.y };
-        };
-        const p = pageOf(last);
-        const at = g.guide.step(p.x - g.from.x, p.y - g.from.y, last);
-        const own = g.drawn.atoms.length || g.drawn.sets.length || g.drawn.steps.length;
-        const took = copyTakesOver(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, at, withKeys(last, k), () => (own ? store.getState().dropMoveAtoms(g.key) : store.getState().dropGesture(g.key)), (u) => {
-          store.getState().endPanHold(u.pointerId);
-          swallowClick();
-          invalidate();
-        });
-        if (took) {
-          gesture.current = null;
-          g.guide.end();
-          setActive(null);
-          setHold(null);
-        }
-        return;
-      }
-      last = withKeys(last, k);
-      moveBy(g, last);
     };
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointerup", onUp);
@@ -800,7 +687,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (held != null) store.getState().endPanHold(held);
       dom.removeEventListener("dblclick", onDouble);
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);

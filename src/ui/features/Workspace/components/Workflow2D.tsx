@@ -1765,8 +1765,8 @@ export default function Workflow2D() {
   };
   /**
    * A press on a wire: a click selects it, as a click selects anything (docs/WORKFLOWS.md, *Wires*); Ctrl (⌘) with it adds it to the
-   * selection or takes it out; held still, it is taken hold of. A drag from it moves the view, as on the page beside it - selected,
-   * too: a wire goes where its ends are, and moves only with them.
+   * selection or takes it out; held still, it is taken hold of. A drag from it moves the view, as on the page beside it - selected
+   * alone, too: a wire goes where its ends are - and, selected with what has a place of its own, the selection.
    */
   const pressWire = (id: number, ev: PointerEvent) => {
     if (ev.button !== 0) return;
@@ -1776,7 +1776,6 @@ export default function Workflow2D() {
       toggle: () => store.getState().toggleFlowSel({ wire: id }),
       drag: () => {},
       holdsView: false,
-      movesSelected: false,
       held: { kind: "wire", id },
     });
   };

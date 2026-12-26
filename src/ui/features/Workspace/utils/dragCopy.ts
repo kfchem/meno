@@ -103,8 +103,8 @@ export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) =
 
 /** The thing pressed moved from `from`, as the selection is - selected alone first where it is not selected - kept on one axis while Shift is held. */
 /**
- * A thing dragged by a way of its own - an arrow or words alone, a molecule in
- * 3D with what is selected - turned into a copy by the copy key during the
+ * A thing dragged by a way of its own - an arrow or words alone - turned
+ * into a copy by the copy key during the
  * drag (docs/EDITOR-2D.md, *Selecting*): what was pressed selected as a copy
  * from the press would have it, its own move taken back (`takeBack`), and a
  * selection drag going on from as far as it had gone (`at`), turned at once -

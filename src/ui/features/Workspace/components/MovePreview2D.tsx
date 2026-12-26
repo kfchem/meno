@@ -54,6 +54,9 @@ export default function MovePreview2D() {
   const wasFreeRef = useRef(false);
   const freeStartRef = useRef<{ x: number; y: number } | null>(null);
   const freeT0Ref = useRef(0);
+  // (kept to its snaps again - the key let go of, or an atom come under it: eased from where it was shown, since when)
+  const backFrom = useRef<{ x: number; y: number; t0: number } | null>(null);
+  const shownAt = useRef<{ x: number; y: number } | null>(null);
   const FREE_DUR_MS = FREE_BLEND_S * 1000;
   // Dropped where the pointer is on an atom it may become (utils/dropMerge),
   // the dragged atom is shown there - what the drop will do - easing in and
@@ -81,6 +84,8 @@ export default function MovePreview2D() {
     if (!moveDrag.active || moveDrag.atomId == null || !moveDrag.pointer) {
       angVelRef.current = 0;
       lastActiveRef.current = false;
+      wasFreeRef.current = false;
+      backFrom.current = null;
       mergeOnto.current = null;
       mergeSeenRef.current = 0;
       return;
@@ -119,7 +124,7 @@ export default function MovePreview2D() {
       pySnap = ptr.y;
     // (free, but never on an atom: there it keeps to the snap, as the drop does)
     // (a projection's group too, held still: eased from its position to the pointer, as the drop goes there - utils/dropOutcome)
-    const isFree = (moveDrag as any).mode === "free" && !onAnotherAtom(others as any, moving.id, ptr, bondL);
+    const isFree = (moveDrag.mode === "free" || !!moveDrag.keyFree) && !onAnotherAtom(others as any, moving.id, ptr, bondL);
     // (a projection's group: the position it will rest at - projections/extend; its own, where an atom stands on the one the pointer is
     //  nearest to and the drop leaves it - utils/dropOutcome)
     const place = deg === 1 ? projectionDrop(model as any, moving.id, ptr) : null;
@@ -215,22 +220,33 @@ export default function MovePreview2D() {
     // Apply free-mode blend (snap -> free) with a short ease-out
     let pxPrev = pxSnap,
       pyPrev = pySnap;
+    const at = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (isFree) {
-      const now =
-        typeof performance !== "undefined" ? performance.now() : Date.now();
+      backFrom.current = null;
       if (!wasFreeRef.current) {
         freeStartRef.current = { x: pxSnap, y: pySnap };
-        freeT0Ref.current = now;
+        freeT0Ref.current = at;
       }
-      const t = Math.min(1, (now - freeT0Ref.current) / FREE_DUR_MS);
+      const t = Math.min(1, (at - freeT0Ref.current) / FREE_DUR_MS);
       const s = easeOutCubic(t);
       const start = freeStartRef.current ?? { x: pxSnap, y: pySnap };
       pxPrev = start.x + (ptr.x - start.x) * s;
       pyPrev = start.y + (ptr.y - start.y) * s;
       // Once in free, ignore snap center
       centerRef.current = null;
+    } else if (deg === 1) {
+      // (one with more bonds springs back from the pointer by itself)
+      if (wasFreeRef.current && shownAt.current) backFrom.current = { ...shownAt.current, t0: at };
+      const back = backFrom.current;
+      if (back) {
+        const s = easeOutCubic(Math.min(1, (at - back.t0) / FREE_DUR_MS));
+        pxPrev = back.x + (pxSnap - back.x) * s;
+        pyPrev = back.y + (pySnap - back.y) * s;
+        if (s >= 1) backFrom.current = null;
+      }
     }
     wasFreeRef.current = isFree;
+    shownAt.current = { x: pxPrev, y: pyPrev };
 
     // Where the pointer is on an atom it may become: shown there already (not a projection's group on its way to a position, which the drop
     // puts there: utils/dropOutcome)
