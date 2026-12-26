@@ -247,6 +247,15 @@ describe("Descriptors on molecules in 3D", () => {
     expect(step.ran).toMatchObject({ ok: true, said: "3 of 5 with values \u00b7 2 set aside (1: its hydrogens are not in its file; 1: its bond orders are not known and its hydrogens are not in its file)" });
   });
 
+  it("gives an entry whose hydrogens can go on in one way only its hydrogens, says so, and works its values out with them", async () => {
+    // (methanol's two heavy atoms among waters; methylamine's, which may be protonated, set aside as before)
+    const methanol = { ...bare(2, 20), atoms: [{ el: "C", x: 20, y: 0, z: 0 }, { el: "O", x: 21.43, y: 0, z: 0 }] };
+    const { step, out, rest } = await ran([water(1, 0), methanol, bare(3, 40)]);
+    expect((asked[0].entries as { atoms: { el: string }[] }[]).map((e) => e.atoms.map((a) => a.el).join(""))).toEqual(["OHH", "COHHHH"]);
+    expect([out.map((m) => m.atoms.length), whys(rest).map(([, why]) => why)]).toEqual([[3, 6], ["its hydrogens are not in its file"]]);
+    expect(step.ran).toMatchObject({ ok: true, said: "2 of 3 with values \u00b7 1 set aside (1: its hydrogens are not in its file) \u00b7 Hydrogens added: CH4O" });
+  });
+
   it("sets aside an entry that cannot be made ready for any other reason, with that reason, and never stops for it", async () => {
     const { step, out, rest } = await ran([called("one", water(1, 0)), called(UNREADY, water(2, 20)), called("two", water(3, 40))]);
     expect(asked.map((a) => a.entries.length)).toEqual([2]);

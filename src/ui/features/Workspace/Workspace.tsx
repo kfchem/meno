@@ -87,6 +87,7 @@ import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, 
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completeness";
+import { hydrogensAddedSaid, withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/markdown";
@@ -2671,6 +2672,10 @@ function WorkspaceContent({
             skeletons={(ids) => {
               const state = store.getState();
               return carriedOf(state).filter((m, i) => ids.includes(state.molecules3d[i].id) && isSkeleton(m)).length;
+            }}
+            hydrogensAdded={(ids) => {
+              const whole = carriedOf(store.getState(), ids).flatMap((m) => withHydrogensOneWay(m) ?? []);
+              return { count: whole.length, said: hydrogensAddedSaid(whole) };
             }}
             bare={(ids, marked) => {
               const state = store.getState();

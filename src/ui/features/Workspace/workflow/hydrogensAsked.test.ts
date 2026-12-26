@@ -4,7 +4,7 @@ import { protonationOf } from "../chem/protonate";
 import type { Molecule3D } from "../store/types";
 import { ASIDE, askedAs, asks, asksHydrogens, drawnForAll, wordsForAll, wordsOf } from "./asked";
 import { setEntries } from "./entries";
-import { formsOf, hydrogensAsked, PROTONATION_CHOSEN, sitesSaid } from "./hydrogensAsked";
+import { formsOf, hydrogensAsked, hydrogensGiven, PROTONATION_CHOSEN, sitesSaid } from "./hydrogensAsked";
 import { speciesOf } from "../../../../lib/io/writers";
 import { smilesMeaningKey } from "./hydrogensAsked.fixtures";
 
@@ -89,6 +89,29 @@ describe("a step that needs whole molecules asks of those without hydrogens", ()
     expect(now.left!.asked[0]).toMatchObject({ kind: "hydrogens", said: "no hydrogens: carboxyl, amine", atoms: [0, 3, 4], bonds: [], every: 0 });
     expect(now.left!.asked[0].choices).toHaveLength(4);
     expect(given([toluene]).left).toBeUndefined();
+  });
+
+  it("those that can take their hydrogens in one way only are given them before anything is asked, in their places, and it is said", () => {
+    const now = hydrogensGiven(setEntries([glycine, toluene], "molecules"), [glycine, toluene]);
+    expect([now.entries.map((e) => [e.from, !!e.skeleton, e.atoms.length]), now.added]).toEqual([[[1, true, 5], [2, false, 15]], "Hydrogens added: C7H8"]);
+    // (chosen by nobody, so not said to be)
+    expect(now.entries[1].properties?.[PROTONATION_CHOSEN]).toBeUndefined();
+    expect(hydrogensAsked(now.entries, [glycine, toluene], { answers: undefined })).toMatchObject({ waits: 1, entries: [{ from: 2 }], refused: [] });
+    expect(hydrogensGiven(setEntries([glycine], "molecules"), [glycine])).toEqual({ entries: setEntries([glycine], "molecules") });
+  });
+
+  it("a compound's conformers are given them all, each on its own geometry, or none: where one stands as no molecule with them would", () => {
+    const chain = (y: number) => [0, 0, 0, 1.5, 0, 0, 2.1, y, 0];
+    const ethanol = { id: 4, atoms: ["C", "C", "O"].map((el, i) => ({ el, x: chain(1.3)[3 * i], y: chain(1.3)[3 * i + 1], z: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }], at: { x: 0, y: 0 } } as Molecule3D;
+    const of = (frame: number[], set: "conformers" | "molecules") => {
+      const m = { ...ethanol, frames: [frame] };
+      const now = hydrogensGiven(setEntries([m], set), [m]);
+      return [now.entries.map((e) => [e.atoms.length, e.xyz[7]]), now.added];
+    };
+    expect(of(chain(1.25), "conformers")).toEqual([[[9, 1.3], [9, 1.25]], "Hydrogens added: C2H6O"]);
+    expect(of(chain(0), "conformers")).toEqual([[[3, 1.3], [3, 0]], undefined]);
+    // (two compounds of a set, each by itself)
+    expect(of(chain(0), "molecules")).toEqual([[[9, 1.3], [3, 0]], "Hydrogens added: C2H6O"]);
   });
 
   it("of none whose sites leave one form alone, whichever of two alike has the hydrogen: left to be refused as before", async () => {

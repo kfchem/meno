@@ -1237,10 +1237,18 @@ stereoisomer is meant, and only of the structures that leave something open.
   chose it (`protonation_chosen`); its energy, and what a calculation said
   of it without them, are left out. One set aside by the answer has not
   failed (*Failed entries*). The molecule that came in is not
-  changed. Refused as before, with nothing asked: one whose bond orders are
-  not known, that has some of its hydrogens, or that has nothing to choose
-  (toluene); one with more than 24 forms, for which the hydrogens are added
-  on the page; and all inside a Repeat. Steps that pair entries (*Path
+  changed. One whose hydrogens can go on in one way only (toluene; the rule is
+  in WORKSPACE.md, *Hydrogens that can go on in one way only*) is not asked
+  about: it is given them (`hydrogensGiven`), inside a Repeat too and by a step
+  that works values out of each entry, and the step's line says what was added,
+  *Hydrogens added: C7H8*, each formula once and three at the most. The line is
+  kept with the run (`StepRunning.added`): a run opened again takes the entries
+  it was started with, and one that added none takes them without. Refused as
+  before, with nothing asked: one whose bond orders are not known, that has some
+  of its hydrogens, or that has no site to ask about and is not known to have
+  one way only (succinimide); one with more than 24 forms, for which the
+  hydrogens are added on the page; and, inside a Repeat, all that would be
+  asked about. Steps that pair entries (*Path
   search*, *Barrier*, *Optimise to a saddle point*) do not ask it, their
   geometries having to hold the same atoms.
 - **Electrons in no bond, paired or not.** *Check structures* with *Electrons

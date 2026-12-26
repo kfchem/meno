@@ -405,6 +405,7 @@ function readRunning(v: unknown): StepRunning | undefined {
   const over = (r as { over?: unknown }).over;
   const note = (r as { note?: unknown }).note;
   const paired = (r as { paired?: unknown }).paired;
+  const added = (r as { added?: unknown }).added;
   const adopted = adoptedIn((r as { adopted?: unknown }).adopted);
   // (those its plugin refused as it prepared the others' jobs: kept to be said failed when it ends)
   // (and those the chemist's answers set aside, to be said so)
@@ -427,6 +428,7 @@ function readRunning(v: unknown): StepRunning | undefined {
         ...(typeof over === "string" && over ? { over: over.slice(0, 300) } : {}),
         ...(typeof note === "string" && note ? { note: note.slice(0, 300) } : {}),
         ...(typeof paired === "string" && paired ? { paired: paired.slice(0, 300) } : {}),
+        ...(typeof added === "string" && added ? { added: added.slice(0, 300) } : {}),
         ...(refused.length ? { refused } : {}),
         ...(passed.length ? { passed } : {}),
         ...(asks ? { asks } : {}),

@@ -32,6 +32,7 @@ import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { hydrogenIsotope } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { isSkeleton } from "../utils/completeness";
+import { hydrogensAddedSaid, withHydrogensOneWay } from "./hydrogensOneWay";
 import { editorModelOf, processFileContent } from "../utils/io";
 import type { Arrow, Grown3D, Model, Molecule3D, Plus, Turn3D } from "../store/types";
 import { turnOnto } from "../utils/align3d";
@@ -1356,13 +1357,22 @@ export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: bo
  * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
  * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
  * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
- * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton).
+ * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton) -
+ * unless it can take them in one way only: drawn with them, which is said (./hydrogensOneWay).
  * Which of the formula's atoms each of the molecule's is, the reading itself says; of the plugin's answer it is read from both
  * (lib/chem/tiedAtoms).
  */
 export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
   if (m.atoms.length > MOST_DRAWN) throw new Error(`It has ${m.atoms.length.toLocaleString("en")} atoms, and a formula is drawn of a molecule of ${MOST_DRAWN} at the most.`);
-  if (isSkeleton(m)) throw new Error(skeletonWhy());
+  if (isSkeleton(m)) {
+    // (the frame drawn alone, given them; the molecule in 3D stays as it is, tied to the drawing by the atoms it has)
+    const xyz = placesOf(m, frame);
+    const { frames: _f, energies: _e, calc: _c, ...alone } = m;
+    const whole = withHydrogensOneWay({ ...alone, atoms: m.atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })) });
+    if (!whole) throw new Error(skeletonWhy());
+    const f = await formulaOf(plugin, whole, 0, style);
+    return { ...f, link: f.link.slice(0, m.atoms.length), unsaid: [`${hydrogensAddedSaid([whole])}.`, ...f.unsaid], doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
+  }
   const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
   const asked = async () => {
     const chem = await plugin().catch(() => null);

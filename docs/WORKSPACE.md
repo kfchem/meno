@@ -4430,6 +4430,33 @@ that draws a molecule in 3D as a formula). Pure logic in
   water, or an atom by itself that is no ion, is bare (`bareOf`,
   `lib/chem/chainHydrogens.ts`). Its charge, spin and formula are not
   stated until then.
+- **Hydrogens that can go on in one way only** (the maintainer's ruling). A
+  skeleton whose hydrogens can go on in one way only, as toluene's can, is not
+  refused: it is given them, and one short line says so where the refusal
+  stood, *Hydrogens added: C7H8*: on a step's line (WORKFLOWS.md, *A molecule
+  in 3D without its hydrogens*), with the drawing that *Draw as formula* makes,
+  and in the Export card for a plugin's writer. What goes on is a copy; the
+  molecule on the page, its atoms' places and its bonds' orders stay as they
+  are. In any doubt it is asked about, or refused, as above.
+  `lib/chem/hydrogensOneWay.ts` lists what is known to have one way, never what
+  has two. The hydrogens go on carbon, on silicon, on an alcohol's O, on an
+  amide's N (on one acyl carbon, and else on a saturated or an aromatic one),
+  and on a pyrrole's N where no N of the molecule has a multiple bond. No atom
+  may have a site of *How it is protonated*, a metal's bond, an unpaired
+  electron, no neighbour, or more bonds than it can have; a charge is taken only
+  where it is a nitro group's, an aromatic N-oxide's, an azide's, an
+  isocyanide's, or an onium's or a borate's with four bonds. Refused with no
+  site to ask about: a carbon that stands flat with three single bonds (a
+  trityl), or whose single bond is as short as a double one; a carbon at the end
+  of a multiple bond to N or O (HCN or cyanide, formaldehyde or carbon
+  monoxide); a CH between two of acyl, cyano, imine, sulfonyl and phosphoryl
+  groups, or beside a nitro group; a CH2 between an N and another heteroatom,
+  which may be a carbene's; imides, sulfonamides, N-hydroxy compounds, enols,
+  sulfinic and boronic acids, selenols, alkylphosphines, cyanohydrins, and an
+  alcohol between two perfluorinated carbons. The bonds' orders have to be known:
+  not estimated, and, for a pyrrole's N, not given as aromatic. Of a molecule of
+  several frames, the frame drawn or worked at is judged by itself; a compound's
+  conformers in a step are given them all or none.
 
 ## Risks
 

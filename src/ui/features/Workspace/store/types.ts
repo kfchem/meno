@@ -1417,6 +1417,8 @@ export type StepRunning = {
   note?: string;
   /** How a step of two inputs paired them, where it is said on its line: "paired in order, by place", two conformer sets paired by their places (programs `programEntries`). */
   paired?: string;
+  /** What hydrogens were added to entries that came without theirs and could take them in one way only, as its line says it: "Hydrogens added: C7H8" (hydrogensAsked `hydrogensGiven`); none, where none were - and so taken again as it ran. */
+  added?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
   refused?: { entry: number; kind: FailureKind; why: string; aside?: true }[];
   /** Of a step that asks: the questions it left waiting, how many of what came in wait, those answered with what was chosen, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */

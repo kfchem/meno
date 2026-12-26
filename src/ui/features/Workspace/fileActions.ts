@@ -54,6 +54,7 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, ty
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
+import { withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
@@ -1387,10 +1388,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
           const chosen = carriedOf(state, molecules);
           if (!chosen.length) throw new Error(`There is no molecule in 3D to write as ${writer.name}.`);
-          // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it - lib/chem/skeleton)
-          const skeletons = chosen.filter(isSkeleton).length;
+          // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it
+          //  - lib/chem/skeleton - unless it can take its hydrogens in one way only: written with them, as its card says)
+          const whole = chosen.map((m) => withHydrogensOneWay(m) ?? m);
+          const skeletons = whole.filter(isSkeleton).length;
           if (skeletons) throw new Error(skeletonWhy(skeletons));
-          const text = await (await readerClient(plugin)).write(writer.id, fileNameOf(path), [writtenOf(chosen, style3dOf(state))], options);
+          const text = await (await readerClient(plugin)).write(writer.id, fileNameOf(path), [writtenOf(whole, style3dOf(state))], options);
           await writeDocument(path, text);
           return;
         }
