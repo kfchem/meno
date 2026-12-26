@@ -4,12 +4,12 @@
  */
 import * as THREE from "three";
 import type { MeasureMark } from "../../../../lib/chem/layout2d";
-import type { Style3D } from "../../../../lib/chem/style3d";
+import { bondRadiusOf, type Style3D } from "../../../../lib/chem/style3d";
 import { COLORS } from "../../../theme/colors";
 import { partedValues, VALUE_CHIP, valueAt, valueChipSize, valuesPlaced, VALUES_APART_PX } from "../pageGl/valueChip";
 import { pagePx } from "../pageGl/units";
 import type { Carried3D, Molecule3D } from "../store/types";
-import { frameOf, heightOf, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
+import { frameOf, heightOf, isForming, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { PAGE_PX } from "./pageScale";
 import { seenAt, type Eye } from "./page";
 
@@ -85,16 +85,19 @@ export function measureText(kind: MeasureKind, value: number): string {
  *   within it, the value beyond the arc's middle.
  * - A torsion angle: the same about the middle bond, at its middle, from
  *   the first atom's side to the last's.
+ * A distance along a forming bond marked (`forming`): no line of its own -
+ * the bond's dashed stick is that - and its value beside the stick
+ * (`besideStick`).
  */
 export type MeasureMarks = { lines: THREE.Vector3[]; dashed: boolean; fan: THREE.Vector3[]; label: THREE.Vector3 };
 
 /** How many steps an arc is drawn in. */
 const ARC_STEPS = 24;
 
-export function measureMarks(places: ArrayLike<number>, atoms: number[]): MeasureMarks {
+export function measureMarks(places: ArrayLike<number>, atoms: number[], forming?: Molecule3D["forming"]): MeasureMarks {
   const p = atoms.map((i) => at(places, i));
   if (p.length === 2) {
-    return { lines: [p[0], p[1]], dashed: true, fan: [], label: p[0].clone().add(p[1]).multiplyScalar(0.5) };
+    return { lines: isForming({ forming }, atoms[0], atoms[1]) ? [] : [p[0], p[1]], dashed: true, fan: [], label: p[0].clone().add(p[1]).multiplyScalar(0.5) };
   }
   // the arc's middle, its two ends' ways out of it, and how far out it is drawn
   let centre: THREE.Vector3;
@@ -135,6 +138,9 @@ export function measureMarks(places: ArrayLike<number>, atoms: number[]): Measur
   const middle = from.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(normal, angle / 2));
   return { lines, dashed: false, fan, label: centre.clone().addScaledVector(middle, radius * 1.6) };
 }
+
+/** How far from its point a measurement's value has a stick of radius `r` to stand clear of: a distance's along a forming bond, that bond's; else none. */
+export const besideStick = (m: Pick<Molecule3D, "forming">, atoms: readonly number[], r: number): number => (atoms.length === 2 && isForming(m, atoms[0], atoms[1]) ? r : 0);
 
 /** A line from `a` to `b` (world units) cut into a distance's dashes, each as its two ends. */
 export function dashesOf(a: THREE.Vector3, b: THREE.Vector3): [THREE.Vector3, THREE.Vector3][] {
@@ -204,7 +210,7 @@ export function measurePictureMarks(m: Carried3D, style: Style3D, eye?: Eye): Me
   const made = measures
     .filter((x) => x.atoms.length >= 2 && x.atoms.every((i) => i >= 0 && i < n && !hidden[i]))
     .map((x) => {
-      const marks = measureMarks(places, x.atoms);
+      const marks = measureMarks(places, x.atoms, m.forming);
       const lines = piecesOf(marks);
       const fan: MeasureMark["fan"] = [];
       for (let k = 0; k + 2 < marks.fan.length; k += 3) fan.push([seen(marks.fan[k]), seen(marks.fan[k + 1]), seen(marks.fan[k + 2])]);
@@ -221,9 +227,9 @@ export function measurePictureMarks(m: Carried3D, style: Style3D, eye?: Eye): Me
         color: COLORS.highlight,
         chip: { w: pagePx(w), h: pagePx(h) },
       };
-      return { mark, own: x.atoms.map((i) => down(seen(at(places, i)))) };
+      return { mark, own: x.atoms.map((i) => down(seen(at(places, i)))), stick: besideStick(m, x.atoms, bondRadiusOf(style[look]) * WORLD_PER_ANGSTROM * mag) };
     });
-  const placed = valuesPlaced(made.map(({ mark, own }) => valueAt(down(mark.label), own, mark.text, PAGE_PX)), PAGE_PX);
+  const placed = valuesPlaced(made.map(({ mark, own, stick }) => valueAt(down(mark.label), own, mark.text, PAGE_PX, undefined, stick)), PAGE_PX);
   return made.map(({ mark }, k) => ({ ...mark, label: down(placed[k].at) }));
 }
 

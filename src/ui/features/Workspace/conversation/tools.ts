@@ -518,6 +518,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
         frame: frameShownOf(m, view) + 1,
         frames: framesIn(m),
         ...(m.measures?.length ? { measures: m.measures.map((x) => ({ atoms: x.atoms.map((a) => a + 1), ...measureRead(placesOf(m, frameShownOf(m, view)), x.atoms) })) } : {}),
+        ...(m.forming?.length ? { forming: m.forming.map((pair) => pair.map((a) => a + 1)) } : {}),
         ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree" } } : {}),
         ...(m.calc
           ? {

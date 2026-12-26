@@ -222,6 +222,23 @@ describe("another frame shown by a conversation", () => {
 });
 
 describe("measured by a conversation", () => {
+  it("a forming bond marked on two atoms and let go, its bonds as they were, each answered and said - and refused where it changes nothing", async () => {
+    const p = page();
+    const bonds = p.molecule(1).bonds;
+    await sent(p, set({ id: "molecule:1", forming: [4, 1] }), read("molecule:1"));
+    expect(answers(p)[0]).toEqual({ id: "molecule:1", forming: [4, 1], marked: true });
+    expect(lastRead(p)).toMatchObject({ forming: [[1, 4]] });
+    expect(p.molecule(1).forming).toEqual([[0, 3]]);
+    expect(p.molecule(1).bonds).toEqual(bonds);
+    expect(p.store.getState().talking[p.id]).toMatchObject({ changes: "Added a forming bond, as one undo step.", lit: { molecules3d: [1] } });
+    await sent(p, set({ id: "molecule:1", forming: [1, 4] }), set({ id: "molecule:1", forming: [2, 2] }), set({ id: "molecule:1", forming: [1, 99] }), set({ id: "molecule:1", show: 2, marked: false }));
+    for (const [k, why] of [[2, "marked so already"], [3, "Name each atom once"], [4, "Number them from 1 to"], [5, "Only a forming bond is marked or not"]] as const) expect(JSON.stringify(answers(p)[k])).toContain(why);
+    await sent(p, set({ id: "molecule:1", forming: [1, 4], marked: false }), read("molecule:1"));
+    expect(answers(p)[6]).toEqual({ id: "molecule:1", forming: [1, 4], marked: false });
+    expect(lastRead(p)).not.toHaveProperty("forming");
+    expect(p.molecule(1)).not.toHaveProperty("forming");
+  });
+
   it("a distance, an angle and a torsion angle - 1.5 angstroms, 90 and 90 degrees - added as the person's Measure adds them, one step", async () => {
     const p = page();
     const steps = p.doc.steps().back.length;

@@ -18,6 +18,7 @@ const NOUNS = {
   molecule3d: ["molecule in 3D", "molecules in 3D"],
   superposition: ["superposition", "superpositions"],
   measure: ["measurement in 3D", "measurements in 3D"],
+  forming: ["forming bond in 3D", "forming bonds in 3D"],
   frame: ["conformer or frame", "conformers or frames"],
   table: ["table", "tables"],
   tableColumn: ["column of a table", "columns of tables"],

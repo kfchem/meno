@@ -7,7 +7,7 @@ import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { ChainsChange } from "../../../../../lib/chem/biopolymer";
 import type { EditorState, Growing3D, Grown3D, Look3D, Model, Molecule3D, Rising3D, Turn3D } from "../types";
-import { chosenPath, lookOf, reachOf, solidOf, bondsAt, reachOverFrames, withGrowth, withLooks } from "../../utils/molecule3d";
+import { chosenPath, isForming, lookOf, reachOf, solidOf, bondsAt, reachOverFrames, withGrowth, withLooks } from "../../utils/molecule3d";
 import { editedCopy, isResult, movingAtoms, placesOf, stereoAfter, withValue } from "../../utils/edit3d";
 import { withoutParts } from "../../utils/partOf3d";
 import { kindOf } from "../../utils/measure3d";
@@ -647,6 +647,17 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       if (!chosen || !atoms) return;
       get().measure3d(chosen.id, atoms);
       set((prev) => ({ ...prev, chosen3d: null }));
+    },
+    formingChosen3d: () => {
+      const { chosen3d: chosen, molecules3d } = get();
+      const m = chosen && molecules3d.find((x) => x.id === chosen.id);
+      const atoms = m && chosenPath(m, chosen);
+      if (!chosen || !m || atoms?.length !== 2) return;
+      get().setForming3d(m.id, [atoms[0], atoms[1]], !isForming(m, atoms[0], atoms[1]));
+      set((prev) => ({ ...prev, chosen3d: null }));
+    },
+    setForming3d: (id: number, atoms: readonly [number, number], on: boolean) => {
+      doc.edit(on ? "forming bond" : "remove forming bond", (d) => ops.setForming3d(d, id, atoms, on));
     },
     measure3d: (id: number, atoms: readonly number[], ordered = false) => {
       const m = doc.getState().molecules3d?.find((x) => x.id === id);

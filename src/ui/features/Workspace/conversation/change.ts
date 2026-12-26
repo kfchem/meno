@@ -142,6 +142,7 @@ export type PageCalls = Pick<
   | "setFrame3d"
   | "keepFrames3d"
   | "measure3d"
+  | "setForming3d"
   | "setMeasure3d"
   | "joinGroup"
   | "addSolid"

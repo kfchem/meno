@@ -43,7 +43,7 @@ function biopolymerWithout(bp: Biopolymer, to: readonly (number | null)[]): { bp
 
 /**
  * A molecule without some of its atoms (`gone`), their bonds with them. A
- * measure of one of them goes; so does what a calculation said of it - its
+ * measure of one of them goes, and a forming bond to one; so does what a calculation said of it - its
  * energies, its results - which was of all its atoms. Where it stands on
  * the page is as it was: its middle moves, and the caller says where it is
  * then seen (./molecule3d `heldAs`).
@@ -53,7 +53,7 @@ export function withoutAtoms(m: Molecule3D, gone: ReadonlySet<number>): Molecule
   const to = placesWithout(m.atoms.length, gone);
   const isGone = (i: number) => to[i] == null;
   const bondTo = placesWithout(m.bonds.length, new Set(m.bonds.flatMap((b, k) => (isGone(b.a1) || isGone(b.a2) ? [k] : []))));
-  const { frames, biopolymer, fileResidues, chainsDrawn, hydrogensAdded, ligandOrders, unknownOrders, measures, drawnFrom, centres, stereo, atomNumbers, mapFrames, locants, mirrors, together, calc: _calc, energies: _energies, zero: _zero, converged: _converged, imaginary: _imaginary, ...rest } = m;
+  const { frames, biopolymer, fileResidues, chainsDrawn, hydrogensAdded, ligandOrders, unknownOrders, measures, forming, drawnFrom, centres, stereo, atomNumbers, mapFrames, locants, mirrors, together, calc: _calc, energies: _energies, zero: _zero, converged: _converged, imaginary: _imaginary, ...rest } = m;
   const atoms = kept(m.atoms, to);
   const chains = biopolymer && biopolymerWithout(biopolymer, to);
   // (what is chosen to be seen of its chains, in either look: said of the residues that are left)
@@ -61,6 +61,7 @@ export function withoutAtoms(m: Molecule3D, gone: ReadonlySet<number>): Molecule
   const drawn = chains && chainsDrawn ? Object.entries(chainsDrawn).flatMap(([look, said]) => { const left = drawnOf(said, chains.bp, residueAt); return left ? [[look, left] as const] : []; }) : [];
   const added = hydrogensAdded?.map((h) => ({ ...h, atoms: now(h.atoms, to) })).filter((h) => h.atoms.length);
   const measured = measures?.filter((x) => !x.atoms.some(isGone)).map((x) => ({ ...x, atoms: now(x.atoms, to) }));
+  const joined = forming?.flatMap(([a, b]): [number, number][] => (isGone(a) || isGone(b) ? [] : [[to[a]!, to[b]!]]));
   const about = centres?.filter((c) => !isGone(c.metal) && !c.atoms.some(isGone)).map((c) => ({ metal: to[c.metal]!, atoms: now(c.atoms, to) }));
   const numbered = atomNumbers?.atoms ? { ...atomNumbers, atoms: now(atomNumbers.atoms, to) } : atomNumbers;
   const inOne = together ? atomsTogether(atoms.flatMap((a) => [a.x, a.y, a.z])) : 0;
@@ -78,6 +79,7 @@ export function withoutAtoms(m: Molecule3D, gone: ReadonlySet<number>): Molecule
     ...(ligandOrders ? { ligandOrders: chains ? nowBy(ligandOrders, chains.residues) : ligandOrders } : {}),
     ...(unknownOrders ? { unknownOrders: now(unknownOrders, to) } : {}),
     ...(measured?.length ? { measures: measured } : {}),
+    ...(joined?.length ? { forming: joined } : {}),
     ...(drawnFrom ? { drawnFrom: kept(drawnFrom, to) } : {}),
     ...(about?.length ? { centres: about } : {}),
     ...(stereo

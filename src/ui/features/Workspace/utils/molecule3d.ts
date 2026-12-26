@@ -165,7 +165,7 @@ export const VALUE_SLACK_PX = 3;
 export const VALUE_OFF_PX = 3;
 
 /** A measurement's value on the screen: its point (`o`), its half size, the way off it it goes where it must (a distance's square to its line, an angle's out from its atoms), and where it stood last about its point, if it has been placed. */
-export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout };
+export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout; /** The half width of a stick its point is on, on the screen: it stands beside that, never on it. */ stick?: number };
 
 /**
  * Where the measurements' values are to stand about their points, in
@@ -192,7 +192,9 @@ export function valueSpots(values: readonly ValueAt[], page = 1): SpotAbout[] {
     const home: SpotAbout = { a: v.was?.a ?? Math.atan2(v.way.y, v.way.x), r: 0 };
     const off = v.was && v.was.r > 0;
     let goal: SpotAbout;
-    if (off && into(boxAt(v, home)) < -slack) goal = home;
+    const beside = v.stick ? labelSpot(v.o, v.stick + VALUE_OFF_PX * page, v.half, v.way, [], placed) : null;
+    if (beside) goal = { a: Math.atan2(beside.y - v.o.y, beside.x - v.o.x), r: Math.hypot(beside.x - v.o.x, beside.y - v.o.y) };
+    else if (off && into(boxAt(v, home)) < -slack) goal = home;
     else if (off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
     else if (!off && into(boxAt(v, home)) <= slack) goal = home;
     else {
@@ -567,8 +569,14 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   return v;
 }
 
-/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`. */
-export type DrawnBond = ParsedBond & { endpoints?: number[] };
+/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`; or a forming bond's dashed stick (`drawnBonds`). */
+export type DrawnBond = ParsedBond & {
+  endpoints?: number[];
+  /** The dashed stick of the forming bond marked so (`formingKey`), and the bond, by its place in the list, whose place it takes: none, where its two atoms are not bonded. */
+  dashed?: { mark: string; over: number | null };
+  /** Drawn as the dashed stick of the forming bond marked so, in place of its own lines. */
+  under?: string;
+};
 
 const centreBonds = new WeakMap<readonly ParsedBond[], { centres: Molecule3D["centres"]; bonds: DrawnBond[] }>();
 
@@ -594,6 +602,40 @@ export function withCentres(m: Pick<Molecule3D, "atoms" | "centres">, bonds: Par
   );
   const out = extra.length ? [...bonds, ...extra] : bonds;
   centreBonds.set(bonds, { centres: m.centres, bonds: out });
+  return out;
+}
+
+/** Two atoms marked as joined by a forming bond, whichever of them is said first. */
+export const formingKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+/** Whether two of a molecule's atoms are marked as joined by a forming bond. */
+export const isForming = (m: Pick<Molecule3D, "forming">, a: number, b: number): boolean => !!m.forming?.some(([p, q]) => formingKey(p, q) === formingKey(a, b));
+
+const formingBonds = new WeakMap<readonly ParsedBond[], { forming: Molecule3D["forming"]; bonds: DrawnBond[] }>();
+
+/**
+ * The bonds drawn for `bonds` of molecule `m`: those, each in its place;
+ * its sticks to centres after them (`withCentres`); and after those a
+ * dashed stick for each forming bond marked on it (`Molecule3D.forming`) -
+ * where its two atoms are bonded, in place of that bond's own lines
+ * (`under`). The bonds themselves, where it has neither.
+ */
+export function drawnBonds(m: Pick<Molecule3D, "atoms" | "centres" | "forming">, bonds: ParsedBond[]): DrawnBond[] {
+  const all: DrawnBond[] = withCentres(m, bonds);
+  // (bonds that hold them already, as they are: never twice)
+  if (!m.forming?.length || all.some((b) => b.dashed)) return all;
+  const known = formingBonds.get(all);
+  if (known && known.forming === m.forming) return known.bonds;
+  const n = m.atoms.length;
+  const marked = new Map(m.forming.filter(([a, b]) => a !== b && [a, b].every((i) => Number.isInteger(i) && i >= 0 && i < n)).map(([a, b]) => [formingKey(a, b), { a1: a, a2: b, over: null as number | null }]));
+  const out = all.map((b, i): DrawnBond => {
+    const mark = b.endpoints?.length ? undefined : marked.get(formingKey(b.a1, b.a2));
+    if (!mark) return b;
+    mark.over = i;
+    return { ...b, under: formingKey(b.a1, b.a2) };
+  });
+  for (const [mark, { a1, a2, over }] of marked) out.push({ a1, a2, order: 1, dashed: { mark, over } });
+  formingBonds.set(all, { forming: m.forming, bonds: out });
   return out;
 }
 
@@ -784,6 +826,40 @@ export function linesOf(order: number): number {
   return order === 2 ? 2 : order === 3 ? 3 : 1;
 }
 
+/** How many dashes a forming bond's stick has, whatever its length - so that along a path it grows and shrinks, and none comes or goes. Even: a gap at its middle, each dash wholly one atom's colour. */
+export const FORMING_DASHES = 4;
+/** The gap between two of them, as a part of a dash. */
+const FORMING_GAP = 0.6;
+
+/** How many lines a bond is drawn with, a forming bond's its dashes. */
+const linesDrawn = (b: DrawnBond): number => (b.dashed ? FORMING_DASHES : linesOf(b.order));
+
+/** Each line drawn for `bonds`, in the order `bondLines` gives them: its bond, by its place among them, and the atoms whose colours its two ends take - a dash's both the nearer atom's. */
+export function drawnLines(bonds: readonly DrawnBond[]): { bond: number; a: number; b: number }[] {
+  return bonds.flatMap((b, bond) =>
+    Array.from({ length: linesDrawn(b) }, (_, k) => {
+      if (!b.dashed) return { bond, a: b.a1, b: b.a2 };
+      const near = k < FORMING_DASHES / 2 ? b.a1 : b.a2;
+      return { bond, a: near, b: near };
+    }),
+  );
+}
+
+/** A forming bond's dashes from `a` to `b`, between the balls of radii `ra` and `rb` there: the first and the last meeting them, as a stick does. */
+function formingDashes(a: THREE.Vector3, b: THREE.Vector3, r: number, ra: number, rb: number): BondLine[] {
+  const along = b.clone().sub(a);
+  const length = along.length();
+  const [from, to] = [ra, rb].map((ball) => Math.sqrt(Math.max(0, ball * ball - r * r)));
+  const dash = (length - from - to) / (FORMING_DASHES + (FORMING_DASHES - 1) * FORMING_GAP);
+  // (balls that meet: nothing of it between them)
+  if (!(dash > 1e-6)) return Array.from({ length: FORMING_DASHES }, () => ({ a: a.clone(), b: b.clone(), r: 0 }));
+  along.divideScalar(length);
+  return Array.from({ length: FORMING_DASHES }, (_, k) => {
+    const s = from + k * dash * (1 + FORMING_GAP);
+    return { a: a.clone().addScaledVector(along, s), b: a.clone().addScaledVector(along, s + dash), r };
+  });
+}
+
 /** One line of a bond: from where to where, how thick. */
 export type BondLine = {
   a: THREE.Vector3;
@@ -799,12 +875,23 @@ export type BondLine = {
  * Each bond's lines, from atom to atom about the molecule's centre: a single
  * bond one, of radius `r`; a double bond two, and a triple three, thinner,
  * side by side - in the plane of a neighbouring atom, so that a double bond
- * lies in the plane its atoms make.
+ * lies in the plane its atoms make. A forming bond (`drawnBonds`) its
+ * dashes, between the atoms' balls (`balls`, their radii), and the bond in
+ * whose place it is no thickness - or, one coming or going, as far as it is
+ * there (`level`, 0 to 1, by its mark).
  */
-export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?: readonly (BondEnds | null)[] | null, one = false): BondLine[] {
+export function bondLines(
+  m: Molecule3D,
+  places: Float32Array,
+  r: number,
+  ends?: readonly (BondEnds | null)[] | null,
+  one = false,
+  forming: { balls?: (atom: number) => number; level?: (mark: string) => number } = {},
+): BondLine[] {
+  const levelOf = (mark: string) => forming.level?.(mark) ?? 1;
   const near: number[][] = m.atoms.map(() => []);
   for (const b of m.bonds as DrawnBond[]) {
-    if (b.endpoints?.length) continue;
+    if (b.endpoints?.length || b.dashed) continue;
     near[b.a1].push(b.a2);
     near[b.a2].push(b.a1);
   }
@@ -820,6 +907,11 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     const b = at(bond.a2);
+    if (bond.dashed) {
+      const level = levelOf(bond.dashed.mark);
+      for (const l of formingDashes(a, b, r, forming.balls?.(bond.a1) ?? 0, forming.balls?.(bond.a2) ?? 0)) lines.push({ ...l, r: l.r * level });
+      continue;
+    }
     const n = linesOf(bond.order);
     if (n === 1) {
       lines.push({ a, b, r });
@@ -888,6 +980,13 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     for (const o of offsets) lines.push({ a: a.clone().addScaledVector(across, o), b: b.clone().addScaledVector(across, o), r: thin });
+  }
+  const bonds = m.bonds as DrawnBond[];
+  if (bonds.some((b) => b.under)) {
+    drawnLines(bonds).forEach(({ bond }, k) => {
+      const mark = bonds[bond].under;
+      if (mark) lines[k].r *= 1 - levelOf(mark);
+    });
   }
   return lines;
 }

@@ -1603,6 +1603,10 @@ value set moves atoms as the person's typed one does.
   of the frames `read` gives. Which frame is shown is the view's, as the
   chip's is; a conversation's is kept as a step besides (`keepFrames3d`),
   so that *Discard* and undo show again the frame shown before.
+- **A forming bond**, `{"forming": [1, 5]}`: two atoms, numbered from 1
+  as `read` lists them, marked as *Forming bond* marks them
+  (`setForming3d`; docs/WORKSPACE.md, *A forming bond*); with `"marked":
+  false`, no longer. `read` gives the pairs marked (`forming`).
 - **A measurement**, `{"measure": [1, 2, 3]}`: two atoms a distance, three
   an angle, four a torsion angle, numbered from 1 as `read` lists them -
   Meno's own atom order - and measured in the frame shown, as *Measure*

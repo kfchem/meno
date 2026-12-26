@@ -416,6 +416,9 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const two = onParts("2 atoms", 2, { atom: 2 });
     expect(two.lines).toEqual(["2 atoms"]);
     expect(two.listed).toEqual(["Measure distance", "Set distance…"]);
+    // (a forming bond marked on the two, or its mark taken off: after them, one in the other's place)
+    for (const [on, name] of [[false, "Forming bond"], [true, "Remove forming bond"]] as const)
+      expect(onParts("2 atoms", 2, { atom: 2 }, { molecule3d: molecule3d({ chosen: 2, onSetChosen: none, forming: { on, run: none } }) }).listed).toEqual(["Measure distance", "Set distance…", name]);
     const three = onParts("3 atoms", 3, { atom: 2 }, { stereo: { name: "Show R/S of 3 atoms", run: none } });
     expect(three.listed).toEqual(["Measure angle", "Set angle…", "Show R/S of 3 atoms"]);
     // (a line between what is measured and what is shown on them)

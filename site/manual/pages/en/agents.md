@@ -95,7 +95,7 @@ the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and
 and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` is atom:12, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for rewrite.
 A set gives its rows by name;
 a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`).
-A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), and its measures with their values in that frame.
+A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), its measures with their values in that frame, and the pairs of atoms marked as joined by a forming bond (forming).
 A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1;
 "every" one, or "aside", the row set aside.
 With more than read gives at once (moreQuestions), answer those, then read again.
@@ -253,7 +253,9 @@ a positive turn anticlockwise as seen from the axis's positive end), x then y th
 "show" - which of its frames is shown, counted from 1;
 "measure" - a distance, an angle or a torsion angle of its atoms, numbered from 1 as read lists them, measured in the frame shown;
 with "value", set to it as the person types one: the side of the last atom named moves, and a result - a conformer set, a calculation's - is never changed: the answer names the copy made beside it.
-Read gives back its "turn" (a quaternion `[x, y, z, w]`), the "frame" it shows and its "measures".
+"forming" - two of its atoms marked as joined by a forming or breaking bond, drawn as a dashed stick;
+with "marked": false, no longer: a mark of the picture, its bonds as they were.
+Read gives back its "turn" (a quaternion `[x, y, z, w]`), the "frame" it shows, its "measures" and its "forming" bonds.
 The answer says what Meno now reads where it differs.
 "delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms, electron arrows or orbitals (relation:5, as read gives them) - `{"command": "delete", "ids": ["atom:3", "bond:7"]}`;
 a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.
@@ -399,6 +401,8 @@ Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".
 - `"show": {"type": "integer", "minimum": 1}` - The frame to show, counted from 1 as its chip counts them, of the frames read gives
 - `"measure": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 4}` - Its atoms by number from 1, in the order read lists them
 - `"value": {"type": "number"}` - With measure: a distance in angstroms, an angle or a torsion angle in degrees
+- `"forming": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2}` - Its two atoms by number from 1, in the order read lists them
+- `"marked": {"type": "boolean"}` - With forming: false takes the mark off
 - `"ids": {"type": "array", "items": {"type": "string", "maxLength": 200}, "minItems": 1, "maxItems": 200}` - Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14
 - `"by": {"type": "object"}` - How far, along the page and up it, in its units (a bond is drawn 1.8 long): `{"x": 4, "y": 0}`
 - `"places": {"type": "object"}` - Each atom's place by its name, as read gives places: `{"atom:3": {"x": 12.5, "y": 8}}`
