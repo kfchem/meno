@@ -14,13 +14,13 @@
  * once it is read a while after (lib/work/keptWorker `AGAIN_MS`).
  */
 import { create } from "zustand";
-import { constitutionKey, identity, notStated, type IdentityInput } from "../../../../lib/chem/identity";
+import { constitutionKey, identity, notStated, type Identity, type IdentityInput } from "../../../../lib/chem/identity";
 import { keptWorker, LetGo } from "../../../../lib/work/keptWorker";
 import { NO_ANSWER_CAME, NOT_YET } from "../../../../lib/table";
 import { cageLabelled } from "./cageLabelled";
 
 /** An identity found; `late`: not worked out, its `text` the same as no other's. */
-export type Found = { text: string; complete: boolean; late?: true };
+export type Found = Identity & { late?: true };
 /**
  * What is asked of a structure: its identity, or its constitution's key (lib/chem/identity `constitutionKey`) as the text, or
  * which of its cage atoms the CIP labels (chem/cageLabelled).
@@ -64,6 +64,8 @@ let telling: ReturnType<typeof setTimeout> | null = null;
 /** How many answers have landed since the app started, or been asked for again: what shows an answer reads it, and renders again when it moves. */
 export const useIdentitiesAnswered = create<{ answered: number }>(() => ({ answered: 0 }));
 
+/** How many characters an answer takes. */
+const sizeOf = (f: Found): number => f.text.length + (f.cut?.length ?? 0);
 const keyOf = (input: IdentityInput, kind: Asked) => `${kind}|${JSON.stringify(input)}`;
 /** What is asked, worked out here. */
 const hereNow = (input: IdentityInput, kind: Asked): Found =>
@@ -77,11 +79,11 @@ const fresh = (input: IdentityInput, kind: Asked): boolean => kind !== "cage lab
 
 function keep(key: string, found: Found): Found {
   known.set(key, found);
-  held += key.length + found.text.length;
+  held += key.length + sizeOf(found);
   for (const [k, f] of known) {
     if (held <= KEPT_MOST || k === key) break;
     known.delete(k);
-    held -= k.length + f.text.length;
+    held -= k.length + sizeOf(f);
   }
   return found;
 }
@@ -92,7 +94,7 @@ function had(key: string): Found | undefined {
   if (!found) return undefined;
   known.delete(key);
   if (found.late && !worker.givenUp(key)) {
-    held -= key.length + found.text.length;
+    held -= key.length + sizeOf(found);
     return undefined;
   }
   known.set(key, found);

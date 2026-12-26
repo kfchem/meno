@@ -236,6 +236,38 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
       for (const [x, y] of [[f, o], [o, f]]) expect(orderedAs(x)(y)).toEqual({ order: own(m.atoms.length) });
     });
 
+    /** `m` with an unpaired electron on its `n`-th N, or `el`, its charge there written or not. */
+    const cationAt = (m: Molecule, n: number, written = false, el = "N"): Molecule => {
+      const at = m.atoms.flatMap((a, i) => (a.el === el ? [i] : []))[n];
+      return { ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, radical: "doublet" as const, ...(written ? { charge: 1 } : {}) } : a)) };
+    };
+
+    it.each([
+      ["N,N,N',N'-tetramethyl-p-phenylenediamine", "CN(C)C1=CC=C(C=C1)N(C)C"],
+      ["N,N-dimethyl-p-phenylenediamine, its two N's unlike", "CN(C)C1=CC=C(C=C1)N"],
+      ["N,N,N',N'-tetramethylbenzidine", "CN(C)C1=CC=C(C=C1)C1=CC=C(C=C1)N(C)C"],
+    ])("the radical cation of %s, its electron at one N or at the other: one, its charge written in both, in one or in neither", (_, smiles) => {
+      const m = standing(smiles);
+      for (const [p, q] of [[true, true], [true, false], [false, false]])
+        for (const [x, y] of [[cationAt(m, 0, p), cationAt(m, 1, q)], [cationAt(m, 1, p), cationAt(m, 0, q)]]) expect(orderedAs(x)(y), `${p} ${q}`).toEqual({ order: own(m.atoms.length) });
+    });
+
+    it("two all the same where no system of bonds leads from the one N to the other, where only the electron or a second one is another, and of a neutral radical", () => {
+      const across = standing("CN(C)C1CCC(CC1)N");
+      expect(orderedAs(cationAt(across, 0))(cationAt(across, 1))).toHaveProperty("why");
+      const m = standing("CN(C)C1=CC=C(C=C1)N");
+      // (the molecule itself, not ionised; both N's ionised)
+      expect(orderedAs(m)(cationAt(m, 0))).toHaveProperty("why");
+      expect(orderedAs(cationAt(m, 0))(cationAt(cationAt(m, 0), 1))).toHaveProperty("why");
+      // (an aminyl of two bonds and no charge, and its electron at the N of three bonds, which has one)
+      const aminyl = hydrogensOn(standing("CN(C)C1=CC=C(C=C1)[NH]"), (el) => el === "C");
+      const bared = { ...aminyl, atoms: aminyl.atoms.map(({ radical: _r, ...a }) => a) };
+      expect(orderedAs(cationAt(bared, 1))(cationAt(bared, 0))).toHaveProperty("why");
+      // (methylhydroquinone less the H of its one O-H or of the other, neither listed: an H moved, not a charge)
+      const quinol = hydrogensOn(standing("CC1=CC(O)=CC=C1O"), (el) => el === "C");
+      expect(orderedAs(cationAt(quinol, 0, false, "O"))(cationAt(quinol, 1, false, "O"))).toHaveProperty("why");
+    });
+
     it("acetamidinium, its hydrogens not listed but stated, no charge written, in a rough geometry: an ion for sure", () => {
       const m = hydrogensOn(standing("CC(N)=[NH2+]"), () => false);
       const [f, o] = [m, writtenAs(m, "[C]C(=[N+])[N]")].map((x) => bare(x));

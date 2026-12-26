@@ -107,11 +107,12 @@ describe("the two hands of a ring on a metal are two compounds", () => {
   it("a SMILES searched for never finds the other hand", async () => {
     const one = await placed(pair("Fe", "@", "@@"));
     const other = await placed(pair("Fe", "@@", "@"));
-    // (nor yet its own: a complex written atom by atom and one drawn on its ring's middle are told apart, hand or none)
+    // (and finds its own, drawn on its ring's middle or atom by atom)
     const query = (smiles: string) => identity(structureInputOf(drawnFromSmiles(smiles)).input).text;
     const [q, r] = [query(pair("Fe", "@", "@@")), query(pair("Fe", "@@", "@"))];
     expect(q).not.toBe(r);
     for (const [of, not] of [[q, other], [r, one]] as const) expect([textOf(not), textOf(byLines(not))]).not.toContain(of);
+    for (const [of, own] of [[q, one], [r, other]] as const) expect([textOf(own), textOf(byLines(own))]).toEqual([of, of]);
   });
 
   it("a structure's key says the hand: mirrored in place another, turned or cleaned up the same; of like groups as before", async () => {

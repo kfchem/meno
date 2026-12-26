@@ -1,7 +1,7 @@
 import { ELEMENTS, elementOf, singleBondRadius } from "../lib/chem/elements";
 import type { Molecule, ParsedAtom, ParsedBond, StereoGroup } from "../lib/chem/molecule";
 import { readSDfile, type CtMolecule } from "../lib/chem/ctfile";
-import { withoutUnbound } from "../lib/chem/metalBonds";
+import { atMetals, withoutUnbound } from "../lib/chem/metalBonds";
 import { stereoGroupNamed } from "../lib/chem/perception/stereo/configuration";
 import { frontsRead } from "../lib/chem/frontEdgeSgroup";
 import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
@@ -120,11 +120,13 @@ export function bondsByDistance(atoms: readonly { el: string; x: number; y: numb
  * The pairs of atoms `bondsByDistance` bonds, from where they stand - x, y
  * and z in turn, `xyz` - and what they are: those within reach
  * (`pairsInReach`, in its order), but a metal's with an atom that does not
- * bind it (lib/chem/metalBonds). `radii` are the atoms' own (`bondRadii`),
+ * bind it, and with those a metal holds from farther off, unless a step is
+ * given another reach (lib/chem/metalBonds). `radii` are the atoms' own (`bondRadii`),
  * for one who asks of the same atoms again: a trajectory's frames.
  */
 export function bondedPairs(xyz: ArrayLike<number>, els: readonly string[], radii: ArrayLike<number> = bondRadii(els), reach = BOND_REACH, floor = REACH_FLOOR): number[] {
-  return withoutUnbound(pairsInReach(xyz, radii, reach, floor), xyz, els, radii);
+  const near = pairsInReach(xyz, radii, reach, floor);
+  return withoutUnbound(reach === BOND_REACH && floor === REACH_FLOOR ? atMetals(near, xyz, els) : near, xyz, els, radii);
 }
 
 /**

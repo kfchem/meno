@@ -1284,7 +1284,12 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   that marks one on the page (`perception/overBonded.ts`), hydrogens and
   unpaired electrons a file states counted -, and a carbon that lacks one bond
   where the carbons' hydrogens are listed, has a charge for sure, and is asked
-  for no length. As much charge is in both, written or not: a quinone is not its
+  for no length. Such a charge goes with an unpaired electron too, with no bond
+  changed: the radical cation of a p-phenylenediamine is one with its electron
+  at the one N or at the other, its charge written or not. (To a compound's
+  identity, a drawing with the electron on the one of two unlike N's and one
+  with it on the other are two still.)
+  As much charge is in both, written or not: a quinone is not its
   hydroquinone. (What nothing in the record tells is not known: an acid whose
   O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
   a disordered crystal gives them, is taken for the ion; and an amidinium or a

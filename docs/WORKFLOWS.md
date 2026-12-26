@@ -592,7 +592,9 @@ Where the drawing does not say, the step says so and does not guess:
 - **A metal's own electrons.** A transition metal's d electrons are never called
   a radical's (IUPAC, *Compendium of Chemical Terminology*, *radical*). They are
   taken as paired where the d count says so - d0, an oxo's double bond two
-  charges (MnO4-, OsO4), d10, and the d8 of a second- or third-row metal with
+  charges (MnO4-, OsO4), a cyclopentadienyl, an allyl and a hydride one each
+  (Cp2TiCl2, Cp2ZrHCl), an alkene, a diene and an arene none, however they are
+  bound to the metal in the drawing; d10, and the d8 of a second- or third-row metal with
   four donors, square planar: Pd(II), Pt(II), Rh(I), Ir(I), Au(III) - and
   otherwise the structure is kept and the step's line counts it: *2 not checked
   for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,
@@ -4773,10 +4775,12 @@ its `id` alone.
   whether a group is written by its label. Clean-up, which draws the same
   structure afresh, keeps a record as it is. Where its wedges cannot be
   read (drawn crossed, or at an atom of three bonds that keeps no configuration
-  of its own: *Centres by a lone pair*, docs/EDITOR-2D.md) or its identity is
-  not worked out in full, the identity does not hold its configuration, so
-  the drawing's own key is in `of` too: any change to the drawing is taken
-  for a change of structure.
+  of its own: *Centres by a lone pair*, docs/EDITOR-2D.md), the identity does
+  not hold its configuration, so the drawing's own key is in `of` too: any
+  change to the drawing is taken for a change of structure. Where its identity
+  is not worked out in full, `of` is made of what is the same however its
+  atoms are numbered (docs/WORKFLOWS-FOUNDATION.md, *Identity*, `cut`), and
+  Clean-up keeps the record there too.
   Edited since - an atom, a charge, a mass or a bond changed, an atom
   taken away or added, the configuration turned to its mirror image (a
   ring's metal put on its other face among them), a
@@ -4989,7 +4993,12 @@ the build settled:
   page (*A large set of structures drawn*).
 - **Remove duplicates** are judged by `identity()` (lib/chem/identity), which
   also says when the canonical search ran out of steps. The set then says
-  how many products a duplicate may have been missed among.
+  how many products a duplicate may have been missed among. A complex is one
+  however its ligands are drawn on the metal: of ferrocene by lines, by arrows,
+  by its rings' middles, by its labels or typed whole, one is kept
+  (docs/WORKFLOWS-FOUNDATION.md, *a ligand bound to a metal face-on*). So is a
+  radical whichever atom of its pi system its unpaired electron and its charge
+  are drawn on (*an unpaired electron in a pi system*, there).
 - **Known answers against RDKit.** The fixture
   (`workflow/testdata/enumerate.rdkit.json`, made by
   `scripts/identity/rdkit.py`) holds each product of the cases in

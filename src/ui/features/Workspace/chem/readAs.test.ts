@@ -18,14 +18,12 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/engineLayout.ts": 8,
   // (an atom holding a group passed by first: `a.abbrev || isMetal(a.el)`)
   "ui/features/Workspace/chem/etaBound.ts": 1,
-  // (the drawing read, `drawingOf`, made through readAs)
-  "ui/features/Workspace/chem/identityOf.ts": 2,
+  // (the drawing read, `drawingOf`, made through readAs; and identity's input, made so: which of its arrangements an older file's key was made with - readBefore)
+  "ui/features/Workspace/chem/identityOf.ts": 3,
   // (the atoms of the MOL blocks the plugin made of a structure, halvesMade: a file's atoms, each an element - a held group went out written through readAs)
   "ui/features/Workspace/chem/openStereo.ts": 1,
   // (the centre an arrangement mark is put on, a metal or a six-bond main-group atom - an element's symbol, no label: arrangementSaid)
   "ui/features/Workspace/utils/arrangement.ts": 1,
-  // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keysOf)
-  "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
   // (a layout's input, made by layoutJob through readAs: groupsRound)
   "ui/features/Workspace/chem/skeletonKept.ts": 1,
   // (the drawing read, `drawingOf`, made through readAs: which centres of five or six state their shape - shapesOfDrawing)

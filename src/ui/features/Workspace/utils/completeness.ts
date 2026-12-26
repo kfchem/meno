@@ -17,6 +17,7 @@ import { bareOf, chainsHaveHydrogens, type Bare } from "../../../../lib/chem/cha
 import { residueKind, standardName } from "../../../../lib/chem/chainResidues";
 import { chainResidues, isCap } from "../../../../lib/chem/residueBonds";
 import { BONDS_CHANGED, changedLines } from "../../../../lib/chem/bondsChanged";
+import { leftOpen } from "../../../../lib/chem/metalBonds";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
@@ -92,6 +93,32 @@ export function bondsChangedMarks(m: Pick<Molecule3D, "properties" | "numbers" |
     const more = of.length - NUMBERS_SAID;
     return `Conformer${of.length > 1 ? "s" : ""} ${of.slice(0, NUMBERS_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}: ${line}`;
   });
+}
+
+/** The most distances left open that are said one by one, the rest counted. */
+const OPEN_SAID = 3;
+const OPEN_SAYS = { "H-H": "H2 or two hydrides", "Mn-O": "bonded or not" } as const;
+const saidOpen = new WeakMap<object, { atoms: object; lines: string[] }>();
+
+/**
+ * What a molecule whose bonds were found from its atoms' distances says of those at a metal that say neither a bond nor none (lib/chem/metalBonds
+ * `leftOpen`), a line to each kind: "Mn-O at 2.45 Å: bonded or not, left open". Of one whose file or drawing states its bonds, nothing.
+ */
+export function leftOpenMarks(m: Pick<Molecule3D, "atoms" | "bonds" | "bondOrders">): string[] {
+  if (!m.bondOrders || m.bondOrders === "assigned") return [];
+  const known = saidOpen.get(m.bonds);
+  if (known?.atoms === m.atoms) return known.lines;
+  const by = new Map<keyof typeof OPEN_SAYS, number[]>();
+  for (const { a, d } of leftOpen(m.bonds.flatMap((b) => (b.a1 < b.a2 ? [b.a1, b.a2] : [b.a2, b.a1])), m.atoms.flatMap((x) => [x.x, x.y, x.z]), m.atoms.map((x) => x.el))) {
+    const kind = m.atoms[a].el === "H" ? "H-H" : "Mn-O";
+    by.set(kind, [...(by.get(kind) ?? []), d]);
+  }
+  const lines = [...by].map(([kind, ds]) => {
+    const more = ds.length - OPEN_SAID;
+    return `${kind} at ${ds.sort((p, q) => p - q).slice(0, OPEN_SAID).map((d) => d.toFixed(2)).join(", ")} Å${more > 0 ? ` and ${more} more` : ""}: ${OPEN_SAYS[kind]}, left open`;
+  });
+  saidOpen.set(m.bonds, { atoms: m.atoms, lines });
+  return lines;
 }
 
 /** The most atoms a molecule's bond orders are sought for from its shape, at once: more, and they are left unknown. */

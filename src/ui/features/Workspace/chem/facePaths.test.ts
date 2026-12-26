@@ -66,6 +66,8 @@ function byLines(m: Model, depth = true): Model {
 /** `m` with its rings drawn flat: no depth, no edge in front. */
 const flat = (m: Model): Model => ({ atoms: m.atoms.map((a) => without(a, "z") as typeof a), bonds: m.bonds.map((b) => (b.display ? (without(b, "display", "narrow") as typeof b) : b)) });
 const written = (m: Model) => writeMolfile(forFlatReaders(m), { title: "x" });
+/** A V3000 text with each entry on one line, however long. */
+const inOneLine = (text: string) => text.replace(/-\nM {2}V30 /g, "");
 const opened = (text: string) => moleculesToEditorModel(readMoleculesFromText(text, "mol")).model as Model;
 /** Each hand told by the atoms' numbers from 1 in the order `ids` gives: a drawing's against that of its text read again. */
 const handsBy = (m: Model, ids: readonly number[]) => {
@@ -149,6 +151,110 @@ describe("a file keeps the face of a ring its metal is on", () => {
     const back = new Set([3, 4]);
     const marked: Model = { ...P, atoms: P.atoms.map((a) => (back.has(a.id) ? { ...a, sgroups: [{ id: 900, type: "DAT", field: { name: RING_FIELD, data: ["front"] } }] } : a)) };
     expect(written(marked)).toBe(written(P));
+  }, 60_000);
+
+  describe("and the edge of a ring fused to it", () => {
+    const edge = (m: Model) => m.bonds.flatMap((b) => (b.display ? [`${[b.a, b.b].sort((p, q) => p - q)} ${b.order} ${b.display} ${b.narrow ?? ""}`] : [])).sort();
+    const over = (m: Model, axis: "vertical" | "horizontal" = "vertical") => {
+      const { store } = pageOf(m);
+      store.getState().turnOver(new Set(m.atoms.map((a) => a.id)), axis);
+      return store.getState().model;
+    };
+    const indenyl = (six: string) => `C[C]12[CH]3[CH]4[C]5(${six}9)[C]19[Fe]23451678${CP}`;
+    const naphthalene = `[C]%11%12(C)[CH]%13[CH]%14[CH]%15[C]%16(C=CC=C9)[C]%11%179.[Cr]%12%13%14%15%16%17([C-]#[O+])([C-]#[O+])[C-]#[O+]`;
+    const sgroups = (text: string) => inOneLine(text).split("\n").filter((l) => l.includes(RING_FIELD));
+    const besides = (text: string) => inOneLine(text).split("\n").filter((l) => l.includes("front beside")).length;
+
+    it("comes back as drawn, in V3000 and V2000, an SD and an RXN file: an indenyl, its saturated kin, a naphthalene", async () => {
+      // (the five-membered ring's edge by hand: the methyl's carbon 2 behind, the ring's fusion atoms 5 and 10 in front once turned over, and the four carbons 6 to 9 with them)
+      const six = ["5,10 1 bold ", "5,6 1 bold ", "6,7 2 bold ", "7,8 1 bold ", "8,9 2 bold ", "9,10 1 bold "];
+      const P = over(await placed(indenyl("C=CC=C")));
+      expect(edge(P)).toEqual(expect.arrayContaining(six));
+      for (const m of [P, mirrored(P), over(await placed(indenyl("CCCC")), "horizontal"), over(await placed(naphthalene))]) {
+        expect(edge(m).filter((e) => e.includes("bold")).length).toBeGreaterThanOrEqual(6);
+        const text = written(m);
+        expect(besides(text)).toBe(1);
+        for (const back of [opened(text), moleculesToEditorModel(readMoleculesFromText(writeSdf(forFlatReaders(m)), "sdf")).model as Model]) {
+          expect(edge(back)).toEqual(edge(m));
+          expect(hands(back)).toBe(hands(m));
+          expect(back.atoms.some((a) => a.sgroups)).toBe(false);
+          expect(sgroups(written(back))).toEqual(sgroups(text));
+        }
+        const step = buildEditorModelFromRXN(writeRxnfile({ reactants: [forFlatReaders(m)], products: [forFlatReaders(m)], reagents: [] })).model as Model;
+        expect(edge(step)).toHaveLength(2 * edge(m).length);
+        const lined = byLines(m);
+        const v2000 = written(lined);
+        expect(v2000).toContain("V2000");
+        expect(edge(opened(v2000))).toHaveLength(edge(lined).length);
+        expect(hands(opened(v2000))).toBe(hands(m));
+      }
+    }, 120_000);
+
+    it("is written only where one is drawn, and an older file, with none said, reads as before", async () => {
+      const P = await placed(indenyl("C=CC=C"));
+      expect(besides(written(P))).toBe(0);
+      const m = over(P);
+      const older = inOneLine(written(m)).split("\n").filter((l) => !l.includes("front beside")).join("\n").replace(/(COUNTS \d+ \d+) 3 /, "$1 2 ");
+      expect(edge(opened(older))).toEqual(edge(m).filter((e) => !/\b[6-9]\b.*(bold|wedge)/.test(e)));
+      expect(hands(opened(older))).toBe(hands(m));
+    }, 60_000);
+
+    it("goes with the ring's own where another program put the drawing's mirror image in its place, and is data on atoms of no such ring", async () => {
+      const text = inOneLine(written(over(await placed(indenyl("C=CC=C")))));
+      // (each x turned to its other sign: the front no longer shows the face written)
+      const flipped = text.replace(/^(M {2}V30 \d+ (?:C|Fe|\*) )(-?)([\d.]+)/gm, (_, head: string, sign: string, x: string) => `${head}${sign ? "" : "-"}${x}`);
+      const back = opened(flipped);
+      expect(edge(back).filter((e) => /\b[5-9]\b|\b10\b/.test(e))).toEqual([]);
+      expect(back.atoms.some((a) => a.sgroups)).toBe(false);
+      const off = opened(text.replace(/ATOMS=\(6 [\d ]+\)( FIELDNAME=MENO_RING FIELDDATA="front beside")/, "ATOMS=(2 1 2)$1"));
+      expect(off.atoms.filter((a) => a.sgroups).map((a) => a.id)).toEqual([1, 2]);
+      expect(edge(off).filter((e) => /\b[6-9]\b.*(bold|wedge)/.test(e))).toEqual([]);
+      // (the word kept on atoms whose ring is on a metal now: the bonds, plain, say what is drawn)
+      const P = await placed(indenyl("C=CC=C"));
+      const marked: Model = { ...P, atoms: P.atoms.map((a) => ([6, 7].includes(a.id) ? { ...a, sgroups: [{ id: 900, type: "DAT", field: { name: RING_FIELD, data: ["front beside"] } }] } : a)) };
+      expect(written(marked)).toBe(written(P));
+    }, 60_000);
+
+    it("a wedge on the fused ring that states a centre stays, beside the edge", async () => {
+      const m = over(await placed(`C[C@H]9CCC[C]12[CH]3[CH]4[CH]5[C]19[Fe]23451678${CP}`));
+      const [centre, next] = [m.atoms[1].id, m.atoms[2].id];
+      // (put on the ring's own bond by hand, in the place of the bold line)
+      const wedged: Model = { ...m, bonds: m.bonds.map((b) => ([b.a, b.b].every((i) => i === centre || i === next) ? { ...(without(b, "display", "narrow") as typeof b), stereo: "up", narrow: centre } : b)) };
+      expect(edge(wedged)).toHaveLength(edge(m).length - 1);
+      for (const x of [m, wedged]) {
+        const back = opened(written(x));
+        expect(edge(back)).toEqual(edge(x));
+        expect(hands(back)).toBe(hands(x));
+      }
+    }, 60_000);
+  });
+
+  it("a ring under a contracted label keeps its edge, the metal under the label with it or bound from outside", async () => {
+    const P = await placed(pair("Fe"));
+    const shown = (bonds: readonly { display?: string }[]) => bonds.filter((b) => b.display).map((b) => b.display).sort();
+    const text = written(P);
+    const count = text.match(/COUNTS (\d+) \d+ (\d+) /)!;
+    const n = Number(count[1]);
+    const star = P.atoms.findIndex((a) => a.el === "*") + 1;
+    const all = Array.from({ length: n }, (_, i) => i + 1);
+    // (atoms 1 and 2 are the CHO's: the ferrocenyl under one label; or the ring with its CHO, methyl and centre under one, the iron outside)
+    const fe = P.atoms.findIndex((a) => a.el === "Fe") + 1;
+    const ofRing = P.bonds.find((b) => b.endpoints?.length && [b.a, b.b].includes(P.atoms[star - 1].id))!.endpoints!.map((id) => P.atoms.findIndex((a) => a.id === id) + 1);
+    const methyl = P.bonds.flatMap((b) => (ofRing.includes(b.a) !== ofRing.includes(b.b) && !b.endpoints ? [ofRing.includes(b.a) ? b.b : b.a] : [])).filter((i) => i > 2);
+    for (const [atoms, edges] of [[all.slice(2), 6], [[1, 2, ...ofRing, ...methyl, star], 3]] as const) {
+      const under = text
+        .replace(count[0], `COUNTS ${n} ${P.bonds.length} ${Number(count[2]) + 1} `)
+        .replace("M  V30 END SGROUP", `M  V30 9 SUP 0 ATOMS=(${atoms.length} ${atoms.join(" ")}) LABEL=Lig\nM  V30 END SGROUP`);
+      const m = opened(under);
+      const label = m.atoms.find((a) => a.abbrev)!;
+      expect(label.el).toBe("Lig");
+      expect(atoms.includes(fe)).toBe(edges === 6);
+      expect(shown(label.abbrev!.bonds)).toHaveLength(edges);
+      // (saved again, and opened with nothing contracted: the same hand)
+      const again = opened(inOneLine(written(m)).split("\n").filter((l) => !l.includes(" SUP ")).join("\n").replace(/(COUNTS \d+ \d+) 3 /, "$1 2 "));
+      expect(shown(again.bonds)).toEqual(shown(P.bonds));
+      expect(facesDrawn(again).filter((f) => f.sense != null)).toHaveLength(facesDrawn(P).filter((f) => f.sense != null).length);
+    }
   }, 60_000);
 });
 

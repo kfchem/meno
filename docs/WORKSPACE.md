@@ -910,18 +910,21 @@ Taken on 2026-10-13:
     also where there is nothing more to say, or the two could not be told
     apart. A step's key keeps the first part as it was (`structureText`).
   - Drawn another way, it is its drawing still, and nothing is said
-    (utils/drawnAlike): an aromatic ring in its other Kekule form, an allene
-    turned over, a group written by its label or drawn out of it (NO2,
+    (utils/drawnAlike): a ring in its other Kekule form, an aromatic one or
+    any of 4n + 2 atoms in turn, as the eighteen of a porphyrin on its
+    metal; an allene turned over; a plain H drawn or left to its atom,
+    where the atom has as many H's as it had (a hydride taken from a metal
+    is a change); a group written by its label or drawn out of it (NO2,
     CO2Me, a group under a name of the chemist's own), so that Clean-up,
-    which writes and draws out groups, does not say of itself that the
-    drawing has changed. It is found from what the drawing said, atom by
+    which writes and draws out groups and drops H's, does not say of itself
+    that the drawing has changed. It is found from what the drawing said, atom by
     atom, so the saved form is as it was. Narrower than one compound: a
     group moved to another atom of a symmetric ring is a change, for each
     atom is tied to its own; so are the shifted double bonds of a
     cyclooctatetraene, one identity (WORKFLOWS-FOUNDATION) but another
-    geometry, and those of a macrocycle such as porphine, whose ring is
-    not looked at. An atom map stands the same way, but where a group is
-    written by its label, whose atoms it numbers.
+    geometry, as of any ring of 4n. An atom map stands the same way, but
+    where a group is written by its label or an H left to its atom, whose
+    atoms it numbers.
 - **The isotopes drawn are its isotopes** (chem/make3d `moleculeOf`): a 13C, a
   D or a T of the drawing, and those of a label drawn out for it (CD3, OD),
   as the block that was asked with names them (MASS=), since the program that
@@ -3411,7 +3414,10 @@ that draws a molecule in 3D as a formula). Pure logic in
   (cut short, or with a place that does not read: never without a word);
   *Atoms in one place* where atoms of it stood within 0.1 Å of another as
   it was read - a damaged file, or none of a molecule's - which are given
-  no bond; *1 atom left out*, *3 atoms left out* where its file has atoms
+  no bond; *Mn-O at 2.45 Å: bonded or not, left open* and *H-H at 1.25 Å: H2
+  or two hydrides, left open* where its bonds were found from distances and
+  one at a metal says neither (docs/FILE-IO.md, *Bonds by distance*); *1 atom
+  left out*, *3 atoms left out* where its file has atoms
   whose element does not read - a PDB entry's unknown atom (X, UNX) - and
   the molecule leaves them out; and what an optimisation or a scan it was
   opened from says of its entries and its convergence. On the canvas

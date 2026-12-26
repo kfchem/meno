@@ -6,13 +6,13 @@
  * file is one is told by the drawing itself, with no number: a centre whose donors Meno has read keeps them (`config`'s `about`), and one
  * in such a file keeps none. A structure edited since the record was given has neither key, and is taken for another, as before.
  */
-import { identity, type IdentityInput } from "../../../../lib/chem/identity";
+import { identity } from "../../../../lib/chem/identity";
 import type { SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { partOf } from "../chem/cleanUp";
 import type { Model } from "../store/types";
-import { drawingKey, hash, structureInputOf } from "../workflow/entries";
+import { drawingKey, hash, keyText, structureInputOf } from "../workflow/entries";
 import { noting } from "./readNotes";
 
 type Saved = Record<string, unknown>;
@@ -57,12 +57,10 @@ function keyNow(of: string, model: Model, ids: readonly number[]): string {
     if (part.atoms.some((a) => a.config && a.config !== "open" && "about" in a.config)) return of;
     const { input, unread } = structureInputOf(part);
     if (!input.shaped?.length || input.unstated) return of;
-    const key = (i: IdentityInput, asDrawn: boolean) => {
-      const found = identity(i);
-      return hash(found.complete && !asDrawn ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
-    };
+    const drawing = () => drawingKey(model, ids);
     const { shaped: _shaped, ...before } = input;
-    return key(before, true) === of ? key(input, unread.length > 0) : of;
+    const was = hash(`${identity(before).text}|as drawn|${drawing()}`).toString(36);
+    return was === of ? hash(keyText(identity(input), unread, drawing)).toString(36) : of;
   } catch {
     // (a structure of a damaged file that cannot be drawn out: its record is left as the file has it, and the page is read)
     return of;

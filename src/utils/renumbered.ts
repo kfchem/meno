@@ -69,6 +69,7 @@ export const EDITOR_BOND: Carried<EditorBond> = {
   order: SAME,
   quadruple: SAME,
   stereo: SAME,
+  display: SAME,
   dative: SAME,
   query: SAME,
   hydrogen: SAME,

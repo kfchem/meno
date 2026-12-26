@@ -355,7 +355,8 @@ collection.
 
 What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
 - each atom's element, charge, mass number and unpaired electrons, and the
-  bonds between them;
+  bonds between them; the unpaired electron and the charge of a pi system
+  are the system's (*Identity*, below: `perception/openShell`);
 - a lent bond - an arrow, or a coordination line - in the one form Meno
   writes it in (`src/lib/chem/perception/lentBond.ts`, the maintainer's
   ruling of 2026-12-03): between two main-group atoms as the drawing with
@@ -386,12 +387,45 @@ What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
   another hydrogen, bridges two atoms, is on a metal, or is in a pi system
   bound to one.
 
+**How the text is found** (`search` in `src/lib/chem/perception/symmetry.ts`):
+atoms alike by all their neighbours say are parted by taking one of them
+first, the ranks refined again, and so on until each atom stands alone; of
+all the texts so written the least is the structure's. An alike atom is
+followed down one way only to begin with. Where that writes a text a way
+already gone wrote, the two orders show a symmetry of the structure, which
+takes every way on from the one onto a way on from the other, so none of
+them is gone. That is refinement with individualisation, pruned by the
+automorphisms found: B. D. McKay, Congr. Numer. 30, 45 (1981); B. D. McKay
+and A. Piperno, J. Symb. Comput. 60, 94 (2014). It leaves out only orders
+that write what one kept writes, so the text is the least all the same.
+Every search identity asks is one of these (`alikeByFirst`); the layout's
+own tries alike atoms one by one, as it always has, since its orders may
+follow which of two was met first.
+
+The search has `200 + 20 n + n^2` steps for `n` atoms (`settleBudget`), a
+step being one atom taken first. The steps it needs grow about as the square
+of the number of alike groups. Counted over Meno's corpora (the 1,429
+structures of `chem/testdata/identityTexts.json`, its 132 complexes among
+them), peptides of up to 80 residues and cages made to be the worst, the most
+was 6,632, for octakis(tri-tert-butylsilyl)cuneane, whose 112 atoms give it
+14,984. All of these have one text however their atoms are numbered.
+
 The texts are compared, not their keys. `identity` also says whether the
-canonical search was complete: where it ran out of steps (`settleBudget`),
+canonical search was complete: where it ran out of steps,
 one structure may be written two ways, so a duplicate can be missed, but two
 different structures are never written the same - save the few that identity
 does not yet tell apart, listed under *Remove duplicates, and what judges them*
-(*what identity joins*). A drawing's structures are
+(*what identity joins*). There it gives a second text, `cut`, that is the
+same for every numbering: each class of alike atoms with what its atoms are,
+how many, what stands round each and how it is set, and the same again with
+each atom in turn taken for one of its own (`classesWritten`). A record's
+key is made of it (docs/WORKFLOWS.md), and nothing else: two different
+structures can share one where no refinement parts them, as two bare cages
+might whose every atom is alike by its neighbours. So it never says that two
+structures are one, and *Remove duplicates* keeps both and says that they
+were not compared. What is left to such a record: an edit that turned the
+one cage into the other would keep the values; no such pair is known among
+compounds anyone has made. A drawing's structures are
 read for it by `chem/identityOf.ts`, which also names any atom whose wedges
 it could not read. The rule is checked against RDKit's canonical isomeric
 SMILES of the molfiles Meno writes (`chem/testdata/identity.rdkit.json`,
@@ -1049,8 +1083,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   their own that settled first (tri-tert-butylmethanol). Two arms of a
   ring are no cage (cis- and trans-1,4-dimethylcyclohexane), nor are
   bridges to different atoms (tropine and pseudotropine). So its identity never turns on which
-  way it was filled in, as it could where a search runs out of steps
-  (Pd(PPh3)4). A double bond's cis or trans that sets nothing with the
+  way it was filled in, as it could where a search runs out of steps. A double bond's cis or trans that sets nothing with the
   rest as given - its end's two groups alike while another place is open:
   a cyclohexylidene's C=C with its ring's C4 plain - is none, in the
   drawing as read and in every canonical text (`settingCisTrans`,
@@ -1221,11 +1254,34 @@ drawn, aromatic rings as one form.* What that means, plainly:
   Br on it and its own sense given. A metal elsewhere in the drawing says
   nothing of a cage. A bridge of four atoms or more keeps bridgeheads in and
   out apart, with a metal on it as without;
+- **a ligand bound to a metal face-on** (eta, `perception/faceOnForm`) is
+  compared in one form, however it is drawn: with a line or an arrow to each of
+  its atoms, with one bond to its middle, or in two pieces, a carbon's line
+  beside a bond to the middle of the rest. Its atoms are named by one star on
+  the metal, and its lines are gone. Its bonds are of one kind where its double
+  bonds may be drawn another way - round a cyclopentadienyl or an arene, in an
+  indenyl's benzo ring, along a pentadienyl; a diene keeps the double bonds of
+  its one Kekule structure, and their cis and trans, and a pentadienyl whose
+  double bond states one is compared as drawn. Each atom keeps its hydrogens,
+  so eta5-C5H5 and eta4-C5H6 are two. The charges of its atoms are the
+  metal's: two Cp- on an Fe2+ is ferrocene, and ferrocenium is another; a ring
+  between two metals keeps its own. An unpaired electron drawn on it stays
+  said, on whichever of its atoms it is. Only its own atoms' charges move: a
+  carbonyl drawn C- and O+ beside it is as drawn. Which atoms are bound so is
+  what the formula and the 3D read (`perception/faceOn`); an alkene is one
+  where the drawing says so, its two plain lines a metallacyclopropene's
+  (`chem/faceOnDrawn`). What is said round the metal - which donors lie across,
+  its own configuration - is read of the ligand as one donor. A label that
+  names such a ligand on a metal (Cp, Cp*, allyl, cod) is bound as in 3D; one
+  Meno has no ligand for (C5H5) stays a label. Which face of a ring the metal
+  is on is one by lines and by middles: its two hands, and none given, are
+  three. A chain with a configuration given at one of its atoms is compared as
+  drawn, by lines and by its middle apart;
 - **an allyl on a metal** (eta-3, `perception/allylEnds`) is compared in one
   form, however it is drawn: on one bond to its middle, with a line to each of
   its three carbons, or with a line to one end and a bond to the double bond of
-  the other two; its two C-C bonds of one kind, and a charge drawn on an end the
-  middle carbon's. So a 1-methylallyl is one ligand from whichever end it is
+  the other two; its two C-C bonds of one kind, and a charge drawn on it the
+  metal's. So a 1-methylallyl is one ligand from whichever end it is
   written. A group on an end carbon is **syn** (on the side of the middle
   carbon's hydrogen) or **anti** (on the other end's side), read from where it is
   drawn, flat or with depth, and the two are two compounds; the text says it at
@@ -1237,10 +1293,46 @@ drawn, aromatic rings as one form.* What that means, plainly:
   bond beside it or drawn straight on is; the ways of drawing it are one. Nothing is said where it sets
   nothing: the end's two groups alike (3-methylbut-2-enyl), or its bond in a
   ring of seven or fewer (cyclohexenyl, anti by its ring). An allyl with a
-  wedge read at one of its carbons is compared as drawn. A
-  cyclopentadienyl, an arene and a diene are as they were. The key a file
+  wedge read at one of its carbons is compared as drawn. The key a file
   keeps of a structure with such an allyl is another than it was, so a step's
   values for one are asked for again;
+- **an unpaired electron in a pi system** (`perception/openShell`) belongs to
+  the system, wherever it is drawn, and so do the system's charges. The radical
+  cation of N,N-dimethyl-p-phenylenediamine drawn with its mark at either
+  nitrogen or in the ring is one compound, as are a semiquinone's anion, a
+  benzyl and a phenoxyl radical, but-2-enyl from its two ends, a ketyl, a
+  nitroxide drawn N-O(.) and N(+.)-O(-), a peroxyl, an alpha-amino radical, a
+  verdazyl, a nitronyl nitroxide and a carbazolyl. The system is the atoms
+  reached from the one with the electron over bonds between atoms that have an
+  orbital for it: a C, N, P or B of three neighbours at most, an O or S of two,
+  hydrogens counted, whatever bonds and charges they are drawn with - so it is
+  the compound's and not the drawing's. Its bonds are written of one kind, its
+  atoms with no charge and no mark, each with how many unpaired electrons the
+  system is drawn with and its charge.
+  - Apart stay: the neutral compound, its cation and its anion; one unpaired
+    electron, two in one system, and two on one atom, singlet or triplet, which
+    stay at that atom; tautomers, since the hydrogens stay where they are
+    (phenoxyl and the hydroxyphenyls, a distonic ion and its conventional
+    isomer); and two systems with a saturated atom between them, each with its
+    own electrons and charge. A charge at an atom of four single bonds is none
+    of the system's.
+  - An electron on a metal and one on its ligand are two statements: a metal is
+    in no system, nor is an atom it is bound to face-on.
+  - An electron or a charge in the plane of its atom's own double bond stays at
+    the atom: a phenyl's, a vinyl's, an acyl's, an iminyl's. It is shared where
+    an atom beside it has two pi bonds, as a propargyl radical drawn as an
+    allenyl. A hole at an N+, O+ or S+ with a double bond (pyridine's, a
+    ketone's radical cation) is taken as the system's: a drawing does not say
+    which electron of the molecule is gone.
+  - A cis or trans stated on a bond of the system stands, and one not stated is
+    another than one stated, as everywhere. So but-2-enyl drawn from its CH2
+    with its double bond trans is another than one drawn from its CH, which can
+    state none. With an allene in it whose hand is stated, a system is compared
+    as drawn.
+  - A halogen, and an atom of the third period or below other than P and S, is
+    in no system: an electron drawn on it stays there. So is a P or S with more
+    neighbours than above. A charge alone, with no unpaired electron, is at the
+    atom it is drawn on: an amidinium's two drawings are two;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
   - two octahedra that share an edge drawn in plain lines, their axial
@@ -1300,8 +1392,9 @@ drawn, aromatic rings as one form.* What that means, plainly:
   `identityKey`, checks each one against the change, and adds a test
   where the change matters to it;
 - **the canonical search has a budget** (`settleBudget` in
-  `src/lib/chem/perception/symmetry.ts`). A very large, very symmetric structure
-  that exhausts it can be written two ways, so a duplicate can be missed.
+  `src/lib/chem/perception/symmetry.ts`; *Identity* above). A structure that
+  exhausts it - none of Meno's corpora does - can be written two ways, so a
+  duplicate can be missed.
   It never judges two different structures the same, except by the rules
   above (Kekulé structures, bond-shift isomers, hydrogens folded in): the
   text writes the whole structure. Where the budget ran out for any product, the set

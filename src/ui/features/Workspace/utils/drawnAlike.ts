@@ -2,13 +2,15 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { AROMATIC, aromaticForm } from "../../../../lib/chem/perception/aromatic";
 import { aromaticIn } from "../../../../lib/chem/perception/flatRings";
 import { smallestRings } from "../../../../lib/chem/perception/rings";
+import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import { labelsDrawnOut } from "../chem/identityOf";
 import type { Model } from "../store/types";
 
 /**
  * Whether a structure drawn otherwise than its signature says (./drawnLink `signatureOf`) is all the same the compound it was, of the same
- * atoms: its aromatic rings drawn in their other Kekule form, an allene turned over, a group written by its label or drawn out of it. By
- * the signature alone, so that a page saved before is read as one saved now, and at once, with no identity worked out.
+ * atoms: its rings of 4n + 2 atoms drawn in their other Kekule form, a porphyrin's as a benzene's, an allene turned over, a plain H drawn
+ * or left to its atom (Clean-up draws and drops them), a group written by its label or drawn out of it. By the signature alone, so that a
+ * page saved before is read as one saved now, and at once, with no identity worked out.
  *
  * Narrower than a compound's identity (lib/chem/identity) on purpose: a molecule in 3D is tied to its drawing atom by atom, so two places
  * exchanged that leave the compound the same are a change here; and so is the bond shift of a cyclooctatetraene or a cyclobutadiene, one
@@ -73,6 +75,91 @@ function compound(said: Said): string {
   const as = orders(said.atoms, said.bonds);
   const bonds = said.bonds.map((b, i) => `${b.a > b.b ? `${b.b}-${b.a}` : b.ends}:${as[i]}:${(b.wedge === "up" || b.wedge === "down") && (axes.has(b.a) || axes.has(b.b)) ? "none" : b.wedge}:${b.binds}`);
   return JSON.stringify([said.more, [...said.atoms], bonds.sort(), said.rest]);
+}
+
+/**
+ * `model` in the Kekule form `was` says, of those it is drawn in otherwise by rings of single and double bonds in turn of 4n + 2 atoms, however
+ * large - the ring of a porphyrin on its metal, a phthalocyanine's; `now`, what it says. Told by the bonds that differ: each ring of them its
+ * own. A ring of 4n stays as it is drawn (a cyclooctatetraene's), and so does any other bond that is another. So put back, not taken for
+ * alike, for the sides of a large ring's double bonds are then read of the same bonds as they were.
+ */
+function inForm(was: Said, model: Model, now: Said): Model {
+  const key = (b: { a: number; b: number }) => (b.a < b.b ? `${b.a}-${b.b}` : `${b.b}-${b.a}`);
+  const before = new Map(was.bonds.filter((b) => !b.binds).map((b) => [key(b), b.order]));
+  const near = new Map<number, { to: number; order: string }[]>();
+  for (const b of now.bonds) {
+    const order = before.get(key(b));
+    if (b.binds || order === b.order || !((order === "1" && b.order === "2") || (order === "2" && b.order === "1"))) continue;
+    near.set(b.a, [...(near.get(b.a) ?? []), { to: b.b, order }]);
+    near.set(b.b, [...(near.get(b.b) ?? []), { to: b.a, order }]);
+  }
+  const back = new Map<string, string>();
+  const seen = new Set<number>();
+  for (const start of near.keys()) {
+    if (seen.has(start)) continue;
+    const ring = [start];
+    seen.add(start);
+    let whole = true;
+    for (let at = start; ; ) {
+      const [p, q, ...more] = near.get(at)!;
+      if (!q || more.length || p.order === q.order) whole = false;
+      const next = near.get(at)!.find((n) => !seen.has(n.to));
+      if (!next) break;
+      at = next.to;
+      seen.add(at);
+      ring.push(at);
+    }
+    if (!whole || ring.length % 4 !== 2) continue;
+    for (const a of ring) for (const n of near.get(a)!) back.set(key({ a, b: n.to }), n.order);
+  }
+  return back.size ? { ...model, bonds: model.bonds.map((b) => (!b.hydrogen && back.has(key(b)) ? { ...b, order: Number(back.get(key(b))) as 1 | 2 } : b)) } : model;
+}
+
+const PLAIN_H = "H:0:";
+/** The plain H's a structure of `model` has drawn on its atoms `of`, each by a bond of its own and on nothing else, by id with the atom it is on. */
+function hydrogensOn(model: Model, of: ReadonlySet<number>): Map<number, number> {
+  const plain = new Set(model.atoms.flatMap((a) => (a.el === "H" && !a.charge && !a.isotope && !a.radical ? [a.id] : [])));
+  if (!plain.size) return new Map();
+  const on = new Map<number, number>();
+  for (const b of model.bonds)
+    for (const [h, p] of [[b.a, b.b], [b.b, b.a]]) {
+      if (!plain.has(h)) continue;
+      if (on.has(h) || b.hydrogen || b.order !== 1 || b.endpoints?.length || !of.has(p) || plain.has(p)) plain.delete(h);
+      else on.set(h, p);
+    }
+  return new Map([...on].filter(([h]) => plain.has(h)));
+}
+
+/**
+ * What each says without the plain H's the other does not draw, where the atom each is on has as many H's as it had: an H drawn, or left to
+ * its atom, is the same H. On an atom that is given none for one not drawn - a metal's hydride taken away - it is another compound, and
+ * both are as they were. No configuration names an H (./drawnLink `configurationsOf`), so nothing else they say is changed.
+ */
+function hydrogensAlike(was: Said, now: Said, model: Model): [Said, Said] {
+  const own = hydrogensOn(model, new Set(now.atoms.keys()));
+  const drawn = [...own].filter(([h]) => now.atoms.has(h) && !was.atoms.has(h));
+  const gone = [...was.atoms].flatMap(([h, said]): [number, number][] => {
+    if (said !== PLAIN_H || now.atoms.has(h)) return [];
+    const on = was.bonds.filter((b) => b.a === h || b.b === h);
+    const p = on.length === 1 && on[0].order === "1" && !on[0].binds ? (on[0].a === h ? on[0].b : on[0].a) : null;
+    return p != null && now.atoms.has(p) ? [[h, p]] : [];
+  });
+  if (!drawn.length && !gone.length) return [was, now];
+  const part = within(model, new Set(now.atoms.keys()));
+  const place = new Map(part.atoms.map((a) => [a.id, a]));
+  const taken = new Set(drawn.map(([h]) => h));
+  const before: Model = {
+    atoms: [...part.atoms.filter((a) => !taken.has(a.id)), ...gone.map(([h, p], i) => ({ id: h, el: "H", x: place.get(p)!.x + 1, y: place.get(p)!.y + i, r: 0.9 }))],
+    bonds: [...part.bonds.filter((b) => !taken.has(b.a) && !taken.has(b.b)), ...gone.map(([h, p], i) => ({ id: -1 - i, a: p, b: h, order: 1 as const, stereo: "none" as const }))],
+  };
+  const [n, w] = [undrawnHydrogens(part), undrawnHydrogens(before)];
+  const count = (of: readonly [number, number][], p: number) => of.filter(([, on]) => on === p).length;
+  const strays = new Set([...drawn, ...gone].flatMap(([, p]) => ((n.get(p) ?? 0) + count(drawn, p) === (w.get(p) ?? 0) + count(gone, p) ? [] : [p])));
+  const without = (said: Said, hs: readonly [number, number][]): Said => {
+    const out = new Set(hs.flatMap(([h, p]) => (strays.has(p) ? [] : [h])));
+    return { ...said, atoms: new Map([...said.atoms].filter(([id]) => !out.has(id))), bonds: said.bonds.filter((b) => !out.has(b.a) && !out.has(b.b)) };
+  };
+  return [without(was, gone), without(now, drawn)];
 }
 
 const isLabel = (a: Pick<Atom, "el" | "abbrev">) => !!a.abbrev || (a.el !== "*" && !isElementSymbol(a.el));
@@ -175,8 +262,13 @@ const ANSWERS_KEPT = 512;
 
 /** Whether the structures of `ids`, whose signature is no longer `signature`, are the compounds it says with each atom drawn still: the first two ways alone, no group written or drawn out. */
 export function drawnAnotherWayWhole(signature: string, model: Model, ids: Iterable<number>, by: Pick<By, "sign">): boolean {
-  const [was, now] = [read(signature), read(by.sign(model, ids))];
-  return !!was && !!now && was.atoms.size === now.atoms.size && was.bonds.length === now.bonds.length && compound(was) === compound(now);
+  const of = [...ids];
+  const [was, now] = [read(signature), read(by.sign(model, of))];
+  if (!was || !now || was.atoms.size !== now.atoms.size || was.bonds.length !== now.bonds.length) return false;
+  const is = compound(was);
+  if (is === compound(now)) return true;
+  const formed = inForm(was, model, now);
+  return formed !== model && is === compound(read(by.sign(formed, of))!);
 }
 
 /** Whether the structure of `ids`, whose signature is no longer `signature`, is the compound it says, of the same atoms, drawn another way. */
@@ -185,6 +277,7 @@ export function drawnAnotherWay(signature: string, model: Model, ids: readonly n
   if (!was) return false;
   let text = by.sign(model, ids);
   let now = read(text)!;
+  let of: ReadonlySet<number> = new Set(ids);
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (a label drawn out since - or written since and drawn out again, its atoms new ones: with the atoms drawn out of it, which hang from it
   //  and which its signature does not know)
@@ -200,7 +293,15 @@ export function drawnAnotherWay(signature: string, model: Model, ids: readonly n
           all.add(y);
           reach.push(y);
         }
+    of = all;
     text = by.sign(model, all);
+    now = read(text)!;
+  }
+  // (an H drawn on one of its atoms since: with the structure, which says no more than that a bond leaves it, and not always that)
+  const hs = [...hydrogensOn(model, new Set(now.atoms.keys())).keys()].filter((h) => !now.atoms.has(h));
+  if (hs.length) {
+    of = new Set([...of, ...hs]);
+    text = by.sign(model, of);
     now = read(text)!;
   }
   // (a label that holds its own group says so beside its text)
@@ -208,11 +309,16 @@ export function drawnAnotherWay(signature: string, model: Model, ids: readonly n
   const asked = `${signature}\n${text}\n${held.join(";")}`;
   let alike = answers.get(asked);
   if (alike == null) {
-    const is = compound(was);
-    alike = is === compound(now);
+    let [w, n] = hydrogensAlike(was, now, model);
+    alike = compound(w) === compound(n);
+    const formed = alike ? model : inForm(w, model, n);
+    if (formed !== model) {
+      [w, n] = hydrogensAlike(was, read(by.sign(formed, of))!, formed);
+      alike = compound(w) === compound(n);
+    }
     if (!alike) {
-      const written = asWritten(was, model, now, by);
-      alike = !!written && is === compound(read(by.sign(written, written.atoms.map((a) => a.id)))!);
+      const written = asWritten(w, formed, n, by);
+      alike = !!written && compound(w) === compound(read(by.sign(written, written.atoms.map((a) => a.id)))!);
     }
     if (answers.size >= ANSWERS_KEPT) answers.clear();
     answers.set(asked, alike);

@@ -25,6 +25,9 @@ import { allylEndsOpen, allylsBound } from "../../../../lib/chem/perception/ally
 import { elementOf } from "../../../../lib/chem/perception/chalcogenEnds";
 import { transitionMetal } from "../../../../lib/chem/perception/elements";
 import { allylEndsDrawn } from "./allylEnds";
+import { boundLigandStructure } from "../../../../lib/chem/boundLigand";
+import { roundRing } from "../../../../lib/chem/perception/faceHands";
+import { byMiddles, linedFaceOn } from "./faceOnDrawn";
 import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
@@ -122,6 +125,26 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   };
 }
 
+/**
+ * `input` - identity's input of `part`, its labels as they are there - as version 0.1.37 read it, for what its files' keys were made of
+ * (utils/arrangementsSettled, projections/flatAgain): arrangements at metals alone, and the hydrogens of a ligand bound face-on counted as
+ * that version did - each line to it a bond, so that a ferrocene's CH drawn so with its double bond had none, and one bound by its middle
+ * as if it were not bound, one more at each such carbon.
+ */
+export function readBefore(input: IdentityInput, part: Model): IdentityInput {
+  const arrangements = (input.arrangements ?? []).filter((x) => isMetal(input.atoms[x.metal].el));
+  const lined = new Map(linedFaceOn(part).flatMap((s) => s.lines.map((k) => [k, part.atoms[s.metal]] as const)));
+  if (!lined.size && !part.bonds.some((b) => b.endpoints?.length)) return { ...input, arrangements };
+  const bound = new Set(part.bonds.flatMap((b, k) => b.endpoints ?? (lined.has(k) ? [b.a, b.b].filter((id) => id !== lined.get(k)!.id) : [])));
+  // (each such line to a metal of its own: no ligand is then on one metal by more than one of its atoms)
+  let next = 1 + Math.max(...part.atoms.map((a) => a.id));
+  const metals = new Map([...lined].map(([k, m]) => [k, { ...m, id: next++ }]));
+  const to = (k: number, id: number) => (lined.get(k)?.id === id ? metals.get(k)!.id : id);
+  const alone = { atoms: [...part.atoms, ...metals.values()], bonds: part.bonds.map((b, k) => ({ ...b, a: to(k, b.a), b: to(k, b.b) })).filter((b) => !b.endpoints?.length) };
+  const hs = undrawnHydrogens(alone);
+  return { ...input, arrangements, atoms: input.atoms.map((a, i) => (bound.has(part.atoms[i].id) ? { ...a, hs: hs.get(part.atoms[i].id) ?? 0 } : a)) };
+}
+
 /** The end carbons, by id, of the allyls on a metal in `part` whose group is drawn on neither side, syn nor anti, where that sets something (lib/chem/perception/allylEnds). */
 export const allylEndsNotGiven = (part: Model): number[] => allylsLeft(part).ends;
 
@@ -175,12 +198,13 @@ function withCharge<T extends { charge?: number }>(a: T, charge: number): T {
  * What a structure drawn, `part`, asks of identity as the compound it is (`identityInputOf`): its repeat units there as often as their
  * counts say (./repeatUnits), its labels drawn out, its AND and OR groups with it (`withGroups`); a hydrogen bond in it - an enol's
  * own - no bond of it, which identity's input leaves out itself. Where a unit's count is a letter, or it cannot be written out, the
- * structure is the same as no other (`unstated`), its input that of the one unit drawn. Its unread atoms by the drawing's ids.
+ * structure is the same as no other (`unstated`), its input that of the one unit drawn. Its unread atoms by the drawing's ids. A ligand
+ * bound to a metal face-on is on its middle, however it is drawn (`faceOnInputOf`); not with `faces` false, as an older file's keys were made.
  */
 export function structureInputOf(part: Model, faces = true): { input: IdentityInput; unread: number[] } {
   const written = unitsWritten(part);
-  const drawn = labelsDrawnOut("why" in written ? part : written.model);
-  const { input, unread } = identityInputOf(drawn);
+  const drawn = labelsDrawnOut("why" in written ? part : written.model, undefined, false, faces);
+  const { input, unread } = faces ? faceOnInputOf(drawn) : identityInputOf(drawn);
   const asked = withGroups(input, drawn, faces);
   if ("why" in written) return { input: { ...asked, unstated: repeatState(written.why) }, unread };
   return { input: asked, unread: [...new Set(unread.map((id) => written.atomOf.get(id) ?? id))] };
@@ -200,8 +224,33 @@ export function identityOfStructure(part: Model): { text: string; complete: bool
 
 /** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`): of the drawing as it is, a repeat unit once - for what redraws it and asks whether it still says the same. */
 export function identityOfDrawn(part: Model): { text: string; complete: boolean; unread: number[] } {
-  const { input, unread } = identityInputOf(part);
+  const { input, unread } = faceOnInputOf(part);
   return { ...identity(withGroups(input, part)), unread };
+}
+
+/**
+ * `identityInputOf`, each ligand drawn with a line from its metal to every atom of it on one star, as one drawn with a bond to its middle
+ * is: an alkene's too, where the drawing says it is one (./faceOnDrawn). So what is read round the metal - which donors lie across, how
+ * they stand, its configuration - is read of that drawing, and one compound's two drawings are one. Its atoms keep the hydrogens and the
+ * configurations they have as drawn, a mark at a ring's atom naming the metal. The stars come after the drawing's atoms. Left as it is
+ * drawn: a chain with a configuration given at one of its atoms, which says the face its metal is on.
+ */
+export function faceOnInputOf(part: Model): { input: IdentityInput; unread: number[] } {
+  const own = identityInputOf(part);
+  const beside = (i: number) => own.input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+  const lined = linedFaceOn(part).filter((s) => !s.atoms.some((i) => own.input.atoms[i].tetra) || roundRing(s.atoms, beside));
+  if (!lined.length) return own;
+  const { input, unread } = identityInputOf(byMiddles(part, lined));
+  const ligand = new Set(lined.flatMap((s) => s.atoms));
+  const metals = new Set(lined.map((s) => part.atoms[s.metal].id));
+  const atoms = input.atoms.map((a, i) => {
+    const drawn = own.input.atoms[i];
+    if (!drawn) return a;
+    const { tetra, ...rest } = a;
+    const mark = ligand.has(i) ? drawn.tetra : tetra;
+    return { ...rest, hs: drawn.hs, ...(mark ? { tetra: mark } : {}) };
+  });
+  return { input: { ...input, atoms }, unread: [...own.unread.filter((id) => !metals.has(id)), ...unread.filter((id) => metals.has(id))] };
 }
 
 /**
@@ -277,8 +326,12 @@ function withFaces(input: IdentityInput, part: Model): IdentityInput {
  * were made with (utils/arrangementsSettled), which had every bond of a
  * label at one atom; or, "each bond its own", as its files and Copy as
  * SMILES had it, each bond at the atom it leaves by (./labelsSince).
+ * `onMetals`: a label that names a ligand bound to a metal face-on - Cp,
+ * Cp*, allyl, cod - written out as bound so, as the 3D has it (./etaBound),
+ * and not as the group it names elsewhere: for what says which structures
+ * are the same (`structureInputOf`).
  */
-export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false, onMetals = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
   let next = -2;
@@ -301,8 +354,12 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
         continue;
       }
     }
+    // (one bonded to a metal by its one bond, that names a ligand bound face-on: as bound, where it is asked so)
+    const metal = onMetals && beside.length === 1 ? part.bonds.flatMap((b) => (b.a === a.id ? [b.b] : b.b === a.id ? [b.a] : []))[0] : undefined;
+    const onMetal = metal != null && isMetal(readAs(part.atoms.find((x) => x.id === metal) ?? a));
+    const ligand = onMetal && !a.abbrev ? boundLigandStructure(a, beside[0]) : null;
     // (a label Meno knows by name, read on its bonds; `before`, by its name alone, as it was)
-    const s = a.abbrev
+    const named = ligand?.haptic?.length ? ligand : a.abbrev
       ? before
         ? a.abbrev
         : heldAsItLies(a.abbrev, beside[0])
@@ -311,6 +368,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
         : before
           ? placedByName(a.el, beside)
           : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
+    // (a ligand bound face-on, its odd electron the one it shares with the metal, as a ring drawn there has it: none said of it)
+    const bound = onMetal && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
+    const s = bound ?? named;
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
@@ -330,16 +390,22 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
       // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
-      const pi = s.atoms[by].el === "*" ? undefined : s.haptic?.find((h) => h.star === by);
+      const pi = s.atoms[by].el === "*" && !bound ? undefined : s.haptic?.find((h) => h.star === by);
       if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }
+    // (a ligand of several C=C, cod, on the one bond it is drawn with: bound by each, as a file has it - lib/chem/molWriter)
+    if (bound)
+      for (const at of bound.attach.slice(1)) {
+        const pi = bound.haptic!.find((h) => h.star === at);
+        if (pi) bonds.push({ id: next--, a: metal!, b: ids[at], order: 1, coordination: true, endpoints: pi.atoms.map((k) => ids[k]), attach: "all" });
+      }
     for (const id of ids) {
       group.add(id);
       if (id !== a.id) from?.set(id, a.id);
     }
     // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
-      atoms.push({ ...(k === head && !before ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
+      atoms.push({ ...(k === head && !before && named !== ligand ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
       if (!a.abbrev || arrangementOpen) untold.add(ids[k]);
     });
     for (const b of s.bonds) {

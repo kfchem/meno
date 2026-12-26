@@ -13,7 +13,8 @@
  *   saying so: what is not known to stand is never shown as standing.
  */
 import type { Entry, Property } from "../entry";
-import { constitutionKey } from "../chem/identity";
+import { constitutionKey, constitutionKeyBefore } from "../chem/identity";
+import { metal } from "../chem/perception/elements";
 import { constitutionOf } from "../nodes/group";
 
 /**
@@ -24,9 +25,18 @@ import { constitutionOf } from "../nodes/group";
  */
 export const structureKey = (e: Pick<Entry, "structure">): string => constitutionKey(constitutionOf(e as Entry));
 
-/** Whether a property rides a change of bonding as it is: a value of a geometry, a label, restraints, or a value of the structure `now`. */
-const rides = (p: Property, now: string): boolean =>
-  p.at != null || p.label === true || (typeof p.value === "object" && "restraints" in p.value) || p.of === now;
+/**
+ * Whether a property rides a change of bonding as it is: a value of a geometry, a label, restraints, or a value of the structure `now` - by
+ * its key, or by the one an older file gave a complex (`before`), whose ligands bound face-on were told apart by how they were drawn.
+ */
+const rides = (p: Property, now: string, before: () => string | null): boolean =>
+  p.at != null || p.label === true || (typeof p.value === "object" && "restraints" in p.value) || p.of === now || (p.of != null && p.of === before());
+
+/** `e`'s structure as the key an older file has for it, where that may be another: with a metal. */
+function keyBefore(e: Entry): string | null {
+  const g = constitutionOf(e);
+  return g.atoms.some((a) => metal.has(a.el)) ? constitutionKeyBefore(g) : null;
+}
 
 /**
  * `e`'s properties as they stand on its structure now, `step` having changed
@@ -40,8 +50,10 @@ export function restructured(e: Entry, step: string, now: string = structureKey(
   const stale: string[] = [];
   const unknown: string[] = [];
   const properties: Record<string, Property> = {};
+  let was: string | null | undefined;
+  const before = () => (was === undefined ? (was = keyBefore(e)) : was);
   for (const [name, p] of Object.entries(e.properties)) {
-    if (rides(p, now)) {
+    if (rides(p, now, before)) {
       properties[name] = p;
       continue;
     }

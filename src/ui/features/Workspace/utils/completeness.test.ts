@@ -1,3 +1,4 @@
+import { parseXYZ } from "../../../../utils/structureParsers";
 import { describe, expect, it } from "vitest";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import type { Molecule3D } from "../store/types";
@@ -304,6 +305,27 @@ describe("what is said of skeletons as they are written to a file of coordinates
 });
 
 describe("what a molecule says of its file", () => {
+  it("says the distances at a metal that are neither a bond nor none, where its bonds were found from distances", async () => {
+    const { notesOf, solidOf } = await import("./molecule3d");
+    const { STYLE_3D } = await import("../../../../lib/chem/style3d");
+    const said = (atoms: [string, number, number, number][], over: object = {}) => {
+      const text = `${atoms.length}\nmade up\n${atoms.map((a) => a.join(" ")).join("\n")}\n`;
+      const { atoms: of, bonds } = parseXYZ(text)[0];
+      const m = { id: 1, at: { x: 0, y: 0 }, atoms: of, bonds, bondsFrom: "distance" as const, bondOrders: "perceived" as const, wholeWithoutH: true as const, ...over };
+      return notesOf(m, solidOf(m, STYLE_3D), "primary");
+    };
+    const mn = (...axial: number[]): [string, number, number, number][] => [["Mn", 0, 0, 0], ["O", 1.93, 0, 0], ["O", -1.93, 0, 0], ...axial.map((d, k): [string, number, number, number] => ["O", 0, 0, k % 2 ? -d : d])];
+    expect(said(mn(2.25, 2.25))).toEqual([]);
+    expect(said(mn(2.5, 2.45))).toEqual(["Mn-O at 2.45, 2.50 Å: bonded or not, left open"]);
+    // (stated by a drawing or a file, or put right by a SMILES: nothing is open)
+    expect(said(mn(2.5, 2.45), { bondOrders: undefined, bondsFrom: undefined })).toEqual([]);
+    expect(said(mn(2.5, 2.45), { bondOrders: "assigned" })).toEqual([]);
+    const fe: [string, number, number, number][] = [["Fe", 0, 0, 0], ["H", 1.4, 0.625, 0], ["H", 1.4, -0.625, 0]];
+    expect(said(fe)).toEqual(["H-H at 1.25 Å: H2 or two hydrides, left open"]);
+    // (three said one by one, the rest counted)
+    expect(said([["Mn", 0, 0, 0], ...[2.4, 2.5, 2.6, 2.65, 2.7].map((d, k): [string, number, number, number] => ["O", d * Math.cos((2 * Math.PI * k) / 5), d * Math.sin((2 * Math.PI * k) / 5), 0])])).toEqual(["Mn-O at 2.40, 2.50, 2.60 Å and 2 more: bonded or not, left open"]);
+  });
+
   it("says how many frames were left out as it was read, and that atoms stood in one place", async () => {
     const { notesOf, solidOf } = await import("./molecule3d");
     const { STYLE_3D } = await import("../../../../lib/chem/style3d");

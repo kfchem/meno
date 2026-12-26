@@ -204,6 +204,7 @@ describe("other ligands are as they were", () => {
   it.each(["cyclopentadienyl", "benzene", "butadiene"] as const)("%s", (ligand) => {
     const { input } = identityInputOf(allyl({ ligand }));
     expect(input.bonds.some((b) => b.allyl)).toBe(false);
-    expect(text(allyl({ ligand }))).not.toMatch(ligand === "benzene" ? /syn|anti/ : /:4|syn|anti/);
+    // (a ring's bonds are one kind; a diene has one way to be drawn: lib/chem/perception/faceOnForm)
+    expect(text(allyl({ ligand }))).not.toMatch(ligand === "butadiene" ? /:4|syn|anti/ : /syn|anti/);
   });
 });

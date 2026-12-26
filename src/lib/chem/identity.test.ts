@@ -523,11 +523,12 @@ describe("a structure's identity, as found", () => {
     expect(identity(fromSmiles("CCO")).text).toBe(identityText(fromSmiles("CCO")));
   });
 
-  it("says so where the search ran out of steps - arms alike within arms alike - and still writes every atom", () => {
+  it("is worked out in full where arms are alike within arms alike, every atom written", () => {
     const g = fromSmiles(LIKE_ARMS);
     const found = identity(g);
-    expect(found.complete).toBe(false);
+    expect(found.complete).toBe(true);
     expect(found.text.match(/(^|;)[CO]\|0\|/g)).toHaveLength(g.atoms.length);
+    expect(identity(shuffled(g, 7919))).toEqual(found);
   });
 
   it("is complete for forty methanes apart, alike in every way: like molecules are not tried against each other", () => {
@@ -658,22 +659,13 @@ describe("a configuration that makes no stereo unit, in a structure's identity",
     }
   });
 
-  it("is kept, and the identity says it may not be the only one, where the search for alike groups ran out of steps before it found them", { timeout: measured(5_000) }, () => {
-    // (a cyclohexyl ether of so many like arms that the search cannot finish, and the ring's turn is not among what it found. Its
-    // alike groups are the ring's two ways round, no groups of their own, so it is searched: two alike end atoms - an
-    // isopropyl's methyls - or groups alike as wholes - a pentan-3-yl's ethyls - need no search)
-    const found = identity(fromSmiles(`C1CCCC[C@H]1${LIKE_ARMS}`));
-    expect(found.complete).toBe(false);
-    expect(found.text).not.toBe(identity(fromSmiles(`C1CCCCC1${LIKE_ARMS}`)).text);
-    expect(identity(fromSmiles(`CC[C@H](CC)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`CCC(CC)${LIKE_ARMS}`)).text);
-    // (and with two alike end atoms, nothing is searched: the isopropyl ether is one structure, and complete as far as that goes)
-    expect(identity(fromSmiles(`C[C@H](C)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`CC(C)${LIKE_ARMS}`)).text);
-  });
-
-  it("is set aside where a search that ran out of steps still found its groups alike: what it finds alike is", () => {
-    // (a CHF2 ether of the same: the search cannot finish, but takes the two F onto each other before it stops)
-    expect(identity(fromSmiles(`F[C@H](F)${LIKE_ARMS}`)).complete).toBe(false);
-    expect(identity(fromSmiles(`F[C@H](F)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`FC(F)${LIKE_ARMS}`)).text);
+  it("is ignored beside many arms alike within arms alike, however its two alike groups are told: a ring's two ways round, two ethyls, two end atoms", () => {
+    // (the ring's two ways round are no groups of their own, so the centre is searched, its ring's turn found among all the arms')
+    for (const [given, plain] of [["C1CCCC[C@H]1", "C1CCCCC1"], ["CC[C@H](CC)", "CCC(CC)"], ["C[C@H](C)", "CC(C)"], ["F[C@H](F)", "FC(F)"]]) {
+      const found = identity(fromSmiles(`${given}${LIKE_ARMS}`));
+      expect([given, found.complete]).toEqual([given, true]);
+      expect([given, found.text]).toEqual([given, identity(fromSmiles(`${plain}${LIKE_ARMS}`)).text]);
+    }
   });
 
   it("is ignored on an axis whose one end has two alike groups: a 2,6-dimethylphenyl's, against a 2-chlorophenyl", () => {

@@ -13,7 +13,7 @@ import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { eitherSymbol, groupSymbols } from "./symbolOnBonds";
 import { TABLE_MASS } from "./ctfile";
-import { frontField, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
+import { besideFaceOn, frontsToWrite, ringInFront, saysBeside, saysFront } from "./frontEdgeSgroup";
 import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize, structuresOf } from "./magnified2d";
@@ -513,16 +513,17 @@ function placed(model: WriterModel): { atoms: WriterAtom[]; bonds: (Omit<WriterB
   return { atoms: model.atoms, bonds };
 }
 
-/** The marks, by id, that say "front" of atoms of one ring bound to a metal face-on: the ring's bonds say themselves what of it is in front. */
+/** The marks, by id, that say "front" of atoms of one ring bound to a metal face-on, or of the rings fused to it: the bonds say themselves what is in front. */
 function frontsMisread(model: WriterModel): number[] {
   const said = new Map<number, number[]>();
   model.atoms.forEach((a, i) => {
-    for (const m of a.sgroups ?? []) if (saysFront(m)) said.set(m.id, [...(said.get(m.id) ?? []), i]);
+    for (const m of a.sgroups ?? []) if (saysFront(m) || saysBeside(m)) said.set(m.id, [...(said.get(m.id) ?? []), i]);
   });
   if (!said.size) return [];
   const { atoms, bonds } = placed(model);
   const rings = ringsFaceOn(atoms, bonds);
-  return [...said].flatMap(([id, front]) => (ringInFront(rings, front) ? [id] : []));
+  const beside = besideFaceOn(atoms.length, bonds, rings);
+  return [...said].flatMap(([id, front]) => (ringInFront(rings, front) || beside.some((n) => front.every((a) => n.atoms.has(a))) ? [id] : []));
 }
 
 /** The marks, by id, that say "quadruple" of two metals a triple bond joins: written, a file would be read as holding a quadruple bond there. A bond that is one says so itself. */
@@ -579,7 +580,7 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
   if (model.bonds.some((b) => b.display || b.stereo === "up") || model.atoms.some((a) => a.z)) {
     const { atoms, bonds } = placed(model);
-    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.atoms.map((i) => atoms[i].id), field: frontField(front.way) });
+    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.atoms.map((i) => atoms[i].id), field: front.field });
   }
   return out;
 }

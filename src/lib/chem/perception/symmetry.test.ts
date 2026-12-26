@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalRanks, canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "./symmetry";
+import { canonicalRanks, canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "./symmetry";
 import { symmetryOrbits as aromaticOrbits } from "../identity";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled, tiedCages } from "../../layout/testdata/shuffled";
@@ -36,6 +36,25 @@ const TARTARIC = "OC(=O)[C@H](O)[C@@H](O)C(=O)O";
 const MESO_TARTARIC = "OC(=O)[C@H](O)[C@H](O)C(=O)O";
 const MESO_DIOL = "C[C@H](O)C[C@H](O)C";
 const DIMETHYL = ["C[C@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1"];
+
+describe("symmetry: what the refinement tells, written with no search (`classesWritten`)", () => {
+  const said = (g: SymmetryInput) => JSON.stringify(classesWritten(g));
+
+  it("is the same for every order of the atoms", () => {
+    for (const smiles of [TARTARIC, "C[C@H]1CC[C@@H](C)CC1", "F/C=C/C[C@H](O)Br", "C12C3C4C1C5C2C3C45"]) {
+      const g = fromSmiles(smiles);
+      expect([smiles, new Set([g, ...[1, 7919, 104729].map((seed) => shuffled(g, seed))].map(said)).size]).toEqual([smiles, 1]);
+    }
+  });
+
+  it("tells mirror images apart, cis from trans on a double bond and across a ring, a cage from another whose atoms are all alike to it", () => {
+    const pairs = [["F[C@H](Cl)Br", "F[C@@H](Cl)Br"], ["F/C=C/F", "F/C=C\\F"], DIMETHYL, [TARTARIC, MESO_TARTARIC], ["C12C3C4C1C5C2C3C45", "C12C3C1C4C2C5C3C45"]];
+    for (const [one, other] of pairs) expect([one, said(fromSmiles(one)) === said(fromSmiles(other))]).toEqual([one, false]);
+    // (across a ring by the texts with each atom taken for one of its own alone: neither centre's two ways round the ring are told apart else)
+    const [cis, trans] = DIMETHYL.map((s) => classesWritten(fromSmiles(s)));
+    expect(cis.whole).toBe(trans.whole);
+  });
+});
 
 describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () => {
   const SEEDS = [1, 7919, 104729, 1299709];

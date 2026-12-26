@@ -52,7 +52,18 @@
  *   bridging one's between metals or on boron, a silane's Si-H and a
  *   dihydrogen's hydrogens are bonded.
  *
- * Metal to metal is by distance alone. What a file states of its bonds is
+ * Three things distance against the radii gets wrong are settled first
+ * (`atMetals`), and what no distance settles is told (`leftOpen`):
+ *
+ * - A manganese's long bonds to oxygen. High-spin Mn(III) has two of its six
+ *   drawn out, and Mn(II)'s are all long: `LONGEST`.
+ * - H2 side on to a metal, its bond longer than free H2's: one ligand, not
+ *   two hydrides. Between the two the hydrogens' distance says neither.
+ * - Two alkali metals each beside an atom that takes its one electron, an O,
+ *   N or a halide: two ions, however near - two sites of one potassium in a
+ *   crystal, the sodiums of an alkoxide's cube. With none, as in K2, bonded.
+ *
+ * Any other metal to metal is by distance alone. What a file states of its bonds is
  * not asked of this at all. Where a file leaves its hydrogens out, an atom's
  * bonds of its own are those to the atoms it does give: an ethyl's far
  * carbon cannot then be told from an ethene's, and is bonded.
@@ -90,6 +101,92 @@ export const FACE = 0.5;
  * measured over structures.
  */
 const OVER_CHAIN = 1.15;
+
+/** The metals with one electron to give, group 1. */
+const ALKALI: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs"]);
+
+/**
+ * The longest bonds given at a metal past the reach its radii set, in
+ * ångströms. Mn-O: high-spin Mn(III)'s two long ones, at 2.10 to 2.21 where its
+ * other four are at 1.92 to 1.99, and Mn(II)'s, 2.24 in the mean, lie
+ * within it; the radii reach 2.18. H-H, both on one metal: below 1.0 a
+ * dihydrogen's, from there to 1.6 an elongated one's or two hydrides (S.
+ * Dutta, C. R. Chim. 14, 1029 (2011)).
+ */
+const LONGEST = { MnO: 2.3, HH: 1.0 } as const;
+/**
+ * How far past those a distance is said to be left open, in ångströms. Mn-O:
+ * 0.41 more, where a bond has a third of its strength (it falls by e in 0.37,
+ * as ./metalSites has it) - inferred from that, not measured over structures.
+ */
+const OPEN_TO = { MnO: LONGEST.MnO + 0.41, HH: 1.6 } as const;
+
+const kindOf = (p: string, q: string): keyof typeof LONGEST | null =>
+  p === "H" && q === "H" ? "HH" : (p === "Mn" && q === "O") || (p === "O" && q === "Mn") ? "MnO" : null;
+
+/** The longest bond given between a `p` and a `q` at a metal past the reach their radii set (`LONGEST`), where there is one. */
+export const longestAtMetal = (p: string, q: string): number | null => (kindOf(p, q) ? LONGEST[kindOf(p, q)!] : null);
+
+/** A distance that says neither a bond nor none: the two atoms, by index, and how far apart they stand, in ångströms. */
+export type OpenDistance = { a: number; b: number; d: number };
+
+/** Each manganese with each oxygen, and each two hydrogens on one metal and on nothing else, no pair of `pairs`, that stand up to `OPEN_TO` apart. */
+function longAtMetals(pairs: readonly number[], xyz: ArrayLike<number>, els: readonly string[]): OpenDistance[] {
+  const mn: number[] = [];
+  const oxygens: number[] = [];
+  let metals = false;
+  els.forEach((el, i) => {
+    metals ||= metal.has(el);
+    if (el === "Mn") mn.push(i);
+    else if (el === "O") oxygens.push(i);
+  });
+  if (!metals) return [];
+  const known = new Set<string>();
+  const on = new Map<number, number[]>();
+  const held = new Set<number>();
+  for (let k = 0; k < pairs.length; k += 2) {
+    const [a, b] = [pairs[k], pairs[k + 1]];
+    if (els[a] === "Mn" || els[b] === "Mn" || (els[a] === "H" && els[b] === "H")) known.add(`${a} ${b}`);
+    for (const [h, o] of [[a, b], [b, a]]) {
+      if (els[h] !== "H" || els[o] === "H") continue;
+      if (metal.has(els[o])) on.set(o, [...(on.get(o) ?? []), h]);
+      else held.add(h);
+    }
+  }
+  const out = new Map<string, OpenDistance>();
+  const add = (p: number, q: number, most: number) => {
+    const [a, b] = p < q ? [p, q] : [q, p];
+    const d = ownMath.hypot(xyz[3 * a] - xyz[3 * b], xyz[3 * a + 1] - xyz[3 * b + 1], xyz[3 * a + 2] - xyz[3 * b + 2]);
+    if (d <= most && d > 0.5 && !known.has(`${a} ${b}`)) out.set(`${a} ${b}`, { a, b, d });
+  };
+  for (const m of mn) for (const o of oxygens) add(m, o, OPEN_TO.MnO);
+  for (const hs of on.values()) {
+    const own = hs.filter((h) => !held.has(h));
+    own.forEach((h, i) => own.slice(i + 1).forEach((g) => add(h, g, OPEN_TO.HH)));
+  }
+  return [...out.values()].sort((p, q) => p.a - q.a || p.b - q.b);
+}
+
+/** `pairs` with the bonds at a metal longer than its radii reach (`LONGEST`), and without those between two alkali metal ions: the list given where there is neither. */
+export function atMetals(pairs: number[], xyz: ArrayLike<number>, els: readonly string[]): number[] {
+  const long = longAtMetals(pairs, xyz, els).filter(({ a, b, d }) => d <= longestAtMetal(els[a], els[b])!);
+  const given = new Set<number>();
+  let two = false;
+  for (let k = 0; k < pairs.length; k += 2) {
+    const [a, b] = [pairs[k], pairs[k + 1]];
+    if (ALKALI.has(els[a]) && ALKALI.has(els[b])) two = true;
+    else if (ALKALI.has(els[a]) && HETERO.has(els[b])) given.add(a);
+    else if (ALKALI.has(els[b]) && HETERO.has(els[a])) given.add(b);
+  }
+  if (!long.length && !(two && given.size)) return pairs;
+  const all: [number, number][] = long.map(({ a, b }) => [a, b]);
+  for (let k = 0; k < pairs.length; k += 2) if (!(given.has(pairs[k]) && given.has(pairs[k + 1]) && ALKALI.has(els[pairs[k]]) && ALKALI.has(els[pairs[k + 1]]))) all.push([pairs[k], pairs[k + 1]]);
+  return all.sort((p, q) => p[0] - q[0] || p[1] - q[1]).flat();
+}
+
+/** The distances at a metal that say neither a bond nor none, of atoms bonded by distance as `pairs` has them. */
+export const leftOpen = (pairs: readonly number[], xyz: ArrayLike<number>, els: readonly string[]): OpenDistance[] =>
+  longAtMetals(pairs, xyz, els).filter(({ a, b, d }) => d > longestAtMetal(els[a], els[b])!);
 
 /**
  * The pairs of atoms within reach (`pairs`, two indices in turn), those of a

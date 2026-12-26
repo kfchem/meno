@@ -304,7 +304,7 @@ import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbital
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
 import { chainRows, ribbonToColour } from "./utils/chainRows";
 import { selectRow } from "./utils/selectRow";
-import { atomsSelected, completedFrom, completesChains, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
+import { atomsSelected, completedAt, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
 import { ownWord } from "./utils/bracketsRound";
 import { bracketsAround } from "./bracketsAround";
 import { viewPanning } from "./components/viewGoal";
@@ -333,6 +333,7 @@ import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
 import DrawnAlone from "./components/DrawnAlone";
+import FramesAlone from "./components/FramesAlone";
 import Slides2D from "./components/Slides2D";
 import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
@@ -1667,9 +1668,8 @@ function WorkspaceContent({
           run: () => (menuStack.spread ? store.getState().gatherRecords(menuStack.id, menuStack.record) : store.getState().spreadRecords(menuStack.id)),
         }
       : undefined;
-  // (what of it the menu completes - its bond orders, its hydrogens: utils/menuOn3d)
-  const { atom: menuAtom3d, part: menuPart } = menuMolecule && menu ? completedFrom(menuMolecule, menu, chosen3d) : { atom: null, part: null };
-  const menuChains = !!menu && completesChains(menu, menuPart);
+  // (what of it the menu completes - its bond orders, its hydrogens: utils/menuOn3d; worked out as the menu, the molecule or its selection changes)
+  const { atom: menuAtom3d, part: menuPart, chains: menuChains } = useMemo(() => completedAt(menuMolecule, menu, chosen3d), [menuMolecule, menu, chosen3d]);
   // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
   // (of a PDB entry, the residue, the ligand, the chain its atoms selected are of, each to be selected: found again only as the menu, the entry or its selection changes, not at every render)
@@ -4107,6 +4107,8 @@ function WorkspaceContent({
         onCreated={onCreated}
       >
         <color attach="background" args={["#ffffff"]} />
+        {/* Before every part with a step of its own in a frame: one that fails there fails alone */}
+        <FramesAlone />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
         <PageHits>
         <PageLevels />

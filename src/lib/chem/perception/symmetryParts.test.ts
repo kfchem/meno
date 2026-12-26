@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { identity, identityKey } from "../identity";
+import { identity, identityBefore, identityKey } from "../identity";
 import { chance, figures, severalParts, shuffled } from "../testdata/severalParts";
 import { SEVERAL_PARTS_KNOWN } from "../testdata/severalPartsKnown";
 import { smilesInput } from "../../layout/smilesInput";
 import { canonicalSearched, symmetryOrbits, type SymmetryInput } from "./symmetry";
+
+/** Those with an unpaired electron on an oxygen of a carbonyl or a carboxyl: identity writes it as the pi system's since (./openShell), which no figure written down knows of. */
+const SHARED: Record<string, number[]> = { "alike but for an unpaired electron": [32, 96, 100, 124, 144, 156] };
 
 /** How many of the list the plain search ran out of steps on. */
 const UNFINISHED = 249;
@@ -35,6 +38,7 @@ describe("a drawing in several parts, searched part by part", () => {
   it.each(Object.keys(SEVERAL_PARTS_KNOWN))("writes the texts of the whole search, letter for letter: %s", { timeout: 120_000 }, (kind) => {
     const known = SEVERAL_PARTS_KNOWN[kind];
     const off: string[] = [];
+    const shared: number[] = [];
     list
       .filter((d) => d.kind === kind)
       .forEach(({ input }, i) => {
@@ -43,9 +47,14 @@ describe("a drawing in several parts, searched part by part", () => {
         if (text !== "----" && (!found.complete || figures(`${found.text}\n${found.ranks.join()}`) !== text)) off.push(`text ${i}`);
         if (i % 4) return;
         const own = known.identity.slice(i, i + 4);
-        if (own !== "----" && figures(identity(input).text) !== own) off.push(`identity ${i}`);
+        const now = identity(input).text;
+        const system = /~e\d/.test(now);
+        if (system) shared.push(i);
+        // (one of those: as it was written before)
+        if (own !== "----" && figures(system ? identityBefore(input).text : now) !== own) off.push(`identity ${i}`);
       });
     expect(off).toEqual([]);
+    expect(shared).toEqual(SHARED[kind] ?? []);
   });
 
   it("writes one text whatever order the atoms came in, and every symmetry it gives is one", { timeout: 120_000 }, () => {
