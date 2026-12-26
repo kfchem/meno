@@ -16,6 +16,7 @@ import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filt
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
+import type { Asking, LeftAsked } from "./matchAsked";
 import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, mergedSet, atomMapSet, rebondedSet, restrainedSet, SET_ASIDE, speciesSet, taggedSet, comparedTorsionsSet, withSaid } from "./structureSteps";
 import type { Table } from "../../../../lib/table";
 import { positionIds, substituted } from "./substituents";
@@ -49,7 +50,7 @@ const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 export type Outcome = Outcome3D | DrawnOutcome;
 /** What a step did on molecules in 3D (`Outcome`). */
 export type Outcome3D =
-  | { ok: true; holds: Holds3D; kept: SetEntry[]; aside: SetEntry[]; shares?: number[]; said: string; asideDrawn?: DrawnEntry[]; tables?: Readonly<Record<string, Table>> }
+  | { ok: true; holds: Holds3D; kept: SetEntry[]; aside: SetEntry[]; shares?: number[]; said: string; asideDrawn?: DrawnEntry[]; tables?: Readonly<Record<string, Table>>; /** What it asked, where it asks (workflow/matchAsked). */ left?: LeftAsked }
   | { ok: false; said: string };
 /** What a step did on structures drawn: those it kept and those it set aside, each as drawn (`DrawnEntry`); or why it could not. */
 export type DrawnOutcome = { ok: true; holds: "structures"; kept: DrawnEntry[]; aside: DrawnEntry[]; said: string; core?: SeriesCore } | { ok: false; said: string };
@@ -109,7 +110,7 @@ export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Hol
 export const PAIRED: readonly StepKind[] = ["merge", "fewer-side", "rebond", "compare-bonding", "compare-torsions", "join", "atom-map", "barrier"];
 
 /** A Meno step of two inputs, `kind`, on what came into each - its first input's, `a`, and its second's, `b` - with its options (over its kind's defaults). */
-export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues): Outcome3D {
+export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues, asking?: Asking): Outcome3D {
   const o = optionsOf(kindInfo(kind).options ?? [], own);
   // (Merge of two sets, one of them empty: nothing of it to add - the other's entries, its line saying so; both empty, nothing to merge)
   if (kind === "merge" && !a.entries.length !== !b.entries.length) {
@@ -124,7 +125,7 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
     case "merge":
       return mergedSet(a.entries, b.entries, a.holds, o.keep === "one" ? "one" : "all", String(o.property ?? ""));
     case "rebond":
-      return rebondedSet(a.entries, b.entries, a.holds, o.pairs === "property" ? "property" : "each", String(o.property ?? ""));
+      return rebondedSet(a.entries, b.entries, a.holds, o.pairs === "property" ? "property" : "each", String(o.property ?? ""), asking);
     case "compare-bonding":
       return comparedSet(a.entries, b.entries, a.holds, {
         reference: o.reference === "property" ? "property" : "each",
@@ -138,7 +139,7 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
         elements: String(o.elements ?? ""),
         reach: Number(o.reach),
         floor: Number(o.floor),
-      });
+      }, asking);
     case "join":
       return joinedSet(a.entries, b.entries, a.holds, String(o.on ?? ""), String(o.carry ?? ""));
     case "barrier":
@@ -150,7 +151,7 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
         symmetry: o.symmetry === "left-out" ? "left-out" : "as-read",
       });
     case "compare-torsions":
-      return comparedTorsionsSet(a.entries, b.entries, a.holds, o);
+      return comparedTorsionsSet(a.entries, b.entries, a.holds, o, asking);
     case "atom-map":
       return atomMapSet(a.entries, b.entries, a.holds, o);
     default:

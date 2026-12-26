@@ -1388,10 +1388,14 @@ export type StepRunning = {
  * A question a step's run left waiting (workflow/asked): its key, all an
  * answer to it hangs on; the kind of question; the row it is about, by its
  * lasting id; what is open in it, in plain words, with its atoms and bonds by
- * their places in the structure; each answer that is drawn, by its SMILES;
- * and how many structures *Every* makes of it.
+ * their places in the structure; each answer that is drawn, by its SMILES -
+ * of a match, by the entry it is (workflow/entryRows `entryRow`), of a map, by
+ * its digest, the maps themselves in `pair` -; and how many structures
+ * *Every* makes of it.
  */
-export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer" | "match" | "map"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number; pair?: AskedPair };
+/** What a question about a map is of: the entries mapped as one side and those they go onto, each by its `entryRow`, and of each map the side's atom each of the other's is, from 0, in the order of the question's choices. */
+export type AskedPair = { side: string[]; onto: string[]; orders: number[][] };
 /** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */
 export type AskedAnswer = { choice: string; at: number; by?: "conversation"; missed?: true };
 /** What a conversation (`by`, its id) says of one, waiting for the person to keep or discard: the choice it proposes, or none - it leaves the question open - and why, in a line. No answer: nothing runs on it. */

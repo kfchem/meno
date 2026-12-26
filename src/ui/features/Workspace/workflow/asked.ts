@@ -9,11 +9,12 @@
  * runs on (flow `inputKey`).
  */
 import type { WorkspaceDocument } from "../document";
-import type { StepKind } from "./kinds";
+import { kindInfo, type StepKind } from "./kinds";
 import type { AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
-import { cameIn, stepOf, type Flow } from "./flow";
+import { choicesDrawn, type ChoiceDrawn } from "./entryRows";
+import { cameIn, entriesIn, stepOf, type Flow } from "./flow";
 import { stepValues } from "./doers";
 
 /** The value of the option by which a step asks. */
@@ -24,16 +25,18 @@ export const ASIDE = "aside";
 /** The answer of a row that is in none of the step's exits, and waits no more. */
 export const LEAVE = "leave";
 /** The kinds that can ask, each with the option that says so - or that ask whenever something is not known, where they would else do nothing at all. */
-const ASKS: Partial<Record<StepKind, string | true>> = { stereoisomers: "open", "as-conformers": true };
+const ASKS: Partial<Record<StepKind, string | true>> = { stereoisomers: "open", "as-conformers": true, rebond: "several", "compare-bonding": "several", "compare-torsions": "several" };
 
-/** Whether a step of `kind` so set asks. */
+/** Whether a step of `kind` so set asks: by an option its card shows as it is set. */
 export const asks = (kind: StepKind, options: OptionValues | undefined): boolean => {
   const by = ASKS[kind];
-  return by === true || (by != null && options?.[by] === ASK);
+  if (by == null || by === true) return by === true;
+  const when = kindInfo(kind).options?.find((o) => o.id === by)?.when;
+  return options?.[by] === ASK && (!when || when.in.includes(options[when.id] as string));
 };
 
 /** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
-export type Open = Pick<AskedQuestion, "kind" | "said" | "atoms" | "bonds" | "choices" | "every">;
+export type Open = Pick<AskedQuestion, "kind" | "said" | "atoms" | "bonds" | "choices" | "every" | "pair">;
 
 /** What a row is known by: its lasting id - another once its drawing says another structure (workflow/entries `memberRecord`) - or, with none, its place and its drawing. */
 export function rowOf(e: Pick<DrawnEntry, "place" | "drawn" | "record">): string {
@@ -60,16 +63,20 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
 }
 
 /** What is asked, by the kind of question, as the card's head says it. */
-export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known" };
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?" };
 /** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer. */
 export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): string => ASKED_AS[questions.every((q) => q.kind === questions[0].kind) ? (questions[0]?.kind ?? "stereo") : "stereo"];
+/** What `Every` makes of a question's row, by its name on the card. */
+const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
 /** The answers a question has in words, after those it draws: each with its name on the card. */
 export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
-  q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]];
+  q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : q.kind === "match" ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
 /** Those that mean the same for every one of `questions`, for the row that answers them all. */
 export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
   if (questions[0]?.kind === "isomer") return [[LEAVE, "Leave all out"], [ASIDE, "Set aside"]];
+  if (questions[0]?.kind === "match") return [[ASIDE, "Set aside"]];
   const n = everyOf(questions);
+  if (questions[0]?.kind === "map") return [[EVERY, `Every map \u00b7 ${n}`], [ASIDE, "Set aside"]];
   return [[EVERY, `Every stereoisomer \u00b7 ${n} structure${n === 1 ? "" : "s"}`], [ASIDE, "Set aside"]];
 };
 
@@ -91,8 +98,8 @@ export function answersKept(answers: WorkflowStep["answers"], met: ReadonlySet<s
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there - in no order: a question's places are those of the page's -, and what it is drawn as where it is held off it. */
-export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"] };
+/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there - in no order: a question's places are those of the page's -, what it is drawn as where it is held off it, and its choices that are no SMILES, called and drawn. */
+export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"]; drawn?: ReadonlyMap<string, ChoiceDrawn> };
 
 /** The questions of a step's last run not answered since, whatever became of their rows: none where the step no longer asks. */
 export function unanswered(step: Pick<WorkflowStep, "kind" | "ran" | "answers" | "options">): AskedQuestion[] {
@@ -104,18 +111,21 @@ export function unanswered(step: Pick<WorkflowStep, "kind" | "ran" | "answers" |
  * What waits for an answer at a step, and of how many rows: the questions its
  * last run left, not answered since, each whose row still comes in as it was
  * drawn then. One whose row was drawn as another, or taken away, asks
- * nothing any more; the next run says what is open in it now.
+ * nothing any more; the next run says what is open in it now. Nor does one
+ * of whose choices an entry comes in no more.
  */
 export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; of: number } {
   const open = unanswered(step);
   if (!open.length) return { waiting: [], of: 0 };
   const rows = cameIn(doc, step.id);
   const at = new Map(rows.map((r, i) => [r.id ?? "", i]));
+  const [mine, others] = open.some((q) => q.kind === "match" || q.kind === "map") ? entriesIn(doc, step.id) : [new Map(), new Map()];
   const waiting = open.flatMap((question): Waiting[] => {
     // (one with no lasting id: known by its place and its drawing, worked out for those alone)
     const place = at.get(question.row) ?? rows.findIndex((r, i) => r.id == null && rowOf({ place: i, drawn: r.drawn() }) === question.row);
     const row = rows[place];
-    return row ? [{ question, place, ...(row.ids ? { ids: row.ids } : { held: row.drawn() }) }] : [];
+    const drawn = choicesDrawn(question, mine, others);
+    return row && drawn !== null ? [{ question, place, ...(row.ids ? { ids: row.ids } : { held: row.drawn() }), ...(drawn ? { drawn } : {}) }] : [];
   });
   return { waiting: waiting.sort((p, q) => p.place - q.place), of: rows.length };
 }
@@ -251,6 +261,14 @@ export const everyOf = (questions: readonly Pick<AskedQuestion, "every">[]): num
 const isText = (v: unknown, most: number): v is string => typeof v === "string" && v.length > 0 && v.length <= most;
 const isPlace = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 const KEY = 40;
+/** A question's pair a file kept, whole for its `n` choices - each map each place once - or none. */
+function readPair(v: unknown, n: number): AskedQuestion["pair"] {
+  const p = v as Partial<Record<keyof NonNullable<AskedQuestion["pair"]>, unknown>> | null;
+  const rows = (x: unknown): x is string[] => Array.isArray(x) && x.length > 0 && x.every((id) => isText(id, 200));
+  if (!p || typeof p !== "object" || !rows(p.side) || !rows(p.onto) || !Array.isArray(p.orders) || p.orders.length !== n) return undefined;
+  if (!p.orders.every((o) => Array.isArray(o) && o.every(isPlace) && new Set(o).size === o.length && Math.max(-1, ...o) === o.length - 1)) return undefined;
+  return { side: [...p.side], onto: [...p.onto], orders: (p.orders as number[][]).map((o) => [...o]) };
+}
 const SMILES_MOST = 4000;
 /** How long why an answer is proposed may be: a line or two on the card. */
 export const WHY_MOST = 160;
@@ -262,7 +280,9 @@ export function readAsked(v: unknown): AskedQuestion[] {
     if (!q || !isText(q.key, KEY) || typeof q.kind !== "string" || !Object.keys(ASKED_AS).includes(q.kind) || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
     if (!Array.isArray(q.atoms) || !q.atoms.every(isPlace) || !Array.isArray(q.bonds) || !q.bonds.every((b) => Array.isArray(b) && b.length === 2 && b.every(isPlace))) return [];
     if (!Array.isArray(q.choices) || !q.choices.every((c) => isText(c, SMILES_MOST))) return [];
-    return [{ key: q.key, kind: q.kind as AskedQuestion["kind"], row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every }];
+    const pair = readPair(q.pair, q.choices.length);
+    if (q.kind === "map" && !pair) return [];
+    return [{ key: q.key, kind: q.kind as AskedQuestion["kind"], row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every, ...(q.kind === "map" ? { pair: pair! } : {}) }];
   });
 }
 

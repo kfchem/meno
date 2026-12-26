@@ -9,7 +9,7 @@ import type { DrawnModel, DrawnRecord, Molecule3D, Wire, WireEnd, WorkflowSet, W
 import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/cleanUp";
 import { LANDING, THIS_PASS } from "./repeat";
-import { conformersOfOne, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import { compoundLetter, conformersOfOne, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property } from "../../../../lib/entry";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
@@ -18,7 +18,7 @@ import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severa
 import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, type RowIn } from "./asked";
-import { entryDrawn, entryRow } from "./entryRows";
+import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
 
@@ -372,6 +372,25 @@ export function cameIn(doc: Flow, step: number): RowIn[] {
     ...input.structures.map((ids, i): RowIn => ({ ids, drawn: () => partOf(doc.model, new Set(ids)), ...row(input.records[i]) })),
     ...(input.held ?? []).map(({ record, ...drawn }): RowIn => ({ drawn: () => drawn, ...row(record) })),
   ];
+}
+
+/** Each entry in 3D that comes into a step, by what it is known by (workflow/entryRows `entryRow`), as its set names it: by the step's first input, and by all its others. */
+export function entriesIn(doc: Flow, step: number): [mine: Map<string, EntryIn>, others: Map<string, EntryIn>] {
+  const s = stepOf(doc, step);
+  const [first, ...rest] = s ? inputsFor(s.kind, byOf(s)) : [];
+  const by = (ports: readonly { id: string }[]) => {
+    const out = new Map<string, EntryIn>();
+    for (const { id } of ports) {
+      const input = inputOf(doc, step, id);
+      if (!input || input.holds === "structures") continue;
+      const all = setEntries(input.molecules, input.holds);
+      input.molecules.flatMap(rowsIn3d).forEach((r, i) => {
+        if (all[i] && !out.has(r.id!)) out.set(r.id!, { entry: all[i], name: `${compoundLetter(all[i].compound)} #${all[i].number}`, drawn: r.drawn as EntryIn["drawn"] });
+      });
+    }
+    return out;
+  };
+  return [by(first ? [first] : []), by(rest)];
 }
 
 /** An entry's `CAME_FROM`: the name of the set it came from, a label that rides any change to it. */

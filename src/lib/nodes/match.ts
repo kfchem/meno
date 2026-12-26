@@ -25,8 +25,8 @@ export function valuesOn(entries: readonly Entry[], name: string): ({ key: strin
   });
 }
 
-/** Each of `entries` paired with the one of `others` whose `name` is the same, by its place among them, or why none is. */
-export function matchedOn(entries: readonly Entry[], others: readonly Entry[], name: string, otherName = "the other input"): ({ index: number } | { why: string })[] {
+/** Each of `entries` paired with the one of `others` whose `name` is the same, by its place among them, or why none is: with those of them that have it, where several do (`found`). */
+export function matchedOn(entries: readonly Entry[], others: readonly Entry[], name: string, otherName = "the other input"): ({ index: number } | { why: string; found?: number[] })[] {
   const byValue = new Map<string, number[]>();
   others.forEach((o, i) => {
     const p = o.properties[name];
@@ -40,6 +40,7 @@ export function matchedOn(entries: readonly Entry[], others: readonly Entry[], n
     if (why) return { why };
     const found = byValue.get(valueKey(p!)) ?? [];
     if (found.length === 1) return { index: found[0] };
-    return { why: found.length ? `${found.length} entries of ${otherName} have its ${name}, ${valueSaid(p!)}` : `no entry of ${otherName} has its ${name}, ${valueSaid(p!)}` };
+    if (found.length) return { why: `${found.length} entries of ${otherName} have its ${name}, ${valueSaid(p!)}`, found };
+    return { why: `no entry of ${otherName} has its ${name}, ${valueSaid(p!)}` };
   });
 }

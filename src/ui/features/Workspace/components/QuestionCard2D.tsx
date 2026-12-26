@@ -57,7 +57,7 @@ function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model |
   return (one) => own.current.get(keyOf(one));
 }
 
-const offeredOf = ({ question: q }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q) });
+const offeredOf = ({ question: q, drawn }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q), ...(drawn ? { called: q.choices.map((c) => drawn.get(c)!.name) } : {}), ...(q.kind === "map" ? { wide: true } : {}) });
 /** What is proposed for a question, as its row shows it: a stereoisomer drawn, or the answer's words as they are offered. */
 const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown | undefined => {
   if (!p) return undefined;
@@ -87,8 +87,8 @@ export function ChoiceButtons({ label, offered, at, onShut, onPick, onPoint }: {
   return (
     <div style={onLayer(at.x, at.y)} onPointerDown={(e) => e.stopPropagation()}>
       <button aria-label={label} aria-expanded onClick={onShut} {...button("line", { x: 0, top: -ASKED.choice, w: ASKED_W / PX - 2 * ASKED.side, h: ASKED.choice })} />
-      {answersLaid(offered).map(({ choice, name, ...box }, i) => (
-        <button key={choice} aria-label={name ?? `Stereoisomer ${i + 1} of ${offered.pictures.length}`} onClick={() => onPick(choice)} {...button(i, box)} />
+      {answersLaid(offered).map(({ choice, name, called, ...box }, i) => (
+        <button key={choice} aria-label={name ?? called ?? `Stereoisomer ${i + 1} of ${offered.pictures.length}`} onClick={() => onPick(choice)} {...button(i, box)} />
       ))}
     </div>
   );
@@ -140,11 +140,15 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
 
   // (each row coming in and going out, those under one gone moving up, the card as tall as they make it: all eased, frame by frame)
   const rows = useFaded(shown.map((w, slot) => ({ w, slot })), (r) => r.w.question.key);
+  const outWas = useRef(new Map<string, number>());
   // (what an open row offers drawn: laid out as it opens, each coming as it is)
   const openRow = shown.find((w) => w.question.key === open);
   // (and what is proposed in the rows shown)
-  const drawnNow = JSON.stringify([...(openRow?.question.choices ?? []), ...shown.flatMap((w) => w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice))]);
-  const answerModel = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
+  const drawnNow = JSON.stringify([...(openRow && !openRow.drawn ? openRow.question.choices : []), ...shown.flatMap((w) => (w.drawn ? [] : w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice)))]);
+  const fromSmiles = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
+  // (a choice that is no SMILES: an entry, or a map on its pair, drawn as it is - workflow/entryRows `choicesDrawn` - once its row is open, or it is proposed)
+  const own = new Map(rows.flatMap((r) => (r.item.w.drawn && (open === r.key || r.leaving || proposed?.[r.key]?.choice != null || (outWas.current.get(r.key) ?? 0) > 0) ? [...r.item.w.drawn] : [])));
+  const answerModel = (choice: string) => own.get(choice)?.drawn() ?? fromSmiles(choice);
   // (what stands proposed on the rows, each kept as it last was while it goes; and on all of them, those with an answer to keep)
   const blocks = useRef(new Map<string, ProposedShown>());
   for (const r of rows) {
@@ -177,7 +181,6 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
     200,
   );
   // (how far each row's answers are out; those of one going, as far as they were and gone with the row, by its own fade)
-  const outWas = useRef(new Map<string, number>());
   const levels = new Map<string, number>(["all", "hand"].map((k) => [k, eased(EASE, values.get(`open:${k}`) ?? 0)]));
   for (const r of rows) levels.set(r.key, r.leaving ? (outWas.current.get(r.key) ?? 0) * r.opacity : eased(EASE, values.get(`open:${r.key}`) ?? 0));
   for (const r of rows) if (!r.leaving) outWas.current.set(r.key, levels.get(r.key)!);

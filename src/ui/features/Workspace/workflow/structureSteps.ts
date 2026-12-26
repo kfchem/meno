@@ -34,6 +34,7 @@ import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
+import { matchesAsked, waitSaid, type Asking, type LeftAsked, type MatchedNow } from "./matchAsked";
 import { ATOM_MAP_PAIR, matchesOf } from "./pairs";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
@@ -178,6 +179,10 @@ export const withSaid = (e: SetEntry, name: string, value: string): SetEntry => 
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
 /** Why an entry was set aside, as the steps of two inputs write it on it (`set_aside`): to read in its set's table, and to filter on. */
 export const SET_ASIDE = "set_aside";
+/** The property that says which entry one that several matched was matched with, and who chose it. */
+export const MATCH_CHOSEN = "match_chosen";
+/** `e` with that written on it, where it was chosen. */
+const withChosen = (e: SetEntry, m: MatchedNow | undefined, others: readonly SetEntry[]): SetEntry => (m && "index" in m && m.chosen ? withSaid(e, MATCH_CHOSEN, `${named(others[m.index])}, ${m.chosen}`) : e);
 /** How an entry is bonded against its reference, as *Compare bonding* writes it on one that is not the same: its differences, or why it was not compared. */
 export const BONDING = "bonding";
 
@@ -275,7 +280,7 @@ export const rebondKeysKnown = (bonding: readonly SetEntry[]): boolean =>
  * Re-bonded entries are grouped by the geometry's compound and the bonding
  * entry, each group a compound of its own.
  */
-export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly SetEntry[], holds: Holds3D, pairs: "each" | "property", property: string): Outcome3D {
+export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly SetEntry[], holds: Holds3D, pairs: "each" | "property", property: string, asking?: Asking): Outcome3D {
   const name = property.trim();
   if (pairs === "property" && !name) return { ok: false, said: "Name the property to pair them on" };
   const gs = geometry.map((e, i) => entryOfSet(e, String(i)));
@@ -287,7 +292,7 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
     return { ...e, properties };
   };
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)
-  const matched = pairs === "property" ? matchedOn(gs, bs, name, "Bonding") : null;
+  const { matched, left } = pairs === "property" ? matchesAsked(matchedOn(gs, bs, name, "Bonding"), geometry, bonding, asking) : { matched: null };
   // (each bonding entry's key read once, however many geometries take its bonds)
   const keys = new Map<number, string | undefined>();
   const keyOf = (k: number): string | undefined => {
@@ -299,9 +304,10 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   const notes = new Set<string>();
   const groups = new Map<string, { compound: number; count: number }>();
   geometry.forEach((g, i) => {
-    const onto = matched ? ("index" in matched[i] ? [matched[i].index] : []) : bonding.map((_, k) => k);
-    if (matched && "why" in matched[i]) {
-      aside.push(withSaid(g, SET_ASIDE, `not paired: ${matched[i].why}`));
+    const m = matched?.[i];
+    const onto = m ? ("index" in m ? [m.index] : []) : bonding.map((_, k) => k);
+    if (m && "why" in m) {
+      aside.push(withSaid(g, SET_ASIDE, `not paired: ${m.why}`));
       return;
     }
     for (const k of onto) {
@@ -321,12 +327,13 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
       group.count += 1;
       groups.set(key, group);
       const made = setEntryOfEntry(r.entry, { compound: group.compound, number: group.count });
-      if (made) kept.push(made);
+      if (made) kept.push(withChosen(made, m, bonding));
     }
   });
   const line = [`${plural(kept.length, "entry", "entries")} re-bonded${pairs === "property" ? `, paired on ${name}` : ", each with each"}`];
   if (aside.length) line.push(`${aside.length} not re-bonded`);
-  return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". ") };
+  line.push(...waitSaid(matched));
+  return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". "), ...(left ? { left } : {}) };
 }
 
 /** *Compare bonding*'s options as its card gives them: against which reference, what it writes of the match, what it compares, and what it passes over. */
@@ -356,7 +363,7 @@ export type CompareStep = {
  * compared (another numbering, frames, no reference to pair with), counted
  * apart.
  */
-export function comparedSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, o: CompareStep): Outcome3D {
+export function comparedSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, o: CompareStep, asking?: Asking): Outcome3D {
   const atoms = atomsFromOne(o.atoms);
   if ("why" in atoms) return { ok: false, said: atoms.why };
   const elements = o.elements.split(/[\s,]+/).filter(Boolean);
@@ -377,13 +384,18 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
   };
   // (paired on a property, with more than one reference: how many came out the same for each - a reference none did said as none)
   let each: string | null = null;
+  let left: LeftAsked | undefined;
+  let waits: string[] = [];
   if (o.reference === "property") {
     const name = o.property.trim();
-    const matched = matchedOn(es, rs, name, "Reference");
+    const { matched, left: asked } = matchesAsked(matchedOn(es, rs, name, "Reference"), entries, references, asking);
+    [left, waits] = [asked, waitSaid(matched)];
     const sameFor = rs.map(() => 0);
-    entries.forEach((e, i) => {
+    entries.forEach((was, i) => {
       const m = matched[i];
-      if ("why" in m) return unpaired(e, m.why);
+      if ("waits" in m) return;
+      if ("why" in m) return unpaired(was, m.why);
+      const e = withChosen(was, m, references);
       const r = comparedBonding(es[i], rs[m.index], options);
       if ("failed" in r) return unpaired(e, r.failed);
       if (r.same) {
@@ -415,8 +427,8 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
       different(withSaid(e, writes, "none"), one && !one.same ? `different: ${one.differences.join(" ")}` : `bonded as none of the ${rs.length} references`);
     });
   }
-  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared`] : []), ...(each ? [each] : [])];
-  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 ") };
+  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared`] : []), ...waits, ...(each ? [each] : [])];
+  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
 
 
@@ -477,9 +489,9 @@ export function restrainedSet(entries: readonly SetEntry[], holds: Holds3D, v: O
 }
 
 /** Each entry's reference among `references`, as the step's *Against* says: the one there is, or the one with the same value of a property - or why not. */
-function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: string): ({ index: number } | { why: string })[] | { why: string } {
+function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: string): ReturnType<typeof matchedOn> | { why: string } {
   // (a match's why as a why of its own, as Failed says it: begun with a capital)
-  if (property) return matchedOn(es, rs, property, "Reference").map((m) => ("why" in m ? { why: m.why.charAt(0).toUpperCase() + m.why.slice(1) } : m));
+  if (property) return matchedOn(es, rs, property, "Reference").map((m) => ("why" in m ? { ...m, why: m.why.charAt(0).toUpperCase() + m.why.slice(1) } : m));
   if (rs.length !== 1) return { why: `Against the one reference, but ${rs.length} came into Reference: match them on a property` };
   return es.map(() => ({ index: 0 }));
 }
@@ -563,19 +575,22 @@ export const TORSIONS_UNLIKE = "torsions unlike";
  * 2026-10-27: Meno writes the count, the chemist filters). Every entry
  * passes on; one it cannot set against a reference out of *Failed*.
  */
-export function comparedTorsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues): Outcome3D {
+export function comparedTorsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, asking?: Asking): Outcome3D {
   const needs = compareTorsionsNeeds(v);
   if (needs) return { ok: false, said: needs };
   const es = entries.map((e, i) => entryOfSet(e, String(i)));
   const rs = references.map((e, i) => entryOfSet(e, String(i)));
-  const matched = referencesOf(es, rs, v.reference === "property" ? String(v.property).trim() : undefined);
-  if (!Array.isArray(matched)) return { ok: false, said: matched.why };
+  const found = referencesOf(es, rs, v.reference === "property" ? String(v.property).trim() : undefined);
+  if (!Array.isArray(found)) return { ok: false, said: found.why };
+  const { matched, left } = matchesAsked(found, entries, references, asking);
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
   let unlike = 0;
   let cisOnly = 0;
-  entries.forEach((e, i) => {
+  entries.forEach((was, i) => {
     const m = matched[i];
+    if ("waits" in m) return;
+    const e = withChosen(was, m, references);
     const u = "why" in m ? { failed: m.why } : torsionsUnlike(es[i], rs[m.index]);
     if ("failed" in u) return aside.push({ ...e, failed: { kind: "refused", why: u.failed } });
     if (u.unlike.length) unlike++;
@@ -587,7 +602,8 @@ export function comparedTorsionsSet(entries: readonly SetEntry[], references: re
   // (a reference's double bond with no trans torsion, checked by its cis ones: said, never passed over)
   if (cisOnly) line.push(`${plural(cisOnly, "entry", "entries")} checked by a cis torsion where the reference has no trans one`);
   if (aside.length) line.push(`${aside.length} failed`);
-  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 ") };
+  line.push(...waitSaid(matched));
+  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
 
 /** A step's entry as the atom mapper reads a structure: its atoms where its places are, its bonds. */

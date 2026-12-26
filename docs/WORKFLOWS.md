@@ -1127,6 +1127,23 @@ stereoisomer is meant, and only of the structures that leave something open.
   that leaves stereo open too only *Every stereoisomer* and *Set aside* are
   offered, its halves being no answers to what is left open. Inside a Repeat the choice is not offered,
   and a step set to ask before it was put there says that it cannot.
+- **Several entries match on a property.** *Re-bond*, *Compare bonding* and
+  *Compare torsions*, matching on a property and set to *Where several match:
+  Ask*, ask which of the entries that have an entry's value is meant
+  (workflow/matchAsked). *Set aside* stays the default, and does as the steps
+  did before there was a choice: the entry goes out of the second exit,
+  saying how many have its value. The card, *Which entry?*, shows the entry
+  as it shows any in 3D, and each that matches so too, with its letter and
+  number in its set, then *Set aside*. An entry answered goes on as if that
+  one alone had matched, and says which and who chose it (`match_chosen`).
+  Two that match and are one geometry are told apart by no answer: the entry
+  is set aside, as without the option. A question one of whose entries comes
+  in no more asks nothing till the next run. *Atom map* and the steps that
+  pair two inputs (workflow/pairs) do not ask this.
+- **What a choice is drawn as**: a stereoisomer is laid out from its SMILES;
+  an entry, and a map on its pair, are drawn from the entries that come in
+  now (workflow/entryRows `choicesDrawn`), by the same layers, so that a file
+  opened shows them with no run and keeps no drawing of them.
 - **As conformers asks of itself**, with no option: an entry whose
   stereoisomer is not known would else stop the whole step. That entry waits
   and the others are made conformers, the line saying *1 compound · 2 · 1 to

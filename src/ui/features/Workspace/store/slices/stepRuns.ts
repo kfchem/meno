@@ -32,7 +32,7 @@ import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../.
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { answerTo, ASIDE, asks, askedKept, LEAVE, questionOf, questionOn } from "../../workflow/asked";
+import { answerTo, ASIDE, asks, LEAVE, questionOf, questionOn } from "../../workflow/asked";
 import { entryRow, isomerOpen } from "../../workflow/entryRows";
 import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
@@ -65,7 +65,7 @@ import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
-import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { asksNotInRepeat, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
@@ -98,9 +98,6 @@ const STARTED_BEFORE_MS = 60_000;
 const STOP_WAIT_MS = 15_000;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** What a step inside a Repeat says that is set to ask (workflow/asked). */
-const ASKS_NOT_IN_REPEAT = "Inside a Repeat it cannot ask: choose Every stereoisomer or Set aside";
 
 /** What a step says that is asked to work, or give, as only Meno's own steps can on structures drawn. */
 const ON_DRAWN = "Not on structures drawn: only Meno's own steps take or give them";
@@ -543,7 +540,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!by || !(await chemAtHand("stereoisomers"))) return void fail(id, "No plugin finds stereoisomers", at, key);
     const own = stepValues(step);
     // (a question inside a Repeat would be asked anew in every pass)
-    if (asks(step.kind, own) && repeatHolding(d, id) != null) return void fail(id, ASKS_NOT_IN_REPEAT, at, key);
+    if (asks(step.kind, own) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Every stereoisomer or Set aside"), at, key);
     const program = by.uses?.[0]?.name ?? by.name;
     const working = (patch: { done: number } | null) =>
       set((prev) => {
@@ -721,17 +718,6 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   const menoKills = new Map<number, () => void>();
   /** Meno's steps waiting on what they ask before they run, shown working or not yet (`askedFirst`): Run pressed again meanwhile starts nothing. */
   const waiting = new Set<number>();
-
-  /** A step's run put in (`ran`, on the key it is given), with what it left waiting and its answers settled by the questions it met (workflow/asked `askedKept`); without `left`, a step that asked nothing, the run alone. */
-  function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }): WorkspaceDocument {
-    const was = stepOf(x, id);
-    if (!left || !was) return ran(key);
-    const kept = askedKept(ran(key), id, left.asked, left.met);
-    // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
-    const now = stepOf(kept, id)!;
-    if (inputKey(x, was, "meno") !== key) return kept;
-    return setRan(kept, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, "meno") });
-  }
 
   /**
    * Meno's Duplicates and As conformers, worked out in turns that let the

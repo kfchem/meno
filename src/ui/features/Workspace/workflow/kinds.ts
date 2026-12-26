@@ -110,6 +110,8 @@ export type StepExit = { id: string; name: string; gives: ValueKind | "chart" | 
 
 /** The one input a kind takes where it declares none of its own. */
 export const ONE_INPUT = "in";
+/** What a step matching entries on a property (`by`, its option that says so) does with one that several of the other input match: as it is without the option, or asked about (workflow/matchAsked). */
+const severalMatch = (by: string): Option => ({ id: "several", label: "Where several match", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: by, in: ["property"] } });
 /** The exit a kind gives where it declares none of its own. */
 export const ONE_EXIT = "out";
 
@@ -878,6 +880,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+      severalMatch("pairs"),
     ],
     how: (v) => (v.pairs === "property" ? (String(v.property ?? "").trim() ? `Paired on ${String(v.property).trim()}` : "Name the property to pair them on") : "Each geometry with each bonding"),
     needs: (v) => (v.pairs === "property" && !String(v.property ?? "").trim() ? "Name the property to pair them on" : undefined),
@@ -908,6 +911,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       { id: "writes", label: "The match as", type: "text", default: "matches", when: { id: "reference", in: ["each"] } },
       { id: "from", label: "Its value of (blank: its number)", type: "text", default: "", when: { id: "reference", in: ["each"] } },
       { id: "rs", label: "R or S too", type: "switch", default: false },
@@ -1121,6 +1125,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
     ],
     how: (v) => compareTorsionsHow(v),
     needs: (v) => compareTorsionsNeeds(v),
