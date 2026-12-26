@@ -7,9 +7,9 @@
 画像に含める範囲を選択します。⌘A（WindowsではCtrl+A）を押すと、キャンバス（ワークスペースの作業領域）上のすべてを選択できます。続いて、次のどちらかを行います。
 
 - コピーし（Macでは⌘C、WindowsではCtrl+C）、WordやPowerPointなどのプログラムに貼り付けます（[WordやPowerPointに貼り付ける](drawing#office)）。
-- 右クリックして「Export…」を選び、「Export」カードで「SVG picture」を選んでから「Export…」を選びます。続いて保存先を選びます（[ほかの形式で書き出す](files#export)）。
+- 右クリックして「Export…」を選び、「Export」カードで「SVG picture」「PNG picture」「PDF」のいずれかを選びます。学術誌の段の幅に合わせる場合は「Width」も選び、「Export…」を選びます。続いて保存先を選びます（[ほかの形式で書き出す](files#export)）。
 
-構造式はベクター画像として出力されます。3D構造は、画面に表示されている向きのラスター画像として出力され、ベクター画像にはなりません。3D構造の画像の解像度は、設定の「Files」の「Copied pictures」にある「Resolution」で、「300 dpi」「600 dpi」「1200 dpi」から選びます。
+構造式はベクター画像として出力されます。3D構造は、画面に表示されている向きのラスター画像として出力され、ベクター画像にはなりません。コピーとSVGでの3D構造の解像度は、設定の「Files」の「Copied pictures」にある「Resolution」で、「300 dpi」「600 dpi」「1200 dpi」から選びます。PDFでは600 dpiです。「PNG picture」は全体がラスター画像です。解像度は「Export」カードの「Resolution」で選びます。
 
 ## レンダリングに必要なもの {#needs}
 

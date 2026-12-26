@@ -39,9 +39,13 @@ export function slideDrawing(st: PictureState, style: DrawingStyle): PageDeps["d
 
 /** What was left out of a PDF, or drawn otherwise, in a line; null where nothing was. */
 export function leftOutSaid(o: { notDrawn: readonly (readonly string[])[]; refused: readonly string[]; notCarried: readonly string[] }): string | null {
+  return leftOutWords({ ...o, notDrawn: o.notDrawn.flatMap((names, i) => names.map((n) => `${n} on slide ${i + 1}`)) });
+}
+
+/** `leftOutSaid`, each thing left out said as it is named here. */
+export function leftOutWords(o: { notDrawn: readonly string[]; refused: readonly string[]; notCarried: readonly string[] }): string | null {
   const said: string[] = [];
-  const things = o.notDrawn.flatMap((names, i) => names.map((n) => `${n} on slide ${i + 1}`));
-  if (things.length) said.push(`Left out of the PDF: ${things.join(", ")}.`);
+  if (o.notDrawn.length) said.push(`Left out of the PDF: ${o.notDrawn.join(", ")}.`);
   if (o.refused.length) said.push(`Left out of the PDF, as ${o.refused.length === 1 ? "its author does" : "their authors do"} not allow printing: ${o.refused.join(", ")}.`);
   if (o.notCarried.length) said.push(`${o.notCarried.join(", ")} may not be put in a file: the words are in IBM Plex Sans.`);
   return said.length ? said.join(" ") : null;
@@ -53,7 +57,7 @@ export function suggestedPdfPath(st: EditorState, taken?: (path: string) => bool
 }
 
 /** The name a path's file goes by, without its ending. */
-const titleOf = (path: string) => withEnding(path.replace(/^.*[\\/]/, ""), "pdf").slice(0, -4);
+export const titleOf = (path: string) => withEnding(path.replace(/^.*[\\/]/, ""), "pdf").slice(0, -4);
 
 /** The slides' PDF, and what is to be said of it. */
 export async function slidesPdf(st: EditorState, style: DrawingStyle, deps: PageDeps & PagesDeps, path: string): Promise<{ bytes: Uint8Array; said: string | null }> {

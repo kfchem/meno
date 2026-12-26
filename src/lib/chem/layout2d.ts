@@ -6379,6 +6379,19 @@ export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean
   return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0 || !!m.chip);
 }
 
+/** What `createSVG` shows of a layout: its bounds with the margin round them, in the layout's units, and the pixels to one. */
+function svgView(layout: Layout, opts: LayoutOptions) {
+  const zoom = layout.zoom > 0 ? layout.zoom : 1;
+  const b = expandBounds(layout.bounds, opts.paddingPx / zoom);
+  return { zoom, b, width: b.max.x - b.min.x, height: b.max.y - b.min.y };
+}
+
+/** The size `createSVG` says a layout's picture is, in CSS pixels, and the box of the page it shows, in the layout's units. */
+export function svgSize(layout: Layout, opts: LayoutOptions): { width: number; height: number; box: { x0: number; x1: number; y0: number; y1: number } } {
+  const { zoom, b, width, height } = svgView(layout, opts);
+  return { width: width * zoom, height: height * zoom, box: { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y } };
+}
+
 /**
  * The same drawing as the canvas, as SVG. Everything is written in the
  * coordinates the layout is in: a line's width and a label's font size are
@@ -6389,11 +6402,8 @@ export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean
  */
 export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLetters = false): string {
   if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
-  const zoom = layout.zoom > 0 ? layout.zoom : 1;
+  const { zoom, b, width, height } = svgView(layout, opts);
   const toCoord = (px: number) => px / zoom;
-  const b = expandBounds(layout.bounds, toCoord(opts.paddingPx));
-  const width = b.max.x - b.min.x;
-  const height = b.max.y - b.min.y;
   const vb = `${b.min.x} ${-b.max.y} ${width} ${height}`;
   const stroke = opts.bondColor ?? "black";
   const fill = opts.labelColor ?? "black";

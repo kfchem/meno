@@ -37,14 +37,14 @@ export async function pictureShown(p: PictureItem): Promise<{ bytes: Uint8Array;
 /** A picture laid in an SVG of the page, on its level (lib/doc/level). */
 export type PictureLaid = PictureOnPage & { level: number };
 
-/** Pictures as an SVG of the page holds them - each its own bytes, where it lies, from the back - and those whose image cannot be had. */
-export async function picturesInSvg(pictures: readonly PictureItem[]): Promise<{ laid: PictureLaid[]; missing: PictureItem[] }> {
+/** Pictures as an SVG of the page holds them - each its own bytes (`carried` false, for how large the SVG is, without them), where it lies, from the back - and those whose image cannot be had. */
+export async function picturesInSvg(pictures: readonly PictureItem[], carried = true): Promise<{ laid: PictureLaid[]; missing: PictureItem[] }> {
   const laid: PictureLaid[] = [];
   const missing: PictureItem[] = [];
   for (const p of pictures) {
     const had = await pictureShown(p);
     if (!had) missing.push(p);
-    else laid.push({ href: `data:${had.media};base64,${toBase64(had.bytes)}`, x: p.x, y: p.y, w: p.w, h: p.h, ...(p.turn ? { turn: p.turn } : {}), level: levelOf(p) });
+    else laid.push({ href: carried ? `data:${had.media};base64,${toBase64(had.bytes)}` : "", x: p.x, y: p.y, w: p.w, h: p.h, ...(p.turn ? { turn: p.turn } : {}), level: levelOf(p) });
   }
   return { laid, missing };
 }

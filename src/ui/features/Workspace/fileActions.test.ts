@@ -152,20 +152,20 @@ describe("Export", () => {
   const both = { solid: true, reaction: false, drawn: true };
 
   it("offers what the canvas can be written as, the fittest first, and always a picture", () => {
-    expect(exportKinds(structure)).toEqual(["mol", "sdf", "svg"]);
-    expect(exportKinds(reaction)).toEqual(["rxn", "mol", "sdf", "svg"]);
+    expect(exportKinds(structure)).toEqual(["mol", "sdf", "svg", "png", "pdf"]);
+    expect(exportKinds(reaction)).toEqual(["rxn", "mol", "sdf", "svg", "png", "pdf"]);
     // (molecules in 3D alone: an SD file keeps them; a drawing beside them is a MOL file's too; a PDB file holds them and no drawing)
-    expect(exportKinds(solid)).toEqual(["sdf", "pdb", "xyz", "svg"]);
-    expect(exportKinds(both)).toEqual(["mol", "sdf", "pdb", "xyz", "svg"]);
+    expect(exportKinds(solid)).toEqual(["sdf", "pdb", "xyz", "svg", "png", "pdf"]);
+    expect(exportKinds(both)).toEqual(["mol", "sdf", "pdb", "xyz", "svg", "png", "pdf"]);
   });
 
   it("offers nothing that would come out empty: words, pictures or arrows alone only as a picture", () => {
     // (words or pictures alone: no structure, no molecule in 3D)
-    expect(exportKinds({ solid: false, reaction: false, drawn: false })).toEqual(["svg"]);
+    expect(exportKinds({ solid: false, reaction: false, drawn: false })).toEqual(["svg", "png", "pdf"]);
     // (an arrow and words, with nothing drawn: no reaction to write)
-    expect(exportKinds({ solid: false, reaction: true, drawn: false })).toEqual(["svg"]);
+    expect(exportKinds({ solid: false, reaction: true, drawn: false })).toEqual(["svg", "png", "pdf"]);
     // (an arrow beside molecules in 3D alone: those, as their own files)
-    expect(exportKinds({ solid: true, reaction: true, drawn: false })).toEqual(["sdf", "pdb", "xyz", "svg"]);
+    expect(exportKinds({ solid: true, reaction: true, drawn: false })).toEqual(["sdf", "pdb", "xyz", "svg", "png", "pdf"]);
     expect(suggestedExportPath({ savedPath: "/work/a.meno", openedName: null }, { solid: false, reaction: false, drawn: false })).toBe("/work/a.svg");
   });
 
@@ -198,7 +198,7 @@ describe("Export", () => {
     const atom = { id: 1, x: 0, y: 0, r: 0.9, el: "C" };
     // (a structure selected beside a reaction's arrow left out: a MOL file first, no RXN)
     expect(holdsOfDrawn({ atoms: [atom], bonds: [] })).toEqual(structure);
-    expect(exportKinds(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [] }))).toEqual(["mol", "sdf", "svg"]);
+    expect(exportKinds(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [] }))).toEqual(["mol", "sdf", "svg", "png", "pdf"]);
     expect(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [{ id: 1, x: 2, y: 0, angle: 0, length: 2 }] })).toEqual(reaction);
     // (a molecule in 3D selected alone)
     const carried = { atoms: [], bonds: [], molecules3d: [{ name: "m", atoms: [], bonds: [], at: { x: 0, y: 0 } }] } as unknown as Parameters<typeof holdsOfDrawn>[0];
@@ -218,7 +218,10 @@ describe("Export", () => {
     expect(ids({ drawing: true, molecules3d: true })).toEqual(["version", "frames"]);
     expect(ids({ drawing: false, molecules3d: true })).toEqual(["version", "frames"]);
     expect(ids({ drawing: true, molecules3d: false })).toEqual(["version"]);
-    expect(optionsFor(WRITERS.svg, { drawing: true, molecules3d: true })).toEqual([]);
+    // (a picture's size, whatever it is of)
+    expect(optionsFor(WRITERS.svg, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth"]);
+    expect(optionsFor(WRITERS.png, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth", "dpi"]);
+    expect(optionsFor(WRITERS.pdf, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth"]);
   });
 });
 

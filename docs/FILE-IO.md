@@ -368,7 +368,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | Way out | Written by, where | Kinds | Carries |
 | --- | --- | --- | --- |
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
-| **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, pictures as they are, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
+| **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ, SVG, PNG and PDF by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, pictures as they are, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record; PNG the same picture in pixels; PDF one page as large as it, the pages of PDFs among it too; each as wide as asked (*Save and Export*) |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
 | **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square pyramid's, an AND or OR group's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") - except where the ring's groups make its two faces unlike and the drawing shows which one its metal is on: that structure is written with a bond from the metal to each atom of its rings, each atom of the unlike ring marked `@` or `@@`, and is read back as the same hand | the selection's structure |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
@@ -514,7 +514,7 @@ whole; docs/EDITOR-2D.md) is kept in the .meno and carried by the Meno record -
 on the clipboard and in an Office picture or object. A MOL, SD or RXN
 file has no place for it: nothing of it is written there.
 
-Never written: PNG or EMF as files, anything printed or dragged out.
+Never written: an EMF as a file, anything printed or dragged out.
 Plugins write nothing that leaves them (a temporary copy of the output,
 deleted); the chemistry worker answers over its pipe.
 
@@ -1061,7 +1061,7 @@ How these behave:
 - **Export…** (on the selection's menu since 2026-10-10: what is
   selected, Select all first for the whole page) offers every kind a
   writer added writes, each written by the one assigned:
-  - MOL, SDF, RXN, PDB, XYZ and SVG, by Meno;
+  - MOL, SDF, RXN, PDB, XYZ, SVG, PNG and PDF, by Meno;
   - Gaussian's input, by its plugin, where it is added (step 7).
 
   The writer says what it takes: what is selected on the page, or, for a
@@ -1454,7 +1454,41 @@ As this part of step 5 was built (#155, from main beside step 3):
     generic drawing is written with the groups the PDF states for its
     number, `To check` saying which were filled in; where it states none,
     as drawn, its R group an atom named `R`.
-  - **SVG** takes no options yet. A picture on the page is in it as its own
+  - **A picture is written as wide as asked** (`lib/picture/askedWidth.ts`,
+    `ExportSize.tsx`): *Width* is *As drawn*, *84 mm* or *178 mm* - a
+    journal's single and double column - or a width typed, in millimetres or
+    with "in" in inches, the last one typed kept as a choice of its own. A
+    drawing wider than that is made smaller, bonds, letters and lines by one
+    factor; one as narrow or narrower is written at its own size, never
+    enlarged and never padded. The page does not change. Before anything is written the card says what the width makes of
+    the drawing: "184 mm made 178 mm: bonds 13.9 pt, letters 5.8 pt, lines
+    0.48 pt." - the style's own sizes times the factor, and the smallest
+    letters on the page where some are smaller than the labels
+    (`fileActions.ts` `pictureDrawn` measures them, by the layout the file is
+    made from).
+    - An SVG so made is the one *As drawn* writes but for the width and
+      height it says (`sizedSvg`): its view and everything in it are the
+      same. Molecules in 3D, which are pixels in it, are drawn again at the
+      resolution of the size it is written at.
+    - **PNG** has *Resolution* too - 300, 600 or 1200 dpi of the size it is
+      written at, which the file says, so that it opens at that size. It is
+      drawn as a copied picture's PNG is (`picture.ts` `drawnPng`), the
+      pictures on the page in it as in an SVG, and carries no record of the
+      structure. Where it would be more pixels than can be drawn (`MOST_PIXELS`,
+      `MOST_SIDE`), the card says the finest resolution that fits at that
+      width and the greatest width that fits at that resolution, and *Export…*
+      waits: it is never made at a lower resolution than asked, as a copy is.
+    - **PDF** is one page exactly as large as what is selected, or as the
+      width asked for makes it (`presenting/partPdf.ts`), with no slide
+      round it. It is found and drawn as a print frame's page is
+      (`printPage`) and written as the slides' PDF is (docs/PRESENTING.md,
+      *Slides as a PDF*): lines as lines, words as words, molecules in 3D at
+      600 dots an inch of that page. The pages of PDFs in the selection are
+      drawn as their authors allow printing them, and the page reaches as
+      far as they do. What is not in it - a PDF that may not be printed, a
+      text's sheet, a workflow, a picture that cannot be read - or is in
+      another typeface is said once it is written.
+  - **What is in an SVG, and in a PNG.** A picture on the page is in it as its own
     bytes (a film as the frame it shows), at its place, size, turn and
     level, under the drawing on its level; one whose image cannot be read is
     left out, and said (`utils/pictureShown.ts`). PDFs and texts' sheets are

@@ -134,7 +134,7 @@ import { askedAt } from "./utils/askedAt";
 import LargeWorkspaceAsk from "./LargeWorkspaceAsk";
 import { PdfNumbersCard, PdfPagesCard } from "./PdfMakeCards";
 import { combined, putBeside, savePdfFile } from "./pdfMake";
-import { printed, printingKnown } from "../../../lib/pdf/print";
+import { learnPrinting, printed, printingKnown } from "../../../lib/pdf/print";
 import { usePrinting } from "./hooks/usePrinting";
 import { listItem, marksAll, stylesOf, wordsSet } from "../../../lib/chem/captions";
 import WordsFont from "./WordsFont";
@@ -189,7 +189,7 @@ import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
@@ -366,6 +366,7 @@ import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
+import { partDrawn } from "./presenting/partPdf";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 import { useSlidesPdf } from "./presenting/useSlidesPdf";
@@ -2634,6 +2635,12 @@ function WorkspaceContent({
               return skeletonsWritten(carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id)), marked);
             }}
             said={(id) => (id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : [])}
+            measure={(id) => {
+              const state = store.getState();
+              const style = styleOf(state.docStyle);
+              // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
+              return id === "pdf" ? partDrawn(exporting.part.part, state, style, learnPrinting) : pictureDrawn(exporting.part.part, state, style);
+            }}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
