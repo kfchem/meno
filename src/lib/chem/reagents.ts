@@ -124,7 +124,8 @@ export const REAGENTS: Reagent[] = [
   },
   { label: "OsO4", use: "oxidation", smiles: "O=[Os](=O)(=O)=O", name: "osmium tetroxide", formula: true },
   { label: "RuO4", use: "oxidation", smiles: "O=[Ru](=O)(=O)=O", name: "ruthenium tetroxide", formula: true },
-  { label: "NaBO3·4H2O", use: "oxidation", smiles: "[Na+].[Na+].[B-]1(O)(O)OO[B-](O)(O)OO1.O.O.O.O.O.O", name: "sodium perborate tetrahydrate (the peroxoborate dimer, as two NaBO3·4H2O)", formula: true },
+  // (one NaBO3, as its label writes it, and with its waters by rule (NaBO3·4H2O): in the solid two of them are one peroxoborate dimer, which weighs twice what the label says)
+  { label: "NaBO3", use: "oxidation", smiles: "[Na+].[O-]OB=O", name: "sodium perborate", formula: true },
   { label: "KMnO4", use: "oxidation", smiles: "[K+].[O-][Mn](=O)(=O)=O", name: "potassium permanganate", formula: true },
   { label: "MnO2", use: "oxidation", smiles: "O=[Mn]=O", name: "manganese dioxide", formula: true },
   { label: "SeO2", use: "oxidation", smiles: "O=[Se]=O", name: "selenium dioxide", formula: true },

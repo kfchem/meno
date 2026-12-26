@@ -307,8 +307,10 @@ describe("Check structures, Meno's", () => {
     expect(count("K2PtCl4\u00b7CuCl2")).toBe(4);
     expect(electrons(typed(["K2PtCl4\u00b7CuCl2"]))).toEqual([184, 63]);
     expect(count("ZnCl2\u00b72LiCl")).toBe(5);
-    // (a reagent listed whole is the structure listed: two Na+, B2O8(2-) and six waters)
-    expect(count("NaBO3\u00b74H2O")).toBe(9);
+    // (Na+, BO3- and four waters, by a dot or a full stop)
+    for (const label of ["NaBO3\u00b74H2O", "NaBO3.4H2O"]) expect(count(label), label).toBe(6);
+    // (a phosphate's salt drawn on nothing is a group, as a sulfate's is: no metal with ligands)
+    for (const label of ["OPO3Na2", "OPO3K2", "OSO3Na"]) expect(ofDrawing(typed([label])), label).toEqual({ aside: `no structure to check: ${label} alone`, kind: "unreadable" });
     // (a file that gives the label's atoms with it: the label still says which molecules they are)
     const { model: read } = moleculesToEditorModel(readMoleculesFromText(writeMolfile(typed(["CuCl\u00b7ZnCl2"])), "mol"));
     expect(read.atoms).toMatchObject([{ el: "CuCl\u00b7ZnCl2", abbrev: { atoms: { length: 5 } } }]);
