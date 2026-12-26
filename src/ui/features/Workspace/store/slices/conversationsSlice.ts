@@ -7,7 +7,8 @@ import { connectionFor } from "../../conversation/connections";
 import { runTurn, type Connection, type Trial, type Turn } from "../../conversation/turn";
 import { changesCounted, goneOf, type Gone } from "../../conversation/changesSaid";
 import type { Lit } from "../../conversation/change";
-import { proposedDiscarded, proposedKept, proposedOf, type Proposed } from "../../workflow/asked";
+import { askerOf, proposedOf, type Proposed } from "../../workflow/asked";
+import { proposedSettled } from "../../workflow/rowsProposed";
 import type { View3D } from "../../conversation/tools";
 import type { EditorState } from "../types";
 import { framedForCard } from "../../pageGl/conversationCard";
@@ -94,15 +95,14 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     });
   /** Answers proposed kept, or discarded, all those named in one step of the history - where any still stands. */
   const settleProposed = (p: Proposed | undefined, how: "keep" | "discard") => {
-    const n = (p?.of ?? []).reduce((sum, { step, keys }) => sum + keys.filter((k) => doc.getState().steps?.find((s) => s.id === step)?.proposed?.[k]).length, 0);
+    const n = (p?.of ?? []).reduce((sum, { keys, ...of }) => sum + keys.filter((k) => askerOf(doc.getState(), of)?.proposed?.[k]).length, 0);
     if (!p || !n) return;
     const at = Date.now();
-    doc.edit(`${how} ${n === 1 ? "an answer" : `${n} answers`}`, (d) => p.of.reduce((now, { step, keys }) => (how === "keep" ? proposedKept(now, step, keys, at) : proposedDiscarded(now, step, keys)), d));
+    doc.edit(`${how} ${n === 1 ? "an answer" : `${n} answers`}`, (d) => p.of.reduce((now, { keys, ...of }) => proposedSettled(now, of, how, keys, at), d));
   };
   /** Each turn whose changes were answers alone, none of them standing any more, waits for nothing: its card says so. */
   const settled = () => {
-    const steps = new Map((doc.getState().steps ?? []).map((s) => [s.id, s.proposed]));
-    for (const [id, t] of Object.entries(get().talking)) if (!t.running && t.proposed?.alone && !t.proposed.of.some(({ step, keys }) => keys.some((k) => steps.get(step)?.[k]))) talk(Number(id), SHOWN_NONE);
+    for (const [id, t] of Object.entries(get().talking)) if (!t.running && t.proposed?.alone && !t.proposed.of.some(({ keys, ...of }) => keys.some((k) => askerOf(doc.getState(), of)?.proposed?.[k]))) talk(Number(id), SHOWN_NONE);
   };
   return {
     setHoveredConversation: (id: number | null) => set((prev: EditorState) => (prev.hoveredConversation === id ? prev : { ...prev, hoveredConversation: id })),
@@ -282,6 +282,11 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     },
     discardProposed: (step: number, keys: readonly string[]) => {
       settleProposed({ of: [{ step, keys: [...keys] }], alone: true }, "discard");
+      settled();
+    },
+    // (and a set's, from the card of its rows to check)
+    settleRows: (set: number, how: "keep" | "discard", keys: readonly string[]) => {
+      settleProposed({ of: [{ set, keys: [...keys] }], alone: true }, how);
       settled();
     },
     /** A turn's changes dropped, as an undo would - unless a step it made is running, which the person stops first. */

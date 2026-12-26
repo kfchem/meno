@@ -248,7 +248,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (words that belong to a molecule in 3D, by its place among them - as a text is of one)
       ...(state.captions.length ? { captions: state.captions.map((c) => tieRenumbered(c, (id) => id, (id) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; })) } : {}),
       molecules3d,
-      ...(state.sets?.length || state.steps?.length ? { sets: savedSets, steps: conversationsNumbered(withKeptJobs(state.steps ?? [], jobs), placeSaved), wires: state.wires ?? [] } : {}),
+      ...(state.sets?.length || state.steps?.length ? { sets: conversationsNumbered(savedSets, placeSaved), steps: conversationsNumbered(withKeptJobs(state.steps ?? [], jobs), placeSaved), wires: state.wires ?? [] } : {}),
       ...(state.docStyle ? { style: state.docStyle } : {}),
       // (its styles in 3D, each whole: it opens the same on any computer)
       ...(state.docStyle3d ? { style3d: state.docStyle3d } : {}),
@@ -655,7 +655,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
-    ...(workflow ? { workflow: { ...workflow, steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),
+    ...(workflow ? { workflow: { ...workflow, sets: conversationsNumbered(workflow.sets, placeRead), steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),
     ...(style !== undefined ? { style } : {}),
     ...(acceptWorkspace3d(r.style3d) ? { style3d: acceptWorkspace3d(r.style3d)! } : {}),
     aromaticEnabled: r.aromaticEnabled === true,

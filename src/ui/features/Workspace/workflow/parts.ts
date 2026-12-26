@@ -50,7 +50,7 @@ export function partsOf(doc: Flow, sets: ReadonlySet<number>, steps: ReadonlySet
     sets: (doc.sets ?? [])
       .filter((b) => sets.has(b.id))
       // (a step's exit without its step is a set like the chemist's; with it, empty until that step runs again)
-      .map(({ members, keep: _k, notKept: _n, put, collection: _c, drawnCollection, unread: _u, carried: _r, core: _co, heldIds: _h, ...b }) => {
+      .map(({ members, keep: _k, notKept: _n, put, collection: _c, drawnCollection, unread: _u, carried: _r, core: _co, heldIds: _h, handed: _ha, proposed: _p, ...b }) => {
         // (the records of its structures drawn, by their atoms' ids: taken up by them again, put down - each without its lasting id, a copy
         //  being another structure that is given its own, and none where that and what it is of are all it says)
         const carried = (members ?? []).flatMap((m) => {

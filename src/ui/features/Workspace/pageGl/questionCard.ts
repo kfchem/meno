@@ -206,8 +206,12 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     else {
       const come = p.name == null ? (c.drawn ? c.drawn(p.choice, row) : 1) : null;
       if (come != null) answers.push({ key: `proposed:${row}:${p.choice}`, row, choice: p.choice, rect: at(x, inner, PROPOSED.answerW, PROPOSED.answer), opacity: inside * come });
-      else words(`proposed:${row}:answer`, x, inner + (high - CARD.line) / 2, CARD.line, p.name ?? p.choice, PROPOSED.size, COLORS.ink, inside, { maxWidthPx: PROPOSED.answerW });
-      if (!going) press(`keep:${row}`, press(`discard:${row}`, wide - x, inner, high, "Discard", inside) - 12, inner, high, "Keep", inside);
+      const keep = going ? null : press(`keep:${row}`, press(`discard:${row}`, wide - x, inner, high, "Discard", inside) - 12, inner, high, "Keep", inside);
+      // (its words, over as many lines as they take beside Keep)
+      if (come == null) {
+        const lines = wrapText(p.name ?? p.choice, PROPOSED.size, Math.max(PROPOSED.answerW, (keep ?? 0) - 8 - x));
+        lines.forEach(({ text }, k) => words(k ? `proposed:${row}:answer:${k}` : `proposed:${row}:answer`, x, inner + (high - lines.length * CARD.line) / 2 + k * CARD.line, CARD.line, text, PROPOSED.size, COLORS.ink, inside));
+      }
     }
     whyLines(p.why).forEach((text, k) => words(`proposed:${row}:why:${k}`, x, inner + high + k * PROPOSED.line, PROPOSED.line, text, PROPOSED.size, COLORS.quiet, inside));
   };

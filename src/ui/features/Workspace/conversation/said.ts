@@ -134,7 +134,7 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   read: (a, orbitals = NONE, page) => `Read ${READ_KIND[nameKind(textOf(a, "id"), orbitals)] ?? "a thing"} ${there(page)}${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
   search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
   // (of what is named as an arrow on atoms is, an orbital free on the page alone is looked at by itself)
-  look: (a, _, page) => `Looked at ${a.id === undefined ? (page ? "the page" : "the frame") : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} ${there(page)}`}${a.names === true ? ", each atom named" : ""}`,
+  look: (a, _, page) => a.question !== undefined ? "Looked at a structure as its PDF prints it" : `Looked at ${a.id === undefined ? (page ? "the page" : "the frame") : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} ${there(page)}`}${a.names === true ? ", each atom named" : ""}`,
   ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,
   "put structure": (a) => `Put down ${textOf(a, "smiles")}`,
   "put arrow": () => "Put down an arrow",
@@ -163,13 +163,13 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   },
   "change number": () => "Numbered the compounds",
   "change grow": growSaid,
-  // (how many of a step's questions it answered, of whichever kind they are: each question, answer and why stand on the step's own card)
+  // (how many of a step's questions, or a set's, it answered, of whichever kind they are: each question, answer and why stand on the step's own card)
   "change answer": (a) => {
     const all = Array.isArray(a.answers) ? (a.answers as ({ choice?: unknown } | null)[]) : [];
     const n = all.filter((x) => x?.choice != null).length;
     const open = all.length - n;
     const said = [...(n ? [`proposed ${n === 1 ? "an answer" : `answers to ${n} questions`}`] : []), ...(open ? [`left ${open === 1 ? "one" : open} open`] : [])];
-    return `A step asked: ${said.length ? said.join(", ") : "not answered"}`;
+    return `A ${textOf(a, "id").startsWith("set:") ? "set" : "step"} asked: ${said.length ? said.join(", ") : "not answered"}`;
   },
   // (asked by a session outside Meno alone, of its own place here: conversation/outside `joinedSaid`)
   joined: () => "Asked what it may do here",

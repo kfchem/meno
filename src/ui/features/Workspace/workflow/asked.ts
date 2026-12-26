@@ -232,13 +232,16 @@ export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; 
   };
 }
 
+/** What has questions a conversation may be handed: a step, or a set of PDFs' compounds (./rowsProposed). */
+export type Asker = Pick<WorkflowStep, "handed" | "proposed">;
+
 /** `step` without what was proposed for the questions `keys`: itself, where nothing was. */
-function proposedLess(step: WorkflowStep, keys: Iterable<string>): WorkflowStep {
+export function proposedLess<T extends Asker>(step: T, keys: Iterable<string>): T {
   const gone = new Set(keys);
   const { proposed, ...rest } = step;
   const left = Object.entries(proposed ?? {}).filter(([key]) => !gone.has(key));
   if (left.length === Object.keys(proposed ?? {}).length) return step;
-  return left.length ? { ...rest, proposed: Object.fromEntries(left) } : rest;
+  return (left.length ? { ...rest, proposed: Object.fromEntries(left) } : rest) as T;
 }
 
 /** `doc` with questions of a step answered, each with its choice - one answered before, with another: those it does not ask, or does not offer, and those answered so already, left out - `doc` itself where none is left. `at`: when; `by`: a conversation's, kept. What was proposed for them goes. */
@@ -259,22 +262,27 @@ export function answered(doc: WorkspaceDocument, id: number, given: readonly { k
  */
 export function handedTo(doc: WorkspaceDocument, id: number, conversation: number | null): WorkspaceDocument {
   const step = stepOf(doc, id);
+  const now = step && askerHanded(doc, step, conversation);
+  return now === step ? doc : { ...doc, steps: doc.steps!.map((s) => (s.id === id ? now! : s)) };
+}
+/** One that asks, handed to a conversation of `doc`, or to none: itself, where it was so. */
+export function askerHanded<T extends Asker>(doc: Pick<WorkspaceDocument, "conversations">, of: T, conversation: number | null): T {
   const to = conversation != null && doc.conversations?.some((c) => c.id === conversation) ? conversation : undefined;
-  if (!step || step.handed === to) return doc;
-  const { handed: _handed, ...rest } = step;
-  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...rest, ...(to != null ? { handed: to } : {}) } : s)) };
+  if (of.handed === to) return of;
+  const { handed: _handed, ...rest } = of;
+  return { ...rest, ...(to != null ? { handed: to } : {}) } as T;
 }
 
 /** Who proposed what a conversation no longer there did: none's number (they begin at 1). */
 const NO_CONVERSATION = 0;
 
-/** `steps` with the conversations they name - handed their questions, or having proposed for them - each by the number `to` gives it: handed to none where it gives none, what that one proposed kept for the person. A file numbers its conversations by their places (conversation/saved). */
-export function conversationsNumbered(steps: readonly WorkflowStep[], to: (id: number) => number | undefined): WorkflowStep[] {
+/** `steps` - or sets - with the conversations they name - handed their questions, or having proposed for them - each by the number `to` gives it: handed to none where it gives none, what that one proposed kept for the person. A file numbers its conversations by their places (conversation/saved). */
+export function conversationsNumbered<T extends Asker>(steps: readonly T[], to: (id: number) => number | undefined): T[] {
   return steps.map((step) => {
     if (step.handed == null && !step.proposed) return step;
     const { handed, proposed: said, ...rest } = step;
     const now = handed != null ? to(handed) : undefined;
-    return { ...rest, ...(now != null ? { handed: now } : {}), ...(said ? { proposed: Object.fromEntries(Object.entries(said).map(([key, p]) => [key, { ...p, by: to(p.by) ?? NO_CONVERSATION }])) } : {}) };
+    return { ...rest, ...(now != null ? { handed: now } : {}), ...(said ? { proposed: Object.fromEntries(Object.entries(said).map(([key, p]) => [key, { ...p, by: to(p.by) ?? NO_CONVERSATION }])) } : {}) } as T;
   });
 }
 
@@ -287,16 +295,20 @@ export function conversationsNumbered(steps: readonly WorkflowStep[], to: (id: n
  */
 export function proposed(doc: WorkspaceDocument, id: number, by: number, said: readonly { key: string; choice?: string; why?: string }[], at: number): WorkspaceDocument {
   const step = stepOf(doc, id);
-  if (!step || step.handed !== by) return doc;
-  const open = new Map(waitingAt(doc, step).waiting.map((w) => [w.question.key, w.question]));
+  const now = step && askerProposed(step, waitingAt(doc, step).waiting, by, said, at);
+  return now === step ? doc : { ...doc, steps: doc.steps!.map((s) => (s.id === id ? now! : s)) };
+}
+/** One that asks, with those of `said` put down as proposed that are of `waiting`, its questions now: itself, where none is. */
+export function askerProposed<T extends Asker>(of: T, waiting: readonly Waiting[], by: number, said: readonly { key: string; choice?: string; why?: string }[], at: number): T {
+  if (of.handed !== by) return of;
+  const open = new Map(waiting.map((w) => [w.question.key, w.question]));
   const good = said.filter((g) => {
     const q = open.get(g.key);
-    const other = step.proposed?.[g.key];
+    const other = of.proposed?.[g.key];
     return q && (g.choice == null || offers(q, g.choice)) && (!other || other.by === by);
   });
-  if (!good.length) return doc;
-  const now = { ...step.proposed, ...Object.fromEntries(good.map((g): [string, ProposedAnswer] => [g.key, { ...(g.choice != null ? { choice: g.choice } : {}), ...(g.why ? { why: g.why } : {}), by, at }])) };
-  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...s, proposed: now } : s)) };
+  if (!good.length) return of;
+  return { ...of, proposed: { ...of.proposed, ...Object.fromEntries(good.map((g): [string, ProposedAnswer] => [g.key, { ...(g.choice != null ? { choice: g.choice } : {}), ...(g.why ? { why: g.why } : {}), by, at }])) } };
 }
 
 /** `doc` with the answers proposed for the questions `keys` kept as the step's: those whose question still waits as it was then; one that has changed or gone since is let go, and one left open stays so, with why. */
@@ -316,31 +328,39 @@ export function proposedDiscarded(doc: WorkspaceDocument, id: number, keys: read
 }
 
 
-type Steps = { steps?: WorkflowStep[] };
+type Askers = Pick<WorkspaceDocument, "sets" | "steps">;
 
-/** Whether two states of a page differ in what is proposed for steps' questions alone, whatever was said in its conversations. */
+/** Whether two states of a page differ in what is proposed for steps' questions, and sets', alone, whatever was said in its conversations. */
 function onlyProposed(was: WorkspaceDocument, now: WorkspaceDocument): boolean {
   const same = (a: object, b: object, but: readonly string[]) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => but.includes(k) || (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
-  const [p, q] = [was.steps ?? [], now.steps ?? []];
-  return same(was, now, ["conversations", "steps"]) && p.length === q.length && p.every((s, i) => same(s, q[i], ["proposed"]));
+  const alike = (p: readonly object[] = [], q: readonly object[] = []) => p === q || (p.length === q.length && p.every((s, i) => same(s, q[i], ["proposed"])));
+  return same(was, now, ["conversations", "sets", "steps"]) && alike(was.steps, now.steps) && alike(was.sets, now.sets);
 }
 
-/** What a turn proposed for steps' questions, by step - its *Keep* and *Discard* are of those too -, and whether that is all it did to the page. */
-export type Proposed = { of: { step: number; keys: string[] }[]; alone: boolean };
+/** A step that asks, or a set of PDFs' compounds, by its id. */
+export type AskerId = { step: number; set?: undefined } | { set: number; step?: undefined };
+/** The one `of` names, as it is in `doc`. */
+export const askerOf = (doc: Askers, of: AskerId): Asker | undefined => (of.set != null ? doc.sets?.find((b) => b.id === of.set) : doc.steps?.find((s) => s.id === of.step));
+
+/** What a turn proposed for steps' questions and sets', by step or set - its *Keep* and *Discard* are of those too -, and whether that is all it did to the page. */
+export type Proposed = { of: (AskerId & { keys: string[] })[]; alone: boolean };
 export const proposedOf = (was: WorkspaceDocument, now: WorkspaceDocument): Proposed | undefined => {
   const of = proposedBetween(was, now);
   return of.length ? { of, alone: onlyProposed(was, now) } : undefined;
 };
 
-/** The questions proposed answers were put down for between two states of a page, by step: what a turn's Keep and Discard are of. */
-export function proposedBetween(was: Steps, now: Steps): { step: number; keys: string[] }[] {
-  const before = new Map((was.steps ?? []).map((s) => [s.id, s.proposed]));
-  return (now.steps ?? []).flatMap((s) => {
-    const had = before.get(s.id);
-    if (!s.proposed || s.proposed === had) return [];
-    const keys = Object.entries(s.proposed).flatMap(([key, p]) => (had?.[key] === p ? [] : [key]));
-    return keys.length ? [{ step: s.id, keys }] : [];
-  });
+/** The questions proposed answers were put down for between two states of a page, by step or set: what a turn's Keep and Discard are of. */
+export function proposedBetween(was: Askers, now: Askers): Proposed["of"] {
+  const news = <T>(p: readonly (Asker & { id: number })[] = [], q: readonly (Asker & { id: number })[] = [], as: (id: number, keys: string[]) => T): T[] => {
+    const before = new Map(p.map((s) => [s.id, s.proposed]));
+    return q.flatMap((s) => {
+      const had = before.get(s.id);
+      if (!s.proposed || s.proposed === had) return [];
+      const keys = Object.entries(s.proposed).flatMap(([key, one]) => (had?.[key] === one ? [] : [key]));
+      return keys.length ? [as(s.id, keys)] : [];
+    });
+  };
+  return [...news(was.steps, now.steps, (step, keys) => ({ step, keys })), ...news(was.sets, now.sets, (set, keys) => ({ set, keys }))];
 }
 
 /** `doc` with what step `id`'s run left waiting, and what it met answered, kept with that run, and its answers settled by the questions it met. */

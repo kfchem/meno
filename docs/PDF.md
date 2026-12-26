@@ -2054,8 +2054,14 @@ it where it lies out of view.
   drawn far less often than another of its shape, however near: a D than an
   O, an Os than an OS (a sO at a label's beginning is one turned round), a
   Co than a CO, a CI than a Cl, a Pb than a Ph, a Mc than a Me, a PF than
-  a Pr. A stem with a dot just over it, however thin
-  and however it leans (an italic i set small, as the i of an iPr is), is
+  a Pr, a K than an R. The R of what a compound varies by, alone or in an
+  OR, a CO2R, an NHR, stays the R that is printed, as it does where it is
+  text: never the B, P or K its shape is nearly like, and marked where it is
+  as near to one. An o set high beside a Pr or a Bu is the n, i, s or t it is
+  most like, and marked: a small raised n is as round as an o, and the Pr of
+  a propyl with an o after it would be Pro, proline. An o on the line is that
+  proline's, and an oPr is never turned round into one. A stem
+  with a dot just over it, however thin and however it leans (an italic i set small, as the i of an iPr is), is
   an i or a j, the nearer of the two. A minus set high after a subscript's
   digit is told by the letter before it (the - of a PF6-). A filled shape
   of straight lines with many corners and far from convex - an F, wide at
@@ -3255,6 +3261,10 @@ certainty from the set's own port, those to check from its *To check*.
     again, does not change it, and the doubt is not asked again
     (`CompoundSource.checked`). A row in doubt for its drawing too is asked
     about that after.
+  - *Handed to a conversation*, at the card's foot once it is open, to one
+    whose frame holds the set: it reads the questions, looks at the figures
+    where the PDF lies in its frame too, and proposes answers, each kept or
+    discarded under its row (docs/CONVERSATIONS.md, *A PDF's rows to check*).
   - *Put right by hand*, a row is no longer one to check, so nothing is
     asked of it: the questions are worked out from the page as it is, and
     kept nowhere. No line answers all at once: each is compared by itself.

@@ -158,8 +158,8 @@ function RowLit({ ids }: { ids: readonly number[] | undefined }) {
  * and asks of the rows that gives (`rows` of them; workflow/rowsAsked), its
  * head alone till that is pressed: then one of them at a time, under the
  * page's own figure of it (components/CardFigure2D), *Earlier* and *Later*
- * going on to the others. There is no row that answers all: each is
- * compared by itself.
+ * going on to the others. There is no row that answers all, nor one that
+ * keeps all proposed: each is compared by itself. Its foot is as a step's.
  */
 export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, waiting, answered = NONE_ANSWERED, of, order, opacity = 1, going = false, proposed, handed, holding = NO_ONE, onAnswer, onHand, onSettle }: { step?: number; set?: number; rows?: number; x: number; y: number; waiting: readonly Waiting[]; answered?: readonly Answered[]; of: number; order: number; opacity?: number; going?: boolean; proposed?: Readonly<Record<string, ProposedAnswer>>; handed?: number; holding?: readonly number[]; onAnswer: (answers: { key: string; choice: string }[]) => void; onHand?: (conversation: number | null) => void; onSettle?: (how: "keep" | "discard", keys: string[]) => void }) {
   const store = useEditorStore();
@@ -250,8 +250,9 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
       ["paged", folds && unfolded && waiting.length > per ? 1 : 0],
       ["all", all ? 1 : 0],
       ["open:all", all && open === "all" ? 1 : 0],
-      ["foot:all", standing.length > 1 ? 1 : 0],
-      ["foot:hand", canHand ? 1 : 0],
+      // (a set's rows are each compared by itself: what is proposed for them is kept one by one; its foot is out with it)
+      ["foot:all", standing.length > 1 && !folds ? 1 : 0],
+      ["foot:hand", canHand && (!folds || unfolded) ? 1 : 0],
       ["handed", handed != null ? 1 : 0],
       ["open:hand", handed == null && canHand && open === "hand" ? 1 : 0],
       ["head", waiting.length ? 1 : 0],

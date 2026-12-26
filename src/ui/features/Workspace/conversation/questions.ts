@@ -21,8 +21,8 @@ import { NO_SUCH } from "./tools";
 /** How many questions are read at once, and answered in one call: those with nothing proposed first. */
 export const QUESTIONS_MOST = 40;
 
-/** The mark of a step's questions among what an answer gave (types `Said`): held back once they are taken back, or the step has left the frame. */
-export const questionsThing = (step: number): string => `questions:${step}`;
+/** The mark of a step's questions among what an answer gave (types `Said`), by its number - or of a set's (./rowsQuestions) -: held back once they are taken back, or it has left the frame. */
+export const questionsThing = (of: number | string): string => `questions:${of}`;
 
 /** The steps whose questions a conversation may read and answer now: handed to it, and in its scope. */
 export const stepsHanded = (d: Pick<WorkspaceDocument, "steps">, scope: Scope, conversation: number): WorkflowStep[] => (d.steps ?? []).filter((s) => s.handed === conversation && stepWithin(s, scope));
@@ -104,7 +104,31 @@ export const ASKED_NO_MORE = "The step no longer asks it: what it was about has 
 
 export const NO_SUCH_CHOICE = `no such choice. Give one of its own, exactly as read of the step writes it`;
 
-export type AnswerPlan = { step: number; conversation: number; said: { key: string; choice?: string; why?: string }[] };
+type SaidOf = { key: string; choice?: string; why?: string };
+/** Answers to put down: of a step's questions, or of a set's (./rowsQuestions). */
+export type AnswerPlan = { step?: number; set?: number; conversation: number; said: SaidOf[] };
+
+/** The "answers" of a call, each a question once with a choice, a why or both - and `refused` of none of them, by its question and its choice; or why not. */
+export function saidGiven(args: Record<string, unknown>, refused: (key: string, choice: string | undefined) => string | null): { ok: true; said: SaidOf[] } | { ok: false; why: string } {
+  const no = (why: string) => ({ ok: false as const, why });
+  const said = new Map<string, SaidOf>();
+  for (const a of (args.answers ?? []) as Record<string, unknown>[]) {
+    const other = Object.keys(a).find((k) => !["question", "choice", "why"].includes(k));
+    if (other || typeof a.question !== "string") return no(`Each of "answers" is a "question", as read gives it, with a "choice", a "why", or both: ${ANSWER_EXAMPLE}`);
+    const about = `Question ${JSON.stringify(a.question.slice(0, 40))}`;
+    if (a.why !== undefined && (typeof a.why !== "string" || a.why.length > WHY_MOST)) return no(`${about}: "why" is text of at most ${WHY_MOST} characters`);
+    const why = typeof a.why === "string" ? a.why.replace(/\s+/g, " ").trim() : "";
+    if (said.has(a.question)) return no(`${about}: answered twice in one call`);
+    // (which choices there are, not said again here: a refusal goes on being sent once the questions are taken back, what read gave does not)
+    if (a.choice != null && typeof a.choice !== "string") return no(`${about}: ${refused(a.question, undefined) ?? NO_SUCH_CHOICE}`);
+    const choice = a.choice ?? undefined;
+    const not = refused(a.question, choice);
+    if (not) return no(`${about}: ${not}`);
+    if (choice == null && !why) return no(`${about}: give a "choice", or a "why" where you leave it open`);
+    said.set(a.question, { key: a.question, ...(choice != null ? { choice } : {}), ...(why ? { why } : {}) });
+  }
+  return { ok: true, said: [...said.values()] };
+}
 
 /** Answers to a step's questions, checked against the questions as they are now: all of them, or none is put down. */
 export function planAnswer(d: WorkspaceDocument, scope: Scope, conversation: number, args: Record<string, unknown>): Planned<AnswerPlan> {
@@ -113,29 +137,19 @@ export function planAnswer(d: WorkspaceDocument, scope: Scope, conversation: num
   if (!step || !stepWithin(step, scope)) return no(NO_SUCH);
   if (step.handed !== conversation) return no(NOT_HANDED);
   const open = new Map(waitingAt(d, step).waiting.map((w) => [w.question.key, w.question]));
-  const said = new Map<string, AnswerPlan["said"][number]>();
-  for (const a of (args.answers ?? []) as Record<string, unknown>[]) {
-    const other = Object.keys(a).find((k) => !["question", "choice", "why"].includes(k));
-    if (other || typeof a.question !== "string") return no(`Each of "answers" is a "question", as read gives it, with a "choice", a "why", or both: ${ANSWER_EXAMPLE}`);
-    const about = `Question ${JSON.stringify(a.question.slice(0, 40))}`;
-    if (a.why !== undefined && (typeof a.why !== "string" || a.why.length > WHY_MOST)) return no(`${about}: "why" is text of at most ${WHY_MOST} characters`);
-    const why = typeof a.why === "string" ? a.why.replace(/\s+/g, " ").trim() : "";
-    const q = open.get(a.question);
-    if (!q) return no(`${about}: ${step.answers?.[a.question] ? ANSWERED_BY_PERSON : ASKED_NO_MORE}`);
-    if (said.has(q.key)) return no(`${about}: answered twice in one call`);
-    const standing = step.proposed?.[q.key];
-    if (standing && standing.by !== conversation) return no(`${about}: ${ANOTHER_ANSWERED}`);
-    if (a.choice == null && !why) return no(`${about}: give a "choice", or a "why" where you leave it open`);
+  const got = saidGiven(args, (key, choice) => {
+    const q = open.get(key);
+    if (!q) return step.answers?.[key] ? ANSWERED_BY_PERSON : ASKED_NO_MORE;
+    const standing = step.proposed?.[key];
+    if (standing && standing.by !== conversation) return ANOTHER_ANSWERED;
     // (one of the answers there are, as they are written: never another stereoisomer, nor another writing that may be one)
-    // (which there are, not said again here: a refusal goes on being sent once the questions are taken back, what read gave does not)
-    if (a.choice != null && (typeof a.choice !== "string" || !offers(q, a.choice))) return no(`${about}: ${NO_SUCH_CHOICE}`);
-    said.set(q.key, { key: q.key, ...(typeof a.choice === "string" ? { choice: a.choice } : {}), ...(why ? { why } : {}) });
-  }
-  return { ok: true, plan: { step: step.id, conversation, said: [...said.values()] } };
+    return choice != null && !offers(q, choice) ? NO_SUCH_CHOICE : null;
+  });
+  return got.ok ? { ok: true, plan: { step: step.id, conversation, said: got.said } } : got;
 }
 
 /** The answers put down as proposed: how many, how many left open with a reason, and how many still wait with nothing said of them. */
-export function makeAnswer(page: () => WorkspaceDocument, calls: PageCalls, p: AnswerPlan): Changed {
+export function makeAnswer(page: () => WorkspaceDocument, calls: PageCalls, p: AnswerPlan & { step: number }): Changed {
   if (!calls.proposeAnswers(p.step, p.conversation, p.said)) return { ok: false, why: ASKED_NO_MORE };
   const step = page().steps!.find((s) => s.id === p.step)!;
   const proposed = p.said.filter((a) => a.choice != null).length;

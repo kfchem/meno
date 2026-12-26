@@ -23,6 +23,7 @@ import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
 import { questionsThing, stepsHanded } from "./questions";
+import { rowsThing, setsHanded } from "./rowsQuestions";
 import { withStepsGone } from "./changesSaid";
 import { addSaid, notSent, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
@@ -165,6 +166,7 @@ function going(d: WorkspaceDocument, c: Conversation, to: Receiver | null, pictu
   // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
   const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
   for (const step of stepsHanded(d, scopeOf(c), c.id)) seen.add(questionsThing(step.id));
+  for (const set of setsHanded(d, scopeOf(c), c.id)) seen.add(rowsThing(set.id));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
@@ -210,7 +212,7 @@ export function thingsIn(x: Said): Sent["things"] {
 }
 
 /** The picture a look's answer holds, as the send log says it: its size, and what it shows. */
-const pictureIn = (x: Said): SentPicture[] => (x.by === "tool" && x.picture ? [{ width: x.picture.width, height: x.picture.height, bytes: pictureBytes(x.picture), of: x.things ?? [] }] : []);
+const pictureIn = (x: Said): SentPicture[] => (x.by === "tool" && x.picture ? [{ width: x.picture.width, height: x.picture.height, bytes: pictureBytes(x.picture), of: (x.things ?? []).filter((t) => !t.startsWith("questions:")) }] : []);
 
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 

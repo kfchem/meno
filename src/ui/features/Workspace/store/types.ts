@@ -1121,6 +1121,9 @@ export type WorkflowSet = {
    */
   made?: { step: number; exit: string; holds?: SetHolds };
   name?: string;
+  /** Of PDFs' compounds: the conversation the person handed the questions of its rows to check to (workflow/rowsAsked), and what that one proposes for them; as a step's (`WorkflowStep.handed`, `proposed`). */
+  handed?: number;
+  proposed?: Record<string, ProposedAnswer>;
   /**
    * Its sides sized out by hand (docs/WORKFLOWS.md, *A set holds its
    * members*): each held where it was put, as how far inside the frame's own
@@ -2596,6 +2599,10 @@ export type EditorState = {
   handQuestions: (step: number, conversation: number | null) => void;
   /** Rows to check of a set of PDFs' compounds answered on its card (workflow/rowsAsked), each by its question: one step. */
   answerRows: (set: number, answers: readonly { key: string; choice: string }[]) => void;
+  /** The questions of a set's rows to check, as a step's are: handed to a conversation or taken back, answered as proposed by it - whether any was put down -, and those proposed kept or discarded. */
+  handRows: (set: number, conversation: number | null) => void;
+  proposeRows: (set: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
+  settleRows: (set: number, how: "keep" | "discard", keys: readonly string[]) => void;
   /** What a conversation says of a step's questions put down as proposed: whether any was. */
   proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
   /** Proposed answers of a step kept - they are its answers then - or discarded: those of `keys`, one step of the history. */

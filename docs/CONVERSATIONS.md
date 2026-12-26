@@ -1736,6 +1736,32 @@ step's card, to one conversation whose frame holds the step
 - **The exchange says it**: *A step asked: proposed answers to 2 questions,
   left one open*, whatever kind of question each was.
 
+**A PDF's rows to check** (docs/PDF.md, *Asked beside To check*;
+`conversation/rowsQuestions.ts`, workflow/rowsProposed) are handed over in
+the same way, on the card beside that exit, to a conversation whose frame
+holds the set (`WorkflowSet.handed`, `proposed`; a copy of the set is handed
+to none):
+
+- **Read.** `read` of the set gives that conversation `questions`: what the
+  row is called in the PDF, all that is in doubt, its structure and the atoms
+  in doubt, the choices, and the region of the PDF that is its figure. Of one
+  number under several structures each is a choice, with its own structure and
+  figure. Only rows whose structures lie in the frame are given; the rest are
+  counted (`unseen`), and the region is given only where the PDF lies
+  in the frame too.
+- **Looked at.** `look` with the set and a `question` - and the `choice`,
+  where there are several structures - gives that figure as a picture, drawn
+  from the PDF as its page prints it: for a connection that is given pictures
+  alone, and only where the PDF lies in the frame.
+- **Answered** by the same `answer`, as proposals: *checked* only where the
+  figure shows what was read; where it shows something else, left open with
+  what it shows. Kept, one is the edit the person's own answer is. On the
+  set's card each is kept or discarded by itself, for each is compared by
+  itself; *Keep* on the conversation's card keeps the turn's.
+- **What the person has said stands**: a row they checked, a number they
+  settled or a structure they put right is asked about no more, so nothing is
+  proposed for it, and a proposal made before is let go, never kept.
+
 New questions wake no conversation: those of a later run wait until the
 person asks. A session outside Meno has the same through the conversation it
 is joined to, and no more.

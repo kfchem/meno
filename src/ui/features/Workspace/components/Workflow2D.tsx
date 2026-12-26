@@ -22,7 +22,7 @@ import QuestionCard2D from "./QuestionCard2D";
 import { ASK, asks, waitingAt, type Answered, type Waiting } from "../workflow/asked";
 import { rowsAsked } from "../workflow/rowsAsked";
 import { checkCardAt } from "../workflow/askedCard";
-import { stepWithin } from "../conversation/scope";
+import { setWithin, stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
@@ -1110,6 +1110,11 @@ export default function Workflow2D() {
     [steps, waits, conversations],
   );
   const setById = useMemo(() => new Map(sets.map((b) => [b.id, b])), [sets]);
+  /** The same of a set whose rows are to check, and what is proposed for them. */
+  const rowsHanding = (id: number) => {
+    const b = setById.get(id);
+    return b && { proposed: b.proposed, holding: conversations.filter((c) => setWithin(b, c.wholePage ? { page: true } : { frame: c })).map((c) => c.id), ...(conversations.some((c) => c.id === b.handed) ? { handed: b.handed } : {}) };
+  };
   // (each step's exits' sets, by step and exit: a port drawn for each)
   const exitSets = useMemo(() => new Map(sets.flatMap((b) => (b.made ? [[`${b.made.step}:${b.made.exit}`, b] as const] : []))), [sets]);
   const renamed = renaming != null ? setById.get(renaming) : undefined;
@@ -1849,7 +1854,7 @@ export default function Workflow2D() {
       ))}
       {/* what a set of PDFs' compounds asks of its rows to check, a card beside that exit */}
       {checkCards.map(({ key, item: q, opacity, leaving }) => (
-        <QuestionCard2D key={`check${key}`} set={q.set} rows={q.rows} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerRows(q.set, answers)} />
+        <QuestionCard2D key={`check${key}`} set={q.set} rows={q.rows} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerRows(q.set, answers)} {...rowsHanding(q.set)} onHand={(id) => store.getState().handRows(q.set, id)} onSettle={(how, keys) => store.getState().settleRows(q.set, how, keys)} />
       ))}
       {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
       {whys.map(({ key, item, leaving }) => (

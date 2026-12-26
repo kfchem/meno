@@ -61,6 +61,13 @@ export function stepWithin(s: Parameters<typeof stepMiddle>[0], scope: Scope): b
   return inside(scope.frame, p) && !(room && inside(room, p));
 }
 
+/** Whether a set lies in a scope: by its middle, as `inScope` takes it. */
+export function setWithin(b: Parameters<typeof setMiddle>[0], scope: Scope): boolean {
+  if ("page" in scope) return true;
+  const [p, room] = [setMiddle(b), cardRoomOf(scope)];
+  return inside(scope.frame, p) && !(room && inside(room, p));
+}
+
 /** What lies inside a scope, on the page as it is now - the room of its card excepted. */
 /** What of a page a scope is told from: the document's, or the editor's - which holds the same. */
 type Seen = Pick<WorkspaceDocument, "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "arrows" | "pluses" | "captions" | "sets" | "steps" | "relations">;

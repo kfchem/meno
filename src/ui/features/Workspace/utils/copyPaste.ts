@@ -555,7 +555,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   }
   // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
-  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, handed: _h, proposed: _p, ...s }) => s) } : undefined;
+  const flow = read ? { ...read, sets: read.sets.map(({ handed: _h, proposed: _p, ...b }) => b), steps: read.steps.map(({ ran: _r, running: _g, handed: _h, proposed: _p, ...s }) => s) } : undefined;
   const pictures = readOnLevels(r.pictures, readPicture, "picture", at.picture);
   const inks = readOnLevels(r.inks, readInk, "ink", at.ink);
   // (a mark put by hand where it reads as a place, else where the drawing puts it)

@@ -12,7 +12,8 @@ import { HEAD, questionCard, type QuestionCardOf } from "../pageGl/questionCard"
 import { EditorProvider } from "../store";
 import type { Model } from "../store/types";
 import { offeredOf } from "../workflow/asked";
-import { answersHigh, ASKED, ASKED_W, linesOf } from "../workflow/askedCard";
+import { answersHigh, ASKED, ASKED_W, linesOf, proposedHigh } from "../workflow/askedCard";
+import { textWidth } from "../pageGl/texts";
 import { figuresLaid } from "../workflow/figureAsked";
 import { PX } from "../workflow/look";
 import type { RowAsked } from "../workflow/rowsAsked";
@@ -89,6 +90,28 @@ describe("the card of a set's rows to check", () => {
     const said = card.texts.map((t) => t.text);
     expect(said.filter((t) => t === "This one" || t === "That one")).toHaveLength(4);
     expect(said).toEqual(expect.arrayContaining(["9", "Which structure is 9?", "Both"]));
+  });
+
+  it("shows what a conversation proposes for a row under its choices, whole beside Keep and Discard, and at its foot whom it is handed to", () => {
+    const w = rowsOf(1)[0];
+    const said = { choice: "checked", name: "Checked against the figure", why: "The figure shows O" };
+    const block = proposedHigh(said);
+    const hand = { there: 1, handed: 1, with: "Conversation 2", more: 0, out: 0, offered: { pictures: [], words: [] } };
+    const laid = figuresLaid(w.figures, ASKED_W / PX - 2 * ASKED.side);
+    const row = { key: "q0", slot: 0, more: laid.high + block, block, proposed: said, figures: { laid: laid.figures, high: laid.high, called: [undefined] }, place: 0, named: w.named, said: w.question.said, there: 1, out: 0, offered: offeredOf(w), onPage: true };
+    const c = rest(w, 1, false, { rows: [row], foot: { all: { there: 0, n: 0 }, hand } });
+    const words = c.texts.filter((t) => t.key.includes("proposed:q0:answer"));
+    expect(words.map((t) => t.text).join(" ")).toBe("Checked against the figure");
+    const keep = c.texts.find((t) => t.key.endsWith("keep:q0"))!;
+    for (const t of words) expect(t.x + textWidth(t.text, t.sizePx) * PX).toBeLessThan(keep.x);
+    expect(c.regions.map((r) => r.part)).toEqual(expect.arrayContaining(["keep:q0", "discard:q0", "back"]));
+    // (a longer answer goes on under itself, short of Keep)
+    const long = rest(w, 1, false, { rows: [{ ...row, proposed: { ...said, name: "All of the several structures under it" } }], foot: { all: { there: 0, n: 0 }, hand } });
+    const lines = long.texts.filter((t) => t.key.includes("proposed:q0:answer"));
+    expect(lines.length).toBeGreaterThan(1);
+    for (const t of lines) expect(t.x + textWidth(t.text, t.sizePx) * PX).toBeLessThan(keep.x);
+    // (no line that keeps all of them at once)
+    expect(c.regions.some((r) => r.part.endsWith(":all"))).toBe(false);
   });
 
   it("opens only as its head is pressed, one row at a time, its figure asked of the PDF then and not before", async () => {
