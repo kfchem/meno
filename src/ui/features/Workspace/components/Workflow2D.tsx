@@ -54,7 +54,7 @@ import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
 import { wholeFlow } from "../workflow/wholeFlow";
-import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, identityWaited, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
+import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, identityWaited, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy } from "../workflow/earlierRuns";
@@ -86,6 +86,7 @@ import type { PageIcon } from "../pageGl/icons";
 import type { PageTipAt } from "../pageGl/PagePlaced";
 import type { Shape } from "../pageGl/shapes";
 import { cardState, refusedState } from "../workflow/cardState";
+import { stateInRuns } from "../workflow/runOrder";
 
 type Pt = { x: number; y: number };
 
@@ -619,6 +620,7 @@ export default function Workflow2D() {
   const frames3d = useEditor((s) => s.frames3d);
   const jobsSeen = useEditor((s) => s.jobsSeen);
   const menoWorking = useEditor((s) => s.menoWorking);
+  const runsGoing = useEditor((s) => s.runsGoing);
   const selFlow = useEditor((s) => s.selFlow);
   const style3d = useStyle3D();
   const { camera, gl, invalidate } = useThree();
@@ -1165,7 +1167,7 @@ export default function Workflow2D() {
   const answered = useIdentitiesAnswered((s) => (identityWaited(flow.model) ? s.answered : 0));
   // (Settings' choices are read where the options are worked out, not passed in: a dependency all the same)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateOf(flow, s, byOf(s))])), [flow, steps, menoWorking, settingsOptions, answered]);
+  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateInRuns(flow, s, byOf(s), runsGoing)])), [flow, steps, menoWorking, runsGoing, settingsOptions, answered]);
   // how each running step's jobs are getting on, as last looked at - and how long the quietest running one has written nothing, past what Settings says
   const quietAfter = useAppSettings((s) => s.calculations.quietAfterMin ?? QUIET_AFTER_MIN);
   const runs = useMemo(() => {

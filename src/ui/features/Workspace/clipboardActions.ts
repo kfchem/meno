@@ -32,6 +32,8 @@ import { cutLands, takesNothing } from "./utils/cutLands";
 import { selectionMoving } from "./utils/dragSelection";
 import { markOfKey } from "./utils/markPlaces";
 import { entryPartTaken, partTaken } from "./utils/partTaken";
+import { onPageAlone } from "./utils/pictureShown";
+import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { tableAsText } from "./utils/tableOnClipboard";
@@ -149,7 +151,12 @@ export function useClipboardActions(
   // (`only`: one molecule in 3D, alone - what its own menu was opened on)
   // (and with atoms or bonds selected in a PDB entry, those atoms, as a molecule of their own; `parts3d`, what of the entry a cut takes away)
   const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn; parts3d?: { id: number; atoms: number[]; bonds: number[] } } | null => {
-    return (only == null ? entryPartTaken(store.getState()) : null) ?? partTaken(store.getState(), only);
+    const st = store.getState();
+    const entry = only == null ? entryPartTaken(st) : null;
+    const taken = entry ?? partTaken(st, only);
+    // (and what is selected with it that no picture has a drawing of, by name: said where it is left out)
+    const undrawn = taken && !entry && only == null ? notDrawnSelected(st) : [];
+    return taken && undrawn.length ? { ...taken, part: { ...taken.part, undrawn } } : taken;
   }, [store]);
 
   // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it - and whether that
@@ -211,6 +218,9 @@ export function useClipboardActions(
         await writeClipboard(clipItems(p));
         onError(PICTURE_NOT_COPIED);
       }
+      // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
+      const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
+      if (lacks) useNotices.getState().show({ id: "not-in-the-copy", title: "Not in the copied picture", text: lacks });
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
       if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });

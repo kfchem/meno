@@ -1147,7 +1147,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   earlier runs; each is its own step of the history. Nothing goes again where
   a step of the run was stopped, or where something else of the step answered
   has changed as well - an option, what comes into it: it says *Changed*, and
-  waits for *Run*. Two runs under way that share the step send it once. An
+  waits for *Run*. Till its turn comes the step's card says *Waiting*, not that it changed (`stateInRuns`):
+  nothing is left for the chemist to press. Two runs under way that share the step send it once. An
   answer to a step that was not in the run waits for *Run*, as one does after
   the file is opened again.
 - **Handed to a conversation**, by the person and on the card: *Hand to a

@@ -72,7 +72,7 @@ import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTur
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
 import { CARRIER, CHECKS, UNSAID, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
-import { runsInOrder } from "../../workflow/runOrder";
+import { runsInOrder, type RunGoing } from "../../workflow/runOrder";
 import { CARRIER_ASIDE, CARRIER_KIND, CARRIER_TOO_MANY, carrierOpen, carrierPlaced, type CarrierOpen } from "../../workflow/carriersAsked";
 import { chosenBy, PAIR } from "../../workflow/answers";
 import { checkedOff } from "../../workflow/checkOff";
@@ -1150,7 +1150,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     return go();
   }
 
-  const runSteps = runsInOrder({ page: () => doc.getState(), begun, ended, runOnce, amend: (f) => doc.amend(f) });
+  const runSteps = runsInOrder({ page: () => doc.getState(), begun, ended, runOnce, amend: (f) => doc.amend(f), going: (run, on) => set((prev) => ({ ...prev, runsGoing: on ? [...prev.runsGoing, run] : prev.runsGoing.filter((r) => r !== run) })) });
 
   /**
    * A conformer search on structures drawn, in the plugin's worker - as *3D
@@ -2684,6 +2684,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   return {
     jobsSeen: {} as Record<string, JobSeen>,
     menoWorking: {} as Record<number, { since: number; done: number; total: number }>,
+    runsGoing: [] as readonly RunGoing[],
     repeatPasses: {} as Record<number, { pass: number; of?: number; stopping?: true }>,
     runStep: (id: number) => onceKnown(() => runSteps([id])),
     runFrom: (id: number) => onceKnown(() => runSteps(heldByRepeats(doc.getState(), [id, ...stepsAfter(doc.getState(), id)]))),

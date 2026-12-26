@@ -19,21 +19,15 @@ import type { Printing } from "../../../../lib/pdf/print";
 import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
 import { withNothingSelected } from "../store/oneSelection";
 import { partTaken } from "../utils/partTaken";
-import { selectedBox, type Box } from "../utils/extent";
+import { selectedBox } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
-import { sheetRoom } from "../utils/textSheets";
-import { paperPt } from "./printFrames";
+import { notDrawnOn } from "./notDrawn";
+import { boxOfFrame, meet, named, paperPt, type Name } from "./printFrames";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
 const REACH = 2 * NOMINAL_BOND_LENGTH;
-
-/** A frame's box on the page. */
-export const boxOfFrame = (f: Pick<Slide, "x" | "y" | "w" | "h">): Box => ({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
-
-/** Whether two boxes share more than an edge. */
-export const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /** What lies in a print frame: the drawing's part - copied as a copy takes it, its molecules in 3D as they are shown - and the pictures and PDFs, from the back. */
 export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs: PdfItem[] };
@@ -45,7 +39,7 @@ export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs:
  * the molecules in 3D, as each is shown now - of a stack, the one it shows -
  * whose boxes meet it; and the pictures and PDFs that do. Taken as a copy
  * would take them were they selected (utils/partTaken), and nothing else:
- * no slide, print frame, text, workflow or conversation.
+ * no slide, print frame, text, workflow or conversation (said: ./notDrawn).
  */
 export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): FrameContents {
   const { part: taken, meets } = lyingIn(st, f, style);
@@ -70,10 +64,10 @@ export const draws = (part: Drawn): boolean =>
 export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
   const { part: taken } = lyingIn(st, f, style, true);
   if (!taken || !draws(taken.part)) return null;
-  // (and the PDFs and the texts' sheets lying on it, for what is written to say it leaves them out: utils/pictureShown `notInSvg`)
+  // (and the PDFs lying on it, which a PDF of it has, and what no picture has a drawing of: said, where what is written leaves them out)
   const pdfs = st.pdfs.filter((p) => pagesShown(p, f).length);
-  const sheets = st.texts.filter((t) => { const r = sheetRoom(t); return r && meet(r, boxOfFrame(f)); });
-  return { ...taken, part: { ...taken.part, ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) } };
+  const undrawn = notDrawnOn(st, f);
+  return { ...taken, part: { ...taken.part, ...(pdfs.length ? { pdfs } : {}), ...(undrawn.length ? { undrawn } : {}) } };
 }
 
 /** What a copy would take of the drawing lying in the frame `f` - its structures' atoms in it and a little beyond, for what a picture cuts at its edge, or `whole` structures, those with an atom in it - and whether something of the page's meets it. */
@@ -185,16 +179,6 @@ export type PageDeps = {
 
 /** The print document of a frame, and what was left out of it: the PDFs whose authors do not allow printing, by name; and the pictures whose image could not be had ("a picture", "2 films"). */
 export type PrintPage = { svg: string; refused: string[]; missing: string[] };
-
-/** One thing's name, and that of more of them. */
-export type Name = readonly [one: string, more: string];
-
-/** Things left out, by name, each name once: "a table", "2 tables". */
-export function named(names: readonly Name[]): string[] {
-  const all = new Map<string, { more: string; n: number }>();
-  for (const [one, more] of names) all.set(one, { more, n: (all.get(one)?.n ?? 0) + 1 });
-  return [...all].map(([one, { more, n }]) => (n > 1 ? `${n} ${more}` : one));
-}
 
 /** The resolution molecules in 3D are drawn at for the printer, in dots an inch (lib/pdf/print `PRINT_DPI`). */
 export const PAPER_DPI = 300;

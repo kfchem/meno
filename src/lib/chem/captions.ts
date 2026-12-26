@@ -535,7 +535,7 @@ function allFormula(units: readonly string[]): boolean {
  * How willingly a word is broken before each of its letters (the ranks above): first where a name is, or between two of its parts one of
  * which is a formula; a formula's own part only where nothing else fits, between its groups or at a bracket, the outermost first - before
  * an atom of a group where that alone does not fit either. Never before a count or a charge, a closing bracket's or a formula's symbol's
- * second letter, nor after its opening bracket.
+ * second letter, nor after its opening bracket - nor before a comma, a colon or a stop that follows a closing bracket.
  */
 function breakRanks(text: string): number[] {
   const ranks = Array.from({ length: text.length }, (_, k): number => (k > 0 && (text[k] === " " || BREAKS_AFTER.test(text[k - 1]) || BREAKS_BEFORE.test(text[k])) ? 0 : AT_EDGE));
@@ -573,6 +573,8 @@ function breakRanks(text: string): number[] {
       at += r.text.length;
     }
   });
+  // (the comma after a closing bracket stays with it - "(5 mol%)," -: no line begins with one)
+  for (let k = 1; k < text.length; k++) if (/[,;:.]/.test(text[k]) && /[)\]}]/.test(text[k - 1])) ranks[k] = NEVER;
   return ranks;
 }
 

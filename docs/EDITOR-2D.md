@@ -2814,7 +2814,9 @@ V, as everywhere, and the same from the menus.
   clipboard refuses all the same leaves the others on it (`clipboard.rs`
   `put_each`); a copy left with none says "No picture of what was copied is
   on the clipboard: it can be pasted into Meno, but not as a picture into
-  another program."
+  another program." What was copied and is not in the picture made of it - a
+  PDF, a text, a picture beside a drawing - is said (docs/FILE-IO.md, *What
+  is in an SVG, and in a PNG*).
 - PDFs and texts' sheets selected go with the rest (docs/PDF.md, *With the
   rest of the page*): in Meno's record, a PDF by its file's SHA-256, as it
   lies, and a text whole; a text's sheet alone also as its words, for
@@ -5540,7 +5542,11 @@ All hover-based, as above.
       signs, shapes, writing, pictures and cycles are as far along as the
       structures in every frame, on their curve and by their one clock
       (`utils/thingWays`, `components/ThingWays2D`), and the step's own
-      arrow comes out of the one it stands on from. So does whatever of
+      arrow comes out of the one it stands on from. Undone, that arrow goes
+      with the copy: shrunk to its middle as the copy is to its own, as
+      strong, and gone in the same frame - as every reaction arrow does that
+      leaves the page in one step with a structure (`utils/appear`
+      `arrowsLeft`, `components/ArrowsLeaving2D`). On that curve goes whatever of
       these an undo, a redo or an edit moves whole with no hand on it;
       dragged, moved by the arrow keys or changed otherwise than moved, it
       is where it is put, at once.
@@ -5972,7 +5978,8 @@ All hover-based, as above.
     are wider than the words are made; a word wider than that broken at
     their edge - after a hyphen, a comma or a closing bracket, or before an
     opening one, where one fits, as a chemical name is broken (the
-    maintainer, 2026-10-13). A formula is broken only where nothing else
+    maintainer, 2026-10-13) - the comma after a closing bracket stays with
+    it: "(5 mol%)," begins no line with its comma. A formula is broken only where nothing else
     fits, a comma or a slash beside it first: at a bracket or between its
     groups, the outermost first (Pd | (OAc)2, K2 | CO3, BF3· | OEt2), in a
     group only where that alone does not fit. Each part is set as it is in

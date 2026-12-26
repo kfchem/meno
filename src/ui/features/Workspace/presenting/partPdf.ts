@@ -13,14 +13,12 @@ import { factorFor, mmOfPx, type PictureDrawn } from "../../../../lib/picture/as
 import { pictureDrawn, type PictureState } from "../fileActions";
 import type { Drawn } from "../store/types";
 import type { Box } from "../utils/extent";
-import { draws, named, pagesShown, printPage, type PageDeps } from "./printPage";
+import { EVERYWHERE, leftOutOf } from "./notDrawn";
+import { draws, pagesShown, printPage, type PageDeps } from "./printPage";
 import { leftOutWords, titleOf } from "./slidesPdf";
 
 /** The resolution molecules in 3D are drawn at, in dots to the inch of the PDF's page. */
 export const PART_DPI = 600;
-
-/** The whole page of the workspace: a frame every page of a PDF lies in. */
-const EVERYWHERE = { x: 0, y: 0, w: Infinity, h: Infinity };
 
 /** How a part of the page is drawn as a PDF (`pictureDrawn`), as large as its drawing and the pages of the PDFs in it that may be printed reach; and its box on the page, in the page's units. */
 export async function partDrawn(part: Drawn, aromatic: PictureState, style: DrawingStyle, allowed: PageDeps["allowed"]): Promise<PictureDrawn & { box: Box }> {
@@ -48,6 +46,6 @@ export async function partPdf(part: Drawn, aromatic: PictureState, style: Drawin
   );
   const { bytes, notCarried } = await pdfOfPages([page.svg], deps, titleOf(path));
   // (what has no form on paper yet, as of a slide: ./notDrawn)
-  const notDrawn = [...named([...(part.sheets ?? []).map(() => ["a text", "texts"] as const), ...(part.flow?.steps.length ? [["a workflow", "workflows"] as const] : [])]), ...page.missing];
+  const notDrawn = [...leftOutOf(part, "pdf"), ...page.missing];
   return { bytes, said: leftOutWords({ notDrawn, refused: page.refused, notCarried }) };
 }

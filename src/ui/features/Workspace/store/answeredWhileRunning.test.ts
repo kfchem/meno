@@ -26,7 +26,7 @@ import { readWorkspace } from "../utils/workspace";
 import { workspaceOfFile } from "../../../views/openFile";
 import { allWiresInto, chainTo, findSet, landing, resultOf, stateOf, stepsBefore } from "../workflow/flow";
 import { setMembers } from "../workflow/entries";
-import { runsInOrder } from "../workflow/runOrder";
+import { runsInOrder, stateInRuns } from "../workflow/runOrder";
 import { byOf } from "../workflow/doers";
 import { connectStoreToDocument, createEditorStore } from ".";
 
@@ -61,6 +61,8 @@ function page(wires: Record<string, readonly string[]>) {
       return setMembers(doc.getState(), b).structures.length + (b.drawnCollection?.length ?? 0);
     },
     state: (name: string) => stateOf(doc.getState(), step(name), "meno"),
+    /** What its card says it is, with the runs under way. */
+    card: (name: string) => stateInRuns(doc.getState(), step(name), "meno", st().runsGoing),
     order: () => began.map((id) => Object.keys(ids).find((n) => ids[n] === id)).join(" "),
   };
 }
@@ -225,8 +227,57 @@ describe("a run without questions, over the example workflows", () => {
       }, () => now);
       return log;
     };
-    const now = await wentBy((runOnce, page) => runsInOrder({ page, begun: new Map(), ended: async () => {}, runOnce, amend: () => {} })([last]));
+    const now = await wentBy((runOnce, page) => runsInOrder({ page, begun: new Map(), ended: async () => {}, runOnce, amend: () => {}, going: () => {} })([last]));
     expect(now).toEqual(await wentBy((runOnce) => asBefore(start, last, runOnce)));
     expect(now.length).toBe(2 * (stepsBefore(start, last).length + 1));
+  });
+
+  it("waits for the run it is of to take the answer up, and says so; and is changed where no run will", async () => {
+    const p = page({ A: ["in"], B: ["A"], C: ["in"] });
+    let open = gate(p.ids.B);
+    let all = p.st().runStep(p.ids.B);
+    await until(() => began.includes(p.ids.B));
+    expect([p.card("A"), p.st().runsGoing.length]).toEqual(["done", 1]);
+    p.answer();
+    expect([p.state("A"), p.card("A")]).toEqual(["changed", "waiting"]);
+    // (an option changed as well: that is no answer, and is not taken up)
+    const { options } = p.step("A");
+    p.st().updateStep(p.ids.A, { options: { ...options, parts: "keep" } });
+    expect(p.card("A")).toBe("changed");
+    p.st().updateStep(p.ids.A, { options });
+    expect(p.card("A")).toBe("waiting");
+    open();
+    await all;
+    expect([p.card("A"), p.card("B"), p.st().runsGoing]).toEqual(["done", "done", []]);
+    // (answered with no run under way, and with one it is not of: it is the chemist's to run)
+    const [q] = p.step("A").ran!.answered!;
+    p.st().answerQuestions(p.ids.A, [{ key: q.key, choice: "radical" }]);
+    expect(p.card("A")).toBe("changed");
+    open = gate(p.ids.C);
+    all = p.st().runStep(p.ids.C);
+    await until(() => began.includes(p.ids.C));
+    expect([p.st().runsGoing.length, p.card("A")]).toEqual([1, "changed"]);
+    open();
+    await all;
+  });
+
+  it("is changed once a step of its run is stopped: nothing goes again then", async () => {
+    const p = page({ A: ["in"], B: ["A"], C: ["A"] });
+    const [stop, open] = [gate(p.ids.B), gate(p.ids.C)];
+    const all = p.st().runAll();
+    await until(() => began.includes(p.ids.B) && began.includes(p.ids.C));
+    p.answer();
+    expect(p.card("A")).toBe("waiting");
+    p.st().stopStep(p.ids.B);
+    stop();
+    await until(() => !!p.step("B").ran?.stopped);
+    expect([p.st().runsGoing.length, p.card("A")]).toEqual([1, "changed"]);
+    open();
+    await all;
+    expect(p.card("A")).toBe("changed");
+    // (one stopped before a run began is none of it: that run goes on)
+    const { at } = p.step("B").ran!;
+    const inRun = (stoppedAt: [number, number][]) => stateInRuns(p.doc.getState(), p.step("A"), "meno", [{ steps: new Set([p.ids.A, p.ids.B]), stoppedAt: new Map(stoppedAt) }]);
+    expect([inRun([[p.ids.B, at]]), inRun([[p.ids.B, at - 1]]), inRun([])]).toEqual(["waiting", "changed", "changed"]);
   });
 });

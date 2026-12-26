@@ -11,6 +11,8 @@ Choose what the picture should hold - ⌘A (Ctrl+A on Windows) chooses everythin
 
 A drawing goes into these as lines. Molecules in 3D go in as a picture made of pixels, as the page shows them, never as lines: Settings, *Files*, *Copied pictures*, *Resolution* sets how sharp in a copy and an SVG - *300 dpi*, *600 dpi* or *1200 dpi*. In a PDF they are at 600 dpi. A PNG is pixels throughout, and has a *Resolution* of its own on the *Export* card.
 
+PDFs, text files, workflows and conversations do not go into a copied picture, nor do pictures on the page copied together with a drawing: Meno says which were left out. A picture copied alone goes as it is.
+
 ## What a render needs {#needs}
 
 A render is made by the Blender plugin, which runs on macOS and Windows. Add it in Settings, *Plugins*: Meno asks before it downloads the plugin and its own copy of Blender, saying from where, under which licence and how large, and *Allow and download* sets it up ([Adding one](plugins#adding)). Nothing else needs to be installed.

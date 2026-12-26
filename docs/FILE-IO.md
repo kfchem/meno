@@ -1495,12 +1495,21 @@ As this part of step 5 was built (#155, from main beside step 3):
     level, under the drawing on its level; one whose image cannot be read -
     not had, or damaged so that no image can be made of it - is left out,
     and said (`utils/pictureShown.ts`, the one place a print and the
-    slides' PDF take their pictures from too). PDFs and texts' sheets are
-    not in an SVG: those on the page - of a selection those selected, of a
-    slide those lying on it - are said in the same notice (`notInSvg`). A
-    slide's Export takes the pictures lying on it. A copy's picture leaves them out: Meno's own
-    record beside it carries them, and a picture copied alone goes as
-    itself. Whatever a document gives an SVG as text -
+    slides' PDF take their pictures from too). What has
+    no drawing there - PDFs, texts' sheets, workflows, conversations, what a
+    set holds in its frame - of a selection those selected, of a slide those
+    lying on it - is said in the same notice, by kind and count: "A PDF, 2 texts
+    and a workflow on the page." (`notInSvg`). A
+    slide's Export takes the pictures lying on it. A copy's pictures for
+    other programs (the EMF, the PNG) leave out the same, and pictures on
+    the page too: Meno's own
+    record beside it carries what a copy takes, and a picture copied alone goes as
+    itself. That is said, *Not in the copied picture*, wherever a picture
+    was made; a copy that makes none - a step alone - says nothing.
+    **Every kind of thing a page holds is written or said on every way out**
+    of it - a print, the slides' PDF, Export's PDF, SVG and PNG, a copy's
+    pictures: `presenting/notDrawn` (`ON_A_SLIDE`, `WAYS_OUT`) is the one
+    table of it, and `leftOutSaid.test.tsx` walks it. Whatever a document gives an SVG as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes
     (the controls but tab and the line breaks, a surrogate without its

@@ -6,8 +6,9 @@
  * What it is to run a step is its caller's (store/slices/stepRuns).
  */
 import type { WorkspaceDocument } from "../document";
+import type { WorkflowStep } from "../store/types";
 import { byOf } from "./doers";
-import { allWiresInto, chainTo, findSet, landing, stateOf, stepOf, stepsAfter } from "./flow";
+import { allWiresInto, chainTo, findSet, landing, stateOf, stepOf, stepsAfter, type Flow, type StepState } from "./flow";
 import { withStepRuns } from "./model";
 import { answeredSince } from "./run";
 
@@ -17,17 +18,34 @@ const before = (d: WorkspaceDocument, id: number) => {
   return [...ids].flatMap((k) => stepOf(d, k) ?? []);
 };
 
-/** The page, and how a step is run on it: `begun`, those whose run this window has begun; `ended`, once one under way has. */
+/** A run under way: the steps it is of; and of those that had been stopped before it began, when. */
+export type RunGoing = { steps: ReadonlySet<number>; stoppedAt: ReadonlyMap<number, number> };
+
+/** Whether a step of a run under way was stopped in it: all of it stays as it is then, till the chemist runs it. */
+const stoppedIn = (d: Flow, { steps, stoppedAt }: RunGoing): boolean =>
+  [...steps].some((id) => { const ran = stepOf(d, id)?.ran; return !!ran?.stopped && ran.at !== stoppedAt.get(id); });
+
+/**
+ * What a step's card says it is (workflow/flow `stateOf`), with the runs under way: one answered since it ran, whose run is one of them
+ * and takes the answer up once all of it has ended, waits for that - it has not changed so that the chemist is to run it again.
+ */
+export function stateInRuns(doc: Flow, step: WorkflowStep, by: string, going: readonly RunGoing[]): StepState {
+  const state = stateOf(doc, step, by);
+  return state === "changed" && going.some((r) => r.steps.has(step.id) && !stoppedIn(doc, r)) && answeredSince(doc, step, by) ? "waiting" : state;
+}
+
+/** The page, and how a step is run on it: `begun`, those whose run this window has begun; `ended`, once one under way has; `going`, told of a run as it begins and as it is over. */
 export type Runs = {
   page: () => WorkspaceDocument;
   begun: ReadonlyMap<number, Promise<void>>;
   ended: (id: number) => Promise<unknown>;
   runOnce: (id: number) => Promise<void>;
   amend: (f: (doc: WorkspaceDocument) => WorkspaceDocument) => void;
+  going: (run: RunGoing, on: boolean) => void;
 };
 
 /** Runs steps, and first those before them that have not run or have changed. */
-export function runsInOrder({ page, begun, ended, runOnce, amend }: Runs): (targets: readonly number[]) => Promise<void> {
+export function runsInOrder({ page, begun, ended, runOnce, amend, going }: Runs): (targets: readonly number[]) => Promise<void> {
   /** How often this window has run each step again for what it was answered while a run went on (`runSteps`). */
   const answeredAgain = new Map<number, number>();
 
@@ -35,8 +53,19 @@ export function runsInOrder({ page, begun, ended, runOnce, amend }: Runs): (targ
     const d = page();
     const wanted = new Set<number>();
     for (const t of targets) for (const id of chainTo(d, t)) wanted.add(id);
+    const run: RunGoing = { steps: wanted, stoppedAt: new Map([...wanted].flatMap((id) => { const ran = stepOf(d, id)?.ran; return ran?.stopped ? [[id, ran.at] as const] : []; })) };
+    going(run, true);
+    try {
+      await runAll(run);
+    } finally {
+      going(run, false);
+    }
+  }
+
+  /** A run, till no more of it is answered. */
+  async function runAll(run: RunGoing): Promise<void> {
+    const wanted = run.steps;
     const seen = new Map([...wanted].map((id) => [id, answeredAgain.get(id) ?? 0]));
-    const stoppedAt = new Map([...wanted].map((id) => [id, stepOf(d, id)?.ran?.stopped ? stepOf(d, id)!.ran!.at : undefined]));
     await runEach(wanted);
     // (a row answered while they ran: its step goes again once all have ended, and after it only those of them it leads to; and so on until
     //  no more are. Asked with nothing waited for since, so that an answer is taken up here, or is given to a run that has ended)
@@ -44,7 +73,7 @@ export function runsInOrder({ page, begun, ended, runOnce, amend }: Runs): (targ
       const now = page();
       const steps = [...wanted].flatMap((id) => stepOf(now, id) ?? []);
       // (one stopped: all of it stays as it is, till the chemist runs it)
-      if (steps.some((s) => s.ran?.stopped && s.ran.at !== stoppedAt.get(s.id))) return;
+      if (stoppedIn(now, run)) return;
       const answered = steps.filter((s) => answeredSince(now, s, byOf(s)));
       // (or run again for it by another run under way, which had it too)
       const again = [...answered, ...steps.filter((s) => (answeredAgain.get(s.id) ?? 0) > seen.get(s.id)!)].map((s) => s.id);
