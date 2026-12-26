@@ -1,9 +1,0 @@
-{
-  "//": "The script that watches the page at rest, typechecked against the app's settings.",
-  "extends": "../../tsconfig.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "tsBuildInfoFile": "../../.cache/tsc/scripts-page.tsbuildinfo"
-  },
-  "include": ["*.ts"]
-}
