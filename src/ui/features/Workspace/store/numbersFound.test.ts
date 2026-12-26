@@ -156,6 +156,9 @@ describe("numbers in words that could name a scheme's compounds", () => {
     const p = page(["1", "2", "2", "A", "5a", "5b"]);
     p.words("from 2 and A to 1 and 7");
     expect(p.foundSaid()).toEqual(["1 in from 2 and A to 1 and 7"]);
+    const lettered = page(["1", "2", "3", "4", "5a", "5a"]);
+    lettered.words("from 5a to 1");
+    expect(lettered.foundSaid()).toEqual(["1 in from 5a to 1"]);
   });
 
   it("an older file opens with nothing tied or marked; what was left is saved and read back; copied, it names the copy or nothing", () => {
@@ -201,5 +204,267 @@ describe("numbers in words that could name a scheme's compounds", () => {
     expect(at.x).toBeLessThan(60);
     expect(at.y).toBeGreaterThan(0.9);
     expect(at.y).toBeLessThan(4);
+  });
+
+  describe("ranges, and letters read with the number before them", () => {
+    /** The page with 1, 2, 4a, 4d, 5 and 6 - no 4b or 4c - and a line of words on it. */
+    const ranges = (line: string, names = ["1", "2", "4a", "4d", "5", "6"]) => {
+      const p = page(names);
+      const id = p.words(line);
+      const number = (text: string) => p.st().captions.find((c) => c.number && c.text === text)!.id;
+      return { ...p, id, text: () => p.said(id).text, type: (was: string, now: string) => p.st().updateCaption(number(was), { text: now }), number };
+    };
+
+    it("4a-d with 4a and 4d drawn: found, tied in one step, and 5a-d after a shift by one; undone, as it was", () => {
+      const p = ranges("Synthesis of 4a-d, then 4a,d and 4a\u20134d");
+      const depth = p.doc.history().undoDepth;
+      expect(p.found().map((m) => p.text().slice(m.from, m.to))).toEqual(["4a", "d", "4a", "d", "4a", "4d"]);
+      p.st().tieFound(p.found());
+      expect(p.doc.history().undoDepth).toBe(depth + 1);
+      expect(p.text()).toBe("Synthesis of 4a-d, then 4a,d and 4a\u20134d");
+      // (1, 2, 4a, 4d numbered from 1: one family is 3; from 3, it is 5)
+      p.st().numberCompounds(p.scheme(), 3);
+      expect(p.text()).toBe("Synthesis of 5a-d, then 5a,d and 5a\u20135d");
+      expect(p.marked()).toEqual([]);
+      p.doc.undo();
+      p.doc.undo();
+      expect(p.text()).toBe("Synthesis of 4a-d, then 4a,d and 4a\u20134d");
+      expect(p.said(p.id).marks).toBeUndefined();
+    });
+
+    it("not tied, left as they are when numbered again, said whole; tied then, read rightly", () => {
+      const p = ranges("4a-d, 3 h");
+      p.st().numberCompounds(p.scheme(), 3);
+      expect(p.text()).toBe("4a-d, 3 h");
+      expect(p.marked()).toEqual([["2 numbers in words were left as they were: 4a-d"]]);
+      p.st().tieFound(p.found());
+      expect(p.text()).toBe("5a-d, 3 h");
+      expect(p.marked()).toEqual([]);
+      p.st().numberCompounds(p.scheme(), 1);
+      expect(p.text()).toBe("3a-d, 3 h");
+    });
+
+    it("left, then numbered back, are left no more; said to be words, never read again", () => {
+      const p = ranges("4a-d");
+      p.st().numberCompounds(p.scheme(), 3);
+      p.st().numberCompounds(p.scheme(), 2);
+      expect(p.marked()).toEqual([]);
+      p.st().numberCompounds(p.scheme(), 3);
+      p.st().foundAreWords(schemesLeft(p.now())[0].left);
+      expect([p.marked(), p.found()]).toEqual([[], []]);
+      p.st().numberCompounds(p.scheme(), 2);
+      expect(p.found()).toEqual([]);
+    });
+
+    it.each(["4a-d", "4a\u20134d", "4a,d", "4a, d"])("%s, one of its ends no longer of the family: left as it is and said, never written wrongly", (line) => {
+      const p = ranges(line);
+      p.st().tieFound(p.found());
+      p.type("4d", "7");
+      expect(p.text()).toBe(line);
+      expect(p.marked()).toEqual([[`2 numbers in words were left as they were: ${line}`]]);
+      // (nothing to tie it by, until its ends are one family again)
+      expect(p.found()).toEqual([]);
+      p.st().numberCompounds(p.scheme(), 5);
+      expect(p.text()).toBe(line);
+      p.type(p.st().captions.find((c) => c.number && c.of && "atom" in c.of && c.of.atom === p.compounds[3][0])!.text, `${p.st().captions.find((c) => c.number && c.of && "atom" in c.of && c.of.atom === p.compounds[2][0])!.text.replace(/a$/, "")}d`);
+      expect(p.found()).toHaveLength(2);
+      p.st().tieFound(p.found());
+      expect(p.text()).toBe(line.replace(/4/g, "7"));
+      expect(p.marked()).toEqual([]);
+    });
+
+    it("its second end before its first by now, or an end a name: left as it is", () => {
+      const p = ranges("4a-d");
+      p.st().tieFound(p.found());
+      p.type("4a", "4e");
+      expect([p.text(), p.marked()]).toEqual(["4a-d", [["2 numbers in words were left as they were: 4a-d"]]]);
+      const q = ranges("4a-d");
+      q.st().tieFound(q.found());
+      q.type("4d", "D");
+      expect(q.text()).toBe("4a-d");
+      expect(q.marked()).toHaveLength(1);
+    });
+
+    it("compounds 5-6 follow while they are the same compounds: with one put between, left and said", () => {
+      const p = ranges("compounds 5-6");
+      p.st().tieFound(p.found());
+      p.st().numberCompounds(p.scheme(), 3);
+      expect(p.text()).toBe("compounds 6-7");
+      p.type("7", "9");
+      expect(p.text()).toBe("compounds 6-7");
+      expect(p.marked()).toEqual([["2 numbers in words were left as they were: 6-7"]]);
+    });
+
+    it("one of its compounds deleted: the whole said to have lost it, not written again by halves; undo ties it again", () => {
+      const p = ranges("4a-4d");
+      p.st().tieFound(p.found());
+      p.st().setSel({ atoms: new Set(p.compounds[3]), bonds: new Set() });
+      p.st().deleteSelection();
+      expect(p.marked()).toEqual([["1 number in words has lost its compound: 4a-4d"]]);
+      p.st().numberCompounds(p.scheme(), 7);
+      expect(p.text()).toBe("4a-4d");
+      expect(p.found()).toEqual([]);
+      p.doc.undo();
+      p.doc.undo();
+      expect(p.marked()).toEqual([]);
+      p.st().numberCompounds(p.scheme(), 3);
+      expect(p.text()).toBe("5a-5d");
+    });
+
+    it("copied with one of its two compounds, it is words on another page, and stays the first two's on its own", () => {
+      const p = ranges("4a-d");
+      p.st().tieFound(p.found());
+      p.st().setSel({ atoms: new Set(p.compounds[2]), bonds: new Set(p.st().model.bonds.filter((b) => b.a === p.compounds[2][0]).map((b) => b.id)) });
+      p.st().selectCaptions([p.id, p.number("4a")], true);
+      const copied = recordText(partTaken(p.st())!.part);
+      const other = ranges("");
+      const had = other.st().captions.length;
+      other.st().pasteModel(centredAt(readRecord(copied)!, { x: 0, y: 60 }));
+      expect(other.st().captions.slice(had).find((c) => c.text === "4a-d")!.marks).toBeUndefined();
+      p.st().pasteModel(centredAt(readRecord(copied)!, { x: 0, y: 60 }));
+      const copy = p.st().captions.filter((c) => c.text === "4a-d").slice(-1)[0];
+      expect(copy.id).not.toBe(p.id);
+      expect(copy.marks!.flatMap((m) => m.of ?? [])).toEqual([p.compounds[2][0], p.compounds[3][0]]);
+    });
+
+    it("copied with both, it names the copies; copied alone and pasted once its ends are no longer one family, it is words", () => {
+      const p = ranges("4a-d");
+      p.st().tieFound(p.found());
+      const both = [...p.compounds[2], ...p.compounds[3]];
+      p.st().setSel({ atoms: new Set(both), bonds: new Set(p.st().model.bonds.filter((b) => both.includes(b.a)).map((b) => b.id)) });
+      p.st().selectCaptions([p.id, p.number("4a"), p.number("4d")], true);
+      p.st().pasteModel(centredAt(readRecord(recordText(partTaken(p.st())!.part))!, { x: 0, y: 60 }));
+      const copies = p.st().captions.filter((c) => c.text === "4a-d")[1].marks!.flatMap((m) => m.of ?? []);
+      expect(copies).toHaveLength(2);
+      expect(copies.some((id) => both.includes(id))).toBe(false);
+      p.st().clearSel();
+      p.st().selectCaptions([p.id]);
+      const alone = recordText(partTaken(p.st())!.part);
+      p.type("4d", "8d");
+      p.st().pasteModel(centredAt(readRecord(alone)!, { x: 0, y: 90 }));
+      const last = p.st().captions.filter((c) => c.text === "4a-d")[2];
+      expect(last.marks).toBeUndefined();
+    });
+
+    it("each end still reading as it did, but of another family: said; one end alone numbered anew: both kept, said whole", () => {
+      const p = ranges("4a-d");
+      p.st().tieFound(p.found());
+      p.type("4d", "8d");
+      expect(p.text()).toBe("4a-d");
+      expect(p.marked()).toEqual([["2 numbers in words were left as they were: 4a-d"]]);
+      const q = ranges("compounds 3-5", ["1", "2", "3", "5", "6", "7"]);
+      q.st().numberCompounds(q.scheme(), 1);
+      expect(q.text()).toBe("compounds 3-5");
+      expect(q.marked()).toEqual([["2 numbers in words were left as they were: 3-5"]]);
+    });
+
+    it("saved and opened: tied, or left, as it was", () => {
+      const p = ranges("4a-d");
+      p.st().tieFound(p.found());
+      const marks = () => readWorkspace(workspaceText(p.st()))!.drawn.captions!.find((c) => c.text === "4a-d")!.marks;
+      expect(marks()).toEqual(p.said(p.id).marks);
+      p.type("4d", "7");
+      expect(marks()).toEqual(p.said(p.id).marks);
+      expect(lettersLeft(readWorkspace(workspaceText(p.st()))!.drawn.captions).map((l) => l.letters)).toEqual(["4a-d"]);
+    });
+
+    it("lit by both its ends while offered", () => {
+      const p = ranges("4a-d");
+      expect(numbersLit(p.st(), { atoms: new Set(), captions: new Set(), hovered: null, pointed: null, written: [], offered: p.found() }).letters.get(p.id)).toBe("0-2 3-4");
+    });
+  });
+
+  describe("what a PDF numbers", () => {
+    const [PDF, OTHER] = ["a".repeat(64), "b".repeat(64)];
+    const from = (sha256: string) => ({ sha256, from: { page: 0, at: 0 }, to: { page: 0, at: 9 } });
+    /** A page whose third and fourth compounds were put down from a PDF that numbers them `labels`. */
+    const put = (labels: [string, string] = ["12a", "12c"], names = ["1", "2", "", "", "5", "6"]) => {
+      const p = page(names);
+      const st = p.st;
+      // (put down as a structure dragged out of a figure is, each where the third and the fourth stood)
+      const numbers = [2, 3].map((i, k) => {
+        const was = st().model.atoms.filter((a) => p.compounds[i].includes(a.id));
+        st().clearSel();
+        st().setSel({ atoms: new Set(p.compounds[i]), bonds: new Set() });
+        st().deleteSelection();
+        const depth = p.doc.history().undoDepth;
+        st().putRead({ atoms: was.map((a, n) => ({ ...a, id: n + 1 })), bonds: [{ id: 9, a: 1, b: 2, order: 1 }] } as never, { numbers: [{ sha256: PDF, label: labels[k], at: 0 }] });
+        expect(p.doc.history().undoDepth).toBe(depth + 1);
+        return st().captions[st().captions.length - 1];
+      });
+      const wordsOf = (text: string, sha256 = PDF) => st().addCaption(text, 0, 25, undefined, from(sha256));
+      return { ...p, numbers, wordsOf };
+    };
+
+    it("a structure put down has its PDF's number as its own, under it and bold, in the same step", () => {
+      const p = put();
+      expect(p.numbers.map((c) => [c.text, c.number, c.paper])).toEqual([["12a", true, { sha256: PDF, label: "12a" }], ["12c", true, { sha256: PDF, label: "12c" }]]);
+      const owner = (p.numbers[0].of as { atom: number }).atom;
+      const at = p.st().model.atoms.find((a) => a.id === owner)!;
+      expect(p.numbers[0].y).toBeLessThan(at.y);
+      expect(p.numbers[0].marks).toEqual([{ from: 0, to: 3, bold: true }]);
+      // (a name is no number: nothing comes)
+      const had = p.st().captions.length;
+      p.st().putRead({ atoms: [{ id: 1, x: 0, y: 50, r: 0.9, el: "C" }], bonds: [] } as never, { numbers: [{ sha256: PDF, label: "S3", at: 0 }] });
+      expect(p.st().captions).toHaveLength(had);
+    });
+
+    it("words from that PDF name its compounds by its numbers, also once they are numbered anew; tied, they read as they do here", () => {
+      const p = put();
+      p.st().numberCompounds(p.scheme(), 1);
+      expect(p.st().captions.filter((c) => c.paper).map((c) => c.text)).toEqual(["3a", "3c"]);
+      const id = p.wordsOf("12a-c and 12c, then 3a, 5 and 1");
+      expect(p.found().map((m) => p.said(id).text.slice(m.from, m.to))).toEqual(["12a", "c", "12c"]);
+      p.st().tieFound(p.found());
+      expect(p.said(id).text).toBe("3a-c and 3c, then 3a, 5 and 1");
+      p.st().numberCompounds(p.scheme(), 2);
+      expect(p.said(id).text).toBe("4a-c and 4c, then 3a, 5 and 1");
+    });
+
+    it("words from another PDF, and typed ones, never by that PDF's numbers; nor its words by this page's", () => {
+      const p = put();
+      p.st().numberCompounds(p.scheme(), 1);
+      p.wordsOf("12a, 12c and 1", OTHER);
+      p.words("12a and 12c");
+      p.wordsOf("1, 2 and 3a");
+      expect(p.found()).toEqual([]);
+    });
+
+    it("not tied, they are left as they are and said, and tied rightly then", () => {
+      const p = put();
+      const id = p.wordsOf("the amine 12a");
+      expect(p.said(id).text).toBe("the amine 12a");
+      p.st().numberCompounds(p.scheme(), 1);
+      expect(p.said(id).text).toBe("the amine 12a");
+      expect(p.marked()).toEqual([["1 number in words was left as it was: 12a"]]);
+      p.st().tieFound(p.found());
+      expect(p.said(id).text).toBe("the amine 3a");
+    });
+
+    it("a range of a PDF's words whose ends are no longer one family here is not offered; a number two of its compounds have, neither", () => {
+      const p = put();
+      p.st().updateCaption(p.numbers[1].id, { text: "9" });
+      p.wordsOf("12a-c");
+      expect(p.found()).toEqual([]);
+      const q = put(["12a", "12a"]);
+      q.wordsOf("the amine 12a");
+      expect(q.found()).toEqual([]);
+    });
+
+    it("copied, saved and opened, the PDF's number goes with the structure; typed over, it stays; undone, gone with it", () => {
+      const p = put();
+      p.st().updateCaption(p.numbers[0].id, { text: "7" });
+      const again = readWorkspace(workspaceText(p.st()))!.drawn.captions!;
+      expect(again.filter((c) => c.paper).map((c) => [c.text, c.paper!.label])).toEqual([["7", "12a"], ["12c", "12c"]]);
+      p.st().selectAll();
+      p.st().pasteModel(centredAt(readRecord(recordText(partTaken(p.st())!.part))!, { x: 0, y: 60 }));
+      expect(p.st().captions.filter((c) => c.paper)).toHaveLength(4);
+      const q = page();
+      const had = q.st().captions.length;
+      q.st().putRead({ atoms: [{ id: 1, x: 0, y: 50, r: 0.9, el: "C" }], bonds: [] } as never, { numbers: [{ sha256: PDF, label: "8", at: 0 }] });
+      expect(q.st().captions).toHaveLength(had + 1);
+      q.doc.undo();
+      expect(q.st().captions).toHaveLength(had);
+    });
   });
 });

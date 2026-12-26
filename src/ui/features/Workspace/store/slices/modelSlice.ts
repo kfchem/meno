@@ -3,6 +3,7 @@ import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed, namesAtoms } from "../../utils/tiedCaptions";
+import { paperNumbered } from "../../utils/compoundNumbers";
 import { tiedAgain } from "../../utils/mentions";
 import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
@@ -1296,7 +1297,9 @@ export const createModelSlice = (
     const start = doc.getState().nextId;
     // (come into view, as every structure put down does - marked first: utils/appear)
     set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
-    return !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme));
+    // (their PDF's numbers under them, each its compound's - in the same step)
+    const numbered = (d: WorkspaceDocument, had: number) => paperNumbered(d, (scheme?.numbers ?? []).flatMap(({ at, ...paper }) => (d.model.atoms[had + at] ? [{ ...paper, atom: d.model.atoms[had + at].id }] : [])));
+    return !!doc.edit("read structure", (d) => numbered(ops.withImportedScheme(ops.appendModel(d, next), scheme), d.model.atoms.length));
   },
 
   putRead: (next: Model, scheme?: ImportedScheme) => {

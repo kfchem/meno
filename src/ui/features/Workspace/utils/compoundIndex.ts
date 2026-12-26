@@ -124,6 +124,15 @@ export function cardPlaces(sha256: string, label: string): readonly LabelPlace[]
   return family ? labelPlaces(sha256, family).filter((p) => p.generic) : [];
 }
 
+/**
+ * The one number a structure in a PDF's figures has of its own - by its page and its key there - as far as they have been read: none
+ * where its caption names several, or its drawing stands for its number's family.
+ */
+export function ownNumberIn(sha256: string, page: number, key: string): string | null {
+  const its = [...numbersRead(sha256)].flatMap(([label, places]) => places.filter((p) => p.page === page && p.key === key).map((p) => (p.generic || p.shared ? null : label)));
+  return its.length === 1 ? its[0] : null;
+}
+
 /** A PDF's numbers as far as its figures have been read, each with the structures it is set by (`labelPlaces`): to read, never to change. */
 export function numbersRead(sha256: string): ReadonlyMap<string, readonly LabelPlace[]> {
   return indexes.get(sha256)?.places ?? new Map();

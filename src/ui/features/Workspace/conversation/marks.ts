@@ -27,7 +27,8 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { labelWeightOf } from "../utils/labelWeight";
 import { numberParts } from "../../../../lib/chem/compoundMentions";
 import { notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
-import { numberedAnew } from "../utils/numbersFound";
+import { foundTied, numberedAnew, numbersFound } from "../utils/numbersFound";
+import type { NumberInWords } from "../utils/numbersLit";
 import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
@@ -355,13 +356,17 @@ export function makeWords(d: () => WorkspaceDocument, calls: PageCalls, p: Words
 
 // ---- change number: a scheme's compounds numbered ----
 
-/** A scheme numbered, planned: its arrows, by id, the number it starts at, and the page as it will be. */
-export type NumberPlan = { arrows: number[]; from: number };
+/** A scheme numbered, planned: its arrows, by id, the number it starts at, and the numbers in words tied to its compounds first. */
+export type NumberPlan = { arrows: number[]; from: number; tie: NumberInWords[] };
+
+/** The numbers in words in scope that read as the compounds of the scheme of `arrows` and are not tied. */
+const readIn = (page: WorkspaceDocument, s: InScope, arrows: number[]) => numbersFound(page, arrows).filter((m) => s.caption.includes(m.caption));
 
 /**
  * `number` planned, as *Number compounds* numbers a scheme: the scheme of the reaction arrow named - it and those joined to it by a
  * compound they share - its compounds numbered in reading order from `from`, else from the number it was numbered from. All of it
- * must lie in the frame, and the numbers fit there; refused where it would change nothing.
+ * must lie in the frame, and the numbers fit there; refused where it would change nothing. With `tie`, the numbers in words in the
+ * frame that read as theirs are tied first, as *Tie them* ties them.
  */
 export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<NumberPlan> {
   const name = str(args.id);
@@ -374,7 +379,8 @@ export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<s
   if (!arrows.length) return no("There are no compounds to number by that arrow", "A reaction arrow with a structure at its tail or past its point is numbered - not a line with no head, nor one with a head at both ends", NUMBER_EXAMPLE);
   if (arrows.some((a) => !s.arrow.includes(a))) return no("That scheme reaches past the frame: nothing was numbered", "Ask the person to make the frame larger, or to number it themselves", NUMBER_EXAMPLE);
   const from = typeof args.from === "number" ? args.from : numberedFrom(page, arrows);
-  const after = numberedAnew(page, arrows, from);
+  const tie = args.tie === true ? readIn(page, s, arrows) : [];
+  const after = numberedAnew(foundTied(page, tie), arrows, from);
   if (after === page) return no("The compounds are numbered so already: nothing was changed", "", NUMBER_EXAMPLE);
   // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame, nor on a PDF)
   const frame = wordsFrame(scope);
@@ -385,12 +391,13 @@ export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<s
     if (c.of && "atom" in c.of && structureHolding(s, c.of.atom) === undefined) return no("That scheme reaches past the frame: nothing was numbered", "Ask the person to make the frame larger, or to number it themselves", NUMBER_EXAMPLE);
     if ((frame && !within(captionBox(c, opts), frame)) || onPdf(page, captionBox(c, opts))) return { ok: false, why: NO_ROOM };
   }
-  return { ok: true, plan: { arrows, from } };
+  return { ok: true, plan: { arrows, from, tie } };
 }
 
 /** The scheme numbered as *Number compounds* numbers it: each structure by name with its number now, and the words it is. Lit till kept or discarded. */
 export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: NumberPlan): Changed {
   const before = d();
+  if (p.tie.length) calls.tieFound(p.tie);
   calls.numberCompounds(p.arrows, p.from);
   const now = d();
   if (now === before) return { ok: false, why: "They could not be numbered" };
@@ -402,7 +409,16 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
     .sort((a, b) => (numberParts(a.number)?.digits ?? 1e9) - (numberParts(b.number)?.digits ?? 1e9) || a.number.localeCompare(b.number));
   // (and the compounds that have none, with why)
   const without = notNumberedSaid(now, p.arrows);
-  return { ok: true, value: { numbered, ...(without ? { without } : {}) }, lit: { atoms: [], bonds: [], captions: changed } };
+  // (the numbers in words tied, or that read as theirs and are not: by the words, and the letters there as they were)
+  const named = (its: readonly NumberInWords[], page: WorkspaceDocument) =>
+    its.map((m) => ({ words: seenId("caption", m.caption), letters: page.captions!.find((c) => c.id === m.caption)!.text.slice(m.from, m.to), structure: seenId("structure", structureHolding(s, m.of) ?? m.of) }));
+  const read = named(readIn(now, s, p.arrows), now);
+  const tied = named(p.tie, before);
+  return {
+    ok: true,
+    value: { numbered, ...(without ? { without } : {}), ...(tied.length ? { tied } : {}), ...(read.length ? { read } : {}) },
+    lit: { atoms: [], bonds: [], captions: [...new Set([...changed, ...p.tie.map((m) => m.caption)])] },
+  };
 }
 
 // ---- change set: colours, arrows' forms, words written anew ----

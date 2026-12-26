@@ -2725,7 +2725,13 @@ words are: by itself, not by a box drawn round it.
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).
 - **Clicked, it is selected**, and Shift adds another. Its right-click menu
-  has *Copy structures* and *Put structures on the page*.
+  has *Copy structures* and *Put structures on the page*. Put down so, or
+  dragged out of its figure or a number's card, it has the PDF's number
+  under it as its compound's (docs/EDITOR-2D.md, *Numbers in words read as
+  compounds'*), in the same step, where the index has read one that is its
+  own (`utils/compoundIndex` `ownNumberIn`): none where the caption names
+  several, where the drawing stands for its number's family, and none for a
+  name (S3, A).
 - **Its own labels are its**: a press on a label's letters takes the
   structure, not the text. Words outside a structure, a compound's number
   under it among them, stay text.
@@ -3098,7 +3104,7 @@ mention a number, and the card.
   and the number drawn nowhere in it, it says so in words ("No drawing of
   this compound was found in this PDF."), never a guess. The picture
   dragged onto the canvas - pressed on the structure or on its caption -
-  puts the structure alone there, lifted from where it is drawn within the
+  puts the structure there, its number under it but nothing else of the picture, lifted from where it is drawn within the
   picture, as one dragged out of its
   figure is (*Structures picked from a PDF*: the same reading, its note and
   unsure marks) - where it was read whole; a structure not read whole is

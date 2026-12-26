@@ -1,14 +1,13 @@
-import { numberParts, type Mention } from "../../../../lib/chem/compoundMentions";
+import { mentionSays, mentionsWritten, namedIn, numberParts, numberRuns, runHolds, runParts, type Mention, type Named } from "../../../../lib/chem/compoundMentions";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { marksOf, stylesOf, untied, wordsSet, type WordsStyle } from "../../../../lib/chem/captions";
-import { mentionsWritten } from "../../../../lib/chem/compoundMentions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { numbersRead } from "../../../../lib/chem/numbersRead";
 import { stepNumbered } from "../../../../lib/chem/reactionScheme";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Caption } from "../store/types";
-import { compoundNumbers, compoundsNumbered, schemeArrows, structuresNumbered, type Numbered, type Page } from "./compoundNumbers";
+import { compoundsNumbered, sameCompound, schemeArrows, structuresNumbered, type Numbered, type Page } from "./compoundNumbers";
 import { numberAt, numbersOn, placeWritten } from "./mentions";
 import { saysNumber } from "./numberLook";
 import type { NumberInWords } from "./numbersLit";
@@ -24,54 +23,68 @@ import type { NumberInWords } from "./numbersLit";
  */
 
 type Doc = Page & { captions?: Caption[]; nextCaptionId?: number };
-/** Letters that keep what they read as: a compound's atom, or "lost", theirs deleted. */
-type Left = { caption: number; from: number; to: number; letters: string; maybe: number | "lost" };
+/**
+ * Letters that keep what they read as: a compound's atom, or "lost", theirs
+ * deleted. Numbers read together (3a-c) are one: `its`, each of them, in
+ * order; `maybe`, the first one's, or "lost" where any of them has lost its.
+ */
+type Left = { caption: number; from: number; to: number; letters: string; maybe: number | "lost"; its: Named[] };
 
 /** The letters in words that keep what they read as, while they are still a number that stands by itself. */
 export function lettersLeft(captions: readonly Caption[] | undefined): Left[] {
   return (captions ?? []).flatMap((c) => {
     if (!c.marks?.some((m) => m.maybe != null && m.maybe !== "words")) return [];
-    const out: Left[] = [];
-    stylesOf(c.text.length, c.marks).forEach((s, i) => {
-      if (s?.maybe == null || s.maybe === "words") return;
-      const last = out[out.length - 1];
-      if (last && last.to === i && last.maybe === s.maybe) last.to = i + 1;
-      else out.push({ caption: c.id, from: i, to: i + 1, letters: "", maybe: s.maybe });
+    const left = namedIn(c.text, stylesOf(c.text.length, c.marks)).filter(
+      (l) => !l.tied && /^(\d+[a-z]{0,2}|[a-z]{1,2})['\u2032]*$/.test(c.text.slice(l.from, l.to)) && !/\d$/.test(c.text.slice(0, l.from)) && !/^\d/.test(c.text.slice(l.to)),
+    );
+    return numberRuns(c.text, left).map((run) => {
+      const its = run.map((i) => left[i]);
+      const [from, to] = [its[0].from, its[its.length - 1].to];
+      return { caption: c.id, from, to, letters: c.text.slice(from, to), maybe: its.some((l) => l.of === "lost") ? ("lost" as const) : its[0].of, its };
     });
-    return out.map((l) => ({ ...l, letters: c.text.slice(l.from, l.to) })).filter((l) => /^(\d+[a-z]{0,2}|[a-z]{1,2})['\u2032]*$/.test(l.letters) && !/\d$/.test(c.text.slice(0, l.from)) && !/^\d/.test(c.text.slice(l.to)));
   });
 }
 
-/** The atom that names each number of the compounds `of`, first drawn first; none for one that two compounds on the page have. */
-function numbersOf(page: Doc, of: Numbered): Map<string, number> {
+/** Whether letters left read together could be written as their compounds' numbers are now: 3a-c, but not once 3c is 7 (lib/chem/compoundMentions `runHolds`), nor with one of its compounds gone. */
+function leftHolds(page: Doc, l: Left): boolean {
+  const text = page.captions!.find((c) => c.id === l.caption)!.text;
+  return l.maybe !== "lost" && runHolds(runParts(text, l.its, l.its.map((_, i) => i), (m) => numberAt(page, m.of as number)?.text.trim() ?? null));
+}
+
+/** The atom that names each number of the compounds `of`, first drawn first; none for one that two compounds on the page have. `pdf`: by the numbers that PDF has them by, those put down from it alone (`Caption.paper`). */
+function numbersOf(page: Doc, of: Numbered, pdf?: string): Map<string, number> {
   const mine = new Set(structuresNumbered(page, of).flat());
   const under = numbersOn(page).concat((page.captions ?? []).filter((c): c is ReturnType<typeof numbersOn>[number] => !c.number && !!c.of && "atom" in c.of && saysNumber(c.text) && !numberAt(page, c.of.atom)));
-  // (one compound drawn twice has one place, however its numbers read)
-  const placeOf = new Map(compoundNumbers(page, of).flatMap(({ ids, text }) => ids.map((id) => [id, text] as const)));
-  const out = new Map<string, { atom: number; place: string | undefined } | null>();
+  const out = new Map<string, number | null>();
   for (const c of under) {
-    const [text, place] = [c.text.trim(), placeOf.get(c.of.atom)];
+    const text = pdf == null ? c.text.trim() : c.paper?.sha256 === pdf ? c.paper.label : "";
     if (!numberParts(text)) continue;
     const had = out.get(text);
-    if (had === undefined) out.set(text, mine.has(c.of.atom) ? { atom: c.of.atom, place } : null);
-    else if (had && (place == null || had.place !== place)) out.set(text, null);
+    if (had === undefined) out.set(text, mine.has(c.of.atom) ? c.of.atom : null);
+    else if (had != null && (!mine.has(c.of.atom) || !sameCompound(page.model, had, c.of.atom))) out.set(text, null);
   }
-  return new Map([...out].flatMap(([text, at]) => (at ? [[text, at.atom] as const] : [])));
+  return new Map([...out].flatMap(([text, atom]) => (atom != null ? [[text, atom] as const] : [])));
 }
 
 /** Every number in the page's words that could name a compound of `of`, not tied: as its letters read, or - left as it was by a numbering before - as they read then. */
 export function numbersFound(page: Doc, of: Numbered): NumberInWords[] {
   const numbers = numbersOf(page, of);
   if (!numbers.size) return [];
-  const inUse = (n: string) => numbers.get(n) ?? null;
+  // (words from a PDF: by that PDF's numbers, whatever the page's are)
+  const byPdf = new Map<string, Map<string, number>>();
+  const numbersFor = (c: Caption) => (c.from ? (byPdf.get(c.from.sha256) ?? byPdf.set(c.from.sha256, numbersOf(page, of, c.from.sha256)).get(c.from.sha256)!) : numbers);
+  const now = (m: Mention) => numberAt(page, m.of)?.text.trim() ?? null;
   const mine = new Set(structuresNumbered(page, of).flat());
-  const left = lettersLeft(page.captions).filter((l): l is Left & { maybe: number } => typeof l.maybe === "number" && mine.has(l.maybe));
+  const left = lettersLeft(page.captions).filter((l) => l.its.every((m) => typeof m.of === "number" && mine.has(m.of)) && leftHolds(page, l));
   return (page.captions ?? []).flatMap((c) => {
     // (a compound's own number, and what is typed under a structure as its number)
     if (c.number || (c.of && "atom" in c.of && saysNumber(c.text))) return [];
-    const kept = left.filter((l) => l.caption === c.id).map((l) => ({ from: l.from, to: l.to, of: l.maybe }));
+    const kept = left.filter((l) => l.caption === c.id).flatMap((l) => l.its.map(({ from, to, of: atom, suffix }): Mention => ({ from, to, of: atom as number, ...(suffix ? { suffix } : {}) })));
     if (!kept.length && !/\d/.test(c.text)) return [];
-    const read = numbersRead(c.text, stylesOf(c.text.length, c.marks), inUse, !!c.grid).map(({ from, to, of: atom }) => ({ from, to, of: atom }));
+    const its = numbersFor(c);
+    const inWords = numbersRead(c.text, stylesOf(c.text.length, c.marks), (n) => its.get(n) ?? null, !!c.grid).map(({ number: _number, ...m }): Mention => m);
+    // (read together, and by a PDF's numbers: only what this page's say as well)
+    const read = !c.from ? inWords : numberRuns(c.text, inWords).flatMap((run) => (runHolds(runParts(c.text, inWords, run, now)) ? run.map((i) => inWords[i]) : []));
     return [...kept, ...read].sort((a, b) => a.from - b.from).map((m) => ({ ...m, caption: c.id }));
   });
 }
@@ -101,9 +114,9 @@ export function foundTied<D extends Doc>(doc: D, found: readonly NumberInWords[]
   return lettersSet(
     doc,
     found,
-    (s, i) => ({ ...(untied(s) ?? {}), of: found[i].of }),
+    (s, i) => ({ ...(untied(s) ?? {}), of: found[i].of, ...(found[i].suffix ? { shows: "suffix" as const } : {}) }),
     (c) => {
-      const written = mentionsWritten(c.text, stylesOf(c.text.length, c.marks), (m: Mention, letters) => (m.suffix ? letters : (numberAt(doc, m.of)?.text.trim() ?? letters)));
+      const written = mentionsWritten(c.text, stylesOf(c.text.length, c.marks), (m, letters) => mentionSays(m, numberAt(doc, m.of)?.text ?? "") || letters);
       if (!written) return c;
       const to = { ...c, text: written.text, marks: marksOf(written.styles) };
       return { ...to, ...placeWritten(doc, c, to) };
@@ -112,7 +125,8 @@ export function foundTied<D extends Doc>(doc: D, found: readonly NumberInWords[]
 }
 
 /** `doc` with the letters `at` said to be words: not read as a compound's number again. */
-export const saidWords = <D extends Doc>(doc: D, at: readonly { caption: number; from: number; to: number }[]): D => lettersSet(doc, at, (s) => ({ ...(untied(s) ?? {}), maybe: "words" }));
+export const saidWords = <D extends Doc>(doc: D, at: readonly { caption: number; from: number; to: number; its?: readonly { from: number; to: number }[] }[]): D =>
+  lettersSet(doc, at.flatMap((l) => (l.its ?? [l]).map(({ from, to }) => ({ caption: l.caption, from, to }))), (s) => ({ ...(untied(s) ?? {}), maybe: "words" }));
 
 /**
  * `doc` with its compounds numbered (utils/compoundNumbers
@@ -124,7 +138,12 @@ export const saidWords = <D extends Doc>(doc: D, at: readonly { caption: number;
 export function numberedAnew<D extends Doc>(doc: D, of: Numbered, from: number): D {
   const next = compoundsNumbered(doc, of, from);
   if (next === doc) return doc;
-  const found = numbersFound(doc, of).filter((m) => numberAt(doc, m.of)?.text !== numberAt(next, m.of)?.text);
+  const all = numbersFound(doc, of);
+  // (of those read together, all or none)
+  const found = (doc.captions ?? []).flatMap((c) => {
+    const its = all.filter((m) => m.caption === c.id);
+    return numberRuns(c.text, its).flatMap((run) => (run.some((i) => numberAt(doc, its[i].of)?.text !== numberAt(next, its[i].of)?.text) ? run.map((i) => its[i]) : []));
+  });
   return lettersSet(next, found, (s, i) => ({ ...(s ?? {}), maybe: found[i].of }));
 }
 
@@ -134,8 +153,8 @@ export function leftSaid(left: readonly Left[]): string[] {
   const [stale, lost] = [left.filter((l) => l.maybe !== "lost"), left.filter((l) => l.maybe === "lost")];
   const many = (n: number, one: string, more: string) => (n === 1 ? `1 number in words ${one}` : `${n} numbers in words ${more}`);
   return [
-    ...(stale.length ? [`${many(stale.length, "was left as it was", "were left as they were")}: ${said(stale)}`] : []),
-    ...(lost.length ? [`${many(lost.length, "has lost its compound", "have lost their compound")}: ${said(lost)}`] : []),
+    ...(stale.length ? [`${many(stale.flatMap((l) => l.its).length, "was left as it was", "were left as they were")}: ${said(stale)}`] : []),
+    ...(lost.length ? [`${many(lost.flatMap((l) => l.its.filter((m) => m.of === "lost")).length, "has lost its compound", "have lost their compound")}: ${said(lost)}`] : []),
   ];
 }
 
@@ -150,8 +169,12 @@ export type SchemeLeft = { arrow: number; left: Left[]; arrows: number[]; atoms:
  */
 export function schemesLeft(page: Doc): SchemeLeft[] {
   const left = lettersLeft(page.captions).filter((l) => {
-    const now = l.maybe === "lost" ? undefined : numberAt(page, l.maybe)?.text.trim();
-    return l.maybe === "lost" || (now != null && now !== l.letters);
+    const text = page.captions!.find((c) => c.id === l.caption)!.text;
+    const other = (m: Named) => {
+      const now = numberAt(page, m.of as number)?.text;
+      return now != null && mentionSays(m, now) !== text.slice(m.from, m.to);
+    };
+    return l.maybe === "lost" || l.its.some(other) || !leftHolds(page, l);
   });
   if (!left.length) return [];
   const schemes: SchemeLeft[] = [];

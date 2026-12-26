@@ -391,6 +391,8 @@ export type Caption = Levelled & {
    * words only.
    */
   number?: true;
+  /** What the PDF its structure was put down from numbers the compound by, however it is numbered here (docs/EDITOR-2D.md, *Numbers in words read as compounds'*): by it, words from that PDF name it. */
+  paper?: PaperNumber;
   /**
    * The cycle's arrow coming in or going out they are the words of
    * (docs/EDITOR-2D.md, *Catalytic cycles*): by the cycle, where the arrow
@@ -421,6 +423,8 @@ export type Caption = Levelled & {
  */
 /** The arrow of a cycle words are the words of: the cycle, by its id, and the arrow, by where it joins it and which way it goes (lib/chem/cycle `sameBranch`). */
 export type CaptionBranch = { cycle: number } & CycleBranch;
+/** A compound's number in a PDF: the PDF, by its SHA-256, and the number as it prints it. */
+export type PaperNumber = { sha256: string; label: string };
 /** The structure words belong to: a drawing's, by one of its atoms; or a molecule in 3D. */
 export type CaptionOf = { atom: number } | { molecule: number };
 export type CaptionPatch = {

@@ -9,10 +9,12 @@
  */
 import { styleOf } from "../../../../lib/chem/style";
 import { DURATION } from "../../../theme/motion";
+import type { ImportedScheme } from "../document";
 import type { EditorStore } from "../store";
 import type { Model, PdfItem, PdfStructurePick } from "../store/types";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { drawingSvg, exportPxPerWorld } from "../fileActions";
+import { ownNumberIn } from "../utils/compoundIndex";
 import type { PageStructure } from "../utils/pageStructures";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
@@ -100,12 +102,24 @@ export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha
     const world = putDownAt(store, pdf.id, e);
     set({ x: e.clientX, y: e.clientY, end: { to: world ? "page" : "back", start: performance.now() } });
     // (put down: its middle where the pointer let go, one step, selected - and its flight drawn over it a moment, then gone)
-    if (world) store.getState().putRead(movedTo(model, world));
+    if (world) store.getState().putRead(movedTo(model, world), numbersOf([{ sha256: pdf.sha256, page, key: s.key, model }]));
     window.setTimeout(() => store.getState().setPdfStructureFlight(null), world ? HANDOVER_MS : BACK_MS);
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onUp, true);
+}
+
+/** What structures read bring of their PDF's numbers, put down together in this order (utils/compoundIndex `ownNumberIn`). */
+export function numbersOf(read: readonly { sha256: string; page: number; key: string; model: Model }[]): Pick<ImportedScheme, "numbers"> {
+  let at = 0;
+  const numbers = read.flatMap(({ sha256, page, key, model }) => {
+    const label = ownNumberIn(sha256, page, key);
+    const first = at;
+    at += model.atoms.length;
+    return label && model.atoms.length ? [{ sha256, label, at: first }] : [];
+  });
+  return numbers.length ? { numbers } : {};
 }
 
 /** Structures read, in a row - left to right, a bond apart - as one, each its atoms and bonds numbered on from the last's: the middle of all of them at naught. */

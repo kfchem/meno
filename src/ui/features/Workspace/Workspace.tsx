@@ -261,7 +261,7 @@ import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
 import { branchBeyond, branchPath, CYCLE_RADIUS, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
 import { CONVERSATION_FRAME } from "./conversation/ops";
-import { inRow } from "./components/structureDrag";
+import { inRow, numbersOf } from "./components/structureDrag";
 import { pickedStructure } from "./utils/pdfStructures";
 import StructureFlight from "./components/StructureFlight";
 import CompoundCard from "./components/CompoundCard";
@@ -3543,10 +3543,11 @@ function WorkspaceContent({
               // (structures picked in it: put on the page beside it, one step - or copied - read as each was)
               ...(st.pdfStructures?.id === p.id
                 ? (() => {
-                    const models = st.pdfStructures.picks.flatMap((k) => {
+                    const picked = st.pdfStructures.picks.flatMap((k) => {
                       const s = pickedStructure(p.sha256, k);
-                      return s && "model" in s.read ? [s.read.model] : [];
+                      return s && "model" in s.read ? [{ sha256: p.sha256, page: k.page, key: k.key, model: s.read.model }] : [];
                     });
+                    const models = picked.map((s) => s.model);
                     // (a pick whose figure is no longer read - and kept - is said, never left out unsaid)
                     const missing = st.pdfStructures.picks.length - models.length;
                     const said = () => missing && setChemError(missing === 1 ? "1 picked structure is not available: point at it again to read it." : `${missing} picked structures are not available: point at them again to read them.`);
@@ -3557,7 +3558,7 @@ function WorkspaceContent({
                         said();
                         const now = store.getState();
                         const style = styleOf(now.docStyle);
-                        now.putRead(placedBeside({ model }, pdfRoom(p), pageBoxes(now, style), style).model);
+                        now.putRead(placedBeside({ model }, pdfRoom(p), pageBoxes(now, style), style).model, numbersOf(picked));
                       },
                       onCopyStructures: () => {
                         said();

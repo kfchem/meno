@@ -1631,7 +1631,9 @@ work.meno (zip)
   tied to a compound as its number (`of`, an atom of it, and `shows`,
   "suffix" where only its letters are; read only where that atom is there),
   or, not tied, left as they were when the compounds were numbered again
-  (`maybe`: the atom they read as, "lost" or "words");
+  (`maybe`: the atom they read as, "lost" or "words"); a compound's number
+  (`number`) may have `paper`, the PDF its structure was put down from, by
+  its SHA-256, and the number (`label`) that PDF has it by;
   docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
   reads as it is: it has none. Words that are a table have `captions[].grid`
   (docs/EDITOR-2D.md, *A table*): `widths`, `aligns`, `head` and `lines`

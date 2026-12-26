@@ -1415,7 +1415,13 @@ beside it, if anywhere.
   compound they share - numbered in reading order, as the arrow's menu
   numbers it: A + B, an arrow, C read 1, 2, 3. `"from"` starts at another
   number; numbers there already are written anew in place. What it gives back
-  names the compounds left without one, and why (`without`). Refused where
+  names the compounds left without one, and why (`without`), and the numbers
+  in words in the frame that read as these compounds' and are not tied
+  (`read`: the words, the letters, the structure). They stay as they are
+  unless `"tie": true` is given: then they are tied first, by the call *Tie
+  them* makes, and come back as `tied`; kept or discarded with the rest.
+  Words read in full give the numbers tied in them, each with its
+  structure (`numbers`). Refused where
   the scheme reaches past the frame, where a number would not fit in it,
   and where it is numbered so already.
 - **A colour**, `{"command": "set", "id": "atom:3", "colour": "#317689"}`

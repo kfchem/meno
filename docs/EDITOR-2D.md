@@ -5671,14 +5671,37 @@ All hover-based, as above.
     in a table, where 4 is drawn: the letter stays as typed. In doubt it is
     not, and can be tied by hand. Never found: an amount or a count (3 h, 3
     equiv, 3 steps, 2 or 3 h), what something else is numbered (Table 3,
-    entry 3, ref. 3, Tables 1, 2 and 3), a locant, a formula, a range or a
-    ratio (3-bromo, 3a-c, C3, 3:1, 2,3-), a list's own number (1. ...), a
+    entry 3, ref. 3, Tables 1, 2 and 3), a locant, a formula, a range of
+    an amount or a ratio (3-bromo, C3, 3-5 h, 3:1, 2,3-), a list's own number (1. ...), a
     number raised or lowered, a letter that is a unit too (3h, 5g) where no
     other of its family is in the same words, a name (A), and the same in
     Japanese, where only a particle or a stop may follow the number. In a
     table a bare number is one only in a column headed as compounds are
     (*Product*). A number that two different compounds on the page have names
     neither.
+    Numbers read together are found too (`numberRuns`): 3a-c, 3a-3c, 3a,b,
+    3a, b and c, a hyphen, a dash or 〜 between; bare ones, compounds 1-4, only
+    after a word for compounds or in a column headed so, since 1-4 alone may
+    be anything. Each end is a compound of the scheme, those between need not
+    be drawn; one that is not, and nothing of it is read. Both ends are tied,
+    in one step, and the words stay together from then on, tied in that way
+    or by hand: numbered again, 4a-d is 5a-d. Where the ends would no longer
+    say the same - 3c is 7 by now, or comes before 3a, or 1-4 would take in a
+    compound put between (`runHolds`), or one of them is deleted - none of it
+    is written: it stays as it is, keeps what it read as, and the scheme's mark
+    says it whole ("2 numbers in words were left as they were: 3a-c"). It is
+    offered again once its ends belong together again. Copied without one of
+    its compounds to another page, it is plain words.
+    From a PDF: a structure put down from one brings the number the PDF has
+    it by as its own (`paperNumbered`; docs/PDF.md, *Structures picked from a
+    PDF*), and keeps it whatever it is numbered here (`Caption.paper`). Words
+    taken from a PDF (`Caption.from`) are read by that PDF's numbers alone,
+    and only for compounds put down from the same PDF: "12a" there is the
+    compound the PDF calls 12a, though it is 3a here, and reads 3a once tied.
+    Typed words, and words from another PDF, are never read by them.
+    A conversation is told of the numbers that read as a scheme's compounds'
+    when it numbers one, and may propose to tie them (docs/CONVERSATIONS.md,
+    `number`): by the same call as *Tie them*, the chemist's to keep or discard.
     Numbered again with some not tied, those keep what they read as
     (`WordsStyle.maybe`, the atom; saved, copied and renumbered as a tie is),
     since their letters may be another compound's number by now: tied later,

@@ -97,8 +97,71 @@ export function mentionsWritten(text: string, styles: readonly (WordsStyle | und
   return out;
 }
 
+/** The signs that join a range's two ends, within a character class: 3a-c, 1\u20134, 3a\u301cc. */
+export const RANGE_SIGNS = "\\-\\u2010-\\u2013\\u2212\\u301c\\uff5e";
 const SUFFIX = /^[a-z]{1,2}['\u2032]*/;
-const NEXT = /^(?:\s?[-\u2010-\u2013,]\s?|\s(?:and|to|or)\s)/;
+const NEXT = new RegExp(`^(?:\\s?[${RANGE_SIGNS},]\\s?|,?\\s(?:and|to|or)\\s)`);
+const RANGE_JOIN = new RegExp(`^\\s?[${RANGE_SIGNS}]\\s?$`);
+
+/**
+ * The numbers `its` of the words `text` that are read together, by their
+ * places in `its`: a range's two ends (3a-c, 4a-4d, 1-4), and letters alone
+ * with the number their digits are of (3a,b; 3a, b and c). Every other number
+ * by itself.
+ */
+export function numberRuns(text: string, its: readonly { from: number; to: number; suffix?: true }[]): number[][] {
+  const out: number[][] = [];
+  its.forEach((m, i) => {
+    const between = i ? text.slice(its[i - 1].to, m.from) : "";
+    if (between && (RANGE_JOIN.test(between) || (m.suffix && NEXT.exec(between)?.[0] === between))) out[out.length - 1].push(i);
+    else out.push([i]);
+  });
+  return out;
+}
+
+/** One number of those read together: how its letters read, whether they are its letters only, its compound's number now (none, null), and whether a range's sign stands before it. */
+export type RunPart = { letters: string; suffix?: true; now: string | null; range?: boolean };
+
+/**
+ * Whether numbers read together still say what they said once each is written
+ * as its compound's number now: their digits as far from one another as they
+ * were - none, for one family's: 3a-c as 6a-c - and a range's second end
+ * still after its first. 3a-c is not 6a-c once 3c is 7, nor 1-3 the same
+ * three compounds as 1-4. Names (A-C) say what the chemist gave them.
+ */
+export function runHolds(run: readonly RunPart[]): boolean {
+  let digits = 0;
+  const read = run.map((p) => {
+    const was = numberParts(p.suffix ? `${digits}${p.letters}` : p.letters);
+    if (was) digits = was.digits;
+    return { ...p, was, is: p.now == null ? was : numberParts(p.now) };
+  });
+  return read.every((b, i) => {
+    const a = read[i - 1];
+    if (!a?.was || !b.was) return true;
+    if (!a.is || !b.is || (b.suffix && !b.is.suffix) || b.is.digits - a.is.digits !== b.was.digits - a.was.digits) return false;
+    return !b.range || b.is.digits !== a.is.digits || !(a.was.suffix < b.was.suffix) || a.is.suffix < b.is.suffix;
+  });
+}
+
+/** Those of the numbers `its` in `text` that are read together with another, each by how it reads and by the number `now` gives its compound. */
+export const runParts = <M extends { from: number; to: number; suffix?: true }>(text: string, its: readonly M[], run: readonly number[], now: (m: M) => string | null): RunPart[] =>
+  run.map((i, k) => ({ letters: text.slice(its[i].from, its[i].to), ...(its[i].suffix ? { suffix: true as const } : {}), now: now(its[i]), range: k > 0 && RANGE_JOIN.test(text.slice(its[i - 1].to, its[i].from)) }));
+
+/** Letters that name a compound, in order: tied to it, or - `tied` false - left as they were though they read as its number (`WordsStyle.maybe`), or theirs lost. */
+export type Named = { from: number; to: number; of: number | "lost"; tied: boolean; suffix?: true };
+
+export function namedIn(text: string, styles: readonly (WordsStyle | undefined)[]): Named[] {
+  const out: Named[] = [];
+  styles.forEach((s, i) => {
+    const of = s?.of ?? (s?.maybe === "words" ? undefined : s?.maybe);
+    if (of == null) return;
+    const [tied, last] = [s!.of != null, out[out.length - 1]];
+    if (last && last.to === i && last.of === of && last.tied === tied) last.to = i + 1;
+    else out.push({ from: i, to: i + 1, of, tied });
+  });
+  return out.map((m) => ((m.tied ? styles[m.from]!.shows === "suffix" : /^[a-z]{1,2}['\u2032]*$/.test(text.slice(m.from, m.to))) ? { ...m, suffix: true as const } : m));
+}
 
 /**
  * The compounds that letters selected in words name by their numbers, all of

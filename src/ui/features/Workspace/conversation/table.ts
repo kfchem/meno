@@ -708,10 +708,11 @@ export const TABLE: readonly Entry[] = [
     tool: "change",
     command: "number",
     right: "propose",
-    takes: object({ command: one("number"), id: NAME, from: { type: "integer", minimum: 1, maximum: NUMBER_FROM_MOST } }, ["command", "id"]),
+    takes: object({ command: one("number"), id: NAME, from: { type: "integer", minimum: 1, maximum: NUMBER_FROM_MOST }, tie: { type: "boolean", description: "Tie the numbers in words that read as these compounds" } }, ["command", "id"]),
     does: [
       '"number": a scheme\'s compounds numbered in reading order, as Number compounds numbers them, by any reaction arrow of it - {"command": "number", "id": "arrow:2"} -',
       '"from" the number to start at, else the one it was numbered from, else 1. Each number is words under its structure that belong to it; numbers there already are written anew.',
+      'Numbers in other words that read as these compounds\' - 5a, 4a-d in a title, a footnote, a table - come back as "read" and stay as they are; "tie": true ties them, as Tie them does, and from then on they follow. Tie only where all of those read are the compounds meant.',
     ].join(" "),
     example: '{"command": "number", "id": "arrow:2"}',
     plan: (c, args) => planNumber(c.page(), c.scope(), args),

@@ -3,11 +3,11 @@
  * *Numbers in words read as compounds'*): digits, a letter or two after them
  * or none, that are a compound's number in use and that nothing about them
  * says to be anything else - an amount, a count, a locant, a table's or an
- * entry's number. Only ever offered to the chemist, never changed: in doubt a
+ * entry's number - and those read together: 3a-c, 3a,b, compounds 1-4. Only ever offered to the chemist, never changed: in doubt a
  * number is not read, and can still be tied by hand. Pure.
  */
 import type { WordsStyle } from "./captions";
-import { numberParts, type Mention } from "./compoundMentions";
+import { numberParts, RANGE_SIGNS, type Mention, type NumberParts } from "./compoundMentions";
 import { cellsOf } from "./tableWords";
 
 /** Words before a number that make it something's number, or an amount: Table 3, entry 3, ref. 3, about 3. */
@@ -48,9 +48,9 @@ const JA = /[\u3001\u3002\u300c-\u300f\u3005\u3040-\u30ff\u3400-\u9fff\uff00-\uf
 const N = "\\d+(?:\\.\\d+)?[a-z]{0,2}['\\u2032]*";
 const JOIN = "(?:\\s*(?:,|&|[-\\u2010-\\u2015\\u2212]|\\u301c|\\uff5e|\\u3001|と|から|または|および|及び)\\s*|\\s+(?:and|or|to)\\s+|\\s*,\\s*(?:and|or)\\s+)";
 /** Numbers before this one, joined to it: Tables 1, 2 and 3. */
-const JOINED_BEFORE = new RegExp(`(?<![A-Za-z\\d.,])(?:${N}${JOIN})+$`);
+const JOINED_BEFORE = new RegExp(`(?<![A-Za-z\\d.,])${N}${JOIN}(?:(?:${N}|[a-z](?![A-Za-z\\d]))${JOIN})*$`);
 /** Numbers after it, joined to it, of which the last is measured: 2 or 3 h; 1, 2 and 3 equiv. A comma alone joins nothing: 1 to 2, 3 h. */
-const JOINED_AFTER = new RegExp(`^(?:\\s*,\\s*${N})*\\s*,?\\s*(?:and\\b|or\\b|to\\b|[-\\u2010-\\u2015\\u2212\\u301c\\uff5e]|と|から|または|および|及び)\\s*${N}`);
+const JOINED_AFTER = new RegExp(`^(?:\\s*,\\s*${N})*\\s*,?\\s*(?:and\\b|or\\b|to\\b|[-\\u2010-\\u2015\\u2212\\u301c\\uff5e]|と|から|または|および|及び)\\s*${N}(?:\\s*[${RANGE_SIGNS}]\\s*${N})?`);
 
 /** Whether what follows a number measures it, or counts. */
 function measured(after: string): boolean {
@@ -72,8 +72,8 @@ function standsAlone(before: string, after: string): boolean {
   if (right && !/[\s),;.:?!"'\u201d\u2019\u2192]/.test(right) && !JA.test(right) && !/^[\u00b7\u2022][A-Z]/.test(after)) return false;
   if (/^[.,:][A-Za-z\d]/.test(after)) return false;
   // (signs about it: 3 x 10 mL, n = 3, 3 : 1, 3 - 5, [3 + 2])
-  if (/[=<>\u2264\u2265~\u2248\u00b1/#]\s*$/.test(before) || /(?:^|[\s\d])[x\u00d7*]\s*$/.test(before) || /\d[a-z]?(?:\s*[\-\u2010-\u2015\u2212]|\s+:|\s+of)\s*$/.test(before)) return false;
-  if (/^\s*(?:[=<>\u2264\u2265~\u2248\u00b1/]|[x\u00d7*](?![A-Za-z])|\s:\s*\d|[\-\u2010-\u2015\u2212]\s*\d)/.test(after)) return false;
+  if (/[=<>\u2264\u2265~\u2248\u00b1/#]\s*$/.test(before) || /(?:^|[\s\d])[x\u00d7*]\s*$/.test(before) || /\d[a-z]?(?:\s*[-\u2010-\u2015\u2212\u301c\uff5e]|\s+:|\s+of)\s*$/.test(before)) return false;
+  if (/^\s*(?:[=<>\u2264\u2265~\u2248\u00b1/]|[x\u00d7*](?![A-Za-z])|\s:\s*\d|[-\u2010-\u2015\u2212]\s*\d)/.test(after)) return false;
   if (before.lastIndexOf("[") > before.lastIndexOf("]")) return false;
   // (a list's own: 3. Filter; 3) wash; (1) NaH, (2) MeI)
   if (!before.trim() && /^\.\s+\S/.test(after)) return false;
@@ -93,6 +93,37 @@ const UNIT_LETTER = /^[dghlmnstx]$/;
 /** What a table's column is headed where its bare numbers are compounds'. */
 const COMPOUNDS_HEAD = /\b(?:compounds?|cpds?|cmpds?|products?|substrates?|reactants?|starting materials?|alcohols?|ketones?|amines?|amides?|esters?|acids?)\b|化合物|生成物|基質|原料/i;
 
+/** Words after which bare numbers a hyphen joins are compounds, not locants or an amount: compounds 1-4, synthesis of 5-7. */
+const COMPOUNDS_BEFORE = new RegExp(`(?:${COMPOUNDS_HEAD.source}|\\b(?:alkenes|alkynes|dienes|aldehydes|lactones|lactams|halides|nitriles|epoxides|analogues|analogs|derivatives|intermediates|structures|targets)\\b|\\b(?:synthes[ie]s|preparation|conversion|structures) of(?: the)?)\\s*[:(]?\\s*$`, "i");
+/** A table's column that numbers its rows. */
+const ENTRIES_HEAD = /^\s*(?:entry|entries|no\.?|#|run|exp\.?|番号|エントリー)\s*$/i;
+
+/** A number of those read together: where it stands in its line, its digits and letters, and whether only its letters stand there. */
+type Part = NumberParts & { from: number; to: number; alone?: true };
+const FURTHER = new RegExp(`^(\\s?[${RANGE_SIGNS}]\\s?|\\s?,\\s?|,?\\s(?:and|or|to)\\s)(\\d*)([a-z]{0,2}['\\u2032]*)(?![A-Za-z\\d])`);
+
+/**
+ * The numbers read together that begin with `first` in `line`, as far as they
+ * go: one family's, each letter after the one before it (3a-c, 4a-4d, 3a,b,
+ * 3a, b and c), or bare numbers a hyphen joins (1-4), two and no more. One
+ * alone where nothing is joined to it so.
+ */
+function readTogether(line: string, first: Part): Part[] {
+  const out = [first];
+  for (;;) {
+    const last = out[out.length - 1];
+    const m = FURTHER.exec(line.slice(last.to));
+    if (!m) return out;
+    const [, join, digits, letters] = m;
+    const range = new RegExp(`[${RANGE_SIGNS}]`).test(join);
+    const at = last.to + join.length;
+    if (!last.suffix) return out.length === 1 && range && digits && !letters && Number(digits) > last.digits ? [...out, { digits: Number(digits), suffix: "", from: at, to: at + digits.length }] : out;
+    // (3a, 3b and 5: each a number by itself)
+    if (!letters || (digits ? !range || digits !== String(last.digits) : false) || letters <= last.suffix) return out;
+    out.push({ digits: last.digits, suffix: letters, from: at, to: at + digits.length + letters.length, ...(digits ? {} : { alone: true as const }) });
+  }
+}
+
 /** A number read in words: where it stands, the compound it could name, and that compound's number. */
 export type NumberRead = Mention & { number: string };
 
@@ -100,26 +131,46 @@ export type NumberRead = Mention & { number: string };
  * The numbers in words that could name a compound, in order. `inUse`: the
  * atom that names the compound a number is of, or null. A number with a letter
  * no compound has - 4a, where 4 is drawn - is read by its digits, its
- * letter left as typed. In a table a bare number is read only in a column
+ * letter left as typed. Numbers read together (3a-c, 3a,b, compounds 1-4) are
+ * read all or not: each end a compound's; those between need not be. In a table a bare number is read only in a column
  * headed as compounds are; letters raised or lowered, and those tied, said
  * to be words, or that keep what they read as before (`WordsStyle.maybe`: their
  * number may be another compound's by now), never.
  */
 export function numbersRead(text: string, styles: readonly (WordsStyle | undefined)[], inUse: (number: string) => number | null, table = false): NumberRead[] {
   const out: NumberRead[] = [];
-  const read = (from: number, to: number) => {
+  const read = (from: number, to: number, head = "") => {
     const line = text.slice(from, to);
+    let done = 0;
     for (const m of line.matchAll(/\d+[a-z]{0,2}['\u2032]*/g)) {
       const [said, at] = [m[0], from + m.index];
       const parts = numberParts(said);
-      const st = styles[at];
-      if (!parts || st?.script || st?.of != null || st?.maybe != null || !standsAlone(line.slice(0, m.index), line.slice(m.index + said.length))) continue;
-      const digits = String(parts.digits);
-      if (!said.startsWith(digits)) continue;
-      if (UNIT_LETTER.test(parts.suffix) && !new RegExp(`(?<![\\w.,-])${digits}[a-cefi-k](?!\\w)`).test(text)) continue;
-      const whole = inUse(said);
-      const of = whole ?? (/^[a-z]$/.test(parts.suffix) ? inUse(digits) : null);
-      if (of != null) out.push({ from: at, to: at + (whole != null ? said : digits).length, of, number: whole != null ? said : digits });
+      const free = (i: number) => {
+        const st = styles[i];
+        return !st?.script && st?.of == null && st?.maybe == null;
+      };
+      if (m.index < done || !parts || !said.startsWith(String(parts.digits)) || !free(at)) continue;
+      const family = new RegExp(`(?<![\\w.,-])${parts.digits}[a-cefi-k](?!\\w)`).test(text);
+      const before = line.slice(0, m.index);
+      // (as many as are read together, or fewer, down to the one)
+      const run = readTogether(line, { ...parts, from: m.index, to: m.index + said.length });
+      for (let n = run.length; n > 0; n--) {
+        const its = run.slice(0, n);
+        const end = its[n - 1].to;
+        if (!standsAlone(before, line.slice(end)) || !its.every((p) => free(from + p.from))) continue;
+        if (its.every((p) => UNIT_LETTER.test(p.suffix)) && !family) continue;
+        if (n > 1 && (ENTRIES_HEAD.test(head) || (!parts.suffix && !COMPOUNDS_HEAD.test(head) && !COMPOUNDS_BEFORE.test(before.replace(JOINED_BEFORE, ""))))) continue;
+        // (each its own compound's; or, letters no compound has, that of their digits, and the letters stay as typed)
+        const own = its.map((p) => inUse(`${p.digits}${p.suffix}`));
+        const generic = own.includes(null) && its.every((p) => /^[a-z]$/.test(p.suffix)) ? inUse(String(parts.digits)) : null;
+        if (own.includes(null) && generic == null) continue;
+        its.forEach((p, i) => {
+          const number = generic == null ? `${p.digits}${p.suffix}` : String(p.digits);
+          if (generic == null || !p.alone) out.push({ from: from + p.from, to: from + (generic == null ? p.to : p.from + number.length), of: generic ?? own[i]!, number, ...(p.alone ? { suffix: true as const } : {}) });
+        });
+        done = end;
+        break;
+      }
     }
   };
   if (!table) {
@@ -135,8 +186,9 @@ export function numbersRead(text: string, styles: readonly (WordsStyle | undefin
     for (const cell of row) {
       const said = text.slice(cell.from, cell.to).trim();
       const head = rows[0].find((c) => c.column === cell.column);
-      if (/^\d+$/.test(said) && (r === 0 || !head || !COMPOUNDS_HEAD.test(text.slice(head.from, head.to)))) continue;
-      read(cell.from, cell.to);
+      const headed = head && r > 0 ? text.slice(head.from, head.to) : "";
+      if (/^\d+$/.test(said) && !COMPOUNDS_HEAD.test(headed)) continue;
+      read(cell.from, cell.to, headed);
     }
   return out;
 }
