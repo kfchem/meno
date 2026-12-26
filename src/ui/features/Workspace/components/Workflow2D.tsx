@@ -29,6 +29,7 @@ import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain"
 import { positionMarks } from "../workflow/substituents";
 import { schemeSaid } from "../workflow/schemeRoles";
 import { countOf, countSaid, numberedOn, recordHow, recordNumber, recordWhy, type Frame } from "../workflow/entries";
+import { useIdentitiesAnswered } from "../chem/identityOff";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { lookEvery } from "../workflow/lookEvery";
 import { repeatBox } from "../workflow/repeat";
@@ -51,7 +52,7 @@ import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
 import { wholeFlow } from "../workflow/wholeFlow";
-import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
+import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, identityWaited, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy } from "../workflow/earlierRuns";
@@ -1151,9 +1152,11 @@ export default function Workflow2D() {
   // (a step whose options are its role's starts from Settings' choices for it: those changed, its card and state follow)
   const settingsOptions = useAppSettings((s) => s.options);
   // (Meno's steps working in turns, Duplicates and As conformers: running, as a step with jobs is)
+  // (a structure redrawn, said to be the same compound once its identity is known: asked again as that lands)
+  const answered = useIdentitiesAnswered((s) => (identityWaited(flow.model) ? s.answered : 0));
   // (Settings' choices are read where the options are worked out, not passed in: a dependency all the same)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateOf(flow, s, byOf(s))])), [flow, steps, menoWorking, settingsOptions]);
+  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateOf(flow, s, byOf(s))])), [flow, steps, menoWorking, settingsOptions, answered]);
   // how each running step's jobs are getting on, as last looked at - and how long the quietest running one has written nothing, past what Settings says
   const quietAfter = useAppSettings((s) => s.calculations.quietAfterMin ?? QUIET_AFTER_MIN);
   const runs = useMemo(() => {

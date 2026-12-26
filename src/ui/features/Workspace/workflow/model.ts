@@ -7,12 +7,12 @@ import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import type { NumberValue, Table } from "../../../../lib/table";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, StepRunKept, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, RanOn, StepRan, StepRunKept, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingIn, membersOf, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
-import { canWire, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
+import { canWire, inputKey, ranOn, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
 import { cardHighOf, exitsOf, inputsOf, ONE_INPUT, type StepKind } from "./kinds";
 import { byOf, inputsFor } from "./doers";
 import { CARD_H, CARD_W, GAP, BETWEEN, PORT_DOWN, portDown } from "./look";
@@ -306,7 +306,23 @@ export function updateStep(doc: WorkspaceDocument, id: number, patch: { options?
 
 /** What a step did when it ran, kept with it. */
 export function setRan(doc: WorkspaceDocument, id: number, ran: NonNullable<WorkflowStep["ran"]>): WorkspaceDocument {
-  return withStep(doc, id, (s) => ({ ...s, ran }));
+  return withStep(doc, id, (s) => ({ ...s, ran: withDrawn(doc, s, ran) }));
+}
+
+/**
+ * A run with what its structures drawn were (`StepRan.on`): as it says - an earlier run shown again - else as they come in now, where that
+ * is what it ran on. One redrawn while it ran is known as the run began (`withRanOn`). None with a run that failed: how a structure is
+ * drawn may be why.
+ */
+function withDrawn(doc: WorkspaceDocument, step: WorkflowStep, { on: own, ...ran }: StepRan): StepRan {
+  const by = byOf(step);
+  const on = !ran.ok ? undefined : (own ?? (inputKey(doc, step, by) === ran.input ? ranOn(doc, step, by) : undefined));
+  return on ? { ...ran, on } : ran;
+}
+
+/** What a step's structures drawn were as a run of it began, on what `key` says, not before `at`: put with that run, their identities known since. */
+export function withRanOn(doc: WorkspaceDocument, id: number, key: string, at: number, on: RanOn): WorkspaceDocument {
+  return withStep(doc, id, (s) => (s.ran?.ok && s.ran.input === key && s.ran.at >= at && JSON.stringify(s.ran.on) !== JSON.stringify(on) ? { ...s, ran: { ...s.ran, on } } : s));
 }
 
 /** A step's earlier runs, newest first - none, where it keeps none. */

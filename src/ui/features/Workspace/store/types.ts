@@ -1270,6 +1270,8 @@ export type StepRan = {
   ok: boolean;
   said: string;
   input: string;
+  /** What the structures drawn that came in are, beside `input`: one drawn another way since is no change (workflow/flow `ranOnStill`). None in a page saved before, nor where none came in. */
+  on?: RanOn;
   stopped?: true;
   took?: number;
   jobs?: string[];
@@ -1295,6 +1297,12 @@ export type StepRan = {
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
   named?: string;
 };
+/**
+ * What a run's structures drawn were (workflow/flow `ranOn`): the key of all else it ran on (`rest`), and each structure, in the order it
+ * came in: its drawing's key, and after a colon its compound's (workflow/compoundOf `compoundHash`) - left out where that is not known, or
+ * where its atoms carry map numbers (`mapped`, where any does), which no identity says.
+ */
+export type RanOn = { rest: string; structures: string[]; mapped?: true };
 /** A job's file a workspace's file keeps (docs/FILE-IO.md, *A step's jobs*): its name in the job's folder, SHA-256, size, and what it is to the job. */
 export type KeptJobEntry = { name: string; sha256: string; size: number; role: KeptRole };
 /** A job's file a workspace's file does not keep - its step keeps no raw outputs, it was not to be had, or the file had no room for it - by its name and size; and whether no job's folder gave it either as it was left out (`gone`) - then by its SHA-256 too, and what it is to the job, so that it is looked for again by every save, and kept again once it is found and there is room. */

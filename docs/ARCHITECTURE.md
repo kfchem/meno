@@ -1091,7 +1091,9 @@ not taken from either.
   a compound set; a set a step made says what it holds (`made.holds`).
 - **How parts join** (`workflow/flow.ts`): what a port gives, what may be
   wired to what (`canWire`), what comes into a step, and its state - the
-  key of what it ran on, kept with the run, tells *Changed*.
+  key of what it ran on, kept with the run, tells *Changed*, and beside it
+  which compound each structure drawn was (`workflow/compoundOf.ts`), so
+  that one only drawn another way is none.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
   (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`; an entry put in

@@ -5,7 +5,7 @@
  * not there with it.
  */
 import type { JobState } from "../../../../lib/jobs";
-import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
@@ -162,6 +162,13 @@ function optionsIn(v: unknown): OptionValues {
   return options;
 }
 
+/** What a run's structures drawn were, as a file keeps it (store/types `RanOn`): whole, or none - the run's key alone then says whether they changed. */
+function readRanOn(v: unknown): RanOn | undefined {
+  const on = v as { rest?: unknown; structures?: unknown; mapped?: unknown } | null | undefined;
+  if (typeof on?.rest !== "string" || !Array.isArray(on.structures) || !on.structures.length || !on.structures.every((s) => typeof s === "string" && /^[0-9a-z]+(:[0-9a-z]+)?$/.test(s))) return undefined;
+  return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}) };
+}
+
 function readRan(v: unknown): StepRan | undefined {
   const r = v as { at?: unknown; ok?: unknown; said?: unknown; input?: unknown; stopped?: unknown; took?: unknown; jobs?: unknown; kind?: unknown; options?: unknown; kept?: unknown; keep?: unknown } | undefined;
   if (!r || !isNum(r.at) || typeof r.ok !== "boolean" || typeof r.said !== "string" || typeof r.input !== "string") return undefined;
@@ -176,11 +183,13 @@ function readRan(v: unknown): StepRan | undefined {
   // (how each of several jobs ended, one for each: or none)
   const told = (r as { states?: unknown }).states;
   const states = jobs.length > 1 && Array.isArray(told) && told.length === jobs.length && told.every((x) => JOB_STATES.includes(x as JobState)) ? (told as JobState[]) : undefined;
+  const on = readRanOn((r as { on?: unknown }).on);
   return {
     at: r.at,
     ok: r.ok,
     said: r.said,
     input: r.input,
+    ...(on ? { on } : {}),
     ...(r.stopped === true ? { stopped: true as const } : {}),
     ...(isNum(r.took) && r.took >= 0 ? { took: r.took } : {}),
     ...(jobs.length ? { jobs } : {}),

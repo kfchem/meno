@@ -192,7 +192,8 @@ export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (i
   // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
   const now = stepOf(kept, id)!;
   if (inputKey(x, was, by) !== key) return kept;
-  return setRan(kept, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, by) });
+  const { on: _on, ...ranNow } = now.ran!;
+  return setRan(kept, id, { ...ranNow, input: inputKey(x, { ...was, answers: now.answers }, by) });
 }
 
 /**

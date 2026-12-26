@@ -5,7 +5,8 @@
  */
 import { amendedState, amendsOf } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Molecule3D, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Model, Molecule3D, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/cleanUp";
 import { LANDING, THIS_PASS } from "./repeat";
@@ -15,7 +16,7 @@ import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "
 import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
-import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
 import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
@@ -557,9 +558,10 @@ export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string)
 
 /**
  * A key for what a step would run on: what comes into it, its options, and who does it - so that its card can say it has changed since its
- * run. `faces` false: as Meno made it before it read a ring's faces (`keysOfEarlierForm`).
+ * run. `faces` false: as Meno made it before it read a ring's faces (`keysOfEarlierForm`). `apart`: the key of all but the structures
+ * drawn, which are put there instead, in the order they come in (`ranOn`).
  */
-export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true): string {
+export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: number[][]): string {
   const values = stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
@@ -575,16 +577,16 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   const ports = inputsFor(step.kind, by).filter((p) => (p.id !== RESTRAINTS_INPUT.id || wiresInto(doc, step.id, p.id).length > 0) && !(step.kind === "repeat" && (LANDING as readonly string[]).includes(p.id)));
   // (a kind of several inputs: each one's own, in turn - none where its first has nothing coming in; the names its molecules go by too, which an energy diagram's levels are)
   if (ports.length > 1) {
-    const keys = ports.map((p) => portKey(doc, step.id, p.id, true, "", faces));
+    const keys = ports.map((p) => portKey(doc, step.id, p.id, true, "", faces, apart));
     if (keys[0] == null) return "";
     return hash(keys.map((k) => k ?? "-").join("|"), hash(`${step.kind}|${by}|${options}`)).toString(36);
   }
   // (made from seeds by a plugin's model or database - a kind that takes nothing in otherwise: what of its plugin the results hang on too)
-  return portKey(doc, step.id, undefined, false, `${step.kind}|${by}|${takesNothing(step.kind) ? `${doerStamp(by)}|` : ""}${options}`, faces) ?? "";
+  return portKey(doc, step.id, undefined, false, `${step.kind}|${by}|${takesNothing(step.kind) ? `${doerStamp(by)}|` : ""}${options}`, faces, apart) ?? "";
 }
 
 /** A key for what comes into one of a step's inputs - a table's columns and rows, molecules' atoms, places and energies, structures as drawn - and `named`, the names its molecules go by; none where nothing does. */
-function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = "", faces = true): string | null {
+function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = "", faces = true, apart?: number[][]): string | null {
   // (a table: its columns and rows, as they are)
   const table = tableWired(doc, step, port);
   if (table) return hash(tableText(table), hash(`table|${prefix}`)).toString(36);
@@ -596,9 +598,16 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
     if (named) h = hash(`${m.title ?? ""}|${m.name ?? ""}`, h);
   }
   input.structures.forEach((s, i) => {
-    h = hash(drawnKey(doc.model, s, faces), h);
     // (and its record: the same structure with another value from the step before has not been run on)
     const record = input.records[i];
+    if (apart) {
+      apart.push(s);
+      // (without the lasting id of one the chemist drew, made of its drawing: entries `memberRecord`)
+      const { id, ...said } = record ?? {};
+      h = hash(`drawn|${recordKey(said.of && id ? { ...said, id } : said)}`, h);
+      return;
+    }
+    h = hash(drawnKey(doc.model, s, faces), h);
     if (record) h = hash(recordKey(record), h);
   });
   // (and each a large result set holds, with its record)
@@ -607,6 +616,105 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
     if (m.record) h = hash(recordKey(m.record), h);
   }
   return h.toString(36);
+}
+
+/** Whether any atom of a drawing carries a map number of its own: looked for once for each drawing. */
+const mappedKept = new WeakMap<Model, boolean>();
+function anyMapped(model: Model): boolean {
+  let mapped = mappedKept.get(model);
+  if (mapped == null) mappedKept.set(model, (mapped = model.atoms.some((a) => a.map)));
+  return mapped;
+}
+
+/** The map numbers a structure's atoms carry, as text: none, empty. */
+function mapsSaid(model: Model, ids: readonly number[]): string {
+  if (!anyMapped(model)) return "";
+  const of = new Set(ids);
+  return model.atoms.flatMap((a) => (a.map && of.has(a.id) ? [`${a.id}:${a.map}`] : [])).join(",");
+}
+
+/** A structure's drawing as a run keeps it (`RanOn`): the key its step's is made of, and its map numbers. */
+const drawingMark = (model: Model, ids: readonly number[]): string => hash(`${drawnKey(model, ids)}|${mapsSaid(model, ids)}`).toString(36);
+
+/** A structure as a run keeps it (`RanOn`): its drawing, and which compound it is where that is known and says all of it. */
+function structureMark(model: Model, ids: readonly number[]): string {
+  const is = mapsSaid(model, ids) ? undefined : compoundHash(model, ids);
+  return `${drawingMark(model, ids)}${is ? `:${is}` : ""}`;
+}
+
+/** The structures drawn on the page that come into a step, by all its inputs, in the order its key reads them. */
+export function drawnInto(doc: Flow, step: WorkflowStep, by: string): number[][] {
+  const apart: number[][] = [];
+  inputKey(doc, step, by, true, apart);
+  return apart;
+}
+
+/** What the structures drawn that come into a step are, kept with its run (`StepRan.on`): none where none do. */
+export function ranOn(doc: Flow, step: WorkflowStep, by: string): RanOn | undefined {
+  const apart: number[][] = [];
+  const rest = inputKey(doc, step, by, true, apart);
+  if (!apart.length) return undefined;
+  return { rest, structures: apart.map((ids) => structureMark(doc.model, ids)), ...(apart.some((ids) => mapsSaid(doc.model, ids)) ? { mapped: true as const } : {}) };
+}
+
+/**
+ * Whether a step reads more of a drawing than which compound it is, so that one drawn another way is another to it:
+ * - *Check structures*, which looks at how each is drawn;
+ * - one that names atoms: by its options (Enumerate's positions), by the restraints wired in, or by what it asked and was answered;
+ * - *3D results onto structures*, and one before it: it finds a structure's results by its lasting id, which its drawing makes
+ *   (entries `memberRecord`), and those worked out before would no longer be found.
+ */
+function readsAsDrawn(doc: Flow, step: WorkflowStep, by: string): boolean {
+  const byId = (kind: string | undefined) => kind === "onto-structures";
+  if (step.kind === "check-structures" || byId(step.kind)) return true;
+  if (step.ran?.asked?.length || Object.keys(step.answers ?? {}).length) return true;
+  if (wiresInto(doc, step.id, RESTRAINTS_INPUT.id).length) return true;
+  const values = stepValues(step, by);
+  if (optionsFor(step.kind, by).some((o) => o.type === "atoms" && String(values[o.id] ?? "").trim())) return true;
+  return stepsAfter(doc, step.id).some((id) => byId(stepOf(doc, id)?.kind));
+}
+
+/**
+ * The structures that come into a step drawn otherwise than those its run kept (`RanOn`), each with the compound of the one it ran on:
+ * none, where each is drawn as it was. Null where what comes in is known without them to be another - anything else of it differs, or
+ * the step reads how they are drawn - or the run kept none.
+ */
+function redrawnInto(doc: Flow, step: WorkflowStep, by: string, { on }: StepRan): [ids: number[], was: string][] | null {
+  if (!on) return null;
+  const apart: number[][] = [];
+  if (inputKey(doc, step, by, true, apart) !== on.rest || apart.length !== on.structures.length) return null;
+  const out: [number[], string][] = [];
+  for (const [i, ids] of apart.entries()) {
+    const [drawing, was] = on.structures[i].split(":");
+    if (drawing === drawingMark(doc.model, ids)) continue;
+    if (!was || mapsSaid(doc.model, ids)) return null;
+    out.push([ids, was]);
+  }
+  return out.length && readsAsDrawn(doc, step, by) ? null : out;
+}
+
+/** Those of a step's structures redrawn since its run whose identity is not known yet: whether it has changed hangs on them alone. */
+export function redrawnUnknown(doc: Flow, step: WorkflowStep, by: string): number[][] {
+  if (step.running || !step.ran || inputKey(doc, step, by) === step.ran.input) return [];
+  return (redrawnInto(doc, step, by, step.ran) ?? []).flatMap(([ids]) => (compoundHash(doc.model, ids) === undefined ? [ids] : []));
+}
+
+/** The drawings some step's state waits on an identity of (`ranOnStill`), and whether `model` is one: its states are asked again once it lands. */
+const waitedOn = new WeakSet<Model>();
+export const identityWaited = (model: Model): boolean => waitedOn.has(model);
+
+/**
+ * Whether what comes into a step is still what its run ran on: by its key (`inputKey`) - or, that being another, by the structures drawn
+ * its run kept, each the same compound (compoundOf `compoundHash`) however it is drawn now. Only one drawn otherwise has its identity worked
+ * out, once, and until that is known it is not said to be the same. By those too where atoms carry map numbers, which the key does not say.
+ */
+function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
+  if (inputKey(doc, step, by) === ran.input && !(ran.on && (ran.on.mapped || anyMapped(doc.model)))) return true;
+  return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {
+    const now = compoundHash(doc.model, ids);
+    if (now === undefined) waitedOn.add(doc.model);
+    return now === was;
+  });
 }
 
 /** The jobs a page's steps have waiting or running, by id (docs/WORKFLOWS.md, *When Meno closes*). */
@@ -642,8 +750,7 @@ export function stateOf(doc: Flow, step: WorkflowStep, by: string): StepState {
   if (!step.ran) return into ? "ready" : "no-input";
   // (what comes from a step not run yet, or run since, has changed)
   if (!into) return "changed";
-  const key = inputKey(doc, step, by);
-  if (key !== step.ran.input) return "changed";
+  if (!ranOnStill(doc, step, by, step.ran)) return "changed";
   return step.ran.ok ? "done" : step.ran.stopped ? "stopped" : "failed";
 }
 
