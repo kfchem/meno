@@ -21,7 +21,7 @@ import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
-import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
+import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
 import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
@@ -52,6 +52,7 @@ import { inLineOpen } from "../../../../lib/chem/openAtLabel";
  */
 export function identityInputOf(part: Model): { input: IdentityInput; unread: number[]; bondAt: number[]; perspective: ReadonlyMap<number, string> } {
   const drawing = drawingOf(part);
+  const el = readIn(part);
   // (each atom's charge and hydrogens with its lent bonds in their one form: Me3N->O's N 1+ and O 1-, as Me3N(+)-O(-) is drawn)
   const form = lentFormDrawn(part);
   const formHs = form === part ? null : undrawnHydrogens(form);
@@ -68,7 +69,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
       const t = stereo.tetra.get(i);
       const charge = form.atoms[i].charge;
       return {
-        el: readAs(a),
+        el: el(a),
         ...(charge ? { charge } : {}),
         ...(a.isotope ? { isotope: a.isotope } : {}),
         ...(a.radical ? { radical: a.radical } : {}),
@@ -127,9 +128,10 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   // (every bond, the lent ones told by their kind: which atoms of a ligand are bound to a metal face-on is asked of the whole structure)
   const bonds = part.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => (lentHere(b) ? b : { ...b, dative: undefined, coordination: undefined }));
+  const el = readIn(part);
   const form = lentForm(
     // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
-    part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
+    part.atoms.map((a) => ({ el: el(a), charge: a.charge })),
     bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)! })),
   );
   const asWritten = new Map(bonds.map((b, k) => [b.id, form.bonds[k]]));

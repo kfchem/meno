@@ -668,10 +668,17 @@ whole, and is what RDKit is asked about; one not known is text. Ar is
 argon's symbol as well as aryl's (GR-9.2): typed alone, it is argon; drawn
 with a bond, which argon never has, it is aryl's - written as a label, a
 star atom with its alias, as is any element that forms no bonds (He, Ne)
-drawn with one. Y is yttrium's symbol and a variable's: with one bond and no
+drawn with one. With a charge it is the element's ion, drawn with a bond
+or not: HeH+. Y is yttrium's symbol and a variable's: with one bond and no
 charge, in a substituent's place, it stands for a group as X and Z do, and a
 file is written with it as a label, a star atom with its alias; alone, with
-several bonds, or with a charge (a variable carries none), it is yttrium. The groups
+one bond lent to it by a donor or to a whole ring, with
+several bonds, or with a charge (a variable carries none), it is yttrium. A hydrogen bond
+counts for none of this. One rule says so (`src/lib/chem/symbolOnBonds.ts`),
+and all that reads a drawing's atoms asks it - the file, *Copy as SMILES*, a
+formula, R and S, a set's columns, what a plugin is sent, a conversation -
+so that such an Ar or Y is read everywhere as an R or X is: "*" in a SMILES,
+no formula, and no rank of argon's or yttrium's. The groups
 named as an element is - Ac (acetyl), Pr (propyl), Ts (tosyl), Fm
 (fluorenylmethyl), At (HOAt's) - are the groups (the maintainer,
 2026-10-10): typed, or written by Clean-up, the atom holds the group

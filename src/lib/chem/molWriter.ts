@@ -11,6 +11,7 @@ import { bondingPairs, isQuadruple } from "./perception/graph";
 import { halogens, hydrogenIsotope, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
+import { eitherSymbol, groupSymbols } from "./symbolOnBonds";
 import { TABLE_MASS } from "./ctfile";
 import { frontField, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
 import { ringsFaceOn } from "./perception/faceHands";
@@ -150,13 +151,6 @@ const V3000_COUNTS = "  0  0  0     0  0  0  0  0  0999 V3000";
 const RADICAL_CODE = { singlet: 1, doublet: 2, triplet: 3 } as const;
 
 const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
-/** The elements that form no bonds: one drawn with a bond stands for something else - Ar for an aryl group. */
-const NO_BONDS = new Set(["He", "Ne", "Ar"]);
-/**
- * The elements whose symbol is a variable's too (the maintainer, 2026-10-17): Y with one bond, in a substituent's place, stands
- * for a group as X and Z do; alone, with several bonds, or with a charge - a variable carries none: the ion - it is yttrium.
- */
-const VARIABLES = new Set(["Y"]);
 
 /** The atom types "CTfile Formats" reserves: written as they are. */
 const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
@@ -165,7 +159,7 @@ const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
 type Sup = { label: string; atoms: number[] };
 
 /** Whether an atom is written as it is drawn, an element's atom - no label, group or list to write out - as most are. */
-const writtenAsIs = (a: WriterAtom): boolean => ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !a.list && !NO_BONDS.has(a.el) && !VARIABLES.has(a.el);
+const writtenAsIs = (a: WriterAtom): boolean => ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !a.list && !eitherSymbol(a.el);
 
 /**
  * The structure as a file holds it: each abbreviation written out - the
@@ -188,16 +182,14 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
   const beside = standingBeside(model);
+  const groups = groupSymbols(model);
   for (const a of model.atoms) {
     // (an element's atom, as most are, written as it is - without going through the bonds for it)
     if (writtenAsIs(a)) continue;
     const touching = bonds.filter((b) => b.a === a.id || b.b === a.id);
-    // (a group named as an element is - Ac, Pr, Ts - written out as the group it holds; an element that forms no bonds drawn
-    // with one - Ar, an aryl group's symbol as well as argon's (IUPAC GR-9.2) - is no element: its label, as any other; nor is a
-    // variable named as an element is - Y with one bond, a substituent's place, as X and Z are)
-    const bondless = NO_BONDS.has(a.el) && touching.length > 0;
-    const variable = VARIABLES.has(a.el) && touching.length === 1 && !a.charge;
-    if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !bondless && !variable) || RESERVED.has(a.el) || a.list) continue;
+    // (a group named as an element is - Ac, Pr, Ts - written out as the group it holds; an element's symbol that stands for a
+    // group there - Ar on a bond, an aryl group's; Y in a substituent's place - is a label, as any other: ./symbolOnBonds)
+    if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !groups.has(a.id)) || RESERVED.has(a.el) || a.list) continue;
     // (bonded more than once - an NMe in a chain - laid out away from all its bonds, as a drawn substituent is)
     const toward = beside(a.id);
     const first = toward.length ? toward[0] : null;

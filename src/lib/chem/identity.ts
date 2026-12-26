@@ -27,6 +27,7 @@
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
 import { canonicalWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
+import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
@@ -42,6 +43,7 @@ import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
 import { notStatedAt, notStatedText } from "./ligandsNotStated";
+import { eitherSymbol } from "./symbolOnBonds";
 import * as ownMath from "../ownMath";
 
 // (identity's fill of what sets nothing: the core's, perception/stereo/units)
@@ -176,7 +178,7 @@ function compared(input: IdentityInput, before = false): LayoutInput {
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
   const folded = hydrogensFolded(metalHydrogensDrawn(drawn));
-  const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${a.el}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
+  const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${symbolWritten(a.el)}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
   const plain = unchargedEnds({ ...folded, atoms });
   const form = aromaticForm(plain);
@@ -226,6 +228,15 @@ function written(g: LayoutInput): { text: string; complete: boolean } {
   if (filled.text != null) return { text: filled.text, complete: filled.complete };
   const found = canonicalWritten(filled.input);
   return { text: found.text, complete: found.complete && filled.complete };
+}
+
+/**
+ * An atom's symbol as the text writes it: a symbol that stands for a group (./symbolOnBonds) as it is drawn, Ar. Its bonds, beside it in
+ * the text, tell it from the element, and the keys kept in a file have it so.
+ */
+function symbolWritten(el: string): string {
+  const bare = el.endsWith(HELD_NAME) ? el.slice(0, -HELD_NAME.length) : el;
+  return eitherSymbol(bare) ? bare : el;
 }
 
 /** A configuration given in identity's input: a centre's by its atom, a double bond's by its bond, an axis's or an odd cumulene's by its place in its list. */

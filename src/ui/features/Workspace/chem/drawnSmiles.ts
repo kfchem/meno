@@ -9,7 +9,7 @@ import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
 import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
-import { undrawnHydrogens } from "./drawing";
+import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown } from "./facesDrawn";
 import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
@@ -23,7 +23,7 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * constitution, bonds in Kekulé form, each atom's hydrogens as Meno counts
  * them, a label that stands for a group - OH, Ph, NO2, Boc - as the
  * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it), one
- * that names none - an R group, any other text - as "*"; a lent bond, an
+ * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*"; a lent bond, an
  * arrow or a coordination line, in its one form (`lentFormDrawn`): between
  * two main-group atoms a single bond with its charges, Me3N->O as
  * C[N+](C)(C)[O-], and to a metal `->` from its donor, its two atoms in
@@ -77,10 +77,11 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const groups = withGroups(input, drawn).groups ?? [];
   const grouped = new Set(groups.flatMap((g) => g.atoms));
   const { tells, stands } = standings(input, (m) => squareStated(drawn, m));
+  const el = readIn(drawn);
   const atoms: SmilesAtomOut[] = drawn.atoms.map((a, i) => {
     const mark = byAtoms?.marks.get(a.id);
     const tetra = mark ? { neighbours: mark.neighbours.map((n) => (n === -1 ? -1 : index.get(n)!)), volume: mark.volume } : nothing.has(i) ? undefined : input.atoms[i]?.tetra;
-    return isElementSymbol(a.el) && !a.abbrev
+    return isElementSymbol(el(a))
       ? {
           el: a.el,
           hs: hs.get(a.id) ?? 0,

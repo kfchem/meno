@@ -33,7 +33,7 @@ import { leftInLine } from "../../../../lib/chem/openAtLabel";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
-export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+export { degrees, drawingOf, narrowEnd, readAs, readIn, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
 /**
  * What its bonds take of an atom's valence, as its hydrogens are counted (lib/chem/perception/hydrogens `valenceCounts`): what a new bond
