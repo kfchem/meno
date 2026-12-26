@@ -4732,7 +4732,9 @@ All hover-based, as above.
     takes hold of the end, lit before or not; nearer the atom, the atom
     does, as anywhere (within a handle, the handle is taken over a bond).
     Beside the atom it is on, an end shares the place so only once the
-    arrow is lit: unlit, the atom is taken wherever it is pressed.
+    arrow is lit: unlit, the atom is taken wherever it is pressed. So with
+    an end on a bond: unlit, the bond is taken where the pointer is nearer
+    its line than the handle's centre (`utils/pushHandle`).
   - A click on its line, its middle or an end's handle selects it, and a
     long press takes hold of it (*Electron-pushing arrows, marks and wires
     are selected*); selected, it is shaded as the selection is and shows
