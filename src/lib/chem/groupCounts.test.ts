@@ -2,10 +2,11 @@
 // those of any formula (C6H4OMe). What is no count is not: an isotope's mass, a ring's positions, a residue's or a reagent's name, a charge, an
 // Rgroup's number. The answers are the formulas as a chemist writes them; "_" is before what is set low, "^" before what is set raised.
 import { afterEach, describe, expect, it } from "vitest";
-import { apartAtCounts, labelUnitNames, setCustomAbbreviations } from "./abbreviations";
+import { apartAtCounts, labelRuns, labelUnitNames, setCustomAbbreviations } from "./abbreviations";
 import { acsWorldOptions } from "./acs";
 import { captionRuns } from "./captions";
 import { buildTextLabels, type Atom, type Bond, type TextRun } from "./layout2d";
+import { LIGAND_UNITS } from "./ligands";
 
 const written = (runs: readonly TextRun[]) => runs.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
 /** A label at the end of one bond as it is set: at the bond's right end (its bond comes in from the left), or at its left end. */
@@ -29,6 +30,12 @@ const LABELS: readonly (readonly [string, string, string])[] = [
   ["P(C6H5)3", "P(C_6H_5)_3", "(C_6H_5)_3P"],
   ["B(C6F5)3", "B(C_6F_5)_3", "(C_6F_5)_3B"],
   ["C6H4C6H5", "C_6H_4C_6H_5", "C_6H_4C_6H_5"],
+  // a formula in a ligand's name
+  ["dF(CF3)ppy", "dF(CF_3)ppy", "dF(CF_3)ppy"],
+  ["dF(CF3)ppy2", "dF(CF_3)ppy_2", "dF(CF_3)ppy_2"],
+  ["Ir(dF(CF3)ppy)3", "Ir(dF(CF_3)ppy)_3", "(dF(CF_3)ppy)_3Ir"],
+  ["SPhos-SO3Na", "SPhos-SO_3Na", "SPhos-SO_3Na"],
+  ["Me4tBuXPhos", "Me_4tBuXPhos", "Me_4tBuXPhos"],
   // a formula with no name in it
   ["C6H4OMe", "C_6H_4OMe", "C_6H_4OMe"],
   ["C6H4-OMe", "C_6H_4-OMe", "C_6H_4-OMe"],
@@ -71,7 +78,7 @@ describe("a label's counts, each set low", () => {
   });
 
   it("the same in words as on an atom", () => {
-    for (const w of ["C6H5", "C6F5", "C5Me5", "CH2C6H5", "P(C6H5)3", "C6H4OMe"]) expect(written(captionRuns(w)), w).toBe(LABELS.find(([l]) => l === w)![1]);
+    for (const w of ["C6H5", "C6F5", "C5Me5", "CH2C6H5", "P(C6H5)3", "C6H4OMe", "dF(CF3)ppy", "Ir(dF(CF3)ppy)3", "SPhos-SO3Na", "Me4tBuXPhos"]) expect(written(captionRuns(w)), w).toBe(LABELS.find(([l]) => l === w)![1]);
   });
 });
 
@@ -80,6 +87,11 @@ describe("a name split at its counts", () => {
 
   it("of the names Meno knows, only those that are formulas: C6H5, C6F5 and C5Me5", () => {
     expect(labelUnitNames().filter((n) => apartAtCounts(n).length > 1).sort()).toEqual(["C5Me5", "C6F5", "C6H5"]);
+  });
+
+  it("of the ligands' names, these hold a count: every other digit in one is set as it is written", () => {
+    const set = LIGAND_UNITS.filter((n) => /\d/.test(n)).map((n) => written(labelRuns(n)));
+    expect(set.filter((n) => n.includes("_")).sort()).toEqual(["C_5Me_5", "Me_4t-BuXPhos", "Me_4tBuXPhos", "P(2-furyl)_3", "SPhos-SO_3Na", "dF(CF_3)ppy"]);
   });
 
   it("a name of the chemist's own that is a formula too, and one that is none whole", () => {

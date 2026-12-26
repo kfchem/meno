@@ -665,6 +665,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   degrees of a line and are together no longer than 1.3 bonds: a wedge
   traced as two lines bends more. Ethyne's, a nitrile's, an allene's and a
   cumulene's straight carbons are not said.
+- **A line ending on another bond**: read from a picture, a carbon with no
+  label and three single bonds, none a wedge or a hash, two of them within
+  four degrees of a line and together one bond long (0.88 to 1.12 of it),
+  is no corner of that bond: a methyl on a cage's bridge, its end drawn on
+  the ring bond behind it. The two are read as the one bond they are, the
+  carbon keeps its third bond, and says its bond ends at the middle of
+  another bond. A carbon's own two bonds in line are a bond long each.
 - **A label lost** (2026-11-19): read from a picture, two carbons with
   no label and one bond each, whose bonds carried on past them cross
   within three quarters of a bond of each, where no atom was read
@@ -1890,7 +1897,15 @@ it where it lies out of view.
     quarters (else the broken bond was lost, and two hydrogens
     more were read); and a plain line cut short right at its atom, a bond
     passing in front of it there, is carried on along its own line to the
-    atom;
+    atom. A bond behind two others is in three pieces, a cage's back edge
+    behind both methyls of its bridge: joined at each gap, and no row of
+    dashes. A short piece's way is told no better than a fiftieth of a
+    bond at its ends, so pieces are on one line where their ends at the
+    gap lie on the line from the one's far end to the other's;
+  - a wedge's wide end cut slantwise along the bond it meets, two wedges
+    at a bridge's carbon, has its middle off its atom, up to two fifths of
+    a bond: it comes to the nearest line's end that lies in the wedge
+    itself, where no bond's end is by it;
   - a ring with a circle drawn in it is given its double bonds, as an
     aromatic ring is, the circle one curve, lines, dashes or a filled band;
     a circle too small to be that one, or a dot in the ring, is not read,
@@ -2265,7 +2280,8 @@ it where it lies out of view.
     chart's line drawn dashed. It is read as no bond, and each atom at an
     end of it (within a third of a bond) says so: "A dashed line meets
     it - a bond forming or breaking, or a weak bond: read as no bond." A
-    hash's strokes lie across their line, not along it;
+    hash's strokes lie across their line, not along it; and where a bond
+    passes in front at every gap, the row is one bond behind them;
   - **a repeat unit in brackets, counted** (2026-11-05), where it is not
     read: a pair of brackets drawn across bonds - square, a line and its
     ticks, or round, a curve - with a count at the foot of one: digits, as

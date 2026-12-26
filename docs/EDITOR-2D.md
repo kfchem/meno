@@ -3669,7 +3669,10 @@ All hover-based, as above.
   atom: MeCN and CH3CN are drawn as typed at a left end, NCMe and NCCH3
   at a right end, turned unit by unit, an atom with its H and count one
   unit. A prefix stays before its group, never turned: P(o-Tol)3 is
-  (o-Tol)3P at a left end (`turnedLabel`). A metal with its ligands,
+  (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
+  is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
+  end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
+  was typed (`readsFromFirst`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -5540,7 +5543,8 @@ All hover-based, as above.
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
     Pd₂(dba)₃, Pd(PPh₃)₄), each of them, those within a group's name that
     is a formula itself with them (C₆H₅, C₆F₅, C₅Me₅: `apartAtCounts` in
-    lib/chem/abbreviations, a label's and a word's one rule; T3P, a name
+    lib/chem/abbreviations, a label's and a word's one rule) or that a
+    ligand's name holds (Me₄tBuXPhos, SPhos-SO₃Na, dF(CF₃)ppy; T3P, a name
     that is no formula, as typed), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as

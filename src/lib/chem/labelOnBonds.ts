@@ -32,7 +32,7 @@
  * or a double one (`groupWith`, `ionOnBonds`, `atomWritten`). On a metal the
  * label is what it is there without it, and the atom has it (`onMetalWith`).
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, labelUnits, smilesGroup } from "./abbreviations";
 import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
 import type { AbbreviationStructure } from "./molecule";
@@ -456,11 +456,22 @@ const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
 /**
  * Whether a label that is no name of the dictionary's reads, as it is written, from its first atom, on bonds of `orders` in all: a salt's
  * anion with its metal and an onium with its halide on one (CO2Ag, PPh3Br), an atom with what it carries on as many as it takes (SiMe2
- * on two). Such a label is drawn with that atom at its bonds, whichever side they come in from.
+ * on two), an ion by its charge, set at it or written last (NMe3+, SO3-, PO3 with two -). Such a label is drawn with that atom at its bonds,
+ * whichever side they come in from.
  */
-export function readsFromFirst(text: string, orders: number): boolean {
+export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
   const written = ionsWritten(text) ?? atomWritten(text);
-  return !!written && written.takes <= orders;
+  if (written) return written.takes <= orders;
+  const ion = charge ? { el: text, charge } : signWritten(text);
+  const s = ion && readOnBonds(ion, [{ order: orders }])?.s;
+  // (Ph3P+ is written to its atom, not from it)
+  return !!s && s.attach.length === 1 && labelUnits(ion.el)[0] === s.atoms[s.attach[0]].el;
+}
+
+/** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */
+function signWritten(text: string): { el: string; charge: number } | null {
+  const m = /^(.*[A-Za-z)\d])(?:([+\u2212-])|\((\d)([+\u2212-])\))$/.exec(text);
+  return m && { el: m[1], charge: (m[3] ? Number(m[3]) : 1) * ((m[2] ?? m[4]) === "+" ? 1 : -1) };
 }
 
 /** An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two -: as SMILES, its charge on its O. */

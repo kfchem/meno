@@ -69,7 +69,7 @@ export type ChairPicture = {
    * The way a label was put to read (`Atom.reads`, the layout's `reads`): its H on that side of its row - HO for OH - where its bonds
    * leave that side free (names `rowSideFree`), as the page draws it; else as its bonds give it.
    */
-  reads?: readonly ("left" | "right" | undefined)[];
+  reads?: readonly (LabelSide | undefined)[];
   L: number;
   units: readonly (readonly number[])[];
   /**
@@ -87,7 +87,7 @@ export type ChairPicture = {
 };
 
 /** The chairs of a drawing placed (`chairsPlaced`): every atom's new place, the way each label reads, and what is left wrong. */
-export type ChairsPlaced = { x: number[]; y: number[]; reads: ("left" | "right" | undefined)[]; faults: ChairFault[] };
+export type ChairsPlaced = { x: number[]; y: number[]; reads: (LabelSide | undefined)[]; faults: ChairFault[] };
 
 /** What is left wrong on the chairs: two labels meeting, a label on a bond (`atoms`: the label's atom and the bond's two), a link out of its angles. */
 export type ChairFault = { kind: "labels" | "label on bond" | "link"; atoms: number[] };
@@ -282,8 +282,8 @@ export function chairsPlaced(p: ChairPicture): ChairsPlaced {
   //  and where that does not, a label of it that is a group's and has an H read the other way, HO for OH - never one whose side the
   //  chemist set - its group turned the least that clears it then; each taken only where it adds no fault and brings no two labels
   //  that meet closer)
-  type Reads = ("left" | "right" | undefined)[];
-  const whole = (px: readonly number[], py: readonly number[], r: readonly ("left" | "right" | undefined)[]) => labelFaults(p, px, py, all, keys, r);
+  type Reads = (LabelSide | undefined)[];
+  const whole = (px: readonly number[], py: readonly number[], r: readonly (LabelSide | undefined)[]) => labelFaults(p, px, py, all, keys, r);
   let found = whole(now.px, now.py, reads);
   const left = new Set<string>();
   for (let round = 0; round < 8 * (groups.length + 1) && found.length; round++) {
@@ -462,8 +462,8 @@ function waysOf(p: ChairPicture, px: readonly number[], py: readonly number[], a
 }
 
 /** Where the page writes an atom's H, from the atom, in bonds: on its row on the side it is put to read where that is free, else as its bonds and the chemist's side give it. */
-function hydrogenAt(ways: readonly Pt[], side: LabelSide | undefined, read: "left" | "right" | undefined): Pt {
-  return !side && read && rowSideFree(ways, read) ? { x: read === "left" ? -0.5 : 0.5, y: 0 } : hydrogenSpot(ways, side);
+function hydrogenAt(ways: readonly Pt[], side: LabelSide | undefined, read: LabelSide | undefined): Pt {
+  return !side && read && rowSideFree(ways, read) ? hydrogenSpot(ways, read) : hydrogenSpot(ways, side);
 }
 
 /**
@@ -471,7 +471,7 @@ function hydrogenAt(ways: readonly Pt[], side: LabelSide | undefined, read: "lef
  * on its row, whose side nobody set - HO for OH, HOH2C for CH2OH - where its bonds leave that side of its row free, as the page then
  * draws it (names `rowSideFree`). None for any other label.
  */
-function readsOther(p: ChairPicture, px: readonly number[], py: readonly number[], a: number, reads: readonly ("left" | "right" | undefined)[]): "left" | "right" | undefined {
+function readsOther(p: ChairPicture, px: readonly number[], py: readonly number[], a: number, reads: readonly (LabelSide | undefined)[]): LabelSide | undefined {
   if (!labelled(p.el[a]) || isName(p.el[a]) || !((p.hs[a] ?? 0) > 0) || p.sides?.[a] || !p.neighbours[a].length) return undefined;
   const ways = waysOf(p, px, py, a);
   const h = hydrogenAt(ways, undefined, reads[a]);
@@ -481,7 +481,7 @@ function readsOther(p: ChairPicture, px: readonly number[], py: readonly number[
 }
 
 /** The boxes an atom's label takes on the page, where it stands at `px`, `py` and reads as `read` says: its symbol or name, and its H with its count. */
-function labelBoxes(p: ChairPicture, px: readonly number[], py: readonly number[], a: number, read?: "left" | "right"): Box[] {
+function labelBoxes(p: ChairPicture, px: readonly number[], py: readonly number[], a: number, read?: LabelSide): Box[] {
   const ways = waysOf(p, px, py, a);
   const side = p.sides?.[a];
   const abs = (b: Box, at: Pt = { x: 0, y: 0 }): Box => ({ x0: px[a] + (at.x + b.x0) * p.L, x1: px[a] + (at.x + b.x1) * p.L, y0: py[a] + (at.y + b.y0) * p.L, y1: py[a] + (at.y + b.y1) * p.L });
@@ -515,7 +515,7 @@ function labelFaults(
   scope: readonly number[],
   keys: ReadonlyMap<number, number[]>,
   /** The way each label reads (`ChairPicture.reads`). */
-  reads: readonly ("left" | "right" | undefined)[] = p.reads ?? [],
+  reads: readonly (LabelSide | undefined)[] = p.reads ?? [],
   /** Only the bonds between atoms of `scope`. */
   closed = false,
 ): ChairFault[] {

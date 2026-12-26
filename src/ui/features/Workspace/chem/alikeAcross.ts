@@ -24,6 +24,7 @@ import { AT_STANDARD_LENGTH } from "../../../../lib/layout/around";
 import { hydrogensWhereUnread } from "../../../../lib/layout/drawn";
 import { measureLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { bisectorMisses, readingsChosen, trigonalBends, type LayoutMetrics } from "../../../../lib/layout/metrics";
+import type { LabelSide } from "../../../../lib/layout/names";
 import { perceive } from "../../../../lib/layout/perceive";
 import { axisWedge, placeStereo, type Tetrahedral } from "../../../../lib/layout/stereo";
 import * as ownMath from "../../../../lib/ownMath";
@@ -144,7 +145,7 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
   const after = placesAfter(part, change);
   const mid = middleOf(after.values());
   const flipped = <T extends Pt>(p: T): T => ({ ...p, x: 2 * mid.x - p.x });
-  const other = (r: string | undefined): "left" | "right" | undefined => (r === "left" ? "right" : r === "right" ? "left" : undefined);
+  const other = (r: LabelSide | undefined): LabelSide | undefined => (r === "left" ? "right" : r === "right" ? "left" : r);
   const given = new Map(change.atoms.map((a) => [a.id, a]));
   const was = new Map(part.atoms.map((a) => [a.id, a]));
   const atoms = [...after].map(([id, p]) => {

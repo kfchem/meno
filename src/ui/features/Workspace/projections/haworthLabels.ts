@@ -1,6 +1,7 @@
 import { labelBox, labelSetOf, layoutMolecule, segmentMeetsBox, showsLabel, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { HAWORTH_GROUP } from "../../../../lib/chem/perception/projection/views";
 import { wordSpace } from "../../../../lib/chem/captions";
+import type { LabelSide } from "../../../../lib/layout/names";
 import { layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
 import { haworthOf } from "./haworth";
@@ -93,7 +94,7 @@ export function haworthLabelsStepped(
   model: Pick<Model, "atoms" | "bonds">,
   opts: LayoutOptions,
   only?: ReadonlySet<number>,
-): { id: number; x: number; y: number; reads: "left" | "right" | null }[] {
+): { id: number; x: number; y: number; reads: LabelSide | null }[] {
   const found = projectionsIn(model as Model).filter((p) => p.kind === "haworth");
   if (!found.length) return [];
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
@@ -105,7 +106,7 @@ export function haworthLabelsStepped(
   const place = new Map(model.atoms.map((a) => [a.id, { x: a.x, y: a.y }]));
   const moved = new Set<number>();
   // (which way each label reads where it is put to - leftward, HO, HOH2C; rightward, OH, CH2OH - as it was, until a turn takes a meeting away)
-  const reads = new Map<number, "left" | "right" | undefined>(model.atoms.flatMap((a) => (a.reads ? [[a.id, a.reads] as const] : [])));
+  const reads = new Map<number, LabelSide | undefined>(model.atoms.flatMap((a) => (a.reads ? [[a.id, a.reads] as const] : [])));
   for (const { ring } of found) {
     const h = haworthOf(model, ring);
     if (!h) continue;
@@ -345,7 +346,7 @@ export function haworthLabelsStepped(
       const yielded = new Map(movers.map((u) => [u, u.way === -1 ? u.least : began.get(u)!]));
       const lengthSets = [began, given, yielded].filter((m, i, all) => all.findIndex((n) => movers.every((u) => Math.abs(n.get(u)! - m.get(u)!) < 1e-9)) === i);
       const gap = LABELS_APART * h.scale;
-      const put = (lengths: Map<(typeof movers)[number], number>, base: Map<number, "left" | "right" | undefined>, u: (typeof movers)[number], way: "left" | "right" | undefined, rise: number) => {
+      const put = (lengths: Map<(typeof movers)[number], number>, base: Map<number, LabelSide | undefined>, u: (typeof movers)[number], way: LabelSide | undefined, rise: number) => {
         for (const v of movers) moveTo(v, lengths.get(v)!);
         for (const [id, w] of base) reads.set(id, w);
         reads.set(u.group.id, way);
@@ -353,7 +354,7 @@ export function haworthLabelsStepped(
       };
       for (const lengths of lengthSets) {
         for (const base of bases) {
-          let best: { u: (typeof movers)[number]; way: "left" | "right" | undefined; rise: number } | null = null;
+          let best: { u: (typeof movers)[number]; way: LabelSide | undefined; rise: number } | null = null;
           for (const u of fronts) {
             const ways = upright.some((v) => v.group.id === u.group.id) ? (["left", "right"] as const) : [base.get(u.group.id)];
             for (const way of ways) {

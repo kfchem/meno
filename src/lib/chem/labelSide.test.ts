@@ -10,7 +10,7 @@ const L = 1.5;
 const opts = () => acsWorldOptions([], [], { units: "world" });
 const label = (atoms: Atom[], bonds: Bond[], i = 0) => {
   const t = buildTextLabels(atoms, opts(), bonds).find((l) => l.atom === i && !l.beside)!;
-  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack };
+  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack, ...(t.runs?.[t.runs.length - 1]?.sup ? { raised: true } : {}) };
 };
 
 /** Methanol's O, its one bond to the C going right (`way` 1) or left (-1), its label's side set or not. */
@@ -63,10 +63,10 @@ const onBondDown = (el: string, labelSide?: Atom["labelSide"], more: Partial<Ato
 
 describe("a label's bond ends at the atom it is of, on either side of it", () => {
   /** A label on a ring's bond, the ring on its right (`way` 1) or its left. */
-  const onRing = (el: string, way: 1 | -1) =>
+  const onRing = (el: string, way: 1 | -1, charge?: number) =>
     label(
       [
-        { id: 1, x: 0, y: 0, el },
+        { id: 1, x: 0, y: 0, el, charge },
         { id: 2, x: way * L * 0.866, y: -L / 2, el: "C" },
       ],
       [{ a1: 0, a2: 1, order: 1 }],
@@ -85,6 +85,41 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     // (one compound, as it is typed and as it is drawn there)
     const right = [{ x: 0.866, y: -0.5 }];
     expect(labelRead(turned, right)).toEqual(labelRead(el, right));
+  });
+
+  it.each([
+    ["NMe3+", "Me3N+", "N"],
+    ["NEt3+", "Et3N+", "N"],
+    ["NH3+", "H3N+", "N"],
+    ["N(CH3)3+", "(H3C)3N+", "N"],
+    ["PPh3+", "Ph3P+", "P"],
+    ["SMe2+", "Me2S+", "S"],
+    ["CO2-", "O2C\u2212", "C"],
+    ["SO3-", "O3S\u2212", "S"],
+    ["OSO3-", "O3SO\u2212", "O"],
+    ["BF3-", "F3B\u2212", "B"],
+    ["B(OH)3-", "(HO)3B\u2212", "B"],
+    ["PO3H-", "HO3P\u2212", "P"],
+    ["PO3(2-)", "O3P(2\u2212)", "P"],
+  ])("an ion's label %s is %s left of its bond, the bond at its %s and its charge last, raised", (el, turned, atom) => {
+    expect(onRing(el, -1)).toMatchObject({ text: el.replace("-", "\u2212"), atom });
+    expect(onRing(el, 1)).toMatchObject({ text: turned, atom, raised: true });
+  });
+
+  it.each([
+    ["NMe3", 1, "Me3N+", "N"],
+    ["CO2", -1, "O2C\u2212", "C"],
+    ["SO3", -1, "O3S\u2212", "S"],
+    ["PO3", -2, "O3P2\u2212", "P"],
+  ])("so is %s with a charge of %i set at it: %s, the bond at its %s; with none, SO3 and CO2 are words, as typed", (el, charge, turned, atom) => {
+    expect(onRing(el, 1, charge)).toMatchObject({ text: turned, atom });
+    expect(onRing(el, -1, charge).atom).toBe(atom);
+    if (charge < 0) expect(onRing(el, 1).text).toBe(el);
+  });
+
+  it("a label Meno does not read, or one written to its atom, is drawn as typed with its charge: PF5-, xyz+, Ph3P+", () => {
+    expect(["PF5-", "xyz+", "Ph3P+"].map((el) => onRing(el, 1).text)).toEqual(["PF5\u2212", "xyz+", "Ph3P+"]);
+    expect(onRing("Ph3P+", 1).atom).toBe("P");
   });
 
   it("an atom with what it carries, SiMe2, both its bonds on its right, has them at its Si; on one, or words, it is drawn as typed", () => {

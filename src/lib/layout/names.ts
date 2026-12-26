@@ -102,7 +102,7 @@ export type NameGeometry = {
   /** Each atom's H not drawn as atoms: a label's, written beside or under its symbol (OH), in a name's way as much as the symbol is. */
   hydrogens?: readonly number[];
   /** Which way each atom's label reads where its one bond is upright, where it is put to (lib/chem/layout2d `Atom.reads`): HO or OH. */
-  reads?: readonly ("left" | "right" | undefined)[];
+  reads?: readonly (LabelSide | undefined)[];
   /** The side each atom's label runs to where the chemist set it (lib/chem/layout2d `Atom.labelSide`): over the bonds, and over `reads`. */
   sides?: readonly (LabelSide | undefined)[];
 };
@@ -120,14 +120,14 @@ export const LABEL_SIDES: readonly LabelSide[] = ["left", "right", "above", "bel
 export const LABEL_SIDE_CLEAR_DEG = 45;
 
 /**
- * Whether the row beside a label's symbol on `side` is free of its bonds (`ways`, unit vectors): none of them leaves within
+ * Whether the side of a label's symbol a label may run to - its row beside it, or over or under it - is free of its bonds (`ways`, unit vectors): none of them leaves within
  * `LABEL_SIDE_CLEAR_DEG` of that way. The test of a side set by hand (lib/chem/layout2d `labelSidesFree`), and of the way the
  * layout puts a label to read (`Atom.reads`): its H on that side where it is free, else as its bonds give it (`hydrogenSpot`).
  */
-export function rowSideFree(ways: readonly { x: number; y: number }[], side: "left" | "right"): boolean {
+export function rowSideFree(ways: readonly { x: number; y: number }[], side: LabelSide): boolean {
   const clear = ownMath.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
-  const s = side === "left" ? -1 : 1;
-  return ways.every((w) => w.x * s < clear);
+  const s = side === "left" || side === "below" ? -1 : 1;
+  return ways.every((w) => (side === "left" || side === "right" ? w.x : w.y) * s < clear);
 }
 
 /**
@@ -273,7 +273,7 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     const spot = hydrogenSpot(ways, side);
     // (a label put to read one way, its H on the row on that side where that is free of its bonds: HO, or OH; NH, or HN)
     const put = g.reads?.[b];
-    const h = !side && put && rowSideFree(ways, put) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
+    const h = !side && put && rowSideFree(ways, put) ? hydrogenSpot(ways, put) : spot;
     spots.push({ x: g.x[b] + h.x * L, y: g.y[b] + h.y * L });
   }
   const runsInto = (a: number, box: Box) => {

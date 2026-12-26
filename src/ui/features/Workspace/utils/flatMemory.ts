@@ -2,6 +2,7 @@
  * The flat drawings remembered as *Draw as chair* turned a ring into a chair (store/types `FlatKept`; projections/flatAgain), as the
  * rest of the editor meets them: let go where a layout lays the chair flat itself, and read from a file or a copy only where whole.
  */
+import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import type { Atom, Bond, FlatKept, FlatKeptBond } from "../store/types";
 
 /**
@@ -65,8 +66,8 @@ function atomEntry(v: unknown): FlatKept | null {
   const out: FlatKept = { of: e.of };
   if (e.was != null) {
     const w = e.was as Record<string, unknown>;
-    if (!isPlace(e.was) || (w.z != null && !isNumber(w.z)) || (w.stereoCentre != null && w.stereoCentre !== true) || (w.reads != null && w.reads !== "left" && w.reads !== "right")) return null;
-    out.was = { x: w.x as number, y: w.y as number, ...(w.z != null ? { z: w.z as number } : {}), ...(w.stereoCentre ? { stereoCentre: true } : {}), ...(w.reads ? { reads: w.reads as "left" | "right" } : {}) };
+    if (!isPlace(e.was) || (w.z != null && !isNumber(w.z)) || (w.stereoCentre != null && w.stereoCentre !== true) || (w.reads != null && !LABEL_SIDES.some((s) => s === w.reads))) return null;
+    out.was = { x: w.x as number, y: w.y as number, ...(w.z != null ? { z: w.z as number } : {}), ...(w.stereoCentre ? { stereoCentre: true } : {}), ...(w.reads ? { reads: w.reads as LabelSide } : {}) };
   }
   if (e.still != null) {
     if (!isPlace(e.still)) return null;

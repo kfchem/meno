@@ -47,6 +47,12 @@ describe("a whole ion written as one label", () => {
     }
   });
 
+  it("reads an ion that is a group outward from a bond on its right, the charge still last: Me3N+", () => {
+    const l = bonded("NMe3+", "right");
+    expect(l.runs).toEqual([{ text: "Me" }, { text: "3", sub: true }, { text: "N" }, { text: "+", sup: true }]);
+    expect(l.runs![l.anchorRun!].text).toBe("N");
+  });
+
   it("leaves a label with no charge as it was", () => {
     expect(alone("OAc").runs).toEqual([{ text: "O" }, { text: "Ac" }]);
     expect(alone("CO2Me").runs).toEqual([{ text: "C" }, { text: "O" }, { text: "2", sub: true }, { text: "Me" }]);
@@ -55,7 +61,6 @@ describe("a whole ion written as one label", () => {
   it("leaves a charged label that is read outward from a bond on its right as it was (the other path)", () => {
     expect(bonded("NH4+", "right").runs).toEqual([{ text: "N" }, { text: "H" }, { text: "4", sub: true }, { text: "+", sup: true }]);
     expect(bonded("Cl-", "right").runs).toEqual([{ text: "C" }, { text: "l" }, { text: minus, sup: true }]);
-    expect(bonded("NMe3+", "right").runs).toEqual([{ text: "NM" }, { text: "e" }, { text: "3", sub: true }, { text: "+", sup: true }]);
     expect(bonded("SO4 2-", "right").runs).toEqual([
       { text: "SO" },
       { text: "4", sub: true },

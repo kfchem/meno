@@ -2393,17 +2393,32 @@ the page draws them). The moves above clear most; what no move clears -
 a group on a stereocentre, which no move may turn, or an H that no turn
 of its group takes off the bond - is cleared, as the last step, by
 reading the label another way where that leaves fewer bonds through
-labels and labels on labels in the whole drawing (`engine.ts`
-`readClear`). A label on an upright bond may read either way, as above;
+labels and fewer labels as near to each other in the whole drawing, a
+place where the two touch counted twice (`engine.ts` `readClear`). A label on an upright bond may read either way, as above;
 any other element's label with H whose side nobody set may have its H on
 the row beside its symbol, on a side its bonds leave free - more than 45
 degrees from each, as a side set by hand (`names.ts` `rowSideFree`); so
 a label on one bond off the upright may read toward the side its bond
-leans to, where that side is free. Saxitoxin's ring NH, its H stacked
+leans to, where that side is free. And where no row is clear, its H may
+stand over or under its symbol, on the side away from its bonds, by the
+same 45 degrees; on a group at the end of one bond (OH, NH2) only out of
+a touch, since such a group is written on its row. A metal's donors are
+read so once they stand on the bonds of its shape (`labelsClear`): in
+one hand of [Co(en)3]3+ the lowest N, one bond up and one down to the
+right, has its H2 under it, where H2N ran into the H2 of the next.
+Saxitoxin's ring NH, its H stacked
 under the N on the bond from the hydrated ketone's carbon to its upper
 OH, is written NH on the row; ingenol's 4-OH, its bond 20 degrees off
 the upright and its H on 5-OH's wedge, is written HO. The page draws
 such a reading only on a free side, and every measure reads it so.
+What no reading clears, two small moves do, and no other atom moves with
+either. Where a C(=O)NH2 or a C(=O)OH still touches something, its two ends change
+places if that leaves fewer touches (`endsExchanged`): an asparagine
+before a proline has its O, one letter, between the main chain's C=O and
+its own wedge, and its NH2 in the open. And a chain's bare end that stops
+within a quarter of a bond of a label not its own, as if bonded to it, is
+turned to the other side of its chain where it is clear there
+(`endsTurned`): a methionine's CH3 under the H2N of the chain's N end.
 `layout-drawings` writes each drawing's readings and its bonds through
 labels, lists every drawing with one, and counts a change in them as a
 difference.

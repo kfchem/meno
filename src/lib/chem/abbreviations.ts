@@ -1683,6 +1683,7 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
 }
 
 const REAGENT_NAMES = new Set(REAGENT_UNITS);
+const LIGAND_NAMES = new Set(LIGAND_UNITS);
 
 /** The runs `units` are set in, those `italic` marks in italics, what a parenthesis holds as `held` sets it. */
 export function unitRuns(units: readonly string[], italic: readonly boolean[] = [], held: (text: string) => TextRun[] = labelRuns): TextRun[] {
@@ -1721,7 +1722,7 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
       push(prefixed[1], false, true);
       unit = prefixed[2];
     }
-    for (const part of apartAtCounts(unit)) {
+    for (const part of LIGAND_NAMES.has(unit.replace(/\d+$/, "")) ? ligandApart(unit) : apartAtCounts(unit)) {
       const m = /^(.*?)(\d+)$/.exec(part);
       // (a count after something, not a label that is a number)
       if (m && m[1]) {
@@ -1742,4 +1743,15 @@ export function apartAtCounts(unit: string): string[] {
   const parts = unit.match(/\p{Lu}\p{Ll}?\d*/gu)!;
   const counts = (name: string) => isAtom(name) || name === "R" || name === "X" || UNITS.includes(name);
   return parts.every((p) => counts(p.replace(/\d+$/, ""))) ? parts : [unit];
+}
+
+/**
+ * A ligand's name split at the counts of the formulas in it, each set low too - the Me4 of Me4tBuXPhos, the SO3 of SPhos-SO3Na, the CF3 of
+ * dF(CF3)ppy, and its own count: a formula starts where the name does, or after a parenthesis or a hyphen.
+ */
+function ligandApart(name: string): string[] {
+  const ends = [...name.matchAll(/(?<=^|[(-])(?:\p{Lu}\p{Ll}?\d*)+/gu)].flatMap((m) =>
+    [...m[0].matchAll(/\d+/g)].map((t) => m.index + t.index + t[0].length),
+  );
+  return [0, ...ends].map((from, k) => name.slice(from, ends[k])).filter(Boolean);
 }

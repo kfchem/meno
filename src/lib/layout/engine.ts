@@ -32,7 +32,7 @@ import {
 import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
-import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
+import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
 import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { carbonylWaysOf, drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
@@ -122,7 +122,7 @@ export type Layout2D = {
    * leaves fewer (`readClear`), on its row on a side its bonds leave free, "left" or "right" - the page to draw it so
    * (`Atom.reads`). Absent where none does.
    */
-  reads?: ("left" | "right" | undefined)[];
+  reads?: (LabelSide | undefined)[];
   /** Every ring system asked flat (`LayoutInput.ringsFlat`), and one of them has no flat drawing that reads: why. Not a drawing to be taken. */
   notFlat?: NotFlat;
 } & Stereo;
@@ -579,12 +579,17 @@ function asItStands(input: LayoutInput, laid: Layout2D): Layout2D {
 
 /**
  * `placed`, a whole drawing as it finally stands - `layout2D`'s, or that one folded (foldToward.ts) - with each label on an upright bond
- * read the way it runs into less, and then each label a bond still runs through read the way it runs through fewer.
+ * read the way it runs into less, and then each label a bond still runs through read the way it runs through fewer; and last a C(=O)NH2
+ * or a C(=O)OH that still touches something with its two ends exchanged, and a chain's bare end that stops at a label turned aside, where
+ * that clears it.
  */
 export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
   const mol = perceive(input);
-  const reads = readingsOf(input, mol, placed);
-  return readClear(input, mol, reads ? { ...placed, reads } : placed);
+  const read = (at: Layout2D) => {
+    const reads = readingsOf(input, mol, at);
+    return readClear(input, mol, reads ? { ...at, reads } : at);
+  };
+  return endsTurned(input, mol, endsExchanged(input, mol, placed, read));
 }
 
 /** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */
@@ -1369,7 +1374,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
  * runs into less, by the input's atoms - none where every label reads as the page draws it unset. A label on a sugar's chair put to
  * read one way where only that clears it of another (chairTurns, the drawing's `reads` as laid out) reads so still.
  */
-function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" | "right" | undefined)[] | undefined {
+function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): (LabelSide | undefined)[] | undefined {
   const { reads: onChairs, ...unread } = out;
   const reads = readingsChosen(drawingGeometry(input, mol, unread))
     .slice(0, input.atoms.length)
@@ -1377,34 +1382,113 @@ function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" |
   return reads.some((r) => r) ? reads : undefined;
 }
 
+/** Where a whole drawing's labels, read as `reads` puts them, come within `near` of a bond or of each other (./labelsRead `landingOf`). */
+function labelsNear(input: LayoutInput, mol: Molecule, out: Layout2D, near: number, reads: readonly (LabelSide | undefined)[] | undefined): Set<string> {
+  const atoms = input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  return landingOf(atoms, input.bonds, (i) => ({ x: out.x[i], y: out.y[i] }), { wedges: out.wedges, hydrogens: out.hydrogens }, reads, near, undefined, near);
+}
+
+/** The atoms whose labels `labelsNear` found, on a bond (`a/b-c`) or on another label (`a~b`): none a drawn H's. */
+const labelsOf = (near: ReadonlySet<string>): number[] => [...new Set([...near].flatMap((k) => k.split("/")[0].split("~")).filter((k) => /^\d+$/.test(k)).map(Number))];
+
+/** Atoms as they lie in a drawing, from the bottom up and then from the left: the same whatever order the input gives them in. */
+const byPlace = (out: Layout2D, atoms: readonly number[]): number[] => [...atoms].sort((p, q) => (Math.abs(out.y[p] - out.y[q]) > TIE ? out.y[p] - out.y[q] : out.x[p] - out.x[q]));
+
 /**
- * A drawing whose labels no bond runs through, as far as reading them can make it (`readingsOpen`): each label a bond runs
- * through as the page draws it - nearer a glyph than the room the page keeps round a label (`LABEL_CLEARANCE`) - read the way
- * that leaves fewer bonds through labels and labels on labels in the whole drawing, if one does: an OH on an upright bond the
- * other way, HO; any other element's label with H on its row on a side its bonds leave free, its H stacked onto a bond put
- * beside it, NH. Moves no atom: the last step, for what no move cleared - a group on a stereocentre, which no move may turn
+ * A drawing with the two ends of a C(=O)NH2 or a C(=O)OH exchanged where its label still touches something however it is read (`read`,
+ * `readClear`) and that leaves fewer touches: an asparagine's before a proline, its NH2 up in the open and its O, one letter, between
+ * the main chain's C=O and its own wedge. Each of the two atoms takes the other's place; no other atom moves, and no line.
+ */
+function endsExchanged(input: LayoutInput, mol: Molecule, placed: Layout2D, read: (at: Layout2D) => Layout2D): Layout2D {
+  let laid = read(placed);
+  let touching = labelsNear(input, mol, laid, LANDS_WITHIN, laid.reads);
+  if (!touching.size) return laid;
+  const near = input.atoms.map(() => [] as { to: number; order: number; stereo: boolean }[]);
+  for (const b of input.bonds) {
+    near[b.a].push({ to: b.b, order: b.order, stereo: !!b.stereo });
+    near[b.b].push({ to: b.a, order: b.order, stereo: !!b.stereo });
+  }
+  const end = (a: number) => near[a].length === 1 && !near[a][0].stereo && placed.depth[a] == null && !input.atoms[a].labelSide && !isName(input.atoms[a].el) && input.atoms[a].el !== "C";
+  for (const a of byPlace(laid, labelsOf(touching))) {
+    if (!end(a)) continue;
+    const c = near[a][0].to;
+    const other = near[c].find((b) => b.to !== a && end(b.to))?.to;
+    if (input.atoms[c].el !== "C" || near[c].length !== 3 || other == null || near[a][0].order + near[other][0].order !== 3) continue;
+    const swapped = (v: readonly number[]) => v.map((p, i) => (i === a ? v[other] : i === other ? v[a] : p));
+    const tried = { ...placed, x: swapped(placed.x), y: swapped(placed.y) };
+    const then = read(tried);
+    const left = labelsNear(input, mol, then, LANDS_WITHIN, then.reads);
+    if (left.size >= touching.size) continue;
+    [placed, laid, touching] = [tried, then, left];
+  }
+  return laid;
+}
+
+/** How near a label a chain's bare end may stop, in bond lengths, and not read as bonded to it (`endsTurned`): a third of a letter's height. */
+const END_CLEAR = 0.25;
+
+/**
+ * A drawing with each chain's last bare atom that stops just at a label not its own turned to the other side of its chain, where that
+ * leaves it clear: a methionine's CH3, which stopped under the H2N of the main chain's end and read as bonded to its H. Only an end on
+ * an atom of two single bonds, mirrored in the bond before it; no centre and no other atom moves.
+ */
+function endsTurned(input: LayoutInput, mol: Molecule, placed: Layout2D): Layout2D {
+  const near = input.atoms.map(() => [] as { to: number; order: number }[]);
+  for (const b of input.bonds) {
+    near[b.a].push({ to: b.b, order: b.order });
+    near[b.b].push({ to: b.a, order: b.order });
+  }
+  const ends = near.flatMap((bs, e) => {
+    const m = bs[0]?.to;
+    if (bs.length !== 1 || input.atoms[e].el !== "C" || near[m].length !== 2 || near[m].some((b) => b.order !== 1) || placed.depth[e] != null || placed.depth[m] != null) return [];
+    return [{ e, m, before: near[m].find((b) => b.to !== e)!.to }];
+  });
+  let laid = placed;
+  for (const { e, m, before } of ends) {
+    const at = (out: Layout2D, i: number) => ({ x: out.x[i], y: out.y[i] });
+    const stops = (out: Layout2D) => [...labelsNear(input, mol, out, END_CLEAR, out.reads)].filter((k) => k.endsWith(`/${[String(e), String(m)].sort().join("-")}`)).length;
+    if (!stops(laid)) continue;
+    const to = mirror(at(laid, e), at(laid, before), at(laid, m));
+    const clear =
+      input.atoms.every((_, i) => i === e || i === m || i === before || dist(to, at(laid, i)) > 1 - TIE) &&
+      input.bonds.every((b) => [b.a, b.b].includes(m) || !segmentsCross(to, at(laid, m), at(laid, b.a), at(laid, b.b)));
+    const tried = { ...laid, x: laid.x.map((v, i) => (i === e ? to.x : v)), y: laid.y.map((v, i) => (i === e ? to.y : v)) };
+    if (clear && !stops(tried)) laid = tried;
+  }
+  return laid;
+}
+
+/**
+ * A drawing whose labels no bond runs through and no other label runs into, as far as reading them can make it (`readingsOpen`):
+ * each label a bond or another label comes at as the page draws it - nearer a glyph than the room the page keeps round a label
+ * (`LABEL_CLEARANCE`) - read the way that leaves fewer such places in the whole drawing, one where the two touch counted twice, if
+ * one does: an OH on an upright bond the other way, HO; any other element's label with H on its row on a side its bonds leave free,
+ * its H stacked onto a bond put beside it, NH; and where no row is clear, its H over or under it, on a group at the end of one bond
+ * only where they touch. Moves no atom: the last step, for what no move cleared - a group on a stereocentre, which no move may turn
  * (`roomForHydrogens`), or an H that no turn of its group takes off the bond.
  */
 function readClear(input: LayoutInput, mol: Molecule, out: Layout2D): Layout2D {
-  const n = input.atoms.length;
-  const atoms = input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
-  const bonds = input.bonds.map(({ a, b, order }) => ({ a, b, order }));
-  const landing = (reads: readonly ("left" | "right" | undefined)[]) =>
-    landingOf(atoms, bonds, (i) => ({ x: out.x[i], y: out.y[i] }), { wedges: out.wedges, hydrogens: out.hydrogens }, reads, LABEL_CLEARANCE);
-  const reads: ("left" | "right" | undefined)[] = out.reads ? [...out.reads] : input.atoms.map(() => undefined);
+  const { bonds } = input;
+  const landing = (reads: readonly (LabelSide | undefined)[]) => {
+    const at = labelsNear(input, mol, out, LABEL_CLEARANCE, reads);
+    const touching = at.size ? labelsNear(input, mol, out, LANDS_WITHIN, reads).size : 0;
+    return { at, touching, size: at.size + touching };
+  };
+  const reads: (LabelSide | undefined)[] = out.reads ? [...out.reads] : input.atoms.map(() => undefined);
   let now = landing(reads);
-  // (the labels a bond runs through: `a/b-c`, a an atom's own number)
-  const through = [...new Set([...now].flatMap((k) => (/^\d+\//.test(k) ? [Number(k.slice(0, k.indexOf("/")))] : [])))].filter((a) => a < n);
+  const through = labelsOf(now.at);
   if (!through.length) return out;
   const open = readingsOpen(drawingGeometry(input, mol, out));
   let changed = false;
-  for (const a of through.sort((p, q) => p - q)) {
+  for (const a of byPlace(out, through)) {
     for (const r of open[a] ?? []) {
       if (r === reads[a]) continue;
       const tried = [...reads];
       tried[a] = r;
       const then = landing(tried);
       if (then.size >= now.size) continue;
+      // (a group at the end of one bond, OH or NH2, is written on its row: over or under it only out of a touch)
+      if ((r === "above" || r === "below") && then.touching >= now.touching && bonds.filter((b) => b.a === a || b.b === a).length === 1) continue;
       reads[a] = r;
       now = then;
       changed = true;
@@ -1412,6 +1496,9 @@ function readClear(input: LayoutInput, mol: Molecule, out: Layout2D): Layout2D {
   }
   return changed ? { ...out, reads } : out;
 }
+
+/** The same for a drawing whose atoms another step has moved since `layout2D`: a metal's donors set on the bonds of its shape. */
+export const labelsClear = (input: LayoutInput, out: Layout2D): Layout2D => readClear(input, perceive(input), out);
 
 /** How a whole drawing measures, as it will be drawn (`measureDrawing`): for a drawing made by other means than `layout2D` (around.ts). */
 export function measureLaidOut(input: LayoutInput, out: Layout2D): LayoutMetrics {
@@ -2038,7 +2125,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken; and the way each label on them was put to
   // read where only that clears it - HO for OH - chairTurns)
   let chairFaults = 0;
-  const chairReads = new Array<"left" | "right" | undefined>(mol.n).fill(undefined);
+  const chairReads = new Array<LabelSide | undefined>(mol.n).fill(undefined);
   // the largest piece first, the rest after it to the right
   const pieces = [...mol.pieces].sort((p, q) => q.length - p.length);
   for (const piece of pieces) {
@@ -4794,7 +4881,7 @@ type Measures = {
   /** As scoreH, with a label on a bare vertex counted too (`roomForHydrogens`). */
   scoreRoom: Score;
   /** Which way each label on an upright bond reads best, by the piece's order (`readingsChosen`). */
-  readings: (pos: Grown) => ("left" | "right" | undefined)[];
+  readings: (pos: Grown) => (LabelSide | undefined)[];
   lift: Map<number, number> | null;
 };
 
@@ -5109,7 +5196,7 @@ export function roomForHydrogens(
   centre: (a: number) => boolean = () => false,
   shows: (pos: Grown, centre: number) => boolean = () => true,
   /** Which way each label on an upright bond reads, by the piece's order (`readingsChosen`): its H measured there. */
-  readings?: (pos: Grown) => readonly ("left" | "right" | undefined)[],
+  readings?: (pos: Grown) => readonly (LabelSide | undefined)[],
   /** What the drawing gets wrong (`flawsIn`): a ring moved whole is moved only where it adds nothing to it. */
   flaws?: (pos: Grown) => number,
   /** And the same as the finished drawing will be measured, with the H's drawn on its centres (`drawnFlaws`, its first): a move
@@ -6596,7 +6683,7 @@ function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolea
  * Where a piece's labels land (`labelsLanding`) as the page will draw it at `pos`: each flat stereocentre's wedge and drawn H
  * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it.
  */
-function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[], marksAt = marksOn(mol, piece, solid)): (pos: Grown) => ReadonlySet<string> {
+function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly (LabelSide | undefined)[], marksAt = marksOn(mol, piece, solid)): (pos: Grown) => ReadonlySet<string> {
   const index = new Map(piece.map((a, i) => [a, i]));
   const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
     const [a, b] = k.split(",").map(Number);
@@ -6624,7 +6711,7 @@ function landingIn(mol: Molecule, piece: readonly number[], solid: readonly bool
  * still drawn as it is. Read as `readings` puts each label, and without the wedges and H's drawn on centres, which placing would cost
  * a move tried far more than the reading: what it guards is a move's own label (`roomForHydrogens`).
  */
-function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string> {
+function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos: Grown) => readonly (LabelSide | undefined)[]): (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string> {
   const index = new Map(piece.map((a, i) => [a, i]));
   const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
     const [a, b] = k.split(",").map(Number);
@@ -6988,7 +7075,7 @@ export function scorer(
 }
 
 /** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */
-type Scorer = Score & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
+type Scorer = Score & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => (LabelSide | undefined)[] };
 
 /**
  * A drawing's faults: atoms on each other, bonds crossing, an atom on a

@@ -9,7 +9,7 @@
 import type { Box, FigureDrawn, FigureLetter, Point } from "./drawn";
 import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
-import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
+import { ENDS_AT_BOND, labelText, readFigure, wordsOf, type FigureRead } from "./read";
 import { LEFT_NEAR, onPage, tracePicture, unreadInk } from "./trace";
 import { NORMAL_VALENCES, valenceOrder } from "../chem/perception/hydrogens";
 import { halogens, metal } from "../chem/perception/elements";
@@ -105,6 +105,8 @@ function readOnce(
   const shapes = onPage(t.shapes, at.scale, at.x, at.y);
   const read = readFigure({ paths: [], letters: [...letters], pictures: [] }, reads, known, shapes, true);
   if (!read.atoms.length || !read.bonds.length) return { none: "No structure was found in the picture." };
+  // (a line ending on another bond - a bridge's methyl on a cage's back edge: that bond whole, the end a carbon there, said)
+  for (const i of endsOnBonds(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ENDS_AT_BOND];
   // (ink beside the structure read as nothing: the atom nearest it said)
   for (const [i, said] of unreadInk(read, shapes, known)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), said];
   // (a small piece of carbons alone, no label in it: said - a number or a letter traced may read so - never left out)
@@ -325,6 +327,34 @@ export function inLineCarbons(read: Pick<FigureRead, "atoms" | "bonds">): number
     const turn = Math.abs(Math.atan2((p.x - a.x) * (q.y - a.y) - (p.y - a.y) * (q.x - a.x), (p.x - a.x) * (q.x - a.x) + (p.y - a.y) * (q.y - a.y)));
     const within = Math.hypot(p.x - a.x, p.y - a.y) + Math.hypot(q.x - a.x, q.y - a.y) <= one ? BENT_BONDS : IN_LINE_BONDS;
     return Math.PI - turn <= within ? [i] : [];
+  });
+}
+
+/** How near a line two halves of one bond lie, and how long they are together, in the read's bonds (`endsOnBonds`). */
+const HALVES_IN_LINE = (4 * Math.PI) / 180;
+const HALVES_LONG = [0.88, 1.12] as const;
+
+/**
+ * Where a line ends on another bond of a read, traced as a joint of three: a carbon - no label - with exactly three single bonds, none a
+ * wedge or a hash, two of them in line (`HALVES_IN_LINE`) and together as long as one bond (`HALVES_LONG`). A carbon's own two bonds in line
+ * are each a bond long. The two are made one, past it, and it keeps its third bond: gives those carbons.
+ */
+export function endsOnBonds(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
+  const one = bondAsRead(read);
+  return read.atoms.flatMap((a, i) => {
+    const mine = read.bonds.filter((b) => b.a === i || b.b === i);
+    if (a.label || (a.el && a.el !== "C") || mine.length !== 3 || mine.some((b) => b.order !== 1 || b.stereo || b.bold)) return [];
+    const far = mine.map((b) => (b.a === i ? b.b : b.a));
+    for (const [j, k] of [[0, 1], [0, 2], [1, 2]]) {
+      const [p, q] = [read.atoms[far[j]], read.atoms[far[k]]];
+      const turn = Math.abs(Math.atan2((p.x - a.x) * (q.y - a.y) - (p.y - a.y) * (q.x - a.x), (p.x - a.x) * (q.x - a.x) + (p.y - a.y) * (q.y - a.y)));
+      const long = Math.hypot(p.x - a.x, p.y - a.y) + Math.hypot(q.x - a.x, q.y - a.y);
+      if (Math.PI - turn > HALVES_IN_LINE || long < HALVES_LONG[0] * one || long > HALVES_LONG[1] * one || read.bonds.some((b) => (b.a === far[j] && b.b === far[k]) || (b.a === far[k] && b.b === far[j]))) continue;
+      read.bonds[read.bonds.indexOf(mine[j])] = { ...mine[j], a: far[j], b: far[k] };
+      read.bonds.splice(read.bonds.indexOf(mine[k]), 1);
+      return [i];
+    }
+    return [];
   });
 }
 

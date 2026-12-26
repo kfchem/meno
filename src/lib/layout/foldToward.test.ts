@@ -226,19 +226,21 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
   });
 
   it("folds a short peptide so too, from four residues on, asked square, wide or tall: its N end at the top left of its backbone, whichever way round the fold came", () => {
-    for (const [letters, shape] of [["LAPQ", SQUARE], ["STKPD", SQUARE], ["MYYCNN", SQUARE], ["HVVINVN", SQUARE], ["HAIMRAP", SQUARE], ["RWWYLLQL", SQUARE], ["EDMYTSPDF", WIDE], ["AVRFWDSKIL", WIDE], ["QIRQDTDTGRM", TALL], ["FKSPPNGFCMGDAQR", SQUARE]] as const) {
+    for (const [letters, shape] of [["LAPQ", SQUARE], ["STKPD", SQUARE], ["MYYCNN", SQUARE], ["HVVINVN", SQUARE], ["HAIMRAP", SQUARE], ["RWWYLLQL", SQUARE], ["EDMYTSPDF", WIDE], ["AVRFWDSKIL", WIDE], ["QIRQDTDTGRM", TALL], ["QLRQDTDTGRM", TALL], ["FKSPPNGFCMGDAQR", SQUARE]] as const) {
       const { input, plain, out } = folded(peptide(letters), shape);
       expect(worse(input, plain, out!), letters).toEqual([]);
       // (and the shape is kept to: within half as wide again)
       expect(Math.abs(Math.log((ratio(out!) * shape.h) / shape.w)), letters).toBeLessThan(0.4);
       const chain = by(input, 0, input.atoms.length - 1);
       const [x, y] = [chain.map((a) => out!.x[a]), chain.map((a) => out!.y[a])];
-      // (no further in than a bond and a half; asked tall, its first residues run down and the rest stands to the right; four are one line down)
+      // (no further in than a bond and a half; four are one line down; of the two asked tall, one is turned a quarter - its first residues run down
+      //  and the rest stands to the right -, the other folded as it lay, its first row to the right and the rest under it)
+      const quarter = letters === "QLRQDTDTGRM";
       expect(x[0] - Math.min(...x), letters).toBeLessThan(1.51);
       expect(Math.max(...y) - y[0], letters).toBeLessThan(1.51);
       const [dx, dy] = [x[9] - x[0], y[9] - y[0]];
-      expect((shape === TALL || letters.length === 4 ? -dy : dx) / Math.hypot(dx, dy), letters).toBeGreaterThan(0.8);
-      if (shape === TALL) expect(x[x.length - 1], letters).toBeGreaterThan(x[0]);
+      expect((quarter || letters.length === 4 ? -dy : dx) / Math.hypot(dx, dy), letters).toBeGreaterThan(0.8);
+      if (quarter) expect(x[x.length - 1], letters).toBeGreaterThan(x[0]);
       else expect(y[y.length - 1], letters).toBeLessThan(y[0]);
     }
   });

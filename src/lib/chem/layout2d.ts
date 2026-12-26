@@ -73,10 +73,11 @@ export type Atom = AtomChem & {
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
    * projections/haworthLabels). An element's label with H, put so by the layout where a bond would run through it as its bonds
-   * set its H (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO. Drawn where that side is free
+   * set its H, or another label into it (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO - or over or
+   * under it. Drawn where that side is free
    * (`labelSidesFree`), as a side set by hand is, under it; unset, or not free, its bonds decide.
    */
-  reads?: "left" | "right";
+  reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it: to the left (HO, MeO, HOH2C) or the right (OH, OMe, CH2OH) - an
    * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H, on a line above
@@ -2676,11 +2677,14 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
   // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
   // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
-  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders));
+  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
+  // (a charge written last in parentheses - PO3(2-) - stays last too, raised: the bond runs under it)
+  const signs = (turned && /\(\d[+−-]\)$/.exec(a.el)?.[0]) || "";
+  const el = a.el.slice(0, a.el.length - signs.length);
   const allUnits =
-    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
+    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(el, turned) ?? (turned ? reversedUnits(el) : labelUnits(el)));
   // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
   //  are turned - and no unit of the label: it never takes the atom)
   const charge = allUnits.length > 1 ? trailingCharge(a.el) : null;
@@ -2706,7 +2710,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const before = unitRuns(units.slice(0, at), italic.slice(0, at));
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge ? [chargeRun(charge)] : [])];
+  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
   return { runs, anchor: at > 0 ? before.length : 0 };
 }
 

@@ -77,10 +77,10 @@ export type Atom = EditorAtom & {
    * Which way its label reads where its one bond is upright and either way reads - leftward (HO, HOH2C) or rightward (OH, CH2OH): put so
    * by a Haworth ring's labels where the other way would run into the drawing (projections/haworthLabels; lib/chem/layout2d `Atom.reads`).
    * And an element's label a bond would run through, its H set as its bonds give it: its H put on the row on that side, where no bond of
-   * it leaves that way - NH for an NH stacked on a bond, HO for an OH whose H was on another's wedge - put so by Clean-up's layout.
+   * it leaves that way - NH for an NH stacked on a bond, HO for an OH whose H was on another's wedge -, or over or under it - put so by Clean-up's layout.
    * Clean-up takes it away. Meno's own: the side the chemist sets is `labelSide`, over it.
    */
-  reads?: "left" | "right";
+  reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it from the atom's menu (*Label side*): left (HO, MeO), right (OH, OMe), or
    * its H on a line above or below its symbol (lib/chem/layout2d `Atom.labelSide`). Kept through moves, Clean-up and a Haworth
@@ -155,7 +155,7 @@ export type FlatKept = {
   /** Which drawing it is of: one number for each drawing remembered, none other in its structure the same. */
   of: number;
   /** Where it was in the flat drawing - with its depth, whether it was a centre in space, and which way its label read there - given back. None: only looked at. */
-  was?: { x: number; y: number; z?: number; stereoCentre?: true; reads?: "left" | "right" };
+  was?: { x: number; y: number; z?: number; stereoCentre?: true; reads?: LabelSide };
   /** Where it lay as the chair was drawn: where it must lie still, as the chair lies, for the drawing to be given back - it is not the chair's to move. */
   still?: { x: number; y: number };
   /** One of the ring's atoms: its place round the ring, 0 to 5. */
