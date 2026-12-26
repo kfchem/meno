@@ -4,6 +4,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { styleOf } from "../../../../lib/chem/style";
 import { writeClipboard } from "../../../../lib/clipboard";
 import type { Box } from "../../../../lib/pdf/figures";
+import { lettersTall, textHad, textOf, type PageText } from "../../../../lib/pdf/text";
 import { documentOf, useEditor, useEditorStore } from "../store";
 import type { CompoundSource, DrawnRecord, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
@@ -14,7 +15,7 @@ import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopie
 import { fillOf, fillParts, fillPictures, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
-import { lensDpi, lensPictureOf } from "../utils/lensPicture";
+import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
@@ -30,9 +31,6 @@ const HEAD_PX = 24;
 const BUTTON = "h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray";
 /** How many rows are drawn beyond those in view, each way: none blank as it scrolls. */
 const BEYOND = 4;
-/** How large a caption's picture is shown at most, in px. */
-const CAPTION_MOST = { width: 88, height: 40 };
-
 /** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as - and whether the drawing states stereo that this does not write (`left`) - or why it is written as none (`noSmiles`: a repeat unit whose count is a letter), and why it is to be checked, where it is. */
 type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; noSmiles?: string; check: string | null };
 
@@ -48,12 +46,18 @@ function structurePicture(key: string, part: Model, look: Parameters<typeof draw
   return svg;
 }
 
-/** The size a caption's region is shown at: its own, a point a pixel, made smaller to fit `CAPTION_MOST`. */
-function captionSize(box: Box): { width: number; height: number } {
-  const w = Math.max(box[2] - box[0], 1);
-  const h = Math.max(box[3] - box[1], 1);
-  const k = Math.min(1.5, CAPTION_MOST.width / w, CAPTION_MOST.height / h);
-  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+/** A page's letters: undefined while they are on their way, null where they cannot be had. */
+function useLetters(pdf: string, page: number): PageText | null | undefined {
+  const [looked, look] = useState(0);
+  useEffect(() => {
+    let on = true;
+    const done = () => on && look((n) => n + 1);
+    textOf(pdf, page).then(done, done);
+    return () => {
+      on = false;
+    };
+  }, [pdf, page]);
+  return textHad(pdf, page, () => look((n) => n + 1)) ?? (looked ? null : undefined);
 }
 
 /**
@@ -63,14 +67,20 @@ function captionSize(box: Box): { width: number; height: number } {
  */
 function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (page: number, box: Box) => void }) {
   const region = regionOf(source.named ?? source.caption ?? source.at);
+  return region && <PlacePicture region={region} named={!!source.named} onShow={onShow} />;
+}
+
+/** The picture of a number's place in a PDF, at the size its letters give it: nothing until they are known, so that it never changes its size. */
+function PlacePicture({ region, named, onShow }: { region: NonNullable<ReturnType<typeof regionOf>>; named: boolean; onShow: (page: number, box: Box) => void }) {
   const [, again] = useState(0);
-  if (!region) return null;
+  const letters = useLetters(region.pdf, region.page);
+  if (letters === undefined) return null;
   const box = region.box as Box;
-  const size = captionSize(box);
+  const size = captionSize(box, letters && lettersTall(letters, box));
   const url = lensPictureOf(region.pdf, region.page, box, lensDpi(box, size, window.devicePixelRatio), () => again((n) => n + 1));
   return (
     <button
-      title={source.named ? "Where the PDF names it - show it there" : "Its number in the PDF - show it there"}
+      title={named ? "Where the PDF names it - show it there" : "Its number in the PDF - show it there"}
       onClick={(e) => {
         e.stopPropagation();
         onShow(region.page, box);

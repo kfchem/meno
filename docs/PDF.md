@@ -3044,7 +3044,11 @@ certainty from the set's own port, those to check from its *To check*.
   was.
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
-    drawn from the PDF, never a number Meno writes;
+    drawn from the PDF, never a number Meno writes. Its letters are as tall
+    as the table's own, however large the PDF sets them (lib/pdf/text
+    `lettersTall`: their size, not the caption's height, which may be
+    several lines); where the PDF's words cannot be read, the picture has
+    the size it is printed at, or up to one and a half times that;
   - its drawing as it is on the page, which can be edited there;
   - its SMILES as Meno writes it from the drawing (*A structures set as a
     table*, docs/WORKFLOWS.md); its tip says where the drawing states
