@@ -179,14 +179,14 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
 export const asksNotInRepeat = (else_: string): string => `Inside a Repeat it cannot ask: choose ${else_}`;
 
 /** A step's run put in (`ran`, on the key it is given), with what it left waiting and its answers settled by the questions it met (workflow/asked `askedKept`); without `left`, a step that asked nothing, the run alone. */
-export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }): WorkspaceDocument {
+export function withAsked(x: WorkspaceDocument, id: number, key: string, ran: (input: string) => WorkspaceDocument, left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> }, by = "meno"): WorkspaceDocument {
   const was = stepOf(x, id);
   if (!left || !was) return ran(key);
   const kept = askedKept(ran(key), id, left.asked, left.met);
   // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
   const now = stepOf(kept, id)!;
-  if (inputKey(x, was, "meno") !== key) return kept;
-  return setRan(kept, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, "meno") });
+  if (inputKey(x, was, by) !== key) return kept;
+  return setRan(kept, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, by) });
 }
 
 /**

@@ -24,15 +24,30 @@ export const EVERY = "every";
 export const ASIDE = "aside";
 /** The answer of a row that is in none of the step's exits, and waits no more. */
 export const LEAVE = "leave";
-/** The kinds that can ask, each with the option that says so - or that ask whenever something is not known, where they would else do nothing at all. */
-const ASKS: Partial<Record<StepKind, string | true>> = { stereoisomers: "open", "as-conformers": true, rebond: "several", "compare-bonding": "several", "compare-torsions": "several" };
+/** The option of a step that matches on a property that says what it does where several match (workflow/kinds `severalMatch`). */
+export const SEVERAL = "several";
+/** The kinds that can ask, each with the options that say so - or that ask whenever something is not known, where they would else do nothing at all. */
+const ASKS: Partial<Record<StepKind, readonly string[] | true>> = {
+  stereoisomers: ["open"],
+  "as-conformers": true,
+  rebond: [SEVERAL],
+  "compare-bonding": [SEVERAL],
+  "compare-torsions": [SEVERAL],
+  "atom-map": [SEVERAL],
+  "path-search": [SEVERAL],
+  "saddle-point": [SEVERAL],
+  barrier: [SEVERAL],
+};
 
-/** Whether a step of `kind` so set asks: by an option its card shows as it is set. */
-export const asks = (kind: StepKind, options: OptionValues | undefined): boolean => {
+/** Whether a step of `kind` so set asks: by an option its card shows as it is set - `of`, by that one. */
+export const asks = (kind: StepKind, options: OptionValues | undefined, of?: string): boolean => {
   const by = ASKS[kind];
   if (by == null || by === true) return by === true;
-  const when = kindInfo(kind).options?.find((o) => o.id === by)?.when;
-  return options?.[by] === ASK && (!when || when.in.includes(options[when.id] as string));
+  const { options: its = [], own = [] } = kindInfo(kind);
+  return by.some((id) => {
+    const when = [...its, ...own].find((o) => o.id === id)?.when;
+    return (of == null || id === of) && options?.[id] === ASK && (!when || when.in.includes(options[when.id] as string));
+  });
 };
 
 /** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
@@ -50,9 +65,9 @@ export function rowOf(e: Pick<DrawnEntry, "place" | "drawn" | "record">): string
  * the same one, and is never carried over to another.
  */
 export const questionOf = (e: DrawnEntry, open: Open): AskedQuestion => questionOn(rowOf(e), open);
-/** The question about the row known by `row` (`questionOf`): of an entry in 3D, workflow/entryRows `entryRow`. */
-export function questionOn(row: string, open: Open): AskedQuestion {
-  const text = JSON.stringify([open.kind, row, open.atoms, open.bonds, open.choices, open.every]);
+/** The question about the row known by `row` (`questionOf`): of an entry in 3D, workflow/entryRows `entryRow`. A match hangs besides on what is matched - which input, on which value, as it is said -, and on `also`, what goes with the row. */
+export function questionOn(row: string, open: Open, also: readonly string[] = []): AskedQuestion {
+  const text = JSON.stringify([open.kind, row, open.atoms, open.bonds, open.choices, open.every, ...(open.kind === "match" ? [open.said, ...also] : [])]);
   return { key: `${hash(text).toString(36)}-${hash(text, 0x01000193).toString(36)}`, row, ...open };
 }
 

@@ -160,14 +160,14 @@ vi.mock("../../../../lib/calc/asks", async (actual) => {
   };
 });
 
-import type { Molecule3D } from "./types";
+import type { Molecule3D, WorkflowStep } from "./types";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import type { Option } from "../../../../lib/options";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useInstalled } from "../../../../lib/plugins/installed";
-import { createWorkspaceDocument, addMolecule3d } from "../document";
+import { createWorkspaceDocument, addMolecule3d, type WorkspaceDocument } from "../document";
 import { readWorkflow } from "../workflow/saved";
 import { jobsToKeep } from "../workflow/keptJobs";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -927,6 +927,58 @@ describe("a step that runs a plugin's program", () => {
     await st().lookAtJobs();
     await Promise.all([a, b, c]);
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true });
+  });
+
+  it("asks which of several ends a start's path goes to: those wait, the rest run, and what was asked comes with their results", async () => {
+    useReaders.setState({ state: { quanta: "added", tightbind: "added" }, problem: {} });
+    installedAt.quanta = "/Applications/quanta_4/quanta";
+    const job = { program: "quanta", args: ["input.inp"], files: [{ name: "input.inp", text: "# TB2 PATH-SADDLE\n" }], reads: [] };
+    for (let k = 0; k < 2; k++) worker.prepare.mockImplementationOnce(async (_kind: unknown, sent: unknown) => ({ jobs: (sent as unknown[]).map((_e, i) => ({ ...job, entries: [i] })) }) as never);
+    const { doc, st } = editor();
+    const calc = { readers: ["manyread 2.0"], program: "Quanta", method: "TB-2", optimised: true };
+    // (starts of A and B; two ends of A and one of B)
+    const water = (dy: number, species: string, x: number, y: number) => {
+      const w = doc.getState().molecules3d![0];
+      return { atoms: w.atoms.map((a, i) => (i === 1 ? { ...a, y: a.y + dy } : a)), bonds: w.bonds, calc, at: { x, y }, properties: [{ species: { value: species, unit: "none" as const, status: "computed" as const } }] };
+    };
+    const all = [water(0, "A", 0, 0), water(0.01, "B", 0, 6), water(0.3, "A", 20, 0), water(0.31, "A", 20, 6), water(0.32, "B", 20, 12)];
+    doc.edit("starts and ends", (d) => all.reduce<WorkspaceDocument>((x, m) => addMolecule3d(x, m), { ...d, molecules3d: [] }));
+    const [starts, ends] = [st().addSet({ x0: -3, y0: -3, x1: 3, y1: 9 }), st().addSet({ x0: 17, y0: -3, x1: 23, y1: 15 })];
+    const step = st().addStep("path-search", "quanta", 40, 0);
+    st().updateStep(step, { options: { pairs: "property", property: "species", several: "ask" } });
+    st().connect({ set: starts }, step, "start");
+    st().connect({ set: ends }, step, "end");
+    const at = () => st().steps.find((x) => x.id === step)!;
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect([asked.started.length, at().running?.asks?.waits]).toEqual([1, 1]);
+    const file = JSON.parse(JSON.stringify({ sets: st().sets, steps: st().steps, wires: st().wires })) as unknown;
+    expect(readWorkflow(file)!.steps.find((x) => x.id === step)!.running!.asks).toEqual(at().running!.asks);
+    end(1, "failed");
+    await st().lookAtJobs();
+    await ran;
+    // (the one that waits is in no exit, not failed: its question kept with the run)
+    expect(at().ran!.said).toMatch(/ \u00b7 1 to answer$/);
+    const [q] = at().ran!.asked!;
+    expect([q.kind, q.said, q.choices.length]).toEqual(["match", "2 entries of End have its species, A", 2]);
+    st().answerQuestions(step, [{ key: q.key, choice: q.choices[1] }]);
+    void st().runStep(step);
+    await settle();
+    await settle();
+    const sent = worker.prepare.mock.calls[worker.prepare.mock.calls.length - 1][1] as { end?: { atoms: { y: number }[] } }[];
+    expect([sent.length, at().running?.asks?.waits]).toEqual([2, 0]);
+    // (all of them waiting: nothing sent, nothing failed)
+    const only = st().addStep("path-search", "quanta", 40, 40);
+    st().updateStep(only, { options: { pairs: "property", property: "species", several: "ask" } });
+    st().connect({ set: st().addSet({ x0: -3, y0: -3, x1: 3, y1: 3 }) }, only, "start");
+    st().connect({ set: ends }, only, "end");
+    await st().runStep(only);
+    expect(st().steps.find((x) => x.id === only)!.ran).toMatchObject({ ok: true, said: "1 to answer", asked: [{ kind: "match" }] });
+    // (and inside a Repeat it asks nothing, and says why)
+    doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [only] } as WorkflowStep] }));
+    await st().runStep(only);
+    expect(st().steps.find((x) => x.id === only)!.ran).toMatchObject({ ok: false, said: "Inside a Repeat it cannot ask: choose Set aside" });
   });
 
   it("runs a path search on conformer sets, each conformer an entry - paired in order, a job each, each sent its end - and refuses each with each past its most pairs", async () => {

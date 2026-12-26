@@ -30,6 +30,7 @@ import { convergedOf, heldWhy } from "./converged";
 import { compoundLetter, entryOfSet, imaginaryOf, THERMO_PROPERTIES, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
+import type { MatchAsks } from "./matchAsked";
 import { pairEntries, type Pairing } from "./pairs";
 
 /** Which energy a barrier is of: the free energy G, or the electronic energy E. */
@@ -203,10 +204,10 @@ function ofWords(p: Property, energy: BarrierEnergy, free: string): string {
 }
 
 /** *Barrier*: each saddle point, paired with its start as `o` says, with its barrier written on it; those it cannot have one out of Failed, saying why. */
-export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEntry[], holds: Holds3D, o: BarrierOptions): Outcome3D {
+export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEntry[], holds: Holds3D, o: BarrierOptions, asks?: MatchAsks): Outcome3D {
   const needs = barrierNeeds({ energy: o.energy, free: o.free, pairs: o.pairs, property: o.property });
   if (needs) return { ok: false, said: needs };
-  const paired = pairEntries(saddles, starts, o.pairs, o.property, { first: "Saddle points", second: "Starts", one: "saddle point", other: "start", unlike: () => null });
+  const paired = pairEntries(saddles, starts, o.pairs, o.property, { first: "Saddle points", second: "Starts", one: "saddle point", other: "start", unlike: () => null }, undefined, asks);
   if ("why" in paired) return { ok: false, said: paired.why };
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
@@ -227,5 +228,5 @@ export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEnt
       : values.length
         ? `${values.length} of ${paired.entries.length} given ${symbol}, ${Math.min(...values).toFixed(2)} to ${Math.max(...values).toFixed(2)} kcal/mol (${of})`
         : `none of ${paired.entries.length} given ${symbol}`;
-  return { ok: true, holds, kept, aside, said: `${shown}${aside.length ? ` · failed ${aside.length}` : ""}` };
+  return { ok: true, holds, kept, aside, said: `${shown}${aside.length ? ` · failed ${aside.length}` : ""}${paired.waits ? ` · ${paired.waits} to answer` : ""}`, ...(paired.left ? { left: paired.left } : {}) };
 }

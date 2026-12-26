@@ -389,6 +389,9 @@ function readRunning(v: unknown): StepRunning | undefined {
   // (the lone atoms it passed through as they came: kept to be brought in when it ends)
   const passedIn = (r as { passed?: unknown }).passed;
   const passed = Array.isArray(passedIn) ? [...new Set(passedIn.filter((i): i is number => Number.isInteger(i) && i >= 0))] : [];
+  const a = (r as { asks?: { asked?: unknown; waits?: unknown; met?: unknown; answers?: unknown } | null }).asks;
+  const answers = readAnswers(a?.answers);
+  const asks: StepRunning["asks"] = a && Array.isArray(a.met) ? { asked: readAsked(a.asked), waits: isNum(a.waits) ? a.waits : 0, met: a.met.filter((k): k is string => typeof k === "string"), ...(answers ? { answers } : {}) } : undefined;
   return jobs.length
     ? {
         at: r.at,
@@ -401,6 +404,7 @@ function readRunning(v: unknown): StepRunning | undefined {
         ...(typeof paired === "string" && paired ? { paired: paired.slice(0, 300) } : {}),
         ...(refused.length ? { refused } : {}),
         ...(passed.length ? { passed } : {}),
+        ...(asks ? { asks } : {}),
         ...(adopted ? { adopted } : {}),
       }
     : undefined;

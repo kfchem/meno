@@ -1138,8 +1138,18 @@ stereoisomer is meant, and only of the structures that leave something open.
   one alone had matched, and says which and who chose it (`match_chosen`).
   Two that match and are one geometry are told apart by no answer: the entry
   is set aside, as without the option. A question one of whose entries comes
-  in no more asks nothing till the next run. *Atom map* and the steps that
-  pair two inputs (workflow/pairs) do not ask this.
+  in no more asks nothing till the next run. *Atom map*, *Path search*,
+  *Barrier* and *Optimise to a saddle point* with its sides have the same
+  choice, matching on a property (workflow/pairs `matchesOf`). An entry that
+  waits is in no exit and no job is started for it; it is not counted among
+  those mapped. A guess that several match on both sides is asked about each
+  apart, and goes on once both are answered; one with nothing to pair with on
+  one side is refused, and not asked about the other. A step that runs a
+  program starts the jobs of the rest at once, and asks when they have ended:
+  what it asked, and the answers it ran on, are kept with the run under way
+  (`StepRunning.asks`), so that an answer given meanwhile loses none of its
+  results. The choice left at *Set aside* is no part of what a step ran on, so
+  a run made before there was a choice is not said to have changed.
 - **What a choice is drawn as**: a stereoisomer is laid out from its SMILES;
   an entry, and a map on its pair, are drawn from the entries that come in
   now (workflow/entryRows `choicesDrawn`), by the same layers, so that a file

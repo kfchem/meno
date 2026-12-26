@@ -1381,6 +1381,8 @@ export type StepRunning = {
   paired?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
   refused?: { entry: number; kind: FailureKind; why: string }[];
+  /** Of a step that asks: the questions it left waiting, how many of what came in wait, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */
+  asks?: { asked: AskedQuestion[]; waits: number; met: string[]; answers?: WorkflowStep["answers"] };
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */
   passed?: number[];
 };

@@ -186,6 +186,7 @@ const PAIRS_OWN: readonly Option[] = [
     default: "order",
   },
   { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+  severalMatch("pairs"),
 ];
 
 /** How many pairs *Path search*'s each with each makes at most: its own, as every pair is a path search run (workflow/mostPairs). */
@@ -1210,6 +1211,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         // (no default: whether an input's entries are each a side of its own, or one side together, is the chemist's - a reaction's products, or its reactants)
         id: "moleculesAre",

@@ -7,7 +7,8 @@ import { entryRow } from "../workflow/entryRows";
 import { setEntries, setMolecules } from "../workflow/entries";
 import { inputsOf, type StepKind } from "../workflow/kinds";
 import { readWorkflow } from "../workflow/saved";
-import { resultOf, stateOf } from "../workflow/flow";
+import { inputKey, resultOf, stateOf } from "../workflow/flow";
+import { programEntries } from "../workflow/programs";
 import { matchesAsked } from "../workflow/matchAsked";
 import { MATCH_CHOSEN } from "../workflow/structureSteps";
 
@@ -71,6 +72,72 @@ describe("several entries of the other input match on a property", () => {
       await p.run();
       expect([exits(), p.wait().waiting.length]).toEqual([[2, 1], 0]);
     });
+
+  const PAIRING = [
+    ["atom-map", { reference: "property", moleculesAre: "each", referenceIs: "each", bonds: "change" }, "1 of 1 mapped, 2 to answer", "2 of 2 mapped, 1 to answer", [2, 0]],
+    // (of ozones no program worked out: a pair answered is taken, and fails for what it is)
+    ["barrier", { pairs: "property" }, "none of 1 given \u0394G\u2021 \u00b7 failed 1 \u00b7 2 to answer", "none of 2 given \u0394G\u2021 \u00b7 failed 2 \u00b7 1 to answer", [0, 2]],
+  ] as const;
+  for (const [kind, options, said, then, gave] of PAIRING)
+    it(`${kind}: set to ask, those wait in no exit; one answered is paired with the entry chosen, and says so`, async () => {
+      const p = page(kind, { ...options, several: "ask" });
+      const results = () => (p.doc.getState().sets ?? []).filter((x) => x.made?.step === p.step && x.made.exit !== "changes").map((x) => p.given(x.made!.exit));
+      await p.run();
+      expect([p.at().ran!.said, p.wait().waiting.map((w) => [w.place, w.question.choices])]).toEqual([said, [[0, [p.row(0), p.row(1)]], [2, [p.row(0), p.row(1)]]]]);
+      p.answer(p.row(1));
+      await p.run();
+      expect([p.at().ran!.said, results().map((r) => r.length)]).toEqual([then, gave]);
+      expect(results().flat().flatMap((e) => e.properties?.[MATCH_CHOSEN]?.value ?? [])).toEqual(["b #1, chosen by you"]);
+      // (not set to: set aside or failed, saying how many match, as before)
+      p.st().updateStep(p.step, { options: { property: "species", ...options } });
+      await p.run();
+      expect([p.at().ran!.asked, results()[1].length]).toEqual([undefined, kind === "barrier" ? 3 : 2]);
+    });
+
+  it("a saddle point's guess waits on each side several match, each asked about apart; one with no side to pair with on the other is refused, and not asked about", () => {
+    const [a, b] = [ozone(1, 0, "A", [1, 2]), ozone(2, 0, "B", [1, 2], 0.01)];
+    const sides = [ozone(4, 60, "A", [1, 2], 0.03), ozone(5, 60, "A", [2, 1], 0.04), ozone(6, 60, "B", [1, 2], 0.05), ozone(7, 60, "B", [2, 1], 0.06)];
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    doc.edit("add", (d) => ({ ...d, molecules3d: [a, b, ...sides, ...sides.slice(0, 2).map((m, i) => ({ ...m, id: 20 + i, at: { x: 6 * i, y: 120 } }))], nextMolecule3dId: 100 }));
+    const step = st().addStep("saddle-point", "none", 120, 0);
+    for (const [port, y] of [["guesses", 0], ["reactant", 60], ["product", 120]] as const) st().connect({ set: st().addSet({ x0: -10, y0: y - 10, x1: 60, y1: y + 10 }) }, step, port);
+    const options = { pairs: "property", property: "species", several: "ask" };
+    const now = (answers?: WorkflowStep["answers"]) => {
+      const t = programEntries(doc.getState(), step, "saddle-point", options, answers);
+      if (!t || "why" in t) throw new Error("nothing taken");
+      return t;
+    };
+    const first = now();
+    // (B: no product side has its species - refused, though two reactant sides match)
+    expect([first.entries.length, first.refused.map((r) => r.why), first.waits]).toEqual([1, ["b #1 is paired with no product side: no entry of Product side has its species, B"], 1]);
+    const [r, q] = first.left!.asked;
+    expect([first.left!.asked.length, r.said, q.said]).toEqual([2, "2 entries of Reactant side have its species, A", "2 entries of Product side have its species, A"]);
+    // (the two sides hold the same two geometries: two questions all the same)
+    expect([r.choices, r.key === q.key]).toEqual([q.choices, false]);
+    // (one answered: it still waits for the other; both, it is one guess with the sides chosen)
+    const one = { [r.key]: { choice: r.choices[0], at: 1 } };
+    expect([now(one).waits, now(one).left!.asked.map((x) => x.key)]).toEqual([1, [q.key]]);
+    const both = now({ ...one, [q.key]: { choice: q.choices[1], at: 1 } });
+    expect([both.waits, entryRow(both.entries[0].sides!.reactant), entryRow(both.entries[0].sides!.product), both.entries[0].properties![MATCH_CHOSEN].value]).toEqual([0, r.choices[0], q.choices[1], "a #1, chosen by you; b #1, chosen by you"]);
+  });
+
+  for (const [kind, options] of [...ASKING.map(([kind, by]) => [kind, { [by]: "property" }] as const), ...PAIRING.map(([kind, options]) => [kind, options] as const)])
+    it(`${kind}: inside a Repeat it asks nothing, and says why`, async () => {
+      const p = page(kind, { ...options, several: "ask" });
+      p.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 100, y: 0, holds: [p.step] } as WorkflowStep] }));
+      await p.run();
+      expect(p.at().ran).toMatchObject({ ok: false, said: "Inside a Repeat it cannot ask: choose Set aside" });
+      expect([p.at().ran!.asked, p.wait().waiting]).toEqual([undefined, []]);
+    });
+
+  it("a run made before there was a choice of what is done where several match is one of the same", () => {
+    const p = page("barrier", { pairs: "property" });
+    const key = (options: Record<string, string>) => inputKey(p.doc.getState(), { ...p.at(), options: { pairs: "property", property: "species", ...options } }, "meno");
+    expect([key({}), key({ several: "aside" }), key({ several: "ask" }) === key({})]).toEqual(["1kbac86", "1kbac86", false]);
+  });
 
   it("asks nothing unless it is set to: those set aside, saying why, as before", async () => {
     const p = page("rebond", { pairs: "property" });

@@ -16,7 +16,7 @@ import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filt
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
-import type { Asking, LeftAsked } from "./matchAsked";
+import { matchAsks, type Asking, type LeftAsked } from "./matchAsked";
 import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, mergedSet, atomMapSet, rebondedSet, restrainedSet, SET_ASIDE, speciesSet, taggedSet, comparedTorsionsSet, withSaid } from "./structureSteps";
 import type { Table } from "../../../../lib/table";
 import { positionIds, substituted } from "./substituents";
@@ -149,11 +149,11 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
         pairs: o.pairs === "each" ? "each" : o.pairs === "property" ? "property" : "order",
         property: String(o.property ?? ""),
         symmetry: o.symmetry === "left-out" ? "left-out" : "as-read",
-      });
+      }, matchAsks(asking));
     case "compare-torsions":
       return comparedTorsionsSet(a.entries, b.entries, a.holds, o, asking);
     case "atom-map":
-      return atomMapSet(a.entries, b.entries, a.holds, o);
+      return atomMapSet(a.entries, b.entries, a.holds, o, undefined, asking);
     default:
       return { ok: false, said: "Meno does not do this itself on two inputs" };
   }
