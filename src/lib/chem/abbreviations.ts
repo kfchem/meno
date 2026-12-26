@@ -27,7 +27,7 @@ import { kekuleOrders } from "./kekulize";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
-import { VALENCE } from "./formula";
+import { countWithin, VALENCE } from "./formula";
 import { CARRIERS } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 import { residueEnded, residueRead } from "./residueTable";
@@ -692,10 +692,13 @@ function groupBy(label: string): Abbreviation | undefined {
   return undefined;
 }
 
+/** Whether a label is a group bound by one bond, for a longer label it ends (./formula `countWithin`). */
+const oneBondGroup = (label: string): boolean => groupStructure(label)?.attach.length === 1;
+
 /** The groups a condensed formula is read with (./chain): each by its name, whole - no Cp, which is only on a metal. */
 const GROUPS_IN_CHAINS: GroupsAt = {
   // (a thiocyanate at a group's end is one group, with its count: PSCN2 is P(SCN)2, no P with an =S and two CN)
-  at: (text, i) => (i > 0 ? /^(?:SCN|SeCN)(?=\d|\)|$)/.exec(text.slice(i))?.[0] : undefined) ?? groupLabels().find((l) => l.length > 1 && l !== "Cp" && nameAt(text, i, l)),
+  at: (text, i) => (i > 0 ? /^(?:SCN|SeCN)(?=\d|\)|$)/.exec(text.slice(i))?.[0] : undefined) ?? (countWithin(text, i, oneBondGroup) ? undefined : groupLabels().find((l) => l.length > 1 && l !== "Cp" && nameAt(text, i, l))),
   smiles: (l) => {
     const smiles = (BY_LABEL.get(l) ?? custom.get(l) ?? prefixedGroupOf(l))?.smiles;
     // (one not written from its "*" is no piece of a chain: `starFirst`)

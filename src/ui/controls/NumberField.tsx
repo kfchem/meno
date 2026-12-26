@@ -2,7 +2,8 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { DURATION, EASE } from "../theme/motion";
 import { KEPT_ON_LEAVING } from "./keptOnLeaving";
-import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, type NumberEvent } from "./number";
+import Takes from "./Takes";
+import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, takesSaid, type NumberEvent } from "./number";
 
 /** How long a refused number's field is marked, the number it went back to fading in. */
 const REFUSED_MS = 1600;
@@ -14,7 +15,8 @@ const REFUSED_MS = 1600;
  * first digit taken out and another typed; Enter or leaving it sets the
  * number, where it is one the field takes, and otherwise goes back to the
  * last good one, fading in, its border a moment in the colour of
- * attention (what it takes is said as the pointer rests on it). Escape goes back
+ * attention, what it takes said under it as long (./Takes; and as the
+ * pointer rests on it). Escape goes back
  * to it - and, with nothing typed to take back, is left to close what the
  * field is in. Up and down step it (no browser steppers: a text field).
  */
@@ -84,6 +86,7 @@ export default function NumberField({
     [],
   );
   return (
+    <>
     <input
       ref={field}
       type="text"
@@ -92,7 +95,7 @@ export default function NumberField({
       aria-invalid={draft.refused || undefined}
       data-asked={autoFocus || undefined}
       {...KEPT_ON_LEAVING}
-      title={rangeSaid(range) || undefined}
+      title={(!draft.refused && rangeSaid(range)) || undefined}
       value={draft.text}
       placeholder={draft.text === "" ? placeholder : undefined}
       spellCheck={false}
@@ -121,5 +124,7 @@ export default function NumberField({
         className,
       )}
     />
+    <Takes field={field} refused={draft.refused} said={takesSaid(range)} />
+    </>
   );
 }

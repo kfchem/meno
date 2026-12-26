@@ -11,7 +11,8 @@ import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
 import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
 import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
-import { cardState } from "./cardState";
+import { cardState, runningFor, type CardState } from "./cardState";
+import { useSeconds } from "../../../controls/seconds";
 import { renderWords } from "../render/renders";
 import { COPYABLE } from "../hooks/useKeepUnselected";
 import { settingLines, settingWhole, WORDS_COL } from "../pageGl/cardFace";
@@ -141,9 +142,15 @@ const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopC
 const TONE_CLASS = { quiet: "text-gh-gray", base: "text-accel-base", attention: "text-accel-accent" } as const;
 
 /** What a state says, with its icon and its words' colour (cardState). */
-export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true; why?: string } {
+export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true; why?: string; clock?: CardState["clock"] } {
   const c = cardState(...args);
-  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}), ...(c.why ? { why: c.why } : {}) };
+  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}), ...(c.why ? { why: c.why } : {}), ...(c.clock ? { clock: c.clock } : {}) };
+}
+
+/** How long a step has run, going on by the second as its face's does (pageGl/RunningClocks). */
+function RunFor({ since }: { since: number }) {
+  const [s] = useSeconds([since]);
+  return <>{runningFor(s)}</>;
 }
 
 export type StepCardProps = {
@@ -276,9 +283,16 @@ export default function StepCard(p: StepCardProps) {
             <span
               {...(line.tone === "text-accel-accent" ? COPYABLE : {})}
               className={clsx("mt-1.5 line-clamp-2 text-[11px] leading-4 transition-colors duration-200 ease-meno", line.tone, line.tone === "text-accel-accent" && "select-text")}
-              title={[line.text, p.step.ran?.named].filter(Boolean).join("\n")}
+              title={[line.clock ? "" : line.text, p.step.ran?.named].filter(Boolean).join("\n")}
             >
-              {line.text}
+              {line.clock ? (
+                <>
+                  <RunFor since={line.clock.since} />
+                  {line.text.slice(line.clock.words.length)}
+                </>
+              ) : (
+                line.text
+              )}
             </span>
             {said && (
               <>

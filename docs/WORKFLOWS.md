@@ -1708,12 +1708,17 @@ no step after it would have anything to work on.
 | --- | --- | --- |
 | Ready | none, grey words | *Ready* |
 | Waiting | a clock, grey | *Waiting · 2nd* - its place in the queue |
-| Running | turning, the base colour | *Running 1:12*, or *Running · 7 of 81*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
+| Running | turning, the base colour | *Running 1:12*, going on by the second, or *Running · 7 of 81*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
 | Done | a tick, the base colour | *2:03 · E −42.108710 Eh* (its electronic energy), or *81 of 81*, or *23 kept* - how long, and the number the step is for |
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31*; and, as nothing of a stopped run comes in, whose results stand under it, where any do: *Stopped after 0:31 · results from 14:02* (`earlierRuns.ts` `resultsFrom`). So too *Failed · results from 14:02*, where a run failed with nothing brought in |
 | Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
+
+The time goes on by one timer for the page (`ui/controls/seconds`), which
+stands only while something says how long it has gone on; as a second
+passes, that line alone is drawn again (`pageGl/RunningClocks`). It is not
+said again in the tip of the card's state, where it would stand still.
 
 ### A job that writes nothing
 

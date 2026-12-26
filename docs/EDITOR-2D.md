@@ -3769,6 +3769,11 @@ All hover-based, as above.
   cleaned up it stays the compound it was: with its two neighbours on
   each other's side, C(O)O is written OC(O), and laid upright it holds
   its group (`chem/labelOutward` `linkersKept`).
+  A count is of what stands right before it: the 2 of PNCO2Me is the CO2's,
+  P-N-CO2Me, and two isocyanates are written with their parentheses,
+  P(NCO)2Me (`lib/chem/formula` `countWithin`). As written, the N of
+  PNCO2Me has a bond too few, so it is words; PNHCO2Me and PN(Me)CO2Me are
+  read. PNCO2, with no CO2 that could end so, stays P(NCO)2.
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron

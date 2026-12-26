@@ -26,6 +26,13 @@ const DEUTERIUM: GroupStructure = { atoms: [{ el: "H", isotope: 2, hs: 0 }], bon
 export type GroupAt = (text: string, i: number) => string | undefined;
 
 /**
+ * Whether the 2 after an NCO or an NCS at `i` is a CO2's or a CS2's, not the group's: where all that is left after the N is a group of its
+ * own (`group`) - PNCO2Me is P, N and CO2Me, as it is written, and P(NCO)2Me wants its parentheses. SiNCO2Me2 has no such end, nor PNCO2,
+ * and a halogen (PNCO2Cl) is the first atom's.
+ */
+export const countWithin = (text: string, i: number, group: (label: string) => boolean): boolean => /^NC[OS]2(?!F|Cl|Br|I)./.test(text.slice(i, i + 6)) && group(text.slice(i + 1));
+
+/**
  * A formula's parts, each as often as its count, or null where it is not
  * read through into groups (found by `groupAt`; a group as long as an
  * element's symbol is the group; a group's in parentheses, OAc in B(OAc)3,
@@ -49,7 +56,7 @@ export function partsOf(text: string, groupAt: GroupAt, groupOf: (label: string)
       if (!found) return null;
       i = j + 1;
     } else {
-      const group = groupAt(text, i);
+      const group = countWithin(text, i, (l) => groupOf(l)?.attach.length === 1) ? undefined : groupAt(text, i);
       const el = [text.slice(i, i + 2), text[i]].find((e) => e in VALENCE && text.startsWith(e, i));
       // (deuterium, D - not the start of Dy, Db or Ds - wherever an H could stand: an atom of its own, written [2H] (CDCl3, D2O))
       if (text[i] === "D" && !/[a-z]/.test(text[i + 1] ?? "") && !group) {

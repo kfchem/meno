@@ -9,6 +9,7 @@
  * words in its tip), not in the line.
  */
 import { quietSaid } from "../../../../lib/jobs";
+import { secondsFrom } from "../../../controls/seconds";
 import { clock } from "./programs";
 import type { StepState } from "./flow";
 
@@ -19,6 +20,8 @@ export type CardState = {
   icon?: "waiting" | "running" | "stopped" | "done" | "failed";
   turning?: true;
   text: string;
+  /** How long it has run, where `text` says it, as its first words: since when, and those words as they are in `text` - gone on with by the second (pageGl/RunningClocks). */
+  clock?: { since: number; words: string };
   tone: "quiet" | "base" | "attention";
   /** Why it failed, or why it cannot run: said in the mark beside the card's top right corner, its state's line kept short. */
   why?: string;
@@ -26,6 +29,9 @@ export type CardState = {
 
 /** What a step's card says where it would say *Ready*, but cannot run: why, in its mark (`CardState` `why`). */
 export const CANNOT_RUN = "Cannot run";
+
+/** How long a step has run, on its card, `seconds` gone. */
+export const runningFor = (seconds: number) => `Running ${clock(seconds * 1000)}`;
 
 /** A place in the queue, as it is said: 1st, 2nd, 3rd, 4th... */
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -48,13 +54,17 @@ export function cardState(state: StepState, said: string | undefined, run: RunPl
       return { text: "Ready", tone: "quiet" };
     case "waiting":
       return { icon: "waiting", text: run?.place ? `Waiting · ${ordinal(run.place)}` : "Waiting", tone: "quiet" };
-    case "running":
+    case "running": {
+      const several = run && run.total > 1;
+      const words = several ? `Running · ${run.ended} of ${run.total}` : runningFor(run?.since != null ? secondsFrom(run.since, now) : 0);
       return {
         icon: "running",
         turning: true,
-        text: `${run && run.total > 1 ? `Running · ${run.ended} of ${run.total}` : `Running ${clock(run?.since != null ? now - run.since : 0)}`}${run?.quiet != null ? ` · ${quietSaid(run.quiet)}` : ""}`,
+        text: `${words}${run?.quiet != null ? ` · ${quietSaid(run.quiet)}` : ""}`,
+        ...(!several && run?.since != null ? { clock: { since: run.since, words } } : {}),
         tone: "base",
       };
+    }
     case "stopped":
       return { icon: "stopped", text: `${said ?? "Stopped"}${standing}`, tone: "quiet" };
     case "done":

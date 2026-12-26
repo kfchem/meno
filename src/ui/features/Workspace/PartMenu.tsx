@@ -16,6 +16,8 @@ import { guideNotice } from "../../../lib/guide/guide";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName } from "./utils/orbitals";
 import ScrollRail from "../../controls/ScrollRail";
+import { takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
@@ -295,10 +297,13 @@ function ScopeLine({ text }: { text: string }) {
 function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) => void }) {
   const [typed, setTyped] = useState(() => String(from));
   const ok = compoundNumberTyped(typed) != null;
+  const field = useRef<HTMLInputElement>(null);
   return (
     <>
       <span className="text-xs text-gh-gray">Start at</span>
+      <Takes field={field} refused={!ok} said={takesSaid({ min: 1, whole: true })} />
       <input
+        ref={field}
         aria-label="Start at"
         inputMode="numeric"
         autoFocus

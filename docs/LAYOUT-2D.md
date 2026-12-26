@@ -2852,7 +2852,9 @@ chem/tiedTo):
   bond from the chain to an OTBS leaves the OTBS to be written. A ring
   drawn bonded to a metal atom by atom, which Clean-up draws as one bond
   to the ring, takes an arrow on one of those bonds over to that one
-  (document `relayout`), and it holds nothing.
+  (document `relayout`), and it holds nothing. An arrow from one of those
+  bonds to another runs from that one bond to where the other was, the
+  gap between the metal and the ring's atom.
 - **An orbital.** The atom one is on goes into no label, and of a bond one
   is on, no label takes in both atoms: a phenyl with a p orbital on one of
   its atoms is drawn, and the rest of its structure written as before. One
@@ -3718,8 +3720,9 @@ leaves in doubt (EDITOR-2D.md, *A group held under its label*).
   taken off: they did not say its configuration (" and why ")." The tip
   says "1 atom's wedges taken off: they said no configuration (ringed)".
   One undo brings the drawing back, wedges and all. A wedge put back at
-  the centre, or anything else changed at it, takes the ring away. A
-  structure placed is still refused so: what nobody drew is not stripped
+  the centre, or anything else changed at it, takes the ring away; a
+  later Clean-up, which may draw a neighbour's wedge on its bond, does
+  not. A structure placed is still refused so: what nobody drew is not stripped
   of its wedges.
 - **A drawing kept as it came.** A plugin's drawing refused at placement
   is kept as it came; the configuration the plugin gave beside it is kept

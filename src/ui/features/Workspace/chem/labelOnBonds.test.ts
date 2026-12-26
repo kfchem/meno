@@ -401,6 +401,15 @@ describe("typed on an atom", () => {
     expect(read(s().model)).toMatchObject({ key: keyOf(drawnOut("CCC(C)O")), formula: "C4H10O" });
   });
 
+  it("PNCO2Me on a double bond is said to be words, never taken for P(NCO)2Me without a word", () => {
+    const { s } = page(chain("C", "C", "C"));
+    s().setBondOrder(102, 2);
+    s().writeLabel([3], "PNCO2Me");
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toMatch(/^Kept as words: PNCO2Me /);
+    words(s().model, "PNCO2Me");
+  });
+
   it("one left with one of its two bonds is said to be words until the other is drawn, however the bond went, and undo makes it the group again", () => {
     const TEXT = "Kept as words: CHOH takes two bonds, and now has one: it is kept as words until the other is drawn. Undo brings back what was deleted.";
     type Store = ReturnType<ReturnType<typeof page>["s"]>;
