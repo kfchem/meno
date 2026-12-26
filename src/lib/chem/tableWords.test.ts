@@ -78,7 +78,7 @@ describe("a table set", () => {
   });
 
   it("breaks a cell's words at each width as words of that width are broken, whatever width came before", () => {
-    const texts = ["one two three four", "2,4,6-trimethylbenzaldehyde in THF", `a${CELL_BREAK}bb cc dd`, "12) an item of a list of them", "at 25 \u00b0C, H2O (3 equiv)"];
+    const texts = ["one two three four", "2,4,6-trimethylbenzaldehyde in THF", `a${CELL_BREAK}bb cc dd`, "12) an item of a list of them", "at 25 \u00b0C, H2O (3 equiv)", "Pd(OAc)2 (5 mol%), K2CO3"];
     const [style, no] = [{ from: 0, to: 3, bold: true as const }, { x: 0, y: 0 }];
     // (narrower, wider, narrower: none in order)
     const widths = Array.from({ length: 60 }, (_, i) => 12 + ((i * 37) % 60) * 2.3);
@@ -97,6 +97,9 @@ describe("a table set", () => {
           });
           expect(laid.xs[1], said).toBeCloseTo(w + columnGap(10), 9);
         }
+    // (a formula in a column narrower than it: its counts low, on either line)
+    const formula = tableLaid(table([["Pd2(dba)3", "c"]], { widths: [40, null] }), 10).cells[0][0].items;
+    expect(formula.map((t) => t.runs!.map((r) => (r.sub ? "_" : "") + r.text).join(""))).toEqual(["Pd_2", "(dba)_3"]);
     // (the same lines at another width: the same cell, not set again)
     const at = (w: number) => tableLaid(table([["one two three four", "c"]], { widths: [w, null] }), 10).cells[0][0];
     expect(at(45.5).set).toBe(at(45).set);

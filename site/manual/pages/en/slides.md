@@ -119,13 +119,14 @@ A number typed under a structure, such as *4* or *5a*, is that compound's number
 
 Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
 
-To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Click to put the table down, and type in its first cell. Escape lets it go.
+To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Escape lets it go. Click to put the table down, and type in its first cell.
 
 - Click the table once to choose it, and again to type in it. Tab goes to the next cell, and from the last cell to a new row. Enter goes to the cell below, and in the last row it finishes the table. Shift+Enter starts a new line inside a cell.
+- Escape finishes the table too, and takes back only what you typed in the cell you are in. What you typed in the cells before it stays.
 - Formulas are set as you type them, as in any words. Right-click the table for *Size*, *Bold*, *Align* and the rest.
 - *Lines*, on the same menu, draws three lines (over the table, under its first row and at its foot), all of them, or none.
 - *Table*, on the same menu, opens below it: *Row above*, *Row below*, *Column left* and *Column right* put a row or a column in beside the cell you right-clicked, and *Delete row* and *Delete column* take that cell's away. The top left corner of the table stays where it is.
-- To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again.
+- To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit, and a formula that is too wide breaks at a bracket or between its groups, its counts still low. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again. You can drag an edge while you type in the table, too.
 - An empty row goes when you press Backspace in it.
 - Move, copy, delete and undo a table as you do words. It goes into slides, SVG, PDF and copied pictures as it looks on the page.
 - To take a table to a spreadsheet or a document, right-click it and choose *Table*, then *Copy as text*. Pasted there, it is cells or a table, not a picture.

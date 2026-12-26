@@ -39,6 +39,7 @@ export function TableEdges2D({
   onResizing,
   onPointer,
   gone,
+  typed,
 }: {
   c: Words & { id: number; grid: WordsGrid };
   fs: number;
@@ -52,7 +53,9 @@ export function TableEdges2D({
   /** The pointer come onto an edge, or gone from it. */
   onPointer: (on: boolean) => void;
   /** Told once none is seen, the pointer off the table. */
-  gone: () => void;
+  gone?: () => void;
+  /** Whether `c` is as it is being written, not kept yet. */
+  typed?: boolean;
 }) {
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
@@ -79,7 +82,7 @@ export function TableEdges2D({
       moving = true;
     });
     if (moving) invalidate();
-    else if (!live && lit == null) gone();
+    else if (!live && lit == null) gone?.();
   });
   // (gone, the pointer off the table: no longer under it)
   useEffect(() => () => onPointer(false), [live, onPointer]);
@@ -87,7 +90,7 @@ export function TableEdges2D({
   const clicked = useRef<{ k: number; t: number } | null>(null);
   const press = (k: number, e: PointerEvent) => {
     const from = { x: e.clientX, y: e.clientY };
-    const drag = columnDrag(store, c.id, k, toWorld, from);
+    const drag = columnDrag(store, c.id, k, toWorld, from, typed ? { text: c.text, marks: c.marks && [...c.marks] } : undefined);
     if (!drag) return;
     store.getState().beginPanHold(e.pointerId);
     onResizing(true);

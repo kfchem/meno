@@ -105,12 +105,14 @@ async function page(n: number) {
       await act(async () => three.advance(t, true));
     }
   };
+  /** The sets of letters of some words: in the group within theirs that their letters are set about (a table's go on about where its middle was). */
+  const textsIn = (o: THREE.Object3D) => o.children.flatMap((x) => x.children.filter((y) => y.userData.texts));
   /** The words `id` on the page: what is drawn of them, and their hold's handlers. */
   const groupOf = (id: number) => {
     const c = st().captions.find((x) => x.id === id)!;
     let at: THREE.Object3D | null = null;
     three.scene.traverse((o) => {
-      if (o.children.some((x) => x.userData.texts) && Math.abs(o.position.x - c.x) < 1e-9 && Math.abs(o.position.y - c.y) < 1e-9) at = o;
+      if (o.children.some((x) => x.children.some((y) => y.userData.texts)) && Math.abs(o.position.x - c.x) < 1e-9 && Math.abs(o.position.y - c.y) < 1e-9) at = o;
     });
     return at! as THREE.Object3D;
   };
@@ -143,10 +145,11 @@ async function page(n: number) {
   /** What is drawn of the words `id`: each text, where across and up from the page's middle, and how strong - none fainter than nothing. */
   const drawn = (id: number) => {
     const g = groupOf(id);
-    return g.children.flatMap((o) =>
-      ((o.userData.texts ?? []) as TextItem[]).flatMap((t) => {
+    return textsIn(g).flatMap((o) =>
+      (o.userData.texts as TextItem[]).flatMap((t) => {
+        const about = o.parent!.position;
         const strength = (o.userData.opacity as { current: number } | undefined)?.current ?? 1;
-        return strength > 0 ? [{ text: t.text, x: g.position.x + t.x, y: g.position.y + t.y, strength }] : [];
+        return strength > 0 ? [{ text: t.text, x: g.position.x + about.x + t.x, y: g.position.y + about.y + t.y, strength }] : [];
       }),
     );
   };

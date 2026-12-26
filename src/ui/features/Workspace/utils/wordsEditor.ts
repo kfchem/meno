@@ -102,7 +102,7 @@ export class WordsEditor implements FieldHost {
   byPress = false;
   /** Where up and down keep the caret across, until it is moved across. */
   protected goalX: number | null = null;
-  private undone: Step[] = [];
+  protected undone: Step[] = [];
   private redone: Step[] = [];
   protected lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
   /** The parts written as they were meant and then undone: left as typed until they are written again. */

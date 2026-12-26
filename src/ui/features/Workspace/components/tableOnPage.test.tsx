@@ -21,6 +21,7 @@ import { drawingSvg } from "../fileActions";
 import { changeTable } from "../utils/tableMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
+import { useTextMenu } from "../../TextEditor/textMenu";
 import CaptionTyping2D from "./CaptionTyping2D";
 import Captions2D from "./Captions2D";
 import { heard } from "./pressHeld";
@@ -39,18 +40,26 @@ vi.mock("./pageField", async (original) => ({
 }));
 // (what is set, where it is drawn: told drawn at once)
 vi.mock("./Labels2D", async () => {
-  const { useLayoutEffect, createElement } = await import("react");
+  const { useLayoutEffect, useRef, createElement } = await import("react");
   return {
     WholeTexts2D: ({ texts, opacity, onDrawn }: { texts: readonly TextItem[]; opacity?: { current: number }; onDrawn?: (t: readonly TextItem[]) => void }) => {
+      // (those given, and those seen: the ones before, until they are drawn)
+      const seen = useRef(texts);
+      const told = useRef(onDrawn);
+      told.current = onDrawn;
+      const drawn = () => {
+        seen.current = texts;
+        told.current?.(texts);
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
-      useLayoutEffect(() => void (io.waits ? io.waits.push(() => onDrawn?.(texts)) : onDrawn?.(texts)), [JSON.stringify(texts)]);
-      return createElement("group", { userData: { texts, opacity } });
+      useLayoutEffect(() => void (io.waits ? io.waits.push(drawn) : drawn()), [JSON.stringify(texts)]);
+      return createElement("group", { userData: { texts, opacity, seen } });
     },
   };
 });
 
 // (nor a page to give the pointer to: a drag of their edge holds Meno's sideways one)
-vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<typeof import("../../../theme/cursors")>()), holdCursor: () => () => undefined }));
+vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<typeof import("../../../theme/cursors")>()), holdCursor: () => () => undefined, setCursor: (el: { dataset: Record<string, unknown> }, name: string | null) => void (el.dataset.cursor = name) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -161,11 +170,11 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
     });
     return out;
   };
-  /** Each text drawn, where it is on the page. */
-  const texts = () => {
+  /** Each text drawn, where it is on the page - or, `seen`, as it is seen until what is given is drawn. */
+  const texts = (seen = false) => {
     const out: { text: string; x: number; y: number }[] = [];
     three.scene.traverse((o) => {
-      const items = o.userData.texts as TextItem[] | undefined;
+      const items = (seen ? (o.userData.seen as { current: TextItem[] } | undefined)?.current : o.userData.texts) as TextItem[] | undefined;
       const p = { x: 0, y: 0 };
       for (let q: THREE.Object3D | null = o; items && q; q = q.parent) [p.x, p.y] = [p.x + q.position.x, p.y + q.position.y];
       for (const i of items ?? []) out.push({ text: i.text, x: p.x + i.x, y: p.y + i.y });
@@ -355,10 +364,34 @@ describe("a column's edge on the page", () => {
     await p.pointer("pointermove", xs[1] + first + 0.1, middle);
     expect(now(p).xs[2] - xs[1]).toBeCloseTo(first, 6);
     expect(p.st().guides?.marks).toHaveLength(1);
+    // (over that column, which stays where it is)
+    expect(p.st().guides!.marks[0].x1).toBeCloseTo(xs[0], 6);
     await p.pointer("pointermove", xs[1] + first + 0.1, middle, { altKey: true, metaKey: true });
     expect(now(p).xs[2] - xs[1]).toBeCloseTo(first + 0.1, 6);
     await p.pointer("pointerup", xs[1] + first + 0.1, middle);
     expect(p.st().guides ?? null).toBeNull();
+  });
+
+  it("shows the column it is as wide as where that column is now, gone along with the edge", async () => {
+    const p = await page([["1", "what was seen of it", "a pale yellow oil"]]);
+    await p.frames(60);
+    const { xs, middle, top } = now(p);
+    const wide = (k: number) => xs[k + 1] - xs[k];
+    await p.over((xs[1] + xs[2]) / 2, middle);
+    await p.over(xs[1], middle);
+    await p.pointer("pointerdown", xs[1], middle);
+    // (near the last column's width, and that one further on by as much as this has grown)
+    await p.pointer("pointermove", xs[0] + wide(2) - 0.1, middle);
+    const at = now(p).xs;
+    expect(at[1] - at[0]).toBeCloseTo(wide(2), 6);
+    expect(at[2] - xs[2]).toBeGreaterThan(3);
+    const [mark, ...more] = p.st().guides!.marks;
+    expect(more).toEqual([]);
+    expect(mark.x1).toBeCloseTo(at[2], 6);
+    expect(mark.x2).toBeCloseTo(at[3], 6);
+    expect(mark.y1).toBeGreaterThan(top);
+    expect(mark.y1).toBeLessThan(top + 1);
+    await p.pointer("pointerup", xs[0] + wide(2) - 0.1, middle);
   });
 
   it("double-clicked, lets its column fit again, eased, as one step; clicked once, or where nothing was given, does nothing", async () => {
@@ -424,6 +457,168 @@ describe("a row or a column taken out", () => {
     expect(p.fading()).toEqual([]);
     expect(of("88")).toHaveLength(1);
     expect(p.texts()).toHaveLength(6);
+  });
+});
+
+describe("a row or a column brought back", () => {
+  const strength = (p: Awaited<ReturnType<typeof page>>) => (p.fading().length === 1 ? p.fading()[0] : null);
+
+  it("has its letters come where they are to be as the rest goes over, and then stand among them", async () => {
+    const p = await page();
+    await p.frames(60);
+    const of = (t: string) => p.texts().filter((x) => x.text === t);
+    for (const [what, letters, about] of [["deleteRow", ["1", "Ph", "92"], "88"], ["deleteColumn", ["Ar", "Ph", "4-MeOC6H4"], "92"]] as const) {
+      const was = new Map(p.texts().map((t) => [t.text, t]));
+      await act(async () => void changeTable(p.store, p.id, what, { row: 1, column: 1 }));
+      await p.frames(90);
+      expect(of("Ph")).toEqual([]);
+      const from = of(about)[0];
+      await act(async () => p.doc.undo());
+      const seen = [strength(p)!];
+      for (let i = 0; i < 8; i++) {
+        await p.frames(1);
+        seen.push(strength(p)!);
+      }
+      // (from nothing, more at each frame, none there all at once)
+      expect(seen[0]).toBe(0);
+      for (let i = 2; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]);
+      expect(seen[8]).toBeLessThan(1);
+      for (const t of letters) {
+        expect(of(t), t).toHaveLength(1);
+        expect(of(t)[0].x, t).toBeCloseTo(was.get(t)!.x, 6);
+        expect(of(t)[0].y, t).toBeCloseTo(was.get(t)!.y, 6);
+      }
+      const on = of(about)[0];
+      expect(Math.hypot(on.x - from.x, on.y - from.y)).toBeGreaterThan(0.1);
+      expect(Math.hypot(on.x - was.get(about)!.x, on.y - was.get(about)!.y)).toBeGreaterThan(0.01);
+      await p.frames(90);
+      expect(p.fading()).toEqual([]);
+      expect(p.texts().map((t) => t.text).sort()).toEqual([...was.keys()].sort());
+      for (const t of p.texts()) expect(t.x, t.text).toBeCloseTo(was.get(t.text)!.x, 6);
+    }
+  });
+
+  it("taken out again on its way, and brought back on its way out, turns round from as strong as it is", async () => {
+    const p = await page();
+    await p.frames(60);
+    const ph = () => p.texts().filter((t) => t.text === "Ph").length;
+    await act(async () => void changeTable(p.store, p.id, "deleteRow", { row: 1, column: 0 }));
+    await p.frames(90);
+    await act(async () => p.doc.undo());
+    await p.frames(5);
+    const half = strength(p)!;
+    await act(async () => p.doc.redo());
+    expect([strength(p), ph()]).toEqual([half, 1]);
+    await p.frames(2);
+    const less = strength(p)!;
+    expect(less).toBeLessThan(half);
+    expect(less).toBeGreaterThan(0);
+    await act(async () => p.doc.undo());
+    expect([strength(p), ph()]).toEqual([less, 1]);
+    await p.frames(2);
+    expect(strength(p)).toBeGreaterThan(less);
+    await p.frames(90);
+    expect([p.fading(), ph()]).toEqual([[], 1]);
+    expect(p.texts()).toHaveLength(9);
+  });
+
+  it("is seen until its own letters are drawn among the rest", async () => {
+    const p = await page();
+    await p.frames(60);
+    await act(async () => void changeTable(p.store, p.id, "deleteRow", { row: 1, column: 0 }));
+    await p.frames(90);
+    await act(async () => p.doc.undo());
+    await p.frames(3);
+    io.waits = [];
+    await p.frames(90);
+    expect(strength(p)).toBe(1);
+    expect(p.texts(true).filter((t) => t.text === "Ph")).toHaveLength(1);
+    const due = io.waits;
+    // (a set given on the way there drawn: not yet)
+    await act(async () => due[0]());
+    expect(strength(p)).toBe(1);
+    io.waits = null;
+    await act(async () => due.forEach((f) => f()));
+    await p.frames(2);
+    expect(p.fading()).toEqual([]);
+    expect(p.texts(true).filter((t) => t.text === "Ph")).toHaveLength(1);
+    // (and, drawn late themselves, they come then: not all at once among the rest)
+    await act(async () => p.doc.redo());
+    await p.frames(90);
+    io.waits = [];
+    await act(async () => p.doc.undo());
+    await p.frames(90);
+    expect(p.fading()).toEqual([0]);
+    expect(p.texts().filter((t) => t.text === "Ph")).toHaveLength(1);
+  });
+});
+
+describe("a table changed, its letters not drawn anew yet", () => {
+  it("leaves every letter where it is, whatever is taken out, put in or widened; a table moved takes them along at once", async () => {
+    const p = await page();
+    await p.frames(60);
+    /** Where each letter is seen, of those given and those before them. */
+    const seen = () => new Map(p.texts(true).map((t) => [t.text, t]));
+    const due = async () => {
+      const all = io.waits ?? [];
+      io.waits = null;
+      await act(async () => all.forEach((f) => f()));
+      await p.frames(90);
+    };
+    const changes: (() => void)[] = (["deleteRow", "deleteColumn", "rowAbove", "columnLeft"] as const).map((what) => () => void changeTable(p.store, p.id, what, { row: 1, column: 1 }));
+    changes.push(() => p.doc.undo(), () => p.doc.undo(), () => p.doc.undo(), () => p.doc.undo(), () => p.doc.redo(), () => p.doc.redo());
+    for (const [i, change] of changes.entries()) {
+      const before = seen();
+      const at = { x: p.table().x, y: p.table().y };
+      io.waits = [];
+      await act(async () => change());
+      // (its middle moved, as it is kept by it)
+      expect(Math.hypot(p.table().x - at.x, p.table().y - at.y), `${i}`).toBeGreaterThan(0.1);
+      for (const t of p.texts(true)) {
+        const was = before.get(t.text);
+        if (!was) continue;
+        expect(t.x, `${i} ${t.text}`).toBeCloseTo(was.x, 6);
+        expect(t.y, `${i} ${t.text}`).toBeCloseTo(was.y, 6);
+      }
+      expect([...before.keys()].every((t) => seen().has(t)), `${i}`).toBe(true);
+      await due();
+      // (there: as the table is laid now)
+      const c = p.table();
+      const laid = tableLaid({ ...c, grid: c.grid! }, opts.fontPx, labelSetOf(opts));
+      for (const t of laid.items) {
+        expect(seen().get(t.text)!.x, `${i} ${t.text}`).toBeCloseTo(c.x - laid.w / 2 + t.x, 6);
+        expect(seen().get(t.text)!.y, `${i} ${t.text}`).toBeCloseTo(c.y + laid.h / 2 + t.y, 6);
+      }
+    }
+    const [before, x] = [seen(), p.table().x];
+    io.waits = [];
+    await act(async () => p.st().updateCaption(p.id, { x: x + 3 }));
+    for (const t of p.texts(true)) expect(t.x).toBeCloseTo(before.get(t.text)!.x + 3, 6);
+  });
+
+  it("with a row put in, has a compound's number in it written anew where it lies, and the rest where they were", async () => {
+    const p = await page([["entry", "product"], ["1", "5a"]]);
+    const text = p.table().text;
+    let number = 0;
+    await act(async () => {
+      const of = p.st().addAtom(200, 200, "O");
+      number = p.st().addCaption("5a", 200, 190, undefined, undefined, undefined, undefined, { of: { atom: of } });
+      p.st().updateCaption(p.id, { marks: [{ from: text.length - 2, to: text.length, of }] });
+    });
+    await act(async () => void changeTable(p.store, p.id, "rowAbove", { row: 1, column: 0 }));
+    await p.frames(90);
+    const own = () => p.texts().filter((t) => t.x < 100);
+    const was = new Map(own().map((t) => [t.text, t]));
+    await act(async () => p.st().updateCaption(number, { text: "6a" }));
+    expect(p.table().text).toBe("entry\tproduct\n\t\n1\t6a");
+    await p.frames(2);
+    const now = own();
+    expect(now.map((t) => t.text).sort()).toEqual(["1", "5a", "6a", "entry", "product"]);
+    for (const t of now) {
+      const from = was.get(t.text === "6a" ? "5a" : t.text)!;
+      expect(t.x, t.text).toBeCloseTo(from.x, 2);
+      expect(t.y, t.text).toBeCloseTo(from.y, 6);
+    }
   });
 });
 
@@ -548,6 +743,133 @@ describe("a table typed in", () => {
     await act(async () => (ed.command({ kind: "selectAll" } as never, true), ed.replaceSelection("")));
     await p.keep();
     expect(p.st().captions).toEqual([]);
+  });
+
+  it("let go, is without what was typed in the cell the caret is in, and keeps the cells before it: one step, undone and done again", async () => {
+    const letGo = (p: Awaited<ReturnType<typeof opened>>) => act(async () => p.field().letGo());
+    const p = await opened();
+    const steps = p.doc.history().undoDepth;
+    for (let i = 0; i < 3; i++) await p.press("Tab", { shiftKey: true });
+    await p.type("NaH");
+    await p.press("Tab");
+    await p.type("72");
+    await p.press("Tab");
+    await p.type("x");
+    await p.type("y");
+    await letGo(p);
+    expect(p.table().text).toBe("NaH\t72\nc\td");
+    expect(p.st().captionEdit).toBeNull();
+    expect(p.doc.history().undoDepth).toBe(steps + 1);
+    await act(async () => p.doc.undo());
+    expect(p.table().text).toBe("a\tb\nc\td");
+    await act(async () => p.doc.redo());
+    expect(p.table().text).toBe("NaH\t72\nc\td");
+    // (its letters' look too; and nothing written, no step)
+    const q = await opened();
+    const at = q.doc.history().undoDepth;
+    await q.press("Tab", { shiftKey: true });
+    await act(async () => q.ed.toggle("bold"));
+    await letGo(q);
+    expect(q.table().marks).toBeUndefined();
+    expect(q.doc.history().undoDepth).toBe(at);
+    // (typed over from another cell on: all of that is let go with it)
+    const all = await opened();
+    await all.type("e");
+    await act(async () => all.ed.command({ kind: "selectAll" } as never, true));
+    await all.type("z");
+    await all.type("z");
+    await letGo(all);
+    expect(all.table().text).toBe("a\tb\nc\tde");
+    // (what was undone does not come back with it)
+    const back = await opened();
+    await back.press("Tab", { shiftKey: true });
+    await back.type("e");
+    await back.press("Tab");
+    await back.press("Tab", { shiftKey: true });
+    await act(async () => back.ed.undo());
+    await letGo(back);
+    expect(back.table().text).toBe("a\tb\nc\td");
+    // (a row taken away in it stays so)
+    const row = await opened([["a", "b"], ["", ""], ["c", "d"]]);
+    await row.press("Tab", { shiftKey: true });
+    await row.press("Tab", { shiftKey: true });
+    await row.erase(-1);
+    await letGo(row);
+    expect(row.table().text).toBe("a\tb\nc\td");
+    const first = await opened([["", ""], ["c", "d"]]);
+    for (let i = 0; i < 3; i++) await first.press("Tab", { shiftKey: true });
+    await first.erase(1);
+    await letGo(first);
+    expect(first.table().text).toBe("c\td");
+    // (just put down, as it was)
+    const EMPTY = [["", ""], ["", ""]];
+    const bare = await opened(EMPTY);
+    const were = bare.doc.history().undoDepth;
+    await bare.type("e");
+    await letGo(bare);
+    expect(bare.table().text).toBe("\t\n\t");
+    expect(bare.doc.history().undoDepth).toBe(were);
+  });
+
+  it("has its column's edge dragged while it is typed in, the caret where it is: a step of its own, and what is typed kept as before", async () => {
+    const p = await opened([["entry", "yield"], ["1", "92"]]);
+    await p.frames(3);
+    await p.press("Tab", { shiftKey: true });
+    await p.type("a long word here");
+    const cells = () => p.ed.layout!.places.cells!;
+    const [{ x0, x1, y0, y1 }] = cells();
+    const sel = p.ed.sel;
+    // (at the edge of the column as it is typed, wider than the one kept)
+    await p.over((x0 + x1) / 2, (y0 + y1) / 2);
+    await p.over(x1, (y0 + y1) / 2);
+    await p.frames(30);
+    expect(p.edges()).toEqual([EDGE_STRENGTH, 0]);
+    const steps = p.doc.history().undoDepth;
+    await p.pointer("pointerdown", x1, (y0 + y1) / 2);
+    // (come to the other column's width, the mark is over that one as it is while written)
+    const other = cells()[1].x1 - cells()[1].x0;
+    await p.pointer("pointermove", x0 + other + 0.1, (y0 + y1) / 2);
+    expect(p.st().guides!.marks[0].x1).toBeCloseTo(cells()[1].x0, 6);
+    await p.pointer("pointermove", x1 - 2, (y0 + y1) / 2);
+    await p.frames(3);
+    expect(cells()[0].x1).toBeCloseTo(x1 - 2, 6);
+    expect([cells()[0].x0, cells()[0].y1]).toEqual([x0, y1]);
+    await p.pointer("pointerup", x1 - 2, (y0 + y1) / 2);
+    expect(p.ed.sel).toBe(sel);
+    expect(p.st().captionEdit).not.toBeNull();
+    expect(p.doc.history().undoDepth).toBe(steps + 1);
+    // (a right-click among them: their menu, standing on the page)
+    await p.pointer("contextmenu", (x0 + cells()[0].x1) / 2, (y0 + y1) / 2, { button: 2 });
+    expect(useTextMenu.getState().at?.onPage).toBe(true);
+    useTextMenu.getState().close();
+    // (a press on the words still puts the caret there)
+    await p.over(cells()[1].x1 - 1, (y0 + y1) / 2);
+    await p.pointer("pointerdown", cells()[1].x1 - 1, (y0 + y1) / 2);
+    await p.pointer("pointerup", cells()[1].x1 - 1, (y0 + y1) / 2);
+    expect(p.ed.sel.head).toBe(p.ed.text.indexOf("\n"));
+    await p.type("s");
+    await p.keep();
+    const wide = p.table().grid!.widths![0];
+    expect(wide).toBeCloseTo(x1 - 2 - x0 - columnGap(opts.fontPx), 6);
+    expect(p.table().text).toBe("entry\tyields\na long word here\t92");
+    await act(async () => p.doc.undo());
+    expect([p.table().text, p.table().grid!.widths![0]]).toEqual(["entry\tyield\n1\t92", wide]);
+    await act(async () => p.doc.undo());
+    expect(p.table().grid!.widths).toBeUndefined();
+  });
+
+  it("saved with the keys in it, is let go back to as it was saved", async () => {
+    const p = await opened();
+    await p.press("Tab", { shiftKey: true });
+    await p.type("60dc");
+    await act(async () => (p.field() as unknown as { saved: () => void }).saved());
+    expect(p.table().text).toBe("a\tb\n60 °C\td");
+    const steps = p.doc.history().undoDepth;
+    await act(async () => p.field().ed.replaceSelection("f"));
+    expect(p.field().ed.text).toBe("a\tb\n60dcf\td");
+    await act(async () => p.field().letGo());
+    expect(p.table().text).toBe("a\tb\n60 °C\td");
+    expect(p.doc.history().undoDepth).toBe(steps);
   });
 
   it("goes up and down in its column, to the line nearest in the next row", async () => {

@@ -624,7 +624,11 @@ themselves meanwhile - a pan, a zoom, a fit - or a row has moved it on
 purpose, the view is theirs and stays; a press alone - a click outside, a
 right-click elsewhere - moves nothing, and the view still goes back. The pan needed is one pure rule
 (`panFor`, `menuAt.ts`), and what is given back another (`menuRoom.ts`; the
-hook that anchors a menu and asks for it, `useMenuAt.ts`).
+hook that anchors a menu and asks for it, `useMenuAt.ts`). The menu of
+words and labels being written (TextEditor/TextMenuHost) stands on the page
+by the same hook; that of a text in the column, which is no part of the page,
+stands in the window, as far up and to the left as all of it takes, a row
+opened in it too.
 
 **Bond keys** (users' wish, relayed by the maintainer on 2026-11-02; pressed
 again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
@@ -5786,7 +5790,13 @@ All hover-based, as above.
     are wider than the words are made; a word wider than that broken at
     their edge - after a hyphen, a comma or a closing bracket, or before an
     opening one, where one fits, as a chemical name is broken (the
-    maintainer, 2026-10-13); a drag is one undo step. Written anew, they are
+    maintainer, 2026-10-13). A formula is broken only where nothing else
+    fits, a comma or a slash beside it first: at a bracket or between its
+    groups, the outermost first (Pd | (OAc)2, K2 | CO3, BF3· | OEt2), in a
+    group only where that alone does not fit. Each part is set as it is in
+    the word whole, its counts low; a count, or a charge, is never parted
+    from what it counts, and goes past the edge with it where the two are
+    wider than that. A drag is one undo step. Written anew, they are
     written at that width. *As wide as its words*, in their menu, is a line
     for each line typed again. The width is saved, copied and drawn with them.
   - Their spaces are set as typed (2026-10-19): a run of them between
@@ -5994,8 +6004,11 @@ All hover-based, as above.
     break in the width it is given, the columns after it go along, and the
     table's left edge and its top stay. No narrower than a letter's size; as
     wide as another column of the table, or something near, where it comes
-    near that width (docs/PRESENTING.md, *Guides*). One step a drag.
-    Double-clicked, the column is as wide as its cells again. The width is in
+    near that width (docs/PRESENTING.md, *Guides*), the mark of it over that
+    column where it is now. One step a drag.
+    Double-clicked, the column is as wide as its cells again. So too while the table is typed
+    in, the caret staying where it is: the drag is a step of its own, undone
+    once the typing has ended. The width is in
     the page's units, and goes with the letters as the style changes.
   - *Its lines*: over it, under its head and at its foot; round every cell;
     or none - *Lines* in its menu, one row that opens in place (*Three*,
@@ -6005,8 +6018,12 @@ All hover-based, as above.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
     one before, its words selected; from the last cell, a row put in under
     it. Enter, the cell below; in the last row the table is kept, as words
-    are. Shift+Enter breaks the line in the cell. Up and down stay in the
-    column. What is deleted or typed across cells empties them and leaves
+    are. Escape ends the typing too, and lets go only what was typed in the
+    cell the caret is in, which is as it was when the caret came into it (or
+    as the workspace was saved since): the cells written before it are kept,
+    one step to undo and redo, like the rest. Cells emptied by what was typed
+    over them from that cell are back with it. Shift+Enter breaks the line in
+    the cell. Up and down stay in the column. What is deleted or typed across cells empties them and leaves
     them; Backspace or Delete in an empty row takes the row away. What is
     pasted in a cell stays in it. Its top left corner stays where it is.
     Empty rows at its foot go as it is kept; emptied whole, it goes.
@@ -6027,10 +6044,13 @@ All hover-based, as above.
     and what its numbers are tied to. *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
-    they are to be at once (`MOST_EASED`). With an edge in the hand, what is
+    they are to be at once (`MOST_EASED`). Its letters are set about one place
+    on the page as it grows about its corner, not about its middle, so that
+    those seen until the new ones are drawn stay where they are. With an edge in the hand, what is
     across goes with the pointer at once; a word that goes to another line,
     and the rows under it, go there eased. The letters of a row or a column
-    taken out fade where they stood.
+    taken out fade where they stood, and come so where they are to be as an
+    undo brings them back; turned round on the way, from as strong as they are.
   - It is over no arrow.
   - *In a picture for Office* (EMF, by itself and in Office's own form): each
     cell's words are text of their own, a broken cell's lines one each, and its

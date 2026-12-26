@@ -2232,6 +2232,12 @@ function WorkspaceContent({
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
+  // (the menu of words being written stands on the page as its other menus do)
+  useEffect(() => {
+    if (!active) return;
+    useTextMenu.getState().takePage({ anchor: menuAnchor, canvas: () => domRef.current });
+    return () => useTextMenu.getState().takePage(null);
+  }, [active, menuAnchor, domRef]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
     if (!talking) return;

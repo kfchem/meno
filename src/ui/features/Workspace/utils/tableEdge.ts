@@ -6,7 +6,7 @@ import { columnGap, columnWidened } from "../../../../lib/chem/tableWords";
 import type { EditorStore } from "../store";
 import type { Held } from "./guiding";
 import { guideWidth } from "./guiding";
-import { cornerKept, tableNow } from "./tableMenu";
+import { cornerKept, tableNow, type Table } from "./tableMenu";
 
 type Pt = { x: number; y: number };
 
@@ -20,16 +20,23 @@ export function columnFits(store: EditorStore, id: number, k: number): void {
 
 /**
  * The edge of the column `k` of the table `id` in the hand, from the press at `from` in the window: as the pointer goes (`step`), the
- * column as wide as to there - or as another column of the table, or something near, where it comes near that width - all of it one step.
+ * column as wide as to there - or as another column of the table, or something near, where it comes near that width - all of it one step. `typed`: its words as they are being written, where they are, its corner where it was.
  */
-export function columnDrag(store: EditorStore, id: number, k: number, toWorld: (cx: number, cy: number) => Pt, from: Pt): { step: (ev: { clientX: number; clientY: number } & Held) => void; end: () => void } | null {
+export function columnDrag(store: EditorStore, id: number, k: number, toWorld: (cx: number, cy: number) => Pt, from: Pt, typed?: Pick<Table, "text" | "marks">): { step: (ev: { clientX: number; clientY: number } & Held) => void; end: () => void } | null {
   const t = tableNow(store, id);
   if (!t) return null;
   const { c, fs } = t;
-  const was = t.laid(c);
-  const [left, top] = [c.x - was.w / 2, c.y + was.h / 2];
+  const was = t.laid({ ...c, ...typed });
+  const kept = t.laid(c);
+  const [left, top] = [c.x - kept.w / 2, c.y + kept.h / 2];
   const columns = was.anchors.map((_, i) => ({ x0: left + was.xs[i], x1: left + was.xs[i + 1], y0: top - was.h, y1: top }));
-  const guide = guideWidth(store, toWorld, from, id, columns.filter((_, i) => i !== k));
+  // (those after it go along with its edge)
+  const others = ({ x1 }: { x1: number }) =>
+    columns.flatMap((o, i) => {
+      const by = i > k ? x1 - columns[k].x1 : 0;
+      return i === k ? [] : [{ ...o, x0: o.x0 + by, x1: o.x1 + by }];
+    });
+  const guide = guideWidth(store, toWorld, from, id, others);
   // (the edge as far from the pointer as it was pressed)
   const off = columns[k].x1 - toWorld(from.x, from.y).x;
   const gesture = `column-${performance.now()}`;

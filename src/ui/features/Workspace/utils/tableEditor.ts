@@ -2,15 +2,21 @@
  * A table on the page as it is typed in (docs/EDITOR-2D.md, *A table*; lib/chem/tableWords): words written in place (./wordsEditor) whose
  * tabs and line ends part its cells and rows, and are neither typed nor taken away with letters. Tab goes to the next cell - from the last
  * one, to a row put in under it -, Enter to the one below, Shift+Enter breaks the line in the cell; up and down go from row to row; what is
- * deleted across cells empties them. An empty row goes with Backspace or Delete in it.
+ * deleted across cells empties them. An empty row goes with Backspace or Delete in it. Let go (Escape), it is as it was when the caret came
+ * into the cell it is in.
  */
-import { captionPlaceAt } from "../../../../lib/chem/captions";
+import { captionPlaceAt, stylesOf, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { CELL_BREAK, cellsOf, cellText, type CellSpan } from "../../../../lib/chem/tableWords";
 import { caretAt, isCaret, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command } from "../../../../lib/text/keys";
 import { WordsEditor } from "./wordsEditor";
 
+/** The table's words, and how each letter is set. */
+type Words = { text: string; styles: (WordsStyle | undefined)[] };
+
 export class TableEditor extends WordsEditor {
+  /** The table as it was when the caret came into the cell it is in, `cell`: its row and column, and how many steps there were to undo. */
+  private came: Words & { cell: string; steps: number } = this.comes();
   /** A key that deletes from the caret is being done: it takes nothing past its cell. */
   private deleting = false;
 
@@ -20,6 +26,28 @@ export class TableEditor extends WordsEditor {
 
   private cellAt(at: number): CellSpan {
     return cellsOf(this.text).flat().find((c) => at <= c.to)!;
+  }
+
+  private comes(was: Words = this): Words & { cell: string; steps: number } {
+    const { row, column } = this.cellAt(this.sel.head);
+    return { text: was.text, styles: was.styles, cell: `${row} ${column}`, steps: this.undone.length };
+  }
+
+  protected moved(...as: Parameters<WordsEditor["moved"]>): void {
+    super.moved(...as);
+    // (in another cell, or before what was written in this one: come into it now)
+    const now = this.comes();
+    if (now.cell !== this.came.cell || now.steps < this.came.steps) this.came = now;
+  }
+
+  /** The table as a workspace saved with the keys in it has it: gone back to from here on. */
+  keptAs(text: string, marks?: readonly WordsMark[]): void {
+    this.came = this.comes({ text, styles: stylesOf(text.length, marks) });
+  }
+
+  /** What was done since the caret came into its cell let go: that cell as it was, and any emptied along with it; the cells written before it stay. */
+  letGo(): Words {
+    return this.came;
   }
 
   protected lineAround(at: number): [number, number] {
@@ -39,7 +67,11 @@ export class TableEditor extends WordsEditor {
     const bars = this.text.slice(e.from, e.to).replace(/[^\t\n]/g, "");
     const insert = cellText(e.insert);
     if (!insert && bars.length === e.to - e.from) return;
+    const was: Words = { text: this.text, styles: this.styles };
+    const { came } = this;
     super.edit({ ...e, insert: insert + bars }, sel ?? (bars ? caretAt(e.from + insert.length) : undefined), typed && !!insert);
+    // (typed over from another cell: that too was typed in this one)
+    if (this.came !== came) this.came = this.comes(was);
   }
 
   /** The row `row` taken away, where it is empty and not the only one: the caret at the end of the row over it, or in the first. */
@@ -48,6 +80,7 @@ export class TableEditor extends WordsEditor {
     const [first, last] = [rows[row][0].from, rows[row][rows[row].length - 1].to];
     if (rows.length < 2 || this.text.slice(first, last).trim()) return;
     super.edit(row ? { from: first - 1, to: last, insert: "" } : { from: 0, to: last + 1, insert: "" }, caretAt(row ? first - 1 : 0));
+    this.came = this.comes();
   }
 
   command(c: Command, mac: boolean): void {

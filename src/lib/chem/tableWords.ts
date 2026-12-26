@@ -377,8 +377,8 @@ function stoodAt(was: number, now: number, same: (was: number, now: number) => b
 
 /** How far what is drawn in a cell has still to go to its place: all of it alike, each word by itself - its lines broken elsewhere -, or nothing. */
 export type CellLeft = Pt | readonly Pt[] | null;
-/** A table's cells on their way to their places, `u` of it gone: their texts then (`at`), how far each cell has still to go (`left`); and the letters of a row or a column taken out, where they stood (`gone`). */
-export type CellsWay = { at: (u: number) => TextItem[]; left: (row: number, column: number, u: number) => CellLeft; gone: readonly TextItem[] };
+/** A table's cells on their way to their places, `u` of it gone: their texts then (`at`), how far each cell has still to go (`left`); and the letters of a row or a column taken out, where they stood (`gone`), and of one put in, where they are to be (`come`) - neither among those on their way. */
+export type CellsWay = { at: (u: number) => TextItem[]; left: (row: number, column: number, u: number) => CellLeft; gone: readonly TextItem[]; come: readonly TextItem[] };
 
 /**
  * The cells of `now` on their way from where those of `was` with the same words stand - both from their corners, `from` and `to` on the
@@ -422,11 +422,15 @@ export function cellsOnWay(was: TableLaid, now: TableLaid, from: Pt, to: Pt, { l
       return (yet && "length" in yet ? p.set.words() : p.set.items).map((t, j) => ({ ...t, x: t.x + p.x + from.x + one(yet, j).x, y: t.y + p.y + from.y + one(yet, j).y }));
     }),
   );
-  if (!(moved + gone.length) || moved + gone.length > MOST_EASED) return null;
+  const isNew = (i: number, k: number) => rowOf(i) == null || columnOf(k) == null;
+  const come = now.cells.flatMap((r, i) => r.flatMap((c, k) => (isNew(i, k) ? movedItems(c.items, to.x, to.y) : [])));
+  const all = moved + gone.length + come.length;
+  if (!all || all > MOST_EASED) return null;
   const by = (d: Pt, u: number): Pt => ({ x: d.x * (1 - u), y: d.y * (1 - u) });
   const at = (u: number) =>
     now.cells.flatMap((r, i) =>
       r.flatMap((c, k) => {
+        if (isNew(i, k)) return [];
         const w = ways[i][k];
         if (w && "length" in w) return c.set.words().map((t, j) => ({ ...t, x: t.x + c.x + to.x + by(w[j], u).x, y: t.y + c.y + to.y + by(w[j], u).y }));
         const d = w ? by(w, u) : { x: 0, y: 0 };
@@ -440,5 +444,6 @@ export function cellsOnWay(was: TableLaid, now: TableLaid, from: Pt, to: Pt, { l
       return w && "length" in w ? w.map((d) => by(d, u)) : w && by(w, u);
     },
     gone,
+    come,
   };
 }

@@ -224,6 +224,8 @@ export function usePressAmong(o: {
   world: RefObject<(cx: number, cy: number) => Pt>;
   seed?: CaptionPress;
   off: boolean;
+  /** Whether the pointer is on something among them that takes a press itself - a table's column's edge -, the keys staying the words'. */
+  onOther?: RefObject<boolean>;
   letters?: boolean;
   typeface?: RefObject<TextTypeface | null>;
   /** What their letters are offered as a compound's number, asked as their menu opens (utils/mentions `numberRow`). */
@@ -247,6 +249,10 @@ export function usePressAmong(o: {
       if (!q) return;
       // (theirs: no box begun, no view moved - nor the field's keys let go)
       e.preventDefault();
+      if (e.button === 0 && o.onOther?.current) {
+        field.current?.focus();
+        return;
+      }
       e.stopPropagation();
       if (e.button !== 0) return;
       const now = performance.now();
@@ -281,7 +287,7 @@ export function usePressAmong(o: {
       }
       const target = (o.letters ? wordsTarget : fieldTarget)(ed, () => field.current);
       const typeface = o.typeface?.current;
-      useTextMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) });
+      useTextMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) }, true);
     };
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("dblclick", swallow, true);
