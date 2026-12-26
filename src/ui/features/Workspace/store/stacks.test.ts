@@ -5,6 +5,8 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { clipItems, readRecord, recordText } from "../utils/copyPaste";
 import { copiedMolecules } from "../clipboardActions";
 import { hiddenInStacks } from "../utils/stacks";
+import { partTaken } from "../utils/partTaken";
+import { setMembers } from "../workflow/entries";
 
 const water = (x = 0) => ({
   atoms: [
@@ -135,5 +137,107 @@ describe("a stack of molecules in 3D", () => {
     state().pasteModel(part);
     const pasted = state().molecules3d[state().molecules3d.length - 1];
     expect(pasted.stack).toBeUndefined();
+  });
+});
+
+describe("a stack of molecules in 3D selected whole", () => {
+  type State = ReturnType<typeof editor>["state"];
+  const ids = (state: State) => state().molecules3d.map((m) => m.id);
+  /** Selected whole each way there is, by the one it shows: Select all; a box round it; a box round it added to what is selected. */
+  const WHOLE: [string, (state: State) => void][] = [
+    ["Select all", (state) => state().selectAll()],
+    ["a box", (state) => state().selectMolecules3d([2, 4], false, true)],
+    ["a box added", (state) => (state().selectMolecules3d([4]), state().selectMolecules3d([2], true, true))],
+  ];
+
+  it.each(WHOLE)("is deleted whole, one undo bringing it back a stack: %s", (_how, select) => {
+    const { doc, state } = editor();
+    state().showInStack(1, 2);
+    select(state);
+    expect([...state().sel3d].sort()).toEqual([2, 4]);
+    state().deleteSelection();
+    expect(ids(state)).toEqual([]);
+    doc.undo();
+    expect(state().molecules3d.map((m) => [m.id, m.stack?.id ?? null])).toEqual([[1, 1], [2, 1], [3, 1], [4, null]]);
+  });
+
+  it.each(WHOLE)("is copied and cut whole, and pasted a stack showing what it showed; one undo brings the cut back: %s", (_how, select) => {
+    const { doc, state } = editor();
+    state().showInStack(1, 2);
+    select(state);
+    const taken = partTaken(state())!;
+    expect([taken.ids3d, taken.part.molecules3d!.map((m) => !!m.shown)]).toEqual([[1, 2, 3, 4], [false, true, false, false]]);
+    state().deleteDrawn(taken.cut ?? taken.part, taken.ids3d);
+    expect(ids(state)).toEqual([]);
+    doc.undo();
+    expect(ids(state)).toEqual([1, 2, 3, 4]);
+    // (as a paste, and as a drag with the copy key held puts it down)
+    state().pasteModel(readRecord(recordText(taken.part))!);
+    const pasted = state().molecules3d.slice(4);
+    expect(pasted.map((m) => m.stack?.id ?? null)).toEqual([2, 2, 2, null]);
+    expect(state().stacksShown[2]).toBe(pasted[1].id);
+    // (selected as it is pasted: deleted whole again, gone over to its next or not)
+    state().showInStack(2, pasted[2].id);
+    state().deleteSelection();
+    expect(ids(state)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("goes by one of its molecules alone where that is selected by itself, after it all was too", () => {
+    for (const select of [(st: State) => st().selectMolecules3d([1]), (st: State) => st().selectAlone("molecule3d", 1), (st: State) => (st().clearSel(), st().toggleMolecule3dSel(1)), (st: State) => (st().clearSel(), st().selectMolecules3d([1], true))]) {
+      const { state } = editor();
+      state().selectAll();
+      select(state);
+      expect(partTaken(state())!.ids3d).toEqual([1]);
+      state().deleteSelection();
+      expect(ids(state)).toEqual([2, 3, 4]);
+    }
+  });
+
+  it("stays whole as another is added or let go, and as it goes over to its next; let go itself, none of it goes", () => {
+    const { doc, state } = editor();
+    const all = () => partTaken(state())?.ids3d ?? [];
+    state().selectMolecules3d([1], false, true);
+    state().toggleMolecule3dSel(4);
+    expect(all()).toEqual([1, 2, 3, 4]);
+    state().toggleMolecule3dSel(4);
+    expect(all()).toEqual([1, 2, 3]);
+    state().showInStack(1, 3);
+    expect([[...state().sel3d], all()]).toEqual([[3], [1, 2, 3]]);
+    state().selectMolecules3d([4], true);
+    expect(all()).toEqual([1, 2, 3, 4]);
+    // (one of the others gone from the page meanwhile)
+    doc.edit("away", (d) => ({ ...d, molecules3d: d.molecules3d!.filter((m) => m.id !== 4) }));
+    expect(all()).toEqual([1, 2, 3]);
+    state().toggleMolecule3dSel(3);
+    expect(all()).toEqual([]);
+  });
+
+  it("on a page of two workflow inputs of three each: Select all and one Delete leave nothing", () => {
+    const doc = createWorkspaceDocument();
+    for (const [k, x] of [0, 40].entries())
+      doc.edit("open", (d) => withImportedScheme(d, { molecules3d: [1, 2, 3].map((n) => ({ ...water(n + 3 * k), at: { x, y: 0 }, stack: { id: 1 } })) }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    for (const x of [0, 40]) st().addSet({ x0: x - 5, y0: -5, x1: x + 5, y1: 5 });
+    expect(st().sets.map((b) => setMembers(st(), b).molecules.length)).toEqual([3, 3]);
+    st().selectAll();
+    st().deleteSelection();
+    expect([st().molecules3d.length, st().sets.length]).toEqual([0, 0]);
+    doc.undo();
+    expect(st().sets.map((b) => setMembers(st(), b).molecules.length)).toEqual([3, 3]);
+  });
+
+  it("among what is asked about first, goes whole once that is said", () => {
+    const { state } = editor();
+    const step = state().addStep("filter", "meno", 20, 0);
+    state().connect({ set: state().addSet({ x0: -5, y0: -5, x1: 5, y1: 5 }) }, step);
+    void state().runStep(step);
+    state().keepRunOf(step, -1, true);
+    state().selectAll();
+    state().deleteSelection();
+    expect([state().askDelete?.steps, ids(state)]).toEqual([[step], [1, 2, 3, 4]]);
+    state().deleteSelection(state().askDelete!.selected);
+    expect([ids(state), state().steps]).toEqual([[], []]);
   });
 });

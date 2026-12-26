@@ -1,4 +1,4 @@
-import { hiddenInStacks } from "../../utils/stacks";
+import { hiddenInStacks, stacksKeptWhole } from "../../utils/stacks";
 import { EditorState, type Sel, type SelFlow } from "../types";
 import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
@@ -227,12 +227,13 @@ export function createSelectionSlice(set: SetState) {
      */
     selectAll: (marks: Iterable<string> = []) =>
       set((prev: EditorState) => {
-        // (of a stack, the one it shows: utils/stacks)
+        // (a stack whole, by the one it shows: utils/stacks)
         const outOfSight = hiddenInStacks(prev.molecules3d, prev.stacksShown);
+        const seen = new Set(prev.molecules3d.filter((m) => !outOfSight.has(m.id)).map((m) => m.id));
         return {
           ...prev,
           sel: { atoms: new Set(prev.model.atoms.map((a) => a.id)), bonds: new Set(prev.model.bonds.map((b) => b.id)) },
-          sel3d: new Set(prev.molecules3d.filter((m) => !outOfSight.has(m.id)).map((m) => m.id)),
+          ...stacksKeptWhole(prev, seen, seen),
           selPictures: new Set(prev.pictures.map((p) => p.id)),
           selTexts: new Set(prev.texts.filter((t) => t.at).map((t) => t.id)),
           selPdfs: new Set(prev.pdfs.map((p) => p.id)),

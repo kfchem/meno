@@ -3235,9 +3235,16 @@ file are shown the way a molecule's frames are, one at a time.
   let go of are still drawn as they go. The next is turned as the one let
   go of was, so that each is seen against the last as it was.
 - **What it is to the rest.** What is out of sight is not drawn, not under
-  the pointer, not taken by a box or a lasso, and not taken by Select all.
-  Selected, the one shown is what is copied, cut or deleted. The one shown
-  moved, the stack moves with it: it stands in one place.
+  the pointer. Pressed and selected by itself, the one shown is what is
+  copied, cut or deleted, and the stack shows its next. Taken by a box or a
+  lasso round it, or by Select all, the stack is selected whole, by the one
+  it shows (`stacksWhole`, `stacksTaken`): Delete, a cut, a copy and a drag
+  with the copy key held take every molecule of it, one undo brings them
+  back, and a copy pasted is a stack showing the one it showed. It stays
+  whole while other things are added to the selection or let go, and as it
+  goes over to its next; a press on it alone selects the one it shows
+  again. The one shown moved, the stack moves with it: it stands in one
+  place.
 - **A grid.** *Lay out as a grid*, on the molecule's menu, lays the stack's
   molecules out where it stood, in rows about as many as its columns, each
   cell as wide as the widest molecule and a bond's room between: every one

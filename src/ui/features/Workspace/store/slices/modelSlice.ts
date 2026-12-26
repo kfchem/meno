@@ -74,7 +74,7 @@ import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts, runsRelinked } from "../../workflow/parts";
 import { flowLeaves, runningSteps } from "../../workflow/leaves";
 import { selectionHeld, type SelectionHeld } from "../oneSelection";
-import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
+import { recordsShownAdded, recordsShownOf, shownModel, stacksTaken } from "../../utils/stacks";
 import { editAtTrueSize } from "../../utils/trueSize";
 import { extentIn } from "../../style3dOf";
 import { hapticStars } from "../../chem/eta";
@@ -106,7 +106,8 @@ function forgetDeleted(set: SetState) {
 function withAmong(st: EditorState): SelectionHeld {
   const among = selectionScheme(st);
   const ids = (xs: { id: number }[]) => new Set(xs.map((x) => x.id));
-  return { ...selectionHeld(st), selArrows: ids(among.arrows), selPluses: ids(among.pluses), selCaptions: ids(among.captions) };
+  // (and of a stack of molecules in 3D selected whole, those out of sight too: utils/stacks)
+  return { ...selectionHeld(st), sel3d: stacksTaken(st), selArrows: ids(among.arrows), selPluses: ids(among.pluses), selCaptions: ids(among.captions) };
 }
 
 /**
@@ -1273,9 +1274,13 @@ export const createModelSlice = (
       if (m.turn) turns3d[ids[i]] = m.turn;
       if (m.frame) frames3d[ids[i]] = m.frame;
     });
+    // (a stack of them pasted showing the one it showed: utils/stacks)
+    const showing = new Set(ids.filter((_, i) => carried[i].shown));
+    const stacksShown = { ...get().stacksShown, ...Object.fromEntries((doc.getState().molecules3d ?? []).flatMap((m) => (m.stack && showing.has(m.id) ? [[m.stack.id, m.id]] : []))) };
     set((prev: EditorState) => ({
       ...prev,
       recordsShown,
+      stacksShown,
       model,
       sel: added(start, model),
       sel3d: new Set(ids),

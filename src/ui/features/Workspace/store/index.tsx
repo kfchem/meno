@@ -476,6 +476,7 @@ export function createEditorStore(
     following3d: {},
     inHand3d: [],
     stacksShown: {},
+    stacksWhole: null,
     heldShown: {},
     recordsShown: NO_RECORDS,
     talkLooks: NO_LOOKS,

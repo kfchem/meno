@@ -22,6 +22,7 @@ import { refPageOf } from "./relations";
 import { slideCarried, stepsWithout, thingAt } from "../presenting/slideSteps";
 import { entryPartSelected } from "./menuOn3d";
 import { partCopied } from "./partOf3d";
+import { stacksTaken } from "./stacks";
 import { style3dOf } from "../style3dOf";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
@@ -82,7 +83,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const sel = withTheirHydrogens(model, chosen);
   // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
   const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
-  const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
+  const sel3d = new Set([...stacksTaken(state), ...held.flatMap((h) => h.molecules)]);
   const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps, (step) => runsCarried(pageOf(state), step, state.repeatPasses?.[step.id]?.was)), state.fullModel);
   const pointed = only == null && !anySelected(state);
   const front = state.chosen3d && pointedAt(state);
