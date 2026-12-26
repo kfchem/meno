@@ -3067,7 +3067,9 @@ round, as elements either).
   bar or the wedge is the line its second line is drawn beside.
 - **Its circle.** Such a ring is drawn with a circle - an ellipse, in
   perspective - for its pi system, not as a diene (Cp is never drawn with
-  two double bonds). A charge its carbons carry is the circle's and is not
+  two double bonds). It stops short of the label of one of the ring's own
+  atoms, as a bond does and by as much (`clearOfLetters`): the N at the
+  front of azaferrocene's lower ring. A charge its carbons carry is the circle's and is not
   drawn, nor is it on the metal: ferrocene, Fe²⁺ and two Cp⁻ as written,
   is drawn neutral, as chemists draw it. A valence stated at one of its
   carbons - the odd one of a five-ring read from 3D, two bonds and one

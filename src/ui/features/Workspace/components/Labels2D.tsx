@@ -455,12 +455,12 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const b = batch;
     if (!b) return;
     const set = setIn(opts, own);
-    // (what every label is drawn by: all of them set again where it changes)
+    // (what every label is drawn by: all of them set again where it changes - each in its place, drawn as it was till its letters are
+    // set: let go of first, every letter of the page was gone for a frame as the first one came that its typeface has not, a degree
+    // sign or a Japanese one, and IBM Plex Sans JP was read for it, the drawing's options made anew with it)
     const now = [opts, labelZoom, labelColor, b];
-    if (now.some((v, k) => v !== under.current[k])) {
-      under.current = now;
-      b.keepOnly(new Set());
-    }
+    const anew = now.some((v, k) => v !== under.current[k]);
+    if (anew) under.current = now;
     const keep = new Set<string>();
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
@@ -471,7 +471,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       keep.add(key);
       const fading = out.current.get(key);
       const level = Math.min(seen.current.level, opacity?.current ?? 1) * strong;
-      if (b.has(key, t)) {
+      if (!anew && b.has(key, t)) {
         // (the same item, its structure's strength changed: let go of its hold, or a frame of it the same size)
         if (strength) b.fadeKey(key, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
         return;

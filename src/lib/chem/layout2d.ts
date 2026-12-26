@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { acidOfChain, oniumOfChain, readsFromFirst } from "./labelOnBonds";
+import { minusBeyond, oniumOfChain, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -538,20 +538,101 @@ export type PlacedRun = {
 /**
  * A ring's circle: round, or - a ring seen in perspective - an ellipse,
  * `r` its long half-axis along `angle` and `squash` its short one's share
- * of that.
+ * of that. `arc`: the part of it drawn, where a label is in its way
+ * (`clearOfLetters`), from one angle to a larger, as `circlePoints` counts
+ * them - from the long half-axis on, on the circle the ellipse is a squashed
+ * one of.
  */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; arc?: readonly [number, number] };
 
-/** The points round a circle or an ellipse, `n` of them, closed. */
+/** The points round a circle or an ellipse, `n` of them, closed - or along the part of it drawn, from its one end to its other. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
   const out: Vec2[] = [];
+  const on = circleAt(c);
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  for (let k = 0; k <= n; k++) out.push(on(from + (k / n) * (to - from)));
+  return out;
+}
+
+/** The point of a circle or an ellipse at each angle, as `Circle.arc` counts them. */
+export function circleAt(c: Circle): (t: number) => Vec2 {
   const cos = ownMath.cos(c.angle ?? 0);
   const sin = ownMath.sin(c.angle ?? 0);
-  for (let k = 0; k <= n; k++) {
-    const t = (k / n) * Math.PI * 2;
+  return (t) => {
     const u = ownMath.cos(t) * c.r;
     const v = ownMath.sin(t) * c.r * (c.squash ?? 1);
-    out.push({ x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos });
+    return { x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos };
+  };
+}
+
+/** The part of a circle or an ellipse drawn, as cubic Bezier segments end to end (`Curve.points`), none more than an eighth of the way round. */
+function arcCurve(c: Circle): Vec2[] {
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  const n = Math.max(1, Math.ceil((to - from) / (Math.PI / 4) - 1e-9));
+  const step = (to - from) / n;
+  const k = (4 / 3) * (ownMath.sin(step / 4) / ownMath.cos(step / 4));
+  const on = circleAt(c);
+  const out = [on(from)];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [from + i * step, from + (i + 1) * step];
+    // (a control lies along the line's way at its end: the way at an angle is the place a quarter round from it, from the middle)
+    const way = (t: number) => vsub(on(t + Math.PI / 2), c.c);
+    const [p, q] = [on(a), on(b)];
+    out.push({ x: p.x + k * way(a).x, y: p.y + k * way(a).y }, { x: q.x - k * way(b).x, y: q.y - k * way(b).y }, q);
+  }
+  return out;
+}
+
+/** How far `p` is from a letter's convex outline `hull`, in order round: 0 within it. */
+function offLetter(p: Vec2, hull: readonly Vec2[]): number {
+  if (aroundOrigin(hull.map((q) => vsub(q, p)))) return 0;
+  let least = Infinity;
+  hull.forEach((q, i) => {
+    const e = vsub(hull[(i + 1) % hull.length], q);
+    const d = vsub(p, q);
+    const t = Math.min(1, Math.max(0, vdot(d, e) / (vdot(e, e) || 1)));
+    least = Math.min(least, ownMath.hypot(d.x - t * e.x, d.y - t * e.y));
+  });
+  return least;
+}
+
+/** How many places round a ring's circle are looked at for a letter in its way. */
+const ROUND_LOOKS = 180;
+
+/**
+ * A ring's circle stopped short of the letters in its way, as a bond is:
+ * what of it lies `room` or more from each of `letters` (their outlines) -
+ * itself where all of it does, a part for each stretch that does where not,
+ * none shorter than `room`.
+ */
+export function clearOfLetters(c: Circle, letters: readonly (readonly Vec2[])[], room: number): Circle[] {
+  const on = circleAt(c);
+  const free = (t: number) => letters.every((h) => offLetter(on(t), h) >= room);
+  const step = (2 * Math.PI) / ROUND_LOOKS;
+  const looks = Array.from({ length: ROUND_LOOKS }, (_, k) => free(k * step));
+  const stopped = looks.indexOf(false);
+  if (stopped < 0) return [c];
+  /** The angle at which the line is free no longer, or first is, between a look and the next. */
+  const edge = (k: number) => {
+    let [lo, hi] = [k * step, (k + 1) * step];
+    const was = free(lo);
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (free(mid) === was) lo = mid;
+      else hi = mid;
+    }
+    return was ? lo : hi;
+  };
+  const out: Circle[] = [];
+  let from: number | null = null;
+  for (let k = stopped; k < stopped + ROUND_LOOKS; k++) {
+    const [here, next] = [looks[k % ROUND_LOOKS], looks[(k + 1) % ROUND_LOOKS]];
+    if (!here && next) from = edge(k);
+    if (here && !next && from != null) {
+      const part: Circle = { ...c, arc: [from, edge(k)] };
+      const pts = circlePoints(part, 16);
+      if (pts.slice(1).reduce((l, p, i) => l + ownMath.hypot(p.x - pts[i].x, p.y - pts[i].y), 0) >= room) out.push(part);
+    }
   }
   return out;
 }
@@ -2651,10 +2732,10 @@ export function labelSidesFree(
  * R₁); an atom list in brackets (GR-9.1); any other label - an
  * abbreviation, a class such as Ar, a reserved atom type such as A or Q -
  * with its counts subscript, read outward from its bond where that comes in
- * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeFirst`,
- * that a charge set at the atom goes before the label, at its acid.
+ * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
+ * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number; chargeFirst?: boolean } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number; chargeAt?: number } | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2709,16 +2790,18 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   const at = fromRight ? (ring >= 0 ? ring : units.length - 1) : 0;
   const italic = italicUnits(units);
   // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
-  const onium = turned && charge === "+" ? units.indexOf(oniumOfChain(a.el.slice(0, -1)) ?? "") : -1;
-  // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion)
-  const chargeFirst = turned && at > 0 && acidOfChain(a.el, a.charge);
-  const before = [...(onium >= 0 ? [...unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)), chargeRun(charge!)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at))];
+  const onium = turned && (charge === "+" || (!charge && a.charge === 1)) ? units.indexOf(oniumOfChain(charge ? a.el.slice(0, -1) : a.el) ?? "") : -1;
+  // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion; OSO3- as -O3SO)
+  const chargeFirst = turned && at > 0 && minusBeyond(a.el, orders, a.charge);
+  const plus = onium >= 0 ? unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1)) : [];
+  const before = [...plus, ...(onium >= 0 && charge ? [chargeRun(charge)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at))];
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
   const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
   const letters = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
   const anchor = at > 0 ? before.length : 0;
-  return chargeFirst ? { runs: [...last, ...letters], anchor: last.length + anchor, chargeFirst } : { runs: [...letters, ...last], anchor };
+  if (chargeFirst) return { runs: [...last, ...letters], anchor: last.length + anchor, chargeAt: 0 };
+  return { runs: [...letters, ...last], anchor, ...(onium >= 0 && !charge ? { chargeAt: plus.length } : {}) };
 }
 
 /** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */
@@ -3147,15 +3230,15 @@ export function buildTextLabels(
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0));
     if (special) {
-      const first = special.chargeFirst ? tail : [];
-      const runs = [...first, ...head, ...special.runs, ...(first.length ? [] : tail)];
+      const at = special.chargeAt ?? special.runs.length;
+      const runs = [...(at ? [] : tail), ...head, ...special.runs.slice(0, at), ...(at ? tail : []), ...special.runs.slice(at)];
       push({
         x: a.x,
         y: a.y,
         text: runs.map((r) => r.text).join(""),
         fontPx: opts.fontPx,
         runs,
-        anchorRun: first.length + head.length + special.anchor,
+        anchorRun: head.length + special.anchor + (at <= special.anchor ? tail.length : 0),
         atom: i,
       });
       continue;
@@ -4137,8 +4220,10 @@ export function ringCircles(
   bonds: Bond[],
   opts: LayoutOptions,
   adjBonds: Map<number, Bond[]> = bondsByAtom(bonds),
-): { circles: Circle[]; edges: Set<string> } {
+): { circles: Circle[]; edges: Set<string>; faceOn: Map<Circle, readonly number[]> } {
   const circles: Circle[] = [];
+  // (the atoms of each ring bound face-on, by its circle)
+  const faceOn = new Map<Circle, readonly number[]>();
   // Every six-membered cycle, as found walking out from each atom in turn
   // (each once from each of its atoms, either way round), its atoms in
   // order: a path of six led back to where it started.
@@ -4232,7 +4317,9 @@ export function ringCircles(
     const long = Math.sqrt(2 * (mid + span));
     const short = Math.sqrt(2 * Math.max(0, mid - span));
     const angle = 0.5 * ownMath.atan2(2 * xy, xx - yy);
-    circles.push({ c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle });
+    const circle: Circle = { c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle };
+    circles.push(circle);
+    faceOn.set(circle, ring);
     for (const e of bonds) {
       if (e.endpoints?.length || !ring.includes(e.a1) || !ring.includes(e.a2)) continue;
       const u = atoms[e.a1].id;
@@ -4295,7 +4382,7 @@ export function ringCircles(
       }
     });
   }
-  return { circles, edges: aromaticEdges };
+  return { circles, edges: aromaticEdges, faceOn };
 }
 
 /**
@@ -4497,9 +4584,12 @@ function primitivesOf(
     }
     return out;
   };
+  // (a ring's in perspective, its short way no more than a label's height, stopped short of its own atoms' labels as a bond is: the N of an azaferrocene)
+  const roomAtLabel = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, opts.units) : toWorld(opts.fontPx, zoom, opts.units) * 0.16) + lineHalfOf(opts, zoom);
   for (const c of ringed.circles) {
     const color = c.key ? sameColor(ringBonds(c.key)) : undefined;
-    circles.push(color ? { ...c, color } : c);
+    const letters = (ringed.faceOn.get(c) ?? []).flatMap((i) => (labelShapes.get(i) ?? []).map((h) => h.map((p) => ({ x: atoms[i].x + p.x, y: atoms[i].y + p.y }))));
+    for (const part of letters.length ? clearOfLetters(c, letters, roomAtLabel) : [c]) circles.push(color ? { ...part, color } : part);
   }
   const aromaticEdges = ringed.edges;
   // join fill caps for degree==2 to avoid wedge gaps at ~120°
@@ -6546,6 +6636,11 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
       ` stroke-linecap="${c.round ? "round" : "butt"}" stroke-linejoin="round" />`;
   }
   for (const c of layout.circles || []) {
+    if (c.arc) {
+      const [start, ...on] = arcCurve(c).map((p) => `${p.x} ${-p.y}`);
+      s += `<path d="M${start}${on.map((p, i) => `${i % 3 ? " " : "C"}${p}`).join("")}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+      continue;
+    }
     s +=
       c.squash != null && c.squash < 1
         ? `<ellipse cx="${c.c.x}" cy="${-c.c.y}" rx="${c.r}" ry="${c.r * c.squash}"` +

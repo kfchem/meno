@@ -1403,7 +1403,14 @@ function unitsRead(text: string, longest: readonly string[], whole: boolean): st
   if (!seen.has(text)) seen.set(text, read());
   return seen.get(text)!;
   function read(): string[] | null {
-    const s = whole || isGroup(text) ? abbreviationStructure(text) : null;
+    // (an acid's ion, its sign written or not, is split as its acid: NHSO3- as NHSO3H)
+    const signed = /^(.+O\d?)([+\u2212-])$/.exec(text);
+    if (signed) {
+      const bare = unitsRead(signed[1], longestUnits(signed[1]), whole);
+      return bare && [...bare, signed[2]];
+    }
+    const read = whole || isGroup(text) ? text : /O\d?$/.test(text) && isGroup(`${text}H`) ? `${text}H` : null;
+    const s = read && abbreviationStructure(read);
     if (!s) return null;
     const holds = atomsIn(s);
     const has = atomsOfAll(longest);

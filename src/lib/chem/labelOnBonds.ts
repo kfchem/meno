@@ -93,6 +93,8 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
   const el = lettersOf(label);
+  // (one that says its charge wants no other: PO2- with a + would be written PO2-+)
+  if (signWritten(el)) return null;
   // (a piece of a chain wants its other bond, not a charge: OCH2O)
   const linker = linkerOf(el);
   if (linker && (!linker.acid || bonds.length > 1)) return null;
@@ -479,7 +481,8 @@ const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
   const written = ionsWritten(text) ?? atomWritten(text);
-  if (written) return written.takes <= orders;
+  // (one that is short of bonds without the charge set at it reads by that: SO2 with a - on one)
+  if (written && (!charge || written.takes <= orders)) return written.takes <= orders;
   const ion = charge ? { el: text, charge } : signWritten(text);
   if (orders === 1 && (/^BF3(?:Li|Na|K|Rb|Cs)$/.test(text) || (ion && ((ion.el === "PF5" && ion.charge === -1) || (ion.charge === 1 && oniumOfChain(ion.el)))))) return true;
   const s = ion && readOnBonds(ion, [{ order: orders }])?.s;
@@ -496,11 +499,20 @@ export function oniumOfChain(text: string): string | null {
   return m && [...carriedOn(m[2], m[1])].some((carried) => carried.length === 3 && !carried.some((g) => g.startsWith("="))) ? m[1] : null;
 }
 
-/** Whether a label's minus is on an acid at the end of a chain of CH2 - CH2SO3-, CH2CO2-, CH2OSO3-, CH2PO3(2-), or such letters with `charge` set at them -, not on the C it is bonded by. */
-export function acidOfChain(text: string, charge = 0): boolean {
-  const ion = charge ? { el: text, charge } : signWritten(text);
-  const acid = ion && /^(?:CH2)+(.+)$/.exec(ion.el)?.[1];
-  return !!acid && anionWritten(acid, ion.charge) != null;
+/**
+ * Whether the minus of a label on bonds of `orders` in all - written last in it, or `charge` set at it - is on an atom beyond the one it is
+ * bonded by: CH2SO3-, OSO3-, OCH2CO2-, CH2O-. Not where that one has it itself (BF3-), nor where it is the acid's own atom, the minus shared
+ * by its O (CO2-, SO3-, PO3H-).
+ */
+export function minusBeyond(text: string, orders: number, charge = 0): boolean {
+  if ((charge || (signWritten(text)?.charge ?? 0)) >= 0) return false;
+  const s = readOnBonds({ el: text, ...(charge ? { charge } : {}) }, [{ order: orders }])?.s;
+  if (!s || s.attach.length !== 1) return false;
+  const on = s.attach[0];
+  const minus = s.atoms.flatMap((a, i) => ((a.charge ?? 0) < 0 ? [i] : []));
+  const beside = s.bonds.flatMap((b) => (b.a1 === on ? [{ to: b.a2, order: b.order }] : b.a2 === on ? [{ to: b.a1, order: b.order }] : []));
+  const acid = beside.some((b) => b.order === 2 && s.atoms[b.to].el === "O") && beside.some((b) => minus.includes(b.to));
+  return minus.length > 0 && !minus.includes(on) && !acid;
 }
 
 /** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */

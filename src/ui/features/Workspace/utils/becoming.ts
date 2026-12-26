@@ -10,7 +10,7 @@
  */
 import { COLORS } from "../../../theme/colors";
 import { readAs } from "../chem/drawing";
-import { labelSetOf, placeLabel, runsPlaces, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
+import { circlePoints, labelSetOf, placeLabel, runsPlaces, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { aromaticForm } from "../../../../lib/chem/identity";
 import { CORE_LEAST_SHARE, fitOnto, fitted, matchedAtoms, morphAt, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
@@ -268,13 +268,9 @@ function laidOut(part: Part, opts: LayoutOptions, zoom: number): Laid {
     const owner: Owner = ring.length ? { ring } : { atom: nearest(c.c) };
     const color = "ring" in owner ? c.color && colour({ bond: bonds.findIndex((b) => ring.includes(b.a1) && ring.includes(b.a2)) }) : c.color;
     const widthPx = opts.units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx;
-    const [cos, sin, squash] = [Math.cos(c.angle ?? 0), Math.sin(c.angle ?? 0), c.squash ?? 1];
-    const on = (k: number) => {
-      const [u, v] = [c.r * Math.cos((2 * Math.PI * k) / ROUND), c.r * squash * Math.sin((2 * Math.PI * k) / ROUND)];
-      return { x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos };
-    };
+    const on = circlePoints(c, ROUND);
     for (let k = 0; k < ROUND; k++) {
-      const [p, q] = [on(k), on(k + 1)];
+      const [p, q] = [on[k], on[k + 1]];
       pieces.push({ ink: { line: { x1: p.x, y1: p.y, x2: q.x, y2: q.y, widthPx, ...(color ? { color } : {}) } }, owner });
     }
   }

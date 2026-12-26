@@ -15,7 +15,7 @@ import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { labelReading } from "../utils/labelTyping";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
-import { shortLabel } from "./keptAsWords";
+import { keptAsWords, shortLabel, wordsSaid, type Words } from "./keptAsWords";
 import { blocksOf } from "./make3d";
 import { marksOf, valenceMessage } from "./marks";
 import { bondedByNumbers, blockOf, formulaByNumbers } from "./testdata/contractedBlock";
@@ -827,5 +827,22 @@ describe("a charge set at a label", () => {
       expect(said).toEqual(atoms);
       if (!formula.includes("Fe")) expect(files.V3000).not.toContain("COORD");
     }
+  });
+});
+
+describe("what is said of a label that is words on a carbon", () => {
+  const onCarbon = (el: string): Words | null =>
+    keptAsWords({ atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1.8, y: 0, r: 0.9, el }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] }, 2);
+  const said = (el: string) => wordsSaid(el, onCarbon(el) as Exclude<Words, "nothing">);
+
+  it("a charge is asked for only where the label with it is one Meno reads there", () => {
+    for (const [el, sign] of [["NMe3", "+"], ["PPh3", "+"], ["SMe2", "+"], ["N2", "+"], ["BF3", "-"], ["SO3", "-"], ["CO2", "-"], ["PO3H", "-"]]) {
+      expect(said(el)).toBe(`${el} takes this bond only as ${el}${sign}: it is kept as words until its ${sign} is set.`);
+      expect(onCarbon(el + sign), el).toBeNull();
+    }
+  });
+
+  it("no second charge is asked for of one that says its own: PO2- and PO3H2- are said to be compounds", () => {
+    for (const el of ["PO2-", "PO2\u2212", "PO3H2-"]) expect(said(el)).toBe(`${el} is a compound, not a group, so with this bond on it, it is kept as words.`);
   });
 });

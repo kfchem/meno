@@ -3603,7 +3603,8 @@ All hover-based, as above.
   What it does not say there it is not made to say. It is kept as words
   and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
   a bond or a charge is changed under it:
-  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
+  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon,
+    and PO2-, an ion's formula that no second charge makes a group;
   - "CHOH takes two bonds, and this atom has one: it is kept as words
     until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
   - "C(O)O does not say which of its ends is on which bond" - both its
@@ -3678,9 +3679,10 @@ All hover-based, as above.
   was typed (`readsFromFirst`). Three ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
   left end, PF5- F5P-, and CH2NMe3+ Me3N+H2C, its charge kept at the N
-  (`oniumOfChain`), as its C has none. So is an acid's minus at the end of
-  a chain of CH2, typed last or set at the label: CH2SO3- is -O3SH2C at a
-  left end, its minus first, at the acid (`acidOfChain`). A metal with its ligands,
+  (`oniumOfChain`), as its C has none, typed or set at the label. So is a
+  minus on an acid beyond the atom at the bond: CH2SO3- is -O3SH2C at a
+  left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the acid
+  (`minusBeyond`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -5547,7 +5549,11 @@ All hover-based, as above.
     did (`textSets`). And none is shown before it is drawn whole: a batch
     of letters was packed only as it was first shown, after that
     frame, and words shown in place of others were a blank for two or
-    three frames (`textBatch`, the maintainer's rule against jumps).
+    three frames (`textBatch`, the maintainer's rule against jumps). And
+    the first letter a page's typeface has not, a degree sign or a Japanese
+    one, has IBM Plex Sans JP read for it and the page laid out anew: what is
+    on the page is set again each in its place, drawn as it was until then,
+    never let go of first (`Labels2D`).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
     Pd₂(dba)₃, Pd(PPh₃)₄), each of them, those within a group's name that
     is a formula itself with them (C₆H₅, C₆F₅, C₅Me₅: `apartAtCounts` in

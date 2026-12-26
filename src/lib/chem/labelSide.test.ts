@@ -97,7 +97,6 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["SMe2+", "Me2S+", "S"],
     ["CO2-", "O2C\u2212", "C"],
     ["SO3-", "O3S\u2212", "S"],
-    ["OSO3-", "O3SO\u2212", "O"],
     ["BF3-", "F3B\u2212", "B"],
     ["B(OH)3-", "(HO)3B\u2212", "B"],
     ["PO3H-", "HO3P\u2212", "P"],
@@ -112,10 +111,12 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["CO2", -1, "O2C\u2212", "C"],
     ["SO3", -1, "O3S\u2212", "S"],
     ["PO3", -2, "O3P2\u2212", "P"],
-  ])("so is %s with a charge of %i set at it: %s, the bond at its %s; with none, SO3 and CO2 are words, as typed", (el, charge, turned, atom) => {
+    ["SO2", -1, "O2S\u2212", "S"],
+    ["PO2H", -1, "HO2P\u2212", "P"],
+  ])("so is %s with a charge of %i set at it: %s, the bond at its %s; with none, SO3, SO2 and CO2 are as typed", (el, charge, turned, atom) => {
     expect(onRing(el, 1, charge)).toMatchObject({ text: turned, atom });
     expect(onRing(el, -1, charge).atom).toBe(atom);
-    if (charge < 0) expect(onRing(el, 1).text).toBe(el);
+    if (/^[CS]O[23]$/.test(el)) expect(onRing(el, 1).text).toBe(el);
   });
 
   it.each([
@@ -132,20 +133,41 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
   });
 
   it.each([
-    ["CH2SO3-", -1, "\u2212O3SH2C"],
-    ["CH2CO2-", -1, "\u2212O2CH2C"],
-    ["CH2OSO3-", -1, "\u2212O3SOH2C"],
-    ["CH2PO3H-", -1, "\u2212HO3PH2C"],
-    ["CH2CH2SO3-", -1, "\u2212O3SH2CH2C"],
-    ["CH2PO3(2-)", -2, "(2\u2212)O3PH2C"],
-  ])("%s, an acid at a chain's end with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the C at the bond", (el, charge, turned) => {
+    ["CH2NMe3", "Me3N+H2C"],
+    ["CH2PPh3", "Ph3P+H2C"],
+    ["CH2CH2NEt3", "Et3N+H2CH2C"],
+  ])("%s with a + set at it is %s left of its bond, as with it written last: the charge at the onium, none on the C at the bond", (el, turned) => {
+    expect(onRing(el, 1, 1)).toMatchObject({ text: turned, atom: "C" });
+    expect(onRing(el, 1, 1)).toEqual(onRing(`${el}+`, 1));
+    expect(onRing(el, -1, 1)).toMatchObject({ text: `${el}+`, atom: "C" });
+  });
+
+  it.each([
+    ["CH2SO3-", -1, "\u2212O3SH2C", "C"],
+    ["CH2CO2-", -1, "\u2212O2CH2C", "C"],
+    ["CH2OSO3-", -1, "\u2212O3SOH2C", "C"],
+    ["CH2PO3H-", -1, "\u2212HO3PH2C", "C"],
+    ["CH2CH2SO3-", -1, "\u2212O3SH2CH2C", "C"],
+    ["CH2PO3(2-)", -2, "(2\u2212)O3PH2C", "C"],
+    // (whatever the acid is on: a sulfate, a phosphate, a carbonate, a sulfamate, a glycolate's and a glycinate's end, a fluorinated acid, an alkoxide)
+    ["OSO3-", -1, "\u2212O3SO", "O"],
+    ["OPO3H-", -1, "\u2212HO3PO", "O"],
+    ["OPO3(2-)", -2, "(2\u2212)O3PO", "O"],
+    ["OCO2-", -1, "\u2212O2CO", "O"],
+    ["NHSO3-", -1, "\u2212O3SHN", "N"],
+    ["CH2NHSO3-", -1, "\u2212O3SHNH2C", "C"],
+    ["OCH2CO2-", -1, "\u2212O2CH2CO", "O"],
+    ["NHCH2CO2-", -1, "\u2212O2CH2CHN", "N"],
+    ["CF2CO2-", -1, "\u2212O2CF2C", "C"],
+    ["CH2CH2O-", -1, "\u2212OH2CH2C", "C"],
+  ])("%s, an acid beyond the atom at the bond with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the %s at the bond", (el, charge, turned, atom) => {
     const bare = el.replace(/\(2-\)$|-$/, "");
     const written = onRing(el, 1);
     const set = onRing(bare, 1, charge);
-    expect(written).toMatchObject({ text: turned, atom: "C", raisedFirst: true });
-    expect(set).toMatchObject({ text: turned.replace("(2\u2212)", "2\u2212"), atom: "C", raisedFirst: true });
+    expect(written).toMatchObject({ text: turned, atom, raisedFirst: true });
+    expect(set).toMatchObject({ text: turned.replace("(2\u2212)", "2\u2212"), atom, raisedFirst: true });
     // (right of its bond the acid is last, and its minus with it)
-    expect(onRing(el, -1)).toMatchObject({ text: el.replace("-", "\u2212"), atom: "C" });
+    expect(onRing(el, -1)).toMatchObject({ text: el.replace("-", "\u2212"), atom });
     // (one compound, typed on either side and as it is drawn; and typed either way)
     const right = [{ x: 0.866, y: -0.5 }];
     expect(labelRead(el, right)).not.toBeNull();
