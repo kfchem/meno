@@ -213,6 +213,52 @@ before anything is rendered, saying how long it needs to be ("This film
 needs at least 6 s for 3 molecules"): the rule is Meno's, and no renderer
 keeps a copy of it (the boundary, 2026-10-31).
 
+### Several motions in one film
+
+A film may be made of several motions, one after another: a molecule comes,
+is shown, becomes the next, and the last goes. *Moving* offers it, after
+Meno's own motions, as *Several, one after another* - only where a plugin that brings motions says
+what each begins and ends with (`starts`, `ends`: docs/PLUGINS.md,
+*Motions*), and the renderer takes such a film (its interface of version 1.1
+or later, *Presets* there). Meno names no motion: what a motion can be in
+the film follows from what it begins and ends with.
+
+Under *Moving* the card then shows the film as a list, top to bottom as it
+plays (`render/SeveralMotions.tsx`, its rules in `render/filmSteps.ts`):
+
+- **Each molecule**, by its title, as the page says it - its file's name,
+  or with neither its formula - to drag by the handle beside it, or to move
+  with the up and down arrows there; the cross takes it out while another
+  is left.
+- Under it its choices, each one row that opens in place: *Opens with*, on
+  the first - a motion that begins with nothing, or in the dark, and ends
+  with the molecule whole; *Shows*, a motion that begins and ends with it
+  whole; *Becomes ...*, how it becomes the next; and *Closes with*, on the
+  last - a motion that ends with nothing. Each but the change may be
+  *Nothing*.
+- *Every change*, above them: how every molecule becomes the next, chosen
+  once for all; a molecule's own row makes an exception of it, and *As every
+  change* takes that back. A change is a motion that changes one molecule
+  into the next, or one that takes the molecule away and then one that
+  brings the next.
+- *Show one again* puts a molecule in once more, last. Twice running, a
+  molecule has no change between: that is how two motions show it.
+
+Looped, the film has no opening and no closing: the last molecule becomes
+the first. One molecule alone in a Loop is shown by a motion, as nothing
+else would move. Where nothing in the list moves, *Render* cannot be
+pressed, and the card says why - nor where the film would have more frames
+than a film may, 3600: it is not played faster than its motions can be read.
+
+Each motion takes as long as its own shortest, or longer in proportion where
+the film is longer; the card's shortest length is all of theirs together
+("At least 17 s for its 5 motions"). What was chosen for the opening, the
+changes and the closing is remembered for the next film; the molecules are
+that film's own. The entry says the motions as `steps`, in order: each with
+the plugin it is `from`, the motion's id and file, the `molecule` it shows by
+its number in the scene, the one that comes `next` where it is a change, and
+its share of the film's `frames`. It says no `motion`; `mode` stays.
+
 ## Presets
 
 A renderer may take looks, studios and motions from plugins of their own

@@ -26,6 +26,7 @@ import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
 import { COLORS } from "../../../theme/colors";
 import type { PresetHandOff } from "./presets";
+import type { FilmStep } from "./filmSteps";
 import type { Carried3D, Molecule3D } from "../store/types";
 
 /**
@@ -51,6 +52,8 @@ export type RenderAsk = {
   motion?: Motion;
   /** A film's: easing in and coming to rest (`once`), or seamless, over and over (`loop`) - where its motion can loop. */
   mode?: "once" | "loop";
+  /** A film of several motions' (`motion` several, ./filmSteps): each, in order. */
+  steps?: FilmStep[];
   seconds?: number;
   fps?: number;
   molecules?: MoleculeMaterial;

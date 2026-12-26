@@ -164,7 +164,15 @@ export type LookDecl = { id: string; label: string; description?: string; parts?
  * short description. The plugin builds it from the scene and its molecules' atoms and bonds; Meno writes the scene still for it.
  * Its options - Once or Loop among them - are the role's, each `when` this motion is chosen.
  */
-export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[] };
+export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[]; starts?: MotionStart; ends?: MotionEnd };
+
+/**
+ * What a motion's film begins and ends with, for one that can be one of several in a film (docs/RENDER.md, *Several motions in
+ * one film*): the molecule as Meno wrote it, at rest (`whole`), none of it (`empty`), or - a beginning alone, and a film's first -
+ * the molecule out of the dark (`dark`). Each begins as the one before it ends.
+ */
+export type MotionStart = "whole" | "empty" | "dark";
+export type MotionEnd = "whole" | "empty";
 
 /**
  * A choice a motion is always made with, whatever was chosen - a renderer of light traced, say: the card shows it so, and says
@@ -681,8 +689,8 @@ function acceptLooks(v: unknown): LookDecl[] {
   return out;
 }
 
-/** The ids Meno's own film motions have (render/renderScene): a plugin's motion takes none of them. */
-export const MENO_MOTIONS = ["turn", "frames", "vibration"] as const;
+/** The ids Meno's own film motions have (render/renderScene), and several of a plugin's in one film (render/filmSteps): a plugin's motion takes none of them. */
+export const MENO_MOTIONS = ["turn", "frames", "vibration", "several"] as const;
 
 /** A motion's shortest lengths, each a number of seconds from 0 to 600; what is not that is left out, and none of them, none. */
 function shortestOf(v: unknown): Shortest | undefined {
@@ -694,6 +702,11 @@ function shortestOf(v: unknown): Shortest | undefined {
     if (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 600) out[k] = x;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/** What a motion begins and ends with, where it says both as Meno knows them; one amiss or left out, neither: it is a whole film's alone. */
+function startEndOf(starts: unknown, ends: unknown): Pick<MotionDecl, "starts" | "ends"> {
+  return (starts === "whole" || starts === "empty" || starts === "dark") && (ends === "whole" || ends === "empty") ? { starts, ends } : {};
 }
 
 /** The choices a motion is always made with, each an option's id, its value and why, read as data; what is not that is left out. */
@@ -752,7 +765,7 @@ function acceptMotions(v: unknown): MotionDecl[] {
     const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
     const shortest = shortestOf(r.shortest);
     const fixed = fixedOf(r.fixed);
-    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}) });
+    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}), ...startEndOf(r.starts, r.ends) });
     if (out.length >= 40) break;
   }
   return out;

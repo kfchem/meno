@@ -252,6 +252,14 @@ describe("a plugin's manifest", () => {
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.options.map((o) => o.id)).toEqual(["field", "iters", "seed"]);
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.tries).toBe(true);
   });
+  it("reads what a motion begins and ends with, for one that can be one of several in a film: both as Meno knows them, or neither", () => {
+    const said = (m: object) => acceptManifest({ ...good, reads: [], kinds: [], roles: [{ role: "render", programs: [], motions: [{ id: "melt", label: "Melt", ...m }] }] })?.roles[0].motions?.[0];
+    expect(said({ starts: "dark", ends: "whole" })).toEqual({ id: "melt", label: "Melt", starts: "dark", ends: "whole" });
+    for (const amiss of [{ starts: "whole" }, { ends: "empty" }, { starts: "whole", ends: "dark" }, { starts: "half", ends: "whole" }, { starts: true, ends: "whole" }]) expect(said(amiss)).toEqual({ id: "melt", label: "Melt" });
+    // (a film of several is Meno's own choice: no motion's id)
+    expect(said({ id: "several" })).toBeUndefined();
+  });
+
 
   it("takes a plugin that names a role an earlier Meno asked and this one does itself for the rest it does, and never as a newer Meno's", () => {
     const old = { ...good, reads: [], kinds: [], roles: [{ role: "smiles" }, { role: "checks" }, { role: "conformers", tries: true }] };
