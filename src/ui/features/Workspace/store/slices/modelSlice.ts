@@ -367,6 +367,10 @@ export const createModelSlice = (
     whileMoving(() => doc.edit(gestureLabel(gesture), (d) => ops.movedWith(d, moves, marks), gestureStep(`move-atoms:${gesture}`)));
   },
 
+  editMoving: (gesture: string, to: (d: WorkspaceDocument) => WorkspaceDocument) => {
+    doc.edit(gestureLabel(gesture), to, gestureStep(`move-atoms:${gesture}`));
+  },
+
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {
     doc.edit(name, (d) => {
       const laid = ops.placeAtoms(d, moves);

@@ -381,9 +381,9 @@ function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
 /** A structure's texts with the atoms they belong to by their places in the drawing. */
 function placed(texts: TextItem[], at: readonly number[]): TextItem[] {
   return texts.map((t) =>
-    t.atom == null && t.markOf == null
+    t.atom == null && t.markOf == null && t.by == null
       ? t
-      : { ...t, ...(t.atom != null ? { atom: at[t.atom] } : {}), ...(t.markOf != null ? { markOf: at[t.markOf] } : {}) },
+      : { ...t, ...(t.atom != null ? { atom: at[t.atom] } : {}), ...(t.markOf != null ? { markOf: at[t.markOf] } : {}), ...(t.by != null ? { by: { ...t.by, atom: at[t.by.atom] } } : {}) },
   );
 }
 

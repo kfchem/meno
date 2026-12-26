@@ -4,11 +4,12 @@ import { wordsLines } from "../../../../lib/chem/arrowBranches";
 import type { LabelSet, LayoutOptions } from "../../../../lib/chem/layout2d";
 import { useEditor, useEditorStore } from "../store";
 import type { Caption, EditorState } from "../store/types";
-import { wordsAsLaid, type ArrowWordsPage, type Laid } from "../utils/arrowWords";
+import { pageAsLaid, type ArrowWordsPage, type Laid, type LaidPage } from "../utils/arrowWords";
 
 /*
- * Reaction arrows and the words over and under them: the arrow as long as it
- * was made, the words laid in the room there is (utils/arrowWords).
+ * Reaction arrows and the words over and under them as they are drawn: the
+ * arrow as long as its words as far as there is room, words too long for it
+ * even so in lines (utils/arrowWords).
  */
 
 /** The labels' size, and a point's, in the drawing's units: what words on the page are set at (lib/chem/captions `wordsFontPx`). */
@@ -41,24 +42,32 @@ export function useArrowWordsPage(): ArrowWordsPage {
   const cycles = useEditor((s) => s.cycles);
   const pdfs = useEditor((s) => s.pdfs);
   const texts = useEditor((s) => s.texts);
-  return useMemo(() => ({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts }), [model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts]);
+  const molecules3d = useEditor((s) => s.molecules3d);
+  return useMemo(() => ({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts, molecules3d }), [model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts, molecules3d]);
 }
 
-/** The page's captions as they are drawn (utils/arrowWords `wordsAsLaid`) - beside words being written, as those lie. */
-export function useWordsAsLaid(opts: LayoutOptions): Laid[] {
+/** The page's arrows and captions as they are drawn (utils/arrowWords `pageAsLaid`) - beside words being written, as those lie. */
+function useLaid(opts: LayoutOptions): LaidPage {
   const page = useArrowWordsPage();
   const n = useEditor((s) => s.captionEdit?.n);
   const writing = useEditor((s) => s.wordsWriting);
-  return useMemo(() => laidBeside(page, writing && writing.n === n ? writing.words : null, opts), [page, writing, n, opts]);
+  return useMemo(() => pageBeside(page, writing && writing.n === n ? writing.words : null, opts), [page, writing, n, opts]);
 }
 
-/** The page's captions as they are laid beside `words`, being written: in place of their own, or - new - with the rest. */
-export function laidBeside(page: ArrowWordsPage, words: Caption | null, opts: LayoutOptions): Laid[] {
-  if (!words) return wordsAsLaid(page, opts);
+export const useWordsAsLaid = (opts: LayoutOptions): Laid[] => useLaid(opts).captions;
+export const useArrowsAsLaid = (opts: LayoutOptions) => useLaid(opts).arrows;
+
+/** The page's arrows and captions as they are laid beside `words`, being written: in place of their own, or - new - with the rest. */
+export function pageBeside(page: ArrowWordsPage, words: Caption | null, opts: LayoutOptions): LaidPage {
+  if (!words) return pageAsLaid(page, opts);
   const own = page.captions?.some((c) => c.id === words.id);
   const captions = own ? page.captions!.map((c) => (c.id === words.id ? words : c)) : [...(page.captions ?? []), words];
-  return wordsAsLaid({ ...page, captions }, opts).slice(0, page.captions?.length ?? 0);
+  const laid = pageAsLaid({ ...page, captions }, opts);
+  return { arrows: laid.arrows, captions: laid.captions.slice(0, page.captions?.length ?? 0) };
 }
+
+/** The page's captions as they are laid beside `words` (`pageBeside`). */
+export const laidBeside = (page: ArrowWordsPage, words: Caption | null, opts: LayoutOptions): Laid[] => pageBeside(page, words, opts).captions;
 
 /** Words being written over an arrow, or to go over one - `words`, of writing `n` - told to the rest as they change, and gone as they go. */
 export function useWordsWriting(words: Caption | null, n: number) {

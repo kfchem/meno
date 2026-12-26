@@ -8,8 +8,12 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { openedBySpace } from "../hooks/useSpaceTwice";
 import { putDownSmiles, putDownTemplate } from "../utils/quickAddSmiles";
 import * as templates from "../utils/templates";
-import { addStep, movedOn, stepDropped, stepPlace } from "../utils/stepPutIn";
+import { movedOn, stepPlace } from "../utils/stepGoing";
+import { addStep, stepDropped } from "../utils/stepPutIn";
 import { drawnStructureBox } from "../utils/tiedCaptions";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { editorLayoutOptions } from "../layoutOptions";
+import { styleOf } from "../../../../lib/chem/style";
 import type { Arrow } from "./types";
 
 /** *Add a reaction step* (utils/stepPutIn; docs/EDITOR-2D.md, *A step put in*): the room it takes in a scheme, worked by hand. */
@@ -107,6 +111,26 @@ describe("a step added at an arrow", () => {
     const made = st().arrows[st().arrows.length - 1];
     expect(made.kind).toBe("equilibrium");
     expect(made.atomMap).toBeUndefined();
+  });
+
+  it("has the room of the arrow as it is drawn out for its words: the copy as far past its point as the first stands before its tail", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const bonds = [{ id: 1, a: 0, b: 1, order: 1 }, { id: 2, a: 1, b: 2, order: 1 }];
+    st().putRead({ atoms: zig(0, 0).map((a, id) => ({ id, ...a })), bonds } as never, { arrows: [{ x: 9, y: 0.45, angle: 0, length: 4 }], pluses: [], captions: [] } as never);
+    const [arrow] = st().arrows;
+    const first = st().model.atoms.map((a) => a.id);
+    st().addCaption("HNO3, H2SO4", 9, 1.8, arrow.id);
+    const drawn = () => arrowsAsLaid(st(), editorLayoutOptions(styleOf(st().docStyle)))[0];
+    const long = drawn().length;
+    expect(long).toBeGreaterThan(5.4);
+    addStep(store, arrow.id, { x: 9, y: 0.45 });
+    const [one, copy] = [first, [...st().sel.atoms]].map((ids) => drawnStructureBox(st().model, new Set(ids))!);
+    expect(copy.x0 - (9 + long / 2)).toBeCloseTo(9 - long / 2 - one.x1, 6);
+    // (what is put in is kept as it was made, and the arrow is still drawn so)
+    expect([st().arrows.length, st().arrows[1].length, drawn().length]).toEqual([2, 4, expect.closeTo(long, 6)]);
   });
 
   it("moves the arrow and its words too, the new compound to stand before them", () => {

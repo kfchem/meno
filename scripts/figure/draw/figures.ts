@@ -10,7 +10,7 @@
  * (docs/MANIFESTS.md), held to manifest-v1.schema.json.
  */
 import { captionSet } from "../../../src/lib/chem/captions";
-import { arrowsWithWords, ARROW_CLEAR } from "../../../src/lib/chem/captions";
+import { ARROW_CLEAR } from "../../../src/lib/chem/captions";
 import { labelSetOf } from "../../../src/lib/chem/layout2d";
 import { gridOf } from "../../../src/lib/layout/many";
 import { heldTo, type Path, type Schema } from "../manifest";
@@ -25,6 +25,7 @@ import { laidOut } from "../../../src/ui/features/Workspace/chem/cleanUp";
 import { emptyWorkspaceDocument } from "../../../src/ui/features/Workspace/document";
 import { drawingLayout, drawingSvg } from "../../../src/ui/features/Workspace/fileActions";
 import type { Arrow, Caption, Drawn, Model } from "../../../src/ui/features/Workspace/store/types";
+import { arrowsAsLaid } from "../../../src/ui/features/Workspace/utils/arrowWords";
 import { drawnOf, processFileContent } from "../../../src/ui/features/Workspace/utils/io";
 import { drawnHydrogenEnds, linkWords } from "../../../src/ui/features/Workspace/utils/links";
 import { linksRead, refPageOf } from "../../../src/ui/features/Workspace/utils/relations";
@@ -359,9 +360,9 @@ async function drawnFigure(fig: FigureSpec, style: DrawingStyle, read: (path: st
         arrowWords.set(j, { over, under });
         const start = ARROW_BONDS * 1.8;
         const arrow = { id: 1, x: 0, y: 0, angle: 0, length: start } as Arrow;
-        // (the arrow as long as its words need, as on the canvas: with them put over and under it)
+        // (the arrow as long as the canvas draws it for its words, put over and under it, with nothing beside it: its neighbours are set by it)
         const words2: Caption[] = [over, under].flatMap((w, k) => (w ? [{ id: k + 1, x: 0, y: (k ? -1 : 1) * (ARROW_CLEAR * opts.fontPx + w.halfH), text: w.text, arrow: 1 }] : []));
-        const length = arrowsWithWords([arrow], words2, opts.fontPx, set, opts.pointPx)[0].length;
+        const length = arrowsAsLaid({ model: { atoms: [], bonds: [] }, arrows: [arrow], captions: words2 }, opts)[0].length;
         arrowLength.set(j, length);
         x += length + 2 * ARROW_GAP * 1.8 - GAP;
       }

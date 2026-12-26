@@ -24,6 +24,9 @@ import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
 import { freeOrbitals } from "../../../../../lib/chem/relation";
+import { arrowsAsLaid } from "../../utils/arrowWords";
+import { editorLayoutOptions } from "../../layoutOptions";
+import { styleOf } from "../../../../../lib/chem/style";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -104,7 +107,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       st.setSel(inBox(st.model, box[0], box[1]));
       st.selectSlides([id, ...st.slides.filter((x) => x.id !== id && within(x) && within({ x: x.x - x.w / 2, y: x.y - x.h / 2 }) && within({ x: x.x + x.w / 2, y: x.y + x.h / 2 })).map((x) => x.id)]);
       // (and the arrows standing wholly on it - each end and corner - and the "+" signs: those among its atoms carried with them, once)
-      st.selectArrows(arrowsIn(st.arrows, "box", box));
+      st.selectArrows(arrowsIn(arrowsAsLaid(st, editorLayoutOptions(styleOf(st.docStyle))), "box", box));
       st.selectPluses(st.pluses.filter(within).map((p) => p.id));
       // (and the catalytic cycles whose whole circle it holds, and the conversations whose card's middle it does, as a box takes them)
       st.selectCycles(cyclesIn(st.cycles, "box", box));

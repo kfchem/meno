@@ -49,6 +49,9 @@ import { marksIn, marksShown } from "../utils/markPlaces";
 import { wholesSelected } from "../utils/superposition3d";
 import { wiresIn } from "../workflow/parts";
 import { freeSelected, orbitalTurned } from "../utils/orbitals";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { editorLayoutOptions } from "../layoutOptions";
+import { styleOf } from "../../../../lib/chem/style";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -202,7 +205,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           return b ? [{ id: k.id, at: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }] : [];
         }), kind, points), add);
         // (and arrows standing wholly in it - each end and corner - and "+" signs, by their middles: those among the atoms it takes are carried with them, once)
-        s.selectArrows(arrowsIn(s.arrows, kind, points), add);
+        s.selectArrows(arrowsIn(arrowsAsLaid(s, editorLayoutOptions(styleOf(s.docStyle))), kind, points), add);
         s.selectPluses(molecules3dIn(s.pluses.map((x) => ({ id: x.id, at: x })), kind, points), add);
         // (and catalytic cycles whose whole circle it holds, as an arrow is taken wholly in it: what lies on one, by its own place)
         s.selectCycles(cyclesIn(s.cycles, kind, points), add);

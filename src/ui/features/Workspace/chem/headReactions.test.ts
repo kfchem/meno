@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { headAdded, headTaken, laid } from "../../../../lib/chem/arrowBranches";
-import type { Arrow, Atom, Bond, Model } from "../store/types";
+import { writtenAlong } from "../../../../lib/chem/arrowSides";
+import { headAdded, headLines, headTaken, laid } from "../../../../lib/chem/arrowBranches";
+import type { Arrow, Atom, Bond, Caption, Model } from "../store/types";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowsAsLaid } from "../utils/arrowWords";
 import { schemeRoles } from "../workflow/schemeRoles";
 import { reactionOf, reactionsRead } from "./atomMap";
 
@@ -35,6 +39,44 @@ function read(model: Model, arrows: Arrow[], pluses: { id: number; x: number; y:
 
 const [A, B, C, D, E] = [chain("A", -7, 0, "CCO"), chain("B", 4.5, 0, "CCOC"), chain("C", 4.5, -4, "CCOCC"), chain("D", 15, -4, "CCOCCF"), chain("E", 15, 0, "CCOCN")];
 const fork = forked(arrow(1, 0, 0));
+
+describe("arrows drawn out for their words", () => {
+  const words = (id: number, over: number, x: number, y: number): Caption => ({ id, text: "HNO3, H2SO4", arrow: over, x: x * L, y: (y + 0.8) * L }) as Caption;
+  /** The same arrows as the page draws them, one of them at least longer. */
+  const seen = (model: Model, arrows: Arrow[], captions: Caption[], pluses: { id: number; x: number; y: number }[] = []) => {
+    const drawn = arrowsAsLaid({ model, arrows, captions, pluses }, editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)));
+    expect(drawn.map((a, i) => a.length > arrows[i].length + 0.5 * L)).toContain(true);
+    return drawn;
+  };
+
+  it("are the reactions they are as they were made: what stands at each tail and past each point, a sum's two, a reagent over it, a next step", () => {
+    const row = page(A, B, E);
+    const steps = [arrow(1, 0, 0, 3), arrow(2, 11, 0, 3)];
+    const made = read(row, steps);
+    expect(made).toEqual(["1.0 A > B", "2.0 B > E"]);
+    expect(read(row, seen(row, steps, [words(1, 1, 0, 0), words(2, 2, 11, 0)]))).toEqual(made);
+    // (a "+" and a second reactant before it; a reagent drawn over it)
+    const sum = page(chain("F", -12, 0, "CN"), A, B, chain("G", -0.4, 2.6, "OC"));
+    const plus = [{ id: 1, x: -8.9 * L, y: 0 }];
+    const [one] = [[arrow(1, 0, 0, 3)]];
+    const under = [{ ...words(1, 1, 0, 0), y: -0.8 * L }];
+    const alone = read(sum, one, plus);
+    expect(alone).toEqual(["1.0 A + F > B"]);
+    expect(read(sum, seen(sum, one, under, plus), plus)).toEqual(alone);
+    const along = (a: Arrow) => writtenAlong(sum, a, plus, new Set([...reactionOf(sum, a, plus, [a]).reactants, ...reactionOf(sum, a, plus, [a]).products].flat())).map((r) => r.ids);
+    expect(along(one[0])).toEqual([[700, 701]]);
+    expect(along(seen(sum, one, under, plus)[0])).toEqual([[700, 701]]);
+  });
+
+  it("are so with several heads", () => {
+    const short = forked(arrow(1, 0, 0, 3.4));
+    const all = page(A, B, C);
+    const made = read(all, [short]);
+    expect(made).toEqual(["1.0 A > B", "1.1 A > C"]);
+    const own = headLines(short).map((h) => h.line)[2];
+    expect(read(all, seen(all, [short], [words(1, 1, own.x / L, own.y / L)]))).toEqual(made);
+  });
+});
 
 describe("an arrow with several heads among other steps", () => {
   it("goes on from both heads, from either alone, and round a corner: each step starts from what stands at its own head", () => {

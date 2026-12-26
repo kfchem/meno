@@ -475,6 +475,8 @@ export type TextItem = {
   beside?: boolean;
   /** Set beside: the atom, by index, whose charge it is. */
   markOf?: number;
+  /** Written of a group of atoms (an S-group), no label of one - what stands at its bracket, n or ht, or its data: the group, by its id, and the first made of its atoms, by index. */
+  by?: { group: number; atom: number };
   /**
    * Two electrons of its atom's own, and where they go round its symbol: a triplet's two unpaired electrons on two opposite sides, well
    * apart - above and below, or left and right where a bond or its H are in the way (Brecher 2008, GR-5.3: two dots next to each other stand
@@ -6100,8 +6102,10 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
   const font = toWorld(opts.fontPx, zoom, opts.units);
   const L = bondLengthOf(atoms, bonds, font);
   const line = pxToWorld(lwPx, zoom);
-  const note = (at: Vec2, text: string) =>
-    texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
+  const note = (at: Vec2, text: string, by: TextItem["by"]) =>
+    texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true, by });
+  // (the first made, whatever the order they are given in: the same as its structure is drawn on, leaving the page)
+  const byOf = (group: number, members: ReadonlySet<number>) => ({ group, atom: [...members].reduce((p, q) => ((atoms[q].id ?? q) < (atoms[p].id ?? p) ? q : p)) });
   let dataRow = 0;
   for (const { mark, members } of groups.values()) {
     if (mark.type === "DAT") {
@@ -6109,10 +6113,10 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
       const xs = at.map((p) => p.x);
       const ys = at.map((p) => p.y);
       const text = [...(mark.field?.data ?? []), mark.field?.units ?? ""].filter(Boolean).join(" ");
-      if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text);
+      if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text, byOf(mark.id, members));
     }
   }
-  for (const { round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups, labels)) {
+  for (const { id, round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups, labels)) {
     for (const p of drawn)
       for (let j = 0; j + 1 < p.length; j++) {
         // (its line between two corners drawn on by half its width, so that its ends meet it square; a round one's pieces, each on into the next)
@@ -6123,7 +6127,8 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
         lines.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y, widthPx: lwPx });
       }
     // what it is, by its last bracket's lower outside end; its connectivity by the upper
-    texts.push(...[text, connect].flatMap((t) => t ?? []));
+    const by = byOf(id, groups.get(id)!.members);
+    texts.push(...[text, connect].flatMap((t) => (t ? { ...t, by } : [])));
   }
   return { lines, texts };
 }

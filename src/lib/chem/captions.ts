@@ -1133,7 +1133,8 @@ export function onArrowMiddle(at: { x: number; y: number }, a: SchemeArrow): boo
  * across, over it or under it on that side, centred on its middle and
  * clear of it - beyond any caption already there on that side (`others`,
  * by where each stands and how far it reaches) - and the arrow's; else
- * where it was put.
+ * where it was put. `seen`, an arrow as it is drawn, where that is longer
+ * than it was made: near it is near that.
  */
 export function captionPlace(
   at: { x: number; y: number },
@@ -1141,15 +1142,18 @@ export function captionPlace(
   arrows: readonly (LaidArrow & { id: number })[],
   fontSize: number,
   others: readonly { x: number; y: number; arrow?: number; halfW: number; halfH: number }[] = [],
+  seen: (a: LaidArrow & { id: number }) => LaidArrow = (a) => a,
 ): { x: number; y: number; arrow?: number } {
   let best: { a: SchemeArrow & { id: number }; of: LaidArrow; across: number } | null = null;
   // (each over the straight line its words go by: an arrow that turns, its longest stretch; one with several heads, the shaft's or a head's own)
-  for (const of of arrows)
-    for (const a of wordsLines(of)) {
-      if (!inArrowReach(at, half, a, fontSize)) continue;
-      const across = -(at.x - a.x) * Math.sin(a.angle) + (at.y - a.y) * Math.cos(a.angle);
-      if (!best || Math.abs(across) < Math.abs(best.across)) best = { a, of, across };
+  for (const of of arrows) {
+    const made = wordsLines(of);
+    for (const [i, l] of wordsLines(seen(of)).entries()) {
+      if (!inArrowReach(at, half, l, fontSize)) continue;
+      const across = -(at.x - l.x) * Math.sin(l.angle) + (at.y - l.y) * Math.cos(l.angle);
+      if (!best || Math.abs(across) < Math.abs(best.across)) best = { a: made[i], of, across };
     }
+  }
   if (!best) return { x: at.x, y: at.y };
   const { a, of } = best;
   const head = wordsHead(of, a);

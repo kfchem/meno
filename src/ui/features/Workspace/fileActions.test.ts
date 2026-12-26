@@ -25,7 +25,7 @@ import { ACS_1996, DEFAULT_STYLE_CHOICE, RSC, styleOf } from "../../../lib/chem/
 import { labelFont } from "../../../lib/chem/labelFonts";
 import type { Drawn, Model } from "./store/types";
 import { editorLayoutOptions } from "./layoutOptions";
-import { wordsAsLaid } from "./utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
 import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
@@ -272,9 +272,26 @@ describe("drawingSvg", () => {
     expect(Math.min(...lines.map(([, y]) => Math.abs(y as number)))).toBeGreaterThanOrEqual(1);
     // (what stands beside them is on the page, not in the picture)
     expect(words({ atoms: [], bonds: [], arrows, captions }, page)).toEqual(lines);
-    // (a drawing with no page round it: by what it holds itself)
+    // (a drawing with no page round it: by what it holds itself - with nothing beside it, the arrow drawn out)
     expect(words(whole, aromatic)).toEqual(lines);
-    expect(words({ atoms: [], bonds: [], arrows, captions }, aromatic).map(([t]) => t)).toEqual([long]);
+    expect(words({ atoms: [], bonds: [], arrows, captions }, aromatic).map(([t]) => t)).toEqual(["Pd(PPh3)4, K2CO3,", "dioxane, 100 °C"]);
+  });
+
+  it("has an arrow as long as the page draws it for its words, in a picture of it and its words alone too, and in one by itself; as it was made beside a neighbour", () => {
+    const arrows = [{ id: 20, x: 0, y: 0, angle: 0, length: 4 * L }];
+    const captions = [{ id: 21, text: "HNO3, H2SO4, 0 °C", x: 0, y: editorLayoutOptions(ACS_1996).fontPx, arrow: 20 }];
+    const pageOf = (pluses: object[]) => ({ ...aromatic, model: { atoms: [], bonds: [] }, arrows, captions, pluses }) as unknown as PictureState;
+    const seen = arrowsAsLaid(pageOf([]) as never, editorLayoutOptions(ACS_1996))[0].length;
+    expect(seen).toBeGreaterThan(5 * L);
+    /** How far the arrow reaches in a picture of `drawn`, its ink but for the words and signs. */
+    const wide = (drawn: object, on: PictureState) => {
+      const xs = drawingLayout(drawn as Drawn, on, ACS_1996).layout.polys!.flatMap((q) => q.points.map((p) => p.x));
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(wide({ atoms: [], bonds: [], arrows, captions }, pageOf([]))).toBeCloseTo(seen, 6);
+    expect(wide({ atoms: [], bonds: [], arrows }, pageOf([]))).toBeCloseTo(seen, 6);
+    const near = [{ id: 22, x: -3 * L, y: 0 }, { id: 23, x: 3 * L, y: 0 }];
+    expect(wide({ atoms: [], bonds: [], arrows, captions }, pageOf(near))).toBeCloseTo(4 * L, 6);
   });
 
   it("draws what XML cannot hold in words on the page as the replacement character, as words pasted from elsewhere bring it", () => {

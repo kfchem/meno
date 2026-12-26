@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { headLines } from "../../../../lib/chem/arrowBranches";
-import { ARROW_CLEAR, captionLines, captionPlaces, wordsSet } from "../../../../lib/chem/captions";
+import { arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, captionLines, captionPlace, captionPlaces, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Atom, Caption } from "../store/types";
-import { pressedIn, wordsAsLaid, wordsLaidAmong, type ArrowWordsPage, type Laid } from "./arrowWords";
+import { ARROW_MOST, arrowsAsLaid, pressedIn, seenArrow, wordsAsLaid, wordsLaidAmong, type ArrowWordsPage, type Laid } from "./arrowWords";
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const set = labelSetOf(opts);
@@ -40,9 +40,8 @@ describe("words over an arrow in the room there is", () => {
     expect(wordsAsLaid(page(captions, [-2.2 * L, 2.2 * L]), opts)).toBe(captions);
   });
 
-  it("leaves long words on one line where nothing stands beside them", () => {
-    const captions = [over(LONG)];
-    expect(wordsAsLaid(page(captions), opts)).toBe(captions);
+  it("sets words longer than an arrow is drawn out to in lines, with nothing beside them too", () => {
+    expect(linesOf(laid(page([over(LONG)])))).toEqual(["DMP (1.2 equiv), NaHCO3,", "CH2Cl2, 0 °C to rt, 2 h"]);
   });
 
   it("sets them in lines between their neighbours, half an em clear of each, the edge by the arrow where it was", () => {
@@ -61,9 +60,10 @@ describe("words over an arrow in the room there is", () => {
     const one = linesOf(laid(page([over(LONG)], [-3 * L, 3 * L])));
     expect(linesOf(laid(page([over(LONG)], [-3 * L, 9 * L])))).toEqual(one);
     // (a bond below the arrow's line is not at the height of words over it)
-    const low = wall(10, 3 * L, -20 * em, 0);
-    expect(laid(page([over(LONG)], [], { model: low })).breaks).toBeUndefined();
-    expect(linesOf(laid(page([over(LONG, -1)], [], { model: low }))).length).toBeGreaterThan(1);
+    const low = wall(10, 3 * L, -20 * em, -L);
+    const text = "NaBH4, MeOH, 0 °C";
+    expect(laid(page([over(text)], [], { model: low })).breaks).toBeUndefined();
+    expect(linesOf(laid(page([over(text, -1)], [], { model: low }))).length).toBeGreaterThan(1);
   });
 
   it("never makes the room narrower than the arrow", () => {
@@ -145,7 +145,7 @@ describe("words over an arrow in the room there is", () => {
     const captions = [over(LONG)];
     const near = laid(page(captions, [-3 * L, 3 * L]));
     expect(laid(page(captions, [-3 * L, 3 * L]))).toBe(near);
-    expect(laid(page(captions, [-20 * L, 20 * L]))).toBe(captions[0]);
+    expect(linesOf(laid(page(captions, [-20 * L, 20 * L]))).length).toBeLessThan(linesOf(near).length);
     expect(laid(page(captions, [-3 * L, 3 * L], { arrows: [{ ...arrow, length: 20 * L }] }))).toBe(captions[0]);
   });
 
@@ -181,7 +181,7 @@ describe("words over an arrow with nothing under it", () => {
     const c = laid(page([over(LONG)], [-3 * L, 3 * L]));
     const lines = lie(c);
     const n = lines.filter((l) => l.y > 0).length;
-    expect([n, lines.length - n]).toEqual([2, 1]);
+    expect([n, lines.length - n]).toEqual([3, 3]);
     lines.forEach((l, i) => i && i !== n && expect(lines[i - 1].y - l.y).toBeCloseTo(1.25, 9));
     const [up, low] = c.parts!;
     expect(c.y + up.y0).toBeCloseTo(ARROW_CLEAR * em, 9);
@@ -221,7 +221,7 @@ describe("words over an arrow with nothing under it", () => {
 
   it("counts the typed lines, and leaves typed lines that fit where they are", () => {
     const c = laid(page([over("DMP (1.2 equiv), NaHCO3\nCH2Cl2\n0 °C to rt\n2 h")], [-3 * L, 3 * L]));
-    expect(lie(c).map((l) => [l.text, l.y > 0])).toEqual([["DMP (1.2 equiv),", true], ["NaHCO3", true], ["CH2Cl2", true], ["0 °C to rt", false], ["2 h", false]]);
+    expect(lie(c).map((l) => [l.text, l.y > 0])).toEqual([["DMP", true], ["(1.2 equiv),", true], ["NaHCO3", true], ["CH2Cl2", false], ["0 °C to rt", false], ["2 h", false]]);
     const short = [over("Ac2O\nrt")];
     expect(wordsAsLaid(page(short, [-3 * L, 3 * L]), opts)).toBe(short);
   });
@@ -280,5 +280,204 @@ describe("words over an arrow with nothing under it", () => {
     // (each line is drawn about its own part's middle)
     const lines = lie(c);
     lines.forEach((l, i) => expect(l.mid).toBeCloseTo(c.x + (c.parts![i < c.apart!.over ? 0 : 1].x0 + c.parts![i < c.apart!.over ? 0 : 1].x1) / 2, 6));
+  });
+});
+
+describe("an arrow as long as its words", () => {
+  const past = 2 * ARROW_PAST_WORDS * em;
+  const wide = (text: string) => 2 * wordsSet({ text, x: 0, y: 0 }, opts, set).halfW;
+  const drawn = (p: ArrowWordsPage) => arrowsAsLaid(p, opts)[0];
+  const long = (p: ArrowWordsPage) => drawn(p).length;
+  const NITRATION = "HNO3, H2SO4";
+  const short: Arrow = { ...arrow, length: (8 / 3) * L };
+  const by = (captions: Caption[], xs: number[] = [], a: Arrow = short, more: Partial<ArrowWordsPage> = {}) => page(captions, xs, { arrows: [a], ...more });
+  const on = (text: string, side = 1, a: Arrow = short, id = 7) => over(text, side, a, id);
+
+  it("keeps the length it was made for no words, for short words, and for words that just fit", () => {
+    expect(arrowsAsLaid(by([]), opts)[0]).toBe(short);
+    expect(drawn(by([on("rt")]))).toBe(short);
+    const fits = { ...short, length: wide(NITRATION) + past };
+    expect(drawn(by([on(NITRATION, 1, fits)], [], fits))).toBe(fits);
+  });
+
+  it("is drawn past usual conditions by as much at either end, about its middle, the words on one line", () => {
+    const p = by([on(NITRATION)], [-6 * L, 6 * L]);
+    expect(long(p)).toBeCloseTo(wide(NITRATION) + past, 9);
+    expect(drawn(p)).toMatchObject({ x: 0, y: 0, angle: 0 });
+    expect(laid(p)).toBe(p.captions![0]);
+    expect(p.arrows[0].length).toBe(short.length);
+  });
+
+  it("goes by the longer of the words over it and under it", () => {
+    expect(long(by([on("rt"), on(NITRATION, -1, short, 8)]))).toBeCloseTo(wide(NITRATION) + past, 9);
+    expect(long(by([on("NaBH4, MeOH, 0 °C"), on("93%", -1, short, 8)]))).toBeCloseTo(wide("NaBH4, MeOH, 0 °C") + past, 9);
+  });
+
+  it("goes by the longest of the lines typed", () => {
+    expect(long(by([on("rt\nNaBH4, MeOH\n2 h")]))).toBeCloseTo(wide("NaBH4, MeOH") + past, 9);
+  });
+
+  it("ends a bond's length from what stands beside it, nearer the one side or the other alike", () => {
+    expect(long(by([on(NITRATION)], [-3.2 * L, 3.2 * L]))).toBeCloseTo(2 * 2.2 * L, 6);
+    expect(long(by([on(NITRATION)], [-3.2 * L]))).toBeCloseTo(2 * 2.2 * L, 6);
+    expect(long(by([on(NITRATION)], [-9 * L, 3.2 * L]))).toBeCloseTo(2 * 2.2 * L, 6);
+  });
+
+  it("sets words in lines no wider than the arrow where they do not fit it at that length", () => {
+    const p = by([on(NITRATION)], [-2.9 * L, 2.9 * L]);
+    expect(linesOf(laid(p))).toEqual(["HNO3,", "H2SO4"]);
+    expect(long(p)).toBeCloseTo(wide("H2SO4") + past, 9);
+    const q = by([on(LONG)], [-4 * L, 4 * L]);
+    expect(long(q)).toBeLessThanOrEqual(6 * L + 1e-6);
+    for (const line of linesOf(laid(q))) expect(wide(line)).toBeLessThanOrEqual(long(q));
+  });
+
+  it("keeps the length it was made between neighbours a bond off, or nearer", () => {
+    for (const x of [2.3, 1.5]) expect(drawn(by([on(NITRATION)], [-x * L, x * L]))).toBe(short);
+  });
+
+  it("is drawn out as far as its room for a word that cannot be broken", () => {
+    const word = "bis(trimethylsilyl)amide";
+    expect(long(by([on(word)]))).toBeCloseTo(Math.min(wide(word) + past, ARROW_MOST * em), 9);
+    expect(long(by([on(word)], [-3.5 * L, 3.5 * L]))).toBeCloseTo(5 * L, 6);
+  });
+
+  it("is drawn out to twelve ems at the most with nothing beside it, and no longer arrow is made shorter", () => {
+    const words = "DMP (1.2 equiv), NaHCO3, CH2Cl2";
+    expect(wide(words)).toBeGreaterThan(ARROW_MOST * em);
+    const p = by([on(words)]);
+    expect(linesOf(laid(p))).toEqual(["DMP (1.2 equiv), NaHCO3,", "CH2Cl2"]);
+    expect(long(p)).toBeCloseTo(ARROW_MOST * em, 9);
+    const far = { ...arrow, length: 14 * em };
+    expect(drawn(by([on(LONG, 1, far)], [], far))).toBe(far);
+    expect(linesOf(laid(by([on(LONG, 1, far)], [], far))).length).toBe(2);
+  });
+
+  it("does not come near a structure over it or under it either", () => {
+    // (a bond that ends a little over the arrow's line: past it, the arrow would run under it)
+    const model = wall(10, 3 * L, 0.5 * L, 20 * em);
+    const end = long(by([on(NITRATION, -1)], [], short, { model })) / 2;
+    expect(Math.hypot(3 * L - end, 0.5 * L)).toBeCloseTo(L, 6);
+    // (a bond's length over it, it is in no one's way)
+    expect(long(by([on(NITRATION, -1)], [], short, { model: wall(10, 2.6 * L, 1.01 * L, 20 * em) }))).toBeCloseTo(wide(NITRATION) + past, 9);
+  });
+
+  it("goes along something that was already near it as it was made, but no nearer to it", () => {
+    const note = { id: 9, text: "Scheme of three steps", x: 0, y: 1.3 * em } as Caption;
+    expect(long(by([on(NITRATION, -1), note]))).toBeCloseTo(wide(NITRATION) + past, 9);
+  });
+
+  it("stands clear of signs, other arrows as they are drawn, their words, shapes and molecules in 3D", () => {
+    const x = 3.5 * L;
+    const free = wide(NITRATION) + past;
+    expect(long(by([on(NITRATION)], [], short, { pluses: [{ id: 1, x, y: 0 }] }))).toBeCloseTo(2 * (x - em / 2 - L), 6);
+    expect(long(by([on(NITRATION)], [], short, { shapes: [{ id: 1, kind: "rect", x1: x, y1: -L, x2: x + L, y2: L }] as never }))).toBeLessThan(free - 0.1);
+    const atoms = [{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 1.5, y: 0, z: 0 }];
+    expect(long(by([on(NITRATION)], [], short, { molecules3d: [{ at: { x: x + 0.4 * L, y: 0 }, atoms }] as never }))).toBeLessThan(free - 0.1);
+    // (two arrows in a line, each with words: they never meet)
+    const next = { ...short, id: 2, x: 5.4 * L };
+    const p = by([on(NITRATION), { ...over(NITRATION, 1, next, 8), arrow: 2 }], [], short, { arrows: [short, next] });
+    const [a, b] = arrowsAsLaid(p, opts);
+    expect(a.length).toBeGreaterThan(short.length);
+    expect(b.x - b.length / 2 - (a.x + a.length / 2)).toBeGreaterThanOrEqual(L - 1e-6);
+  });
+
+  it("is drawn alike whichever way it points, and as an equilibrium", () => {
+    const back = { ...short, angle: Math.PI };
+    expect(long(by([on(NITRATION, -1, back)], [-3.2 * L, 3.2 * L], back))).toBeCloseTo(4.4 * L, 6);
+    const both = { ...short, kind: "equilibrium" } as Arrow;
+    expect(drawn(by([on(NITRATION, 1, both)], [], both))).toMatchObject({ kind: "equilibrium", length: expect.closeTo(wide(NITRATION) + past, 9) });
+  });
+
+  it("covers its words along a slanting line, and beside an upright one", () => {
+    const s = wordsSet({ text: NITRATION, x: 0, y: 0 }, opts, set);
+    const slant = { ...short, angle: Math.PI / 6 };
+    expect(long(by([on(NITRATION, 1, slant)], [], slant))).toBeCloseTo(2 * (Math.cos(Math.PI / 6) * s.halfW + Math.sin(Math.PI / 6) * s.halfH) + past, 9);
+    const up = { ...short, angle: Math.PI / 2 };
+    expect(drawn(by([on(NITRATION, 1, up)], [], up))).toBe(up);
+    const tall = "NaH\nTHF\n0 °C\n2 h\nthen MeI";
+    expect(long(by([on(tall, 1, up)], [], up))).toBeCloseTo(2 * wordsSet({ text: tall, x: 0, y: 0 }, opts, set).halfH + past, 9);
+  });
+
+  it("counts words a little off its middle by where they end, and none off its middle part", () => {
+    const off = { ...on(NITRATION), x: 0.3 * L };
+    expect(long(by([off]))).toBeCloseTo(wide(NITRATION) + 0.6 * L + past, 9);
+    expect(drawn(by([{ ...off, x: 0.5 * L }]))).toBe(short);
+    // (in the middle they would fit; there they would stand out over its end)
+    expect(laid(by([on(NITRATION)], [-3.2 * L, 3.2 * L])).breaks).toBeUndefined();
+    expect(laid(by([{ ...off, x: 0.2 * L }], [-3.2 * L, 3.2 * L])).breaks).toHaveLength(1);
+  });
+
+  it("draws out the stretch of a turning arrow its words are by, its corners as square as they were", () => {
+    const turning = { ...arrow, corners: [{ along: 0, across: 3 * L }, { along: 1, across: 3 * L }] } as Arrow;
+    const words = { ...over("NaBH4, MeOH, 0 °C"), y: 3 * L + ARROW_CLEAR * em + wordsSet({ text: NITRATION, x: 0, y: 0 }, opts, set).halfH };
+    const pts = arrowLines(drawn(by([words], [], turning))).line;
+    const half = (wide("NaBH4, MeOH, 0 °C") + past) / 2;
+    [[-half, 0], [-half, 3 * L], [half, 3 * L], [half, 0]].forEach(([x, y], i) => {
+      expect(pts[i].x).toBeCloseTo(x, 6);
+      expect(pts[i].y).toBeCloseTo(y, 6);
+    });
+  });
+
+  it("draws that stretch out about its own middle, what comes past it going along as it is", () => {
+    const turning = { ...arrow, corners: [{ along: 0, across: 1.5 * L }, { along: 0.75, across: 1.5 * L }] } as Arrow;
+    const s = wordsSet({ text: "NaBH4, MeOH, 0 °C", x: 0, y: 0 }, opts, set);
+    const words = { id: 7, text: "NaBH4, MeOH, 0 °C", x: -0.5 * L, y: 1.5 * L + ARROW_CLEAR * em + s.halfH, arrow: 1 } as Caption;
+    const pts = arrowLines(drawn(by([words], [], turning))).line;
+    expect(pts[1].x).toBeCloseTo(-0.5 * L - s.halfW - past / 2, 6);
+    expect(pts[2].x).toBeCloseTo(-0.5 * L + s.halfW + past / 2, 6);
+    expect([pts[3].x - pts[2].x, pts[3].y - pts[2].y].map((v) => +(v / L).toFixed(6))).toEqual([1, -1.5]);
+  });
+
+  it("stands clear of the words over another arrow, and stays within a cycle it was made in", () => {
+    const other = { ...short, id: 2, x: 3.5 * L, y: 40 * L };
+    const its = { id: 8, text: "rt", x: 3.6 * L, y: 0, arrow: 2 } as Caption;
+    const p = by([on(NITRATION), its], [], short, { arrows: [short, other] });
+    expect(long(p) / 2).toBeCloseTo(3.6 * L - wide("rt") / 2 - L, 6);
+    expect(long(by([on(NITRATION)], [], short, { cycles: [{ x: 0, y: 0, r: 2.4 * L }] }))).toBeLessThan(4.8 * L);
+  });
+
+  it("draws a branched arrow out for the words of a head, short of what stands past its point", () => {
+    const branched = { ...arrow, branches: [{ leaves: 0.3, corners: [{ along: 0.3, across: -4 * L }], to: { along: 1, across: -4 * L } }] } as Arrow;
+    const [, , low] = headLines(branched).map((l) => l.line);
+    const s = wordsSet({ text: "NaBH4, MeOH, 0 °C", x: 0, y: 0 }, opts, set);
+    const words = { id: 7, text: "NaBH4, MeOH, 0 °C", x: low.x, y: low.y - ARROW_CLEAR * em - s.halfH, arrow: 1 } as Caption;
+    const point = (xs: number[]) => Math.max(...arrowLines(drawn(by([words], xs, branched))).branches[0].map((p) => p.x));
+    expect(point([])).toBeGreaterThan(low.x + s.halfW);
+    expect(point([4 * L])).toBeLessThanOrEqual(3 * L + 1e-6);
+  });
+
+  it("has words put down by any part of it as it is seen, over its middle, and none past its ends", () => {
+    const p = by([on(NITRATION)], []);
+    const [rt, reach] = [wordsSet({ text: "rt", x: 0, y: 0 }, opts, set), long(p) / 2];
+    const put = (x: number, page = p) => captionPlace({ x, y: -em }, { w: rt.halfW, h: rt.halfH }, page.arrows, em, [], seenArrow(page, opts));
+    // (past its end as it was made, within it as it is drawn)
+    const x = (short.length / 2 + reach) / 2;
+    expect([short.length / 2 < x, x < reach]).toEqual([true, true]);
+    expect(put(x)).toEqual({ x: 0, y: -(ARROW_CLEAR * em + rt.halfH), arrow: 1 });
+    expect(put(-x).arrow).toBe(1);
+    expect(put(reach + 0.1 * em)).toEqual({ x: reach + 0.1 * em, y: -em });
+    // (with no words it is seen as it was made)
+    expect(put(x, by([], [])).arrow).toBeUndefined();
+  });
+
+  it("has words put down by a head's own line as it is drawn out, over that line as it was made", () => {
+    const branched = { ...arrow, branches: [{ leaves: 0.3, corners: [{ along: 0.3, across: -4 * L }], to: { along: 1, across: -4 * L } }] } as Arrow;
+    const [, , low] = headLines(branched).map((l) => l.line);
+    const [s, rt] = [NITRATION, "rt"].map((text) => wordsSet({ text, x: 0, y: 0 }, opts, set));
+    const p = by([{ id: 7, text: NITRATION, x: low.x, y: low.y - ARROW_CLEAR * em - s.halfH, arrow: 1 } as Caption], [], branched);
+    const [, , seen] = headLines(drawn(p)).map((l) => l.line);
+    const end = (l: { x: number; length: number }) => l.x + l.length / 2;
+    expect(end(seen)).toBeGreaterThan(end(low) + 0.2 * em);
+    const at = { x: (end(seen) + end(low)) / 2, y: low.y + em };
+    const put = captionPlace(at, { w: rt.halfW, h: rt.halfH }, p.arrows, em, [], seenArrow(p, opts));
+    expect(put).toEqual({ x: low.x, y: low.y + ARROW_CLEAR * em + rt.halfH, arrow: 1 });
+  });
+
+  it("gives the same arrow while nothing by it changes, and is as it was made once its words go", () => {
+    const captions = [on(NITRATION)];
+    const far = by(captions, [-9 * L, 9 * L]);
+    expect(drawn(by(captions, [-9.5 * L, 9 * L]))).toBe(drawn(far));
+    expect(drawn(by([], [-9 * L, 9 * L]))).toBe(short);
   });
 });

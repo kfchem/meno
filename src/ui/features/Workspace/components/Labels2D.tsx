@@ -31,6 +31,30 @@ function slanted(x: number, y: number): THREE.Matrix4 {
 /** The atom a label, or a charge set beside one, belongs to. */
 const atomOf = <A,>(t: TextItem, atoms: readonly A[]): A | undefined => atoms[(t.beside ? t.markOf : t.atom) ?? -1];
 
+/**
+ * What each of a layout's texts is drawn by from one frame to the next, whatever place it has among them: its atom, or the atom whose
+ * mark it is; one written at a bracket, or a group's data, by its group, the first of the group's atoms and which of the group's it is.
+ */
+function namesOf(texts: readonly TextItem[], atoms: readonly { id: number }[]): string[] {
+  const nth = new Map<string, number>();
+  return texts.map((t, i) => {
+    const id = atomOf(t, atoms)?.id;
+    if (id != null) return `${t.beside ? "mark" : "atom"}-${id}`;
+    const first = t.by && atoms[t.by.atom]?.id;
+    if (first == null) return `txt-${i}`;
+    const group = `group-${first}-${t.by!.group}`;
+    const n = nth.get(group) ?? 0;
+    nth.set(group, n + 1);
+    return `${group}-${n}`;
+  });
+}
+
+/** The atom whose structure a text drawn by `name` (`namesOf`) is part of, by id: how strong and how large it is drawn is told by that. */
+const partOf = (name: string): number | undefined => {
+  const id = /^(?:atom|mark|group)-(-?\d+)/.exec(name)?.[1];
+  return id == null ? undefined : Number(id);
+};
+
 /** Whether a label's symbol stands on its atom by its middle rather than by its first letter, where the two differ: a symbol of two letters, or of more. */
 const byItsMiddle = (t: TextItem) => !!t.centreSymbol && (t.runs?.[t.anchorRun ?? 0]?.text ?? t.text).length > 1;
 
@@ -73,15 +97,11 @@ function LevelLabels() {
   const held = useEditor((s) => s.panHold.active);
   const generation = useRef(new Map<string, number>());
   const ghosts = useRef(new Map<string, { item: TextItem; atom: number; dx: number; dy: number }>());
-  const settled = useRef<{ held: boolean; texts: readonly TextItem[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, atoms });
-  const baseOf = (t: TextItem, i: number, on: readonly { id: number }[]) => {
-    const index = t.beside ? t.markOf : t.atom;
-    const id = index != null ? on[index]?.id : undefined;
-    return id != null ? `${t.beside ? "mark" : "atom"}-${id}` : `txt-${i}`;
-  };
+  const names = useMemo(() => namesOf(layout.texts, atoms), [layout.texts, atoms]);
+  const settled = useRef<{ held: boolean; texts: readonly TextItem[]; names: readonly string[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, names, atoms });
   const resetNow = useMemo(() => {
     const was = settled.current;
-    settled.current = { held, texts: layout.texts, atoms };
+    settled.current = { held, texts: layout.texts, names, atoms };
     if (!was.held || (held && !selectionMoving.active)) return [];
     const goesOver = (key: string, t: TextItem, a: { id: number; x: number; y: number } | undefined) => {
       const n = generation.current.get(key) ?? 0;
@@ -94,8 +114,8 @@ function LevelLabels() {
       return layout.texts.flatMap((t, i) => {
         const then = was.texts[i];
         if (then === t || (setAlike(then, t) && !leapt(then, atomOf(then, was.atoms), t, atomOf(t, atoms)))) return [];
-        const key = baseOf(t, i, atoms);
-        if (key !== baseOf(then, i, was.atoms)) return [];
+        const key = names[i];
+        if (key !== was.names[i]) return [];
         goesOver(key, then, atomOf(then, was.atoms));
         return [key];
       });
@@ -106,13 +126,13 @@ function LevelLabels() {
       const { x, y, ...rest } = t;
       return a ? JSON.stringify(rest) + `@${Math.round((x - a.x) * 1e4)},${Math.round((y - a.y) * 1e4)}` : null;
     };
-    const before = new Map(was.texts.map((t, i) => [baseOf(t, i, was.atoms), placed(t, was.atoms)]));
+    const before = new Map(was.texts.map((t, i) => [was.names[i], placed(t, was.atoms)]));
     const changed = layout.texts.flatMap((t, i) => {
-      const key = baseOf(t, i, atoms);
+      const key = names[i];
       return before.has(key) && before.get(key) !== placed(t, atoms) ? [key] : [];
     });
     // (the one going stays by its atom as it fades, wherever its atom is drawn - still gliding to where the turn left it)
-    const thenAt = new Map(was.texts.map((t, i) => [baseOf(t, i, was.atoms), t]));
+    const thenAt = new Map(was.texts.map((t, i) => [was.names[i], t]));
     for (const key of changed) {
       const t = thenAt.get(key)!;
       goesOver(key, t, atomOf(t, was.atoms));
@@ -120,8 +140,8 @@ function LevelLabels() {
     return changed;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the texts are, and the press
   }, [layout.texts, held]);
-  const keyOf = (t: TextItem, i: number) => {
-    const base = baseOf(t, i, atoms);
+  const keyOf = (i: number) => {
+    const base = names[i];
     const n = generation.current.get(base);
     return n ? `${base}~${n}` : base;
   };
@@ -133,7 +153,7 @@ function LevelLabels() {
   // (a label gone - its atom undone or deleted, its label taken back - kept a moment, by what it was drawn by, as it fades out)
   const at = new Map(layout.texts.map((t, i) => [t, i]));
   // (kept a little past the fade, so that it ends at naught, not cut short by a slow frame)
-  const shown = usePresence(layout.texts, (t) => keyOf(t, at.get(t) ?? -1), DURATION.quick * 1000 + 50);
+  const shown = usePresence(layout.texts, (t) => keyOf(at.get(t)!), DURATION.quick * 1000 + 50);
   const leavingKeys = shown.filter((e) => e.leaving).map((e) => e.key);
   const signature = leavingKeys.join("\u0000");
   // (a label set otherwise on letting go, fading out by its atom: where its atom is drawn now, as it stood from it)
@@ -158,13 +178,12 @@ function LevelLabels() {
   const lost = useRef(new Set<number>());
   if (going?.size) for (const id of going) lost.current.add(id);
   else if (!leavingKeys.length && lost.current.size) lost.current.clear();
-  const idOf = (t: TextItem) => atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id;
   const strength =
     growing?.size || holding?.size || lost.current.size
-      ? (t: TextItem, key?: string) => {
+      ? (_: TextItem, key: string) => {
+          const id = partOf(key);
           // (a label let go - its atom gone from the drawing - of a structure that left: shown at no strength)
-          if (key != null && leaving.has(key) && lost.current.has(Number(key.split("-")[1]?.split("~")[0]))) return 0;
-          const id = idOf(t);
+          if (id != null && leaving.has(key) && lost.current.has(id)) return 0;
           // (as strong as the rest of its structure, coming into view or leaving: the one rule, utils/appear)
           return id != null ? strengthOf(id, growing, holding) : 1;
         }
@@ -172,14 +191,14 @@ function LevelLabels() {
   // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind; at their
   //  size where the rest is, a structure coming in or leaving by its strength alone)
   const scale = growing?.size
-    ? (t: TextItem) => {
-        const id = idOf(t);
+    ? (_: TextItem, key: string) => {
+        const id = partOf(key);
         return (id != null && !faded?.has(id) ? growing.get(id) : undefined) ?? 1;
       }
     : undefined;
   // (the atoms whose letters are asked for and not drawn yet: a structure put down is held for them - components/drawnLayoutContext `LettersWaiting`)
   const waiting = letters
-    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id).filter((id): id is number => id != null)))
+    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => atomOf(t, atoms)?.id ?? (t.by && atoms[t.by.atom]?.id)).filter((id): id is number => id != null)))
     : undefined;
   return (
     <Texts2D
@@ -232,7 +251,7 @@ type TextsProps = {
    * Its letters are set at its size and drawn that much smaller by their own transform, where they are laid out - so that they are
    * not set again at every size, a frame or more behind the rest of it. Where they are drawn as a batch.
    */
-  scale?: (t: TextItem) => number;
+  scale?: (t: TextItem, key: string) => number;
   /**
    * Told the texts asked for whose letters are not drawn yet - none of those going - while any is given a strength, as that changes:
    * in the commit that asks for them, and as they are drawn (Labels2D: a structure put down is held for its letters). Where they
@@ -487,7 +506,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) out.current.set(key, 0);
       const back = out.current.get(key);
       // (set at its size, drawn as large as its structure is by its own transform: the same letters at every size, set once)
-      const k = scale ? scale(t) : 1;
+      const k = scale ? scale(t, key) : 1;
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const runs: BatchRun[] = placeLabel(t, fontWorld, set)
         .filter((run) => !run.mark)
@@ -567,6 +586,11 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const d = Math.min(dt, 1 / 20);
     let going = false;
     for (const k of leaving ?? []) {
+      // (one gone with its structure, not drawn as it is let go: no fade of its own for it to come back on, brought back soon after)
+      if (!b.holds(k)) {
+        out.current.delete(k);
+        continue;
+      }
       const level = fadingOut(out.current.get(k) ?? 1, d, DURATION.quick);
       out.current.set(k, level);
       b.fadeKey(k, Math.min(seen.current.level, fadedOpacity(level)));

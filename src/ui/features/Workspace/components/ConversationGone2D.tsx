@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { wordsAsLaid } from "../utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
@@ -119,7 +119,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
       return i != null && atoms.has(wholeAtoms[i]?.id);
     });
     // (its arrows and "+" signs, and its arrows between atoms - laid on the whole as they stood)
-    const scheme = schemePieces({ arrows: was.arrows.filter((a) => left.arrows.includes(a.id)), pluses: was.pluses.filter((p) => left.pluses.includes(p.id)) }, style, NOMINAL_BOND_LENGTH);
+    const scheme = schemePieces({ arrows: arrowsAsLaid(was, opts).filter((a) => left.arrows.includes(a.id)), pluses: was.pluses.filter((p) => left.pluses.includes(p.id)) }, style, NOMINAL_BOND_LENGTH);
     const lm = linkMeasures(style, NOMINAL_BOND_LENGTH);
     const pm = pushMeasures(style, NOMINAL_BOND_LENGTH);
     const links = linkShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, lm).map((x) => ({

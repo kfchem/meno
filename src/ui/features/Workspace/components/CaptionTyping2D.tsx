@@ -57,7 +57,7 @@ import { numberMarks, saysNumber } from "../utils/numberLook";
 import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { useArrowWordsPage, useWordsWriting } from "./drawnArrows";
-import { pressedIn, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
+import { pressedIn, seenArrow, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
@@ -160,7 +160,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (written on, where they will be kept: clear of the arrow as they grow, `finish`)
     const own = caption && page.arrows.filter((a) => a.id === caption.arrow);
     if (caption && (!own?.length || (text === caption.text && fs === wordsFontPx(caption, opts)))) return { arrow: caption.arrow, x: opened.x, y: opened.y };
-    return captionPlace(opened, { w: typed.halfW, h: typed.halfH }, own ?? page.arrows, opts.fontPx, others);
+    return captionPlace(opened, { w: typed.halfW, h: typed.halfH }, own ?? page.arrows, opts.fontPx, others, seenArrow(page, opts));
   })();
   const over = (t: string, m: Caption["marks"]): Caption | null => (goes?.arrow != null ? { ...(caption ?? {}), id: edit.id ?? -1, text: t, x: goes.x, y: goes.y, arrow: goes.arrow, size: own, marks: m } : null);
   const there = over(shownText, shownMarks);
@@ -252,7 +252,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
           // (text that belongs to a structure is over no arrow: where it was opened)
           const placed = edit.beyond
             ? { ...wordsBeyond(edit.beyond, half(text), edit.beyond.clear), arrow: undefined }
-            : captionPlace(edit.at, half(text), edit.of ? [] : s.arrows, opts.fontPx, others);
+            : captionPlace(edit.at, half(text), edit.of ? [] : s.arrows, opts.fontPx, others, seenArrow(s, opts));
           // (typed at a new arrow, its words; typed where an arrow with none sets its words, that arrow's: `branchTyped`)
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
           still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
@@ -264,7 +264,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
       } else if (caption && (text !== caption.text || !sameMarks || own !== caption.size || (face !== undefined && face !== (caption.font ?? null)))) {
         // (over an arrow: kept clear of it as it grows or shrinks; a box, its top where it was)
         const arrow = caption.arrow != null ? s.arrows.find((a) => a.id === caption.arrow) : undefined;
-        const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others) : null;
+        const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others, seenArrow(s, opts)) : null;
         const y = corner ? { x: corner.x + half(text).w, y: corner.y - half(text).h } : tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }

@@ -1,5 +1,9 @@
 import { greatest, least } from "./lists";
+import { NOMINAL_BOND_LENGTH } from "./acs";
 import { arrowEnds, type SchemeArrow } from "./reactionScheme";
+
+/** The least gap things of a row are given: a bond's length. *Line up* leaves it, and an arrow drawn out for its words keeps it at either end. */
+export const LEAST_GAP = NOMINAL_BOND_LENGTH;
 
 /**
  * Room for one more step in a scheme (docs/EDITOR-2D.md, *A step put in*):
@@ -160,12 +164,14 @@ export function goneWith(
  * in the box `foot` goes to stand past the arrow's point, on the row's line
  * or, with `level`, as far to a side of it as it is. Two arrows then stand
  * where the one stood and `by` on from there; which of the two is the one
- * there was, is the caller's to say.
+ * there was, is the caller's to say. `wider`: more room before the compound,
+ * and past it, than those gaps, for the words of the arrow there.
  */
-export function roomTaken(row: Row, foot: RoomBox, level = false): { by: P; compound: P } {
+export function roomTaken(row: Row, foot: RoomBox, level = false, wider: { before?: number; past?: number } = {}): { by: P; compound: P } {
   const { along } = reachOf(row, [foot]);
-  const by = along[1] - along[0] + row.length + row.tailGap + row.headGap;
-  const on = row.length + row.headGap - along[0];
+  const before = row.headGap + (wider.before ?? 0);
+  const by = along[1] - along[0] + row.length + row.tailGap + before + (wider.past ?? 0);
+  const on = row.length + before - along[0];
   const across = level ? 0 : -onRow(row, middleOf(foot)).across;
   return {
     by: { x: row.u.x * by, y: row.u.y * by },

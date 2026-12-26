@@ -82,7 +82,9 @@ Paths are from the manifest's folder.
   `"highlight": [{ "atoms": [1, 2], "color": "#ffd400" }, { "atoms": [5], "color": "#9ecbff" }]`.
   An atom or a bond in two colours is refused.
 - `arrowAfter`: an arrow from this item to the next one of a row, with its words
-  `over` and `under` it. The arrow is as long as its words need. Arrows are for
+  `over` and `under` it. The arrow is as long as the canvas draws it for
+  its words, three bonds at the least and twelve ems of the labels at the most;
+  words too long for it then go into lines (docs/EDITOR-2D.md, *Text*). Arrows are for
   rows: an item of a grid, or the last item of a row, cannot have one.
 
 ### The version

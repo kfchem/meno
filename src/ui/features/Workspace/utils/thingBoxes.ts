@@ -10,7 +10,7 @@ import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Molecule3D } from "../store/types";
-import { wordsAsLaid } from "./arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "./arrowWords";
 import { freeOrbitalBox } from "./orbitals";
 import { structuresHeld, type OrderedKind } from "./pageOrder";
 import { cornersOf } from "./selection";
@@ -63,7 +63,7 @@ export function thingBoxes(doc: Page, only?: (kind: OrderedKind, id: number) => 
     const set = wordsSet(c, opts, labelSetOf(opts));
     return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
   });
-  each("arrow", doc.arrows, (a) => roundPoints(arrowPoints(a), opts.fontPx * 0.25));
+  each("arrow", doc.arrows && arrowsAsLaid(doc, opts), (a) => roundPoints(arrowPoints(a), opts.fontPx * 0.25));
   each("plus", doc.pluses, (p) => roundPoints([p], opts.fontPx / 2));
   each("cycle", doc.cycles, (c) => roundPoints([c], c.r));
   for (const k of doc.inks ?? []) {

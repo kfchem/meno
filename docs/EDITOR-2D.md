@@ -3622,6 +3622,10 @@ All hover-based, as above.
     kept by its atom's key as it goes (`usePresence`, `fadingOut`); before,
     it went in one frame. One back before it has gone - redone, or a label
     let go - fades in again in as long, from as far as it had faded.
+    What is written of a group of atoms - a bracket's n and ht, a group's
+    data - is part of its structure as its labels are (TextItem `by`): as
+    strong and as large as it in every frame, coming in, leaving and brought
+    back, drawn by its group whatever else is on the page.
 - **Labels read as they are meant** (the maintainer, 2026-10-10: nh2 is
   NH2, obz OBz, hnfmoc NHFmoc; `lib/chem/smartLabel.ts`). No list of what
   is typed: of the labels Meno reads (docs/CTFILE.md, *Atoms that are not
@@ -5578,7 +5582,7 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
-  - **A step put in** (`utils/stepPutIn`, `lib/chem/schemeRoom`): *Add a
+  - **A step put in** (`utils/stepPutIn`, `utils/stepGoing`, `lib/chem/schemeRoom`): *Add a
     reaction step* in a reaction arrow's menu puts a copy of its starting
     material past its point - of several, of the first along the arrow - and an
     arrow on from there, and all that lies further along the row goes on
@@ -5615,14 +5619,64 @@ All hover-based, as above.
       those past it go, an arrow goes with what it starts from, and the
       compounds one arrow now has on the row and off it are named once, in
       a notice, with what to do. So is a compound on another slide.
-    - Everything else outside the band stays.
+    - Everything else outside the band stays, but for what the row then
+      runs into.
+    - *What it runs into* (`utils/stepClear`, `lib/chem/schemeClear`):
+      another scheme, or a compound, words or marks of no scheme, that the
+      row comes to lie on gives way, up or down the page to the side of
+      the row's line it is on - of a row that goes down the page, to a side -
+      by the least that clears it and a bond. It goes whole: a scheme with
+      all its rows, what is by it and a frame round it. What it then runs
+      into goes on in turn, the same way. It is part of the step: eased with
+      the rest, as a drag opens the row too, and one undo. A table, a
+      picture, a PDF, a sheet of text, a card and another row of the same
+      scheme stay, and are named once in the step's notice; so is what
+      gave way and is past the edge of its slide or sheet. What the scheme
+      lay over already stays, unsaid, as does what holds the arrow, a frame
+      round some of the scheme, and what is on another slide. Where an arrow
+      would be read otherwise after it, nothing gives way, and what is run
+      into is named.
     - The arrow there was keeps its words, its map and its place. The new
       one has its kind, heads, line, look and colour, and no words, no map
       and no corners. Every side stands as far from its arrow as before,
       so the steps are read as they were, with the one more.
-    - The new compound has no number, and the numbers there are stay as
-      they are until *Number compounds* is asked for. A row that grows past
-      its slide or print frame runs on past it, as one moved by hand does.
+    - *Its numbers run on* (the maintainer, 2026-12-26; `utils/stepNumbers`):
+      where every compound of the scheme has a number, or a name of its
+      own (A, S3), they are numbered again from the scheme's first number,
+      the new compound among them, as *Number compounds* does it
+      (`numberedAnew`: families, a compound drawn twice, a name kept), and
+      numbers in words tied to a compound follow: in the same undo, from
+      the first frame on. A copy put in by the menu, to be changed, is a
+      compound of its own there. Where one compound has none, or could be
+      one arrow's or another's, all numbers stay as they are, the new
+      compound with none, until *Number compounds* is asked for.
+    - *A full row* (the maintainer, 2026-12-26; `utils/stepRows`,
+      `lib/chem/schemeRows`). Where the row then passes the side edge of the
+      slide, print frame or column it lies in (of several, the smallest),
+      what does not fit goes on to the next row, each step whole and its
+      arrow first, starting where the row starts. Every row keeps one arrow
+      at least, which the next is read from (`lib/chem/arrowSides`
+      `fromAbove`). A row that goes on from this one already takes it in
+      before its own first arrow, and passes on in turn what it has no room
+      for; else a row is opened under this one, as far from it as the rows
+      of the frame are apart, a bond at least and six at the most, two
+      where there is no other. What lies below in the frame, or in the
+      scheme, goes down by as much as the rows over it grew: tables and
+      pictures stay; words, a sign or a mark by a compound that goes to
+      another row go with that.
+      - Only a row to the right by arrows of one head is broken. One with a
+        branched arrow, an arrow out of the row or round, or a cycle runs on
+        past the edge as it did, and so does one after which any arrow would
+        be read otherwise than before (`readAsBefore`: rows farther apart
+        than the first is long). That is said once, "The row now runs past
+        the edge of the print frame.". A row that goes on from this one and
+        may not be broken itself is not filled: one is opened over it.
+      - A slide or a sheet whose height is full takes the row all the same,
+        said once; a column is as high as what is in it.
+      - Without a frame the row grows, as far as it goes.
+    - The compound put in stands no nearer the arrow there than that is
+      drawn out for its words (*An arrow is drawn as long as its words*),
+      so words on one line stay on it.
     - *A structure carried over an arrow's line* (`utils/arrowDrop`) -
       dragged, or a copy of it dragged - lights the arrow, and the row
       eases open to show the room it takes; let go there, it is put in, on
@@ -5975,7 +6029,8 @@ All hover-based, as above.
       back on the line.
 
     Line under line, each centred, in the labels' typeface and size.
-  - Put down near an arrow - within its length and two and a half ems of
+  - Put down near an arrow - within its length as it is seen, drawn out for
+    the words it has (below), and two and a half ems of
     it - they go over it or under it, on the side they were put, centred on
     its middle and half an em clear of it, beyond any words already there;
     and go where the arrow goes as it is drawn out, until they are dragged
@@ -5998,14 +6053,39 @@ All hover-based, as above.
     deleted or cut. They go with it only where they are selected
     themselves (*Arrows and "+" signs are selected for themselves too*,
     above).
-  - Words too long for their arrow go into lines (the maintainer,
-    2026-12-24; before, the arrow was drawn out for them): the arrow is as
-    long as it is made, and nothing beside it moves. They are laid in the
-    room there is - from the nearest thing on their left to the nearest on
-    their right at their own height, half an em clear of each, even about
-    their middle, and never less than the arrow's length. With nothing
-    beside them they stay on the lines they were typed in
-    (`utils/arrowWords` `wordsAsLaid`).
+  - An arrow is drawn as long as its words (the maintainer, 2026-12-26):
+    the longest line over it or under it and three quarters of an em more at
+    either end (`lib/chem/captions` `ARROW_PAST_WORDS`), about its middle,
+    and nothing beside it moves. It goes as far as its ends keep a bond's
+    length from what stands beside it - the least gap *Line up* leaves
+    (`lib/chem/schemeRoom` `LEAST_GAP`) - and no nearer to anything it was
+    already nearer to as it was made; so it never runs across a compound.
+    With nothing beside it, up to twelve ems (`utils/arrowWords`
+    `ARROW_MOST`): conditions of the usual length on one line, "DMP (1.2
+    equiv), NaHCO3,", half a printed column. An arrow made longer is as long
+    as it was made.
+    - *Drawn, not written.* What is kept is the length it was made; the
+      other is worked out from the page each time, in one place
+      (`utils/arrowWords` `pageAsLaid`), for the canvas, its ends, its
+      press, its box, the guides, a step's box, a picture, a copy, a
+      conversation (CONVERSATIONS.md, `read`) and the figure script
+      (`scripts/figure/draw`). It eases as words are written or taken
+      off, a neighbour is moved, or it is dragged away from its words - and
+      lines up, dragged so, by the length it was made, the one it goes with.
+      What stands at its ends - a reaction's sides, its file, its atom map -
+      is the same by either length, as it goes across nothing; and so is
+      where a step put in goes, as it goes out evenly. An end dragged starts
+      from where it is seen, and goes no nearer the other than the words
+      draw it out to.
+    - *Which arrow.* An equilibrium as any; one that turns, by the stretch
+      its words are by, the rest going along; one with several heads, along
+      its shaft (*Several heads*); an upright one, by how high the words
+      beside it are. Of two that would meet, the one made first goes first.
+  - Words too long for their arrow even so go into lines (the maintainer,
+    2026-12-24), no wider than the arrow is drawn, half an em clear of what
+    stands at their own height, even about their middle, and never held to
+    less than the arrow's length as it was made (`utils/arrowWords`
+    `wordsAsLaid`).
     - *Over it and under it.* The words nearest over an arrow with none
       under it have the later half of their lines under it, as far from it
       as the first half over it; of an odd number the one more is over it.
@@ -6026,7 +6106,7 @@ All hover-based, as above.
     - *What stands beside them:* structures, as large as they are shown,
       with their labels; "+" signs, other arrows and their words, words of
       their own, shapes, pictures, PDFs, sheets of text and catalytic
-      cycles. A molecule in 3D is not counted.
+      cycles; a molecule in 3D as far as it reaches however it is turned.
     - *Laid, not written.* The words are one text, and keep what was typed:
       copied, saved, read as a reaction's conditions or by a conversation,
       they have no line but the typed ones. The arrow made longer, a

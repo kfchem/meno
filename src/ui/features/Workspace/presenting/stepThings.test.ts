@@ -111,15 +111,17 @@ describe("what a step names, on the page", () => {
     expect(box({ ...st, captions: [{ id: 1, x: -7, y: 0, text: "among its atoms" }] as unknown as typeof st.captions }, 1)).toEqual(propane);
   });
 
-  it("the box of words follows them, an arrow's stays, and neither is worked out again for others", () => {
-    const st = page([], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux", arrow: 1 }, { id: 2, x: 0, y: 9, text: "\u2603" }] })();
+  it("the box of words follows them, an arrow's goes out with its own, and neither is worked out again for others", () => {
+    const st = page([], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux", arrow: 1 }, { id: 2, x: 0, y: 9, text: "\u2603" }], model: { atoms: [], bonds: [] }, pictures: [] })();
     const box = (s: typeof st, thing: "arrow" | "caption", id: number) => boxOfThing(s, { thing, id }, ACS_1996)!;
     const [arrow, words, other] = [box(st, "arrow", 1), box(st, "caption", 1), box(st, "caption", 2)];
     const set = (id: number, more: object) => ({ ...st, captions: st.captions.map((c) => (c.id === id ? { ...c, ...more } : c)) });
     const moved = set(2, { x: 3 });
     expect([box(moved, "arrow", 1) === arrow, box(moved, "caption", 1) === words, box(moved, "caption", 2).x1 > other.x1]).toEqual([true, true, true]);
     const longer = set(1, { text: "reflux for a long while" });
-    expect([box(longer, "arrow", 1), box(longer, "caption", 1).x1 > words.x1]).toEqual([arrow, true]);
+    const out = box(longer, "arrow", 1);
+    expect([out.x1 > arrow.x1, out.y0, out.y1, box(longer, "caption", 1).x1 > words.x1]).toEqual([true, arrow.y0, arrow.y1, true]);
+    expect(out.x0).toBeCloseTo(-out.x1, 9);
     // (a letter no typeface had, come since)
     addFallbackGlyphs({ has: (ch) => ch === "\u2603", advance: () => 9, hull: () => [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 1 }], capHeight: 0.7 });
     expect(box(st, "caption", 2).x1).toBeGreaterThan(other.x1);
@@ -161,11 +163,14 @@ describe("what a step names, on the page", () => {
     expect(propane.x1).toBeLessThan(4);
   });
 
-  it("an arrow's box is as long as it is made, and its words' goes round their lines on both sides of it, as something comes near", () => {
+  it("an arrow's box is as long as it is drawn, and its words' goes round their lines on both sides of it, as something comes near", () => {
     const long = { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux for a long while", arrow: 1 }] };
     const arrow = (c: Partial<WorkspaceDocument>) => boxOfThing(page([], c)(), { thing: "arrow", id: 1 }, ACS_1996)!;
     expect(arrow({ ...long, captions: [] })).toMatchObject({ x0: -2, x1: 2 });
-    expect(arrow(long)).toEqual(arrow({ ...long, captions: [] }));
+    // (on this page its neighbours leave it a little more; with nothing beside it, past its words)
+    const said = boxOfThing(page([], { ...long, model: { atoms: [], bonds: [] }, pictures: [] })(), { thing: "caption", id: 1 }, ACS_1996)!;
+    const free = arrow({ ...long, model: { atoms: [], bonds: [] }, pictures: [] });
+    expect([arrow(long).x0 < -2, arrow(long).x1 < free.x1, free.x1 > said.x1, free.x0 < said.x0]).toEqual([true, true, true, true]);
     const st = page([], { ...long, model: { atoms: [], bonds: [] }, pictures: [] })();
     const words = (s: typeof st) => boxOfThing(s, { thing: "caption", id: 1 }, ACS_1996)!;
     const typed = words(st);
