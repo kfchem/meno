@@ -291,9 +291,9 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
       expect(sameConfiguration(...(marked.map((m) => centresOf(m).get(i)!) as [never, never]))).toBe(false);
       // (the first methyl's carbon, no centre till the second was there, on the same ring and as plain)
       for (const m of marked) expect([...unsureOf(m).atoms]).toEqual([cage.atoms[1].id]);
-      // (drawn anew it is Meno's drawing, which says what it states with its wedges: the plain one open, with no mark)
-      expect(await cleaned(out)).toEqual({ unsaid: 0, marks: 0, text: textOf(drawnSmiles(out)) });
-      expect(await cleaned(marked[0])).toEqual({ unsaid: 0, marks: 0, text: textOf(drawnSmiles(marked[0])) });
+      // (drawn anew the plain ones are open still, and marked: the first methyl's carbon, and this one where no wedge says it)
+      expect(await cleaned(out)).toEqual({ unsaid: 2, marks: 2, text: textOf(drawnSmiles(out)) });
+      expect(await cleaned(marked[0])).toEqual({ unsaid: 1, marks: 1, text: textOf(drawnSmiles(marked[0])) });
     }
   }, measured(1500));
 

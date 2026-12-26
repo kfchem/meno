@@ -4877,10 +4877,12 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   with two wedges and two hashes. An octahedron drawn as three plain lines
   has its mark where its mirror image is the same compound: cis- and
   trans-[CoCl2(NH3)4]+. Fe(CO)5 and PtCl4 2-, one compound however their
-  groups stand, have none. The text is
+  groups stand, have none. An allene's hand is an `@` or `@@` on the
+  middle atom of its run, `CC=[C@]=CC`, and the cis or trans of three
+  double bonds in a row a `/` or `\` at each end. The text is
   SMILES as OpenSMILES specifies it, whether or not a program goes on to
   read the mark. What that SMILES does not
-  write - an axis, an odd cumulene's cis or trans, a square pyramid, which
+  write - a biaryl's axis or a square pyramid, which
   SMILES has no mark for, an octahedron in plain lines whose groups across
   tell something and whose mirror image is another compound (Co(gly)3), a
   plain X at a metal not surely square planar, which a tetrahedral one is

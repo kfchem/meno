@@ -17,7 +17,8 @@ import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
 import { smilesGraph } from "./smilesGraph";
 import type { Polyhedral } from "./perception/polyhedral";
 import { plainHydrogens, smilesMeaning, type AromaticRead, type NotShown, type OverBondedRead } from "./smilesMeaning";
-import { markStating, standsAlike, type Standing, type StereoMark } from "./smilesStereo";
+import { runsOf } from "./perception/stereo/runs";
+import { markStating, sameAxis, standsAlike, turnStating, type Standing, type StereoMark } from "./smilesStereo";
 import { smilesText, type AfterSpace } from "./smilesText";
 import { asFormula, formulaSentence, formulaSmiles } from "./smilesWhy";
 
@@ -144,17 +145,18 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
 export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs: number; tetra?: Configuration; cls?: number; stands?: Standing };
 
 /**
- * How `smilesWritten` writes: the centres drawn in AND or OR groups, by atom, and the reader its text is read back by (Meno's own, an
+ * How `smilesWritten` writes: allenes' axes and odd cumulenes' cis or trans to write, as the reader gives them (`axes`, `cumulated`); the
+ * centres drawn in AND or OR groups, by atom; and the reader its text is read back by (Meno's own, an
  * atom's bonds taken as drawn - one with more than it takes is the drawing's, marked on the page; another only in a test).
  */
-export type WrittenOptions = { groups?: readonly { atoms: readonly number[] }[]; readBack?: (text: string) => Smiles };
+export type WrittenOptions = { axes?: readonly Axial[]; cumulated?: readonly Cumulated[]; groups?: readonly { atoms: readonly number[] }[]; readBack?: (text: string) => Smiles };
 
 /**
  * A SMILES as written (`smilesWritten`); the configurations given that it does not state - centres by atom, one whose donors stand as
- * no mark says among them, double bonds by bond index; and the atoms, by index, in the order the text writes them (`order`: its first atom first) - every atom, an attachment's
+ * no mark says among them, double bonds by bond index, `axes` and `cumulated` by their places in the options, where any was given; and the atoms, by index, in the order the text writes them (`order`: its first atom first) - every atom, an attachment's
  * "*" too, once.
  */
-export type SmilesWritten = { text: string; unwritten: { centres: number[]; bonds: number[] }; order: number[] };
+export type SmilesWritten = { text: string; unwritten: { centres: number[]; bonds: number[]; axes?: number[]; cumulated?: number[] }; order: number[] };
 
 /** The sign of the permutation that takes `from` to `to` (the same entries in another order): 1 even, -1 odd. */
 function permutationSign(from: readonly number[], to: readonly number[]): 1 | -1 {
@@ -227,9 +229,10 @@ export function writeSmiles(atoms: readonly SmilesAtomOut[], bonds: readonly Smi
  * neighbours in the order the text gives them - the atom before it, its H, its ring closures as their digits come, the atoms
  * after it - a centre of four, five or six donors by the number of its class that puts those neighbours so (./smilesStereo
  * `markStating`: @SP1-3, @TB1-20, @OH1-30) - and a double bond's cis or trans by a / or \ on a single bond at each end, one bond's mark serving both double
- * bonds of a conjugated chain where it lies between them. What it cannot state so is left unwritten, and said
+ * bonds of a conjugated chain where it lies between them; an allene's axis (`axes`) by an @ or @@ on the middle atom of its run (./smilesStereo
+ * `turnStating`), and an odd cumulene's cis or trans (`cumulated`) by a / or \ at each of its ends, as a double bond's. What it cannot state so is left unwritten, and said
  * (`unwritten`), never written otherwise: a centre whose neighbours are not the atom's own; a square pyramid, which SMILES has no mark
- * for, and a mark the reader refuses; one with a lone pair the reader
+ * for, a biaryl's axis, which it has none for either, and a mark the reader refuses; one with a lone pair the reader
  * would not take where the walk puts it (written first, or closing a ring at itself), where no other start and no other way
  * round its rings avoids that - a ring whose every bond is on such a centre, a diaziridine's, closes at one; a
  * double bond with no single bond at an end, or whose marks would state another double bond's that is not given, or that
@@ -243,7 +246,7 @@ export function smilesWritten(
   atoms: readonly SmilesAtomOut[],
   bonds: readonly SmilesBond[],
   start = 0,
-  { groups = [], readBack = (text) => readSmiles(text, { overBonded: "read" }) }: WrittenOptions = {},
+  { axes = [], cumulated = [], groups = [], readBack = (text) => readSmiles(text, { overBonded: "read" }) }: WrittenOptions = {},
 ): SmilesWritten {
   const near = atoms.map(() => [] as { to: number; order: number; bond: number }[]);
   bonds.forEach((b, i) => {
@@ -273,6 +276,14 @@ export function smilesWritten(
       if (new Set(own).size !== own.length || atomsOf.length !== own.length || atomsOf.some((n) => !own.includes(n))) return false;
       if (ns.includes(-1)) return ns.length === 4 && ns.indexOf(-1) === 3 && atoms[i].hs === 1;
       return atoms[i].hs === 0 && (ns.length === 4 || (ns.length === 3 && pyramid(i)));
+    }),
+  );
+  // (each axis by the middle atom of its run, where it is an even run's: a biaryl's has none - and none with an end in a group)
+  const runs = axes.length ? runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }).all : [];
+  const turning = new Map(
+    axes.flatMap((x, k) => {
+      const run = runs.find((r) => !r.odd && x.atoms.includes(r.atoms[0]) && x.atoms.includes(r.atoms[r.doubles]));
+      return run && !x.atoms.some((i) => grouped.has(i)) ? [[run.atoms[run.doubles / 2], { k, run: run.atoms }] as const] : [];
     }),
   );
   // (and those written by how their donors stand, whose neighbours are those donors and no H of their own: `markStating`, below)
@@ -351,9 +362,17 @@ export function smilesWritten(
     return t.volume * permutationSign(fourOf(t), written) === 1 ? "@" : "@@";
   };
   for (const i of [...standing]) if (!markStating(atoms[i].stands!, order(i))) standing.delete(i);
+  // (an allene's mark, on its middle atom, by its ends' neighbours but the run)
+  const turnAt = (mid: number) => {
+    const { k, run } = turning.get(mid)!;
+    return turnStating(axes[k], axes[k].atoms.map((end) => order(end).filter((n) => !run.includes(n))));
+  };
   // (a marked bond as the reader takes its direction: from the atom written first to the other)
   const from = (k: number) => (place[bonds[k].a1] < place[bonds[k].a2] ? bonds[k].a1 : bonds[k].a2);
   const excluded = new Set<number>();
+  // (what a / or \ at each end states: a double bond's cis or trans, by its index, and after the bonds an odd cumulene's, in turn)
+  const sided = (k: number) => (k < bonds.length ? bonds[k].cisTrans && { ends: [bonds[k].a1, bonds[k].a2] as const, ...bonds[k].cisTrans! } : { ends: cumulated[k - bonds.length].atoms, ...cumulated[k - bonds.length] });
+  cumulated.forEach((x, j) => x.atoms.some((i) => grouped.has(i)) && excluded.add(bonds.length + j));
   const marks = (): Map<number, boolean> => {
     // (each double bond given, in turn: a single bond at each end - one marked already, else the one to its reference - and
     //  the sides they say, kept as parities among the marked bonds; one that cannot agree with those placed, or whose marks
@@ -382,8 +401,7 @@ export function smilesWritten(
       };
       const away = (s: number, e: number) => from(s) !== e;
       for (const k of doubles) {
-        const { refs, cis } = bonds[k].cisTrans!;
-        const [e1, e2] = ends(k);
+        const { refs, cis, ends: [e1, e2] } = sided(k)!;
         const at = (e: number) => singles(e, k).filter((x) => on.has(x.bond));
         // (two marked at one end: its two neighbours, on opposite sides)
         for (const e of [e1, e2]) {
@@ -400,15 +418,16 @@ export function smilesWritten(
     };
     const statesOther = (on: ReadonlySet<number>, done: ReadonlySet<number>) =>
       bonds.some((b, k) => b.order === 2 && !done.has(k) && (!b.cisTrans || excluded.has(k)) && ends(k).every((e) => singles(e, k).some((x) => on.has(x.bond))));
-    for (let k = 0; k < bonds.length; k++) {
-      const b = bonds[k];
-      if (b.order !== 2 || !b.cisTrans || excluded.has(k)) continue;
+    for (let k = 0; k < bonds.length + cumulated.length; k++) {
+      const b = sided(k);
+      if (!b || (k < bonds.length && bonds[k].order !== 2) || excluded.has(k)) continue;
+      const [e1, e2] = b.ends;
       const pick = (e: number, ref: number) => {
         const c = singles(e, k);
         return (c.find((x) => marked.has(x.bond)) ?? c.find((x) => x.to === ref) ?? c[0])?.bond;
       };
-      const [s1, s2] = [pick(b.a1, b.cisTrans.refs[0]), pick(b.a2, b.cisTrans.refs[1])];
-      if (s1 == null || s2 == null || !near[b.a1].some((x) => x.to === b.cisTrans!.refs[0]) || !near[b.a2].some((x) => x.to === b.cisTrans!.refs[1])) {
+      const [s1, s2] = [pick(e1, b.refs[0]), pick(e2, b.refs[1])];
+      if (s1 == null || s2 == null || !near[e1].some((x) => x.to === b.refs[0]) || !near[e2].some((x) => x.to === b.refs[1])) {
         excluded.add(k);
         continue;
       }
@@ -435,10 +454,10 @@ export function smilesWritten(
     return out;
   };
   const symbol = (b: SmilesBond) => (isQuadruple(b) ? "$" : b.order === 2 ? "=" : b.order === 3 ? "#" : b.order === 4 ? ":" : "");
-  const text = (slashes: ReadonlyMap<number, boolean>, marked: ReadonlySet<number>) => {
+  const text = (slashes: ReadonlyMap<number, boolean>, marked: ReadonlySet<number>, allenes = true) => {
     const atomText = (i: number) => {
       const a = atoms[i];
-      const mark = marked.has(i) ? markOf(i) : standing.has(i) ? markStating(atoms[i].stands!, order(i))! : "";
+      const mark = marked.has(i) ? markOf(i) : allenes && turning.has(i) ? turnAt(i) : standing.has(i) ? markStating(atoms[i].stands!, order(i))! : "";
       if (a.el === "*" && !a.charge && !a.isotope && !a.hs && !mark) return "*";
       const plain = plainHydrogens(a.el, sums[i]);
       if (!a.charge && !a.isotope && plain === a.hs && !mark && !lentAt[i]) return a.el;
@@ -487,13 +506,23 @@ export function smilesWritten(
   // (read back: each configuration as given, and none stated that was not; a double bond that reads otherwise, and those whose
   //  marks touch it, taken out, until it reads so - or, the text not read at all, the centre whose donors' mark is refused, its
   //  centres with a lone pair, then every mark)
-  if (!centres.size && !standing.size && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: { centres: given, bonds: [] }, order: byPlace };
+  const unwritten = (left: { centres: number[]; sided: (k: number) => boolean }) => ({
+    centres: left.centres,
+    bonds: bonds.flatMap((b, k) => (b.cisTrans && left.sided(k) ? [k] : [])),
+    ...(axes.length ? { axes: axes.flatMap((_, k) => ([...turning.values()].some((x) => x.k === k) ? [] : [k])) } : {}),
+    ...(cumulated.length ? { cumulated: cumulated.flatMap((_, j) => (left.sided(bonds.length + j) ? [j] : [])) } : {}),
+  });
+  if (!centres.size && !standing.size && !turning.size && !cumulated.length && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: unwritten({ centres: given, sided: () => true }), order: byPlace };
   const fromPlaces = (t: Configuration): Configuration => ({ neighbours: t.neighbours.map((n) => (n < 0 ? n : byPlace[n])), volume: t.volume });
-  const rounds = given.length + bonds.length + 2;
+  const marksMost = bonds.length + cumulated.length + turning.size;
+  const rounds = given.length + marksMost + 2;
   for (let round = 0; ; round++) {
-    if (round >= rounds) standing.clear();
-    if (round >= rounds) return { text: text(new Map(), new Set()), unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) }, order: byPlace };
-    const slashes = round > bonds.length ? new Map<number, boolean>() : marks();
+    if (round >= rounds) {
+      standing.clear();
+      turning.clear();
+      return { text: text(new Map(), new Set()), unwritten: unwritten({ centres: given, sided: () => true }), order: byPlace };
+    }
+    const slashes = round > marksMost ? new Map<number, boolean>() : marks();
     const written = text(slashes, centres);
     let back: Smiles;
     try {
@@ -502,17 +531,19 @@ export function smilesWritten(
       const pairs = [...centres].filter(lonePair);
       const refused = e instanceof SmilesError && e.atom != null ? byPlace[e.atom] : -1;
       if (standing.has(refused)) standing.delete(refused);
+      else if (turning.has(refused)) turning.delete(refused);
       else if (standing.size) standing.clear();
       else if (pairs.length) pairs.forEach((i) => centres.delete(i));
-      else if (centres.size || slashes.size) {
+      else if (centres.size || turning.size || slashes.size) {
         centres.clear();
-        bonds.forEach((_, k) => excluded.add(k));
-      } else return { text: written, unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) }, order: byPlace };
+        turning.clear();
+        for (let k = 0; k < bonds.length + cumulated.length; k++) excluded.add(k);
+      } else return { text: written, unwritten: unwritten({ centres: given, sided: () => true }), order: byPlace };
       continue;
     }
     const wrong = new Set<number>();
     // (a centre that reads back otherwise: taken out, and the text written again without its mark)
-    const before = centres.size + standing.size;
+    const before = centres.size + standing.size + turning.size;
     for (const c of [...centres]) {
       const t = back.atoms[place[c]]?.tetra;
       if (!t || !sameConfiguration(atoms[c].tetra!, fromPlaces(t))) centres.delete(c);
@@ -521,7 +552,12 @@ export function smilesWritten(
       const read = back.shaped?.find((x) => x.metal === place[m]) ?? back.arrangements?.find((x) => x.metal === place[m]);
       if (!read || !standsAlike(atoms[m].stands!, "pairs" in read ? { ...read, pairs: read.pairs.map(([p, q]) => [byPlace[p], byPlace[q]] as const) } : { ...read, sites: read.sites.map((d) => byPlace[d]) })) standing.delete(m);
     }
-    if (centres.size + standing.size < before) continue;
+    const read = <T extends { atoms: readonly [number, number]; refs: readonly [number, number] }>(list: readonly T[] | undefined): T[] =>
+      (list ?? []).map((x) => ({ ...x, atoms: [byPlace[x.atoms[0]], byPlace[x.atoms[1]]] as const, refs: [byPlace[x.refs[0]], byPlace[x.refs[1]]] as const }));
+    const between = (x: { atoms: readonly [number, number] }, y: { atoms: readonly [number, number] }) => x.atoms.every((i) => y.atoms.includes(i));
+    const axesBack = read(back.axes);
+    for (const [mid, { k }] of [...turning]) if (!axesBack.some((x) => between(x, axes[k]) && sameAxis(axes[k], x))) turning.delete(mid);
+    if (centres.size + standing.size + turning.size < before) continue;
     const readOf = new Map(back.bonds.map((b) => [[byPlace[b.a1], byPlace[b.a2]].sort((p, q) => p - q).join(","), b.cisTrans]));
     bonds.forEach((b, k) => {
       if (b.order !== 2) return;
@@ -539,20 +575,18 @@ export function smilesWritten(
         })();
       if (!ok) wrong.add(k);
     });
-    const runEnds = (back.cumulated ?? []).flatMap((c) => c.atoms.map((n) => byPlace[n]));
-    if (!wrong.size && !runEnds.length && !(back.axes ?? []).length) {
-      const said = (k: number) => !!bonds[k].cisTrans && (excluded.has(k) || !slashes.size);
-      return {
-        text: written,
-        unwritten: { centres: given.filter((i) => !centres.has(i) && !standing.has(i)), bonds: bonds.flatMap((b, k) => (b.cisTrans && said(k) ? [k] : [])) },
-        order: byPlace,
-      };
-    }
+    // (an odd cumulene's that was not given, or reads otherwise; and one given that does not read)
+    const asGiven = (x: Cumulated, y: Cumulated) => between(x, y) && (x.cis === y.cis) === ((x.refs[0] === y.refs[x.atoms[0] === y.atoms[0] ? 0 : 1]) === (x.refs[1] === y.refs[x.atoms[0] === y.atoms[0] ? 1 : 0]));
+    const runsBack = read(back.cumulated);
+    const runEnds = runsBack.filter((x) => !cumulated.some((y, j) => !excluded.has(bonds.length + j) && asGiven(x, y))).flatMap((x) => x.atoms);
+    cumulated.forEach((x, j) => !excluded.has(bonds.length + j) && !runsBack.some((y) => asGiven(y, x)) && wrong.add(bonds.length + j));
+    if (!wrong.size && !runEnds.length && axesBack.length === turning.size)
+      return { text: written, unwritten: unwritten({ centres: given.filter((i) => !centres.has(i) && !standing.has(i)), sided: (k) => excluded.has(k) || !slashes.size }), order: byPlace };
     // (the double bonds read wrong, and every one whose marks touch an atom of theirs or a run's end)
-    const touched = new Set([...[...wrong].flatMap((k) => [bonds[k].a1, bonds[k].a2]), ...runEnds]);
-    bonds.forEach((b, k) => {
-      if (b.order !== 2 || !b.cisTrans) return;
-      if (wrong.has(k) || [b.a1, b.a2].some((e) => near[e].some((x) => slashes.has(x.bond) && (touched.has(x.to) || touched.has(e))))) excluded.add(k);
+    const touched = new Set([...[...wrong].flatMap((k) => (k < bonds.length ? [bonds[k].a1, bonds[k].a2] : cumulated[k - bonds.length].atoms)), ...runEnds]);
+    [...bonds, ...cumulated].forEach((b, k) => {
+      if ("order" in b && (b.order !== 2 || !b.cisTrans)) return;
+      if (wrong.has(k) || sided(k)!.ends.some((e) => near[e].some((x) => slashes.has(x.bond) && (touched.has(x.to) || touched.has(e))))) excluded.add(k);
     });
   }
 }

@@ -89,7 +89,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
+import { centresChangedShown, centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
 import { samePage } from "./utils/samePage";
 import { freeOrbitals } from "../../../lib/chem/relation";
@@ -1219,7 +1219,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...unitsOnto(chem.sgroups, a.sgroups),
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
-      ...(stereoCentre ? { stereoCentre: true } : {}),
+      ...(stereoCentre != null ? { stereoCentre } : {}),
       ...look,
       ...(group ? {} : asBold(a)),
       ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
@@ -1494,7 +1494,10 @@ export function setAtomChemistry(
   // (a charge put by hand stays where it was put while there is a charge - or a radical's dots - to put)
   const marked = (chem.charge ?? 0) !== 0 || !!chem.radical;
   next[index] = { ...rest, el: chem.el, ...chemistry(chem), ...(marked && chargeAt ? { chargeAt } : {}), ...(typed != null ? { typed } : {}) };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  const model = { atoms: next, bonds: doc.model.bonds };
+  // (another element or group on a drawing with depth can make a centre, open: projections/shownByPlace)
+  const other = was.el !== chem.el || was.isotope !== chem.isotope || was.abbrev !== chem.abbrev;
+  return { ...doc, model: other ? centresChangedShown(model, doc.model, id) : model };
 }
 
 /**

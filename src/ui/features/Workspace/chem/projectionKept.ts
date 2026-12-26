@@ -40,7 +40,7 @@ export function projectionsKept(
   }
   if (!projected.size) return none;
   const places = new Map<number, Spot>();
-  for (const i of projected) places.set(i, { x: was[i]!.x, y: was[i]!.y, z: was[i]!.z!, ...(was[i]!.stereoCentre ? { stereoCentre: true } : {}) });
+  for (const i of projected) places.set(i, { x: was[i]!.x, y: was[i]!.y, z: was[i]!.z!, ...(was[i]!.stereoCentre != null ? { stereoCentre: was[i]!.stereoCentre } : {}) });
   // (what is joined to a projection: each connected piece of what is not part of one, with the bonds that join it)
   const around: number[][] = input.atoms.map(() => []);
   for (const b of input.bonds) {

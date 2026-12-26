@@ -200,6 +200,11 @@ export function alleneAxis(
   const four = ends.flatMap(others);
   if (ends.some((x) => others(x).length !== 2) || ends.some((x) => others(x).every((m) => m < 0)))
     throw new SmilesError("mark-count", `each end of the allene at ${atomSaid(at, said.written)}, needs two neighbours besides it, not both hydrogens`, said.place, at);
+  return { axis: { atoms: [first.end, last.end], ...collapsed(turn, four) }, four };
+}
+
+/** An allene's `turn` over its ends' four neighbours, two of the one end and then two of the other, as an axis has it: a neighbour of each end that is an atom, and the sign of the torsion between them. */
+function collapsed(turn: Turn, four: readonly number[]): Pick<Axial, "refs" | "sense"> {
   // (the collapsed centre's four corners: the first three span a positive volume for @, as a centre's do (`configuration`))
   const corner = [
     [1, 1, 1],
@@ -213,8 +218,22 @@ export function alleneAxis(
   // (each end's reference: its first neighbour that is an atom)
   const p = four[0] >= 0 ? 0 : 1;
   const q = four[2] >= 0 ? 2 : 3;
-  const sense = torsionSense(corner[p], near0, near1, corner[q]);
-  return { axis: { atoms: [first.end, last.end], refs: [four[p], four[q]], sense: sense as 1 | -1 }, four };
+  return { refs: [four[p], four[q]], sense: torsionSense(corner[p], near0, near1, corner[q]) as 1 | -1 };
+}
+
+/** Whether two axes between the same two atoms turn alike: taken against the other neighbour at one end, an axis's sense is the other. */
+export function sameAxis(p: Axial, q: Axial): boolean {
+  const refs = p.atoms[0] === q.atoms[0] ? q.refs : [q.refs[1], q.refs[0]];
+  return (p.sense === q.sense) === ((p.refs[0] === refs[0]) === (p.refs[1] === refs[1]));
+}
+
+/**
+ * The mark that states an allene's axis on the middle atom of its run (`alleneAxis`), for the two neighbours of each of its ends,
+ * `axis.atoms` in turn, in the order the text gives them, -1 an end's H - whichever end the text has first: two and two changing places
+ * turn nothing. An end with not two is the reader's to refuse.
+ */
+export function turnStating(axis: Axial, own: readonly (readonly number[])[]): Turn {
+  return sameAxis(axis, { atoms: axis.atoms, ...collapsed("@", own.flat()) }) ? "@" : "@@";
 }
 
 /**

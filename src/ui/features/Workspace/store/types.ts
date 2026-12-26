@@ -104,8 +104,8 @@ export type Atom = EditorAtom & {
    * with no wedge: it is read from where its bonds point (lib/layout/drawn).
    * False where a group was put at it by hand at a place that shows none
    * (projections/shownByPlace): it is open, with the page's mark, till a
-   * wedge says it, its group is put at a place that does, or Clean-up draws
-   * the structure anew.
+   * wedge says it or its group is put at a place that does - cleaned up,
+   * drawn flat and back too.
    */
   stereoCentre?: boolean;
   /**
@@ -159,7 +159,7 @@ export type FlatKept = {
   /** Which drawing it is of: one number for each drawing remembered, none other in its structure the same. */
   of: number;
   /** Where it was in the flat drawing - with its depth, whether it was a centre in space, and which way its label read there - given back. None: only looked at. */
-  was?: { x: number; y: number; z?: number; stereoCentre?: true; reads?: LabelSide };
+  was?: { x: number; y: number; z?: number; stereoCentre?: boolean; reads?: LabelSide };
   /** Where it lay as the chair was drawn: where it must lie still, as the chair lies, for the drawing to be given back - it is not the chair's to move. */
   still?: { x: number; y: number };
   /** One of the ring's atoms: its place round the ring, 0 to 5. */

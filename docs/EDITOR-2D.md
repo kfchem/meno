@@ -6517,14 +6517,20 @@ lipids each have their own way of being drawn, which it should know.
        there are. Its group dragged to a place with a word is read there
        (`centresMovedShown`, as the drag ends). Asked only of what a bond by
        hand makes: a centre Clean-up shows by its place keeps saying so, its
-       group dragged too; and Clean-up, which draws the structure anew, leaves
-       none so marked.
+       group dragged too. Open, it stays open and marked till one of these
+       says it: Clean-up, *Draw flat* and the drawing back in depth, a flat
+       drawing given back beside it, a label written out, and another group
+       or element on it or beside it all keep the mark (`stereoCentre` false).
+       The mark is all that is added: no wedge, hash or H on the solid.
      - A group typed with such an atom selected goes out where there is room,
        not to one of the two places, and a C=O made C-OH by its bond's order
        has its O where the double bond held it, between the two. Neither
        says a configuration, near a word or not: the centre is open and has
        the same mark, until the group is dragged to a place, or a wedge says
-       it.
+       it. So is a centre made by changing an element or a label on such a
+       drawing (`centresChangedShown`): one of bornane's two methyls at C7
+       made an OH, or tropane's N made a C. Neither place was drawn for the
+       group that is there now.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open
