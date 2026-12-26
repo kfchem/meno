@@ -8,7 +8,7 @@
  * and said in its menu too.
  */
 import { labelBox, pxToWorld } from "../../../../lib/chem/layout2d";
-import { magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
+import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { layoutOf } from "../../../../utils/importers";
 import type { Model } from "../store/types";
 import { SET_PAD } from "../workflow/look";
@@ -74,13 +74,12 @@ export type NotePlace = { x: number; y: number };
 /**
  * Where the note of a structure of these atoms and bonds stands: at the top of its ink, by the furthest right the ink reaches beside the
  * mark, down to a little under it. At the corner of the ink's box, a mark by a structure whose top right corner is empty - a label at its
- * top left, another at its lower right - stood by itself in the gap, and read as under the drawing above. One drawn magnified keeps
- * its box's corner, where its magnification is said in one row with it (components/MagnifiedMarks2D).
+ * top left, another at its lower right - stood by itself in the gap, and read as under the drawing above. Of one drawn magnified, how
+ * large it is drawn is said from the same place, in one row with the note (components/MagnifiedMarks2D).
  */
 export function noteCorner(part: Pick<Model, "atoms" | "bonds">): NotePlace {
   const { layout, fontSize, set } = layoutOf(part);
   const { max } = layout.bounds;
-  if (part.atoms.some((a) => magnifiedOfAtom(a) !== 1)) return { x: max.x, y: max.y };
   const foot = max.y - (NOTES_MARK_PX + NOTES_MARK_GAP_PX) * PAGE_PX;
   let x = -Infinity;
   const line = (p: NotePlace, q: NotePlace, half: number) => {

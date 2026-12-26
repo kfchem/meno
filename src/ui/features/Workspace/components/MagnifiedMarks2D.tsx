@@ -2,12 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
-import { drawnBox } from "../../../../utils/importers";
 import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { magnifiedMarkShift } from "../utils/cornerMarks";
-import { figureNotesKey, figureNotesOf } from "../utils/figureNotes";
+import { figureNotesKey, figureNotesOf, noteCorner } from "../utils/figureNotes";
 import { layoutNotesKey, layoutNotesOf } from "../utils/layoutNotes";
 import MagnifiedMark from "./MagnifiedMark";
 import PageHtml from "./PageHtml";
@@ -56,11 +55,8 @@ function MagnifiedMark2D({ model, k, atoms, signed }: { model: Model; k: number;
     for (const id of atoms) if (s.sel.atoms.has(id)) return true;
     return false;
   });
-  // (its top right as it is drawn, its labels and all)
-  const corner = useMemo(() => {
-    const box = drawnBox({ atoms: model.atoms.filter((a) => atoms.has(a.id)), bonds: model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)) });
-    return { x: box.maxX, y: box.maxY };
-  }, [model, atoms]);
+  // (at the top right of its ink, its labels and all, where its notice's sign stands: the two in one row)
+  const corner = useMemo(() => noteCorner({ atoms: model.atoms.filter((a) => atoms.has(a.id)), bonds: model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)) }), [model, atoms]);
   const group = useRef<THREE.Group>(null!);
   const at = useRef<{ x: number; y: number } | null>(null);
   useFrame((_, dt) => {

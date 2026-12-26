@@ -11,9 +11,11 @@ import { chosenAsSet, compoundsAnew, compoundSetAdded, compoundSetOf, compoundsF
 import { partOf } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
-import { drawnBox } from "../../../../utils/importers";
+import { drawnBox, layoutOf } from "../../../../utils/importers";
+import { labelBox } from "../../../../lib/chem/layout2d";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { checkGives, PORT_PAGE_PX, SET_TOP } from "../workflow/look";
-import { figureNoteShown, figureNotesOf } from "./figureNotes";
+import { figureNotePlaces, figureNoteShown, figureNotesOf } from "./figureNotes";
 import { filledSaid } from "./filledMarks";
 import { atomAs } from "./figures";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX } from "./molecule3d";
@@ -201,6 +203,63 @@ describe("the set of a PDF's compounds, on the page", () => {
       for (const [j, b] of inks.entries()) if (j !== i) expect(apart(m, { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY })).toBe(true);
       for (const [j, o] of marks.entries()) if (j !== i) expect(apart(m, o)).toBe(true);
     }
+  });
+
+  it("has each structure's warning sign by that structure's own ink, on none, and nearer no other's - sixty drawings of every shape, their top right corners empty or not", () => {
+    // (drawings grown on a lattice of hexagons, a bond a step, the same each time: chains, branches and rings, labels at their ends)
+    let seed = 7;
+    const dice = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const L = NOMINAL_BOND_LENGTH;
+    const grown = (size: number): Model => {
+      const at = [{ x: 0, y: 0, up: 1 }];
+      const bonds: Model["bonds"] = [];
+      while (at.length < size) {
+        const k = dice(at.length);
+        const turn = ((90 + 120 * dice(3)) * Math.PI) / 180;
+        const next = { x: at[k].x + L * Math.cos(turn) * at[k].up, y: at[k].y + L * Math.sin(turn) * at[k].up, up: -at[k].up };
+        const there = at.findIndex((p) => Math.hypot(p.x - next.x, p.y - next.y) < L / 10);
+        if (there < 0) at.push(next);
+        const to = there < 0 ? at.length - 1 : there;
+        if (!bonds.some((b) => (b.a === k + 1 && b.b === to + 1) || (b.a === to + 1 && b.b === k + 1))) bonds.push({ id: bonds.length + 1, a: k + 1, b: to + 1, order: 1 });
+      }
+      const ends = (id: number) => bonds.filter((b) => b.a === id || b.b === id).length === 1;
+      const atoms = at.map((p, i) => ({ id: i + 1, el: ends(i + 1) ? ["C", "OMe", "CHO", "R", "Br"][dice(5)] : "C", x: p.x, y: p.y, r: 0.3, seen: { sha256: sha, page: 0, x: p.x, y: p.y, bond: 14.4 } }));
+      return { atoms: atoms.map((a, i) => (i ? a : { ...a, unsure: { said: ["Drawn faintly"], as: atomAs(a, bonds.filter((b) => b.a === 1 || b.b === 1)) } })), bonds };
+    };
+    const { doc, id } = made();
+    const filled = compoundsFilled(doc, id, Array.from({ length: 60 }, (_, k) => row(`grown ${k}`, grown(3 + dice(18)), [source(k, String(k + 1))])));
+    const notes = figureNotesOf(filled.model);
+    expect(notes.filter(figureNoteShown)).toHaveLength(60);
+    const places = figureNotePlaces(filled.model, notes, new Map());
+    // (how far a sign lies from a structure's ink: its bonds' lines, and its labels' boxes)
+    type Rect = { x0: number; x1: number; y0: number; y1: number };
+    const inkOf = (ids: ReadonlySet<number>) => {
+      const { layout, fontSize, set } = layoutOf(partOf(filled.model, new Set(ids)));
+      const labels = layout.texts.map((t): Rect => {
+        const b = labelBox(t, fontSize, set);
+        return { x0: t.x + b.left, x1: t.x + b.right, y0: t.y + b.bottom, y1: t.y + b.top };
+      });
+      // (a line as points close along it)
+      const points = layout.lines.flatMap((l) => Array.from({ length: 41 }, (_, k): Rect => ({ x0: l.x1 + (k / 40) * (l.x2 - l.x1), x1: l.x1 + (k / 40) * (l.x2 - l.x1), y0: l.y1 + (k / 40) * (l.y2 - l.y1), y1: l.y1 + (k / 40) * (l.y2 - l.y1) })));
+      return [...labels, ...points];
+    };
+    const apart = (a: Rect, b: Rect) => Math.hypot(Math.max(0, b.x0 - a.x1, a.x0 - b.x1), Math.max(0, b.y0 - a.y1, a.y0 - b.y1));
+    const inks = notes.map((n) => inkOf(n.atoms));
+    let emptyCorners = 0;
+    notes.forEach((n, i) => {
+      const at = places.get(Math.min(...n.atoms))!;
+      const [mx, my] = [at.x + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX / 2), at.y - pageLength(NOTES_MARK_PX / 2)];
+      const half = pageLength(NOTES_SIGN_PX / 2);
+      const sign: Rect = { x0: mx - half, x1: mx + half, y0: my - half, y1: my + half };
+      const own = Math.min(...inks[i].map((r) => apart(sign, r)));
+      const others = Math.min(...inks.flatMap((ink, j) => (j === i ? [] : ink.map((r) => apart(sign, r)))));
+      expect(own).toBeGreaterThan(pageLength(2));
+      expect(own).toBeLessThan(pageLength(10));
+      expect(others).toBeGreaterThan(own);
+      if (at.x < drawnBox(partOf(filled.model, new Set(n.atoms))).maxX - L / 2) emptyCorners++;
+    });
+    // (a good part of them have no ink at their box's top right corner)
+    expect(emptyCorners).toBeGreaterThan(15);
   });
 
   it("two rows as tall as each other: the lower one's mark lies at the height of the set's *To check* port, and clear of it - in the PDF's set, in one of rows chosen, and once they are checked", () => {

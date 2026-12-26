@@ -9,7 +9,7 @@
  * atom of it.
  */
 import type { Box, FigureDrawn, FigureLetter } from "../../../../lib/figure/drawn";
-import type { PageObject } from "../../../../lib/pdf/figures";
+import { setLineSays, type LineSays, type PageObject } from "../../../../lib/pdf/figures";
 import type { FigureRead } from "../../../../lib/figure/read";
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import type { Model } from "../store/types";
@@ -729,6 +729,23 @@ function captionSpaced(s: string, lead: number): { label: string; from: number; 
   }
   return null;
 }
+
+/** A footnote's line: its mark, then a word that begins it - "a Weighed when dry", "[b] By NMR", "* Major isomer". */
+const FOOTNOTE = /^(?:\[[a-z]\]|\(?[a-z]\)|[a-z]|[*\u2020\u2021\u00a7])\s*\p{Lu}\p{Ll}+/u;
+/** What heads a table's column of numbers. */
+const COLUMN_HEAD = /^(?:entry|entries|no\.?|compds?\.?|compounds?|substrates?|products?)$/i;
+/** This many words of small letters on a line, and it is running text: a caption says a number, a name, an R group, a yield. */
+const RUNNING_WORDS = 5;
+
+/** What a line of a page's words says as a caption (lib/pdf/figures `LineSays`): told by `captionOf`, but for running text, a title and a footnote. */
+export function captionSays(line: string): LineSays {
+  const s = line.trim();
+  if (!s || TITLE.test(s) || MADE_TITLE.test(s) || FOOTNOTE.test(s) || COLUMN_HEAD.test(s)) return "ends";
+  if ((s.match(/(?<![\p{L}\p{N}-])\p{Ll}{2,}(?![\p{L}\p{N}-])/gu) ?? []).length >= RUNNING_WORDS) return "runs";
+  const c = captionOf(s);
+  return !c ? "more" : c.shape === "alone" || c.shape === "spaced" ? "number" : "names";
+}
+setLineSays(captionSays);
 
 /** How far below its structure's box a caption's line may begin, in the structure's bonds. */
 const CAPTION_BELOW = 2.5;

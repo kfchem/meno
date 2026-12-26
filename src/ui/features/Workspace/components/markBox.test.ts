@@ -70,6 +70,8 @@ describe("a mark's box as WebGL draws it", () => {
     expect(readFileSync(join(dir, "pageGl/icons.tsx"), "utf8")).toMatch(/warning: ExclamationTriangleIcon/);
     // (a structure read from a figure: the same mark)
     expect(readFileSync(join(dir, "components/FigureNotes2D.tsx"), "utf8")).toContain("<NotesMark3D");
+    // (and how large it is shown, in one row with it: from the same place)
+    expect(readFileSync(join(dir, "components/MagnifiedMarks2D.tsx"), "utf8")).toContain("noteCorner(");
     // (and the ring still where it was: the marks on the drawing - an unsure part, a valence)
     expect(readFileSync(join(dir, "components/ChemMarks2D.tsx"), "utf8")).toContain("<MarkBoxes2D");
   });
