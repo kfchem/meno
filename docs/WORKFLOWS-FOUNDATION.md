@@ -1028,7 +1028,12 @@ drawn, aromatic rings as one form.* What that means, plainly:
   of 1,4-dimethylcyclohexane are alike only until the other centre is
   counted, so its cis and trans stay two structures, a pseudoasymmetric
   centre keeps its r or s, and the two enantiomers of a spirane such as
-  2,6-dimethylspiro[3.3]heptane are two structures. Places are filled one
+  2,6-dimethylspiro[3.3]heptane are two structures. Whether a centre given
+  sets something is asked by writing the structure with it turned over
+  (`unitsOf`) - but a centre no two of whose groups share a class of the
+  constitution sets something whatever else is given (`groupsParted`), and
+  is told so with no writing: all but a few centres of a long peptide, whose
+  every writing goes through the whole chain. Places are filled one
   at a time, the lowest in the canonical order first, then asked again.
   The order matters, so it is always that one - but a centre or double
   bond two of whose groups are alike (two methyls, PPh3's three phenyls:

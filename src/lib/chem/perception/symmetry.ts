@@ -126,8 +126,11 @@ function classed(input: SymmetryInput): Classed {
   return { ...known, rank: [...known.rank] };
 }
 
-/** What `classed` works out: the ranks, what each atom is, the refinement, and the input they are of (`settingCisTrans`'s). */
-type Classed = { rank: number[]; first: string[]; withStereo: (r: number[]) => number[]; input: SymmetryInput };
+/** What `classed` works out: the ranks, what each atom is, the refinement, and the input they are of (`settingCisTrans`'s); and how many times an atom's neighbours have been gone through for it (`cost`). */
+type Classed = { rank: number[]; first: string[]; withStereo: Refining; input: SymmetryInput; cost: { asked: number } };
+
+/** Ranks refined until they part no further: `r`, in which the classes the atoms `split` were in were parted since it last was so. */
+type Refining = (r: number[], split: readonly number[]) => number[];
 
 /**
  * `classed` worked out once for each input, as it is (inputs are not
@@ -164,14 +167,25 @@ function classedNow(input: SymmetryInput): Classed {
     [a.el, a.charge ?? 0, a.hs ?? -1, adj[i].length, [...adj[i]].sort((p, q) => p.order - q.order || p.said.length - q.said.length).map((e) => e.said).join("."), a.pi?.length ?? 0, pis[i].length, onAxis[i]].join("|"),
   );
   const rank = ranksOf(first);
-  const refine = (r: number[]): number[] => {
-    for (;;) {
+  const cost = { asked: 0 };
+  // (a class whose atoms were alike by their neighbours' ranks stays so until a class one of those neighbours is in is parted: ranks
+  //  made anew keep their order, and what was equal is. So after the first round only the classes next to one parted since (`split`;
+  //  null: none asked yet) are asked again, and a step of the search pays for what it changes, not for the whole molecule)
+  const refine = (r: number[], split: readonly number[] | null): { next: number[]; split: number[] } => {
+    const all: number[] = [];
+    for (let since = split; ; ) {
       const now = r;
-      const { next, after, before } = parted(now, (i) =>
-        [now[i], ...adj[i].map((e) => `${now[e.to]}:${e.said}`).sort(), ...pis[i].map((m) => `${now[m]}:pi`).sort()].join(","),
-      );
-      if (after === before) return next;
-      r = next;
+      const near = since && new Uint8Array(now.length);
+      if (near)
+        for (const i of since!) {
+          for (const e of adj[i]) near[e.to] = 1;
+          for (const m of pis[i]) near[m] = 1;
+        }
+      const found = parted(now, (i) => (cost.asked++, [now[i], ...adj[i].map((e) => `${now[e.to]}:${e.said}`).sort(), ...pis[i].map((m) => `${now[m]}:pi`).sort()].join(",")), near);
+      if (!found.split.length) return { next: found.next, split: all };
+      for (const i of found.split) all.push(i);
+      since = found.split;
+      r = found.next;
     }
   };
   // and how each stereocentre and double bond is set, against its
@@ -227,15 +241,36 @@ function classedNow(input: SymmetryInput): Classed {
     for (const v of (shapedAt.get(i) ?? []).map((x) => `${x.shape}:${leastTurned(x.shape, x.sites.map((d) => 2 * r[d] + (d === i ? 1 : 0))).join(".")}`).sort()) parts.push(v);
     return parts.join(",");
   };
-  const withStereo = (r: number[]): number[] => {
+  // (where centres are all that is given, how one is set likewise turns only on its neighbours' ranks: those it is a neighbour of)
+  const centresAt = centresOnly(input) ? centresBy(input) : null;
+  const settled = (r: number[], split: readonly number[] | null, refineFrom: readonly number[]): number[] => {
+    let since = split;
+    let from = refineFrom;
     for (;;) {
       const now = r;
-      const next = refine(parted(now, (i) => stereoKey(now, i)).next);
-      if (classes(next) === classes(r)) return next;
-      r = next;
+      const near = since && centresAt && new Uint8Array(now.length);
+      if (near) for (const i of since!) for (const c of centresAt![i]) near[c] = 1;
+      const set = parted(now, (i) => (cost.asked++, stereoKey(now, i)), near);
+      const refined = refine(set.next, [...from, ...set.split]);
+      if (!set.split.length && !refined.split.length) return refined.next;
+      since = [...set.split, ...refined.split];
+      from = [];
+      r = refined.next;
     }
   };
-  return { rank: withStereo(refine(rank)), first, withStereo, input };
+  const withStereo: Refining = (r, split) => settled(r, split, split);
+  return { rank: settled(refine(rank, null).next, null, []), first, withStereo, input, cost };
+}
+
+/** Whether the only configurations `input` gives are its centres': no double bond's, axis's or run's, no metal's arrangement, no star's pi system. */
+const centresOnly = (input: SymmetryInput): boolean =>
+  !input.axes?.length && !input.cumulated?.length && !input.arrangements?.length && !input.shaped?.length && !input.bonds.some((b) => b.stereo) && !input.atoms.some((a) => a.pi?.length);
+
+/** The centres each atom is a neighbour of, as their configurations name them. */
+function centresBy(input: SymmetryInput): number[][] {
+  const by: number[][] = input.atoms.map(() => []);
+  input.atoms.forEach((a, i) => a.tetra?.neighbours.forEach((m) => m >= 0 && by[m].push(i)));
+  return by;
 }
 
 /**
@@ -325,11 +360,14 @@ export function canonicalWritten(input: SymmetryInput): { text: string; complete
 /**
  * One search of the molecule, as `canonicalWritten` makes it, and all it finds at once: the text, the order that writes it
  * (each atom's place, a canonical numbering of its atoms - which of two atoms alike in every way comes first may follow
- * the input's order), the symmetries met on the way (`symmetryOrbits`'), and whether the search was complete.
+ * the input's order), the symmetries met on the way (`symmetryOrbits`'), and whether the search was complete. `asked`: how many times
+ * the search went through an atom's neighbours to tell it from those alike to it - what it cost, whatever machine it ran on.
  */
-export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean } {
-  const found = searched(classed(input));
-  return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut };
+export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean; asked: number } {
+  const known = classed(input);
+  const before = known.cost.asked;
+  const found = searched(known);
+  return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut, asked: known.cost.asked - before };
 }
 
 /**
@@ -479,7 +517,7 @@ const settleBudget = (n: number) => 200 + 20 * n;
  * one runs its course.
  */
 function searched({ rank, first, withStereo, input }: Classed): Found {
-  return search(rank, input.atoms.length, withStereo, (r) => written(input, first, r), symmetriesOfParts(input), input.alikeByFirst);
+  return search(rank, input.atoms.length, withStereo, writer(input, first), symmetriesOfParts(input), input.alikeByFirst);
 }
 
 /**
@@ -500,7 +538,7 @@ function symmetriesOfParts(input: SymmetryInput): number[][] | null {
   const last = new Map<string, number[]>();
   for (const { atoms, own } of parts) {
     const { rank, first, withStereo } = classedNow(own);
-    const found = search(rank, atoms.length, withStereo, (r) => written(own, first, r), null, own.alikeByFirst);
+    const found = search(rank, atoms.length, withStereo, writer(own, first), null, own.alikeByFirst);
     for (const g of found.symmetries) lifted(g.map((b, a) => [atoms[a], atoms[b]] as const));
     const order = new Array<number>(atoms.length);
     found.r.forEach((p, a) => (order[p] = atoms[a]));
@@ -527,20 +565,25 @@ type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean }
  * symmetry takes the one onto the other and with it every way on from there, so none of them is gone again. Both leave out only
  * orders that write what one kept writes, so the least is the same, and the first order that writes it; only the steps are fewer.
  */
-function search(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string, known: readonly number[][] | null, byFirst = false): Found {
+function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, known: readonly number[][] | null, byFirst = false): Found {
   let budget = settleBudget(n);
   let cut = false;
   const oneWayFirst = byFirst || known != null;
   // (each text written on the ways gone from here, with the order that wrote it: kept only where one way is gone first)
   type Leaf = { text: string; r: number[]; symmetries: number[][]; texts: Map<string, number[]> };
   const cellOf = (r: readonly number[]): number => {
-    const counts = new Map<number, number>();
-    for (const v of r) counts.set(v, (counts.get(v) ?? 0) + 1);
-    return Math.min(...[...counts].filter(([, c]) => c > 1).map(([v]) => v));
+    const seen = new Uint8Array(n);
+    let least = Infinity;
+    for (const v of r) {
+      if (seen[v] && v < least) least = v;
+      seen[v] = 1;
+    }
+    return least;
   };
   const first = (r: number[], m: number): number[] => {
     budget--;
-    return refined(parted(r, (i) => (i === m ? "0" : "1")).next);
+    const { next, split } = parted(r, (i) => (i === m ? "0" : "1"));
+    return refined(next, split);
   };
   // (the symmetry two orders that write the same show: each atom where the other order puts the atom in its place)
   const between = (p: readonly number[], q: readonly number[]): number[] => {
@@ -558,7 +601,7 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
     // (the atoms any symmetry found here takes onto each other, as one)
     const root = r.map((_, i) => i);
     const find = (a: number): number => (root[a] === a ? a : (root[a] = find(root[a])));
-    const join = (g: readonly number[]) => g.forEach((b, a) => (root[find(a)] = find(b)));
+    const join = (g: readonly number[]) => g.forEach((b, a) => b !== a && (root[find(a)] = find(b)));
     for (const g of known ?? []) if (g.every((b, a) => r[a] === r[b])) join(g);
     let best: Leaf | null = null;
     const tried: number[] = [];
@@ -600,6 +643,44 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
   };
   const found = search(start);
   return { r: found.r, text: found.text, symmetries: [...(known ?? []), ...found.symmetries], cut };
+}
+
+/**
+ * `written` for one search of `input`, which writes it once for each step: an order that writes what the last one written wrote is
+ * told by the symmetry the two show (`writesTheSame`), and has that text, not written again.
+ */
+function writer(input: SymmetryInput, what: readonly string[]): (r: number[]) => string {
+  const adj = centresOnly(input) ? adjacency(input) : null;
+  let last: { r: number[]; text: string } | null = null;
+  return (r) => {
+    if (last && adj && writesTheSame(input, adj, what, last.r, r)) return last.text;
+    last = { r, text: written(input, what, r) };
+    return last.text;
+  };
+}
+
+/**
+ * Whether two orders of a molecule whose centres are all the configurations it gives write it the same: the map that takes each atom
+ * to the one in its place in the other keeps what each is, how each centre is set by its neighbours' places, and every bond.
+ */
+function writesTheSame(input: SymmetryInput, adj: ReturnType<typeof adjacency>, what: readonly string[], p: readonly number[], q: readonly number[]): boolean {
+  const at = new Int32Array(q.length);
+  q.forEach((v, a) => (at[v] = a));
+  const set = (a: number, r: readonly number[]) => {
+    const t = input.atoms[a].tetra;
+    return t ? t.volume * parity(t.neighbours.map((m) => (m < 0 ? Infinity : r[m]))) : null;
+  };
+  for (let a = 0; a < p.length; a++) {
+    const b = at[p[a]];
+    if (a === b && adj[a].every((e) => at[p[e.to]] === e.to)) continue;
+    if (what[a] !== what[b] || adj[a].length !== adj[b].length || set(a, p) !== set(b, q)) return false;
+    for (const e of adj[a]) {
+      const to = at[p[e.to]];
+      // (two atoms bonded twice over: written out)
+      if (adj[a].some((x) => x !== e && x.to === e.to) || !adj[b].some((x) => x.to === to && x.said === e.said)) return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -657,30 +738,40 @@ function written(input: SymmetryInput, what: readonly string[], r: readonly numb
 /**
  * Each atom's rank (`r`) parted by what `key` says of it: `ranksOf` of the keys `${r[i]} padded to six}/${key(i)}` - the ranks
  * first, then the keys within each, sorted - with a key asked only of an atom whose rank it shares with another, so that a
- * refinement pays only for the atoms still alike. With how many ranks there are after, and before.
+ * refinement pays only for the atoms still alike. With the atoms of the classes it parted (`split`). `near`: only classes with an atom
+ * marked in it are asked, where the rest are known to be alike by `key`; null, every one.
  */
-function parted(r: readonly number[], key: (i: number) => string): { next: number[]; after: number; before: number } {
-  const members = new Map<number, number[]>();
-  r.forEach((v, i) => {
-    const m = members.get(v);
-    if (m) m.push(i);
-    else members.set(v, [i]);
-  });
-  const next = new Array<number>(r.length);
+function parted(r: readonly number[], key: (i: number) => string, near: Uint8Array | null = null): { next: number[]; split: number[] } {
+  const n = r.length;
+  // (the atoms of each rank in turn, each rank's from `start` on: ranks are whole numbers below the number of atoms)
+  const start = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) start[r[i] + 1]++;
+  for (let v = 0; v < n; v++) start[v + 1] += start[v];
+  const fill = start.slice(0, n);
+  const members = new Int32Array(n);
+  for (let i = 0; i < n; i++) members[fill[r[i]]++] = i;
+  const next = new Array<number>(n);
+  const split: number[] = [];
   let rank = 0;
-  for (const v of [...members.keys()].sort((p, q) => p - q)) {
-    const atoms = members.get(v)!;
-    if (atoms.length === 1) {
-      next[atoms[0]] = rank++;
+  for (let v = 0; v < n; v++) {
+    const [from, to] = [start[v], start[v + 1]];
+    if (from === to) continue;
+    let asked = to - from > 1 && !near;
+    if (near && to - from > 1) for (let k = from; k < to && !asked; k++) asked = near[members[k]] === 1;
+    if (!asked) {
+      for (let k = from; k < to; k++) next[members[k]] = rank;
+      rank++;
       continue;
     }
+    const atoms = Array.from(members.subarray(from, to));
     const keys = atoms.map(key);
     const distinct = [...new Set(keys)].sort();
     const at = new Map(distinct.map((k, i) => [k, rank + i]));
     atoms.forEach((a, i) => (next[a] = at.get(keys[i])!));
     rank += distinct.length;
+    if (distinct.length > 1) for (const a of atoms) split.push(a);
   }
-  return { next, after: rank, before: members.size };
+  return { next, split };
 }
 
 /** Each key's rank among the distinct keys, in sorted order. */
@@ -690,4 +781,9 @@ function ranksOf(keys: readonly string[]): number[] {
   return keys.map((k) => at.get(k)!);
 }
 
-const classes = (r: readonly number[]) => new Set(r).size;
+const classes = (r: readonly number[]): number => {
+  const seen = new Uint8Array(r.length);
+  let count = 0;
+  for (const v of r) if (!seen[v]) count += seen[v] = 1;
+  return count;
+};
