@@ -9,7 +9,7 @@
  * runs on (flow `inputKey`).
  */
 import type { WorkspaceDocument } from "../document";
-import { PAIR, RADICAL } from "./answers";
+import { CHECKED, PAIR, RADICAL } from "./answers";
 import { CARRIER, UNSAID } from "./checkStructures";
 import { kindInfo, type StepKind } from "./kinds";
 import type { AnsweredQuestion, AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, StepRan, WorkflowStep } from "../store/types";
@@ -17,6 +17,7 @@ import type { OptionValues } from "../../../../lib/options";
 import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
 import type { Offered } from "./askedCard";
 import { choicesDrawn, type ChoiceDrawn } from "./entryRows";
+import type { FigureAsked } from "./figureAsked";
 import { cameIn, entriesIn, stepOf, type Flow } from "./flow";
 import { stepValues } from "./doers";
 
@@ -102,23 +103,23 @@ export function questionMet(left: LeftAsked, q: AskedQuestion, given: Pick<Asked
 }
 
 /** What is asked, by the kind of question, as the card's head says it. */
-export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?", electrons: "Are its electrons paired?", carrier: "Which atom carries the H?" };
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?", electrons: "Are its electrons paired?", carrier: "Which atom carries the H?", reading: "Compare with the PDF", number: "Compare with the PDF" };
 /** Whether stereoisomers are all that is asked about, left open or an OR group's. */
 const ofStereo = (questions: readonly Pick<AskedQuestion, "kind">[]): boolean => questions.every((q) => q.kind === "stereo" || q.kind === "half");
 /** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer; of others together, each kind's. */
 export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): string => {
   const kinds = [...new Set(questions.map((q) => q.kind))];
-  return kinds.length > 1 && !ofStereo(questions) ? kinds.map((k) => ASKED_AS[k]).join(" ") : ASKED_AS[kinds.length === 1 ? kinds[0] : "stereo"];
+  return kinds.length > 1 && !ofStereo(questions) ? kinds.map((k) => ASKED_AS[k]).filter((said, i, all) => all.indexOf(said) === i).join(" ") : ASKED_AS[kinds.length === 1 ? kinds[0] : "stereo"];
 };
 /** What `Every` makes of a question's row, by its name on the card. */
-const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
+const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.kind === "number" && q.every > 2 ? "All of them" : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
 /** Those of electrons in no bond, for one structure and for all alike. */
 const OF_ELECTRONS = [[PAIR, "Paired"], [RADICAL, "A radical"], [ASIDE, "Set aside"]] as const;
 /** The kinds whose answers are all drawn, but to set aside. */
 const DRAWN_ALONE: ReadonlySet<AskedQuestion["kind"]> = new Set(["match", "hydrogens", "carrier"]);
 /** The answers a question has in words, after those it draws: each with its name on the card. */
 export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
-  q.kind === "electrons" ? [...OF_ELECTRONS] : q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : DRAWN_ALONE.has(q.kind) ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
+  q.kind === "electrons" ? [...OF_ELECTRONS] : q.kind === "reading" ? [[CHECKED, "Checked against the figure"]] : q.kind === "number" ? [[EVERY, everyNamed(q)]] : q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : DRAWN_ALONE.has(q.kind) ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
 /** Those that mean the same for every one of `questions`, for the row that answers them all. */
 export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
   if (!ofStereo(questions) && questions.some((q) => q.kind !== questions[0].kind)) return [[ASIDE, "Set aside"]];
@@ -179,8 +180,8 @@ export function answersKept(answers: WorkflowStep["answers"], met: ReadonlySet<s
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there - in no order: a question's places are those of the page's -, what it is drawn as where it is held off it, and its choices that are no SMILES, called and drawn. */
-export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"]; drawn?: ReadonlyMap<string, ChoiceDrawn> };
+/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there - in no order: a question's places are those of the page's -, what it is drawn as where it is held off it, and its choices that are no SMILES, called and drawn. One of a PDF's compounds (./rowsAsked): with the figures it was read from beside it, and called as the PDF calls it. */
+export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"]; drawn?: ReadonlyMap<string, ChoiceDrawn>; figures?: readonly FigureAsked[]; named?: string; several?: true };
 
 /** The questions of a step's last run not answered since, whatever became of their rows: none where the step no longer asks. */
 export function unanswered(step: Pick<WorkflowStep, "kind" | "ran" | "answers" | "options">): AskedQuestion[] {

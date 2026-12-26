@@ -3230,6 +3230,38 @@ certainty from the set's own port, those to check from its *To check*.
   *Checked against the figure*, which answers it whole, its number's
   doubt too. The steps wired on say *Changed · run again*.
   docs/WORKFLOWS.md, *A set that sets aside what is unsure*.
+- **Asked beside To check** (`workflow/rowsAsked`). A card stands beside
+  that exit while it gives any row, folded to its head: *Compare with the
+  PDF*, "3 of 40 structures to check". It opens only as it is pressed, and
+  then asks of one row at a time, *Earlier* and *Later* going on to the
+  others; a new one never opens it. It is the card a workflow's step asks by
+  (docs/WORKFLOWS.md, *A step that asks*; components/QuestionCard2D), with
+  the page's own figure over each question.
+  - *The figure* (`workflow/figureAsked`, components/CardFigure2D) is drawn
+    from the PDF, the number under it with it, its letters 13 page pixels
+    tall where there is room and never under 8 - as large as they are read
+    from the card. One too large for that is shown round the part in doubt,
+    as much of it as fits. Drawn again finer as the page is zoomed into; a
+    PDF taken off the page has none.
+  - *A structure read with a doubt*: its drawing, the part in doubt lit, why
+    in the words of its mark, and *Checked against the figure*, the same
+    edit as that line of its menu.
+  - *One number under two structures* is one question for both rows, *Which
+    structure is 3?*, the two figures and the two drawings called *This one*
+    and *That one*, and *Both* (of three, *All of them*). The one chosen has
+    the number, and the other keeps its structure and its place without it
+    (`CompoundSource.was`): neither is to check for the number any more. It
+    is the chemist's word, so the PDF read on, or its pages gone through
+    again, does not change it, and the doubt is not asked again
+    (`CompoundSource.checked`). A row in doubt for its drawing too is asked
+    about that after.
+  - *Put right by hand*, a row is no longer one to check, so nothing is
+    asked of it: the questions are worked out from the page as it is, and
+    kept nowhere. No line answers all at once: each is compared by itself.
+  - An answer is one step to undo. What is put on the page keeps clear of the
+    card, folded (`workflow/place`). A file that holds an answered number
+    opens in a Meno before this with the other structure unnumbered, and is
+    to be checked there as before.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
@@ -3395,8 +3427,10 @@ states of a number's groups, and a drawing with them filled in, pure),
 text surely names, pure),
 `workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
 `chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
-`utils/compoundItems` (what *Export...* writes), `utils/rowCheck` (which
-rows are to check, for the table's sign and the *To check* port alike;
+`utils/compoundItems` (what *Export...* writes), `workflow/rowsAsked` and
+`workflow/figureAsked` (what is asked beside *To check*, and the figure
+beside it, pure), `utils/rowCheck` (which rows are to check, for the
+table's sign, the *To check* port and that card alike;
 the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the

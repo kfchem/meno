@@ -184,6 +184,11 @@ export function rowsRead(
   return { rows: all, unread };
 }
 
+/** What a source says of a number that is on another row too, after the number. */
+const ALSO_NUMBERS = "also numbers a different structure";
+/** Whether a source's number is on another row, and it is not said yet which has it. */
+export const numberDoubted = (s: CompoundSource): boolean => !!s.label && !s.checked && !!s.unsure?.includes(`${s.label} ${ALSO_NUMBERS}`);
+
 /**
  * Rows with why each is to check said on its sources: a number whose groups were filled in, on the row of a structure drawn whole under
  * other numbers alone; and a number on two rows, the places the other row has it given in words (`said`). `held`: the sources of rows
@@ -207,7 +212,7 @@ export function doubtsSaid(rows: readonly RowRead[], said: (places: readonly Com
       const others = s.label ? listsOf.get(s.label)!.filter((l) => l.of !== of) : [];
       if (!others.length) return s;
       const at = said(others.flatMap((l) => l.sources.filter((x) => x.label === s.label)));
-      const also = `${s.label} also numbers a different structure${at ? ` (${at})` : ""}`;
+      const also = `${s.label} ${ALSO_NUMBERS}${at ? ` (${at})` : ""}`;
       return { ...s, unsure: s.unsure ? `${s.unsure}; ${also}` : also };
     }),
   }));
@@ -316,11 +321,11 @@ export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: 
   return [["Number", "SMILES", ...(any ? [STEREO_COLUMN] : []), "Page", ...(several ? ["PDF"] : [])].join("\t"), ...lines].join("\n");
 }
 
-/** A source as one row's place: the region it is drawn in, its number, and the member of its family it is - two alike are one place. */
-export const placeKey = (s: CompoundSource): string => `${s.at}|${s.label ?? ""}|${s.named ?? ""}`;
+/** A source as one row's place: the region it is drawn in, its number - the one the PDF sets there, also where the chemist said it is another structure's (`was`) - and the member of its family it is - two alike are one place. */
+export const placeKey = (s: CompoundSource): string => `${s.at}|${s.label ?? s.was ?? ""}|${s.named ?? ""}`;
 
 /** Two lists of sources alike: the same places, numbers and marks, in the same order. */
 export function sameSources(a: readonly CompoundSource[] | undefined, b: readonly CompoundSource[] | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.length === b.length && a.every((s, i) => s.at === b[i].at && s.caption === b[i].caption && s.label === b[i].label && s.named === b[i].named && s.unsure === b[i].unsure);
+  return a.length === b.length && a.every((s, i) => s.at === b[i].at && s.caption === b[i].caption && s.label === b[i].label && s.named === b[i].named && s.unsure === b[i].unsure && s.checked === b[i].checked && s.was === b[i].was);
 }

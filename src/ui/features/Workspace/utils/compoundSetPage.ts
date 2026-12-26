@@ -126,12 +126,16 @@ export { holdsCompounds } from "./rowCheck";
  * A member's sources with what a row says of the same places now: each it
  * has, as the row has it (a mark of doubt come since, or gone), and each
  * the row has that it has not, after them - none dropped, a place the row
- * no longer has kept as it was.
+ * no longer has kept as it was. What the chemist said of a number stands
+ * (workflow/rowsAsked): another structure's, or this one's.
  */
 function sourcesNow(had: readonly CompoundSource[], rows: readonly CompoundRow[]): CompoundSource[] {
   const now = new Map<string, CompoundSource>();
   for (const r of rows) for (const s of r.sources) if (!now.has(placeKey(s))) now.set(placeKey(s), s);
-  const out = had.map((s) => now.get(placeKey(s)) ?? s);
+  const out = had.map((s) => {
+    const says = s.was ? undefined : now.get(placeKey(s));
+    return says ? { ...says, ...(s.checked ? { checked: s.checked } : {}) } : s;
+  });
   const there = new Set(out.map(placeKey));
   for (const s of now.values()) if (!there.has(placeKey(s))) out.push(s);
   return out;

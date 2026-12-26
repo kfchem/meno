@@ -11,9 +11,11 @@ import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
 import PageLayer from "../pageGl/PageLayer";
-import { ANSWERED, answeredKey, answerPart, questionCard } from "../pageGl/questionCard";
+import { ANSWERED, answeredKey, answerPart, HEAD, questionCard, structures } from "../pageGl/questionCard";
+import { figuresLaid, type FigureAsked } from "../workflow/figureAsked";
 import { askedLit } from "./askedLit";
 import CardDrawing2D from "./CardDrawing2D";
+import CardFigure2D from "./CardFigure2D";
 import { useLitShade } from "./litShade";
 import PageHtml from "./PageHtml";
 import { POINTED_SHADE } from "./selectionShade";
@@ -151,25 +153,36 @@ function RowLit({ ids }: { ids: readonly number[] | undefined }) {
  * the step (`holding`), or taken back; what that one proposes (`proposed`)
  * stands under each row's choices, with why, kept or discarded there or all
  * at once, and folded away while the row is open.
+ *
+ * Of a set of PDFs' compounds (`set`), it stands beside the *To check* exit
+ * and asks of the rows that gives (`rows` of them; workflow/rowsAsked), its
+ * head alone till that is pressed: then one of them at a time, under the
+ * page's own figure of it (components/CardFigure2D), *Earlier* and *Later*
+ * going on to the others. There is no row that answers all: each is
+ * compared by itself.
  */
-export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_ANSWERED, of, order, opacity = 1, going = false, proposed, handed, holding = NO_ONE, onAnswer, onHand, onSettle }: { step: number; x: number; y: number; waiting: readonly Waiting[]; answered?: readonly Answered[]; of: number; order: number; opacity?: number; going?: boolean; proposed?: Readonly<Record<string, ProposedAnswer>>; handed?: number; holding?: readonly number[]; onAnswer: (answers: { key: string; choice: string }[]) => void; onHand?: (conversation: number | null) => void; onSettle?: (how: "keep" | "discard", keys: string[]) => void }) {
+export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, waiting, answered = NONE_ANSWERED, of, order, opacity = 1, going = false, proposed, handed, holding = NO_ONE, onAnswer, onHand, onSettle }: { step?: number; set?: number; rows?: number; x: number; y: number; waiting: readonly Waiting[]; answered?: readonly Answered[]; of: number; order: number; opacity?: number; going?: boolean; proposed?: Readonly<Record<string, ProposedAnswer>>; handed?: number; holding?: readonly number[]; onAnswer: (answers: { key: string; choice: string }[]) => void; onHand?: (conversation: number | null) => void; onSettle?: (how: "keep" | "discard", keys: string[]) => void }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
   const model = useEditor((st) => st.model);
   const [from, setFrom] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
-  const first = firstShown(from, waiting.length);
-  const shown = waiting.slice(first, first + ROWS_SHOWN);
+  // (a set's: folded to its head, or out, one row at a time)
+  const folds = set != null;
+  const [unfolded, setUnfolded] = useState(false);
+  const per = folds ? 1 : ROWS_SHOWN;
+  const first = firstShown(from, waiting.length, per);
+  const shown = folds && !unfolded ? NONE_WAITING : waiting.slice(first, first + per);
   // (those answered: folded away, or out, so many at a time as those that wait)
   const [seen, setSeen] = useState(false);
   const [fromHad, setFromHad] = useState(0);
   const firstHad = firstShown(fromHad, answered.length);
   const hadShown = seen ? answered.slice(firstHad, firstHad + ROWS_SHOWN) : NONE_ANSWERED;
-  const all = answersAll(waiting.length);
+  const all = !folds && answersAll(waiting.length);
   const toggle = (key: string) => setOpen((was) => (was === key ? null : key));
   const go = (by: number) => {
-    setFrom(firstShown(Math.max(0, first + by), waiting.length));
+    setFrom(firstShown(Math.max(0, first + by), waiting.length, per));
     setOpen(null);
   };
   const goHad = (by: number) => {
@@ -233,6 +246,8 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
   const values = useEasedValues(
     new Map([
       ["rows", shown.length],
+      ["unfolded", folds && !unfolded ? 0 : 1],
+      ["paged", folds && unfolded && waiting.length > per ? 1 : 0],
       ["all", all ? 1 : 0],
       ["open:all", all && open === "all" ? 1 : 0],
       ["foot:all", standing.length > 1 ? 1 : 0],
@@ -268,7 +283,7 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
     return p ? (values.get(`proposed:${key}`) ?? 0) * (1 - out(key)) * proposedHigh(p) : 0;
   };
   const settles = [...rows.map((r) => r.key), "all"].flatMap((key) => [`keep:${key}`, `discard:${key}`]);
-  const lights = useEasedValues(new Map(["earlier", "later", "back", ANSWERED, `${ANSWERED}-earlier`, `${ANSWERED}-later`, ...settles, ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
+  const lights = useEasedValues(new Map(["earlier", "later", "back", HEAD, ANSWERED, `${ANSWERED}-earlier`, `${ANSWERED}-later`, ...settles, ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
   // (what is asked, and of how many, kept as it last was while its head goes; and how many are answered, while their line does)
   const asksWas = useRef({ asks: "", waiting: 0 });
   if (waiting.length) asksWas.current = { asks: askedAs(waiting.map((w) => w.question)), waiting: waiting.length };
@@ -277,7 +292,10 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
   const faced = ({ key, item: { w, slot }, opacity: there, leaving }: (typeof every)[number]) => ({
     key,
     slot: values.get(`slot:${key}`) ?? slot,
-    more: out(key) * answersHigh(linesOf(offers.get(key)!)) + blockOf(key),
+    more: out(key) * answersHigh(linesOf(offers.get(key)!)) + blockOf(key) + figuresOf(w).high * there,
+    ...(w.figures ? { figures: { laid: figuresOf(w).figures, high: figuresOf(w).high * there, called: w.figures.map((f) => f.called) } } : {}),
+    ...(w.named != null ? { named: w.named } : {}),
+    ...(w.several ? { several: true as const } : {}),
     block: blockOf(key),
     proposed: blocks.current.get(key),
     out: out(key),
@@ -288,8 +306,11 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
     onPage: !!w.ids,
     going: leaving,
   });
+  const rowsWas = useRef({ rows: 0, of });
+  if (waiting.length) rowsWas.current = { rows: rowsToCheck ?? 0, of };
   const card = questionCard({
-    key: `asked:${step}`,
+    key: folds ? `asked:set:${set}` : `asked:${step}`,
+    ...(folds ? { folds: { out: values.get("unfolded")!, paged: values.get("paged")! }, counted: `${rowsWas.current.rows} of ${structures(rowsWas.current.of)} to check` } : {}),
     x,
     y,
     ...asksWas.current,
@@ -316,7 +337,7 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
       hand: { there: values.get("foot:hand")!, handed: values.get("handed")!, with: conversationNamed(handedWas.current ?? 0), more: out("hand") * answersHigh(linesOf(handOffered.current)), out: out("hand"), offered: handOffered.current },
     },
     earlier: first,
-    later: waiting.length - first - shown.length,
+    later: Math.max(0, waiting.length - first - per),
     pointed: (part) => lights.get(part) ?? 0,
     drawn: (choice, row) => (answerModel(choice, row) === null ? null : (values.get(`drawn:${row}:${choice}`) ?? 0)),
     opacity,
@@ -341,8 +362,12 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
   /** The atoms on the page of the row `key`, where it is drawn there. */
   const idsOf = (key: string | undefined) => every.find((r) => r.key === key && !r.leaving)?.item.w.ids;
   const act = (part: string) => {
-    if (part === "earlier") return go(-ROWS_SHOWN);
-    if (part === "later") return go(ROWS_SHOWN);
+    if (part === HEAD) {
+      setUnfolded((was) => !was);
+      return setOpen(null);
+    }
+    if (part === "earlier") return go(-per);
+    if (part === "later") return go(per);
     if (part === "back") return onHand?.(null);
     if (part === `${ANSWERED}-earlier`) return goHad(-ROWS_SHOWN);
     if (part === `${ANSWERED}-later`) return goHad(ROWS_SHOWN);
@@ -389,7 +414,7 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
               onAnswer([{ key: openHad.question.key, choice }]);
             },
           }
-        : { row: openRow.question.key, label: `Choose for structure ${openRow.place + 1}`, pick: (choice: string) => onAnswer([{ key: openRow.question.key, choice }]) }
+        : { row: openRow.question.key, label: `Choose for ${openRow.named ?? `structure ${openRow.place + 1}`}`, pick: (choice: string) => onAnswer([{ key: openRow.question.key, choice }]) }
       : open === "all" && all
         ? { row: open, label: `Answer all ${waiting.length}`, pick: (choice: string) => onAnswer(waiting.map((w) => ({ key: w.question.key, choice }))) }
         : open === "hand" && handed == null && canHand
@@ -419,6 +444,9 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
         const rect = card.drawings.get(key);
         return rect && <CardDrawing2D key={key} part={partOf(key, w)} rect={rect} order={order} opacity={card.strong.get(key)!} />;
       })}
+      {rows.flatMap(({ key, item: { w } }) =>
+        (card.figures.get(key) ?? []).map((rect, i) => <CardFigure2D key={`${key}:${i}`} pdf={w.figures![i].pdf} page={w.figures![i].page} box={figuresOf(w).figures[i].box} rect={rect} order={order} opacity={card.strong.get(key)!} />),
+      )}
       {card.answers.map((a) => {
         const part = answerModel(a.choice, a.row);
         const of = askedOf(a.row);
@@ -447,6 +475,19 @@ export default function QuestionCard2D({ step, x, y, waiting, answered = NONE_AN
 
 const NO_ONE: readonly number[] = [];
 const NONE_ANSWERED: readonly Answered[] = [];
+const NONE_WAITING: readonly Waiting[] = [];
+
+/** Where a question's figures lie in its row, and how tall they are: worked out once for each. */
+const laidFigures = new WeakMap<readonly FigureAsked[], ReturnType<typeof figuresLaid>>();
+function figuresOf({ figures }: Pick<Waiting, "figures">): ReturnType<typeof figuresLaid> {
+  if (!figures) return NO_FIGURES;
+  const had = laidFigures.get(figures);
+  if (had) return had;
+  const made = figuresLaid(figures, ASKED_W / PX - 2 * ASKED.side);
+  laidFigures.set(figures, made);
+  return made;
+}
+const NO_FIGURES: ReturnType<typeof figuresLaid> = { figures: [], high: 0 };
 
 /** What is pointed at once the pointer comes onto `part` or leaves it. */
 const pointedNow = (was: string | null, part: string, over: boolean): string | null => (over ? part : was === part ? null : was);
