@@ -558,6 +558,11 @@ export default function App() {
           couldNot(path, problem);
           continue;
         }
+        // (a workspace that is its JSON alone, no zip - as Meno wrote one before: a workspace file like any other, not given to the page as a structure's)
+        if (kind?.id === MENO_KINDS.workspace.id) {
+          workspaces.push({ name, workspace: text, path, from: path });
+          continue;
+        }
         const opened = openedAs(name, text, path, kind);
         const asText = textsOf(opened);
         if (asText) texts.push(...asText);
@@ -667,6 +672,11 @@ export default function App() {
         if (unread) {
           console.warn("a workspace file could not be read");
           setNotice(unread);
+          continue;
+        }
+        // (its JSON alone, no zip: a workspace file like any other - given to the page, it would come back here to be opened, and never be)
+        if (kind?.id === MENO_KINDS.workspace.id) {
+          openWorkspaceTab(f.name, text);
           continue;
         }
         const opened = openedAs(f.name, text, undefined, kind);

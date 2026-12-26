@@ -1,6 +1,6 @@
 //! The system's fonts, for atom labels set in whatever typeface the user
-//! picks: the names of the families installed, and one family's regular face
-//! - or its own bold, italic or bold italic - as a font file the canvas can
+//! picks: the names of the families installed, and one family's regular face,
+//! or its own bold, italic or bold italic, as a font file the canvas can
 //! read. Nothing is fetched; fonts are read from where the system keeps them.
 
 use fontdb::{Database, Family, Query, Stretch, Style, Weight};

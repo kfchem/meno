@@ -507,6 +507,31 @@ describe("typed on an atom", () => {
     for (const label of ["CHOH", "NMe"]) expect(cut(label, true), label).toEqual([]);
   });
 
+  it("one left with one of its two bonds by a cut is said to be words, as by a delete, and undo makes it the group again", () => {
+    for (const [label, words] of [["CHOH", "Kept as words: CHOH takes two bonds, and now has one: it is kept as words until the other is drawn."], ["NMe", "One bond too few: NMe takes two bonds, and now has one: draw the other, or write NHMe."]]) {
+      const { s, doc } = page(chain("C", "C", label, "C"));
+      const part = partToCopy({ ...s(), atoms: s().model.atoms, bonds: s().model.bonds } as unknown as Parameters<typeof partToCopy>[0], { atoms: new Set([4]), bonds: new Set<number>() } as unknown as Parameters<typeof partToCopy>[1], null)!;
+      s().deleteDrawn(part);
+      expect(s().model.atoms.map((a) => a.id)).toEqual([1, 2, 3]);
+      expect(said()).toEqual([`${words} Undo brings back what was cut.`]);
+      useNotices.setState({ notices: [] });
+      doc.undo();
+      expect(keptAsWords(s().model, 3)).toBeNull();
+    }
+  });
+
+  it("an N or an Se with two groups on a carbon is said to take the bond only with a +; letters with a bracket left open, to be none Meno reads", () => {
+    for (const label of ["NHPh2", "SePh2"]) {
+      const { s } = page(chain("C", "C", "C"));
+      s().writeLabel([3], label);
+      expect(said()).toEqual([`Kept as words: ${label} takes this bond only as ${label}+: it is kept as words until its + is set. Undo brings the carbon back.`]);
+      useNotices.setState({ notices: [] });
+    }
+    const { s } = page(chain("C", "C", "C"));
+    s().writeLabel([3], "CO2Me(");
+    expect(said()).toEqual(["Kept as words: CO2Me( is not an element or a group Meno reads, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back."]);
+  });
+
   it("an NH3, a PH3 or an OH2 typed alone stays the ligand, all its H kept, when it is bonded to a metal; bonded to a carbon it is the group", () => {
     for (const [label, on, onMetal, onCarbon] of [["NH3", "Pt", "H3NPt", "CH5N"], ["PH3", "Pd", "H3PPd", "CH5P"], ["OH2", "Cu", "CuH2O", "CH4O"]] as const) {
       for (const el of [on, "C"]) {

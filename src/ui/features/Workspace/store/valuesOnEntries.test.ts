@@ -7,6 +7,9 @@
  * and one whose bond orders are not known, go out of *Set aside* saying why
  * on themselves. Nothing is taken in part.
  */
+import type { Catalogue } from "../../../../lib/plugins/catalogue";
+import { CONTRACTS } from "../../../../lib/plugins/manifest";
+import { useOnline } from "../../../../lib/plugins/online";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** What the plugin was asked - the step, the entries, the options, what the set holds - and what it answers, by the test. */
@@ -336,17 +339,32 @@ describe("Descriptors on molecules in 3D", () => {
   });
 
   it("takes nothing in part: an answer that is not one for each entry, or a value of no unit Meno knows, is none", async () => {
-    for (const said of [
-      (entries: { atoms: unknown[] }[]) => ({ entries: entries.slice(1).map(() => ({ properties: { mw: { value: 1, unit: "g/mol" } } })) }),
-      () => ({ entries: [{ properties: { mw: { value: 1, unit: "furlongs" } } }, { properties: { mw: { value: 2, unit: "g/mol" } } }] }),
-      () => ({ entries: [{ properties: {} }, { properties: { mw: { value: 2, unit: "g/mol" } } }] }),
-      () => ({ structures: [{ as: "drawn" }, { as: "drawn" }] }),
-      () => ({}),
-    ]) {
+    const none = "It said nothing Meno can take";
+    const older = "Sketchkit 0.3.0 does not give what this step asks for: look for a newer version in Settings, Plugins";
+    for (const [said, why] of [
+      [(entries: { atoms: unknown[] }[]) => ({ entries: entries.slice(1).map(() => ({ properties: { mw: { value: 1, unit: "g/mol" } } })) }), older],
+      [() => ({ entries: [{ properties: { mw: { value: 1, unit: "furlongs" } } }, { properties: { mw: { value: 2, unit: "g/mol" } } }] }), none],
+      [() => ({ entries: [{ properties: {} }, { properties: { mw: { value: 2, unit: "g/mol" } } }] }), none],
+      [() => ({ structures: [{ as: "drawn" }, { as: "drawn" }] }), older],
+      [() => ({}), older],
+    ] as const) {
       answer = said as typeof answer;
       const { step, out, rest } = await ran([water(1, 0), water(2, 20)]);
-      expect(step.ran).toMatchObject({ ok: false, said: "It said nothing Meno can take" });
+      expect(step.ran).toMatchObject({ ok: false, said: why });
       expect([out, rest]).toEqual([[], []]);
+    }
+  });
+
+  it("names the version to update its plugin to, where the plugins online are listed, and says nothing of its age where none is newer", async () => {
+    const listed = (version: string) => useOnline.setState({ state: "listed", catalogue: { plugins: [{ id: "sketchkit", name: "Sketchkit", version, contract: CONTRACTS[0], systems: [] }] } as unknown as Catalogue });
+    answer = () => ({ structures: [{ as: "drawn" }] });
+    try {
+      listed("0.4.0");
+      expect((await ran([water(1, 0)])).step.ran).toMatchObject({ ok: false, said: "Sketchkit 0.3.0 does not give what this step asks for: update it to 0.4.0 in Settings, Plugins" });
+      listed("0.3.0");
+      expect((await ran([water(1, 0)])).step.ran).toMatchObject({ ok: false, said: "It said nothing Meno can take" });
+    } finally {
+      useOnline.setState({ state: "unlisted", catalogue: undefined });
     }
   });
 });

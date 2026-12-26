@@ -3750,9 +3750,9 @@ All hover-based, as above.
   SO3- and CO2- are the ions they say, on the bonds that charge leaves
   them (`chargeSet`).
   It is said too where a label becomes words by what is done beside it: a
-  metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
-  put down with a CHOH or a CMe2 cut from one of its two bonds
-  (`madeWords`, `cutShort`).
+  metal or a boron made a carbon under its PPh3, NH3 or THF, a CHOH or a
+  CMe2 whose neighbour is deleted or cut, and a piece put down with one cut
+  from one of its two bonds (`madeWords`, `cutShort`).
   A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
   a chain - is read as it was, marked with the ring an atom with too many
   bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
@@ -7499,7 +7499,9 @@ hundred some minutes, so a layout a person asked for has ten
 - *It comes to whatever page is there.* A drawing deleted or a page wiped
   meanwhile does not keep it from coming: it was asked for in its own right.
   It never comes inside a gesture or a word being typed, and is a step to
-  undo of its own.
+  undo of its own. What is selected, a set, a step or a conversation being
+  dragged holds it too: it comes where it was asked for, once that is let
+  go (`store/gesture.ts` `carrying`, `onceFree`).
 - *Clean-up and Draw flat are of the drawing they were asked of*: any change
   to it ends them, and the drawing stays as it is.
 - Layouts are worked out one after another: what is asked for behind a long

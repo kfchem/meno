@@ -24,6 +24,7 @@ import {
   type BondDisplay,
 } from "../lib/chem/layout2d";
 import { layoutOptionsFor, MENO } from "../lib/chem/style";
+import { isMetal, METAL_BOND } from "../lib/layout/perceive";
 import {
   fromCtfile,
   stereoGroupsOf,
@@ -252,28 +253,34 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
 const REAGENT_CLEARANCE = NOMINAL_BOND_LENGTH * 0.4;
 
 /**
- * Compute uniform scale for an array of parsed molecules based on average bond length.
+ * What a file's drawing is multiplied by so that its bonds come out as Meno
+ * draws them, one length for all of `mols`: by the mean of its bonds with no
+ * metal in them, where it has any. A complex that has none - cisplatin, all
+ * of its bonds to the metal - is sized by those, each against the length its
+ * kind is drawn at (lib/layout/perceive `METAL_BOND`): made one bond long, it
+ * would come in smaller than Clean-up draws it. (Bonds to hydrogens alone are
+ * no measure beside a metal's: a drawn hydrogen's is short.)
  */
 export function computeScaleForMols(mols: ParsedMol[]): number {
-  let sumLen = 0;
-  let nLen = 0;
+  const plain = { sum: 0, n: 0, skeleton: false };
+  const metals = { sum: 0, n: 0 };
   for (const m of mols) {
     for (const b of m.bonds) {
       const a1 = m.atoms[b.a1];
       const a2 = m.atoms[b.a2];
       if (!a1 || !a2) continue;
-      const dx = a1.x - a2.x;
-      const dy = a1.y - a2.y;
-      const d = ownMath.hypot(dx, dy);
-      if (Number.isFinite(d) && d > 1e-9) {
-        sumLen += d;
-        nLen++;
-      }
+      const d = ownMath.hypot(a1.x - a2.x, a1.y - a2.y);
+      if (!(Number.isFinite(d) && d > 1e-9)) continue;
+      const [on1, on2] = [isMetal(a1.el), isMetal(a2.el)];
+      const of = on1 || on2 ? metals : plain;
+      // (two metals' bond is one long, and one to a pi system's star its ring's own distance: as the layout draws them)
+      of.sum += on1 !== on2 && a1.el !== "*" && a2.el !== "*" ? d / METAL_BOND : d;
+      of.n++;
+      if (of === plain && a1.el !== "H" && a2.el !== "H") plain.skeleton = true;
     }
   }
-  const avg = nLen > 0 ? sumLen / nLen : NOMINAL_BOND_LENGTH;
-  const scale = avg > 1e-9 ? NOMINAL_BOND_LENGTH / avg : 1;
-  return scale;
+  const { sum, n } = plain.skeleton || !metals.n ? plain : metals;
+  return n > 0 ? (NOMINAL_BOND_LENGTH * n) / sum : 1;
 }
 
 /**
@@ -646,25 +653,7 @@ export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }:
   records: { atoms: number[]; title?: string }[];
 } {
   // Merge all molecules into one model, keep relative positions.
-  // Compute average 2D bond length to scale to NOMINAL_BOND_LENGTH.
-  let sumLen = 0;
-  let nLen = 0;
-  for (const m of mols) {
-    for (const b of m.bonds) {
-      const a1 = m.atoms[b.a1];
-      const a2 = m.atoms[b.a2];
-      if (!a1 || !a2) continue;
-      const dx = a1.x - a2.x;
-      const dy = a1.y - a2.y;
-      const d = ownMath.hypot(dx, dy);
-      if (Number.isFinite(d) && d > 1e-9) {
-        sumLen += d;
-        nLen++;
-      }
-    }
-  }
-  const avg = nLen > 0 ? sumLen / nLen : NOMINAL_BOND_LENGTH;
-  const scale = avg > 1e-9 ? NOMINAL_BOND_LENGTH / avg : 1;
+  const scale = computeScaleForMols(mols);
 
   const atoms: EditorAtom[] = [];
   const bonds: EditorBond[] = [];

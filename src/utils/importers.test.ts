@@ -304,3 +304,47 @@ describe("coordination bonds on import", () => {
     expect([!!hydrogen.dative, !!hydrogen.coordination, !!hydrogen.hydrogen]).toEqual([false, false, true]);
   });
 });
+
+describe("the size of a complex's drawing on import", () => {
+  /** A V2000 molfile of `atoms` and `bonds` (from 1), and the lengths of its bonds as they come in, in Meno's own. */
+  const lengths = (atoms: [string, number, number][], bonds: [number, number][]) => {
+    const n = (v: number, w: number) => String(v).padStart(w);
+    const text = [
+      "", "", "",
+      `${n(atoms.length, 3)}${n(bonds.length, 3)}  0  0  0  0  0  0  0  0999 V2000`,
+      ...atoms.map(([el, x, y]) => `${x.toFixed(4).padStart(10)}${y.toFixed(4).padStart(10)}    0.0000 ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`),
+      ...bonds.map(([a, b]) => `${n(a, 3)}${n(b, 3)}  1  0`),
+      "M  END",
+    ].join("\n");
+    const { model } = moleculesToEditorModel(readMoleculesFromText(text, "mol"));
+    const at = new Map(model.atoms.map((a) => [a.id, a]));
+    return model.bonds.map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y) / NOMINAL_BOND_LENGTH);
+  };
+  const near = (got: number[], want: number[]) => {
+    expect(got).toHaveLength(want.length);
+    got.forEach((l, i) => expect(l).toBeCloseTo(want[i], 3));
+  };
+  const cisplatin: [string, number, number][] = [["Pt", 0, 0], ["Cl", 2, 0], ["Cl", 0, 2], ["N", -2, 0], ["N", 0, -2]];
+  const toPt: [number, number][] = [[1, 2], [1, 3], [1, 4], [1, 5]];
+
+  it("is by the length a metal's bonds are drawn at, where it has no others: cisplatin's are 1.4 long, as Clean-up draws them", () => {
+    near(lengths(cisplatin, toPt), [1.4, 1.4, 1.4, 1.4]);
+  });
+
+  it("is by its other bonds where it has any, the metal's as long against them as the file has them", () => {
+    near(lengths([...cisplatin, ["C", -3.5, 0]], [...toPt, [4, 6]]), [4 / 3, 4 / 3, 4 / 3, 4 / 3, 1]);
+  });
+
+  it("is not by its bonds to hydrogens, short as they are drawn, where a metal's are its only others", () => {
+    near(lengths([...cisplatin, ["H", -2, 1], ["H", -3, 0]], [...toPt, [4, 6], [4, 7]]), [1.4, 1.4, 1.4, 1.4, 0.7, 0.7]);
+  });
+
+  it("has a bond between two metals one long: mercury(I) chloride", () => {
+    near(lengths([["Cl", 0, 0], ["Hg", 1.4, 0], ["Hg", 2.4, 0], ["Cl", 3.8, 0]], [[1, 2], [2, 3], [3, 4]]), [1.4, 1, 1.4]);
+  });
+
+  it("is as it was where there is no metal: ethane's bond one long, water's drawn hydrogens too", () => {
+    near(lengths([["C", 0, 0], ["C", 3, 0]], [[1, 2]]), [1]);
+    near(lengths([["O", 0, 0], ["H", 1, 0], ["H", 0, 1]], [[1, 2], [1, 3]]), [1, 1]);
+  });
+});

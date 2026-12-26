@@ -253,6 +253,7 @@ const UNDO = {
   drawn: "Undo takes the bond away.",
   changed: "Undo brings the bond back as it was.",
   deleted: "Undo brings back what was deleted.",
+  cut: "Undo brings back what was cut.",
   charged: "Undo brings its charge back as it was.",
 };
 
@@ -1529,7 +1530,8 @@ export const createModelSlice = (
     // (a workflow's parts cut with it, their steps' jobs forgotten: utils/drawnDeleted)
     const { steps, left } = flowCut(get(), part);
     const going = get().steps.filter((s) => steps.includes(s.id));
-    if (!doc.edit("cut", (d) => noted(wordsNotCutFreed(drawnDeleted(d, part, molecules3d, runningSteps(get())), d)))) return left.length;
+    // (a label it leaves with fewer bonds than it takes - CHOH, its neighbour cut - said, as where that is deleted)
+    if (!editBonds(doc, "cut", (d) => noted(wordsNotCutFreed(drawnDeleted(d, part, molecules3d, runningSteps(get())), d)), "cut")) return left.length;
     if (on) slidesCut.set(doc, { taken: taken!, on, left: named!, slides: new Map(cut.map((slide) => [slide.id, { slide, now: slide.id }])) });
     forgetDeleted(set);
     for (const s of going) get().forgetStepJobs(s);

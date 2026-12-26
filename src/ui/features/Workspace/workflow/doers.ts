@@ -17,6 +17,8 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { InstalledDecl } from "../../../../lib/plugins/manifest";
 import { tooOld, whereIs } from "../../../../lib/plugins/installed";
 import { systemHere } from "../../../../lib/plugins/here";
+import { offersOf } from "../../../../lib/plugins/catalogue";
+import { useOnline } from "../../../../lib/plugins/online";
 import type { WorkflowSet, WorkflowStep } from "../store/types";
 import { exitOf, exitsOf, inputsOf, KINDS, kindInfo, madeName, MENO_DOES, needsOf, optionsOf, takenBy, takes, type StepKind, type StepPort, type ValueKind } from "./kinds";
 
@@ -109,6 +111,18 @@ export { absentName };
 export function absentSaid(by: string): string {
   const name = absentName(by);
   return name !== UNNAMED_PLUGIN ? `${name} is not added: add it in Settings, Plugins` : `The plugin that does this step is not added, and Meno does not know its name: ${PLUGINS_ADDED_WHERE}`;
+}
+
+/**
+ * What a step says where the plugin that does it answered as one that does not know what was asked: made before steps gave that, most
+ * likely, so that it is to be updated - to the version on offer, where the plugins online are listed. Null where the list has none newer
+ * for this computer and this Meno: its age is not why.
+ */
+export function olderSaid(plugin: { id: string; name: string; version: string }): string | null {
+  const { catalogue } = useOnline.getState();
+  const newer = catalogue && offersOf(catalogue, new Map([[plugin.id, plugin.version]]), systemHere()).find((o) => o.entry.id === plugin.id && o.offer === "update");
+  if (catalogue && !newer) return null;
+  return `${plugin.name} ${plugin.version} does not give what this step asks for: ${newer ? `update it to ${newer.entry.version}` : "look for a newer version"} in Settings, Plugins`;
 }
 
 /**

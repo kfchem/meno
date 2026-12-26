@@ -3397,9 +3397,11 @@ coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
 missing, and what can be found is found: bond orders from a SMILES, from
-distances and from the CCD by Meno itself; from the molecule's shape, and
-hydrogens, through the RDKit plugin's own requests (its worker's; the role
-that draws a molecule in 3D as a formula). Pure logic in
+distances and from the CCD by Meno itself; from the molecule's shape by the
+plugin that draws a molecule in 3D as a formula (RDKit's) where it is at
+hand already, and by Meno itself with none, or where the plugin does not
+find them (`lib/chem/drawingFrom3d`). Hydrogens are put on by Meno itself,
+no plugin asked (`chem/protonate.ts`). Pure logic in
 `utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
