@@ -9,7 +9,7 @@ import { turnedRound } from "../chem/labelTurned";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
 import { isotopeMass } from "../chem/isotopes";
-import { nearEdgeSides } from "./nearEdge";
+import { nearEdgeSides, turnedLevel } from "./nearEdge";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
 import { notMetal, takesLentPair } from "../chem/perception/elements";
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
@@ -531,6 +531,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   });
   // (the wedge-shaped bonds beside the bold front of a ring in perspective: how near it is, and no configuration)
   const sides = nearEdgeSides(bonds);
+  // (a structure with such a ring, drawn askew, is stood level, where the page reads the ring's groups as up or down of it)
+  if (sides.size) turnedLevel(atoms, bonds).forEach((p, i) => Object.assign(atoms[i], p));
   for (const i of sides) {
     delete bonds[i].stereo;
     bonds[i].side = true;

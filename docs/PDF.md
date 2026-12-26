@@ -488,8 +488,10 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **A corner behind other bonds is no letter.** What is left at an atom
   whose bonds are cut round bonds in front of them is as small as a
   letter, its lines joined as a letter's are. Where two of its lines or
-  more run on, past a line that crosses the gap, in a line of a
-  structure, they are lines.
+  more run on, past a bond that crosses the gap, in a line of a
+  structure, they are lines. What crosses is a bond where its patch is
+  longer than a letter: an S's strokes may run on in the 3's beside it
+  (H3Si), and only a stroke of the 3 crosses there.
 - **Joints closed again** (2026-11-18): where lines meet, thinning may
   leave the joint as two or three nodes a short piece apart - a wedge's
   wide end cut along the bond that goes on from it, a centred double
@@ -2499,7 +2501,8 @@ it where it lies out of view.
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its
-    letter kept.");
+    letter kept."). A line far thicker than the figure's thinnest, a bar's,
+    goes first, however near the letter it ends;
   - a molecule written as words in a scheme (below).
 
 **What is put on the page**: the structure, beside the PDF or the picture -
@@ -2709,7 +2712,12 @@ words are: by itself, not by a box drawn round it.
   ring whose near edge is marked: its front bond bold and the two ring bonds
   that run to it wedge-shaped, which show how near they are and no
   configuration (`nearEdgeSides`, lib/figure/nearEdge) - its groups are read
-  up or down, as in one Meno draws. A Haworth ring in plain lines is kept
+  up or down, as in one Meno draws. Drawn askew, 12 degrees say, such a
+  structure is stood level (`turnedLevel`), for the page reads a ring as one
+  seen from above only where its front is level within ten degrees: turned
+  only where every bond out of the ring goes up or down of the ring itself,
+  and where all such rings of the structure are turned alike; else it is
+  left as drawn, its open centres said. A Haworth ring in plain lines is kept
   where its groups, drawn straight up and down, say its configuration.
   Crowded, or crossing what the
   drawing does not cross, it is cleared, its arrangement kept; where it

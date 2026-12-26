@@ -1022,10 +1022,13 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     return stops.length >= 2;
   };
   // (whether patch `k` is what is left of a corner whose bonds are cut round bonds in front of them: two of its lines or more run on,
-  //  past a line that crosses the gap, in a line of a structure)
+  //  past a bond that crosses the gap, in a line of a structure. A bond in front is longer than a letter's strokes, or part of a patch longer than
+  //  a letter: a letter's strokes may lie on one line with the next letter's, an S's with a 3's, and only a stroke of that letter crosses
+  //  between them)
   const cornerBehind = (own: readonly number[]) => {
     const all = asStrokes(lines);
-    return own.filter((i) => laid[i].length && lines.some((l, j) => l.piece.patch !== laid[i].piece.patch && extent(l.piece.patch) >= SMALL * bond && brokenAcross({ a: laid[i].a, b: laid[i].b, w: line }, all[j], all, bond))).length >= 2;
+    const bonds = all.filter((_, j) => lines[j].length >= LETTER_PIECE * bond || extent(lines[j].piece.patch) >= LETTER * bond);
+    return own.filter((i) => laid[i].length && lines.some((l, j) => l.piece.patch !== laid[i].piece.patch && extent(l.piece.patch) >= SMALL * bond && brokenAcross({ a: laid[i].a, b: laid[i].b, w: line }, all[j], bonds, bond))).length >= 2;
   };
   for (let k = 0; k < count; k++) {
     if (dropped[k]) continue;

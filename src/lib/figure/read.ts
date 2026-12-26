@@ -2269,7 +2269,10 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const to = (e: End) => (el ? dist(centre(el.box), e.p) : fromBox(e.p, w.box));
     let left = room;
     let kept = 0;
-    for (const e of [...at].sort((p, q) => to(p) - to(q))) {
+    // (a bar - far thicker than the figure's thinnest line, no bond is drawn so - only where the bonds leave room, however near it ends)
+    const thinnest = Math.min(...drawnBonds.flatMap((d) => d.line?.w || []));
+    const bar = (e: End) => ((drawnBonds[e.bond].line?.w ?? 0) > BAR_TIMES * thinnest ? 1 : 0);
+    for (const e of [...at].sort((p, q) => bar(p) - bar(q) || to(p) - to(q))) {
       if (order(e) <= left) {
         left -= order(e);
         kept = to(e);
