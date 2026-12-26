@@ -2038,6 +2038,14 @@ opens: it is converted to the form this build saves as it is read, once.
     the structure as it was. A label read otherwise is marked, and a group
     where the file does not tell which way it was bound (docs/EDITOR-2D.md,
     *A group held under its label*);
+  - a complex with a ligand bound face-on had a key for each way of drawing it,
+    and its hydrogens counted with each line to it a bond, or, on its middle,
+    as if it were free (`chem/identityOf` `readBefore`): its record takes the
+    key of its one form as the file opens. A flat drawing kept under a chair
+    (`flatKept[].chair.structure`) and a value of a step's structure
+    (`Property.of`) keep the key they have, and are taken for the structure's
+    where it is this Meno's or that Meno's (`projections/flatAgain`
+    `sameAsKept`, `lib/steps/restructure`);
   - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
     search for a structure's identity ran out of steps where many groups are
     alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the

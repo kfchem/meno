@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hashed, identity, type IdentityInput } from "../../../../lib/chem/identity";
+import { faceOnSystems } from "../../../../lib/chem/perception/faceOn";
 import { analogues } from "../../../../lib/layout/testdata/analogues";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { CORPUS } from "../configuration/corpus";
@@ -39,21 +40,30 @@ const kept = ({ input }: Named): string => {
   return complete ? hashed(text) : "-";
 };
 
+/** Whether a ligand of it is bound to a metal face-on: drawn to its middle, or with a line to each of its atoms. */
+const boundFaceOn = ({ input }: Named): boolean => input.atoms.some((a) => a.pi) || faceOnSystems(input.atoms, input.bonds).length > 0;
+/** The texts of those, written another way since: on a line of their own, so that the others' stay the ones written before. */
+const FACE_ON = "bound face-on";
+
 describe("the texts identity writes", () => {
-  it("are, for every structure of the corpora, those it has written before", { timeout: 120_000 }, async () => {
+  it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: 120_000 }, async () => {
     const all = await corpora();
+    const others = Object.values(all).flat().filter(boundFaceOn);
     if (process.env.WRITE_IDENTITY_TEXTS || !existsSync(KEPT)) {
-      const lines = Object.entries(all).map(([name, list]) => `  ${JSON.stringify(name)}: ${JSON.stringify(list.map(kept).join(" "))}`);
-      writeFileSync(KEPT, `{\n${lines.join(",\n")}\n}\n`);
+      const was: Record<string, string> = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, "utf8")) : {};
+      const lines = Object.entries(all).map(([name, list]) => [name, list.map((s, i) => (boundFaceOn(s) && was[name]?.split(" ")[i]) || kept(s)).join(" ")]);
+      writeFileSync(KEPT, `{\n${[...lines, [FACE_ON, others.map(kept).join(" ")]].map(([name, texts]) => `  ${JSON.stringify(name)}: ${JSON.stringify(texts)}`).join(",\n")}\n}\n`);
     }
-    const before: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
+    const { [FACE_ON]: faceOn, ...before }: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
+    expect(others.length).toBe(26);
+    expect(others.flatMap((s, i) => (faceOn.split(" ")[i] === kept(s) ? [] : [s.name]))).toEqual([]);
     expect(Object.keys(before)).toEqual(Object.keys(all));
     expect(Object.values(before).join(" ")).not.toContain("-");
     for (const [corpus, list] of Object.entries(all)) {
       const was = before[corpus].split(" ");
       expect([corpus, was.length]).toEqual([corpus, list.length]);
       const now = list.map(kept);
-      expect(list.flatMap((s, i) => (now[i] !== was[i] ? [`${corpus}: ${s.name}`] : []))).toEqual([]);
+      expect(list.flatMap((s, i) => (now[i] !== was[i] && !boundFaceOn(s) ? [`${corpus}: ${s.name}`] : []))).toEqual([]);
     }
   });
 });

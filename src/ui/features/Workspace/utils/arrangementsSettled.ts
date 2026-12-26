@@ -17,11 +17,10 @@
 import { identity, identityBefore } from "../../../../lib/chem/identity";
 import { groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
-import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
 import { partOf } from "../chem/cleanUp";
-import { drawingOf, undrawnHydrogens } from "../chem/drawing";
-import { arrangementsDrawn, identityInputOf, labelsDrawnOut } from "../chem/identityOf";
+import { drawingOf } from "../chem/drawing";
+import { arrangementsDrawn, identityInputOf, labelsDrawnOut, readBefore } from "../chem/identityOf";
 import type { Model, Unsure } from "../store/types";
 import { drawingKey, hash, keyText, structureInputOf, structuresOf } from "../workflow/entries";
 import { ARRANGED } from "./arrangement";
@@ -96,7 +95,7 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
 /**
  * What a step's record says the structure `ids` is (`of`: workflow/entries `drawnHash`), as this Meno says it, where the drawing is still the
  * one it was given for: where `of` is what the form before had - of its labels read as before (`labelsDrawnOut`), with no arrangement at a
- * main-group atom, the donors of a delocalised ligand as drawn, which face of a ring its metal is on left out, and one hydrogen too many at
+ * main-group atom, the donors of a delocalised ligand and a ligand bound face-on as drawn, which face of a ring its metal is on left out, and one hydrogen too many at
  * an atom bound by its ring's middle; and the drawing itself with it, where that Meno's search had not finished or a wedge did not read,
  * whichever this one finds. `of` as it is for any other, where a group under a label is another as it is settled or a label is read
  * otherwise, and where a structure of a damaged file cannot be drawn out: the page is read all the same. `cut`: only what a search not
@@ -107,9 +106,9 @@ function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[],
     const own = new Set(ids);
     const had = partOf(filed, own);
     const key = (text: string) => hash(text).toString(36);
-    const was = hydrogensBefore(labelsDrawnOut(had, undefined, true));
-    const metals = (was.input.arrangements ?? []).filter((x) => isMetal(was.input.atoms[x.metal].el));
-    const { text } = identityBefore({ ...was.input, arrangements: metals });
+    // (no ring's faces, no label on a metal as bound: chem/identityOf `structureInputOf`, `readBefore`)
+    const drawnThen = labelsDrawnOut(had, undefined, true);
+    const { text } = identityBefore(readBefore(structureInputOf(drawnThen, false).input, drawnThen));
     const whole = key(text) === of;
     if (whole ? cut : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
     const part = partOf(model, own);
@@ -119,16 +118,4 @@ function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[],
   } catch {
     return of;
   }
-}
-
-/**
- * A structure as identity read it before (workflow/entries `structureInputOf`, no ring's faces), its labels drawn out: the hydrogens of an
- * atom bound to a metal by the middle of its ring or chain counted as if it were not bound - one more at each such carbon of a ferrocene.
- */
-function hydrogensBefore(whole: Model): ReturnType<typeof structureInputOf> {
-  const read = structureInputOf(whole, false);
-  if (!whole.bonds.some((b) => b.endpoints?.length)) return read;
-  const bound = new Set(whole.bonds.flatMap((b) => b.endpoints ?? []));
-  const hs = undrawnHydrogens({ ...whole, bonds: whole.bonds.filter((b) => !b.endpoints?.length) });
-  return { ...read, input: { ...read.input, atoms: read.input.atoms.map((a, i) => (bound.has(whole.atoms[i].id) ? { ...a, hs: hs.get(whole.atoms[i].id) ?? 0 } : a)) } };
 }

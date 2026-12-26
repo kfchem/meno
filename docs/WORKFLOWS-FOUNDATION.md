@@ -1253,11 +1253,34 @@ drawn, aromatic rings as one form.* What that means, plainly:
   Br on it and its own sense given. A metal elsewhere in the drawing says
   nothing of a cage. A bridge of four atoms or more keeps bridgeheads in and
   out apart, with a metal on it as without;
+- **a ligand bound to a metal face-on** (eta, `perception/faceOnForm`) is
+  compared in one form, however it is drawn: with a line or an arrow to each of
+  its atoms, with one bond to its middle, or in two pieces, a carbon's line
+  beside a bond to the middle of the rest. Its atoms are named by one star on
+  the metal, and its lines are gone. Its bonds are of one kind where its double
+  bonds may be drawn another way - round a cyclopentadienyl or an arene, in an
+  indenyl's benzo ring, along a pentadienyl; a diene keeps the double bonds of
+  its one Kekule structure, and their cis and trans, and a pentadienyl whose
+  double bond states one is compared as drawn. Each atom keeps its hydrogens,
+  so eta5-C5H5 and eta4-C5H6 are two. The charges of its atoms are the
+  metal's: two Cp- on an Fe2+ is ferrocene, and ferrocenium is another; a ring
+  between two metals keeps its own. An unpaired electron drawn on it stays
+  said, on whichever of its atoms it is. Only its own atoms' charges move: a
+  carbonyl drawn C- and O+ beside it is as drawn. Which atoms are bound so is
+  what the formula and the 3D read (`perception/faceOn`); an alkene is one
+  where the drawing says so, its two plain lines a metallacyclopropene's
+  (`chem/faceOnDrawn`). What is said round the metal - which donors lie across,
+  its own configuration - is read of the ligand as one donor. A label that
+  names such a ligand on a metal (Cp, Cp*, allyl, cod) is bound as in 3D; one
+  Meno has no ligand for (C5H5) stays a label. Which face of a ring the metal
+  is on is one by lines and by middles: its two hands, and none given, are
+  three. A chain with a configuration given at one of its atoms is compared as
+  drawn, by lines and by its middle apart;
 - **an allyl on a metal** (eta-3, `perception/allylEnds`) is compared in one
   form, however it is drawn: on one bond to its middle, with a line to each of
   its three carbons, or with a line to one end and a bond to the double bond of
-  the other two; its two C-C bonds of one kind, and a charge drawn on an end the
-  middle carbon's. So a 1-methylallyl is one ligand from whichever end it is
+  the other two; its two C-C bonds of one kind, and a charge drawn on it the
+  metal's. So a 1-methylallyl is one ligand from whichever end it is
   written. A group on an end carbon is **syn** (on the side of the middle
   carbon's hydrogen) or **anti** (on the other end's side), read from where it is
   drawn, flat or with depth, and the two are two compounds; the text says it at
@@ -1269,8 +1292,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   bond beside it or drawn straight on is; the ways of drawing it are one. Nothing is said where it sets
   nothing: the end's two groups alike (3-methylbut-2-enyl), or its bond in a
   ring of seven or fewer (cyclohexenyl, anti by its ring). An allyl with a
-  wedge read at one of its carbons is compared as drawn. A
-  cyclopentadienyl, an arene and a diene are as they were. The key a file
+  wedge read at one of its carbons is compared as drawn. The key a file
   keeps of a structure with such an allyl is another than it was, so a step's
   values for one are asked for again;
 - **what identity joins** - the one list of two compounds that identity,

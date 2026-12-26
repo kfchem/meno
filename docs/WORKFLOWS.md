@@ -4993,7 +4993,10 @@ the build settled:
   page (*A large set of structures drawn*).
 - **Remove duplicates** are judged by `identity()` (lib/chem/identity), which
   also says when the canonical search ran out of steps. The set then says
-  how many products a duplicate may have been missed among.
+  how many products a duplicate may have been missed among. A complex is one
+  however its ligands are drawn on the metal: of ferrocene by lines, by arrows,
+  by its rings' middles, by its labels or typed whole, one is kept
+  (docs/WORKFLOWS-FOUNDATION.md, *a ligand bound to a metal face-on*).
 - **Known answers against RDKit.** The fixture
   (`workflow/testdata/enumerate.rdkit.json`, made by
   `scripts/identity/rdkit.py`) holds each product of the cases in

@@ -9,14 +9,14 @@
  * when the chair was drawn, every atom and bond that kept the drawing still there, and the chair still a chair, moved or turned only whole.
  * Pure: the drawing in, what changes out.
  */
-import { identityKey } from "../../../../lib/chem/identity";
+import { hashed, identityBefore, identityKey } from "../../../../lib/chem/identity";
 import { CHAIR_PLACE_TOLERANCE } from "../../../../lib/chem/perception/projection/chairDrawn";
 import { chair, flipped } from "../../../../lib/chem/perception/projection/solids";
 import { drawn } from "../../../../lib/chem/perception/projection/views";
 import * as ownMath from "../../../../lib/ownMath";
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { sameStereo } from "../chem/engineLayout";
-import { identityInputOf, identityOfDrawn, withGroups } from "../chem/identityOf";
+import { identityInputOf, identityOfDrawn, readBefore, withGroups } from "../chem/identityOf";
 import type { Atom, Bond, FlatKept, FlatKeptBond, Model } from "../store/types";
 import { withChair, type FromFlat } from "./fromFlat";
 
@@ -100,12 +100,13 @@ function carried(from: Frame, to: Frame, shift = { x: 0, y: 0 }): (p: { x: numbe
  * A structure's key as a drawing kept is checked against: its identity - atoms, bonds, orders, charges, configuration (lib/chem/identity
  * `identityKey`) - with how many atoms and bonds are drawn and each label as written, counted: "OMe" for "OCH3" is a change too.
  */
-function structureKey(part: Model): string {
+function structureKey(part: Model, before = false): string {
   const { input } = identityInputOf(part);
   const labels = new Map<string, number>();
   for (const a of part.atoms) labels.set(a.el, (labels.get(a.el) ?? 0) + 1);
   const written = [...labels].sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0)).map(([el, n]) => `${el}${n}`);
-  return `${identityKey(withGroups(input, part))}/${part.atoms.length}/${part.bonds.length}/${written.join(",")}`;
+  const key = before ? hashed(identityBefore(withGroups(readBefore(input, part), part, false)).text) : identityKey(withGroups(input, part));
+  return `${key}/${part.atoms.length}/${part.bonds.length}/${written.join(",")}`;
 }
 
 /** What `o` holds of drawings kept, those of number `of` let go. */
@@ -161,6 +162,9 @@ export function withFlatKept(part: Model, ring: readonly number[], made: FromFla
   return { atoms: [...atomsOut.values()], bonds: [...bondsOut.values()] };
 }
 
+/** Whether `part` is the structure a drawing was kept of, by its key there: this Meno's, or the one version 0.1.37 gave it, which had a complex by how its ligands are drawn. */
+export const sameAsKept = (part: Model, kept: string): boolean => structureKey(part) === kept || structureKey(part, true) === kept;
+
 /**
  * The flat drawing kept of `ring` (its atoms, in a structure `part` - its atoms and bonds alone), given back: its atoms and bonds as they
  * were in it, moved and turned as the chair has been since, the drawing let go of everything that kept it. None where the structure is not
@@ -184,7 +188,7 @@ export function givenBack(part: Model, ring: readonly number[]): FromFlat | null
   if (chairs.length !== 1 || atoms.some(({ a, e }) => e.ring != null && !inRing.has(a.id))) return null;
   const kept = chairs[0].e.chair!;
   if (kept.atoms !== atoms.length || kept.bonds !== bonds.length || new Set(atoms.map(({ a }) => a.id)).size !== atoms.length) return null;
-  if (structureKey(part) !== kept.structure) return null;
+  if (!sameAsKept(part, kept.structure)) return null;
   // (the ring as it lies now: its atoms in their places round it as kept)
   const round: Atom[] = [];
   for (const { a, e } of atoms) if (e.ring != null) round[e.ring] = a;

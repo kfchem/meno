@@ -39,6 +39,7 @@ import { partsOf } from "./perception/parts";
 import type { Polyhedral } from "./perception/polyhedral";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { donorsShared } from "./perception/donorEnds";
+import { faceOnShared, faceOnStarred } from "./perception/faceOnForm";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
@@ -172,12 +173,15 @@ const METALS_ASKED = 4;
  * hydrogens (`endsShared`) - perception/chalcogenEnds - and the donors of
  * a delocalised ligand theirs (perception/donorEnds `donorsShared`), and
  * the two ends of an allyl on a metal theirs, each group on them syn or
- * anti (perception/allylEnds `allylsShared`).
+ * anti (perception/allylEnds `allylsShared`). A ligand bound to a metal
+ * face-on is one form, however it is drawn: on one star, its bonds of one
+ * kind, its charge the metal's, which face of a ring its metal is on said
+ * by all its atoms (perception/faceOnForm).
  * Every search of it is told an alike atom by its first order
  * (`alikeByFirst`), and so runs its course where alike groups are many.
  * `before`: as Meno compared one before a ligand's donors shared
- * (`identityBefore`), and searched for it: atom by atom, and cut where
- * that took too long.
+ * (`identityBefore`), each line to a ligand bound face-on a bond, and
+ * searched for it: atom by atom, and cut where that took too long.
  */
 function compared(input: IdentityInput, before = false): LayoutInput & Pick<SymmetryInput, "alikeByFirst"> {
   // (its groups are identity's to write: `grouped`)
@@ -186,10 +190,11 @@ function compared(input: IdentityInput, before = false): LayoutInput & Pick<Symm
   const folded = hydrogensFolded(metalHydrogensDrawn(drawn));
   const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${symbolWritten(a.el)}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
-  const plain = unchargedEnds({ ...folded, atoms });
+  const uncharged = unchargedEnds({ ...folded, atoms });
+  const plain = before ? uncharged : faceOnStarred(uncharged);
   const form = aromaticForm(plain);
   if (before) return smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true));
-  return { ...allylsShared(smallRingSidesDropped(endsShared(donorsShared(plain, form)))), alikeByFirst: true };
+  return { ...allylsShared(faceOnShared(smallRingSidesDropped(endsShared(donorsShared(plain, form))))), alikeByFirst: true };
 }
 
 /** A structure's identity (`identity`); `cut` only where it is not complete, and is known at all. */
@@ -597,6 +602,13 @@ export function constitutionKey(input: IdentityInput): string {
     bonds: input.bonds.map(({ stereo: _stereo, allyl: _allyl, ...b }) => b),
   };
   return hashed(canonicalWritten(compared(bare)).text);
+}
+
+/** The key it had before a ligand bound to a metal face-on was one form (`identityBefore`): a value saved with it is of the structure still (lib/steps/restructure). */
+export function constitutionKeyBefore(input: IdentityInput): string {
+  if (notStated(input)) return notStatedText(input.unstated);
+  const { shaped: _shaped, ...bare } = { ...input, atoms: input.atoms.map(({ tetra: _tetra, ...a }) => a), bonds: input.bonds.map(({ stereo: _stereo, allyl: _allyl, ...b }) => b) };
+  return hashed(canonicalWritten(compared(bare, true)).text);
 }
 
 /** A text hashed (FNV-1a, twice over, 64 bits as hex). */
