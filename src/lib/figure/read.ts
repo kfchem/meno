@@ -137,7 +137,43 @@ function sideBySide(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stro
   return Math.abs(dot(unit(m, n), u)) < Math.sin((35 * Math.PI) / 180);
 }
 
-function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): { hashes: Drawn[]; used: Set<Stroke>; groups: Stroke[][] } {
+/** How far apart the two lines of a hash either side of a bond in front of it are at most, in bonds: the gap round that bond, and a step. */
+const HASH_GAP = 0.65;
+/** How far the middle of a hash's line may be off the hash's own way, in bonds, and its place off the even steps of the rest, in steps. */
+const HASH_OFF = 0.05;
+const HASH_STEP_OFF = 0.25;
+
+/** Whether two short strokes are one way, each across the line through their middles, with a bond of `front` passing between them, not ending there. */
+function acrossGap(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stroke>, front: readonly { a: Point; b: Point }[]): boolean {
+  if (dotOf(s, filled) || dotOf(t, filled)) return false;
+  const [m, n] = [mid(s.a, s.b), mid(t.a, t.b)];
+  const u = unit(s.a, s.b);
+  if (dist(m, n) > HASH_GAP * bond || Math.abs(cross(u, unit(t.a, t.b))) > Math.sin((12 * Math.PI) / 180) || Math.abs(dot(unit(m, n), u)) > Math.sin((12 * Math.PI) / 180)) return false;
+  return front.some((o) => o !== s && o !== t && segmentsCross(o.a, o.b, m, n, mid(m, n)) && ![o.a, o.b].some((p) => dist(p, mid(m, n)) < dist(m, n) / 2));
+}
+
+/** Whether lines are one hash's: three at the least, their middles on one line at even steps, some left out, and their lengths growing evenly along it. */
+function oneHash(lines: readonly Stroke[], bond: number): boolean {
+  if (lines.length < 3) return false;
+  const longest = lines.reduce((p, g) => (len(g) > len(p) ? g : p));
+  const u = unit(longest.a, longest.b);
+  const c = middleOf(lines.map((g) => mid(g.a, g.b)));
+  const on = lines.map((g) => ({ l: len(g), w: g.w, x: dot(u, { x: mid(g.a, g.b).x - c.x, y: mid(g.a, g.b).y - c.y }), t: cross(u, { x: mid(g.a, g.b).x - c.x, y: mid(g.a, g.b).y - c.y }) })).sort((p, q) => p.t - q.t);
+  // (a long line's way tells the hash's own to a degree or so: the middles' own line, by least squares, is taken)
+  const tt = on.reduce((s, o) => s + o.t * o.t, 0);
+  const lean = on.reduce((s, o) => s + o.x * o.t, 0) / tt;
+  const grows = on.reduce((s, o) => s + o.l * o.t, 0) / tt;
+  const even = on.reduce((s, o) => s + o.l, 0) / on.length;
+  const steps = on.slice(1).map((o, i) => o.t - on[i].t);
+  const step = Math.min(...steps);
+  return (
+    Math.abs(lean) < Math.tan((12 * Math.PI) / 180) &&
+    on.every((o) => Math.abs(o.x - lean * o.t) < HASH_OFF * bond && Math.abs(o.l - even - grows * o.t) < Math.max(o.w, 0.12 * len(longest))) &&
+    steps.every((d) => Math.abs(d / step - Math.round(d / step)) < HASH_STEP_OFF)
+  );
+}
+
+function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>, front: readonly { a: Point; b: Point }[] = [], piece: (s: Stroke) => boolean = () => false): { hashes: Drawn[]; used: Set<Stroke>; groups: Stroke[][] } {
   const used = new Set<Stroke>();
   const hashes: Drawn[] = [];
   const groups: Stroke[][] = [];
@@ -153,13 +189,25 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
     if (!left.has(s)) continue;
     const group = [s];
     left.delete(s);
-    for (let i = 0; i < group.length; i++) {
-      for (const t of [...left]) {
-        if (near(group[i], t)) {
-          group.push(t);
-          left.delete(t);
+    const grown = (from: Stroke[]) => {
+      for (let i = 0; i < from.length; i++) {
+        for (const t of [...left]) {
+          if (near(from[i], t)) {
+            from.push(t);
+            left.delete(t);
+          }
         }
       }
+      return from;
+    };
+    grown(group);
+    // (cut where another bond passes in front of it: its lines past the gap too, where they carry it on)
+    for (const t of front.length ? [...left] : []) {
+      if (!left.has(t) || !group.some((g) => acrossGap(g, t, bond, filled, front))) continue;
+      left.delete(t);
+      const more = grown([t]);
+      if (oneHash([...group, ...more].filter((g) => !dot_(g)), bond)) group.push(...more);
+      else for (const g of more) left.add(g);
     }
     // (a hash's lines are of one thickness: one far thicker than most of them - of a curve of short lines laid by it - is another's,
     // let go, to be grouped anew once)
@@ -206,7 +254,10 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
       const t = dot(unit(p, q), { x: m.x - p.x, y: m.y - p.y }) / dist(p, q);
       return !pair.includes(g) && t > 0.2 && t < 0.8;
     });
-    if (parted || group.length < (group.every((g) => letGo.has(g)) ? 2 : 3) || !group.some((g) => !dot_(g) && g.w > 1e-3 * bond)) {
+    // (nor a bond's short piece, cut round a bond in front of it by its atom, with the filled pieces that round the corner off by it)
+    const alike = group.filter((g) => !dot_(g) && !filled.has(g));
+    const lone = alike.length === 1 && piece(alike[0]);
+    if (parted || lone || group.length < (group.every((g) => letGo.has(g)) ? 2 : 3) || !group.some((g) => !dot_(g) && g.w > 1e-3 * bond)) {
       for (const t of group) if (t !== s) left.add(t);
       continue;
     }
@@ -1782,7 +1833,20 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   const short = [...shapes.strokes.filter((s) => len(s) < 0.45 * bond && (len(s) > Math.min(0.04 * bond, 1.5 * s.w) || len(s) < s.w)), ...bits];
   // (a line's piece, broken where another passes in front of it - a double bond's by a bridge - is no hash's line)
   const brokenPiece = new Set(short.filter((s) => shapes.strokes.some((t) => t !== s && brokenAcross(s, t, shapes.strokes, bond))));
-  const { hashes: hashed, used: inHashes, groups: hashGroups } = hashesApart(hashesOf(short.filter((s) => !brokenPiece.has(s)), bond, new Set(bits)), bond, new Set(bits));
+  // (whether a line is cut at its end `p` right by its atom, another line's end on its way, round a bond in front of it: `carryUnder` takes it on)
+  const tipsOf = shapes.strokes.flatMap((t) => [t.a, t.b].map((p) => ({ p, of: t })));
+  // (a line that runs on the same way past the gap is the bond's other piece, and its end no atom: `joinedAcross`)
+  const cutBy = (s: Stroke, p: Point, from: Point) =>
+    tipsOf.some(
+      (t) =>
+        t.of !== s &&
+        onUnder(p, unit(from, p), t.p, bond) &&
+        Math.abs(cross(unit(t.of.a, t.of.b), unit(from, p))) > Math.sin((15 * Math.PI) / 180) &&
+        shapes.strokes.some((o) => o !== s && o !== t.of && len(o) > 0.3 * bond && passesUnder(o, p, t.p, bond)),
+    );
+  // (what may pass in front of a hash: a line longer than a hash's, a wedge)
+  const passing = [...shapes.strokes.filter((s) => len(s) >= 0.45 * bond), ...shapes.wedges.map((w) => ({ a: w.tip, b: w.base }))];
+  const { hashes: hashed, used: inHashes, groups: hashGroups } = hashesApart(hashesOf(short.filter((s) => !brokenPiece.has(s)), bond, new Set(bits), passing, (s) => cutBy(s, s.a, s.b) || cutBy(s, s.b, s.a)), bond, new Set(bits));
   // letters drawn as shapes, where the figure has none written there: read from their shapes
   const inLetters = new Set<object>();
   const fromShapes = known.length
@@ -1897,7 +1961,6 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     between(s) && !short.some((t) => t !== s && !inHashes.has(t) && len(t) > 0.04 * bond && sideBySide(s, t, bond, filled) && !between(t));
   // (a short line running straight out of a label to nothing - a methyl's bond squeezed short and cut back at the label, an
   // N-methyl in a bridge - is a bond too)
-  const tipsOf = shapes.strokes.flatMap((t) => [t.a, t.b].map((p) => ({ p, of: t })));
   const outOf = (s: Stroke, p: Point, q: Point) => {
     const from = words.find((w) => fromBox(p, w.box) < 0.15 * bond && dot(unit(centre(w.box), q), unit(p, q)) > 0.9);
     return !!from && !words.some((w) => w !== from && fromBox(q, w.box) < 0.3 * bond) && !tipsOf.some((t) => t.of !== s && dist(t.p, q) < 0.2 * bond);
@@ -1962,8 +2025,13 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   // label further than most)
   const others = [...hashed.flatMap((h) => [h.a, h.b]), ...shapes.wedges.flatMap((w) => [w.tip, w.base])];
   const endAt = (s: Stroke, p: Point) => tipsOf.some((t) => t.of !== s && dist(t.p, p) < 0.1 * bond) || others.some((q) => dist(q, p) < 0.1 * bond);
+  // (or cut short of the joint too, round a bond in front of it there)
   const toLabel = (s: Stroke) =>
-    len(s) > 0.15 * bond && ((endAt(s, s.a) && labelled(s.b, unit(s.a, s.b))) || (endAt(s, s.b) && labelled(s.a, unit(s.b, s.a))));
+    len(s) > 0.15 * bond &&
+    ([s.a, s.b] as const).some((p, i) => {
+      const q = i ? s.a : s.b;
+      return labelled(q, unit(p, q)) && (endAt(s, p) || cutBy(s, p, q));
+    });
   // (a row of dashes along one line - a bond forming or breaking in a transition state, a weak bond - is no bond: its ends' atoms are said so)
   const inFront = shapes.wedges.map((w) => ({ a: w.tip, b: w.base }));
   const rows = dashedRows(shapes.strokes.filter((s) => !repeats.strokes.has(s) && !inHashes.has(s) && !inLetters.has(s) && !table.has(s)), bond, inFront);
@@ -2035,9 +2103,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const near = endsBy(p).flatMap((o) => (o === d ? [] : [o.a, o.b].filter((q) => dist(q, p) < GAP_ROUND * bond)));
     if (!near.length || near.some((q) => dist(q, p) < 0.2 * bond) || words.some((w) => reaches(p, unit(from, p), w.box, bond))) return;
     const way = unit(from, p);
-    const ahead = near
-      .filter((q) => dot(way, unit(p, q)) > 0 && Math.abs(cross(way, { x: q.x - p.x, y: q.y - p.y })) < 0.06 * bond)
-      .filter((q) => drawnBonds.some((o) => o !== d && dist(o.a, q) > 0.1 * bond && dist(o.b, q) > 0.1 * bond && segmentsCross(o.a, o.b, p, q, mid(p, q))));
+    const ahead = near.filter((q) => onUnder(p, way, q, bond) && drawnBonds.some((o) => o !== d && passesUnder(o, p, q, bond)));
     if (ahead.length) d[end] = ahead.reduce((r, q) => (dist(q, p) < dist(r, p) ? q : r));
   };
   // (a wedge's wide end cut slantwise along the next bond - two wedges meeting at a bridge's carbon - has its middle off its atom: carried to
@@ -2074,8 +2140,14 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   const together = (e: End, f: End) => dist(e.p, f.p) < TOGETHER * bond;
   // (and an end by both ends of a bond shorter than that - a hash to an H set close - meets the nearer)
   const otherEnd = (e: End) => (e.side === 0 ? drawnBonds[e.bond].b : drawnBonds[e.bond].a);
+  // (nor do a wedge's or a hash's wide end that points into an H alone and an end by it that points into another label: each comes to its own)
+  const aloneH = words.map((w) => labelText(w, reads) === "H");
+  const toAH = (e: End, f: End) => e.side === 1 && !!drawnBonds[e.bond].stereo && into.get(f)!.length > 0 && into.get(e)!.some((k) => aloneH[k] && !into.get(f)!.includes(k));
+  const toOwn = (e: End, f: End) => toAH(e, f) || toAH(f, e);
   for (const e of ends)
-    meeting.set(e, ends.filter((f) => f.bond !== e.bond && dist(f.p, e.p) < tol && dist(f.p, e.p) <= dist(f.p, otherEnd(e)) && (together(e, f) || !into.get(e)!.some((k) => into.get(f)!.includes(k)))).length);
+    meeting.set(e, ends.filter((f) => f.bond !== e.bond && dist(f.p, e.p) < tol && dist(f.p, e.p) <= dist(f.p, otherEnd(e)) && !toOwn(e, f) && (together(e, f) || !into.get(e)!.some((k) => into.get(f)!.includes(k)))).length);
+  // (a label and an H set close by it, one word as they stand: OHH, HOH - no label is written so, a water's H2O or OH2)
+  const withAnH = words.map((w) => /^(?:H?[A-Z][a-z]?HH|HH?[A-GI-Z][a-z]?H?H)$/.test(w.letters.map((l) => l.c).join("")));
   const wordOf = new Map<End, number>();
   // (a compound's number set close under a bond - 1, 2a, 3' - is no atom's label)
   const isNumber = words.map((w) => COMPOUND_NUMBER.test(labelText(w, reads)));
@@ -2111,7 +2183,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       const toEl = Math.min(...caps.filter((l) => l.c !== "H").map((l) => dist(centre(l.box), e.p)));
       // (unless it points on at the element - an H stacked over its N, the bond coming past the H)
       const atEl = caps.some((l) => l.c !== "H" && reaches(e.p, out, l.box, bond, 1));
-      if (dd > 0 && Number.isFinite(toEl) && toH < 0.6 * toEl && !atEl) return;
+      if (dd > 0 && Number.isFinite(toEl) && toH < 0.6 * toEl && !atEl && !(withAnH[k] && d.stereo)) return;
       // (where other bonds meet it, an end is a carbon - unless it lies on a capital of the word, its bonds drawn to its middle under it)
       const onCapital = w.letters.some((l) => /[A-Z]/.test(l.c) && dist(centre(l.box), e.p) < 0.35 * w.size);
       // (a bond drawn short - under half a bond, cut back at a label stacked tall, an NH with its H over it - may stop farther off)
@@ -2138,7 +2210,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   for (let k = 0; k < words.length; k++) {
     const w = words[k];
     const at = ends.filter((e) => wordOf.get(e) === k);
-    if (at.length < 2 || reads(labelText(w, reads)) || (labelOf(w, reads).alts ?? []).some(reads)) continue;
+    if (at.length < 2 || (!withAnH[k] && (reads(labelText(w, reads)) || (labelOf(w, reads).alts ?? []).some(reads)))) continue;
     const caps = w.letters.map((l, i) => ({ l, i })).filter(({ l }) => /[A-Z]/.test(l.c) && l.size >= 0.85 * w.size);
     // (no capital to cut it at - its letters read as small ones, as a turned page's may be: one word)
     if (!caps.length) continue;
@@ -2146,10 +2218,15 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const starts = [...new Set(at.map(nearest))].sort((a, b) => a - b);
     if (starts.length < 2) continue;
     const cuts = caps.map((c) => c.i).filter((i) => starts.includes(i) || i === caps[0].i);
+    // (a label and an H by it: cut beside the H at its end that a bond comes to, the other bond at the element; else one word as before)
+    const [first, last] = [caps[0], caps[caps.length - 1]];
+    const besideH = !withAnH[k] || starts.length > 2 ? null : last.l.c === "H" && starts[1] === last.i && starts[0] !== first.i === (first.l.c === "H") ? last.i : first.l.c === "H" && starts[0] === first.i && caps[1].l.c !== "H" ? caps[1].i : -1;
+    // (an H of its own by a label is a stereocentre's, on a wedge or a hash: a plain bond's end by it says nothing)
+    if (besideH != null && !at.some((e) => drawnBonds[e.bond].stereo && w.letters[nearest(e)].c === "H")) continue;
     // (two of them: cut where both read - a label on its bond's left starts before the capital its bond comes to, NH2 H2N)
     if (starts.length === 2) {
       const piece = (from: number, to: number) => labelText({ ...w, letters: w.letters.slice(from, to) }, reads);
-      const at = caps.map((c) => c.i).find((c) => c > starts[0] && c <= starts[1] && reads(piece(caps[0].i, c)) && reads(piece(c, w.letters.length)));
+      const at = besideH ?? caps.map((c) => c.i).find((c) => c > starts[0] && c <= starts[1] && reads(piece(caps[0].i, c)) && reads(piece(c, w.letters.length)));
       if (at != null) cuts.splice(0, cuts.length, caps[0].i, at);
     }
     const pieces = cuts.map((from, j) => w.letters.slice(from, cuts[j + 1] ?? w.letters.length)).filter((ls) => ls.length);
@@ -2175,7 +2252,19 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const room = BONDS_LEFT[m[2]] - hs;
     const at = ends.filter((e) => wordOf.get(e) === k);
     const order = (e: End) => (bare ? drawnBonds[e.bond].order : 1);
-    if (room < 1 || at.reduce((t, e) => t + order(e), 0) <= room) return;
+    const taken = (es: readonly End[]) => es.reduce((t, e) => t + order(e), 0);
+    if (room < 1 || taken(at) <= room) return;
+    // (a bond led through the corner of its letters to the next label, which it points at, is that label's, where the rest are as many as it takes)
+    const on = at.flatMap((e) => {
+      const d = drawnBonds[e.bond];
+      const out = unit(e.side === 0 ? d.b : d.a, e.p);
+      const next = words.flatMap((v, j) => (j !== k && !isNumber[j] && elementLabel[j] && reaches(e.p, out, v.box, bond) ? [j] : []));
+      return next.length === 1 && fromBox(e.p, w.box) < 0.08 * bond ? [{ e, to: next[0] }] : [];
+    });
+    if (on.length && taken(at) - taken(on.map((o) => o.e)) === room) {
+      for (const o of on) wordOf.set(o.e, o.to);
+      return;
+    }
     const el = w.letters.find((l) => l.c === m[2][0]);
     const to = (e: End) => (el ? dist(centre(el.box), e.p) : fromBox(e.p, w.box));
     let left = room;
@@ -2996,7 +3085,7 @@ function joinedAcross(lines: readonly Stroke[], bond: number, front: readonly { 
 }
 
 /** Two lines on one line, a little apart, a third of `all` or of `front` crossing the gap: one line broken where another passes in front - its ends and the middle of the gap, or none. */
-function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point; gap: Point } | null {
+export function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point; gap: Point } | null {
   const u = unit(s.a, s.b);
   // (within four degrees of one way - a short piece's way told no better than a fiftieth of a bond at its ends, as one traced is)
   if (Math.abs(cross(u, unit(t.a, t.b))) > Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)))) return null;
@@ -3035,6 +3124,12 @@ function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number
   const double = crossed.some((o) => crossed.filter((v) => along(o, v)).length === 2);
   return double && dist(far0, far1) < 1.75 * bond ? { a: far0, b: far1, gap: m } : null;
 }
+
+/** Whether a line cut short at `p`, going on `way`, comes to the atom at `q` within a gap: `q` on its line, ahead of it. */
+const onUnder = (p: Point, way: Point, q: Point, bond: number) =>
+  dist(p, q) < GAP_ROUND * bond && dot(way, unit(p, q)) > 0 && Math.abs(cross(way, { x: q.x - p.x, y: q.y - p.y })) < 0.06 * bond;
+/** Whether a bond passes in front of a line between its end `p` and the atom at `q`, not ending at that atom. */
+const passesUnder = (o: { a: Point; b: Point }, p: Point, q: Point, bond: number) => dist(o.a, q) > 0.1 * bond && dist(o.b, q) > 0.1 * bond && segmentsCross(o.a, o.b, p, q, mid(p, q));
 
 /** The gap left in a line where a bond passes in front of it, at the most, in bonds: round one line, and round the lines of a double or triple bond. */
 const GAP_ROUND = 0.45;
