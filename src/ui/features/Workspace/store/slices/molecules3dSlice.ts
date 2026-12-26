@@ -23,7 +23,7 @@ import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks"
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
-import { conversationRooms, freePlace, pageBoxes } from "../../utils/freePlace";
+import { conversationRooms, freePlace, offCycles, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
@@ -539,7 +539,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const reaches = laid.map((m) => reachOf(m, solidOf(m, style), lookOf(m)));
       // (clear of all else on the page, and of each other: in the free place nearest, as a file opened goes)
       const ids = new Set(laid.map((m) => m.id));
-      const taken = pageBoxes({ ...st, molecules3d: st.molecules3d.filter((m) => !ids.has(m.id)) }, styleOf(st.docStyle));
+      const taken = pageBoxes(offCycles({ ...st, molecules3d: st.molecules3d.filter((m) => !ids.has(m.id)) }, laid[0].at), styleOf(st.docStyle));
       const round = (i: number, at: { x: number; y: number }) => ({ x0: at.x - reaches[i], y0: at.y - reaches[i] - CHIP, x1: at.x + reaches[i], y1: at.y + reaches[i] });
       taken.push(round(0, laid[0].at), ...conversationRooms(st, laid[0].at));
       const places = besideFirst(laid, reaches, NOMINAL_BOND_LENGTH, (i, wanted) => {

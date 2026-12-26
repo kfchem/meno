@@ -1299,7 +1299,12 @@ it may send, and goes in only by the chemist's own drag; so are a set's
 frame, steps' cards and renders under way. A slide is not a thing, nor a
 shape (a rectangle or an ellipse drawn round things or under them): only
 what stands on or in them is taken, and a structure asked for there is put
-there. Near a catalytic cycle's line it is put on the line first, as before.
+there. So with a catalytic cycle's circle; near its line it is put on the
+line first, as before. What comes by itself keeps clear of the whole circle
+(`cycleRooms`), as of anything else: a file opened, a set, a step's results
+and its card. Not of one the person put it in, or one that what it is made
+of stands on: files dropped there, a molecule in 3D made of a structure on
+the line, molecules taken apart there.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In

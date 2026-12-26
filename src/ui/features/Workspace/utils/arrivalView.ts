@@ -15,8 +15,7 @@ export function arrivedRoom(was: EditorState, now: EditorState): Box | null {
   };
   const only = { ...now, renderFrames: [], conversations: [], model: { ...now.model, atoms: came(was.model.atoms, now.model.atoms), bonds: came(was.model.bonds, now.model.bonds) } } as EditorState;
   for (const k of LISTS) (only as unknown as Record<string, unknown>)[k] = came(was[k] as { id: number }[], now[k] as { id: number }[]);
-  // (a cycle's circle, which `pageBoxes` leaves out: things stand on and in it)
-  const boxes = [...pageBoxes(only, styleOf(now.docStyle)), ...only.cycles.map((c) => ({ x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }))];
+  const boxes = pageBoxes(only, styleOf(now.docStyle));
   return boxes.length ? boxes.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) })) : null;
 }
 

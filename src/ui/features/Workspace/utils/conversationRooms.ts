@@ -17,6 +17,18 @@ export function conversationRooms(st: { conversations?: readonly { x0: number; y
     .map(({ x0, y0, x1, y1 }) => ({ x0, y0, x1, y1 }));
 }
 
+type Circle = { x: number; y: number; r: number };
+
+/**
+ * The catalytic cycles on the page, a box round each one's circle: what
+ * comes onto the page by itself lies neither on a circle nor in it. `by`: a
+ * point the person themselves put the thing at, or where the thing it is
+ * made of lies: a cycle round that is not in its way.
+ */
+export function cycleRooms(st: { cycles?: readonly Circle[] }, by?: Pt): Box[] {
+  return (st.cycles ?? []).filter((c) => !(by && Math.hypot(by.x - c.x, by.y - c.y) <= c.r)).map((c) => ({ x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }));
+}
+
 /** Whether a thing whose box is `foot` about `at` would touch any of `rooms`. */
 export const touching = (rooms: readonly Box[], foot: Box, at: Pt): boolean => rooms.some((b) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1);
 

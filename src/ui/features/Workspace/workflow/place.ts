@@ -13,7 +13,7 @@ import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
 import { boxOf } from "../chem/make3d";
-import { conversationRooms } from "../utils/conversationRooms";
+import { conversationRooms, cycleRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
@@ -50,9 +50,10 @@ export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; 
 export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt; outside?: boolean };
 
 /**
- * The conversations' frames a card or a set being placed keeps clear of:
- * what lies inside one is what it may send, so nothing a step gives, nor a
- * step added, goes into one by itself (utils/conversationRooms).
+ * The conversations' frames and the catalytic cycles' circles a card or a
+ * set being placed keeps clear of: what lies inside a frame is what it may
+ * send, and what stands on or in a cycle is of it, so nothing a step gives,
+ * nor a step added, goes into one by itself (utils/conversationRooms).
  * Not in the way: a frame round `self.within` - where the person let a wire
  * go, or the card whose exits these are - nor, for a set that stands on the
  * page already, one it lies in or over: it was put there. `self.outside`:
@@ -60,11 +61,13 @@ export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: Reado
  * they put the card there, not what it gives.
  */
 function roomsKept(doc: WorkspaceDocument, self?: Self): Frame[] {
-  if (self?.outside) return conversationRooms(doc);
-  if (self?.within) return conversationRooms(doc, self.within);
+  if (self?.outside) return roomsOf(doc);
+  if (self?.within) return roomsOf(doc, self.within);
   const b = self?.set != null ? doc.sets?.find((x) => x.id === self.set) : undefined;
-  return conversationRooms(doc).filter((c) => !(b && b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
+  return roomsOf(doc).filter((c) => !(b && b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
 }
+
+const roomsOf = (doc: WorkspaceDocument, by?: Pt): Frame[] => [...conversationRooms(doc, by), ...cycleRooms(doc, by)];
 
 /**
  * Where a step's result set's line leaves the step's card: its exit's
