@@ -8,7 +8,7 @@
 import type { Box, FigureDrawn } from "../../../../lib/figure/drawn";
 import type { PageObject } from "../../../../lib/pdf/figures";
 import type { PageText } from "../../../../lib/pdf/text";
-import { pageStructuresOf, pictureUnread, type CompoundLabel, type PageMarks, type PageStructure } from "./pageStructures";
+import { pageStructuresOf, pictureUnread, type Blanks, type CompoundLabel, type PageMarks, type PageStructure } from "./pageStructures";
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import { LEAST_BOND, PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi, type PictureAt } from "../../../../lib/figure/tracedRead";
 import { pictureRead } from "./tracedPicture";
@@ -39,15 +39,26 @@ export type FigureJob = {
 /** A figure's reading as asked of a worker: a picture's box as the reader drew it, its PNG - decoded there (./pngPixels), never on the thread the drawing runs on. */
 export type FigurePngJob = Omit<FigureJob, "picture"> & { picture?: Omit<NonNullable<FigureJob["picture"]>, "width" | "height" | "data"> & { png: ArrayBuffer } };
 
+/** Whether a box of a page holds one of its letters: one with a box, its middle within. */
+function letterIn(t: Pick<PageText, "boxes">, i: number, box: Box): boolean {
+  const [a, b, c, d] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
+  return c > a && (a + c) / 2 >= box[0] && (a + c) / 2 <= box[2] && (b + d) / 2 >= box[1] && (b + d) / 2 <= box[3];
+}
+
 /** The words a box of a page holds, as its letters say. */
 export function wordsInBox(t: Pick<PageText, "codes" | "boxes"> | null, box: Box): string {
   if (!t) return "";
   let out = "";
-  for (let i = 0; i < t.codes.length; i++) {
-    const [a, b, c, d] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
-    if (c > a && (a + c) / 2 >= box[0] && (a + c) / 2 <= box[2] && (b + d) / 2 >= box[1] && (b + d) / 2 <= box[3]) out += String.fromCodePoint(t.codes[i]);
-  }
+  for (let i = 0; i < t.codes.length; i++) if (letterIn(t, i, box)) out += String.fromCodePoint(t.codes[i]);
   return out.replace(/\s+/g, " ").trim();
+}
+
+/** Whether the first, and the last, of the letters a box of a page holds is a blank - as `wordsInBox` holds them, before it leaves those out. */
+export function blanksInBox(t: Pick<PageText, "codes" | "boxes"> | null, box: Box): Blanks {
+  const held: number[] = [];
+  if (t) for (let i = 0; i < t.codes.length; i++) if (letterIn(t, i, box)) held.push(t.codes[i]);
+  const blank = (code: number | undefined) => code != null && /\s/.test(String.fromCodePoint(code));
+  return { before: blank(held[0]), after: blank(held[held.length - 1]) };
 }
 
 /** Whether the letters a box of a page holds are set bold - every one with a box, and one at least - as their font says. */
@@ -55,8 +66,7 @@ export function boldInBox(t: Pick<PageText, "codes" | "boxes" | "bold"> | null, 
   if (!t?.bold) return false;
   let any = false;
   for (let i = 0; i < t.codes.length; i++) {
-    const [a, b, c, d] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
-    if (!(c > a) || (a + c) / 2 < box[0] || (a + c) / 2 > box[2] || (b + d) / 2 < box[1] || (b + d) / 2 > box[3]) continue;
+    if (!letterIn(t, i, box)) continue;
     if (!t.bold[i]) return false;
     any = true;
   }
@@ -78,7 +88,7 @@ export function figureRead(job: FigureJob): FigureStructures {
   // (its labels drawn as outlines: read against the system's letters the window drew, as Read as structure reads them - none where
   // its letters are written, as there)
   const known = job.known?.length && lettersAsShapes(drawn) ? job.known : undefined;
-  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
+  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b), blanksIn: (b) => blanksInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
   // (a figure that is a picture, its lines giving nothing: to be drawn and asked for again - once)
   const picture = !p && !read.structures.length && drawn.pictures.length ? { dpi: pictureDpi(drawn, job.figures[job.k], PICTURE_DPI, PICTURE_DPI_MOST) } : undefined;
   // (a picture drawn too small to read, nothing else read in its figure: lit along its lines where the pointer comes over them, a

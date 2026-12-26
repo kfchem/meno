@@ -147,6 +147,21 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     expect(rows(id)).toBe(2);
   });
 
+  it("holds its compounds in the PDF's order where an earlier page is read after a later one, in a state undone too", async () => {
+    readPage = async (p) => (p === 1 ? [{ figure: FIGURE, labels: [drawn(1, "2")] }] : []);
+    const { store, pdf, rows, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    // (an edit elsewhere, so that an undo has a state to go back to)
+    documentOf(store)!.edit("words", (d) => ({ ...d, captions: [{ id: 1, x: -50, y: 50, text: "a note" }] }));
+    labelsRead(SHA, 0, FIGURE, [drawn(0, "1")]);
+    await vi.waitFor(() => expect(rows(id)).toBe(2));
+    const numbers = () => documentOf(store)!.getState().sets!.find((b) => b.id === id)!.members!.map((m) => ("structure" in m ? m.record?.sources?.[0].label : undefined));
+    expect(numbers()).toEqual(["1", "2"]);
+    documentOf(store)!.undo();
+    expect(numbers()).toEqual(["1", "2"]);
+  });
+
   it("holds every structure its figures draw, numbered or not - one a figure the pointer reads later, numbering nothing, too", async () => {
     readPage = async (p) => {
       if (p !== 0) return [];

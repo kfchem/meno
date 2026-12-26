@@ -49,6 +49,8 @@ export class FakeContext {
   usedAt = 0;
   /** The casts of shadows, each by the scene they were cast in. */
   readonly casts: string[] = [];
+  /** The shadow maps its graphics memory holds: made as a light first casts (three.js's WebGLShadowMap), given back as they are disposed. */
+  readonly shadowMaps = new Set<THREE.WebGLRenderTarget>();
   constructor(readonly canvas: FakeCanvas) {}
   isContextLost(): boolean {
     return this.lost;
@@ -193,11 +195,24 @@ export class FakeRenderer {
   render(scene: THREE.Object3D): void {
     if (this.context.lost) return;
     (this.domElement as unknown as { win: FakeWindow }).win.used(this.context);
-    if (this.shadowMap.enabled && (this.shadowMap.autoUpdate || this.shadowMap.needsUpdate)) this.context.casts.push(scene.name);
+    if (this.shadowMap.enabled && (this.shadowMap.autoUpdate || this.shadowMap.needsUpdate)) this.cast(scene);
     this.shadowMap.needsUpdate = false;
     if (this.target) return;
     this.drewIn = { viewport: this.viewport, scissor: this.scissored ? this.scissor : null };
     this.domElement.holds = `${scene.name} tone ${this.toneMapping} clear ${this.clear_.alpha}`;
+  }
+  private cast(scene: THREE.Object3D): void {
+    const { casts, shadowMaps } = this.context;
+    casts.push(scene.name);
+    scene.traverse((o) => {
+      const light = o as THREE.DirectionalLight;
+      if (!light.isDirectionalLight || !light.castShadow) return;
+      light.shadow.map ??= new THREE.WebGLRenderTarget(light.shadow.mapSize.x, light.shadow.mapSize.y);
+      const map = light.shadow.map as THREE.WebGLRenderTarget;
+      if (shadowMaps.has(map)) return;
+      shadowMaps.add(map);
+      map.addEventListener("dispose", () => void shadowMaps.delete(map));
+    });
   }
   compile(): void {}
   compileAsync(): Promise<void> {

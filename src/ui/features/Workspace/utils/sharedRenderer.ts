@@ -193,10 +193,15 @@ export class ViewOf {
     return () => void this.heard.delete(heard);
   }
 
+  /** Its shadows cast anew at its next drawing: what they were cast in is gone, or holds another's. */
+  castAnew(): void {
+    this.shadowMap.needsUpdate = true;
+  }
+
   /** The renderer was made again: its shadows are cast anew, and those who hear of it told. */
   renewed(): void {
     this.renewals++;
-    this.shadowMap.needsUpdate = true;
+    this.castAnew();
     for (const f of [...this.heard]) f();
   }
 

@@ -241,6 +241,10 @@ stops being part of the work.
     waited for, and at most 24 tiles are kept under, those of the nearest
     levels first, so that panning and zooming a long while keeps no more
     than a few screens' worth.
+  - A tile let go gives back its texture at once and the bitmap it was put
+    up from a second later (`letPicGo`), its page by then drawn without it;
+    one that comes for a tile no longer asked for, or for a workspace
+    closed meanwhile, is closed as it comes.
   - Tiles are 1024 pixels a side, four on their way at once: a quarter as
     many requests as at 512, each carrying the page's part from PDFium
     to the window.
@@ -485,6 +489,11 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   joints shorter than 0.35 of the bond is no bond: its ends are one joint,
   where the lines into it cross, a double bond's two lines each kept on
   its own line.
+  A wedge's wide end is broad, and the line of the bond it meets may be
+  drawn out of its corner: a piece under 0.6 of the bond between the two,
+  met there by the wedge alone and running on along it within 30 degrees,
+  is that corner's and closed alike (`widePieces`) - kept, it made a
+  carbon more.
 - **How wide each piece is**, from how much ink lies across it, along it,
   to a fraction of a pixel. A piece is a **wedge** where its widths rise
   one way along it surely enough - Kendall's rank correlation of width
@@ -493,7 +502,10 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   narrow end half its wide end at most, its ends' widths those of the
   line most of its widths agree on, the median of the slopes between
   each two (H. Theil, Proc. K. Ned. Akad. Wet. 53 (1950) 386-392; P. K.
-  Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). Ranks, not a straight
+  Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). A piece between two
+  joints, both its ends hidden by the lines meeting there, needs the rank
+  correlation at 0.4: under it the piece is drawn bold, its way not known,
+  and that is said. Ranks, not a straight
   line's fit (2026-11-18): at 300 dpi the widths are measured a line
   apart and the pixels' grid makes them uneven by a fifth, so the fit
   failed most wedges.
@@ -649,7 +661,9 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   ten degrees of a line, is unsure and says one bond may have been read
   as two: a skeletal drawing sets carbons in line only on a triple bond
   or cumulated double bonds, and a bond traced broken reads so - an extra
-  CH2 in a chain or a ring. Ethyne's, a nitrile's, an allene's and a
+  CH2 in a chain or a ring. So is one whose two bonds lie within thirty
+  degrees of a line and are together no longer than 1.3 bonds: a wedge
+  traced as two lines bends more. Ethyne's, a nitrile's, an allene's and a
   cumulene's straight carbons are not said.
 - **A label lost** (2026-11-19): read from a picture, two carbons with
   no label and one bond each, whose bonds carried on past them cross
@@ -678,6 +692,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   atoms not bonded to each other and within 0.35 of a bond of each other
   are both unsure and say they may be one atom, its bonds traced apart -
   a ring so read gains a carbon, or opens. They are not merged.
+- **A cage's corner with no wedge**: read from a picture, a carbon in
+  a bridged ring system with three single bonds, all in its rings and
+  leading to three different neighbours, that has no wedge or hash though
+  two atoms or more of the system have theirs, is unsure and says how its
+  bonds point was not read (`bareInCage`). A cage drawn in perspective
+  tells such a corner by how it lies alone - paeoniflorin's two - and the
+  reading, which takes wedges and hashes, leaves it with no arrangement.
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -2771,7 +2792,17 @@ mention a number, and the card.
   at, read as an atom bonded to the arrow - is passed over, and the word
   is the nearest other structure's (2026-11-20). It is the
   nearest structure's, and none where an arrow or a
-  "+" lies nearer it: a scheme's conditions ("2"), a step's number. A word
+  "+" lies nearer it: a scheme's conditions ("2"), a step's number. Nor is
+  a piece of a name set in another weight or as a word of its own (the 4
+  of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol"), an
+  amount or an ordinal set with no space (5ml, 10mg, 3eq, 2nd; a 2h, set
+  plainly, may be hours, and is a number only where the figure names another
+  of its family, a 2a or a 2g, or its line says its R: `mayBeHours`), or a
+  table's row: plain numbers in a
+  column from 1 on, two or more, each with two words or more apart to its
+  right and no "=" among them (`tableRows`). A structure within 1.2 bonds
+  of one of twice its bonds or more is a piece of it, read apart, and takes
+  no number: it is the whole's, or nobody's (`piecesBeside`). A word
   much shorter than the figure's other words (under 0.7 of their usual
   height: a superscript, a footnote's mark) is none - their usual height
   measured of its words alone, not of a structure's atoms' labels set as
@@ -2803,7 +2834,9 @@ mention a number, and the card.
   for 12a, "1 01" for 101; never "12 h", "1 23 45", "3 80 °C"). A single
   capital letter, then the number, a comma and its yield or ratio, is a
   method's letter before it ("B 12, 80%": 12; "B 12" alone is none). None in
-  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4"), after
+  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4", or one
+  that says what is made, "Synthesis of X (6)": its number names the
+  product, wherever that is drawn), after
   a comma followed by a digit that is no yield or ratio ("2, 3", "10, 20
   nm"), before a ratio's colon ("1:1 d.r."), a yield alone ("85%"), two
   numbers ("12 (13)"), or a sentence ending in one in parentheses (more
@@ -2817,12 +2850,16 @@ mention a number, and the card.
   number they make (its primes not counted) are separate numbers; a formula's subscript is none, as above; and the words
   set on its line (middles within 0.3 of its height, gaps within one
   height) are read with it as one line, which must give the same number -
-  "see (1) then" gives none. Each structure then wishes for the numbers in
+  "see (1) then" gives none. Two captions side by side that each begin with
+  their number and say more ("10 R = Me", "11 R = Et") are lines of their
+  own, however near. Each structure then wishes for the numbers in
   its places, never one an arrow or a "+" lies nearer than the structure
   does: below it - the number's top from 0.3 of a bond inside the box's
   foot (a group hanging below) to 2.5 bonds below it, its middle within the
-  structure's breadth widened half a bond each side, the first or second
-  line of its word, and between the two no other structure and no line of
+  structure's breadth widened half a bond each side (for a number at the
+  head or the end of a line longer than the structure is wide, the line's
+  middle, within a bond of the structure's), the first or second line of its
+  word - or, alone on its line, after a name of up to three - and between the two no other structure and no line of
   another word at least 0.85 of the figure's usual line high (a bold
   number is set apart by its weight and passes); else level beside it, its
   middle within the structure's height, within a bond of its box and not
@@ -2844,7 +2881,16 @@ mention a number, and the card.
   structure's box, set plain, is an atom's locant - none - where that
   structure won another number and the inside one is shorter than 0.85 of
   it, or the won one's line is set (partly) bold; a bold number inside the
-  box stays, as one set under a hanging group is. Each structure read with
+  box stays where it stands in the room beside a hanging group, and is a
+  position's too where it lies on the structure's lines and the number won
+  stands under it, bold. Plain numbers inside one structure's box, two or
+  more, and a row of three plain numbers or more on a line, two or more of
+  them across one structure's breadth - a spectrum's positions, its axis -
+  are positions, and number nothing (`locantRows`). So is one plain number
+  alone, by a structure or inside its box and no higher than it has atoms,
+  where every other number of the figure's structures is set bold
+  (`maybePosition`); where nothing tells it from a compound's number, it is
+  taken as one. Each structure read with
   no number left takes the caption it won, unless the reading above gives
   that same number there to another structure.
 
@@ -3041,7 +3087,14 @@ certainty from the set's own port, those to check from its *To check*.
   and the head says how many there are ("3 figures are pictures"), their
   pages where the pointer rests on it. Chosen again, the same set is
   opened, any page left gone through again, and filled on from where it
-  was.
+  was. On the page, too, its structures lie in the PDF's order, by page and
+  then down and across it, in whatever order the pages were read: one found
+  later on an earlier page goes in at its place, those after it moving on.
+  Once a person has a layout of their own there - a structure moved, taken
+  out, put in, drawn to another size, words set among them, or more asked
+  for of a conversation - what the set holds stays where it lies, and new
+  ones come under it, in that order (`utils/compoundSetPage`
+  `compoundsFilled`).
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
     drawn from the PDF, never a number Meno writes. Its letters are as tall

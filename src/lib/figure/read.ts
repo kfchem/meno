@@ -1493,6 +1493,10 @@ export const DOT_LARGE = "A large dot is drawn by it: read as an unpaired electr
 export const ROUND_UNREAD = "A circle or a dot is drawn at it that is not read: what it stands for is left out.";
 /** What a ring's bonds say with something round drawn in it that is not its aromatic circle. */
 export const MARK_IN_RING = "A circle or a mark drawn in the ring is not read: the ring may be aromatic, or bonded there.";
+/** A group whose place on a ring is left open, as its letter is set over the ring: R, R1, R', Ar, X. */
+const GROUP_LETTER = /^(R|Ar|X)[\d'\u2032\u00b9\u00b2\u00b3]{0,2}$/;
+/** Said of a ring such a letter stands in. */
+export const GROUP_IN_RING = "A group's letter stands in the ring and is not read: which atom it is bonded to is not drawn.";
 
 /** How far an ion is set from the structure at most - or from the ion before it, in a row of them - in bonds, the gap between them. */
 const ION_BY = 2.5;
@@ -2561,6 +2565,15 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       if (off > UNREAD_BY * bond && !(reads(labelText(w, reads)) && dot(unit(other, a), unit(a, centre(w.box))) > 0.5)) return;
       atoms[i] = { ...a, unsure: [...(a.unsure ?? []), LETTERS_UNREAD] };
     });
+  });
+  // (nor a group's letter set over a ring with no bond to any one of its atoms - an R in the ring's middle: the ring's bonds say it. A
+  //  ring's own name, A to D, is none)
+  words.forEach((w, k) => {
+    if (traced || atomOfWord.has(k) || isNumber[k] || !GROUP_LETTER.test(labelText(w, reads))) return;
+    for (const c of (cycles ??= smallCycles(atoms.length, bonds))) {
+      if (!within(centre(w.box), c.map((i) => atoms[i]))) continue;
+      for (const b of bonds) if (c.includes(b.a) && c.includes(b.b) && !b.unsure?.includes(GROUP_IN_RING)) b.unsure = [...(b.unsure ?? []), GROUP_IN_RING];
+    }
   });
   // (and no ink at an atom left out unsaid: a line, a wedge or a short mark that nothing above took, on no bond read, beside a bond
   //  or at an atom - a second line drawn too short or too far off, a bond's piece, a hash too short to be told: said there)

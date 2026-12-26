@@ -63,6 +63,13 @@ describe("a figure's job, read: the weight of the page's letters reaches the com
     expect(row([["From the alcohol 12, 64%", false]])).toEqual([]);
   });
 
+  it("tells a word before or after the number by the blank in either's box, and a name's piece by there being none", () => {
+    expect(row([["alcohol", false], [" 12", true], [", 64%", false]])).toEqual(["12"]);
+    expect(row([["12 ", true], ["lactam", false]])).toEqual(["12"]);
+    expect(row([["L", false], ["4", true]])).toEqual([]);
+    expect(row([["24", true], ["l", false]])).toEqual([]);
+  });
+
   it("reads the bold number before its plain yield, and the number heading a plain line", () => {
     expect(row([["21", true], [", 83%, 1:1 d.r.", false]])).toEqual(["21"]);
     expect(row([["21, 83%, 1:1 d.r.", false]])).toEqual(["21"]);

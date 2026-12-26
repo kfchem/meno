@@ -33,6 +33,14 @@ describe("a compound's number mentioned in the text, in the shapes beyond a numb
 });
 
 describe("a compound's number mentioned in the text", () => {
+  it("is a 2h in parentheses after a word only where the page names another of its family: else it may be hours", () => {
+    const label = (text: string, bold: string[] = []) => mentionAt(line(text, bold), at(text, "2h"))?.label;
+    expect(label("Heating at reflux (2h) gave an oil.")).toBeUndefined();
+    expect(label("Heating at reflux (2h) gave an oil.", ["2h"])).toBe("2h");
+    expect(label("The lactam (2h) was made as the amide (2a) was.")).toBe("2h");
+    expect(label("The compound 2h was an oil.")).toBe("2h");
+  });
+
   it("is a number of that shape set bold", () => {
     const text = "Ketone 12 gave 13a in 2 h.";
     const t = line(text, ["12", "13a"]);

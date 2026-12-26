@@ -585,16 +585,13 @@ describe("a structure's caption, sought from the structure's side", () => {
     expect(labelled(pair(), [cap])).toEqual([["12", "0:0"]]);
   });
 
-  it("takes a plain smaller number inside the box for an atom's locant where a caption lies below; a bold one, or one with none below, stays", () => {
+  it("takes a plain smaller number inside the box for an atom's locant where a caption lies below; one with none below stays", () => {
     const st = zigzag("0:0", 100);
     const locant = { text: "4", box: [120, 301, 124, 307] as B };
     const caption = { ...under("7", st, 6), bold: true };
     expect(labelled([st], [locant, caption])).toEqual([["7", "0:0"]]);
-    // (as today's reading: both)
-    expect(labelled([st], [{ ...locant, bold: true }, caption])).toEqual([
-      ["4", "0:0"],
-      ["7", "0:0"],
-    ]);
+    // (a bold one too, where it lies on the structure's lines: one number to a structure)
+    expect(labelled([st], [{ ...locant, bold: true }, caption])).toEqual([["7", "0:0"]]);
     expect(labelled([st], [locant])).toEqual([["4", "0:0"]]);
   });
 

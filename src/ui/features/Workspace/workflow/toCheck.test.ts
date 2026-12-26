@@ -39,7 +39,12 @@ function ethanol(unsure?: "atom" | "bond"): Model {
   return { atoms, bonds };
 }
 
-const source = (n: number, unsure?: string): CompoundSource => ({ at: regionText(sha, n % 9, [10, 20, 60, 70]), caption: regionText(sha, n % 9, [30, 72, 34, 78]), label: String(n), ...(unsure ? { unsure } : {}) });
+/** Where compound `n` is drawn in the PDF, its number under it: nine to a page, one under the other, in the order of their numbers - the order a set of them has. */
+function source(n: number, unsure?: string): CompoundSource {
+  const page = Math.floor((n - 1) / 9);
+  const down = 70 * ((n - 1) % 9);
+  return { at: regionText(sha, page, [10, 20 + down, 60, 70 + down]), caption: regionText(sha, page, [30, 72 + down, 34, 78 + down]), label: String(n), ...(unsure ? { unsure } : {}) };
+}
 
 /**
  * Forty compounds of a PDF, numbered 1 to 40, three of them to check: 7,

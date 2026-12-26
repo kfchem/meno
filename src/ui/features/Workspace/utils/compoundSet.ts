@@ -288,6 +288,12 @@ export function rowPlaceKey(sources: readonly CompoundSource[], pdfs: readonly s
   return first;
 }
 
+/** Two rows, by their sources, in the PDF's order (`rowPlaceKey`) - those of one place, a family's drawn once, by their numbers; one in no place last. */
+export function byPlace(a: readonly CompoundSource[], b: readonly CompoundSource[], pdfs: readonly string[] = []): number {
+  const [p, q] = [rowPlaceKey(a, pdfs) ?? Infinity, rowPlaceKey(b, pdfs) ?? Infinity];
+  return p !== q ? (p < q ? -1 : 1) : naturally(rowNumberKey(a) ?? "", rowNumberKey(b) ?? "");
+}
+
 /** Pages as a row says them: "p. 3", "p. 3 · also p. 7, p. 12". */
 export function pagesSaid(pages: readonly number[]): string {
   if (!pages.length) return "";
