@@ -20,6 +20,7 @@ import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
 import { changesCounted, goneOf } from "./changesSaid";
+import { proposedOf } from "../workflow/asked";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
 import { answer, changeSetOf, notLet, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
@@ -512,6 +513,7 @@ function talk(ws: Ws, id: number, patch: Partial<EditorState["talking"][number]>
 /** What a set's changes so far show: lit, deleted and drawn faint, and counted in words - as a turn's do. */
 const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">) => ({
   lit: soFar.lit,
+  proposed: soFar.pages && proposedOf(soFar.pages.was, soFar.pages.now),
   gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
   changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
 });

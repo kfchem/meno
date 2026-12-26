@@ -32,6 +32,7 @@ import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../.
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
+import { answerTo, asks, askedKept, questionOf } from "../../workflow/asked";
 import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
@@ -57,7 +58,7 @@ import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { setRan, setRunning } from "../../workflow/model";
-import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, type PluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, type PluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
@@ -73,7 +74,7 @@ import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
 import { askerFor } from "../../workflow/configurationsAsker";
-import type { DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
+import type { AskedQuestion, DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
 import { askOf, CANVAS_LOOK, finishEntry, looksOffered } from "../../render/renderOptions";
 import { handOff, stepRefused, withPresets } from "../../render/presets";
 import { progressOf, SCENE } from "../../render/renders";
@@ -96,6 +97,9 @@ const STARTED_BEFORE_MS = 60_000;
 const STOP_WAIT_MS = 15_000;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** What a step inside a Repeat says that is set to ask (workflow/asked). */
+const ASKS_NOT_IN_REPEAT = "Inside a Repeat it cannot ask: choose Every stereoisomer or Set aside";
 
 /** What a step says that is asked to work, or give, as only Meno's own steps can on structures drawn. */
 const ON_DRAWN = "Not on structures drawn: only Meno's own steps take or give them";
@@ -519,8 +523,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * *Stereoisomers*, Meno's (workflow/stereoisomers): each structure drawn
    * asked of the plugin that finds stereoisomers, one at a time - what it
    * perceives, then what it makes as Meno asks - kept as drawn, made into
-   * its stereoisomers, or set aside, saying why. Its card says how many it
-   * has been through; stopped, it stops asking, and nothing is put in. With
+   * its stereoisomers, or set aside, saying why - or, where it asks, left
+   * waiting for the chemist's answer with its question, in none of its exits,
+   * the rest going on (workflow/asked); one answered already carried out as
+   * answered. Its card says how many it has been through; stopped, it stops asking, and nothing is put in. With
    * no such plugin at hand without setting one up, nothing is done, saying
    * so.
    */
@@ -535,6 +541,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const by = rolePlugin("stereoisomers");
     if (!by || !(await chemAtHand("stereoisomers"))) return void fail(id, "No plugin finds stereoisomers", at, key);
     const own = stepValues(step);
+    // (a question inside a Repeat would be asked anew in every pass)
+    if (asks(step.kind, own) && repeatHolding(d, id) != null) return void fail(id, ASKS_NOT_IN_REPEAT, at, key);
     const program = by.uses?.[0]?.name ?? by.name;
     const working = (patch: { done: number } | null) =>
       set((prev) => {
@@ -543,14 +551,31 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         else delete rest[id];
         return { ...prev, menoWorking: rest };
       });
-    const answers: DrawnAnswer[] = [];
+    const answers: (DrawnAnswer | null)[] = [];
+    const asked: AskedQuestion[] = [];
+    const met = new Set<string>();
     let stopped = false;
     working({ done: 0 });
     try {
       const chem = await chemWorker("stereoisomers");
       for (const [k, e] of entries.entries()) {
         if ((stopped = menoStops.has(id))) break;
-        answers.push(await stereoisomersAnswer(chem, drawnBlocksOf(e.drawn, e.drawn.atoms.map((a) => a.id)).map((b) => b.molblock), own, program));
+        const blocks = drawnBlocksOf(e.drawn, e.drawn.atoms.map((a) => a.id));
+        const a = await stereoisomersAnswer(chem, blocks.map((b) => b.molblock), own, program);
+        if (!("ask" in a)) answers.push(a);
+        else {
+          // (its atoms by their places in the structure drawn, which the blocks may have in another order)
+          const places = new Map(e.drawn.atoms.map((x, i) => [x.id, i]));
+          const at = blocks.flatMap((b) => b.atoms.map((x) => places.get(x) ?? -1));
+          const known = (i: number) => (at[i] ?? -1) >= 0;
+          const q = questionOf(e, { ...a.ask, atoms: a.ask.atoms.filter(known).map((i) => at[i]), bonds: a.ask.bonds.filter((b) => b.every(known)).map(([p, r]) => [at[p], at[r]]) });
+          met.add(q.key);
+          const given = answerTo(step.answers, q);
+          const done = given ? asAnswered(a, given.choice, given.by) : null;
+          // (one structure that came in twice, from two sets: one question, its answer both rows')
+          if (!done && !asked.some((o) => o.key === q.key)) asked.push(q);
+          answers.push(done);
+        }
         working({ done: k + 1 });
       }
     } catch (e) {
@@ -567,7 +592,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
       return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
-    return putDrawn(id, at, key, "stereoisomers", entries, answers, by);
+    // (those that wait: in none of its exits)
+    const said = entries.flatMap((e, i) => (answers[i] ? [{ e, a: answers[i] }] : []));
+    // (one that does not ask meets no question: the answers it has are left as they are, for when it asks again)
+    return putDrawn(id, at, key, "stereoisomers", said.map((x) => x.e), said.map((x) => x.a), by, asks(step.kind, own) ? { asked, met } : undefined);
   }
 
   /**
@@ -1328,6 +1356,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * What a step on structures drawn made of each, put in as its results: each kept as drawn - with what the step
    * worked out of it - made into others (drawn as Meno draws a SMILES's, each with which of how many it is), or set
    * aside saying why. `maker`: the plugin that worked them out or made them.
+   * `left`: the questions it left waiting, kept with the run, and every one
+   * it met, by which its answers are settled (workflow/asked).
    */
   async function putDrawn(
     id: number,
@@ -1337,6 +1367,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     entries: readonly DrawnEntry[],
     answers: DrawnAnswer[],
     maker: Pick<PythonPlugin, "id" | "version" | "uses">,
+    left?: { asked: readonly AskedQuestion[]; met: ReadonlySet<string> },
   ): Promise<void> {
     const plugin = maker;
     const step = { kind };
@@ -1371,14 +1402,16 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     //  never as its own, which stay to be worked out. That one's own made from another: what it carried of that one
     //  carried as it is, one level - of the structure it was made from still, at a remove - its own values over
     //  them, and which of how many it was left out)
-    const madeRecord = (e: DrawnEntry, k: number, a: { made: string[]; smiles?: string[]; properties?: Record<string, DrawnValue> }): DrawnRecord => {
-      const by: By = { plugin: plugin.id, version: plugin.version, ...(program ? { program } : {}), method: `${kindInfo(step.kind).name}: ${a.made.length} made of one` };
+    const madeRecord = (e: DrawnEntry, k: number, a: DrawnMade): DrawnRecord => {
+      const by: By = { plugin: plugin.id, version: plugin.version, ...(program ? { program } : {}), method: `${kindInfo(step.kind).name}: ${a.chosen?.of ?? a.made.length} made of one` };
       const said = (value: string): Property => ({ value, unit: "none", status: "computed", by });
       const parents = madeFrom(e.record);
       return {
         ...(e.record?.from?.length ? { from: e.record.from } : {}),
         properties: {
-          made: said(`${k + 1} of ${a.made.length}`),
+          made: said(a.chosen ? `${a.chosen.at + 1} of ${a.chosen.of}` : `${k + 1} of ${a.made.length}`),
+          // (its configuration the person's to say, not worked out: on its record, for a Filter to go by)
+          ...(a.chosen ? { configuration_chosen: { value: a.chosen.by ? "chosen in a conversation, kept by you" : "chosen by you", unit: "none" as const, label: true as const, status: "computed" as const } } : {}),
           ...(a.smiles ? { smiles: said(a.smiles[k]) } : {}),
           // (what the step worked out of each it made: a C=N whose E/Z it left alone, say, and why)
           ...Object.fromEntries(Object.entries(a.properties ?? {}).map(([name, p]) => [name, valueOf(p)])),
@@ -1411,7 +1444,16 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       else if ("made" in a) made[i].forEach((m, k) => kept.push({ place: kept.length, drawn: m.drawn, record: madeRecord(e, k, a) }));
       else aside.push({ ...e, record: { ...carried(e), status: { aside: a.aside } } });
     });
-    edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
+    edit("run step", (x) => {
+      const as = (input: string) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers, left?.asked.length) }, input, { ...w, byOf, now: at });
+      const was = stepOf(x, id);
+      if (!left || !was) return as(key);
+      const ran = askedKept(as(key), id, left.asked, left.met);
+      // (an answer dropped as this run ends is no change of what it ran on: its key is of the answers it leaves)
+      const now = stepOf(ran, id)!;
+      if (inputKey(x, was, "meno") !== key) return ran;
+      return setRan(ran, id, { ...now.ran!, input: inputKey(x, { ...was, answers: now.answers }, "meno") });
+    });
   }
 
   /**

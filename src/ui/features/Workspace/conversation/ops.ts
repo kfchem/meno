@@ -61,7 +61,9 @@ export function updateConversation(doc: WorkspaceDocument, id: number, patch: Co
 export function removeConversations(doc: WorkspaceDocument, ids: Iterable<number>): WorkspaceDocument {
   const gone = new Set(ids);
   if (!doc.conversations?.some((c) => gone.has(c.id))) return doc;
-  return { ...doc, conversations: doc.conversations.filter((c) => !gone.has(c.id)) };
+  // (a step's questions handed to one of them: to none, so that no other is taken for it)
+  const steps = doc.steps?.some((s) => s.handed != null && gone.has(s.handed)) ? { steps: doc.steps.map((s) => (s.handed != null && gone.has(s.handed) ? (({ handed: _h, ...rest }) => rest)(s) : s)) } : {};
+  return { ...doc, ...steps, conversations: doc.conversations.filter((c) => !gone.has(c.id)) };
 }
 
 /** `doc` with what was said and sent added to the conversation `id`, where it is. */

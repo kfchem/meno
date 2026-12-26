@@ -23,6 +23,7 @@ import { POINT, pointFor } from "../../../../lib/pdf/layout";
 import { acceptWorkspace3d, type Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
 import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, PictureKept, TextOf, WorkflowStep } from "../store/types";
 import { collectionHash, setMembers, structuresOf } from "../workflow/entries";
+import { conversationsNumbered } from "../workflow/asked";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
@@ -174,6 +175,8 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const without = <M extends Pick<Drawn, "atoms" | "bonds">>(m: M): M => ({ ...m, atoms: m.atoms.filter((a) => !atomsNotKept.has(a.id)), bonds: m.bonds.filter((b) => !atomsNotKept.has(b.a) && !atomsNotKept.has(b.b)) });
   const state = atomsNotKept.size ? { ...kept3d, model: without(given.model), ...(given.fullModel ? { fullModel: without(given.fullModel) } : {}) } : kept3d;
   const moleculeAt = new Map(state.molecules3d.map((m, i) => [m.id, i]));
+  // (its conversations by their places, from 1: a file's are numbered again as it opens, and a step's questions stay handed to the one they were)
+  const placeSaved = (id: number) => { const at = (state.conversations ?? []).findIndex((c) => c.id === id); return at < 0 ? undefined : at + 1; };
   const pictureAt = new Map((state.pictures ?? []).map((p, i) => [p.id, i]));
   // (each set's members by what a file can say them by: a structure by its atoms' ids, kept; a molecule or a picture by its place in its list)
   // (the atoms a step put on the page, of those written: one not written - a set kept out of the file - could be another's once the file is opened and numbering goes on)
@@ -243,7 +246,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (words that belong to a molecule in 3D, by its place among them - as a text is of one)
       ...(state.captions.length ? { captions: state.captions.map((c) => tieRenumbered(c, (id) => id, (id) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; })) } : {}),
       molecules3d,
-      ...(state.sets?.length || state.steps?.length ? { sets: savedSets, steps: withKeptJobs(state.steps ?? [], jobs), wires: state.wires ?? [] } : {}),
+      ...(state.sets?.length || state.steps?.length ? { sets: savedSets, steps: conversationsNumbered(withKeptJobs(state.steps ?? [], jobs), placeSaved), wires: state.wires ?? [] } : {}),
       ...(state.docStyle ? { style: state.docStyle } : {}),
       // (its styles in 3D, each whole: it opens the same on any computer)
       ...(state.docStyle3d ? { style3d: state.docStyle3d } : {}),
@@ -637,7 +640,10 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (its atom maps between structures: one that does not read is left out, and said)
   const structureMaps = readStructureMaps(r.structureMaps);
   for (let k = 0; k < structureMaps.left; k++) leftOut("structureMap");
-  const conversations = readConversations(r.conversations, () => leftOut("conversation"));
+  // (and a step's questions handed to one: to it by its number as it opens - store/slices/modelSlice `openWorkspace` -, those that do not read counted out)
+  const conversationsAt: number[] = [];
+  const conversations = readConversations(r.conversations, () => leftOut("conversation"), (at) => conversationsAt.push(at));
+  const placeRead = (place: number) => (conversationsAt.includes(place - 1) ? conversationsAt.indexOf(place - 1) + 1 : undefined);
   // (what a slide's steps name of its PDFs and texts, by the places of those that read)
   const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: [...textAt.keys()] })));
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
@@ -645,7 +651,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
-    ...(workflow ? { workflow } : {}),
+    ...(workflow ? { workflow: { ...workflow, steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),
     ...(style !== undefined ? { style } : {}),
     ...(acceptWorkspace3d(r.style3d) ? { style3d: acceptWorkspace3d(r.style3d)! } : {}),
     aromaticEnabled: r.aromaticEnabled === true,

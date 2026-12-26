@@ -1050,6 +1050,70 @@ step's options are its own: it starts with the defaults Settings,
 in it changes it alone - the defaults are set in Settings and nowhere
 else (decided: 17).
 
+### A step that asks
+
+*Stereoisomers* set to *Stereo left open: Ask* asks the chemist which
+stereoisomer is meant, and only of the structures that leave something open.
+*Every stereoisomer* stays the default: nothing is asked unless it is chosen.
+
+- **A row that is open waits; the rest goes on.** It is in none of the
+  step's exits. The step ends done, its line saying *4 kept · 3 to answer*,
+  and the steps after it run on what came out. No job waits: a question is
+  data, kept with the run that left it (`StepRan.asked`, workflow/asked), so
+  that Undo of a run, an earlier run shown again and a file opened bring back
+  that run's questions, with no run.
+- **The card** stands under the step's (components/QuestionCard2D): three
+  rows at a time, each as it is drawn, what is open in it highlighted and
+  said, its number, and one row of choices that opens in place - each
+  stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  R and S are not shown. Its drawing pressed, the view goes to the structure
+  on the page. Where more than three wait, one row answers them all, saying
+  how many structures *Every stereoisomer* would make. What is put on the
+  page keeps clear of the card (workflow/place).
+- **The card is drawn with the page**, by WebGL, as a conversation's card is
+  (pageGl/questionCard, by `PageLayer`; WORKSPACE.md, *Drawn by WebGL*), each
+  row's structure by the drawing's own layers, no larger than its place holds
+  (components/CardDrawing2D): all of it scales with the page. The wheel over it
+  zooms; the rows past the three are reached by *Earlier* and *Later*. A row
+  pointed at lights its structure on the page. What an open row offers is
+  drawn the same way, so that it is as sharp as the rest at every zoom; over
+  each answer lies an unseen button, HTML, that the hand, a keyboard and a
+  screen reader reach. The rows under them move down, and back, eased, and a
+  row answered goes with its answers, both as strong as each other. What is
+  open in a structure is said whole, on as many lines as it takes.
+- **An answer** is one step of the history, however many rows it answers. It
+  is kept with the step (`WorkflowStep.answers`) and is part of what the step
+  runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
+  *Run* carries it out. The structure made says *chosen by you* on its record
+  (`configuration_chosen`), and which of how many it is.
+- **Handed to a conversation**, by the person and on the card: *Hand to a
+  conversation* at its foot opens on those whose frame holds the step, each
+  lit on the page as it is pointed at, and *Take back* ends it. That one
+  conversation reads the questions and proposes answers
+  (docs/CONVERSATIONS.md, *A step's questions*). A proposal stands under its
+  row's choices on the light a conversation's changes have - the answer drawn
+  or in words, why in a line, *Keep* and *Discard* - and folds away while the
+  row is open. A question left open with a reason says *Left open* and the
+  reason. Two or more are kept or discarded at the card's foot as well, all at
+  once. A proposal is no answer: the row waits as before, the step does not
+  say *Changed*, and nothing runs on it until it is kept. Kept or discarded,
+  one row or all, is one step of the history; a structure made of one kept
+  says *chosen in a conversation, kept by you* on its record.
+- **What an answer holds for** is the question's key: the row by its lasting
+  id, the atoms and bonds asked about, and the answers there are. A structure
+  moved, or an edit elsewhere, changes none of them. A structure drawn as
+  another asks nothing until the next run, and is then asked about anew. An
+  answer no question matched in two runs that asked, one after the other, is
+  dropped; set to do otherwise, the step keeps its answers for when it asks
+  again. A structure that comes in twice, from two sets, is asked about once,
+  and the answer is both rows'. A procedure saved of the step has none of its
+  answers.
+- **Not asked**: what is set aside for another reason (an allene's axis, more
+  than *At most*, too long to examine). Of a structure with AND or OR groups
+  only *Every stereoisomer* and *Set aside* are offered, its halves being no
+  answers to what is left open. Inside a Repeat the choice is not offered,
+  and a step set to ask before it was put there says that it cannot.
+
 ### Selected, then opened
 
 A step and a set are selected by a click, as everything on the page is,
@@ -3897,7 +3961,10 @@ page could not be read after one run.
     the way down past all and back is no less over than the way straight
     in, only longer (where one of its ends lies within half a bond of
     another frame, frames laid over each other, by how many of its points
-    are over, as before). It never goes out past both its ends and
+    are over, as before). Where its input lies nearer than a bond to where
+    it leaves, too near for the curve - a step put down on the edge of its
+    set, or up against it and about level - it goes straight there: there is nothing to go
+    round between them. It never goes out past both its ends and
     back again round nothing (look `doublesBack`): where the way chosen
     would - every way passing too near something, as a gap of less than a
     bond between a card and the set beside it - it goes straight across

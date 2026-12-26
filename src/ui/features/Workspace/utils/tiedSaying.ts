@@ -4,7 +4,9 @@
  * of sight once it is not - taken away by an undo, deleted, or changed by
  * any edit to its atoms or their bonds - and shown again as an undo or a
  * redo brings it back as it was, with nothing said of its own about either.
- * A warning about no atoms is tied to nothing, and shown as any other.
+ * A warning about a molecule in 3D (a formula of it refused) is shown while
+ * the molecule is on the page (`aboutMolecule`). A warning about no atoms is
+ * tied to nothing, and shown as any other.
  * Plain, to be tested without a page; the line itself is utils/alerts.
  *
  * "As it was" is told by the very atoms and bonds of the drawing as it was
@@ -113,12 +115,20 @@ export function tiedAfter(t: Tied, model: Drawn): Tied {
   return { ...t, atomAt: atomAt ?? t.atomAt, seenAtoms: model.atoms, seenBonds: model.bonds, hidden };
 }
 
+/** A warning about a molecule in 3D, by its id, and whether the molecule is off the page now. */
+type AboutMolecule = { text: string; molecule: number; hidden: boolean };
+
+/** A warning about molecule `molecule` of a page's `molecules` in 3D: out of sight while it is not among them - taken away by an undo or deleted -, whatever is done to it meanwhile. */
+export function aboutMolecule(text: string, molecule: number, molecules: readonly { id: number }[] | undefined): AboutMolecule {
+  return { text, molecule, hidden: !molecules?.some((m) => m.id === molecule) };
+}
+
 /** No atoms: what a warning is about where it is about none, or is out of sight. */
 const NO_ATOMS: readonly number[] = [];
 
 /**
  * The chemistry's line (`said`, `setSaid`) with warnings tied to what they
- * are about (`sayAbout`): `shown`, what the line shows now - nothing while
+ * are about (`sayAbout`; `sayAboutMolecule`, one in 3D): `shown`, what the line shows now - nothing while
  * the one said is out of sight; `about`, the atoms the one shown is about. Any other words put in the line, or none
  * (its X), end the tie.
  */
@@ -126,13 +136,20 @@ export function useTiedSaying(
   doc: DocumentStore<WorkspaceDocument> | undefined,
   said: string | null,
   setSaid: (text: string | null) => void,
-): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>) => void; about: readonly number[] } {
-  const [tied, setTied] = useState<Tied | null>(null);
+): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>) => void; sayAboutMolecule: (text: string, molecule: number) => void; about: readonly number[] } {
+  const [tied, setTied] = useState<Tied | AboutMolecule | null>(null);
   const held = useRef(tied);
   held.current = tied;
   const sayAbout = useCallback(
     (text: string, atoms: Iterable<number>) => {
       setTied(doc ? tiedTo(text, atoms, doc.getState().model) : null);
+      setSaid(text);
+    },
+    [doc, setSaid],
+  );
+  const sayAboutMolecule = useCallback(
+    (text: string, molecule: number) => {
+      setTied(doc ? aboutMolecule(text, molecule, doc.getState().molecules3d) : null);
       setSaid(text);
     },
     [doc, setSaid],
@@ -143,11 +160,12 @@ export function useTiedSaying(
     return doc.subscribe(() => {
       const t = held.current;
       if (!t) return;
-      const next = tiedAfter(t, doc.getState().model);
+      const { model, molecules3d } = doc.getState();
+      const next = "molecule" in t ? aboutMolecule(t.text, t.molecule, molecules3d) : tiedAfter(t, model);
       held.current = next;
       if (next.hidden !== t.hidden) setTied(next);
     });
   }, [doc, live]);
   const shown = live && !tied.hidden;
-  return { shown: live && tied.hidden ? null : said, sayAbout, about: shown ? tied.ids : NO_ATOMS };
+  return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, about: shown && "ids" in tied ? tied.ids : NO_ATOMS };
 }

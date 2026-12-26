@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { follow, TAU } from "../../../theme/motion";
-import { CARD_W, goneRound, setGives, stepTakes, wireRoute } from "./look";
+import { CARD_W, goneRound, setGives, stepTakes, WIRE_ROOM, wireRoute } from "./look";
 
 const p = { x: 0, y: 0 };
 const q = { x: 30, y: 0 };
@@ -31,6 +31,32 @@ describe("a wire's way, worked out once", () => {
     const wasBelow = wireRoute(p, q, { from, to }, [between], "below");
     expect(wasAbove).not.toBe(fresh);
     expect(wasBelow).not.toBe(wasAbove);
+  });
+});
+
+describe("a wire from a set to a step put down on its edge", () => {
+  const L = WIRE_ROOM;
+  const set = { x0: 0, x1: 20 * L, y0: -4 * L, y1: 4 * L };
+  /** The way in to a step whose card's left side is `dx` right of the set's right side, its input `dy` above the set's port. */
+  const into = (dx: number, dy: number, lead?: number) => {
+    const p = { x: set.x1, y: 0 };
+    const q = { x: p.x + dx, y: dy };
+    const card = { x0: q.x, x1: q.x + 3 * L, y0: q.y - L, y1: q.y + 0.4 * L };
+    const { pts } = wireRoute(p, q, { from: set, to: card, ...(lead ? { lead } : {}) }, [set, card]);
+    const long = pts.reduce((s, a, i) => (i ? s + Math.hypot(a.x - pts[i - 1].x, a.y - pts[i - 1].y) : 0), 0);
+    return { pts, p, q, long };
+  };
+
+  it("goes straight into it where the two ports are nearer than a bond, not round the set and through it", () => {
+    for (const [dx, dy, lead] of [[-0.15, 0.02], [-0.5, 0.6], [0, -0.9], [0.3, 0], [-0.15, 0, 0.8]]) {
+      const { pts, p, q, long } = into(dx * L, dy * L, lead && lead * L);
+      expect([pts[0], pts[pts.length - 1]]).toEqual([p, q]);
+      expect(long, `${dx} ${dy}`).toBeCloseTo(Math.hypot(dx * L, dy * L), 6);
+    }
+  });
+
+  it("farther back than that, still goes round what it leaves and comes into", () => {
+    expect(into(-1.2 * L, 0).long).toBeGreaterThan(20 * L);
   });
 });
 

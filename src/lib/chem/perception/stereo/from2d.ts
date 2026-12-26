@@ -111,8 +111,11 @@ function candidateGraph(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
     if (plainH(b.b) && !plainH(b.a)) return hs[b.a]++, false;
     return true;
   });
+  const groups = atoms.map(() => 0);
+  for (const b of kept) [b.a, b.b].forEach((i) => groups[i]++);
   return {
-    atoms: atoms.map((a, i) => ({ el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), hs: hs[i] })),
+    // (an atom bound face-on: three groups at most - `DrawnAtom.faceOn`)
+    atoms: atoms.map((a, i) => ({ el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), hs: a.faceOn ? Math.max(0, Math.min(hs[i], 3 - groups[i])) : hs[i] })),
     bonds: kept.map((b) => ({ a: b.a, b: b.b, order: b.order })),
   };
 }
@@ -226,6 +229,12 @@ export type DrawnAtom = {
    * wedge says it.
    */
   centre?: boolean;
+  /**
+   * An atom of a ring or chain bound to a metal through all its atoms, by one bond to its middle (../faceOn): it has three groups at
+   * most, whatever valence a file states for it, and is no tetrahedral centre. Two unlike groups on such a ring give the ring's face a
+   * hand (../faceHands), its atoms none.
+   */
+  faceOn?: true;
 };
 
 export type DrawnBond = {

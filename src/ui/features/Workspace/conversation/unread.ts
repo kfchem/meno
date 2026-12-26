@@ -51,6 +51,8 @@ export const SAYS: Readonly<Record<string, Says>> = {
   // (never said to have cleaned up what it left as drawn)
   "change clean_up": (a, v) => ({ cleaned: a.ids, ...(v.left ? { left: "Some of it is left as drawn" } : {}) }),
   "change number": (a) => ({ numbered: a.id }),
+  // (never how many wait unanswered: that is the page's)
+  "change answer": (a, v) => ({ id: a.id, proposed: v.proposed, leftOpen: v.leftOpen }),
   "change grow": (a, v) => ({ grown: a.id, group: a.group, ...added(v) }),
 };
 

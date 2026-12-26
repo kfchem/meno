@@ -6,7 +6,7 @@
  * the page with icons of its own adds them (`addPageIcon`).
  */
 import { cloneElement, type ReactElement } from "react";
-import { ArrowPathIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, ExclamationCircleIcon, ExclamationTriangleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, ExclamationCircleIcon, ExclamationTriangleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
 import { StepGlyph, STEP_ICONS } from "../workflow/icons";
 import { MENU_ICONS } from "../menuIcons";
 import { INFO_SIGN } from "../utils/molecule3d";
@@ -31,6 +31,7 @@ const HERO = { running: ArrowPathIcon, done: CheckCircleIcon, waiting: ClockIcon
 for (const [name, Hero] of Object.entries(HERO)) addPageIcon(name, (size) => <Hero width={size} height={size} strokeWidth={1.5} aria-hidden />);
 // (a group folded under its name - how a chip's molecule was made - its chevron as heavy as its HTML's)
 addPageIcon("chevron-right", (size) => <ChevronRightIcon width={size} height={size} strokeWidth={2.5} aria-hidden />);
+addPageIcon("chevron-down", (size) => <ChevronDownIcon width={size} height={size} strokeWidth={1.5} aria-hidden />);
 // (the menu's own "3D", for the selection's 3D button: the very icon the menu shows - make3dIcon)
 addPageIcon("make3d", (size) => cloneElement(MENU_ICONS.make3d, { width: size, height: size }));
 // (a mark that only says how a thing is - where it was read from, what it was edited from: the 2D marks' ring, drawn as large as the

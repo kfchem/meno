@@ -557,7 +557,7 @@ function WorkspaceContent({
   // (*Print…* on a print frame's menu: what was left out of the print, or why it failed, said as a PDF's print says it)
   const printFrame = usePrintFrame(store, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
   const sayPutDown = useCallback(
@@ -1041,12 +1041,13 @@ function WorkspaceContent({
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);
       } catch (e: unknown) {
-        setChemError(`The formula could not be drawn: ${e instanceof Error ? e.message : String(e)}`);
+        // (said of the molecule, so gone with it as an undo takes it away)
+        sayAboutMolecule(`The formula could not be drawn: ${e instanceof Error ? e.message : String(e)}`, id);
       } finally {
         setWorking3d(null);
       }
     },
-    [store, sayAbout],
+    [store, sayAbout, sayAboutMolecule],
   );
   // A molecule in 3D turned to lie as its drawing does, as it did as it rose
   const turnLikeDrawing = useCallback(

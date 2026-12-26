@@ -670,7 +670,13 @@ Taken on 2026-10-13:
   - **each once**, by Meno's one definition (WORKFLOWS.md, *The same
     conformer*), each against those kept before it, how many set aside and
     within what said with how they were made (*The same*, *The same
-    within*);
+    within*). Where rings were held over a metal (PLUGINS.md), the model has
+    nothing between the pieces the metal holds: how a free ring is turned
+    about it is no result of the method, and tells no two apart. Each piece,
+    with its metal, is compared by itself, on the same 0.01 Å
+    (`chem/heldPieces`), and *The same within* says so:
+    2-methylferrocenecarbaldehyde has the four conformers its CHO and its
+    methyl give it, and its search ends at the round that brings no other;
   - **laid over the first** by their heavy atoms, turned and moved, never
     reflected - of a search that goes on, over what it first showed
     (*As its search goes on*);
@@ -2010,6 +2016,11 @@ it, in `features/Workspace/pageGl/`:
   (`workflowMarks`): an Enumerate step's positions, a structure's number
   with how it was made in the tip. Frames under cards
   under chips under ports, all over the molecules, as their HTML lay.
+- **What a step asks** (`questionCard`, drawn by components/QuestionCard2D):
+  a card under the step's (WORKFLOWS.md, *A step that asks*), over the steps'
+  cards and under the molecules' chips. Its rows' structures are drawn by the
+  drawing's own layers, before every molecule in 3D (components/
+  CardDrawing2D); an open row's choices are HTML over it.
 - **Measurements' values** (`valueChip`, `valueChips`, components/ValueChips3D):
   each a chip as its HTML was - white at 90 %, the page's hairline round
   it, its number in Plex at 11 page pixels on an 18 px line, 6 px either

@@ -57,6 +57,16 @@ All that one turn changed is one step to undo. The card, and the column, say *It
 
 Until you choose *Keep* or *Discard*, what it put or changed is drawn at full strength, highlighted behind as a selection is, a molecule in 3D as well. What it deleted stays drawn, faint, where it stood.
 
+## Answering what a step asks {#questions}
+
+A workflow step that [asks which stereoisomer you mean](steps#asks) can have its answers proposed in a conversation.
+
+1. Make sure that the frame holds the step's card, and that *May read* and *May propose changes there* are on.
+2. On the card *Which stereoisomer?*, click *Hand to a conversation* and choose the conversation.
+3. Ask, for example: *Answer the step's questions from the names beside the structures.*
+
+The assistant sees the questions, their choices and what lies in its frame. It can choose only among the choices on the card, and it can leave a question open and say why. Its answers are proposals: no step runs on them until you choose *Keep*, on the conversation's card for all of them or on the step's card one by one. An answer you gave yourself is never replaced. Check each proposal against your source before you keep it.
+
 ## What leaves the computer {#sending}
 
 The tab of a conversation's frame says where what lies inside may go:

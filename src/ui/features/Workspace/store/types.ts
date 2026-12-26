@@ -1284,6 +1284,8 @@ export type StepRan = {
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
   keep?: true;
+  /** The questions it left waiting for the person (workflow/asked): rows it neither kept nor set aside. */
+  asked?: AskedQuestion[];
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
   named?: string;
 };
@@ -1376,6 +1378,18 @@ export type StepRunning = {
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */
   passed?: number[];
 };
+/**
+ * A question a step's run left waiting (workflow/asked): its key, all an
+ * answer to it hangs on; the kind of question; the row it is about, by its
+ * lasting id; what is open in it, in plain words, with its atoms and bonds by
+ * their places in the structure; each answer that is drawn, by its SMILES;
+ * and how many structures *Every* makes of it.
+ */
+export type AskedQuestion = { key: string; kind: "stereo"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
+/** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */
+export type AskedAnswer = { choice: string; at: number; by?: "conversation"; missed?: true };
+/** What a conversation (`by`, its id) says of one, waiting for the person to keep or discard: the choice it proposes, or none - it leaves the question open - and why, in a line. No answer: nothing runs on it. */
+export type ProposedAnswer = { choice?: string; why?: string; by: number; at: number };
 /** A step on the page: its kind, where its card's top left stands, who does it - Meno, or a plugin, by id - its options, what it last did - and its run, while its jobs wait or run. */
 export type WorkflowStep = {
   id: number;
@@ -1390,6 +1404,12 @@ export type WorkflowStep = {
   /** Its earlier runs, newest first. */
   runs?: StepRunKept[];
   running?: StepRunning;
+  /** What the person answered of what it asked (workflow/asked), by the question's key. */
+  answers?: Record<string, AskedAnswer>;
+  /** The conversation the person handed its questions to, by its id: that one alone reads them and proposes answers. A permission, no step of the history. */
+  handed?: number;
+  /** What that conversation proposes for them, by the question's key, till the person keeps or discards it. */
+  proposed?: Record<string, ProposedAnswer>;
   /** *Don't keep raw outputs*: its jobs' files kept in the workspace's file are only what they were given, what was read back of them, and their logs. */
   keepRaw?: false;
   /** A Repeat's frame (workflow/repeat): how wide and how high from its card's top left, in the page's units. */
@@ -2375,7 +2395,7 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
-    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords). */
+    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords): it stands beside them, (`x`, `y`) the middle of their right edge. */
     given?: string;
     /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
     had?: Pick<Sel, "atoms" | "bonds">;
@@ -2512,6 +2532,15 @@ export type EditorState = {
   /** A Repeat made round steps (*Repeat these steps*: workflow/model `repeatAround`), the wires that crossed their edge routed through it - one undo step; its id, why it could not be made (`workflow/model` `repeatMade`), or none where there is nothing to make it round. */
   repeatSteps: (ids: readonly number[]) => number | { why: string } | null;
   updateStep: (id: number, patch: { options?: OptionValues; kind?: StepKind; bound?: Bound }) => void;
+  /** The person's answers to questions a step's run left waiting (workflow/asked), each a question's key and the choice: one step of the history, however many. */
+  answerQuestions: (step: number, answers: readonly { key: string; choice: string }[]) => void;
+  /** A step's questions handed to a conversation, by its id, or taken back (null): what one may do, so no step of the history. */
+  handQuestions: (step: number, conversation: number | null) => void;
+  /** What a conversation says of a step's questions put down as proposed: whether any was. */
+  proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
+  /** Proposed answers of a step kept - they are its answers then - or discarded: those of `keys`, one step of the history. */
+  keepProposed: (step: number, keys: readonly string[]) => void;
+  discardProposed: (step: number, keys: readonly string[]) => void;
   chooseAtom: (atom: number) => void;
   /** A step deleted, its jobs stopped; one running, or with a run the chemist keeps, only once asked about (`askDelete`), `asked`. */
   removeStep: (id: number, asked?: boolean) => void;

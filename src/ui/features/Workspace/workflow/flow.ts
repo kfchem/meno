@@ -7,6 +7,7 @@ import { amendedState, amendsOf } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Molecule3D, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { recordsWithRoles } from "./schemeRoles";
+import { partOf } from "../chem/cleanUp";
 import { LANDING, THIS_PASS } from "./repeat";
 import { conformersOfOne, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property } from "../../../../lib/entry";
@@ -16,6 +17,7 @@ import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
 import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
+import { answersStamp, type RowIn } from "./asked";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
 
@@ -345,6 +347,17 @@ export function inputOf(
 /** The molecules in 3D a wire from `end` gives of `set` (entries `setMolecules`): none from a set's *To check*, which gives rows drawn alone. */
 const wiredMolecules = (doc: Flow, end: WireEnd, set: WorkflowSet): Molecule3D[] => (end.exit === TO_CHECK ? [] : setMolecules(doc, set));
 
+/** The structures drawn that come into a step, in the order it runs on them (run `inputEntries`), each drawn only where it is asked for. */
+export function cameIn(doc: Flow, step: number): RowIn[] {
+  const input = inputOf(doc, step);
+  if (!input) return [];
+  const row = (record: DrawnRecord | undefined) => (record ? { record, ...(record.id ? { id: record.id } : {}) } : {});
+  return [
+    ...input.structures.map((ids, i): RowIn => ({ ids, drawn: () => partOf(doc.model, new Set(ids)), ...row(input.records[i]) })),
+    ...(input.held ?? []).map(({ record, ...drawn }): RowIn => ({ drawn: () => drawn, ...row(record) })),
+  ];
+}
+
 /** An entry's `CAME_FROM`: the name of the set it came from, a label that rides any change to it. */
 const cameFrom = (name: string): Property => ({ value: name, unit: "none", label: true, status: "computed" });
 
@@ -515,7 +528,7 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   const values = stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
-  const options = JSON.stringify(values) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "");
+  const options = JSON.stringify(values) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
   if (takesNothingBy(step.kind, by)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);

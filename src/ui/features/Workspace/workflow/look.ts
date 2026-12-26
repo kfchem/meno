@@ -220,7 +220,8 @@ const within = (f: Side, p: Pt) => p.x > f.x0 + 1e-9 && p.x < f.x1 - 1e-9 && p.y
  * its run is long, never a tight hook - but never more than its run across,
  * so that it runs on across all the way, never swinging back out over what
  * is beside its ends, however near its input. Coming back - its input less
- * than `WIRE_TURNS` to the right of where it leaves, or to the left of it -
+ * than `WIRE_TURNS` to the right of where it leaves, or to the left of it, and
+ * no nearer than a bond (nearer, it goes straight there) -
  * where what it leaves and what it comes into are given (`ends`: a set's frame, a step's card), round them
  * rather than over them (`roundWay`). And where it would cross any other
  * of `around` - the page's sets and cards - round that too, at whichever
@@ -290,6 +291,12 @@ function routeKey(p: Pt, q: Pt, ends: { from?: Side; to?: Side; lead?: number } 
 
 /** A wire's way, worked out (`wireRoute`, which keeps each). */
 function routeOf(p: Pt, q: Pt, ends?: { from?: Side; to?: Side; lead?: number }, around: readonly Side[] = [], was?: WireWay): WireRouted {
+  // (its input nearer than a bond to where it leaves, a step put down on the edge of its set, or up against it and about level: straight
+  //  there. The room a way round needs is not between them, and it went all round the set and back through it)
+  const [f, g] = [ends?.from, ends?.to];
+  const on = !!f && !!g && f.x0 <= g.x1 && f.x1 >= g.x0 && f.y0 <= g.y1 && f.y1 >= g.y0;
+  if (ends && q.x - p.x < WIRE_TURNS && Math.hypot(q.x - p.x, q.y - p.y) < WIRE_ROOM && (on || Math.abs(q.y - p.y) <= 2 * (q.x - p.x)))
+    return { pts: Array.from({ length: DENSE + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / DENSE, y: p.y + ((q.y - p.y) * i) / DENSE })), way: "plain" };
   // (into an input named beside it: level for as long as its name - under it, never through it - the rest as any wire to where that begins)
   if (ends?.lead) {
     const at = { x: q.x - ends.lead, y: q.y };

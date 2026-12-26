@@ -5,7 +5,9 @@
  * - lowest first, by their energies - or, where the molecule's are not given,
  *   by those of the model they were optimised in (a lighter metal standing
  *   in, eta rings held: `modelEnergies`) - else in the order they came;
- * - each conformer once, by Meno's one definition (`workflow/sameConformer`),
+ * - each conformer once, by Meno's one definition (`workflow/sameConformer`;
+ *   each piece a metal holds by itself, where rings were held over it:
+ *   ./heldPieces),
  *   each against those kept before it - lowest first; or, of a search that
  *   goes on (`rounds`), in the order they came, round by round and lowest
  *   first within each, so that one shown stays shown, as it came, however
@@ -20,7 +22,8 @@
  */
 import type { Conformers } from "../../../../lib/roles/client";
 import { bestTurn } from "../../../../lib/chem/rigidFit";
-import { SAME_CONFORMER, Sameness } from "../workflow/sameConformer";
+import { SAME_CONFORMER } from "../workflow/sameConformer";
+import { toldApart } from "./heldPieces";
 import { settleEquivalents } from "./settle";
 
 export function asThePageShows(c: Conformers, onto?: readonly number[], rounds?: readonly number[]): Conformers {
@@ -33,7 +36,7 @@ export function asThePageShows(c: Conformers, onto?: readonly number[], rounds?:
   const order = frames.map((_, i) => i).sort((x, y) => (round ? round[x] - round[y] : 0) || lowest(x, y));
   // (the one conformer kept once, each only against those kept before it: lowest first - or, as a search goes on, in the order
   //  its rounds came, so that a later round's frame of one already kept is set aside, however low, and the one shown stays)
-  const same = new Sameness(c.atoms, c.bonds, frames[0]);
+  const same = toldApart(c.atoms, c.bonds, frames[0]);
   const marks = frames.map((f) => same.signature(f));
   const kept: number[] = [];
   for (const i of order) if (!kept.some((k) => same.bound(marks[i], marks[k]) <= SAME_CONFORMER && same.same(frames[i], frames[k]))) kept.push(i);
@@ -60,7 +63,7 @@ export function asThePageShows(c: Conformers, onto?: readonly number[], rounds?:
       ...(aside ? [{ label: "The same", text: `${aside} set aside, each the same as one kept` }] : []),
       {
         label: "The same within",
-        text: `${SAME_CONFORMER} Å, all atoms (H included)${same.capped ? ", atom against atom: too many ways it maps onto itself to try" : ", over its symmetries"}`,
+        text: `${SAME_CONFORMER} Å, all atoms (H included)${same.capped ? ", atom against atom: too many ways it maps onto itself to try" : ", over its symmetries"}${same.pieces > 1 ? "; each piece on the metal by itself: how it is turned about the metal is not modelled" : ""}`,
       },
     ],
   };

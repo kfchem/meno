@@ -52,6 +52,8 @@ import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, 
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
+import { ANSWER_EXAMPLE, makeAnswer, planAnswer, QUESTIONS_MOST, questionsRead, questionsReady, questionsThing, type AnswerPlan } from "./questions";
+import { WHY_MOST } from "../workflow/asked";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { withStepsGone } from "./changesSaid";
 import { SAID, SELECTOR } from "./said";
@@ -180,6 +182,7 @@ export const TABLE: readonly Entry[] = [
       "and its mapped SMILES (mappedSmiles), each atom mapped by its name - [CH3:12] is atom:12, a drawn H [H:15], a label standing for a group [*:9] - ready to edit for rewrite.",
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
       "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), and its measures with their values in that frame.",
+      'A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1; "every" one, or "aside", the row set aside. With more than read gives at once (moreQuestions), answer those, then read again.',
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere. An orbital (relation:6), lobes drawn on an atom or a bond, or on none, gives what it is on or where it lies (at), which orbital it is and the way its first lobe points: a drawing, nothing of the molecule.",
@@ -190,6 +193,7 @@ export const TABLE: readonly Entry[] = [
     examples: { as: '{"id": "structure:12", "as": "molfile"}' },
     plan: async (c, args) => {
       if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
+      await questionsReady(c.page(), c.scope(), c.conversation, args.id);
       let a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
       if (!a.ok) return { ok: false, why: a.why };
       // (a PDF in scope: its pages read for their numbers first, as the person's Compounds as a set reads them - for a while - and
@@ -202,7 +206,11 @@ export const TABLE: readonly Entry[] = [
         if (!a.ok) return { ok: false, why: a.why };
       }
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
-      return { ok: true, answer: a.value, gave: [{ id: String((a.value as { ref?: unknown }).ref ?? args.id), chars: JSON.stringify(a.value ?? null).length }] };
+      const name = String((a.value as { ref?: unknown }).ref ?? args.id);
+      // (a step whose questions the person handed to this conversation: them too - held back once they are taken back)
+      const questions = questionsRead(c.page(), c.scope(), c.conversation, name);
+      const value = questions ? { ...(a.value as object), ...questions } : a.value;
+      return { ok: true, answer: value, gave: [{ id: name, chars: JSON.stringify(value ?? null).length }], ...(questions ? { things: [name, questionsThing(Number(name.slice("step:".length)))] } : {}) };
     },
     said: SAID.read,
   },
@@ -721,6 +729,27 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planGrow(c.page(), c.scope(), args),
     make: (c, p) => makeGrow(c.page, c.calls, c.scope(), p),
     said: SAID["change grow"],
+  }),
+  changing<AnswerPlan>({
+    tool: "change",
+    command: "answer",
+    right: "propose",
+    takes: object(
+      { command: one("answer"), id: NAME, answers: { type: "array", items: { type: "object" }, minItems: 1, maxItems: QUESTIONS_MOST, description: 'Each a "question" as read gives it, a "choice" of its choices as written there, and "why", in a line' } },
+      ["command", "id", "answers"],
+    ),
+    does: [
+      `"answer": the questions of a step the person handed to you, as read of the step gives them - ${ANSWER_EXAMPLE}.`,
+      `"answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most ${WHY_MOST} characters. Answer only what the page or the person tells you, never a guess.`,
+      'Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.',
+      'One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.',
+      "Each is proposed: the person keeps or discards it, and nothing runs on it before. One the person has answered is theirs. Refused, nothing put down, where any of them is not asked now, or its choice is none of its own.",
+      'Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".',
+    ].join(" "),
+    example: ANSWER_EXAMPLE,
+    plan: (c, args) => planAnswer(c.page(), c.scope(), c.conversation, args),
+    make: (c, p) => makeAnswer(c.page, c.calls, p),
+    said: SAID["change answer"],
   }),
 ];
 

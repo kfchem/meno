@@ -20,7 +20,7 @@ import type { Drawn } from "./types";
 
 /** The names said as they are, begun with a capital: "Undo Add arrow". */
 const AS_THEY_ARE = new Set([
-  "... ...", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add arrow head", "add atom", "add bond",
+  "... ...", "answer ... questions", "answer a question", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add arrow head", "add atom", "add bond",
   "add chair", "add conversation", "add cycle", "add electron arrow", "add files", "add film", "add hydrogens", "add morph", "add orbital", "add picture", "add pictures",
   "add plus", "add print frame", "add results", "add set", "add shape", "add slide", "add step", "add steps", "add structure", "add table", "add text",
   "add unpaired electron", "add wire", "align text", "bind ring", "bring to front", "change ... atoms to ...", "change 3D style",
@@ -39,7 +39,7 @@ const AS_THEY_ARE = new Set([
   "keep raw outputs", "keep run", "keep set in file", "keep set out of file", "lay out as a grid", "length of step", "make atom label", "make five-membered ring",
   "make one structure", "make six-membered ring", "map atoms", "mark as checked", "mark as not checked", "mark text", "measure angle",
   "measure distance", "measure torsion angle", "merge atoms", "minimize PDF", "minimize text", "motion of step", "number compounds", "open results", "open structure",
-  "open text", "open texts", "open workspace", "pair conformers", "paste", "place structures", "put bond behind", "put bond in front",
+  "open text", "open texts", "open workspace", "pair conformers", "paste", "place structures", "propose answers", "put bond behind", "put bond in front",
   "put down procedure", "put mark back", "put page back", "put pages in rows", "read as a Fischer projection", "read structure",
   "remove arrow head", "remove unpaired electron", "rename set", "render picture", "renumber atoms", "reorder slides", "reorder steps", "repeat steps", "resize conversation",
   "resize picture", "resize set", "resize shape", "resize slide", "resize text", "rewrite structure", "round shape's corners", "rub out", "run step",

@@ -3385,6 +3385,38 @@ describe("charges, radicals and isotopes", () => {
     const up = nitro.map((a) => (a.id === 2 ? { ...a, x: 0, y: L } : a));
     expect(buildTextLabels(up, opts(), bonds).find((t) => t.atom === 1)!.runs!.map((r) => r.text)).toEqual(["N", "+"]);
   });
+
+  it("moves a label's charge off the edge of a ring beside it, which is no bond of its own", () => {
+    // a P just under the front corner of a ring drawn lying, the ring's edges going up from the corner at 20 degrees either way
+    const edge = 20 * (Math.PI / 180);
+    const corner = L * 0.45;
+    const lying = (bond: Partial<Bond>) => {
+      const atoms = [
+        atom(0, 0, 0, "P", { charge: 1 }),
+        atom(1, 0, corner, "C"),
+        atom(2, L * Math.cos(edge), corner + L * Math.sin(edge), "C"),
+        atom(3, -L * Math.cos(edge), corner + L * Math.sin(edge), "C"),
+        atom(4, -L, 0, "C"),
+        atom(5, L, 0, "C"),
+        atom(6, 0, -L, "C"),
+      ];
+      const bonds: Bond[] = [single(0, 1), { ...single(1, 2), ...bond }, { ...single(1, 3), ...bond }, single(0, 4), single(0, 5), single(0, 6)];
+      return { atoms, bonds, texts: buildTextLabels(atoms, opts(), bonds) };
+    };
+    for (const bond of [{}, { display: "bold" as const }]) {
+      const { texts } = lying(bond);
+      expect(texts.find((t) => t.atom === 0)!.runs).toEqual([{ text: "P" }]);
+      const beside = texts.find((t) => t.markOf === 0)!;
+      expect(beside.runs).toEqual([{ text: "+", mark: "charge" }]);
+      // (below its level bonds, the ring above them)
+      expect(beside.y).toBeLessThan(-L * 0.1);
+    }
+    // (the ring farther off, it is above and to the right, as beside any label)
+    const { atoms, bonds } = lying({});
+    const far = atoms.map((a, i) => ([1, 2, 3].includes(i) ? { ...a, y: a.y + L } : a));
+    const mark = buildTextLabels(far, opts(), bonds).find((t) => t.markOf === 0)!;
+    expect(mark.x > 0 && mark.y > 0).toBe(true);
+  });
 });
 
 describe("bonds a file can hold besides plain ones", () => {

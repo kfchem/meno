@@ -47,14 +47,15 @@ it("what is said is every sentence there is, in one line, and nothing where ther
   );
 });
 
-it("the page says it so: what a formula drawn from 3D says is tied to the atoms drawn, and never put up by itself", () => {
+it("the page says it so: what a formula drawn from 3D says is tied to the atoms drawn, one refused to the molecule in 3D, and neither put up by itself", () => {
   // (the page's own handler, which no test here can press: its lines, read from the source)
   const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
   const drawn = page.slice(page.indexOf("const say = formulaSaid("));
-  const handler = drawn.slice(0, drawn.indexOf("[store, sayAbout]"));
+  const handler = drawn.slice(0, drawn.indexOf("[store, sayAbout, sayAboutMolecule]"));
   expect(handler.length).toBeLessThan(1500);
   expect(handler).toContain("const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });");
   expect(handler).toContain("if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));");
-  expect(handler).not.toMatch(/setChemError\(\s*say/);
-  expect(page).toContain("sayAbout, about: chemAbout } = useTiedSaying(");
+  expect(handler).toMatch(/sayAboutMolecule\(`The formula could not be drawn: .*, id\);/);
+  expect(handler).not.toMatch(/setChemError\(/);
+  expect(page).toContain("sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(");
 });

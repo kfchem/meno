@@ -23,6 +23,7 @@ vi.mock("../utils/pdfStructures", async (actual) => {
 // (the faces an SVG carries the letters of: none here - nothing fetched, so that a read is seen to send nothing anywhere)
 vi.mock("../../../fonts/embeddableFaces", async (actual) => ({ ...(await actual<object>()), embeddableFacesReady: async () => {} }));
 
+import { askingStep, BUTANOLS } from "./testAsking";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -539,6 +540,19 @@ const CASES: readonly Case[] = [
     // (Space twice with the O selected, Ph typed in the field, Enter: the field's own call)
     person: (_, p) => typedInField(p, { atom: 3 }, "Ph"),
   },
+  {
+    entry: "change answer",
+    // (the person's step that asks about the ethanol, handed to the conversation)
+    setup: (p) => {
+      const { step } = askingStep(p.doc, () => p.store.getState(), { x0: 0, y0: 0, x1: 8, y1: 8 }, 25, 30);
+      p.store.getState().handQuestions(step, p.id);
+    },
+    args: (p) => {
+      const step = p.doc.getState().steps!.find((x) => x.handed)!;
+      return { command: "answer", id: `step:${step.id}`, answers: [{ question: step.ran!.asked![0].key, choice: BUTANOLS[0], why: "As its name says" }] };
+    },
+    outside: (p) => ({ command: "answer", id: `step:${p.ids.stepOut}`, answers: [{ question: "1-2", choice: "every" }] }),
+  },
 ];
 
 /** Space pressed twice aimed at `aim`, `text` typed in Quick Add's field, Enter: what the person's field draws (utils/quickAddSmiles `groupTyped`). */
@@ -612,7 +626,7 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -790,7 +804,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],
