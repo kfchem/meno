@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act, useState } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { tiedAfter, tiedTo, useTiedSaying } from "./tiedSaying";
+import { NOTICE_MS } from "../../../notices";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -107,10 +108,11 @@ async function mounted() {
   const c1 = st().addAtom(0, 0, "C");
   const c2 = st().addAtom(1.5, 0, "C");
   st().addBond(c1, c2);
-  const out: { shown: string | null; about?: readonly number[]; sayAbout?: (text: string, atoms: Iterable<number>) => void; sayAboutMolecule?: (text: string, molecule: number) => void } = { shown: null };
+  const out: { shown: string | null; about?: readonly number[]; tells?: boolean; sayAbout?: ReturnType<typeof useTiedSaying>["sayAbout"]; sayAboutMolecule?: (text: string, molecule: number) => void } = { shown: null };
   function Probe() {
     const [said, setSaid] = useState<string | null>(null);
-    const { shown, sayAbout, sayAboutMolecule, about } = useTiedSaying(doc, said, setSaid);
+    const { shown, sayAbout, sayAboutMolecule, about, tells } = useTiedSaying(doc, said, setSaid);
+    out.tells = tells;
     out.shown = shown;
     out.about = about;
     out.sayAbout = sayAbout;
@@ -169,6 +171,43 @@ describe("the chemistry's line with a warning tied to a structure", () => {
     expect(out.shown).toBeNull();
     await act(async () => void doc.redo());
     expect(out.shown).toBe("The formula could not be drawn: made-up words.");
+  });
+
+  it("one that only tells what was done goes by itself after a notice's while, from when it was said; a warning stays", async () => {
+    const { doc, out, atoms } = await mounted();
+    vi.useFakeTimers();
+    try {
+      await act(async () => out.sayAbout!("Hydrogens added: C2H6.", atoms, { tells: true }));
+      expect([out.shown, out.tells]).toEqual(["Hydrogens added: C2H6.", true]);
+      await act(async () => void vi.advanceTimersByTime(NOTICE_MS / 2));
+      // (undone and redone meanwhile: out of sight and back, its while no longer for it)
+      await act(async () => void doc.undo());
+      expect(out.shown).toBeNull();
+      await act(async () => void doc.redo());
+      expect(out.shown).toBe("Hydrogens added: C2H6.");
+      await act(async () => void vi.advanceTimersByTime(NOTICE_MS / 2 - 1));
+      expect(out.shown).toBe("Hydrogens added: C2H6.");
+      await act(async () => void vi.advanceTimersByTime(1));
+      expect([out.shown, out.tells]).toEqual([null, false]);
+      // (a warning put up in its place, before it is over: not taken with it)
+      await act(async () => out.sayAbout!("Hydrogens added: C2H6.", atoms, { tells: true }));
+      await act(async () => out.sayAbout!("Made-up words of a warning.", atoms));
+      await act(async () => void vi.advanceTimersByTime(3 * NOTICE_MS));
+      expect([out.shown, out.tells]).toEqual(["Made-up words of a warning.", false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lights fewer atoms than it is about, where they are given", async () => {
+    const { out, st, atoms } = await mounted();
+    await act(async () => out.sayAbout!("Made-up words.", atoms, { lit: [atoms[1]] }));
+    expect(out.about).toEqual([atoms[1]]);
+    await act(async () => out.sayAbout!("Made-up words.", atoms, { lit: [] }));
+    expect(out.about).toEqual([]);
+    // (still about all of them)
+    await act(async () => void st().addAtomBonded(atoms[0], -2, 0));
+    expect(out.shown).toBeNull();
   });
 
   it("shows a warning about no atoms as any other", async () => {

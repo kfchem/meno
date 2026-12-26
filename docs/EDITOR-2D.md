@@ -3754,9 +3754,9 @@ All hover-based, as above.
   SO3- and CO2- are the ions they say, on the bonds that charge leaves
   them (`chargeSet`).
   It is said too where a label becomes words by what is done beside it: a
-  metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
-  put down with a CHOH or a CMe2 cut from one of its two bonds
-  (`madeWords`, `cutShort`).
+  metal or a boron made a carbon under its PPh3, NH3 or THF, a CHOH or a
+  CMe2 whose neighbour is deleted or cut, and a piece put down with one cut
+  from one of its two bonds (`madeWords`, `cutShort`).
   A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
   a chain - is read as it was, marked with the ring an atom with too many
   bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
@@ -3773,6 +3773,11 @@ All hover-based, as above.
   cleaned up it stays the compound it was: with its two neighbours on
   each other's side, C(O)O is written OC(O), and laid upright it holds
   its group (`chem/labelOutward` `linkersKept`).
+  A count is of what stands right before it: the 2 of PNCO2Me is the CO2's,
+  P-N-CO2Me, and two isocyanates are written with their parentheses,
+  P(NCO)2Me (`lib/chem/formula` `countWithin`). As written, the N of
+  PNCO2Me has a bond too few, so it is words; PNHCO2Me and PN(Me)CO2Me are
+  read. PNCO2, with no CO2 that could end so, stays P(NCO)2.
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron
@@ -3955,9 +3960,9 @@ All hover-based, as above.
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step. A centre
   whose wedges say no configuration is laid out with none, ringed, the
-  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
-  redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said. A drawing
+  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An edit
+  made while Clean-up is still working leaves it going on - *A Clean-up goes on
+  beside an edit*, below. A drawing
   Clean-up lays out just as it is - cleaned up already - is left as it
   is, with no undo step: a structure whose every atom lies within a ten
   thousandth of a bond of where it is laid out - one cleaned up, its places
@@ -5717,7 +5722,11 @@ All hover-based, as above.
     compounds*, where the scheme it is in has compounds by its arrows.
     Pressed, it opens a field under it, eased in as *Magnification*'s row
     is: *Start at*, holding the number the scheme's numbers start at now
-    and selected, so that a number typed takes its place. Enter numbers
+    and selected, so that a number typed takes its place. What a row of the
+    menu opens is as high as what it holds, a line that comes into it later
+    too, and is no box that scrolls, so that the field's taking the keys
+    moves nothing (`MenuChoice` `ChoicesEasing`, for every such row; a menu
+    taller than the page scrolls to it once it is open). Enter numbers
     the compounds from it; Escape closes the menu and nothing is
     numbered; pressed again, the field folds away. A whole number, 1 or
     more, is given with Enter as a size typed in a text box's menu is;
@@ -5839,8 +5848,14 @@ All hover-based, as above.
     other of its family is in the same words, a name (A), and the same in
     Japanese, where only a particle or a stop may follow the number. In a
     table a bare number is one only in a column headed as compounds are
-    (*Product*). A number that two different compounds on the page have names
-    neither.
+    (*Compound*, *Product*, *Substrate*, *Ligand*, *Catalyst*; not
+    *Catalyst (mol%)*, whose numbers are amounts). A column that numbers
+    rows holds none at all, be it a table's or words of several lines beside
+    others (`numbersRows`): one headed *Entry*, *Run*, *No.*, *#*,
+    *Example*, *Exp.*, *Trial*, *Case*, *Step* or the like, in any case, with
+    or without a point; and, of words, one whose lines are bare numbers from
+    1 up, one by one, with no head or with one that is no compound's word. A
+    number that two different compounds on the page have names neither.
     Numbers read together are found too (`numberRuns`): 3a-c, 3a-3c, 3a,b,
     3a, b and c, a hyphen, a dash or 〜 between; bare ones, compounds 1-4, only
     after a word for compounds or in a column headed so, since 1-4 alone may
@@ -7579,9 +7594,20 @@ hundred some minutes, so a layout a person asked for has ten
 - *It comes to whatever page is there.* A drawing deleted or a page wiped
   meanwhile does not keep it from coming: it was asked for in its own right.
   It never comes inside a gesture or a word being typed, and is a step to
-  undo of its own.
-- *Clean-up and Draw flat are of the drawing they were asked of*: any change
-  to it ends them, and the drawing stays as it is.
+  undo of its own. What is selected, a set, a step or a conversation being
+  dragged holds it too: it comes where it was asked for, once that is let
+  go (`store/gesture.ts` `carrying`, `onceFree`).
+- *A Clean-up goes on beside an edit*, and so does *Draw flat*
+  (`chem/meanwhile.ts`): each structure asked about is watched on its own. One
+  changed meanwhile - an atom or a bond of it, one more on it, one gone, moved -
+  is let go of there and then, stays as it was made, and nothing is said of it;
+  the others are laid out just as with nothing done, and put on the page as it
+  is by then, as one step apart from the edit's own. It comes between two
+  steps, never into a drag or a word being typed, and what it draws out of a
+  label takes ids the page has not given out meanwhile. Drawn alike across an
+  arrow, a product follows the starting material as it lies by then. Every
+  structure changed, or an undo that goes back to before it was asked for,
+  ends it quietly, with nothing moved; an undo of what was done since does not.
 - Layouts are worked out one after another: what is asked for behind a long
   one waits for it, and says so in the same way.
 

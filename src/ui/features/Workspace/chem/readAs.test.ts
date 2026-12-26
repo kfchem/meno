@@ -32,6 +32,8 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
   // (the structure a name reads as, the dictionary's, each of its atoms an element: isKept)
   "ui/features/Workspace/chem/complexesKept.ts": 1,
+  // (a file's drawing before it is on the page, each of its atoms an element: which of its bonds are a metal's, for its size - computeScaleForMols)
+  "utils/importers.ts": 2,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked

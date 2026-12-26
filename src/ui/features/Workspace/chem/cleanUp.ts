@@ -59,6 +59,7 @@ import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
+import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
 
 /**
@@ -1543,9 +1544,10 @@ async function settledInTurn<T, R>(things: readonly T[], work: (thing: T) => Pro
  * each where it was: laid out afresh by Meno's own engine (engineLayout),
  * off the drawing's thread, the groups a chemist would write by name
  * written so, and applied as one undo step. What *Expand abbreviation* has
- * just drawn out is left drawn out. Refuses, rather than changing anything,
- * if the structure changed meanwhile, or if the new layout would not say
- * the stereochemistry the old one said. A centre whose wedges say no
+ * just drawn out is left drawn out. One the chemist
+ * edits meanwhile stays as it is made then, and the others go on (./meanwhile);
+ * refuses, rather than changing anything, if every one was, or if the new
+ * layout would not say the stereochemistry the old one said. A centre whose wedges say no
  * configuration is laid out with none and marked, the rest as ever; a
  * drawing kept as it came is laid out from what it was given (chem/givenKept). Of a structure only partly
  * selected (`asked.part`), only that part is drawn afresh, between the
@@ -1610,51 +1612,75 @@ export async function cleanUp(
   const bondNamed = typeof options.wayRound === "object" ? options.wayRound : null;
   const ofBond = (part: Model) => (bondNamed && part.bonds.some((b) => b.id === bondNamed.bond) ? bondNamed : null);
   if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
-  const ids = freeIdsOf(store.getState());
+  const firstFree = store.getState().nextId;
+  const ids = freeIdsOf({ nextId: firstFree });
   // (and each H something on the page refers to drawn again, the same atom: what refers to it still does - and no group written that
   //  would take away what an arrow, an orbital, a ring's fill or an atom map names)
   const { referred, tied } = tiesOf(store.getState());
-  // (and once the drawing changes, or it is stopped, nobody waits for it: it ends there, and what is asked of the engine is let go of)
-  const { signal, end: watched, over } = whileUnchanged(store, held, asked.stop);
+  // (each followed on the page meanwhile: one edited, or all of it stopped, ends there, what is asked of the engine for it let go of -
+  //  ./meanwhile)
+  const placeOf = new Map(parts.map((part, k) => [part, k]));
+  const watched = watchStructures(store, parts.map((part) => part.atoms.map((a) => a.id)), asked.stop);
+  const { signal, over } = watched;
+  const signalOf = (part: Model) => watched.signalOf(placeOf.get(part)!);
+  const stands = (part: Model) => watched.stands(placeOf.get(part)!);
   const work = async () => {
     // (each on its own: one that cannot be laid out, refused, named with the rest below)
     const [settled, partSettled] = await Promise.all([
       // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
       //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
       //  placed: chem/givenKept)
-      settledInTurn(wholes, (part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, tied, signal, ...keptAsGiven(part) }, options, style), signal, over),
+      settledInTurn(wholes, (part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, tied, signal: signalOf(part), ...keptAsGiven(part) }, options, style), signal, over),
       // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
-      settledInTurn(partly, ([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred, signal) : partCleaned(model, part, atoms, style, referred, signal)), signal, over),
+      settledInTurn(partly, ([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred, signalOf(part)) : partCleaned(model, part, atoms, style, referred, signalOf(part))), signal, over),
     ]);
     const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
-    // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
-    const alike = steps.length ? await drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model, { style, referred, options, beside: store.getState(), signal }) : null;
-    return { settled, partSettled, laid, alike };
+    for (;;) {
+      // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross - that
+      //  one as the page has it now, where it was edited meanwhile)
+      const page = store.getState().model;
+      const still = wholes.flatMap((part, i) => (stands(part) ? [i] : []));
+      const alike = steps.length ? await drawnAlike(steps, still.map((i) => ({ part: wholes[i], done: laid[i] })), atTrueSize(page), { style, referred, options, beside: store.getState(), signal }) : null;
+      // (and on the page between two of the chemist's steps, never into one)
+      await watched.free();
+      if (signal.aborted) throw over();
+      // (an edit made since: they are set as the page is by now)
+      if (alike && store.getState().model !== page) continue;
+      const changes = new Map(still.map((i, n) => [i, alike?.changes[n] ?? null]));
+      return { settled, partSettled, laid: laid.map((c, i) => (stands(wholes[i]) ? c : null)), alike: alike && { changes: wholes.map((_, i) => changes.get(i) ?? null), notAlike: alike.notAlike } };
+    }
   };
   const { settled, partSettled, laid, alike } = await work()
     .catch((e: unknown) => Promise.reject(signal.aborted ? over() : e))
-    .finally(watched);
-  if (signal.aborted) throw over();
+    .finally(watched.end);
   const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
+  // (one edited meanwhile is the chemist's: nothing of it changed, and nothing said)
   const unlaid = [
-    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
-    ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
+    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) && stands(wholes[i]) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
+    ...partSettled.flatMap((r, i) => (r.status === "rejected" && stands(partly[i][0]) ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
   ];
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
-  const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message, ...(r.reason.said ? { said: true as const } : {}) }] : []));
-  const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
-  if (store.getState().model !== held) {
-    throw new CleanUpSuperseded();
-  }
+  const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused && stands(wholes[i]) ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message, ...(r.reason.said ? { said: true as const } : {}) }] : []));
+  const partChanges = partSettled.flatMap((r, i) => (r.status === "fulfilled" && r.value && stands(partly[i][0]) ? [r.value] : []));
+  const edited = parts.filter((part) => !stands(part)).length;
+  // (what was drawn out of its labels, on ids the chemist's own new atoms have not taken meanwhile)
+  const by = Math.max(0, store.getState().nextId - firstFree);
+  const onPage = (id: number) => (id >= firstFree ? id + by : id);
   if (cleaned.length || partChanges.length) {
-    store.getState().relayout({
-      change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
-      labels: cleaned.flatMap((c) => c.labels),
-      drawnOut: cleaned.flatMap((c) => c.drawnOut),
-    });
+    store.getState().relayout(
+      laidOnFreeIds(
+        {
+          change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
+          labels: cleaned.flatMap((c) => c.labels),
+          drawnOut: cleaned.flatMap((c) => c.drawnOut),
+        },
+        firstFree,
+        by,
+      ),
+    );
   }
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
   const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
@@ -1667,23 +1693,16 @@ export async function cleanUp(
   const skeletons = wholes.flatMap((part, i) => (laid[i] && skeletonAsked(part, options) ? part.atoms.map((a) => a.id) : []));
   const unshaped = ratio ? laid.flatMap((c, i) => (c && alike?.changes[i] && shapeLostBy(c.part, c.change, alike.changes[i]!, ratio) ? c.part.atoms.map((a) => a.id) : [])) : [];
   const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, skeletons.length ? SKELETON_KEPT : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
-  if (named.length) throw new CleanUpRefused(named, all.length, also || undefined);
+  if (named.length) throw new CleanUpRefused(named, all.length - edited, also || undefined);
   if (also) {
     // (about their atoms that are on the page: a smaller label written inside a group that stays - t-Bu on the Si of a silyl ether - has
     //  taken the others in, and a line about an atom that is gone is not shown: utils/tiedSaying)
     const there = new Set(store.getState().model.atoms.map((a) => a.id));
-    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...skeletons, ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
+    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...skeletons, ...stayed.flatMap((s) => s.atoms)].map(onPage).filter((id) => there.has(id)));
   }
 }
 
-/**
- * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
- * (conversation/cleanUp), the call kept to be made in its change set.
- */
-export type CleanUpPage = {
-  getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations" | "structureMaps" | "ringFills" | "aromaticRings"> & Partial<Pick<EditorState, "cycles">>;
-  subscribe?: (told: (now: { model: Model }) => void) => () => void;
-};
+export { CleanUpStopped, CleanUpSuperseded, type CleanUpPage } from "./meanwhile";
 
 /** What of the drawing the page's arrows, orbitals, filled and circled rings, marks and atom maps name (./tiedTo `tiedOn`), and of its H's drawn as atoms those they refer to (`hydrogensReferredTo`), one a map was made of among them. */
 export function tiesOf(page: Pick<EditorState, "model" | "relations" | "arrows" | "structureMaps" | "ringFills" | "aromaticRings">): { referred: Set<number>; tied: Tied } {
@@ -1691,26 +1710,6 @@ export function tiesOf(page: Pick<EditorState, "model" | "relations" | "arrows" 
   const referred = hydrogensReferredTo(page.relations, page.model);
   for (const a of page.model.atoms) if (a.el === "H" && tied.mapped.has(a.id)) referred.add(a.id);
   return { referred, tied };
-}
-
-/**
- * A signal for what is asked of the engine for the drawing `held`: it ends once the page holds another - nobody waits for it then - or
- * `stop` ends; `over`, which of the two it was, as what was asked for it ends with it; `end`, once nothing is asked with it any more.
- */
-export function whileUnchanged(store: CleanUpPage, held: Model, stop?: AbortSignal): { signal: AbortSignal; over: () => CleanUpStopped | CleanUpSuperseded; end: () => void } {
-  const over = new AbortController();
-  const letGo = () => over.abort();
-  if (stop?.aborted) letGo();
-  stop?.addEventListener("abort", letGo);
-  const off = store.subscribe?.((now) => now.model !== held && letGo());
-  return {
-    signal: over.signal,
-    over: () => (stop?.aborted ? new CleanUpStopped() : new CleanUpSuperseded()),
-    end: () => {
-      off?.();
-      stop?.removeEventListener("abort", letGo);
-    },
-  };
 }
 
 /**
@@ -1746,28 +1745,8 @@ export class NotAllAsAsked extends Error {
 }
 
 /**
- * What Clean-up left as drawn, each structure by its formula and why: the
- * rest of what it was asked about laid out all the same (`of`, how many in
- * all). Its message says so whole.
- */
-export class CleanUpSuperseded extends Error {
-  constructor() {
-    super("The structure changed while it was being cleaned up, so nothing was moved.");
-    this.name = "CleanUpSuperseded";
-  }
-}
-
-/** A Clean-up the chemist stopped (`CleanUpAsked.stop`): nothing of it applied. */
-export class CleanUpStopped extends Error {
-  constructor() {
-    super("The clean-up was stopped, so nothing was moved.");
-    this.name = "CleanUpStopped";
-  }
-}
-
-/**
- * The words a Clean-up that ended in `e` says, or null where it says nothing. A structure that changed while it
- * was worked on - an undo, a redo, any edit of the chemist's own - ends it quietly, as *Stop* does: nothing of it is
+ * The words a Clean-up that ended in `e` says, or null where it says nothing. One whose every structure
+ * changed while it was worked on - an undo, a redo, any edit of the chemist's own - ends quietly, as *Stop* does: nothing of it is
  * applied, and that is not a failure. Anything else is one.
  */
 export function failureSaid(e: unknown): string | null {
@@ -1775,6 +1754,11 @@ export function failureSaid(e: unknown): string | null {
   return `Clean-up failed: ${e instanceof Error ? e.message : String(e)}`;
 }
 
+/**
+ * What Clean-up left as drawn, each structure by its formula and why: the
+ * rest of what it was asked about laid out all the same (`of`, how many in
+ * all). Its message says so whole.
+ */
 export class CleanUpRefused extends Error {
   /** What it left as drawn, each by its formula, and why. */
   readonly refused: readonly { formula: string; why: string }[];

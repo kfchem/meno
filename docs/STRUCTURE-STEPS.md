@@ -177,6 +177,12 @@ start of a restrained minimisation towards the product.
   property. Entries re-bonded from one geometry compound onto one bonding
   entry are one compound of their own. A pair that cannot be re-bonded sets
   the geometry entry aside, naming the bonding entry and why ("onto b #1: …").
+  Matched on a property that no entry of an input has at all, the step's line
+  says so, of which input, and what gives an entry one (`lib/nodes/match`
+  `noneHasSaid`, *Compare bonding*'s line too): "no entry of Geometry or Bonding
+  has species. Put a Tag before each and match on its ID; data items of an SD
+  file are not read". A data item of an SD file (`> <species>`) is no property
+  of its entry (docs/CTFILE.md, *Reading*).
 
 - **One numbering.** The two must hold the same atoms in one numbering, atom
   by atom; an *Atom map* step writes its products in the reactants'. Where

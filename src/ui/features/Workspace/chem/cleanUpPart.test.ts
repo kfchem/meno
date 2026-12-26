@@ -143,8 +143,9 @@ describe("Clean-up of a selected part", () => {
     const before = tangled(drawn(fromSmiles(CHOLESTEROL)), [1, 2, 3]);
     const { store } = canvas(before);
     const asked = cleanUp(store, [1, 2, 3, 4], CLEAN_UP_DEFAULTS, { part: { atoms: [1, 2, 3, 4], bonds: [] } });
-    store.getState().addAtom(50 * k, 50 * k);
+    store.getState().deleteAtom(20);
     const edited = store.getState().model;
+    expect(edited).not.toBe(before);
     await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
     expect(store.getState().model).toBe(edited);
   });

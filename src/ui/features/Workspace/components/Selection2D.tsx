@@ -179,9 +179,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         const bonds = add ? new Set([...s.sel.bonds, ...got.bonds]) : got.bonds;
         const taken = [...got.atoms];
         // (the molecules in 3D whose centres it takes, with the drawing - and pictures, and a workflow's sets and steps, likewise)
-        // (of a stack, only the one it shows: utils/stacks)
+        // (a stack whole, by the one it shows: utils/stacks `stacksTaken`)
         const outOfSight = hiddenInStacks(s.molecules3d, s.stacksShown);
-        s.selectMolecules3d(molecules3dIn(s.molecules3d.filter((m) => !outOfSight.has(m.id)), kind, points), add);
+        s.selectMolecules3d(molecules3dIn(s.molecules3d.filter((m) => !outOfSight.has(m.id)), kind, points), add, true);
         s.selectPictures(molecules3dIn(s.pictures.map((p) => ({ id: p.id, at: p })), kind, points), add);
         // (and texts' sheets, by their middles - and PDFs, by the middle of what they cover)
         s.selectTexts(molecules3dIn(s.texts.flatMap((t) => (t.at ? [{ id: t.id, at: sheetMiddle(t.at, t.text, !!t.markdown, pointOf(t)) }] : [])), kind, points), add);

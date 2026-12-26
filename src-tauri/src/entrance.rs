@@ -3740,7 +3740,11 @@ mod tests {
         impl Program {
             fn connect(at: &Path) -> Program {
                 let s = UnixStream::connect(at).unwrap();
-                s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                // (closed by Meno already, as another user's is: macOS then takes no time limit, and says the argument is not valid - there is nothing left to wait for)
+                match s.set_read_timeout(Some(Duration::from_secs(5))) {
+                    Err(e) if e.kind() == std::io::ErrorKind::InvalidInput => {}
+                    set => set.unwrap(),
+                }
                 Program { out: s.try_clone().unwrap(), input: BufReader::new(s) }
             }
 

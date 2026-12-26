@@ -410,16 +410,16 @@ mod tests {
         let other = keeps(&path, &"b".repeat(64), at);
         assert_eq!(now_of(&path).unwrap(), was);
         let copies = OpenedCopies::default();
-        assert!(copies.of(&root, &path, &was, ROOM, &[opened.clone()]).is_err());
+        assert!(copies.of(&root, &path, &was, ROOM, std::slice::from_ref(&opened)).is_err());
         let own = copies.0.lock().unwrap().as_ref().unwrap().dir.clone();
         assert!(names(&own).is_empty(), "{:?}", names(&own));
         assert_eq!(copies.0.lock().unwrap().as_ref().unwrap().coming, 0);
         // (of its name, and another size)
         assert!(copies.of(&root, &path, &was, ROOM, &[KeptName { size: 7, ..other.clone() }]).is_err());
         // (the other one opened, and the first back in its place: each has a copy of its own)
-        let second = copies.of(&root, &path, &was, ROOM, &[other.clone()]).unwrap();
+        let second = copies.of(&root, &path, &was, ROOM, std::slice::from_ref(&other)).unwrap();
         keeps(&path, &"a".repeat(64), at);
-        let first = copies.of(&root, &path, &was, ROOM, &[opened.clone()]).unwrap();
+        let first = copies.of(&root, &path, &was, ROOM, std::slice::from_ref(&opened)).unwrap();
         assert_ne!(first, second);
         assert_eq!(copies.of(&root, &path, &was, ROOM, &[other]).unwrap(), second);
         assert_eq!(copies.of(&root, &path, &was, ROOM, &[opened]).unwrap(), first);
@@ -641,8 +641,8 @@ mod tests {
         let copies = OpenedCopies::default();
         assert!(copies.of(&root, &path, &was, ROOM, &[]).is_err());
         copies.quit();
-        assert_eq!(names(&elsewhere), [job.clone()]);
-        assert_eq!(names(&elsewhere.join(&job)), [file.clone()]);
+        assert_eq!(names(&elsewhere), std::slice::from_ref(&job));
+        assert_eq!(names(&elsewhere.join(&job)), std::slice::from_ref(&file));
         // (a session's folder a link, its lock held by nobody; and one in a session's folder, named as a copy is)
         let root = dir.join("opened-2");
         let (stopped, other) = (id(), id());
@@ -651,7 +651,7 @@ mod tests {
         fs::write(root.join(format!("{stopped}.lock")), b"").unwrap();
         linked(&elsewhere.join(&job), &root.join(&other).join(format!("{}.meno", id())));
         sweep(&root);
-        assert_eq!(names(&elsewhere.join(&job)), [file.clone()]);
+        assert_eq!(names(&elsewhere.join(&job)), std::slice::from_ref(&file));
         assert_eq!(fs::read(elsewhere.join(&job).join(&file)).unwrap(), b"mine");
         fs::remove_dir_all(dir).unwrap();
         assert!(!elsewhere.exists());

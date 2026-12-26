@@ -40,7 +40,7 @@ import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
-import { absentSaid, byOf, doerName, installedFor, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
+import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
@@ -1756,7 +1756,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     try {
       const client = await pluginClient(plugin);
       // (as long as a step on structures drawn is given, by how many came in)
-      const got = readValues(await client.run(step.kind, given, options, input.holds, drawnMs(given.length)), given.length);
+      const got = readValues(await client.run(step.kind, given, options, input.holds, drawnMs(given.length)), given.length, olderSaid(plugin));
       if (typeof got === "string") return void fail(id, got, at, key);
       answers = got;
     } catch (e) {

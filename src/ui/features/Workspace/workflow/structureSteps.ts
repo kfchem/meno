@@ -12,7 +12,7 @@
 import type { Entry } from "../../../../lib/entry";
 import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
-import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
+import { matchedOn, noneHasSaid, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
 import { constitutionOf } from "../../../../lib/nodes/group";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
@@ -334,7 +334,8 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
     }
   });
   const line = [`${plural(kept.length, "entry", "entries")} re-bonded${pairs === "property" ? `, paired on ${name}` : ", each with each"}`];
-  if (aside.length) line.push(`${aside.length} not re-bonded`);
+  const none = pairs === "property" ? noneHasSaid([{ called: "Geometry", entries: gs }, { called: "Bonding", entries: bs }], name) : null;
+  if (aside.length) line.push(`${aside.length} not re-bonded${none ? `: ${none}` : ""}`);
   line.push(...waitSaid(matched));
   return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". "), ...(left ? { left } : {}) };
 }
@@ -430,7 +431,8 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
       different(withSaid(e, writes, "none"), one && !one.same ? `different: ${one.differences.join(" ")}` : `bonded as none of the ${rs.length} references`);
     });
   }
-  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared`] : []), ...waits, ...(each ? [each] : [])];
+  const none = o.reference === "property" ? noneHasSaid([{ called: "Molecules", entries: es }, { called: "Reference", entries: rs }], o.property.trim()) : null;
+  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared${none ? `: ${none}` : ""}`] : []), ...waits, ...(each && !none ? [each] : [])];
   return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
 

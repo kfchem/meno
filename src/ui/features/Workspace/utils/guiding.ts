@@ -1,5 +1,6 @@
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
+import { carrying } from "../store/gesture";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
@@ -156,7 +157,13 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
   let heldY = false;
+  // (carried from its first move till it is let go: a paste laid out meanwhile waits for it - store/gesture `onceFree`. An arrow, a "+" or a
+  //  PDF moved by itself holds the view, which it waits for already)
+  const holdsNoView = !alone || "set" in alone || "step" in alone || "conversation" in alone;
+  let letGo: (() => void) | null = null;
+  let ended = false;
   const step = (dx: number, dy: number, keys: Held): Pt => {
+    if (holdsNoView && !ended) letGo ??= carrying();
     // (Shift: across, or up and down, the way it has gone most)
     const axis = keys.shiftKey ? (Math.abs(dx) >= Math.abs(dy) ? "x" : "y") : undefined;
     const kx = axis === "y" ? 0 : dx;
@@ -174,7 +181,12 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
     showGuides(store, g.lines.length || g.marks.length ? { lines: g.lines, marks: g.marks } : null);
     return { x: g.dx, y: g.dy };
   };
-  return { step, end: () => showGuides(store, null) };
+  const end = () => {
+    ended = true;
+    showGuides(store, null);
+    letGo?.();
+  };
+  return { step, end };
 }
 
 /** How near two places it is put at must be to be the same, in the page's units: where they differ only as sums of the same numbers taken in another order do. */

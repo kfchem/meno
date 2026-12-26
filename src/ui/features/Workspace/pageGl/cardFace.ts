@@ -66,7 +66,7 @@ export type CardFaceOf = {
   /** What it does and how. */
   summary: string;
   /** Its state: its icon (pageGl/icons: running, done, waiting, failed, stopped) - turning while it runs - its words and their tone. */
-  state: { icon?: string; turning?: boolean; text: string; tone: CardTone };
+  state: { icon?: string; turning?: boolean; text: string; tone: CardTone; clock?: { since: number; words: string } };
   /** What its log says last, while it runs. */
   said?: string;
   /** What it says is Meno's own words, not a line of a program's log: set in the card's own face, not a monospaced one. */
@@ -186,8 +186,11 @@ export function cardLines(c: Pick<CardFaceOf, "summary" | "state" | "said" | "pr
   return { summary, state, height: Math.max(c.high ?? CARD.h, words) + 2 * CARD.hair, words };
 }
 
-/** A card as drawn: its box, words, icons and the places that take the pointer, and how tall it is; the tip, where its state is pointed at. */
-export type CardDrawn = { shapes: Shape[]; texts: PageText[]; icons: PageIcon[]; regions: Region[]; heightPx: number; tip: PageTipAt | null };
+/** A running step's line that says how long it has run (`CardState` `clock`): its words as they stand, since when, and what follows the time on that line. */
+export type RunningClock = { text: PageText; since: number; rest: string };
+
+/** A card as drawn: its box, words, icons and the places that take the pointer, and how tall it is; the tip, where its state is pointed at; and, while it runs, its line that goes on by the second, not among its words (./RunningClocks). */
+export type CardDrawn = { shapes: Shape[]; texts: PageText[]; icons: PageIcon[]; regions: Region[]; heightPx: number; tip: PageTipAt | null; clock: RunningClock | null };
 
 /**
  * The card `c`, shut: its box from its top left; its words in two columns -
@@ -229,6 +232,10 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   if (c.state.icon) icon("state", c.state.icon, left + CARD.icon / 2 - 1, y + CARD.line / 2, CARD.stateIcon, tone, 1, c.state.turning);
   const stateTop = y;
   laid.state.forEach((l, i) => text(`state:${i}`, textLeft, y + i * CARD.line, CARD.line, l, 11, tone));
+  // (how long it has run, drawn apart from the page's other words, so that a second gone draws nothing else)
+  const ticking = c.state.clock;
+  const running = ticking && laid.state[0].startsWith(ticking.words) ? texts.findIndex((t) => t.key === `${c.key}:state:0`) : -1;
+  const clock = ticking && running >= 0 ? { text: texts.splice(running, 1)[0], since: ticking.since, rest: laid.state[0].slice(ticking.words.length) } : null;
   y += laid.state.length * CARD.line;
   // what its log says last, and how far its jobs are
   if (c.said) {
@@ -250,7 +257,7 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];
   if (c.stateTip) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
   const tip = statePointed && c.stateTip ? { key: `${c.key}:state`, text: c.stateTip, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
-  return { shapes, texts, icons, regions, heightPx: h, tip };
+  return { shapes, texts, icons, regions, heightPx: h, tip, clock };
 }
 
 /** How wide `text` is in a card's state line (`cardFace`): whether it is cut, and so wants its tip. */

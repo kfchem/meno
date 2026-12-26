@@ -6,7 +6,9 @@
  * redo brings it back as it was, with nothing said of its own about either.
  * A warning about a molecule in 3D (a formula of it refused) is shown while
  * the molecule is on the page (`aboutMolecule`). A warning about no atoms is
- * tied to nothing, and shown as any other.
+ * tied to nothing, and shown as any other. One that only tells what was done
+ * (`tells`) goes by itself after a while, as a notice in the corner does
+ * (ui/notices).
  * Plain, to be tested without a page; the line itself is utils/alerts.
  *
  * "As it was" is told by the very atoms and bonds of the drawing as it was
@@ -18,6 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentStore } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
+import { NOTICE_MS } from "../../../notices";
 
 type Drawn = { atoms: readonly { id: number }[]; bonds: readonly { a: number; b: number }[] };
 
@@ -37,7 +40,10 @@ export type Tied = {
   seenAtoms: Drawn["atoms"];
   seenBonds: Drawn["bonds"];
   hidden: boolean;
-};
+} & How;
+
+/** How a warning is said: the atoms lit while the pointer rests on it, where they are not all it is about; and whether it only tells what was done - no warning, and gone by itself after a while. */
+export type How = { lit?: readonly number[]; tells?: boolean };
 
 /**
  * Whether `t`'s atoms are in `atoms` as they were, and where (null: one is not). Looked at where they lay - what the structure
@@ -80,13 +86,14 @@ function bondsAsTheyWere(t: Tied, bonds: Drawn["bonds"]): boolean {
 }
 
 /** A warning about `atoms` of `model` as it is: null where there are none - a warning about nothing in particular, shown as it is. */
-export function tiedTo(text: string, atoms: Iterable<number>, model: Drawn): Tied | null {
+export function tiedTo(text: string, atoms: Iterable<number>, model: Drawn, how: How = {}): Tied | null {
   const ids = [...new Set(atoms)];
   if (!ids.length) return null;
   const at = new Map(model.atoms.map((a, i) => [a.id, i]));
   const atomAt = ids.map((id) => at.get(id) ?? -1);
   const set = new Set(ids);
   return {
+    ...how,
     text,
     ids,
     idSet: set,
@@ -129,20 +136,21 @@ const NO_ATOMS: readonly number[] = [];
 /**
  * The chemistry's line (`said`, `setSaid`) with warnings tied to what they
  * are about (`sayAbout`; `sayAboutMolecule`, one in 3D): `shown`, what the line shows now - nothing while
- * the one said is out of sight; `about`, the atoms the one shown is about. Any other words put in the line, or none
+ * the one said is out of sight; `about`, the atoms to light for the one shown: those it is about, or fewer (`How.lit`); `tells`,
+ * whether it only tells what was done. Any other words put in the line, or none
  * (its X), end the tie.
  */
 export function useTiedSaying(
   doc: DocumentStore<WorkspaceDocument> | undefined,
   said: string | null,
   setSaid: (text: string | null) => void,
-): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>) => void; sayAboutMolecule: (text: string, molecule: number) => void; about: readonly number[] } {
+): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>, how?: How) => void; sayAboutMolecule: (text: string, molecule: number) => void; about: readonly number[]; tells: boolean } {
   const [tied, setTied] = useState<Tied | AboutMolecule | null>(null);
   const held = useRef(tied);
   held.current = tied;
   const sayAbout = useCallback(
-    (text: string, atoms: Iterable<number>) => {
-      setTied(doc ? tiedTo(text, atoms, doc.getState().model) : null);
+    (text: string, atoms: Iterable<number>, how?: How) => {
+      setTied(doc ? tiedTo(text, atoms, doc.getState().model, how) : null);
       setSaid(text);
     },
     [doc, setSaid],
@@ -166,6 +174,13 @@ export function useTiedSaying(
       if (next.hidden !== t.hidden) setTied(next);
     });
   }, [doc, live]);
+  // (what only tells, let go after its while, from when it was said: `atoms` is made as it is said and kept as the drawing changes)
+  const telling = live && "ids" in tied && tied.tells ? tied.atoms : null;
+  useEffect(() => {
+    if (!telling) return;
+    const gone = setTimeout(() => setSaid(null), NOTICE_MS);
+    return () => clearTimeout(gone);
+  }, [telling, setSaid]);
   const shown = live && !tied.hidden;
-  return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, about: shown && "ids" in tied ? tied.ids : NO_ATOMS };
+  return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, about: shown && "ids" in tied ? (tied.lit ?? tied.ids) : NO_ATOMS, tells: telling != null };
 }

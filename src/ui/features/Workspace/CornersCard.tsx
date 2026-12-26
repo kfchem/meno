@@ -1,5 +1,7 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 
@@ -62,6 +64,7 @@ export default function CornersCard({
     onCorners(pt);
     onClose();
   };
+  const field = useRef<HTMLInputElement>(null);
   const typedPt = Number(typed.replace(",", "."));
   const typedOk = Number.isFinite(typedPt) && typedPt >= 0 && typedPt <= most + 1e-9;
   const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
@@ -106,7 +109,9 @@ export default function CornersCard({
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-gh-gray">
         Other
+        <Takes field={field} refused={!typedOk} said={takesSaid({ min: 0, max: Math.floor(most * 10) / 10 })} />
         <input
+          ref={field}
           aria-label="Corner radius in points"
           inputMode="decimal"
           value={typed}

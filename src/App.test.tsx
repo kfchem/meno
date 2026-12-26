@@ -19,6 +19,7 @@ import { useNotices } from "./ui/notices";
 import type { WorkspaceDocument } from "./ui/features/Workspace/document";
 import { storeOf } from "./ui/features/Workspace/store";
 import type { LeavingAsked } from "./ui/views/leaving";
+import { askToOpenFiles } from "./ui/layouts/commands";
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
 const app = vi.hoisted(() => ({
@@ -33,6 +34,9 @@ const app = vi.hoisted(() => ({
   said: null as unknown,
   closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
   left: [] as string[],
+  /** The files given to Meno from outside as it starts, and what is on the disk. */
+  given: [] as string[],
+  disk: {} as Record<string, string>,
   /** Who hears the app menu's items, and how often the window was told to close. */
   menu: new Set<(e: { payload: unknown }) => void>(),
   windowClosed: 0,
@@ -41,8 +45,9 @@ const app = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", async (real) => ({
   ...(await real<object>()),
   isTauri: () => true,
-  invoke: async (what: string) => (what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : []),
+  invoke: async (what: string, given?: { path?: string }) => (what === "true_path_of" ? given!.path : what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : what === "opened_files" ? app.given.splice(0) : what === "page_hold_opens" ? null : []),
 }));
+vi.mock("@tauri-apps/plugin-fs", async (real) => ({ ...(await real<object>()), readFile: async (path: string) => new TextEncoder().encode(app.disk[path]) }));
 vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
 vi.mock("@tauri-apps/api/event", async (real) => ({
   ...(await real<object>()),
@@ -320,5 +325,37 @@ describe("the app's shell, left", () => {
     await ended(false);
     await w.waits(20);
     expect([w.ctl().activeId, app.left]).toEqual([first, ["unsaved"]]);
+  });
+});
+
+describe("a workspace file that is its JSON alone, no zip", () => {
+  const ALONE = JSON.stringify({ format: "meno-workspace", version: 1, atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], arrows: [], pluses: [], molecules3d: [] });
+  const tabs = (w: Awaited<ReturnType<typeof shell>>) => w.ctl().tabOrder.map((id) => {
+    const t = app.deck!.tabs[id] as { meta: { label: string }; content: { data: { path?: string; payload?: string } } };
+    return [t.meta.label, t.content.data.path, t.content.data.payload];
+  });
+
+  it("opens in a tab of its own, to be saved where it lies, given to Meno from outside", async () => {
+    app.given = ["/w/early.meno"];
+    app.disk = { "/w/early.meno": ALONE };
+    const w = await shell();
+    await w.waits(50);
+    expect(tabs(w)).toEqual([["early.meno", "/w/early.meno", ALONE]]);
+  });
+
+  it("opens in a tab of its own, dropped or pasted on a page", async () => {
+    const w = await shell();
+    await w.does(() => askToOpenFiles([new File([ALONE], "early.meno")]));
+    await w.waits(50);
+    expect(tabs(w)).toEqual([["early.meno", undefined, ALONE]]);
+  });
+
+  it("is said not to read in one line where it does not, and leaves no tab", async () => {
+    app.given = ["/w/early.meno"];
+    app.disk = { "/w/early.meno": ALONE.slice(0, 40) };
+    const w = await shell();
+    await w.waits(50);
+    expect(tabs(w).map(([name]) => name)).not.toContain("early.meno");
+    expect(app.said).toBe("early.meno could not be read: it is not a workspace Meno reads.");
   });
 });

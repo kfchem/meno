@@ -1,5 +1,5 @@
 import { pageIndex } from "./drawnLink";
-import { opensAt, type Opens, type OpenTold } from "../chem/fromSmiles";
+import { OPEN_NOT_TOLD, openCentresAmong, opensAt, type Opens, type OpenTold, type SmilesDrawn } from "../chem/fromSmiles";
 import type { EditorState, Model } from "../store/types";
 
 /** How `atoms` are drawn, but for where they lie: the elements, charges, bonds and wedges, compared as they stand - no question of what they say. */
@@ -12,6 +12,19 @@ function asDrawn(model: Model, atoms: readonly number[]): string {
       return `${id}:${a?.el}:${a?.charge ?? 0}:${a?.isotope ?? ""}:${a?.radical ?? ""}:${bonds.join(" ")}`;
     })
     .join(",");
+}
+
+/**
+ * The atoms that what is said of a structure just put down (`came`, its atoms on the page, in its own order) is about, and those of
+ * them lit while the words are pointed at: the stereocentres it leaves open, where nothing else is said of it; else all of it - a
+ * double bond, an axis or an allyl's end open, that it came as it was drawn - so that the words go with it too, as an undo or a
+ * delete takes it away or a Clean-up draws it anew (./tiedSaying). None where it is not on the page yet.
+ */
+export function aboutPutDown(came: readonly { id: number }[], open: OpenTold | undefined, read: Pick<SmilesDrawn, "asCame" | "unshown"> = {}): { atoms: readonly number[]; lit: readonly number[] } {
+  const told = open === OPEN_NOT_TOLD ? undefined : open;
+  const lit = openCentresAmong(told, came);
+  const centresAlone = lit.length > 0 && !told!.bonds && !told!.axes && !told!.ends && !read.asCame && !read.unshown?.length;
+  return { atoms: centresAlone ? lit : came.map((a) => a.id), lit };
 }
 
 type Page = { getState(): EditorState; subscribe(told: (now: EditorState) => void): () => void };

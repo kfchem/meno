@@ -72,9 +72,10 @@ import { dragSelection } from "../utils/dragSelection";
 import { guidedAlone } from "../utils/guiding";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
+import RunningClocks from "../pageGl/RunningClocks";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
-import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "../pageGl/cardFace";
+import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf, type RunningClock } from "../pageGl/cardFace";
 import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
@@ -1372,7 +1373,8 @@ export default function Workflow2D() {
           state: under ? { ...line, turning: false } : line,
           ...(state === "running" && run?.view.line ? { said: run.view.line, ...(s.kind === "render" ? { saidInWords: true as const } : {}) } : {}),
           ...(state === "running" && run && (run.view.share != null || run.view.total > 1) ? { progress: run.view.share ?? run.view.ended / run.view.total } : {}),
-          stateTip: [line.text, s.ran?.named].filter(Boolean).join("\n"),
+          // (how long it has run goes on by the second on the card, whole there: not said again beside it, standing still)
+          stateTip: [line.clock ? "" : line.text, s.ran?.named].filter(Boolean).join("\n"),
           selected: selFlow.steps.has(s.id),
           inputs: inputs.length > 1 && !under ? inputs.map((p) => p.name) : [],
           high: cardHighOf(s.kind) / PX,
@@ -1600,7 +1602,7 @@ export default function Workflow2D() {
     ),
     200,
   );
-  const cards = { shapes: [] as Shape[], texts: [] as PageText[], icons: [] as PageIcon[], regions: [] as Region[], tip: null as PageTipAt | null };
+  const cards = { shapes: [] as Shape[], texts: [] as PageText[], icons: [] as PageIcon[], regions: [] as Region[], tip: null as PageTipAt | null, clocks: [] as RunningClock[] };
   for (const { item, opacity, leaving } of faces) {
     const eased = (part: string) => cardEased.get(`${item.key}:${part}`);
     const rgb = [eased("r"), eased("g"), eased("b")];
@@ -1615,6 +1617,7 @@ export default function Workflow2D() {
     // (going: drawn as it last was, taking nothing)
     if (!leaving) cards.regions.push(...d.regions);
     if (d.tip) cards.tip = d.tip;
+    if (d.clock) cards.clocks.push(d.clock);
   }
   const onCard: HitHandlers = {
     down: (key, _part, e) => {
@@ -1853,6 +1856,7 @@ export default function Workflow2D() {
       {repeatTabs.length > 0 && <FrameTabs items={repeatTabs.map(levelOf)} on={onRepeatTabs} />}
       {/* the steps' cards, shut, by WebGL: over the wires and the drawing, under the molecules' chips (CARDS_ORDER) */}
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
+      {cards.clocks.length > 0 && <RunningClocks clocks={cards.clocks} order={CARDS_ORDER + 1} />}
       {/* what a step asks, a card under its own: drawn with the page, over the steps' cards (ASKED_ORDER) */}
       {askedCards.map(({ key, item: q, opacity, leaving }) => (
         <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} answered={q.answered} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} proposed={stepById.get(q.step)?.proposed} {...handing.get(q.step)} onHand={(id) => store.getState().handQuestions(q.step, id)} onSettle={(how, keys) => store.getState()[how === "keep" ? "keepProposed" : "discardProposed"](q.step, keys)} />

@@ -3235,9 +3235,16 @@ file are shown the way a molecule's frames are, one at a time.
   let go of are still drawn as they go. The next is turned as the one let
   go of was, so that each is seen against the last as it was.
 - **What it is to the rest.** What is out of sight is not drawn, not under
-  the pointer, not taken by a box or a lasso, and not taken by Select all.
-  Selected, the one shown is what is copied, cut or deleted. The one shown
-  moved, the stack moves with it: it stands in one place.
+  the pointer. Pressed and selected by itself, the one shown is what is
+  copied, cut or deleted, and the stack shows its next. Taken by a box or a
+  lasso round it, or by Select all, the stack is selected whole, by the one
+  it shows (`stacksWhole`, `stacksTaken`): Delete, a cut, a copy and a drag
+  with the copy key held take every molecule of it, one undo brings them
+  back, and a copy pasted is a stack showing the one it showed. It stays
+  whole while other things are added to the selection or let go, and as it
+  goes over to its next; a press on it alone selects the one it shows
+  again. The one shown moved, the stack moves with it: it stands in one
+  place.
 - **A grid.** *Lay out as a grid*, on the molecule's menu, lays the stack's
   molecules out where it stood, in rows about as many as its columns, each
   cell as wide as the widest molecule and a bond's room between: every one
@@ -3397,9 +3404,11 @@ coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
 missing, and what can be found is found: bond orders from a SMILES, from
-distances and from the CCD by Meno itself; from the molecule's shape, and
-hydrogens, through the RDKit plugin's own requests (its worker's; the role
-that draws a molecule in 3D as a formula). Pure logic in
+distances and from the CCD by Meno itself; from the molecule's shape by the
+plugin that draws a molecule in 3D as a formula (RDKit's) where it is at
+hand already, and by Meno itself with none, or where the plugin does not
+find them (`lib/chem/drawingFrom3d`). Hydrogens are put on by Meno itself,
+no plugin asked (`chem/protonate.ts`). Pure logic in
 `utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
@@ -4469,7 +4478,10 @@ that draws a molecule in 3D as a formula). Pure logic in
   refused: it is given them, and one short line says so where the refusal
   stood, *Hydrogens added: C7H8*: on a step's line (WORKFLOWS.md, *A molecule
   in 3D without its hydrogens*), with the drawing that *Draw as formula* makes,
-  and in the Export card for a plugin's writer. What goes on is a copy; the
+  and in the Export card for a plugin's writer. With the drawing it is no
+  warning: where nothing else is said, it has the mark of information and goes
+  by itself after a while (ARCHITECTURE.md, *Two kinds of notice*). What goes on
+  is a copy; the
   molecule on the page, its atoms' places and its bonds' orders stay as they
   are. In any doubt it is asked about, or refused, as above.
   `lib/chem/hydrogensOneWay.ts` lists what is known to have one way, never what

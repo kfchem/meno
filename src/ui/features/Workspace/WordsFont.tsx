@@ -1,4 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { WORDS_SIZE_RANGE, WORDS_SPACING_RANGE } from "../../../lib/chem/captions";
+import { takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
 import { AnimatePresence, motion } from "motion/react";
 import { DEFAULT_LABEL_FAMILY } from "../../../lib/chem/labelFonts";
 import { useLabelFonts, useSystemTypefaces, useTypefaces } from "../../fonts/typefaces";
@@ -50,8 +53,8 @@ export default function WordsFont({
   const state = useLabelFonts((s) => s.state[face]);
   return (
     <>
-      <MenuChoice set={size} more={(shut) => <Typed label="Other size in points" unit="pt" now={pt} read={parsePoints} give={(v) => (onSize(v), shut())} />} />
-      <MenuChoice set={spacing} more={(shut) => <Typed label="Other line spacing" unit="×" now={lines} read={parseSpacing} give={(v) => (onLines(spacingFor(v)), shut())} />} />
+      <MenuChoice set={size} more={(shut) => <Typed label="Other size in points" unit="pt" now={pt} read={parsePoints} takes={WORDS_SIZE_RANGE} give={(v) => (onSize(v), shut())} />} />
+      <MenuChoice set={spacing} more={(shut) => <Typed label="Other line spacing" unit="×" now={lines} read={parseSpacing} takes={WORDS_SPACING_RANGE} give={(v) => (onLines(spacingFor(v)), shut())} />} />
       <MenuChoice
         set={typeface}
         note={
@@ -68,13 +71,16 @@ export default function WordsFont({
 }
 
 /** A value typed, under a set's choices: given with Enter where it reads as one - its box marked where it does not. */
-function Typed({ label, unit, now, read, give }: { label: string; unit: string; now: number; read: (text: string) => number | null; give: (v: number) => void }) {
+function Typed({ label, unit, now, read, takes, give }: { label: string; unit: string; now: number; read: (text: string) => number | null; takes: readonly [number, number]; give: (v: number) => void }) {
   const [typed, setTyped] = useState(() => ROUND(now));
   const ok = read(typed) != null;
+  const field = useRef<HTMLInputElement>(null);
   return (
     <div className="h-9 pl-6 pr-3 flex items-center gap-1.5 text-xs text-gh-gray">
       <span>Other</span>
+      <Takes field={field} refused={!ok} said={takesSaid({ min: takes[0], max: takes[1] })} />
       <input
+        ref={field}
         aria-label={label}
         inputMode="decimal"
         value={typed}

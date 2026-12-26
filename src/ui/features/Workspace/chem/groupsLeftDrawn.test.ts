@@ -18,7 +18,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { joinedStructures } from "../utils/joinedParts";
 import { atomAs } from "../utils/atomAs";
-import { onAnotherMark } from "../utils/layoutMarks";
+import { onAnotherMark, unwedgedMark } from "../utils/layoutMarks";
 import { bondAs, readMarks } from "../utils/readMarks";
 import { ringThere } from "../utils/rings";
 import { drawnStructureBox } from "../utils/tiedCaptions";
@@ -190,6 +190,34 @@ describe("an arrow drawn to a group's atoms", () => {
     expect(p.relations()).toEqual(on);
     p.doc.redo();
     expect(p.relations()).toHaveLength(2);
+  });
+
+  it("between two bonds from a metal to one ring, it is from the ring's one bond after to where the other was", async () => {
+    // (a cyclopentadienyl drawn bond by bond on an Fe(CO)2Cl: an arrow from one of its five to the next, and one to the third)
+    const m: Model = {
+      atoms: [
+        { id: 100, el: "Fe", r: 0.9, x: 0, y: 0 },
+        ...Array.from({ length: 5 }, (_, k) => ({ id: 1 + k, el: "C", r: 0.9, x: 1.2 * Math.cos((2 * Math.PI * k) / 5), y: 2 + 0.4 * Math.sin((2 * Math.PI * k) / 5) })),
+        { id: 101, el: "Cl", r: 0.9, x: 0, y: -1.5 },
+      ],
+      bonds: [
+        ...[0, 1, 2, 3, 4].flatMap((k) => [
+          { id: 11 + k, a: 1 + k, b: 1 + ((k + 1) % 5), order: 1 as const },
+          { id: 21 + k, a: 100, b: 1 + k, order: 1 as const },
+        ]),
+        { id: 31, a: 100, b: 101, order: 1 },
+      ],
+    };
+    const on: Relation[] = [electrons({ bond: 21 }, { bond: 22 }), electrons({ bond: 23 }, { bond: 21 }, 2)];
+    const p = pageOf(m, { relations: on });
+    expect(await p.clean()).toBeNull();
+    const ring = p.model().bonds.find((b) => b.endpoints?.includes(1))!.id;
+    expect(p.relations()).toEqual([electrons({ bond: ring }, { gap: [100, 2] }), electrons({ bond: ring }, { gap: [100, 1] }, 2)]);
+    // (and again: as they are)
+    expect(await p.clean()).toBeNull();
+    expect(p.relations()).toHaveLength(2);
+    p.doc.undo();
+    expect(p.relations()).toEqual(on);
   });
 
   it("Draw flat keeps it too", async () => {
@@ -432,6 +460,21 @@ describe("what is put on part of a group", () => {
       expect([[...marks.atoms.keys()], [...marks.bonds.keys()].sort((a, b) => a - b)]).toEqual([on, along]);
       await p.clean("byName");
     }
+  }, measured(3_000));
+
+  it("so does Clean-up's own mark of an atom whose wedges it took off, where a wedge beside it moves onto its bond", async () => {
+    const m = drawn("COC(=O)[C@H](Cc1ccccc1)NC(=O)[C@@H](N)CC(=O)O");
+    // (on the CH2 of its phenylalanine 6 and the N 17 of its aspartic acid: each centre has its wedge on another bond after)
+    const on = [6, 17];
+    const marked = { ...m, atoms: m.atoms.map((a) => (on.includes(a.id) ? { ...a, unsure: unwedgedMark(a, m.bonds, "it keeps none") } : a)) };
+    const p = pageOf(marked);
+    await p.clean("byNameAlkylsDrawn");
+    const moved = on.filter((id) => atomAs(p.model().atoms.find((a) => a.id === id)!, p.model().bonds) !== atomAs(m.atoms.find((a) => a.id === id)!, m.bonds));
+    expect(moved.length).toBeGreaterThan(0);
+    const marks = readMarks(p.model()).atoms;
+    expect([...marks.keys()].sort((a, b) => a - b)).toEqual(on);
+    expect(marks.get(17)).toBe("Its wedges were taken off: they did not say its configuration (it keeps none).");
+    expect(p.model().atoms.find((a) => a.id === 17)!.unsure!.as).toMatch(/^unwedged\|/);
   }, measured(3_000));
 
   it("a mark of a structure checked against its figure, which shows none, holds nothing; no longer checked, it does", async () => {

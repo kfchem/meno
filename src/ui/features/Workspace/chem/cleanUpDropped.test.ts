@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { jobsWaiting, LetGo, MOMENT_MS } from "../../../../lib/work/keptWorker";
+import { jobsWaiting, LetGo, MOMENT_MS, REST_MS } from "../../../../lib/work/keptWorker";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { menoAnswer, type MenoQuestion } from "../../../../lib/calc/menoReads";
 import { pack } from "../../../../lib/calc/packed";
@@ -15,7 +15,7 @@ import { LAYOUT_MOST_MS } from "./layOut";
 import { blockOf } from "./make3d";
 
 // A Clean-up whose drawing the chemist edits meanwhile: what it asked of the layout's worker is dropped with it, and nothing goes on
-// being laid out that nobody waits for; so with one stopped, and with *Draw flat*. One that takes minutes comes; and one not laid out in
+// being laid out that nobody waits for; so with one stopped, and with *Draw flat*. Beside an edit elsewhere it goes on. One that takes minutes comes; and one not laid out in
 // its time leaves the drawing as it was, and says so.
 
 class Silent {
@@ -45,7 +45,7 @@ function page(smiles = "CC(C)Cc1ccccc1") {
   // (as a hand puts it down, turned: a Clean-up moves it)
   const model = drawnFromSmiles(smiles);
   const [c, s] = [Math.cos(0.4), Math.sin(0.4)];
-  doc.reset({ ...doc.getState(), model: { ...model, atoms: model.atoms.map((a) => ({ ...a, x: c * a.x - s * a.y, y: s * a.x + c * a.y })) }, nextId: 2000 });
+  doc.reset({ ...doc.getState(), model: { ...model, atoms: model.atoms.map((a) => ({ ...a, x: c * a.x - s * a.y, y: s * a.x + c * a.y })) }, nextId: 3000 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   return store;
@@ -86,7 +86,7 @@ describe("a Clean-up being laid out", () => {
     const ended = cleanUp(store).catch((e: unknown) => e);
     await gone(500);
     expect(jobsWaiting()).toBeGreaterThan(0);
-    store.getState().addAtom(50, 50);
+    store.getState().deleteAtom(store.getState().model.atoms[0].id);
     const edited = store.getState().model;
     await gone(MOMENT_MS + 50);
     expect(await ended).toBeInstanceOf(CleanUpSuperseded);
@@ -117,7 +117,7 @@ describe("a Clean-up being laid out", () => {
       const ended = (rings.length ? drawnFlatOn(store, how.startsWith("one") ? rings.slice(0, 1) : rings, stop.signal) : cleanUp(store, null, undefined, { stop: stop.signal })).catch((e: unknown) => e);
       await gone(500);
       expect(jobsWaiting(), how).toBeGreaterThan(0);
-      if (how.endsWith("edited")) store.getState().addAtom(50, 50);
+      if (how.endsWith("edited")) store.getState().deleteAtom(store.getState().model.atoms[0].id);
       else stop.abort();
       const now = store.getState().model;
       await gone(MOMENT_MS + 50);
@@ -126,6 +126,73 @@ describe("a Clean-up being laid out", () => {
       expect(jobsWaiting(), how).toBe(0);
       expect(failureSaid(await ended), how).toBeNull();
     }
+  });
+
+  it("goes on beside an edit elsewhere, and so does *Draw flat*, on one ring or on all", async () => {
+    for (const how of ["cleaned up", "flat", "one ring flat"]) {
+      const { store, rings } = how.includes("flat") ? chairs() : { store: page(), rings: [] };
+      const first = store.getState().model.atoms[0];
+      Silent.takes = 1000;
+      let ended: unknown = null;
+      void (rings.length ? drawnFlatOn(store, how.startsWith("one") ? rings.slice(0, 1) : rings) : cleanUp(store)).then(
+        () => (ended = "drawn"),
+        (e: unknown) => (ended = e),
+      );
+      await gone(500);
+      store.getState().addAtom(500, 500);
+      const beside = store.getState().model.atoms.slice(-1)[0];
+      for (let k = 0; k < 20 && !ended; k++) await gone(Silent.takes);
+      expect(ended, how).toBe("drawn");
+      const now = store.getState().model;
+      expect(now.atoms.find((a) => a.id === beside.id), how).toEqual(beside);
+      expect(now.atoms.find((a) => a.id === first.id), how).not.toEqual(first);
+    }
+    await gone(REST_MS);
+  });
+
+  it("goes on with the others where one of them is edited, nothing said of that one", async () => {
+    const store = page("CC(C)Cc1ccccc1.CC(C)CCO");
+    const [first, last] = [store.getState().model.atoms[0], store.getState().model.atoms.slice(-1)[0]];
+    Silent.takes = 1000;
+    let ended: unknown = null;
+    void cleanUp(store).then(
+      () => (ended = "drawn"),
+      (e: unknown) => (ended = e),
+    );
+    await gone(500);
+    store.getState().deleteAtom(last.id);
+    const kept = store.getState().model.atoms.slice(-5);
+    for (let k = 0; k < 20 && !ended; k++) await gone(Silent.takes);
+    expect(ended).toBe("drawn");
+    const now = new Map(store.getState().model.atoms.map((a) => [a.id, a]));
+    expect(now.get(first.id)).not.toEqual(first);
+    expect(kept.map((a) => now.get(a.id))).toEqual(kept);
+    await gone(REST_MS);
+  });
+
+  it("stopped among twelve structures, leaves the worker nothing: the next asked is laid out at once", async () => {
+    const store = page(Array.from({ length: 12 }, (_, n) => `CC(C)C${"C".repeat(n)}O`).join("."));
+    const stop = new AbortController();
+    Silent.takes = 20_000;
+    const ended = cleanUp(store, null, undefined, { stop: stop.signal }).catch((e: unknown) => e);
+    await gone(500);
+    // (several are begun at once: enough that the worker always has the next)
+    expect(jobsWaiting()).toBeGreaterThan(4);
+    stop.abort();
+    expect(await ended).toBeInstanceOf(CleanUpStopped);
+    const before = Silent.made.reduce((n, w) => n + w.got.length, 0);
+    Silent.takes = 100;
+    let next: unknown = null;
+    void cleanUp(store, [store.getState().model.atoms[0].id]).then(
+      () => (next = "drawn"),
+      (e: unknown) => (next = e),
+    );
+    await gone(MOMENT_MS + 50);
+    for (let k = 0; k < 6 && !next; k++) await gone(100);
+    expect(next).toBe("drawn");
+    // (and nothing more was asked for those stopped)
+    expect(Silent.made.reduce((n, w) => n + w.got.length, 0) - before).toBeLessThanOrEqual(3);
+    await gone(REST_MS);
   });
 
   it("so is a compound found by its name, its MOL block being laid out: nothing comes, not the block as it came", async () => {

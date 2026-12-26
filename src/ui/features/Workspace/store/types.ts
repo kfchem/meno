@@ -17,6 +17,7 @@ import type { Converged } from "../workflow/converged";
 import type { RunGoing } from "../workflow/runOrder";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
+import type { WholeStacks } from "../utils/stacks";
 import type { EntryAim } from "../utils/entryTyped";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
@@ -1810,6 +1811,8 @@ export type EditorState = {
   followLowest3d: (id: number) => void;
   /** Which molecule each stack of molecules in 3D shows, by the stack's id: by the molecule's id; its first if absent (utils/stacks). */
   stacksShown: Record<number, number>;
+  /** The stacks the selection in 3D takes whole, by a box round them or Select all (utils/stacks `WholeStacks`); null, none. */
+  stacksWhole: WholeStacks | null;
   /** A stack shows another of its molecules - turned as the one it showed was. */
   showInStack: (stack: number, id: number) => void;
   /** Which molecule each large result set that shows them one at a time shows, by the set's id: its place in its collection; the first if absent (workflow/heldView). */
@@ -1969,8 +1972,8 @@ export type EditorState = {
    * change set (conversation/view3d).
    */
   keepFrames3d: (framesBefore: Record<number, number | undefined>, framesAfter: Record<number, number>) => void;
-  /** Molecules in 3D selected, alone or (`add`) with what is selected already. */
-  selectMolecules3d: (ids: Iterable<number>, add?: boolean) => void;
+  /** Molecules in 3D selected, alone or (`add`) with what is selected already; `round`, by a box round them, which takes a stack whole by the one it shows (utils/stacks `stacksTaken`). */
+  selectMolecules3d: (ids: Iterable<number>, add?: boolean, round?: boolean) => void;
   /** A molecule in 3D taken into the selection, or out of it. */
   toggleMolecule3dSel: (id: number) => void;
   /**

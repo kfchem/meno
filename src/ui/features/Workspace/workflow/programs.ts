@@ -1118,11 +1118,12 @@ function valuesIn(given: unknown): Record<string, DrawnValue> | undefined | null
  * *Values worked out of each entry*): the values it worked out of it, or
  * that it set it aside, why in a few plain words and a short kind to count
  * it by. Why not, where it said nothing Meno can take - nothing taken in
- * part.
+ * part; `older`, where it gave no answer for each at all, as a plugin does
+ * that was made before this was asked of one (./doers `olderSaid`).
  */
-export function readValues(raw: unknown, count: number): ValuesAnswer[] | string {
+export function readValues(raw: unknown, count: number, older: string | null = null): ValuesAnswer[] | string {
   const list = (raw as { entries?: unknown } | null)?.entries;
-  if (!Array.isArray(list) || list.length !== count) return NOTHING_TAKEN;
+  if (!Array.isArray(list) || list.length !== count) return older ?? NOTHING_TAKEN;
   const out: ValuesAnswer[] = [];
   for (const a of list as { properties?: unknown; aside?: unknown; kind?: unknown }[]) {
     if (typeof a?.aside === "string" && a.aside.trim()) {

@@ -9,7 +9,7 @@
  */
 import { readAs } from "../chem/drawing";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import type { AtomStack, Molecule3D } from "../store/types";
+import type { AtomStack, EditorState, Molecule3D } from "../store/types";
 import { greatest, least, middleOfPoints } from "../../../../lib/chem/lists";
 import { CORE_MOST_STEPS, fitOnto, fitted, matchedAtoms, type MatchDrawing } from "../../../../lib/layout/morph";
 
@@ -42,8 +42,9 @@ export function shownOf(molecules: readonly Stacked[], stack: number, shown: Rea
 
 /**
  * The molecules out of sight in their stacks: those of a stack not laid out
- * as a grid, but the one it shows. Not drawn, not under the pointer, not
- * taken by a box or by Select all.
+ * as a grid, but the one it shows. Not drawn, not under the pointer, and
+ * none of them selected by a box or by Select all, which take the stack
+ * whole by the one it shows (`stacksTaken`).
  */
 export function hiddenInStacks(molecules: readonly Stacked[], shown: Readonly<Record<number, number>>): Set<number> {
   const hidden = new Set<number>();
@@ -55,6 +56,31 @@ export function hiddenInStacks(molecules: readonly Stacked[], shown: Readonly<Re
     if (showing.get(s.id) !== m.id) hidden.add(m.id);
   }
   return hidden;
+}
+
+/**
+ * The stacks selected whole - by Select all, or a box or a lasso round
+ * them - each by the one it shows, which `sel3d` has; and which selection
+ * took them so (`of`): a stack is whole in that one alone, not in one made
+ * since, by a press on the molecule it shows, say.
+ */
+export type WholeStacks = { of: ReadonlySet<number>; stacks: ReadonlySet<number> };
+type Selecting = { molecules3d: readonly Stacked[] } & Pick<EditorState, "sel3d" | "stacksWhole">;
+const NO_STACK: ReadonlySet<number> = new Set();
+const wholeIn = (st: Pick<Selecting, "sel3d" | "stacksWhole">): ReadonlySet<number> => (st.stacksWhole?.of === st.sel3d ? st.stacksWhole.stacks : NO_STACK);
+
+/** The molecules in 3D selected as Delete, a cut and a copy take them: those selected, and of a stack selected whole every one, out of sight or not. */
+export function stacksTaken(st: Selecting): Set<number> {
+  const whole = wholeIn(st);
+  if (!whole.size) return st.sel3d;
+  return new Set([...st.sel3d, ...st.molecules3d.filter((m) => m.stack && whole.has(m.stack.id)).map((m) => m.id)]);
+}
+
+/** The selection in 3D made `sel3d`, and the stacks whole in it: those of the molecules `round` a box or Select all took, and those whole before that it has still. */
+export function stacksKeptWhole(prev: Selecting, sel3d: Set<number>, round: ReadonlySet<number> = NO_STACK): Pick<EditorState, "sel3d" | "stacksWhole"> {
+  const before = wholeIn(prev);
+  const stacks = new Set(prev.molecules3d.flatMap((m) => (m.stack && !m.stack.spread && sel3d.has(m.id) && (round.has(m.id) || before.has(m.stack.id)) ? [m.stack.id] : [])));
+  return { sel3d, stacksWhole: stacks.size ? { of: sel3d, stacks } : null };
 }
 
 /** A molecule's place in its stack, how many the stack holds and which they are - a molecule stacked, not laid out as a grid; else null. */

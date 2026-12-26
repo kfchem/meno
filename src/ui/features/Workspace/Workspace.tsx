@@ -58,7 +58,7 @@ import {
   SnapArc2D,
   Selection2D,
 } from "./components";
-import { ArrowPathIcon, ExclamationTriangleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, ExclamationTriangleIcon, InformationCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
@@ -76,8 +76,8 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
-import { opensSaid } from "./utils/opensSaid";
+import { molblockArriving, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
@@ -187,7 +187,7 @@ import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
-import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
+import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
@@ -275,7 +275,7 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figures";
 import { useNotices } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, onlyAdded, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -573,7 +573,7 @@ function WorkspaceContent({
   // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
   const printFrame = usePrintFrame(store, tabId, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout, tells: chemTells } = useTiedSaying(documentOf(store), chemError, setChemError);
   /** A scheme's compounds, or a cycle's, numbered from `from`, and those that have no number said (utils/compoundNumbers `notNumberedSaid`). */
   const numberAndSay = useCallback(
     (of: Numbered, from: number) => {
@@ -599,15 +599,12 @@ function WorkspaceContent({
   //  where they are not on the page yet)
   const sayPutDown = useCallback(
     (read: Arrived, had: ReadonlySet<number>) => {
-      const words = smilesSaid(read);
-      if (words) setChemError(words);
       const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
-      void opensSaid(store, came.map((a) => a.id), read.opens, (open) => {
-        const about = open === OPEN_NOT_TOLD ? [] : openCentresAmong(open, came);
-        const all = smilesSaid({ ...read, stereoOpen: open });
-        if (about.length) sayAbout(all, about);
-        else setChemError(all);
-      });
+      // (tied to it: gone as it is undone, deleted or drawn anew - utils/opensSaid `aboutPutDown`)
+      const say = (words: string, { atoms, lit }: ReturnType<typeof aboutPutDown>) => sayAbout(words, atoms, { lit });
+      const words = smilesSaid(read);
+      if (words) say(words, aboutPutDown(came, undefined, read));
+      void opensSaid(store, came.map((a) => a.id), read.opens, (open) => say(smilesSaid({ ...read, stereoOpen: open }), aboutPutDown(came, open, read)));
     },
     [store, sayAbout],
   );
@@ -644,7 +641,7 @@ function WorkspaceContent({
   const redrawn = layingNow.find((l) => l.what !== "arriving");
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   // (one that takes over a second, or a drawing made flat, is said there too)
-  const { begin: beginCleaning, end: endCleaning } = useCleanUpUnderWay(layingBegun);
+  const { begin: beginCleaning, end: endCleaning, undone: cleaningUndone } = useCleanUpUnderWay(layingBegun, documentOf(store));
   const runCleanUp = useCallback(
     (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
@@ -653,8 +650,8 @@ function WorkspaceContent({
       const shown = cleanedInView(store, camRef.current, domRef.current);
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
-          // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
-          //  by the chemist, nothing said; anything else, a failure)
+          // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
+          //  chemist, nothing said; anything else, a failure)
           if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms);
           const said = failureSaid(e);
           if (said) setChemError(said);
@@ -691,7 +688,7 @@ function WorkspaceContent({
       setChemError(null);
       drawnFlatOn(store, rings, beginCleaning("flat"))
         .then((said) => {
-          if (said) setChemError(said);
+          if (said) sayAbout(said, rings.flat());
         })
         .catch((e: unknown) => {
           const said = failureSaid(e);
@@ -702,7 +699,7 @@ function WorkspaceContent({
           endCleaning();
         });
     },
-    [store, runCleanUp, beginCleaning, endCleaning],
+    [store, runCleanUp, sayAbout, beginCleaning, endCleaning],
   );
   // The page in view, in world units: what the camera sees of it
   const viewBox = useCallback((): Box | null => {
@@ -1064,19 +1061,19 @@ function WorkspaceContent({
       try {
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
-        const { model: formula, link, ordersUnknown, unsaid, doubtful } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
+        const { model: formula, link, ...told } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
         const placed = centredAt(formula, formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
         // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
         const drawnFrom = store.getState().molecules3d.find((x) => x.id === id)?.drawnFrom;
-        const uncertain = new Set(doubtful.flatMap((i) => drawnFrom?.[i] ?? []));
+        const uncertain = new Set(told.doubtful.flatMap((i) => drawnFrom?.[i] ?? []));
         if (uncertain.size) {
           store.getState().clearSel();
           store.getState().setSel({ atoms: uncertain, bonds: new Set(store.getState().model.bonds.filter((b) => uncertain.has(b.a) && uncertain.has(b.b)).map((b) => b.id)) });
         }
         // (said of the drawing, so gone with it as it is undone: utils/tiedSaying)
-        const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });
-        if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));
+        const say = formulaSaid(mol, told);
+        if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null), { tells: onlyAdded(told) });
         // (shown: the view moved to take it in, where it is not seen whole - utils/viewShow)
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);
@@ -1314,7 +1311,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about) => (about?.length ? sayAbout(words, about) : setChemError(words)), openFilesAt, (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), openFilesAt, (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1553,7 +1550,10 @@ function WorkspaceContent({
       if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
-      return s.holdUndo(n);
+      if (s.holdUndo(n)) return true;
+      // (nor does a Clean-up asked for since come after all)
+      cleaningUndone(n);
+      return false;
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
     const lost = letLostGesturesGo(window, () => store.getState(), escape);
@@ -1562,7 +1562,7 @@ function WorkspaceContent({
       lost();
       press.off();
     };
-  }, [active, store, dropPaste]);
+  }, [active, store, dropPaste, cleaningUndone]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -1659,7 +1659,7 @@ function WorkspaceContent({
       const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named }, { arrows, pluses, cycles });
       return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(partAtMenu, options, { part: store.getState().sel }) } : undefined;
     }
-    const around = menu.selection === "here" ? atomsTaken(model, sel) : structureAt(menu.kind, menu.id);
+    const around = askedAtMenu(store.getState(), menu, structureAt(menu.kind, menu.id));
     if (around == null) return undefined;
     const rows = cleanUpRowsAt(model, around, named, { arrows, pluses, cycles });
     return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
@@ -2177,6 +2177,7 @@ function WorkspaceContent({
     files: { text: files.error, dismiss: files.dismissError },
     chem: {
       text: chemShown,
+      tells: chemTells,
       dismiss: () => {
         setChemError(null);
         setChemOffer(null);
@@ -2392,12 +2393,12 @@ function WorkspaceContent({
           key={a.key}
           layout
           {...RISE}
-          role="alert"
+          role={a.tells ? "status" : "alert"}
           onPointerEnter={a.key === "chem" ? () => setNoticePointed(true) : undefined}
           onPointerLeave={a.key === "chem" ? () => setNoticePointed(false) : undefined}
           className="pointer-events-auto flex items-start gap-2 rounded-md border border-gh-line bg-white/95 shadow-sm px-3 py-2 text-xs text-gh-black"
         >
-          <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
+          {a.tells ? <InformationCircleIcon className="h-4 w-4 shrink-0 text-accel-base" /> : <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />}
           <span className="break-words">{a.text}</span>
           {a.key === "import" && importError?.suggest && importError.again && <AddToRead suggest={importError.suggest} again={importError.again} />}
           {/* (a picture Meno read nothing from: the plugin chosen to read pictures, by name, run when asked) */}
@@ -3553,11 +3554,7 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
-          onCleanUp={() => {
-            const st = store.getState();
-            // (beside the selection, what the key cleans, whole: the structures of a set selected with it too)
-            runCleanUp(menu.selection !== "here" ? structureAt(menu.kind, menu.id) : menu.kind == null ? askedByKey(st, null).around : atomsTaken(st.model, st.sel));
-          }}
+          onCleanUp={() => runCleanUp(askedAtMenu(store.getState(), menu, structureAt(menu.kind, menu.id)))}
           cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
             // (the key, with a selection, cleans each structure it holds only some of by its part; with a set selected, the set's too)
@@ -3584,7 +3581,7 @@ function WorkspaceContent({
                 const made = chairsOn(store.getState().model, ringsAtMenu.rings);
                 if (!made) return;
                 const said = "refused" in made ? made.refused : store.getState().drawAsChair(made);
-                if (said) setChemError(said);
+                if (said) sayAbout(said, ringsAtMenu.rings.flat());
               },
             };
           })()}
@@ -3601,7 +3598,7 @@ function WorkspaceContent({
                       flip: () => {
                         const f = flipsOn(store.getState().model, rings);
                         if (!f) return;
-                        if ("refused" in f) setChemError(f.refused);
+                        if ("refused" in f) sayAbout(f.refused, rings.flat());
                         else store.getState().placeSolid(f.moves, "flip chair");
                       },
                     }
@@ -3624,7 +3621,7 @@ function WorkspaceContent({
                         const now = store.getState();
                         const made = fusedOn(now.model, fragmentOf(now.model, at), bondId, how);
                         if (!made) return;
-                        if ("refused" in made) setChemError(made.refused);
+                        if ("refused" in made) sayAbout(made.refused, fragmentOf(now.model, at));
                         else now.addSolid(made.atoms, made.bonds, "fuse chair");
                       },
                     })),
@@ -3633,7 +3630,7 @@ function WorkspaceContent({
               ...(flip
                 ? {
                     flip: () => {
-                      if ("refused" in flip) setChemError(flip.refused);
+                      if ("refused" in flip) sayAbout(flip.refused, fragmentOf(store.getState().model, at));
                       else store.getState().placeSolid(flip.moves, "flip chair");
                     },
                   }

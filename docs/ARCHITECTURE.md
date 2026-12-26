@@ -807,7 +807,7 @@ kept for one kind of job goes by one rule, written once
 | --- | --- | --- | --- | --- |
 | `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
-| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* the drawing changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
+| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
 | `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
@@ -2437,7 +2437,17 @@ to be able to work with nothing going out at all.
   `CornerPill`) - over it the notices and the network's cards, 8 px apart,
   each moving along as one under it comes or goes. A notice about one
   workspace (`ui/notices.ts` `of`, its tab) is shown while that is in
-  front, and gone as it is closed. Nothing is placed there
+  front, and gone as it is closed. *Two kinds of notice*: what only tells -
+  what was done, what was left as it is and why - has the mark of
+  information and goes by itself after 9 s (`NOTICE_MS`), as the corner's
+  do, unless it `stays`; what went wrong, or is to be looked at, is said in the
+  line over the canvas (`Workspace/utils/alerts`) with the warning sign, and
+  stays until it is dismissed. Words in that line that only tell
+  (`tells`: *Hydrogens added: C7H8*) are of the first kind there too. Words
+  about a structure go with it, as it is undone, deleted, or drawn otherwise,
+  and come back with the redo (`utils/tiedSaying`); of a structure just put
+  down they are about all of it, or about the stereocentres they count
+  (`utils/opensSaid` `aboutPutDown`). Nothing is placed there
   at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the

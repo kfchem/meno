@@ -19,7 +19,7 @@ import { firstTurn } from "../../utils/firstTurn";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
 import { resultKey } from "../../../../../lib/calc/results";
-import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks";
+import { gridPlaces, middleOf, shownOf, stackMembers, stacksKeptWhole } from "../../utils/stacks";
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
@@ -264,9 +264,9 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         const turns3d = { ...prev.turns3d };
         if (turn) turns3d[id] = turn;
         else delete turns3d[id];
-        // (selected, the one shown now is, in place of the one out of sight)
-        const sel3d = was != null && prev.sel3d.has(was) ? new Set([...prev.sel3d].filter((x) => x !== was).concat(id)) : prev.sel3d;
-        return { ...prev, stacksShown: { ...prev.stacksShown, [stack]: id }, turns3d, sel3d };
+        // (selected, the one shown now is, in place of the one out of sight - or with it, where both are, as the whole of a stack pasted is)
+        const selected = was != null && prev.sel3d.has(was) && !prev.sel3d.has(id) ? stacksKeptWhole(prev, new Set([...prev.sel3d].filter((x) => x !== was).concat(id))) : {};
+        return { ...prev, stacksShown: { ...prev.stacksShown, [stack]: id }, turns3d, ...selected };
       }),
     showHeld: (setId: number, index: number) =>
       set((prev) => {
@@ -294,22 +294,24 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       doc.edit("gather into a stack", (d) => ops.gatherStack(d, stack, middleOf(members.map((m) => m.at))));
       get().showInStack(stack, shown);
     },
-    selectMolecules3d: (ids: Iterable<number>, add = false) =>
+    selectMolecules3d: (ids: Iterable<number>, add = false, round = false) =>
       set((prev) => {
-        const sel3d = new Set(add ? prev.sel3d : []);
-        for (const id of ids) sel3d.add(id);
+        const taken = new Set(ids);
+        const sel3d = new Set([...(add ? prev.sel3d : []), ...taken]);
+        // (a stack a box is round is taken whole, by the one it shows; and stays so as others are added: utils/stacks `stacksTaken`)
+        const whole = add || round ? stacksKeptWhole(prev, sel3d, round ? taken : undefined) : { sel3d };
         // (alone: the drawing's selection goes, as a click on one part lets the others go; with others or alone, the atoms
         //  and bonds selected in 3D go - one selection: ../oneSelection)
         return add
-          ? { ...prev, sel3d }
-          : { ...prev, sel3d, sel: { atoms: new Set(), bonds: new Set() }, selAnchor: null, chosen3d: null, selFlow: { sets: new Set(), steps: new Set() } };
+          ? { ...prev, ...whole }
+          : { ...prev, ...whole, sel: { atoms: new Set(), bonds: new Set() }, selAnchor: null, chosen3d: null, selFlow: { sets: new Set(), steps: new Set() } };
       }),
     toggleMolecule3dSel: (id: number) =>
       set((prev) => {
         const sel3d = new Set(prev.sel3d);
         if (sel3d.has(id)) sel3d.delete(id);
         else sel3d.add(id);
-        return { ...prev, sel3d };
+        return { ...prev, ...stacksKeptWhole(prev, sel3d) };
       }),
     chooseAtom3d: (id: number, atom: number) =>
       set((prev) => ({ ...prev, chosen3d: chosenWith(prev.chosen3d, id, "atoms", atom, MOST_CHOSEN) })),
@@ -816,7 +818,7 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<Edit
     following3d,
     overlay3d,
     overlayByShare3d,
-    sel3d,
+    ...(sel3d === prev.sel3d ? {} : stacksKeptWhole(prev, sel3d)),
     chosen3d: chosenStays ? c : null,
     hovered3d: prev.hovered3d && !by.has(prev.hovered3d.id) ? null : prev.hovered3d,
   };

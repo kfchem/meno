@@ -33,5 +33,15 @@ export function askedByKey(st: Page, pointed: number | null): { around: number |
   return { around: pointed, asked: {} };
 }
 
+/**
+ * What the two rows of a right-click menu clean up, *Clean up these structures* and *Clean up with options* alike, each structure whole:
+ * the menu opened beside the selection (`selection` "here", `kind` null), what the key does - the structures of a set selected with it
+ * too; opened on an atom or a bond of the selection, the structures selected; else the one it was opened on (`at`, any atom of it).
+ */
+export function askedAtMenu(st: Page, menu: { kind: unknown; selection?: unknown }, at: number | null): number | Set<number> | null {
+  if (menu.selection !== "here") return at;
+  return menu.kind == null ? askedByKey(st, null).around : new Set(atomsTaken(st.model, st.sel));
+}
+
 /** Whether the key, with the pointer on set `id`'s tab, cleans up that set's structures and nothing else: what its menu's row says of the key. */
 export const keyCleansSet = (st: Page, id: number): boolean => !st.sel.atoms.size && !st.sel.bonds.size && setsSelected(st).every((b) => b === id);

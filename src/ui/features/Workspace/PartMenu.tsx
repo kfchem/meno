@@ -16,7 +16,10 @@ import { guideNotice } from "../../../lib/guide/guide";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName } from "./utils/orbitals";
 import ScrollRail from "../../controls/ScrollRail";
-import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import { askedFocus, takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
+import MenuChoice, { ChoicesEasing, ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import { EASING_BOX } from "./choicesOpen";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
 import { TypedWidth } from "./ExportSize";
@@ -102,8 +105,6 @@ const ROW = MENU_ICON;
 const ICONS_PAD = 4;
 /** The menu's border and the room above and under its rows, together. */
 const FRAME = 10;
-/** A compact row under the icons: a molecule in 3D's magnifications. (The other kinds of bond, under the first row, are as large as it.) */
-const ROW2 = 28;
 /** How a row comes into the menu or leaves it while it is open: as a set of choices eases open. */
 const ROW_EASE = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
@@ -295,13 +296,17 @@ function ScopeLine({ text }: { text: string }) {
 function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) => void }) {
   const [typed, setTyped] = useState(() => String(from));
   const ok = compoundNumberTyped(typed) != null;
+  const field = useRef<HTMLInputElement>(null);
+  // (the keys its own as it opens, nothing scrolled to it)
+  useEffect(() => askedFocus(field.current), []);
   return (
     <>
       <span className="text-xs text-gh-gray">Start at</span>
+      <Takes field={field} refused={!ok} said={takesSaid({ min: 1, whole: true })} />
       <input
+        ref={field}
         aria-label="Start at"
         inputMode="numeric"
-        autoFocus
         onFocus={(e) => e.currentTarget.select()}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
@@ -1176,35 +1181,18 @@ export default function PartMenu({
             keep: true,
             divider: true,
             after: (
-              <AnimatePresence initial={false}>
-                {numbering && (
-                  <motion.div
-                    key="numbered-from"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: ROW2 + 4, opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                    className="px-3 overflow-hidden"
-                  >
-                    <div className="flex items-center gap-2">
-                      <StartAt
-                        from={numbered.from}
-                        onNumber={(from) => {
-                          onClose();
-                          numbered.run(from);
-                        }}
-                      />
-                    </div>
-                    <AnimatePresence initial={false}>
-                      {numbered.found && (
-                        <motion.div key="offered" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}>
-                          <Offered {...numbered.found} />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <ChoicesEasing open={numbering} name="Number compounds" intoView className="px-3">
+                <div className="flex items-center gap-2 pb-1">
+                  <StartAt
+                    from={numbered.from}
+                    onNumber={(from) => {
+                      onClose();
+                      numbered.run(from);
+                    }}
+                  />
+                </div>
+                <ChoicesEasing open={!!numbered.found}>{numbered.found && <Offered {...numbered.found} />}</ChoicesEasing>
+              </ChoicesEasing>
             ),
           },
         ]
@@ -2036,7 +2024,7 @@ export default function PartMenu({
           animate={{ height: ROW + 4, opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-          className="flex items-center gap-0.5 px-1 overflow-hidden"
+          className="flex items-center gap-0.5 px-1 overflow-clip"
         >
           {row2.map((item) => (
             // (one not to be pressed says why from round it, as in the row above)
@@ -2067,7 +2055,7 @@ export default function PartMenu({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={ROW_EASE}
-            className="overflow-hidden"
+            className={EASING_BOX}
             // (one not to be pressed is named from round it, as an icon is: a disabled button is not sent the pointer in every engine)
             data-tip={item.disabled ? item.tip : undefined}
           >

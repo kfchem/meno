@@ -2,6 +2,8 @@ import { ArrowUturnLeftIcon, ArrowUturnRightIcon, TrashIcon } from "@heroicons/r
 import clsx from "clsx";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
 import { boxPicture, type HeldPdf } from "../../../lib/pdf/reader";
 import { clickedPages, makePdf, numberedName, numberText, pagesName, pagesTyped, type PageNumbers, type PageTake } from "../../../lib/pdf/make";
 import { addsToSelection, IS_MAC } from "../../../lib/doc/shortcuts";
@@ -173,6 +175,9 @@ function useMaking(onClose: () => void) {
   return { busy, error, run };
 }
 
+/** The numbers the first page may have. */
+const FIRST_NUMBER = { min: 0, max: 99999 };
+
 /**
  * Page numbers stamped at the foot of a PDF's pages, as a new PDF beside it
  * (docs/PDF.md, *A new PDF from pages*): 1, 2, 3 or S1, S2, S3 - as
@@ -184,7 +189,8 @@ export function PdfNumbersCard({ pdf, at, onMade, onClose }: { pdf: PdfItem; at:
   const [typed, setTyped] = useState("1");
   const { busy, error, run } = useMaking(onClose);
   const start = Number(typed);
-  const startOk = Number.isInteger(start) && start >= 0 && start <= 99999;
+  const startOk = Number.isInteger(start) && start >= FIRST_NUMBER.min && start <= FIRST_NUMBER.max;
+  const first = useRef<HTMLInputElement>(null);
   const shown: PageNumbers = { ...numbers, start: startOk ? start : numbers.start };
   // (the first page, as tall as the card shows it: its number where it will be, as large)
   const tall = 170;
@@ -219,7 +225,9 @@ export function PdfNumbersCard({ pdf, at, onMade, onClose }: { pdf: PdfItem; at:
           </label>
           <label className="flex flex-col gap-1 text-xs text-gh-gray">
             The first page's
+            <Takes field={first} refused={!startOk} said={takesSaid({ ...FIRST_NUMBER, whole: true })} />
             <input
+              ref={first}
               aria-label="The first page's number"
               inputMode="numeric"
               value={typed}
@@ -313,6 +321,7 @@ export function PdfPagesCard({ pdf, at, onMade, onClose }: { pdf: PdfItem; at: P
     setKept((was) => was.filter((k) => !chosen.has(k.page)));
     setChosen(new Set());
   };
+  const select = useRef<HTMLInputElement>(null);
   const typedPages = typed ? pagesTyped(typed, pdf.pages.length) : null;
   const take = (ks: readonly Kept[]): PageTake[] => ks.map((k) => ({ sha: pdf.sha256, page: k.page, turn: k.turn }));
   const makeOf = (ks: readonly Kept[]) =>
@@ -336,7 +345,9 @@ export function PdfPagesCard({ pdf, at, onMade, onClose }: { pdf: PdfItem; at: P
         </button>
         <label className="ml-auto flex items-center gap-1.5 text-xs text-gh-gray">
           Select pages
+          <Takes field={select} refused={!!typed && !typedPages} said={`Pages from 1 to ${pdf.pages.length}`} />
           <input
+            ref={select}
             aria-label="Pages to select"
             placeholder="e.g. 1-3"
             value={typed}

@@ -27,7 +27,7 @@ import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arran
 import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
 import { doubtsOf, labelMarksKept } from "./utils/labelMarks";
-import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
+import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, UNWEDGED, unwedgedMark } from "./utils/layoutMarks";
 import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
@@ -94,6 +94,7 @@ import { straightenedGroup } from "./projections/extend";
 import { centresChangedShown, centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
 import { samePage } from "./utils/samePage";
+import { sameRef } from "../../../lib/chem/reference";
 import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
@@ -1106,11 +1107,13 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   const alkenes = alkenesKept(doc.model, { atoms, bonds });
   if (alkenes.size) for (const [i, a] of atoms.entries()) if (alkenes.has(a.id)) atoms[i] = { ...a, valence: alkenes.get(a.id)! };
   // (a mark of what was hard to read that stood: it stands on its part laid out anew, whatever wedge is drawn there now - the structure is
-  //  the one that was read. Clean-up's own marks, each of the drawing as it was laid out, are put above)
+  //  the one that was read. So does Clean-up's own of a centre whose wedges it took off before, which is given none since; its others,
+  //  each of the drawing as it was laid out, are put above)
   if ([...doc.model.atoms, ...doc.model.bonds].some((x) => x.unsure)) {
     const stood = readMarks(doc.model);
-    const asRead = new Map(doc.model.atoms.flatMap((a) => (stood.atoms.has(a.id) && a.unsure!.as === atomAs(a, doc.model.bonds) ? [[a.id, a.unsure!] as const] : [])));
-    for (const [i, a] of atoms.entries()) if (a.unsure && a.unsure === asRead.get(a.id)) atoms[i] = { ...a, unsure: { ...a.unsure, as: atomAs(a, bonds) } };
+    const own = (a: Atom) => (a.unsure!.as.startsWith(UNWEDGED) ? UNWEDGED : "");
+    const asRead = new Map(doc.model.atoms.flatMap((a) => (stood.atoms.has(a.id) && a.unsure!.as === own(a) + atomAs(a, doc.model.bonds) ? [[a.id, a.unsure!] as const] : [])));
+    for (const [i, a] of atoms.entries()) if (a.unsure && a.unsure === asRead.get(a.id)) atoms[i] = { ...a, unsure: { ...a.unsure, as: own(a) + atomAs(a, bonds) } };
     // (one within the mark of a line a move left its bond in: within it still - utils/layoutMarks `inLineMark`)
     for (const [i, b] of bonds.entries()) {
       if (!b.unsure || !stood.bonds.has(b.id)) continue;
@@ -1123,7 +1126,15 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   // (one on a bond from a metal to an atom of a ring now bound by one bond: on that one)
   const laidAgain = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
   const onRing = (e: Relation["ends"][number]) => ("bond" in e && toRing.has(e.bond) ? { bond: toRing.get(e.bond)! } : e);
-  const relations = toRing.size ? laidAgain?.map((r) => (r.ends.some((e) => onRing(e) !== e) ? { ...r, ends: r.ends.map(onRing) } : r)) : laidAgain;
+  // (one between two bonds from a metal to one ring, now one bond: from that one to the gap where the bond it went to was, the metal and
+  //  the ring's atom, so that it still says from where to where)
+  const drawnBonds = new Map(toRing.size ? doc.model.bonds.map((b) => [b.id, b]) : []);
+  const endsOnRing = (ends: Relation["ends"]): Relation["ends"] => {
+    const [from, to] = ends.map(onRing);
+    const was = ends[1] && "bond" in ends[1] ? drawnBonds.get(ends[1].bond) : undefined;
+    return was && sameRef(from, to) && !sameRef(ends[0], ends[1]) ? [from, { gap: [was.a, was.b] }] : ends.map(onRing);
+  };
+  const relations = toRing.size ? laidAgain?.map((r) => (r.ends.some((e) => onRing(e) !== e) ? { ...r, ends: endsOnRing(r.ends) } : r)) : laidAgain;
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 

@@ -1593,7 +1593,11 @@ The same for every plugin and for Meno's own parts:
     name; or `{"aside": why, "kind": kind}`, set aside, why in a few plain
     words and a short kind to count it by, out of the step's second exit
     with its why on itself. An answer that is not one for each, or a value
-    of no unit Meno knows, is taken as none: nothing is taken in part. The
+    of no unit Meno knows, is taken as none: nothing is taken in part. One
+    with no answer for each at all is taken for an older version's, made
+    before this was asked, and the step says to update the plugin (`doers.ts`
+    `olderSaid`) - to the version on offer, where the plugins online are
+    listed, and nothing of its age where none is newer. The
     step gives back the kind of set that came in, every entry as it came -
     the plugin changes no atom, bond or place of one. Meno does not send
     an entry whose bond orders are not known or were estimated from where

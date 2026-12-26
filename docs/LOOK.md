@@ -287,7 +287,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   step it). It holds whatever is typed until Enter or leaving it, so a
   digit can be taken out and another typed; a number it does not take
   goes back to the last good one, fading in, the border a moment
-  `accel-accent`.
+  `accel-accent`. As long as a number's field has that border, here or
+  where another is typed (a size, a first number, corners), what it takes
+  stands under it in one short line - *A whole number from 1 to 100* - and
+  goes with it (`ui/controls/Takes`); no word of why.
 
 Each is reachable by keyboard and shows focus with an `accel-base` border.
 

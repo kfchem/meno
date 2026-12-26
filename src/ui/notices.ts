@@ -10,8 +10,8 @@ import { create } from "zustand";
 import { usePresentingWindow } from "./presenting";
 import { triedNow } from "./tried";
 
-/** How long a notice stays, unless it is dismissed. */
-const NOTICE_MS = 9000;
+/** How long a notice stays, unless it is dismissed: one in the corner, and one over the canvas that only tells what was done. */
+export const NOTICE_MS = 9000;
 
 /** A notice; its action, clicked, lets it go - unless it `keeps` it, to say in its place what came of it. `of`: the workspace it is about, by its tab; unset, the window's. */
 export type Notice = { id: string; title: string; text: string; action?: { label: string; run: () => void; keeps?: true }; stays?: boolean; of?: string };

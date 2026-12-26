@@ -41,21 +41,51 @@ export function wordsUnderWay(s: EditorState): boolean {
   return s.labelEdit.active || s.captionEdit != null || s.bracketTyping != null;
 }
 
+/** How many things of the page are being carried by the pointer now, and who waits for the last of them to be let go. */
+let carried = 0;
+const waiting = new Set<() => void>();
 /**
- * `put` run now - or, with a gesture or typing under way on the page, as soon as it has ended: what arrives by itself, a paste laid out,
- * a compound looked up, goes on the page between two of the chemist's steps, never into one. What it gives lets it go.
+ * What is selected, a set, a step or a conversation taken up by the pointer
+ * and moving with it (utils/guiding `guideMove`): what it gives says it is
+ * let go. A drag of these is no gesture an undo lets go (`gestureUnderWay`),
+ * but what arrives by itself waits for it all the same (`onceFree`).
+ */
+export function carrying(): () => void {
+  let held = true;
+  carried++;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (!--carried) for (const told of [...waiting]) told();
+  };
+}
+
+/**
+ * `put` run now - or, with a gesture or typing under way on the page, or something of it carried by the pointer, as soon as it has ended:
+ * what arrives by itself, a paste laid out, a compound looked up, goes on the page between two of the chemist's steps, never into one. What
+ * it gives lets it go.
  */
 export function onceFree(page: { getState(): EditorState; subscribe(told: (now: EditorState) => void): () => void }, put: () => void): () => void {
-  const busy = (s: EditorState) => gestureUnderWay(s) || wordsUnderWay(s);
+  const busy = (s: EditorState) => carried > 0 || gestureUnderWay(s) || wordsUnderWay(s);
   if (!busy(page.getState())) {
     put();
     return () => {};
   }
-  const off = page.subscribe((s) => {
-    if (busy(s)) return;
+  let waits = true;
+  const look = () => {
+    if (!waits || busy(page.getState())) return;
     off();
     put();
-  });
+  };
+  const unsubscribe = page.subscribe(look);
+  // (what was carried let go: looked at once all that the button coming up does is done)
+  const letGo = () => void setTimeout(look, 0);
+  waiting.add(letGo);
+  const off = () => {
+    waits = false;
+    waiting.delete(letGo);
+    unsubscribe();
+  };
   return off;
 }
 

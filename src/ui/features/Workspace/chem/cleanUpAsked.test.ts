@@ -10,7 +10,7 @@ import { addSet } from "../workflow/model";
 import { framesFitted } from "../workflow/fitFrames";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { cleanUp, CleanUpStopped, failureSaid } from "./cleanUp";
-import { askedByKey, keyCleansSet, structuresOfSet } from "./cleanUpAsked";
+import { askedAtMenu, askedByKey, keyCleansSet, structuresOfSet } from "./cleanUpAsked";
 
 const k = NOMINAL_BOND_LENGTH;
 
@@ -96,6 +96,17 @@ describe("what the Clean-up key cleans up", () => {
     expect(changed(before, p.st().model)).toEqual([0, 1, 2, 4]);
     const still = (m: Model) => m.atoms.filter((a) => a.id > FIRST[4] + 1);
     expect(still(p.st().model)).toEqual(still(before));
+  });
+
+  it("takes the same structures by the menu's two rows: beside the selection the set's too, on an atom the one it is of", () => {
+    const p = page();
+    p.selectAtoms([FIRST[4], FIRST[4] + 1]);
+    const st = { ...p.st(), selFlow: { ...p.st().selFlow, sets: new Set([p.set]) } };
+    const sorted = (ids: number | Set<number> | null) => [...(ids as Set<number>)].sort((a, b) => a - b);
+    expect(sorted(askedAtMenu(st, { kind: null, selection: "here" }, null))).toEqual([...structuresOfSet(p.st(), p.set), FIRST[4], FIRST[4] + 1].sort((a, b) => a - b));
+    expect(sorted(askedAtMenu(st, { kind: "atom", selection: "here" }, FIRST[4]))).toEqual([FIRST[4], FIRST[4] + 1]);
+    expect(askedAtMenu(st, { kind: "atom", selection: "elsewhere" }, FIRST[3])).toBe(FIRST[3]);
+    expect(askedAtMenu(st, { kind: null }, null)).toBeNull();
   });
 
   it("cleans nothing where the set selected holds no structure on the page - never the page round it", async () => {
