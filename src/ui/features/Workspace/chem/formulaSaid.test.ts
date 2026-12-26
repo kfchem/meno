@@ -6,7 +6,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { tiedAfter, tiedTo } from "../utils/tiedSaying";
-import { formulaOf, formulaSaid } from "./make3d";
+import { formulaOf, formulaSaid, onlyAdded } from "./make3d";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -47,15 +47,24 @@ it("what is said is every sentence there is, in one line, and nothing where ther
   );
 });
 
+it("the hydrogens given are said among them, and only tell what was done where nothing else is said", () => {
+  const m = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }] } as Molecule3D;
+  const of = (more: object) => ({ ordersUnknown: false, unsaid: [], doubtful: [], ...more });
+  const added = "Hydrogens added: C7H8.";
+  expect([formulaSaid(m, of({ added })), onlyAdded(of({ added }))]).toEqual([added, true]);
+  expect(formulaSaid(m, of({ added, unsaid: [OXYGEN] }))).toBe(`${added} ${OXYGEN}`);
+  expect([{ added, unsaid: [OXYGEN] }, { added, doubtful: [0] }, { added, ordersUnknown: true }, { unsaid: [OXYGEN] }, {}].map((x) => onlyAdded(of(x)))).toEqual([false, false, false, false, false]);
+});
+
 it("the page says it so: what a formula drawn from 3D says is tied to the atoms drawn, one refused to the molecule in 3D, and neither put up by itself", () => {
   // (the page's own handler, which no test here can press: its lines, read from the source)
   const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
   const drawn = page.slice(page.indexOf("const say = formulaSaid("));
   const handler = drawn.slice(0, drawn.indexOf("[store, sayAbout, sayAboutMolecule]"));
   expect(handler.length).toBeLessThan(1500);
-  expect(handler).toContain("const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });");
-  expect(handler).toContain("if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));");
+  expect(handler).toContain("const say = formulaSaid(mol, told);");
+  expect(handler).toContain("if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null), { tells: onlyAdded(told) });");
   expect(handler).toMatch(/sayAboutMolecule\(`The formula could not be drawn: .*, id\);/);
   expect(handler).not.toMatch(/setChemError\(/);
-  expect(page).toContain("sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(");
+  expect(page).toContain("sayAbout, sayAboutMolecule, about: chemAbout, tells: chemTells } = useTiedSaying(");
 });

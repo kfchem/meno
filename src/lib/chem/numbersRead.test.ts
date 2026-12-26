@@ -92,6 +92,79 @@ const RANGES: [string, string[]][] = [
   ["3a\u2013cは", ["3a", "c"]],
 ];
 
+/** Columns, their head first, and what is read in them. */
+const COLUMNS: [string, string[]][] = [
+  // rows numbered, by their head
+  ["entry 1 2 3 4", []],
+  ["Entry 1 2 3 4", []],
+  ["ENTRY 3a 3b 3c", []],
+  ["Entries 1-3 4", []],
+  ["Entry_no. 1 2 3", []],
+  ["Run 1 2 3", []],
+  ["no. 1 2 3", []],
+  ["No 1 2 3", []],
+  ["# 2 3 5", []],
+  ["Example 1 2 4", []],
+  ["Ex. 3 4 5", []],
+  ["exp. 1 2 3", []],
+  ["Exp 5 4 3", []],
+  ["experiment 1 2 3", []],
+  ["Trial 1 2 3", []],
+  ["case 1 2", []],
+  ["Step 1 2 3", []],
+  ["Entry: 1 2 3", []],
+  ["entry 1 2_(no_base) 3 control", []],
+  ["エントリー 1 2 3", []],
+  ["番号 1 2 3", []],
+  ["実験番号 1 2 3", []],
+  // compounds, by theirs
+  ["compound 1 2 3 4", ["1", "2", "3", "4"]],
+  ["Cmpd 1 2 3", ["1", "2", "3"]],
+  ["Compound_no. 1 2 3", ["1", "2", "3"]],
+  ["Product 1 2 3", ["1", "2", "3"]],
+  ["product 4a 4b 4c 4d", ["4", "4", "4", "4"]],
+  ["product 3a 3b 3c", ["3a", "3b", "3c"]],
+  ["Substrate 1 2 3", ["1", "2", "3"]],
+  ["Ligand 1 2 3", ["1", "2", "3"]],
+  ["catalyst 1 2 3", ["1", "2", "3"]],
+  ["化合物 1 2 3", ["1", "2", "3"]],
+  // amounts, though a compound's word is in the head
+  ["Catalyst_(mol%) 1 2 3", []],
+  ["Ligand_(equiv) 1 2 3", []],
+];
+/** Columns of words alone: a table reads no bare number of these heads, counting up or not. */
+const WORD_COLUMNS: [string, string[]][] = [
+  ["1 2 3 4", []],
+  ["1. 2. 3.", []],
+  ["(1) (2) (3)", []],
+  ["Vial 1 2 3", []],
+  // (not from 1, not one by one, or no column at all: compounds, as ever)
+  ["2 3 4", ["2", "3", "4"]],
+  ["1 3 5", ["1", "3", "5"]],
+  ["1 2 5a", ["1", "2", "5a"]],
+  ["4", ["4"]],
+  ["entry_3", []],
+  // (a heading over a sentence heads no column)
+  ["Experiment Compound_3_was_treated_with_NaBH4_and_4_formed", ["3", "4"]],
+];
+const linesOf = (column: string) => column.split(" ").map((l) => l.replace(/_/g, " "));
+
+describe("columns that number rows, and columns of compounds", () => {
+  it.each([...COLUMNS, ...WORD_COLUMNS])("words of several lines: %s", (column, said) => expect(read(linesOf(column).join("\n"))).toEqual(said));
+
+  it.each(COLUMNS)("a table's column, another beside it: %s", (column, said) => {
+    const [head, ...cells] = linesOf(column);
+    expect(read([`Ar\t${head}\tYield`, ...cells.map((c) => `Ph\t${c}\t90`)].join("\n"), true)).toEqual(said);
+  });
+
+  it("a head's note, raised, is no part of its word: entry with an a above it", () => {
+    const raised = (at: number, text: string) => stylesOf(text.length, [{ from: at, to: at + 1, script: "sup" as const }]);
+    for (const [text, at] of [["entrya\n1\n2\n4", 5], ["Ar\n12\n2\n3", 4]] as const) expect(read(text, false, raised(at, text)), text).toEqual([]);
+    const table = "Entrya\tProduct\n3a\t4a\n3b\t4b";
+    expect(read(table, true, raised(5, table))).toEqual(["4", "4"]);
+  });
+});
+
 describe("numbers in words that could name a compound", () => {
   it.each(NEVER)("none in: %s", (line) => expect(read(line)).toEqual([]));
 

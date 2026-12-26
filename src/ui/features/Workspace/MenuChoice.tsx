@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
-import { ChoicesOpen, useRowOpen } from "./choicesOpen";
+import { ChoicesOpen, EASING_BOX, useRowOpen } from "./choicesOpen";
 
 /** One choice of a set: its name, whether it is the one the thing has now, and choosing it - a typeface's name shown in itself (`face`). */
 export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?: string };
@@ -17,10 +17,13 @@ export type ChoiceSet = { name: string; now: string; options: readonly ChoiceOpt
 const OPENING = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /**
- * Where a set's choices ease open, in place, and shut: under the row they open from - brought into view as they open, in a menu
- * that scrolls (`intoView`) - or under a mark (MagnifiedMark).
+ * What opens in place, easing open and shut: a set's choices under the row they open from, the field and the lines under
+ * *Number compounds*, a line that comes under a row, a mark's choices (MagnifiedMark). One rule for all of them: it is as high as
+ * what it holds, whatever comes into it later, and is never given a height of its own; cut off while it eases, it is no box that
+ * scrolls (./choicesOpen `EASING_BOX`), so that a field in it that takes the keys moves nothing. In a menu that scrolls, it is
+ * brought into view once it is open (`intoView`).
  */
-export function ChoicesEasing({ open, name, className = "", intoView = false, children }: { open: boolean; name: string; className?: string; intoView?: boolean; children: ReactNode }) {
+export function ChoicesEasing({ open, name, className = "", intoView = false, children }: { open: boolean; name?: string; className?: string; intoView?: boolean; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   return (
     <AnimatePresence initial={false}>
@@ -28,7 +31,7 @@ export function ChoicesEasing({ open, name, className = "", intoView = false, ch
         <motion.div
           key="choices"
           ref={panel}
-          role="group"
+          role={name ? "group" : undefined}
           aria-label={name}
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
@@ -36,7 +39,7 @@ export function ChoicesEasing({ open, name, className = "", intoView = false, ch
           transition={OPENING}
           // (opened low in a menu that scrolls: brought into view)
           onAnimationComplete={intoView ? () => panel.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }) : undefined}
-          className={`overflow-hidden ${className}`}
+          className={`${EASING_BOX} ${className}`}
         >
           {children}
         </motion.div>
@@ -103,13 +106,7 @@ export default function MenuChoice({ set, more, note }: { set: ChoiceSet; more?:
         </span>
       </button>
       {/* (what is said of the choice the thing has - eased in and out as it comes and goes) */}
-      <AnimatePresence initial={false}>
-        {note && (
-          <motion.div key="note" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={OPENING} className="overflow-hidden">
-            {note}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ChoicesEasing open={!!note}>{note}</ChoicesEasing>
       {/* (as wide as the menu, never widening it: a long choice is cut short) */}
       <ChoicesEasing open={open} name={set.name} intoView className="w-0 min-w-full">
         <ChoiceOptions options={set.options} shut={shut} />

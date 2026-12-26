@@ -1347,7 +1347,7 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
 }
 
 /** A drawing of a molecule in 3D (`formulaOf`): which of its atoms each of the molecule's is - none for a hydrogen it does not draw - whether its bonds' orders are still unknown, what of the molecule it does not say, in a sentence each, and which of the molecule's atoms its places do not tell the orders at for certain (`doubtful`). */
-export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: boolean; unsaid: string[]; doubtful: number[] };
+export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: boolean; unsaid: string[]; doubtful: number[]; added?: string };
 
 /**
  * A molecule in 3D drawn as a formula, the frame it shows: read by Meno (lib/chem/drawingFrom3d: its orders, charges and configuration, from
@@ -1358,7 +1358,7 @@ export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: bo
  * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
  * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
  * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton) -
- * unless it can take them in one way only: drawn with them, which is said (./hydrogensOneWay).
+ * unless it can take them in one way only: drawn with them, which is said (`added`; ./hydrogensOneWay).
  * Which of the formula's atoms each of the molecule's is, the reading itself says; of the plugin's answer it is read from both
  * (lib/chem/tiedAtoms).
  */
@@ -1371,7 +1371,7 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     const whole = withHydrogensOneWay({ ...alone, atoms: m.atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })) });
     if (!whole) throw new Error(skeletonWhy());
     const f = await formulaOf(plugin, whole, 0, style);
-    return { ...f, link: f.link.slice(0, m.atoms.length), unsaid: [`${hydrogensAddedSaid([whole])}.`, ...f.unsaid], doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
+    return { ...f, link: f.link.slice(0, m.atoms.length), added: `${hydrogensAddedSaid([whole])}.`, doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
   }
   const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
   const asked = async () => {
@@ -1462,12 +1462,16 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
 
 /**
  * What is said once a molecule in 3D has been drawn, of its drawing: that its bonds are drawn single where their orders could not be had,
- * which bonds' orders its places do not tell for certain, and what the drawing does not say of the molecule. Null where there is nothing.
+ * which bonds' orders its places do not tell for certain, the hydrogens it was given, and what the drawing does not say of the molecule. Null
+ * where there is nothing.
  */
-export function formulaSaid(m: Molecule3D, { ordersUnknown, unsaid, doubtful }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful">): string | null {
+export function formulaSaid(m: Molecule3D, { ordersUnknown, unsaid, doubtful, added }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful" | "added">): string | null {
   const doubt = doubtfulWords(m, doubtful);
-  return [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid].join(" ") || null;
+  return [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...(added ? [added] : []), ...unsaid].join(" ") || null;
 }
+
+/** Whether what is said of a drawing of a molecule in 3D (`formulaSaid`) only tells what was done - the hydrogens given - with nothing in it to look at. */
+export const onlyAdded = ({ ordersUnknown, unsaid, doubtful, added }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful" | "added">): boolean => !!added && !ordersUnknown && !unsaid.length && !doubtful.length;
 
 /** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
 async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {

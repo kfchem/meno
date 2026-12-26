@@ -2437,7 +2437,17 @@ to be able to work with nothing going out at all.
   `CornerPill`) - over it the notices and the network's cards, 8 px apart,
   each moving along as one under it comes or goes. A notice about one
   workspace (`ui/notices.ts` `of`, its tab) is shown while that is in
-  front, and gone as it is closed. Nothing is placed there
+  front, and gone as it is closed. *Two kinds of notice*: what only tells -
+  what was done, what was left as it is and why - has the mark of
+  information and goes by itself after 9 s (`NOTICE_MS`), as the corner's
+  do, unless it `stays`; what went wrong, or is to be looked at, is said in the
+  line over the canvas (`Workspace/utils/alerts`) with the warning sign, and
+  stays until it is dismissed. Words in that line that only tell
+  (`tells`: *Hydrogens added: C7H8*) are of the first kind there too. Words
+  about a structure go with it, as it is undone, deleted, or drawn otherwise,
+  and come back with the redo (`utils/tiedSaying`); of a structure just put
+  down they are about all of it, or about the stereocentres they count
+  (`utils/opensSaid` `aboutPutDown`). Nothing is placed there
   at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the

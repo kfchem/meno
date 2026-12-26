@@ -18,7 +18,7 @@ import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
 import { blocksRead } from "./menoIsomers";
 import { biarylWedged } from "./testdata/axesDrawn";
-import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, formulaSaid, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, formulaSaid, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, onlyAdded, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -373,7 +373,7 @@ describe("a molecule in 3D drawn as a formula", () => {
     const propane = { ...bent, frames: [frame] };
     const drawn = await formulaOf(async () => asked.chem, propane, 1);
     expect([drawn.model.atoms.map((a) => a.el), drawn.model.bonds.map((b) => b.order), drawn.link.length, drawn.ordersUnknown, drawn.doubtful]).toEqual([["C", "C", "C"], [1, 1], 3, false, []]);
-    expect(drawn.unsaid).toEqual(["Hydrogens added: C3H8."]);
+    expect([drawn.added, drawn.unsaid, onlyAdded(drawn)]).toEqual(["Hydrogens added: C3H8.", [], true]);
     expect(formulaSaid(propane as never, drawn)).toBe("Hydrogens added: C3H8.");
     // (in its other frame, in a line, it is not)
     await expect(formulaOf(async () => asked.chem, propane, 0)).rejects.toThrow(/no hydrogens, or lacks some/);

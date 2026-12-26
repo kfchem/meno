@@ -18,9 +18,9 @@ import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { useNotices } from "../../notices";
 import { structureOnClipboard } from "./chem/fromClipboard";
-import { OPEN_NOT_TOLD, openCentresAmong, smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
+import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
 import type { useLayingOut } from "./layingOut";
-import { opensSaid } from "./utils/opensSaid";
+import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
@@ -138,7 +138,7 @@ export function useCopyingShown(): boolean {
 
 export function useClipboardActions(
   store: EditorStore,
-  onError: (message: string, about?: readonly number[]) => void,
+  onError: (message: string, about?: readonly number[], lit?: readonly number[]) => void,
   openFiles?: (files: File[], at: Pt) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
   laying?: ReturnType<typeof useLayingOut>["begun"],
@@ -403,10 +403,16 @@ export function useClipboardActions(
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)
         const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
-        if (said()) onError(said());
-        // (the centres it leaves open, once that is worked out, by the atoms that came with the paste: said about them)
         const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
-        await opensSaid(store, came.map((a) => a.id), found.opens, (open) => onError(said(open), open === OPEN_NOT_TOLD ? [] : openCentresAmong(open, came)));
+        // (said about the atoms that came, gone with them; where something of the copy was left out, which holds whatever becomes of them,
+        //  about the stereocentres alone)
+        const say = (open?: OpenTold) => {
+          const { atoms, lit } = aboutPutDown(came, open, found);
+          if (said(open)) onError(said(open), leftOutSaid(found.leftOut, "copy") ? lit : atoms, lit);
+        };
+        say();
+        // (the stereo it leaves open, once that is worked out)
+        await opensSaid(store, came.map((a) => a.id), found.opens, say);
       } catch (e) {
         if (!signal.aborted) onError(`Paste failed: ${e instanceof Error ? e.message : String(e)}`);
       } finally {

@@ -4478,7 +4478,10 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   refused: it is given them, and one short line says so where the refusal
   stood, *Hydrogens added: C7H8*: on a step's line (WORKFLOWS.md, *A molecule
   in 3D without its hydrogens*), with the drawing that *Draw as formula* makes,
-  and in the Export card for a plugin's writer. What goes on is a copy; the
+  and in the Export card for a plugin's writer. With the drawing it is no
+  warning: where nothing else is said, it has the mark of information and goes
+  by itself after a while (ARCHITECTURE.md, *Two kinds of notice*). What goes on
+  is a copy; the
   molecule on the page, its atoms' places and its bonds' orders stay as they
   are. In any doubt it is asked about, or refused, as above.
   `lib/chem/hydrogensOneWay.ts` lists what is known to have one way, never what

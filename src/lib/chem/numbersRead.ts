@@ -90,13 +90,36 @@ function standsAlone(before: string, after: string): boolean {
 
 /** Letters that are a unit, or a count, after digits too: 2h, 5g, 3x. A compound's only where another of its family stands in the same words. */
 const UNIT_LETTER = /^[dghlmnstx]$/;
-/** What a table's column is headed where its bare numbers are compounds'. */
-const COMPOUNDS_HEAD = /\b(?:compounds?|cpds?|cmpds?|products?|substrates?|reactants?|starting materials?|alcohols?|ketones?|amines?|amides?|esters?|acids?)\b|化合物|生成物|基質|原料/i;
+/** What a column is headed where its bare numbers are compounds'. */
+const COMPOUNDS_HEAD = /\b(?:compounds?|cpds?|cmpds?|products?|substrates?|reactants?|starting materials?|ligands?|catalysts?|alcohols?|ketones?|amines?|amides?|esters?|acids?)\b|化合物|生成物|基質|原料|配位子|触媒/i;
+/** What makes a head's numbers amounts, a compound's word in it or not: catalyst (mol%), ligand loading, product ratio. */
+const AMOUNTS_HEAD = /[%\u2030\uff05]|\b(?:mol|mmol|mg|equivs?|equivalents?|eqs?|loadings?|amounts?|ratios?|yields?|conversions?|concentrations?|conc|ee|er|dr)\b|当量|収率|比/i;
+const headsCompounds = (head: string) => COMPOUNDS_HEAD.test(head) && !AMOUNTS_HEAD.test(head);
 
 /** Words after which bare numbers a hyphen joins are compounds, not locants or an amount: compounds 1-4, synthesis of 5-7. */
 const COMPOUNDS_BEFORE = new RegExp(`(?:${COMPOUNDS_HEAD.source}|\\b(?:alkenes|alkynes|dienes|aldehydes|lactones|lactams|halides|nitriles|epoxides|analogues|analogs|derivatives|intermediates|structures|targets)\\b|\\b(?:synthes[ie]s|preparation|conversion|structures) of(?: the)?)\\s*[:(]?\\s*$`, "i");
-/** A table's column that numbers its rows. */
-const ENTRIES_HEAD = /^\s*(?:entry|entries|no\.?|#|run|exp\.?|番号|エントリー)\s*$/i;
+/** What heads a column that numbers its rows, each word with or without a point: entry, run, no., #, example, exp., trial, case, step; Entry no. */
+const ENTRIES_HEAD = /^\s*(?:(?:#|(?:entry|entries|runs?|nos?|numbers?|examples?|ex|exps?|expts?|experiments?|trials?|cases?|steps?)\b)\.?(?:\s*(?:#|nos?\b\.?|numbers?\b))?|(?:実験|実施例|工程)(?:番号)?|番号|エントリー)\s*:?\s*$/i;
+/** What stands in a column under its head, no sentence: 1; 2 (no base); control. */
+const isCell = (line: string) => line.length <= 24 && line.split(/\s+/).length <= 3;
+/** The number a column's line is, bare or as a list's: 3, 3., (3); none, where it is more than that. */
+const bareNumber = (line: string) => Number(/^\(?(\d+)[.)]?$/.exec(line)?.[1] ?? NaN);
+
+/**
+ * Whether words of several lines are a column that numbers rows, so that
+ * none of its numbers is a compound's: headed as one is (`ENTRIES_HEAD`), or
+ * bare numbers from 1 up, one by one, with no head or with one that is not
+ * a compound's word. (compound, 1, 2, 3 are compounds.)
+ */
+function numbersRows(words: string): boolean {
+  const lines = words.split("\n").map((l) => l.trim()).filter(Boolean);
+  const [head, ...under] = lines;
+  if (!under.length) return false;
+  if (ENTRIES_HEAD.test(head)) return under.every(isCell);
+  if (headsCompounds(head)) return false;
+  const rows = bareNumber(head) === 1 ? lines : under;
+  return rows.length > 1 && rows.every((l, i) => bareNumber(l) === i + 1);
+}
 
 /** A number of those read together: where it stands in its line, its digits and letters, and whether only its letters stand there. */
 type Part = NumberParts & { from: number; to: number; alone?: true };
@@ -133,7 +156,8 @@ export type NumberRead = Mention & { number: string };
  * no compound has - 4a, where 4 is drawn - is read by its digits, its
  * letter left as typed. Numbers read together (3a-c, 3a,b, compounds 1-4) are
  * read all or not: each end a compound's; those between need not be. In a table a bare number is read only in a column
- * headed as compounds are; letters raised or lowered, and those tied, said
+ * headed as compounds are, and in a column that numbers rows - a table's, or words of several lines (`numbersRows`) - none
+ * is; letters raised or lowered, and those tied, said
  * to be words, or that keep what they read as before (`WordsStyle.maybe`: their
  * number may be another compound's by now), never.
  */
@@ -159,7 +183,7 @@ export function numbersRead(text: string, styles: readonly (WordsStyle | undefin
         const end = its[n - 1].to;
         if (!standsAlone(before, line.slice(end)) || !its.every((p) => free(from + p.from))) continue;
         if (its.every((p) => UNIT_LETTER.test(p.suffix)) && !family) continue;
-        if (n > 1 && (ENTRIES_HEAD.test(head) || (!parts.suffix && !COMPOUNDS_HEAD.test(head) && !COMPOUNDS_BEFORE.test(before.replace(JOINED_BEFORE, ""))))) continue;
+        if (n > 1 && !parts.suffix && !headsCompounds(head) && !COMPOUNDS_BEFORE.test(before.replace(JOINED_BEFORE, ""))) continue;
         // (each its own compound's; or, letters no compound has, that of their digits, and the letters stay as typed)
         const own = its.map((p) => inUse(`${p.digits}${p.suffix}`));
         const generic = own.includes(null) && its.every((p) => /^[a-z]$/.test(p.suffix)) ? inUse(String(parts.digits)) : null;
@@ -173,7 +197,10 @@ export function numbersRead(text: string, styles: readonly (WordsStyle | undefin
       }
     }
   };
+  // (a head's or a line's own words: a note's raised letter left out)
+  const plain = (from: number, to: number) => text.slice(from, to).split("").filter((_, k) => !styles[from + k]?.script).join("");
   if (!table) {
+    if (numbersRows(plain(0, text.length))) return out;
     let at = 0;
     for (const line of text.split("\n")) {
       read(at, at + line.length);
@@ -186,8 +213,8 @@ export function numbersRead(text: string, styles: readonly (WordsStyle | undefin
     for (const cell of row) {
       const said = text.slice(cell.from, cell.to).trim();
       const head = rows[0].find((c) => c.column === cell.column);
-      const headed = head && r > 0 ? text.slice(head.from, head.to) : "";
-      if (/^\d+$/.test(said) && !COMPOUNDS_HEAD.test(headed)) continue;
+      const headed = head && r > 0 ? plain(head.from, head.to) : "";
+      if (ENTRIES_HEAD.test(headed) || (/^\d+$/.test(said) && !headsCompounds(headed))) continue;
       read(cell.from, cell.to, headed);
     }
   return out;

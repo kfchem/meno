@@ -34,10 +34,11 @@ async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] =
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
   const said: string[] = [];
+  const about: (readonly number[] | undefined)[][] = [];
   const shown: CoordinateStructure[] = [];
   const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m) => said.push(m), undefined, (s) => shown.push(...s));
+    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s));
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -54,7 +55,7 @@ async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] =
   await writeClipboard([...also, { flavor: "text", text }]);
   await act(async () => void (await out.clip!.paste({ x: 3, y: 4 })));
   const s = doc.getState();
-  return { doc, store, said, shown, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
+  return { doc, store, said, about, shown, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
 }
 const MOL = ["", "  hand-written", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.2990    0.7500    0.0000 C   0  0", "    2.5981    0.0000    0.0000 O   0  0", "  1  2  1  0", "  2  3  1  0", "M  END", ""].join("\n");
 
@@ -228,5 +229,25 @@ describe("a table's Copy as text", () => {
     await act(async () => void (await p.clip.copyTable(p.captions[0].id)));
     expect((await readClipboard(["text"]))!.text).toBe("yellow oil");
     expect(await readClipboard(["html"])).toBeNull();
+  });
+});
+
+describe("what is said of a SMILES as it is pasted", () => {
+  // (gone with the structure it is about: utils/tiedSaying, utils/opensSaid `aboutPutDown`)
+  it.each([
+    ["C[CH]1[CH]2[CH2][Pd]12Cl", "1 allyl end not specified", null, []],
+    ["CC=CC", "1 double bond not specified", null, []],
+    ["CC(O)CC", "1 stereocentre not specified", [1], [1]],
+  ] as [string, string, number[] | null, number[]][])("%s: about the whole of it, but where it counts stereocentres alone, which are lit", async (smiles, words, about, lit) => {
+    const p = await pasted(smiles);
+    const ids = p.doc.getState().model.atoms.map((a) => a.id);
+    expect([p.said, p.about]).toEqual([[words], [[about?.map((i) => ids[i]) ?? ids, lit.map((i) => ids[i])]]]);
+  });
+
+  it("what was left out of a copy is said whatever becomes of the rest: about none of it", async () => {
+    const copy = { format: "meno-structure", version: 1, atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.5, y: 0, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1 }], arrows: [{ id: 4, kind: 7 }] };
+    const p = await pasted("CO", [{ flavor: "meno", text: JSON.stringify(copy) }]);
+    expect([p.said.length, p.about]).toEqual([1, [[[], []]]]);
+    expect(p.said[0]).toMatch(/left out/);
   });
 });

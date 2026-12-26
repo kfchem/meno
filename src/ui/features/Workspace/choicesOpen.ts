@@ -17,3 +17,10 @@ export function useRowOpen(name: string): [boolean, (on: boolean) => void] {
   const [own, setOwn] = useState(false);
   return shared ? [shared.open === name, (on) => shared.setOpen(on ? name : null)] : [own, setOwn];
 }
+
+/**
+ * The box of what eases open and shut in a menu, cut off at its edge meanwhile: cut, not hidden (`overflow: clip`), as a box that
+ * hides what lies past it can still be scrolled - by a field in it that takes the keys as it opens, whose row then stood half out
+ * of sight. What it holds keeps its own margins, as in a box that hides (`flow-root`).
+ */
+export const EASING_BOX = "flow-root overflow-clip";

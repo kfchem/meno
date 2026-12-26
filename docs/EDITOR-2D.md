@@ -5668,7 +5668,11 @@ All hover-based, as above.
     compounds*, where the scheme it is in has compounds by its arrows.
     Pressed, it opens a field under it, eased in as *Magnification*'s row
     is: *Start at*, holding the number the scheme's numbers start at now
-    and selected, so that a number typed takes its place. Enter numbers
+    and selected, so that a number typed takes its place. What a row of the
+    menu opens is as high as what it holds, a line that comes into it later
+    too, and is no box that scrolls, so that the field's taking the keys
+    moves nothing (`MenuChoice` `ChoicesEasing`, for every such row; a menu
+    taller than the page scrolls to it once it is open). Enter numbers
     the compounds from it; Escape closes the menu and nothing is
     numbered; pressed again, the field folds away. A whole number, 1 or
     more, is given with Enter as a size typed in a text box's menu is;
@@ -5790,8 +5794,14 @@ All hover-based, as above.
     other of its family is in the same words, a name (A), and the same in
     Japanese, where only a particle or a stop may follow the number. In a
     table a bare number is one only in a column headed as compounds are
-    (*Product*). A number that two different compounds on the page have names
-    neither.
+    (*Compound*, *Product*, *Substrate*, *Ligand*, *Catalyst*; not
+    *Catalyst (mol%)*, whose numbers are amounts). A column that numbers
+    rows holds none at all, be it a table's or words of several lines beside
+    others (`numbersRows`): one headed *Entry*, *Run*, *No.*, *#*,
+    *Example*, *Exp.*, *Trial*, *Case*, *Step* or the like, in any case, with
+    or without a point; and, of words, one whose lines are bare numbers from
+    1 up, one by one, with no head or with one that is no compound's word. A
+    number that two different compounds on the page have names neither.
     Numbers read together are found too (`numberRuns`): 3a-c, 3a-3c, 3a,b,
     3a, b and c, a hyphen, a dash or 〜 between; bare ones, compounds 1-4, only
     after a word for compounds or in a column headed so, since 1-4 alone may
