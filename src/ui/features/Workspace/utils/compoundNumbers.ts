@@ -11,10 +11,10 @@ import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib
 import { partOf } from "../chem/cleanUp";
 import { identityOfStructure } from "../chem/identityOf";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { Arrow, Caption, Model, Plus } from "../store/types";
+import type { Arrow, Caption, Model, PaperNumber, Plus } from "../store/types";
 import { cycleThings, membersOn } from "./cycles";
 import { numberMarks, saysNumber, typedAsNumber } from "./numberLook";
-import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
+import { drawnStructureBox, neighbours, structureOf, tiedCaptionsOf } from "./tiedCaptions";
 
 /**
  * *Number compounds* (docs/EDITOR-2D.md, *Numbering a scheme's compounds*):
@@ -34,7 +34,7 @@ import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
  * catalytic cycle is numbered likewise, on round it (`cycleCompounds`).
  */
 
-type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions?: readonly Caption[]; style?: StyleChoice; cycles?: readonly Cycle[] };
+export type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions?: readonly Caption[]; style?: StyleChoice; cycles?: readonly Cycle[] };
 
 /** Whose compounds are numbered: the scheme's of these reaction arrows, by id (`schemeArrows`), or those on a catalytic cycle. */
 export type Numbered = readonly number[] | { cycle: number };
@@ -109,7 +109,7 @@ const ownNumber = (tied: readonly Caption[] | undefined) => tied?.find((c) => c.
 const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<number>) => ownNumber(captions?.filter((c) => c.of && "atom" in c.of && ids.has(c.of.atom)));
 
 /** The structures numbered: a scheme's, by its arrows, or a cycle's. */
-const structuresNumbered = (page: Page, of: Numbered): number[][] =>
+export const structuresNumbered = (page: Page, of: Numbered): number[][] =>
   "cycle" in of ? cycleCompounds(page, of.cycle) : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat());
 
 /**
@@ -171,9 +171,8 @@ export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: numb
     const known = keyOf.get(drawn);
     if (known != null) return known;
     drawings.set(drawn, ids);
-    const found = identityOfStructure(partOf(page.model, new Set(ids)));
-    const same = !found.unread.length && found.complete && !isNotStatedText(found.text);
-    const k = same ? `same ${found.text}` : `drawn ${drawn}`;
+    const same = identityRead(page.model, ids);
+    const k = same ? `same ${same}` : `drawn ${drawn}`;
     keyOf.set(drawn, k);
     return k;
   };
@@ -196,6 +195,21 @@ export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: numb
       return text == null ? [] : [{ ids, number: numberParts(text)!.digits, text }];
     })
     .sort((p, q) => p.number - q.number || p.text.localeCompare(q.text));
+}
+
+/** A structure's identity, by its atoms' ids, or null where it is not worked out in full. */
+function identityRead(model: Model, ids: readonly number[]): string | null {
+  const found = identityOfStructure(partOf(model, new Set(ids)));
+  return !found.unread.length && found.complete && !isNotStatedText(found.text) ? found.text : null;
+}
+
+/** Whether the structures of the atoms `a` and `b` are one compound drawn twice, as they are numbered. */
+export function sameCompound(model: Model, a: number, b: number): boolean {
+  const next = neighbours(model.bonds);
+  const [p, q] = [a, b].map((atom) => structureOf(model.bonds, atom, next));
+  if (p.has(b)) return true;
+  const its = identityRead(model, [...p]);
+  return its != null && its === identityRead(model, [...q]);
 }
 
 /** The atom words that belong to the structure of the atoms `ids` are tied by: the first, by id, of its largest piece joined by bonds. */
@@ -224,6 +238,28 @@ function anchorOf(model: Model, ids: readonly number[]): number {
   return Math.min(...best);
 }
 
+/** Where a structure's new number stands: centred under its drawn box, a line's height below it, under its own words (`tied`) where those stand below it. */
+function numberPlace(doc: Page, ids: ReadonlySet<number>, tied: readonly Caption[]): { x: number; y: number } | null {
+  const box = drawnStructureBox(doc.model, ids, doc.style);
+  if (!box) return null;
+  const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
+  const lowest = Math.min(box.y0, ...tied.filter((c) => c.y < box.y0).map((c) => c.y - wordsSet(c, opts, labelSetOf(opts)).halfH));
+  return { x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx };
+}
+
+/** `doc` with each structure put down from a PDF - that of the atom `atom` - numbered as the PDF numbers it, and keeping that number (`Caption.paper`), which words from the same PDF name it by. */
+export function paperNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, numbers: readonly (PaperNumber & { atom: number })[]): D {
+  const next = neighbours(doc.model.bonds);
+  return numbers.reduce((d, { atom, sha256, label }) => {
+    const ids = structureOf(d.model.bonds, atom, next);
+    const at = typedAsNumber(label) ? numberPlace(d, ids, []) : null;
+    if (!at) return d;
+    const id = d.nextCaptionId ?? 1;
+    const number: Caption = { id, ...at, text: label, of: { atom: anchorOf(d.model, [...ids]) }, number: true, paper: { sha256, label }, marks: numberMarks(label) };
+    return { ...d, captions: [...(d.captions ?? []), number], nextCaptionId: id + 1 };
+  }, doc);
+}
+
 /**
  * `doc` with the compounds of a scheme or a cycle (`of`) numbered
  * from `from` (`compoundNumbers`): a structure with its number already -
@@ -237,8 +273,6 @@ function anchorOf(model: Model, ids: readonly number[]): number {
 export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, of: Numbered, from = 1): D {
   const numbered = compoundNumbers(doc, of, from);
   if (!numbered.length) return doc;
-  const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
-  const set = labelSetOf(opts);
   let captions = [...(doc.captions ?? [])];
   let next = doc.nextCaptionId ?? 1;
   let changed = false;
@@ -255,10 +289,9 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
       changed = true;
       continue;
     }
-    const box = drawnStructureBox(doc.model, mine, doc.style);
-    if (!box) continue;
-    const lowest = Math.min(box.y0, ...tied.filter((c) => c.y < box.y0).map((c) => c.y - wordsSet(c, opts, set).halfH));
-    captions.push({ id: next++, x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx, text, of: { atom: anchorOf(doc.model, ids) }, number: true, marks: numberMarks(text) });
+    const at = numberPlace(doc, mine, tied);
+    if (!at) continue;
+    captions.push({ id: next++, ...at, text, of: { atom: anchorOf(doc.model, ids) }, number: true, marks: numberMarks(text) });
     changed = true;
   }
   return changed ? { ...doc, captions, nextCaptionId: next } : doc;

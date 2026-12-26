@@ -5,7 +5,9 @@ import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { Caption, CaptionPatch, EditorState, WordsFrom } from "../types";
 import { marksAll, stylesOf, toggled, type WordsMark } from "../../../../../lib/chem/captions";
-import { compoundsNumbered, writtenAsNumber, type Numbered } from "../../utils/compoundNumbers";
+import { writtenAsNumber, type Numbered } from "../../utils/compoundNumbers";
+import { foundTied, numberedAnew, saidWords } from "../../utils/numbersFound";
+import type { NumberInWords } from "../../utils/numbersLit";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -33,6 +35,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         const was = prev.hoveredNumber;
         return was === n || (was && n && was.caption === n.caption && was.from === n.from && was.to === n.to && was.of === n.of) ? prev : { ...prev, hoveredNumber: n };
       }),
+    setOfferedNumbers: (offered: readonly NumberInWords[]) => set((prev: EditorState) => (prev.offeredNumbers === offered || (!prev.offeredNumbers.length && !offered.length) ? prev : { ...prev, offeredNumbers: offered })),
     setWrittenNumbers: (of: readonly number[]) => set((prev: EditorState) => (prev.writtenNumbers.join() === of.join() ? prev : { ...prev, writtenNumbers: of })),
     // (only those on the page, as pictures)
     selectCaptions: (ids: Iterable<number>, add = false) =>
@@ -118,7 +121,14 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     // (a scheme's compounds, or a cycle's, numbered in reading order from the number asked, as words under each that belong to it - one step: utils/compoundNumbers)
     numberCompounds: (of: Numbered, from = 1) => {
-      doc.edit("number compounds", (d) => compoundsNumbered(d, of, from));
+      doc.edit("number compounds", (d) => numberedAnew(d, of, from));
+    },
+    // (numbers in words that read as compounds' numbers: tied to them, or said to be words - each one step: utils/numbersFound)
+    tieFound: (found: readonly NumberInWords[]) => {
+      doc.edit("tie numbers", (d) => foundTied(d, found));
+    },
+    foundAreWords: (at: readonly { caption: number; from: number; to: number }[]) => {
+      doc.edit("mark text", (d) => saidWords(d, at));
     },
     removeCaption: (id: number) => {
       if (doc.edit("delete text", (d) => ops.removeCaption(d, id)))

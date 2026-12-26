@@ -122,6 +122,7 @@ export type PageCalls = Pick<
   | "addCaption"
   | "updateCaption"
   | "numberCompounds"
+  | "tieFound"
   | "colourTogether"
   | "colourParts"
   | "setLabelWeight"

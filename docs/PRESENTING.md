@@ -759,9 +759,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 - **Saved** in the workspace's file among the slides, with its paper
   (`slides[].paper` in `workspace.json`; docs/FILE-IO.md), and carried by
   Meno's own record on the clipboard. A file from before print frames has
-  none, and opens as it did. As the drawing's style changes, its place
-  moves with the page and its paper stays: it is as many points as before
-  (docs/WORKSPACE.md, *Drawing style*).
+  none, and opens as it did. As the drawing's style changes, its paper
+  stays as many points as before, under the same middle of its top edge,
+  and the scheme on it grows or shrinks (docs/WORKSPACE.md, *Drawing style*).
 
 ## Slides as a PDF
 

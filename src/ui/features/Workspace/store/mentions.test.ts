@@ -118,7 +118,7 @@ describe("compounds' numbers in words, tied by the chemist", () => {
     p.st().setSel({ atoms: new Set(p.compounds[1]), bonds: new Set() });
     p.st().deleteSelection();
     expect(p.st().model.atoms).toHaveLength(6);
-    expect(p.said(id).marks).toEqual([{ from: 9, to: 11, of: p.compounds[2][0] }]);
+    expect(p.said(id).marks).toEqual([{ from: 3, to: 4, maybe: "lost" }, { from: 9, to: 11, of: p.compounds[2][0] }]);
     expect(p.said(id).text).toBe("of 2 and 3a");
     p.doc.undo();
     expect(p.said(id).marks).toHaveLength(2);

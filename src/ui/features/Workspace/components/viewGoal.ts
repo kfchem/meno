@@ -77,10 +77,10 @@ export function setViewHeld(camera: THREE.Camera, now: HeldNow): void {
   rooms.set(camera, now);
 }
 
-/** The page laid again at a scale `k` times as large in its own units, the view with it (./FollowStyle): what is held of it too. */
-export function scaleViewHeld(camera: THREE.Camera, k: number): void {
+/** A point become `k` times as many of the page's units, the view zoomed by 1 / k about `about` with it (./FollowStyle): what is held of it too. */
+export function scaleViewHeld(camera: THREE.Camera, k: number, about: { x: number; y: number }): void {
   const now = rooms.get(camera);
-  if (now?.held) rooms.set(camera, { ...now, held: roomScaled(now.held, k) });
+  if (now?.held) rooms.set(camera, { ...now, held: roomScaled(now.held, k, about) });
 }
 
 /**

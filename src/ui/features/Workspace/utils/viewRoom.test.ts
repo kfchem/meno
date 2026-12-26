@@ -115,4 +115,17 @@ describe("the view given back", () => {
     const shut: RoomHeld = roomGone(roomGoing(laid, laid.ours, under(400), room, [() => []]), room);
     expect(shut.ours).toEqual({ x: 0, y: 0, zoom: 8 });
   });
+
+  it("is zoomed about the point the view is, what is held of it too: given back as it was where the view comes back", () => {
+    const [k, about] = [1.25, { x: 3, y: -2 }];
+    const laid = roomScaled(opened, k, about);
+    // (each view as far from the point on the screen as it was)
+    for (const [was, now] of [[opened.from, laid.from], [opened.ours, laid.ours]]) {
+      expect((now.x - about.x) * now.zoom).toBeCloseTo((was.x - about.x) * was.zoom, 9);
+      expect((now.y - about.y) * now.zoom).toBeCloseTo((was.y - about.y) * was.zoom, 9);
+    }
+    const back = roomScaled(laid, 1 / k, about);
+    expect(back.from.x).toBeCloseTo(opened.from.x, 9);
+    expect(back.from.zoom).toBeCloseTo(opened.from.zoom, 9);
+  });
 });

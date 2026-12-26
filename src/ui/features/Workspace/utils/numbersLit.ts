@@ -22,7 +22,7 @@ import { hasMentions, neighbours, structureOf } from "./tiedCaptions";
 export type NumberInWords = Mention & { caption: number };
 
 /** What is chosen, or under the pointer: atoms and words selected, the words and the tied number under the pointer, the compounds whose numbers the caret is in. */
-export type Chosen = { atoms: ReadonlySet<number>; captions: ReadonlySet<number>; hovered: number | null; pointed: NumberInWords | null; written: readonly number[] };
+export type Chosen = { atoms: ReadonlySet<number>; captions: ReadonlySet<number>; hovered: number | null; pointed: NumberInWords | null; written: readonly number[]; offered?: readonly NumberInWords[] };
 
 /** The letters lit in each of the words that have any - by the words' id, where they begin and end, written "3-5 8-10": the same while they are the same - and the drawings lit, their atoms and bonds. */
 export type NumbersLit = { letters: ReadonlyMap<number, string>; atoms: ReadonlySet<number>; bonds: ReadonlySet<number> };
@@ -79,10 +79,10 @@ function structuresOf({ model }: Page) {
 
 /** What is lit on `page` as `by` says is chosen. */
 export function numbersLit(page: Page, by: Chosen): NumbersLit {
-  const { atoms, captions: selected, hovered, pointed, written } = by;
-  if (!atoms.size && !selected.size && hovered == null && !pointed && !written.length) return NOTHING;
+  const { atoms, captions: selected, hovered, pointed, written, offered = [] } = by;
+  if (!atoms.size && !selected.size && hovered == null && !pointed && !written.length && !offered.length) return NOTHING;
   const tied = (page.captions ?? []).filter(hasMentions);
-  if (!tied.length && !written.length) return NOTHING;
+  if (!tied.length && !written.length && !offered.length) return NOTHING;
   const { piece, alike } = structuresOf(page);
   const numbers = numbersOn(page);
   // (the compound the atom `of` names: its numbers' words, and the atom each of its drawings is named by)
@@ -115,6 +115,10 @@ export function numbersLit(page: Page, by: Chosen): NumbersLit {
       return isChosen(m.of) || (pointed?.caption === c.id && pointed.from === m.from && pointed.to === m.to);
     });
     if (lit.length) letters.set(c.id, lit.map((m) => `${m.from}-${m.to}`).join(" "));
+  }
+  for (const o of offered) {
+    named.add(o.of);
+    letters.set(o.caption, [letters.get(o.caption), `${o.from}-${o.to}`].filter(Boolean).join(" "));
   }
   if (!named.size) return letters.size ? { ...NOTHING, letters } : NOTHING;
   const lit = new Set([...named].flatMap((of) => compound(of).drawn.flatMap((a) => [...piece(a)])));

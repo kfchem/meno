@@ -217,6 +217,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   button); going, it shrinks eased, with no swell.
 - **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
   goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
+- **A drawing style chosen** goes over in `move` as one movement: the
+  bonds, the labels and the words, and with them every gap and arrow, by
+  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
+  *Drawing style*).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.

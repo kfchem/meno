@@ -61,7 +61,7 @@ A skeleton you draw often can be kept by a name, and put down again by typing it
 3. Type a name, such as steroid, and press Enter or *Save*.
 4. To put it down, double-click empty space, or press Space twice, and type the name. Under the field it is offered by its name and formula; press Enter.
 
-It comes back exactly as it was laid, on its own and selected, never over what is already on the page, and one undo takes it away. With an atom or a bond selected it is put down on its own too, not joined. Arrows, "+" signs and text selected with the drawing are kept with it; molecules in 3D and pictures are not, and the panel says so. In a workspace with another drawing style, it takes that style.
+It comes back exactly as it was laid, on its own and selected, never over what is already on the page, and one undo takes it away. With an atom or a bond selected it is put down on its own too, not joined. Arrows, "+" signs and text selected with the drawing are kept with it; molecules in 3D and pictures are not, and the panel says so. In a workspace with another drawing style, it takes that style, and its arrows and text change size with its structures.
 
 - A name can have spaces. One that means something already - an element's symbol, a label Meno knows or one of your own, a ring's size, an orbital's name, another template's name - cannot be given, and the panel says what it means.
 - Where the text you type also reads as a SMILES or a label, each is offered: your template first when you type its name in the same capitals, and last when you do not.

@@ -1629,7 +1629,11 @@ work.meno (zip)
   raised or lowered, or in a typeface of its own, by its name (`font`, read
   only where it is a name a typeface can have, as `captions[].font` is), or
   tied to a compound as its number (`of`, an atom of it, and `shows`,
-  "suffix" where only its letters are; read only where that atom is there);
+  "suffix" where only its letters are; read only where that atom is there),
+  or, not tied, left as they were when the compounds were numbered again
+  (`maybe`: the atom they read as, "lost" or "words"); a compound's number
+  (`number`) may have `paper`, the PDF its structure was put down from, by
+  its SHA-256, and the number (`label`) that PDF has it by;
   docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
   reads as it is: it has none. Words that are a table have `captions[].grid`
   (docs/EDITOR-2D.md, *A table*): `widths`, `aligns`, `head` and `lines`
@@ -3022,12 +3026,9 @@ As step 7's writer was built - decided with the maintainer on
   they stand on the page, each turned and placed as it is seen, its
   ångströms kept. Export is for the selection (2026-10-10), so there is
   nothing else to ask.
-  - **After a change of the drawing style** (utils/restyle3d
-    `restyled3d`), molecules that touch - a complex put together on the
-    page - are one body, moved as one, and are written in the same
-    ångströms as before. Separate bodies move apart or closer with their
-    places on the page, so the ångströms between them follow the page as
-    it now stands.
+  - **After a change of the drawing style** they are written in the same
+    ångströms as before, those between separate molecules too: their places
+    in the page's units stay (docs/WORKSPACE.md, *Drawing style*).
 - **The contract** (`lib/io/writers`): a writer, Meno's or a plugin's, is
   one `Writer` - the kind it writes, its name, its files' extensions,
   what it takes, its options in the general form, who writes it. A

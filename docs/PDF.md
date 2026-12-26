@@ -1275,7 +1275,7 @@ Decided while building it, for the maintainer to confirm:
   - Over it, the arrow keys and Page Up and Page Down turn too, and its menu has *Next page* and *Previous page*.
   - The wheel and two fingers stay the canvas's zoom and pan. Over a stack they would take the zoom away from whoever is reading the page at hand; the first draft had them turn pages.
 - **Its menu:** *Next page*, *Previous page*, *Spread pages* (or *Gather pages*), and *Delete PDF*.
-- **Printed size.** A PDF lies on the page at the size it is printed, at the workspace's point: a bond is as many points as the workspace's drawing style prints it - 14.4 in ACS 1996's - and a change of style keeps the PDF as large in print (docs/WORKSPACE.md, *Drawing style*).
+- **Printed size.** A PDF lies on the page at the size it is printed, at the workspace's point: a bond is as many points as the workspace's drawing style prints it - 14.4 in ACS 1996's - and a change of style keeps a PDF as large in print on a page with nothing drawn on it; beside a scheme it is larger or smaller by the ratio the scheme is (docs/WORKSPACE.md, *Drawing style*).
 - **Spread pages** lie in rows of four, the first where the stack's top page lay.
 - **PDFs lie under the drawing** for now. Their place among the other things, by when they were put there, comes with pictures (step 4).
 - **The cache is never cleared yet.** A PDF stays in Meno's cache once held, so that a workspace opened later finds it, and the cache grows with the PDFs opened.
@@ -2731,7 +2731,13 @@ words are: by itself, not by a box drawn round it.
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).
 - **Clicked, it is selected**, and Shift adds another. Its right-click menu
-  has *Copy structures* and *Put structures on the page*.
+  has *Copy structures* and *Put structures on the page*. Put down so, or
+  dragged out of its figure or a number's card, it has the PDF's number
+  under it as its compound's (docs/EDITOR-2D.md, *Numbers in words read as
+  compounds'*), in the same step, where the index has read one that is its
+  own (`utils/compoundIndex` `ownNumberIn`): none where the caption names
+  several, where the drawing stands for its number's family, and none for a
+  name (S3, A).
 - **Its own labels are its**: a press on a label's letters takes the
   structure, not the text. Words outside a structure, a compound's number
   under it among them, stay text.
@@ -3104,7 +3110,7 @@ mention a number, and the card.
   and the number drawn nowhere in it, it says so in words ("No drawing of
   this compound was found in this PDF."), never a guess. The picture
   dragged onto the canvas - pressed on the structure or on its caption -
-  puts the structure alone there, lifted from where it is drawn within the
+  puts the structure there, its number under it but nothing else of the picture, lifted from where it is drawn within the
   picture, as one dragged out of its
   figure is (*Structures picked from a PDF*: the same reading, its note and
   unsure marks) - where it was read whole; a structure not read whole is

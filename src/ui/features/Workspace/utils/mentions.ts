@@ -1,11 +1,11 @@
-import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
-import { mentionSays, mentionsIn, mentionsRead, mentionsWritten, type Mention } from "../../../../lib/chem/compoundMentions";
+import { marksOf, stylesOf, untied, wordsSet } from "../../../../lib/chem/captions";
+import { mentionSays, mentionsIn, mentionsRead, mentionsWritten, numberRuns, runHolds, runParts, type Mention } from "../../../../lib/chem/compoundMentions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Caption, Model } from "../store/types";
 import { saysNumber } from "./numberLook";
-import { hasMentions, mentionsRenumbered, tiedCaptionsOf, tiedOpened, writtenPlace } from "./tiedCaptions";
+import { atomsNamed, hasMentions, mentionsRenumbered, namesAtoms, tiedCaptionsOf, tiedOpened, writtenPlace } from "./tiedCaptions";
 
 /**
  * Compounds' numbers in words, tied by the chemist (docs/EDITOR-2D.md,
@@ -47,7 +47,7 @@ function namedNow(next: Page, before: Page | undefined, atom: number, there: Rea
 
 /** `next` with every tied number reading as its compound's does, as the edit from `before` left them. */
 export function mentionsSettled<T extends Page>(next: T, before: Page | undefined): T {
-  if (!next.captions?.some(hasMentions)) return next;
+  if (!next.captions?.some(namesAtoms)) return next;
   if (before && next.captions === before.captions && next.model === before.model) return next;
   const there = new Set(next.model.atoms.map((a) => a.id));
   const wordsWere = new Map((before?.captions ?? []).map((c) => [c.id, c]));
@@ -63,7 +63,7 @@ export function mentionsSettled<T extends Page>(next: T, before: Page | undefine
   if (own.size) page = { ...page, captions: page.captions!.map((c) => (own.has(c.id) ? { ...c, number: true as const } : c)) };
   let changed = own.size > 0;
   const captions = page.captions!.map((c) => {
-    if (!hasMentions(c)) return c;
+    if (!namesAtoms(c)) return c;
     const was = wordsWere.get(c.id);
     const asWas = was && was.text === c.text && JSON.stringify(was.marks) === JSON.stringify(c.marks);
     const tiedWere = was ? mentionsIn(stylesOf(was.text.length, was.marks)).map((m) => `${m.of} ${was.text.slice(m.from, m.to)}`) : [];
@@ -79,7 +79,19 @@ export function mentionsSettled<T extends Page>(next: T, before: Page | undefine
       if (!its) return null;
       return (now && mentionSays(m, now.text)) || letters;
     };
-    const written = mentionsWritten(c.text, stylesOf(c.text.length, c.marks), says);
+    // (those read together that would no longer say what they do - 3a-c, once 3c is 7 - stay as they are, all of them, keeping what they read as: said in the scheme's mark)
+    const styles = stylesOf(c.text.length, c.marks);
+    const its = mentionsIn(styles);
+    const now = (m: Mention) => {
+      const of = namedNow(page, before, m.of, there);
+      return of == null ? "" : (numberAt(page, of)?.text.trim() ?? null);
+    };
+    const kept = (its.length > 1 ? numberRuns(c.text, its) : []).flatMap((run) => (run.length > 1 && run.every((i) => says(its[i], c.text.slice(its[i].from, its[i].to)) != null) && !runHolds(runParts(c.text, its, run, now)) ? run.map((i) => its[i]) : []));
+    const left = styles.map((s, i) => {
+      const m = kept.find((k) => i >= k.from && i < k.to);
+      return m ? { ...untied(s), maybe: m.of } : s;
+    });
+    const written = mentionsWritten(c.text, left, says) ?? (kept.length ? { text: c.text, styles: left } : null);
     let to = c;
     if (written) {
       const { marks: _was, ...rest } = c;
@@ -87,7 +99,8 @@ export function mentionsSettled<T extends Page>(next: T, before: Page | undefine
       to = { ...rest, text: written.text, ...(marks.length ? { marks } : {}) };
       if (to.text !== c.text) to = { ...to, ...placeWritten(page, c, to) };
     }
-    if (mentionsIn(stylesOf(to.text.length, to.marks)).some((m) => !there.has(m.of))) to = mentionsRenumbered(to, (id) => namedNow(page, before, id, there));
+    // (letters whose compound is gone are plain words, and keep that they were its: "lost")
+    if (atomsNamed(to).some((id) => !there.has(id))) to = mentionsRenumbered(to, (id) => namedNow(page, before, id, there) ?? "lost");
     if (to !== c) changed = true;
     return to;
   });
@@ -115,7 +128,11 @@ export type NumberLeft = Mention & { caption: number };
 
 /** The numbers in the words `words` tied to compounds not named by the atoms `carried` with them. */
 export const numbersLeftBy = (words: readonly Caption[], carried: ReadonlySet<number>): NumberLeft[] =>
-  words.filter(hasMentions).flatMap((c) => mentionsIn(stylesOf(c.text.length, c.marks)).flatMap((m) => (carried.has(m.of) ? [] : [{ ...m, caption: c.id }])));
+  words.filter(hasMentions).flatMap((c) => {
+    const its = mentionsIn(stylesOf(c.text.length, c.marks));
+    // (of those read together - 3a-c - all or none)
+    return numberRuns(c.text, its).flatMap((run) => (run.every((i) => carried.has(its[i].of)) ? [] : run.map((i) => ({ ...its[i], caption: c.id }))));
+  });
 
 /**
  * `words`, copied from `page` and to be pasted on it, with the numbers
@@ -125,10 +142,15 @@ export const numbersLeftBy = (words: readonly Caption[], carried: ReadonlySet<nu
  */
 export function tiedAgain(words: Caption[], left: readonly NumberLeft[], page: Pick<Page, "captions" | "model">): Caption[] {
   return words.map((c) => {
-    const its = left.flatMap((m) => {
-      const now = m.caption === c.id && m.to <= c.text.length ? numberAt(page, m.of) : undefined;
-      const says = now && mentionSays(m, now.text);
-      return says ? [{ m, says }] : [];
+    const here = left.filter((m) => m.caption === c.id && m.to <= c.text.length);
+    const now = (m: Mention) => numberAt(page, m.of)?.text.trim() ?? "";
+    const its = numberRuns(c.text, here).flatMap((run) => {
+      const all = run.flatMap((i) => {
+        const says = mentionSays(here[i], now(here[i]));
+        return says ? [{ m: here[i], says }] : [];
+      });
+      // (those read together: all of them, where they still say what they did)
+      return run.length === 1 || (all.length === run.length && runHolds(runParts(c.text, here, run, now))) ? all : [];
     });
     if (!its.length) return c;
     const styles = stylesOf(c.text.length, c.marks).map((s, i) => {
@@ -141,7 +163,7 @@ export function tiedAgain(words: Caption[], left: readonly NumberLeft[], page: P
 }
 
 /** Where words stand once written anew: about their middle, as edited words do - a table its top left corner kept, a box its top, a structure's words their side of it. */
-function placeWritten(page: Page, was: Caption, now: Caption): { x: number; y: number } {
+export function placeWritten(page: Page, was: Caption, now: Caption): { x: number; y: number } {
   const opts = editorLayoutOptions(styleOf(page.style ?? DEFAULT_STYLE_CHOICE));
   const [a, b] = [was, now].map((c) => wordsSet(c, opts, labelSetOf(opts)));
   if (was.grid) return { x: was.x - a.halfW + b.halfW, y: was.y + a.halfH - b.halfH };

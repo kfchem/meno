@@ -5648,7 +5648,7 @@ All hover-based, as above.
     tied nor changed: a yield, an equivalent, a temperature, a locant, a
     solvent's name, an entry's number. The compound's number deleted, the
     letters stay, and follow the next one; the compound deleted, they are
-    plain words in that step, unless it is drawn a second time with the
+    plain words in that step - said in the scheme's mark, below - unless it is drawn a second time with the
     same number: then they are that drawing's. Undo ties them again. A
     letter written into a tied number, or taken from it, lets it go. Copied
     with their compound, words name the copy. Copied or cut without it and
@@ -5657,6 +5657,65 @@ All hover-based, as above.
     page it is of, `EditorState.pageKey`); its number gone, or on another
     page or in another workspace, they are plain words, and nothing is
     said. No tie goes from one page to another.
+  - **Numbers in words read as compounds'** (`lib/chem/numbersRead`,
+    `utils/numbersFound`): numbers in words that could name a compound of a
+    scheme are found on the page, offered, and never changed by themselves.
+    Under *Start at*, once *Number compounds* is pressed, a line says how
+    many there are that are not tied - "6 numbers in words read as these" -
+    with *Tie them*, one step, after which they read as their compounds'
+    numbers do. While the pointer is on the line they are lit on the page,
+    each with its compound; nothing else on the page says that a number only
+    reads as one.
+    A number is found where it is one in use in that scheme (digits, a letter
+    or two or none), or one's digits with a letter no compound has - 4a, 4b
+    in a table, where 4 is drawn: the letter stays as typed. In doubt it is
+    not, and can be tied by hand. Never found: an amount or a count (3 h, 3
+    equiv, 3 steps, 2 or 3 h), what something else is numbered (Table 3,
+    entry 3, ref. 3, Tables 1, 2 and 3), a locant, a formula, a range of
+    an amount or a ratio (3-bromo, C3, 3-5 h, 3:1, 2,3-), a list's own number (1. ...), a
+    number raised or lowered, a letter that is a unit too (3h, 5g) where no
+    other of its family is in the same words, a name (A), and the same in
+    Japanese, where only a particle or a stop may follow the number. In a
+    table a bare number is one only in a column headed as compounds are
+    (*Product*). A number that two different compounds on the page have names
+    neither.
+    Numbers read together are found too (`numberRuns`): 3a-c, 3a-3c, 3a,b,
+    3a, b and c, a hyphen, a dash or 〜 between; bare ones, compounds 1-4, only
+    after a word for compounds or in a column headed so, since 1-4 alone may
+    be anything. Each end is a compound of the scheme, those between need not
+    be drawn; one that is not, and nothing of it is read. Both ends are tied,
+    in one step, and the words stay together from then on, tied in that way
+    or by hand: numbered again, 4a-d is 5a-d. Where the ends would no longer
+    say the same - 3c is 7 by now, or comes before 3a, or 1-4 would take in a
+    compound put between (`runHolds`), or one of them is deleted - none of it
+    is written: it stays as it is, keeps what it read as, and the scheme's mark
+    says it whole ("2 numbers in words were left as they were: 3a-c"). It is
+    offered again once its ends belong together again. Copied without one of
+    its compounds to another page, it is plain words.
+    From a PDF: a structure put down from one brings the number the PDF has
+    it by as its own (`paperNumbered`; docs/PDF.md, *Structures picked from a
+    PDF*), and keeps it whatever it is numbered here (`Caption.paper`). Words
+    taken from a PDF (`Caption.from`) are read by that PDF's numbers alone,
+    and only for compounds put down from the same PDF: "12a" there is the
+    compound the PDF calls 12a, though it is 3a here, and reads 3a once tied.
+    Typed words, and words from another PDF, are never read by them.
+    A conversation is told of the numbers that read as a scheme's compounds'
+    when it numbers one, and may propose to tie them (docs/CONVERSATIONS.md,
+    `number`): by the same call as *Tie them*, the chemist's to keep or discard.
+    Numbered again with some not tied, those keep what they read as
+    (`WordsStyle.maybe`, the atom; saved, copied and renumbered as a tie is),
+    since their letters may be another compound's number by now: tied later,
+    they read rightly. While they differ from their compound's number, and
+    where a tied number's compound was deleted ("lost"), the scheme has one
+    small mark at its top right (`SchemeNotes2D`; docs/WORKSPACE.md, *A
+    thing's notice*), its words in the tip: "3 numbers in words were left as
+    they were: 3, 4, 4a", "1 number in words has lost its compound: 3".
+    Right-clicked, it gives the arrow's menu, whose line has *These are
+    words* beside *Tie them*: said so, or let go by *Not a compound number*,
+    letters are not read again (`"words"`). A lost number is said at the
+    scheme nearest its words, until it is written over. A file saved before
+    opens with nothing tied and nothing marked. Whatever numbers a scheme
+    goes through one function (`numberedAnew`).
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with
@@ -5949,7 +6008,10 @@ All hover-based, as above.
       written, Ctrl/Cmd+Shift+> and < take them a size up or down (6, 7,
       8 ... 28, 32, 36, 44 ... 96). One undo step; saved, copied and drawn
       so in pictures (SVG, EMF and PNG). Without one, they are the labels'
-      size, as the drawing style says.
+      size, as the drawing style says. The page's drawing style changed,
+      words go by the ratio of the bonds, a size of their own or none, so
+      that they are as long for their arrow as before (docs/WORKSPACE.md,
+      *Drawing style*); such a size may be under 4 points.
     - *Line spacing of their own* (the maintainer, 2026-10-27), in the same
       menu, on its row, *Line spacing*: *1* (single, as words have had: 1.25 ems baseline to
       baseline), *1.15*, *1.5* and *2*, the one they have in the accent

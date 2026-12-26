@@ -20,7 +20,7 @@ import { callSaid, refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { changeTool, toolsFor } from "./table";
 import { inScope, selectedIn } from "./scope";
-import { callTool } from "./tools";
+import { callTool, readOne } from "./tools";
 import { saidToSend, scopeOf, WITHHELD } from "./turn";
 
 const c = L * Math.cos(Math.PI / 6);
@@ -552,6 +552,34 @@ describe("a scheme numbered by a conversation", () => {
     // (the second written over as A: it keeps that, and is told of)
     p.doc.edit("name", (d) => ({ ...d, captions: d.captions!.map((c) => (c.text === "6" ? { ...c, text: "A" } : c)) }));
     expect(value(p.change("change", { command: "number", id: `arrow:${p.arrow}`, from: 1 })).without).toBe("A keeps its own name and has no number.");
+  });
+
+  it("tells of the numbers in words that read as its compounds, and ties none unasked; asked to tie, ties them as Tie them does, those in the frame alone", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    value(p.change("change", { command: "number", id: name }));
+    const words = (text: string, y: number) => {
+      p.doc.edit("words", (d) => ({ ...d, captions: [...(d.captions ?? []), { id: d.nextCaptionId ?? 1, x: 14, y, text }], nextCaptionId: (d.nextCaptionId ?? 1) + 1 }));
+      return p.doc.getState().captions!.slice(-1)[0].id;
+    };
+    const [inside, outside] = [words("from 1 to 3 in 2 h", 4), words("the amine 3", 4000)];
+    const said = (id: number) => p.doc.getState().captions!.find((c) => c.id === id)!;
+    const letters = (v: unknown) => (v as { words: string; letters: string; structure: string }[] | undefined)?.map((m) => [m.words, m.letters, m.structure]);
+    const read = value(p.change("change", { command: "number", id: name, from: 4 }));
+    expect(letters(read.read)).toEqual([[`caption:${inside}`, "1", "structure:1"], [`caption:${inside}`, "3", "structure:13"]]);
+    expect(read).not.toHaveProperty("tied");
+    expect(said(inside).text).toBe("from 1 to 3 in 2 h");
+    expect(readOne(p.doc.getState(), inScope(p.doc.getState(), { page: true } as never), "caption", inside)).not.toHaveProperty("numbers");
+    // (tied alone, the compounds numbered as they are)
+    const tied = value(p.change("change", { command: "number", id: name, tie: true }));
+    expect(letters(tied.tied)).toEqual([[`caption:${inside}`, "1", "structure:1"], [`caption:${inside}`, "3", "structure:13"]]);
+    expect(tied).not.toHaveProperty("read");
+    expect(said(inside).text).toBe("from 4 to 6 in 2 h");
+    expect(said(outside).marks?.some((m) => m.of != null) ?? false).toBe(false);
+    expect((readOne(p.doc.getState(), inScope(p.doc.getState(), { page: true } as never), "caption", inside) as { numbers: unknown }).numbers).toEqual([{ letters: "4", of: "structure:1" }, { letters: "6", of: "structure:13" }]);
+    expect(refusalSaid(why(p.change("change", { command: "number", id: name, tie: true })))).toBe("The compounds are numbered so already: nothing was changed");
+    value(p.change("change", { command: "number", id: name, from: 1 }));
+    expect(said(inside).text).toBe("from 1 to 3 in 2 h");
   });
 
   it("leaves the numbers when the arrow is deleted alone", () => {

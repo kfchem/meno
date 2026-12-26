@@ -44,7 +44,7 @@ A text in the column is searched with the same field. Click in the text, then pr
 Structures drawn in a PDF with lines and letters, as journals draw them, are read by Meno itself, with no plugin.
 
 - In the reading column, point at a structure: it lights up. Drag it onto the page, and it is put down there as a structure to edit like any you draw.
-- Or click structures to choose them (⌘ or Shift and a click for more), right-click, and choose *Put structures on the page* to put them beside the PDF, or *Copy structures*.
+- Or click structures to choose them (⌘ or Shift and a click for more), right-click, and choose *Put structures on the page* to put them beside the PDF, or *Copy structures*. A structure put on the page has its number from the PDF under it, where Meno has found one that belongs to it alone.
 - Select words in the column and drag them onto the page: they become text there, and *Show in the PDF*, on the text's right-click menu, goes back to where they came from. To copy them instead, press ⌘C (Ctrl+C on Windows), or right-click and choose *Copy words*.
 - On a PDF shown full size on the page, hold ⌘ (Alt on Windows) before you press, then drag across its words to select them. While the key is held, the pointer is the text cursor over words.
 

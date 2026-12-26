@@ -8,7 +8,7 @@ Where Meno's settings are, and what each part of them holds. They are Meno's on 
 
 ## A workspace's own styles {#workspace}
 
-The drawing style and the 3D styles in Settings are the ones new workspaces start with. A workspace keeps the styles it was made in, in its own file. To change them, right-click empty space on its page and choose *Styles…*; *Use Settings' styles* there takes Settings' again. When Settings' style changes while a workspace is open, Meno asks (*Settings has a new style*): *Keep its style*, or *Apply to this workspace*.
+The drawing style and the 3D styles in Settings are the ones new workspaces start with. A workspace keeps the styles it was made in, in its own file. To change them, right-click empty space on its page and choose *Styles…*; *Use Settings' styles* there takes Settings' again. Changing the drawing style changes the size of the whole scheme: gaps, arrows and text grow or shrink by the same ratio as the structures' bonds, so that it looks the same at another size. A print frame keeps its paper's size, so look whether the scheme still fits it. One undo takes the change back. When Settings' style changes while a workspace is open, Meno asks (*Settings has a new style*): *Keep its style*, or *Apply to this workspace*.
 
 ## General {#general}
 

@@ -31,12 +31,12 @@ import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/style
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
-import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
 import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
 import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
@@ -52,14 +52,14 @@ import { drawnSheetBox } from "./textSheets";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { magnificationWithin } from "./magnified";
 import { isSkeleton } from "./completeness";
-import type { Style3D } from "../../../../lib/chem/style3d";
 import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { superposedRead, superpositionsRead } from "./superposedRead";
 import { writtenTogether } from "./superposition3d";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
-import { tiedAmong } from "./tiedCaptions";
+import { typedAsNumber } from "./numberLook";
+import { namedBy, tiedAmong } from "./tiedCaptions";
 import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { withoutMapsLeft } from "./mapsCopied";
@@ -133,6 +133,12 @@ function ofRead(v: unknown, ids: ReadonlySet<unknown>): { of?: CaptionOf } {
   if (isNum(o.atom) && ids.has(o.atom)) return { of: { atom: o.atom } };
   if (isNum(o.molecule)) return { of: { molecule: o.molecule } };
   return {};
+}
+
+/** A compound's number in the PDF it is from, as it reads: none without both. */
+function paperRead(v: unknown): Pick<Caption, "paper"> {
+  const p = v as Partial<PaperNumber> | null | undefined;
+  return p && typeof p.sha256 === "string" && /^[0-9a-f]{64}$/.test(p.sha256) && typeof p.label === "string" && typedAsNumber(p.label) ? { paper: { sha256: p.sha256, label: p.label } } : {};
 }
 
 /** Where words taken out of a PDF came from, as far as it reads: its SHA-256, and two places in it. */
@@ -515,17 +521,17 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         text: c.text,
         ...(over ? { arrow: c.arrow } : tie ? tie : branchRead(c.branch)),
         // (a compound's number: only of words that belong to a drawing's structure)
-        ...(c.number === true && tie?.of && "atom" in tie.of ? { number: true as const } : {}),
+        ...(c.number === true && tie?.of && "atom" in tie.of ? { number: true as const, ...paperRead(c.paper) } : {}),
         ...(isNum(c.width) && c.width > 0 ? { width: c.width } : {}),
         ...(c.align === "left" || c.align === "right" || c.align === "justify" ? { align: c.align } : {}),
         ...(from ? { from } : {}),
         // (its own size, within reason; its letters' marks where they read, inside its text - colours only as colours)
-        ...(isNum(c.size) && c.size >= WORDS_SIZE_RANGE[0] && c.size <= WORDS_SIZE_RANGE[1] ? { size: c.size } : {}),
+        ...(isNum(c.size) && c.size >= WORDS_SIZE_READ[0] && c.size <= WORDS_SIZE_READ[1] ? { size: c.size } : {}),
         // (its own typeface, where it is a typeface's name; its own line spacing, within reason)
         ...(typeof c.font === "string" && isTypefaceName(c.font) ? { font: c.font } : {}),
         ...(isNum(c.lines) && c.lines !== 1 && c.lines >= WORDS_SPACING_RANGE[0] && c.lines <= WORDS_SPACING_RANGE[1] ? { lines: c.lines } : {}),
         ...(() => {
-          const marks = marksRead(c.marks, c.text.length, (id) => ids.has(id));
+          const marks = marksRead(c.marks, c.text, (id) => ids.has(id));
           return marks.length ? { marks } : {};
         })(),
         // (a table: words with a grid, over no arrow - lib/chem/tableWords)
@@ -788,23 +794,25 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
   };
 }
 
-/** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
-function marksRead(v: unknown, length: number, there: (atom: number) => boolean): WordsMark[] {
+/** Marks on a caption's letters as they read: within its `text`, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
+function marksRead(v: unknown, text: string, there: (atom: number) => boolean): WordsMark[] {
   if (!Array.isArray(v)) return [];
   const read = (v as Partial<WordsMark>[]).flatMap((m): WordsMark[] => {
-    if (!m || !Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from! < 0 || m.to! > length || m.from! >= m.to!) return [];
+    if (!m || !Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from! < 0 || m.to! > text.length || m.from! >= m.to!) return [];
     const style = {
       ...(m.bold === true ? { bold: true as const } : {}),
       ...(m.italic === true ? { italic: true as const } : {}),
       ...(isColour(m.color) ? { color: m.color } : {}),
       ...(m.script === "sup" || m.script === "sub" ? { script: m.script } : {}),
       ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
-      // (tied to a compound that is there: else words as they read)
-      ...(isNum(m.of) && there(m.of) ? { of: m.of, ...(m.shows === "suffix" ? { shows: m.shows } : {}) } : {}),
+      ...(isNum(m.of) ? { of: m.of, ...(m.shows === "suffix" ? { shows: m.shows } : {}) } : {}),
+      // (what letters not tied read as, likewise)
+      ...(m.maybe === "lost" || m.maybe === "words" || isNum(m.maybe) ? { maybe: m.maybe } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });
-  return marksOf(stylesOf(length, read));
+  // (tied to a compound that is there: else words as they read)
+  return marksOf(namedBy(text, stylesOf(text.length, read), (id) => (there(id) ? id : undefined)));
 }
 
 /** The numbers in a copy's words tied to compounds it does not carry, and the page they are on (`Drawn.numbersLeft`), as far as it reads. */
@@ -1364,12 +1372,13 @@ export function middleOf(drawn: Drawn): Pt | null {
 /**
  * What a copy carries, converted as a change of style converts a page
  * (../restyle `restyled`) by k = the bond's printed length where it was
- * copied over this workspace's, about its middle: its structures keep their
- * size in units, so they print at this workspace's bond, and its words,
- * shapes and pictures keep their size in pt (docs/WORKSPACE.md, *Drawing
- * style*). As it is, where k is one.
+ * copied over this workspace's: with anything drawn in it, it keeps its
+ * places and sizes in units, so that all of it prints by the ratio its
+ * bonds do; pictures, PDFs and texts copied alone keep their printed size,
+ * about their middle (docs/WORKSPACE.md, *Drawing style*). Its words' sizes
+ * are for `wordsBy`. As it is, where k is one.
  */
-export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn {
+export function restyledDrawn(drawn: Drawn, k: number): Drawn {
   const about = middleOf(drawn);
   if (k === 1 || !about) return drawn;
   const parts = restyled(
@@ -1392,7 +1401,6 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
     },
     k,
     about,
-    style3d,
   );
   return {
     ...drawn,

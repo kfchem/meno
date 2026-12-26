@@ -54,6 +54,7 @@ import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
+import { numbersIn } from "../utils/numbersLit";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { anyLevel, atomLevels, thingsOrdered } from "../utils/pageOrder";
@@ -409,11 +410,15 @@ export function wordsColour(c: Pick<Caption, "text" | "marks">): string | undefi
 
 /**
  * Words in full: what they say, where their middle lies, the arrow they are over or the structure they belong to - where it is in scope
- * - whether they are its compound's number, and their colour.
+ * - whether they are its compound's number, the numbers in them tied to compounds in scope, and their colour.
  */
 function wordsRead(s: InScope, c: Caption) {
   const of = c.of && "atom" in c.of ? structureHolding(s, c.of.atom) : undefined;
   const colour = wordsColour(c);
+  const numbers = numbersIn(c).flatMap((m) => {
+    const its = structureHolding(s, m.of);
+    return its === undefined ? [] : [{ letters: c.text.slice(m.from, m.to), of: seenId("structure", its) }];
+  });
   return {
     ref: refText({ thing: "caption", id: c.id }),
     text: c.text,
@@ -422,6 +427,7 @@ function wordsRead(s: InScope, c: Caption) {
     ...(c.arrow != null && s.arrow.includes(c.arrow) ? { over: refText({ thing: "arrow", id: c.arrow }) } : {}),
     ...(of !== undefined ? { of: seenId("structure", of) } : {}),
     ...(c.number ? { number: true } : {}),
+    ...(numbers.length ? { numbers } : {}),
     ...(colour ? { colour } : {}),
   };
 }

@@ -1,4 +1,5 @@
-import { marksOf, stylesOf, untied, wordsSet } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, untied, wordsSet, type WordsStyle } from "../../../../lib/chem/captions";
+import { namedIn, numberRuns, type Named } from "../../../../lib/chem/compoundMentions";
 import { labelSetOf, type Atom as LAtom, type Bond as LBond, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { chemistry } from "../../../../lib/chem/molecule";
@@ -343,15 +344,29 @@ export function tieRenumbered(words: Caption, atom: (id: number) => number | und
 /** Whether any of the words' letters are a compound's number, tied to it. */
 export const hasMentions = (c: Caption): boolean => !!c.marks?.some((m) => m.of != null);
 
-/** `c` with the compounds its letters are tied to named by the atoms `atom` gives: letters only where it gives none. */
-export function mentionsRenumbered(c: Caption, atom: (id: number) => number | undefined): Caption {
-  if (!hasMentions(c)) return c;
+/** The atoms the words' letters name compounds by: those tied, and those that read as one's number and were left (`WordsStyle.maybe`). */
+export const atomsNamed = (c: Caption): number[] => (c.marks ?? []).flatMap((m) => m.of ?? (typeof m.maybe === "number" ? m.maybe : []));
+/** Whether any of the words' letters name a compound so. */
+export const namesAtoms = (c: Caption): boolean => !!c.marks?.some((m) => m.of != null || typeof m.maybe === "number");
+
+/** Letters set as `styles` in `text` with the compounds they name named by the atoms `atom` gives: letters only where it gives none - for all of those read together (3a-c) where it gives none for one - or kept as lost where it says so. */
+export function namedBy(text: string, styles: readonly (WordsStyle | undefined)[], atom: (id: number) => number | "lost" | undefined): (WordsStyle | undefined)[] {
+  const named = namedIn(text, styles);
+  const gone = (m: Named) => m.of !== "lost" && atom(m.of) == null;
+  const apart = numberRuns(text, named).flatMap((run) => (run.some((i) => gone(named[i])) ? run.map((i) => named[i]) : []));
+  return styles.map((s, at) => {
+    if (apart.some((m) => at >= m.from && at < m.to)) return untied(s);
+    const id = s?.of ?? s?.maybe;
+    if (typeof id !== "number") return s;
+    const to = atom(id)!;
+    return to === "lost" ? { ...untied(s), maybe: to } : s?.of != null ? { ...s, of: to } : { ...s, maybe: to };
+  });
+}
+
+/** `c` with the compounds its letters name named by the atoms `atom` gives (`namedBy`). */
+export function mentionsRenumbered(c: Caption, atom: (id: number) => number | "lost" | undefined): Caption {
+  if (!namesAtoms(c)) return c;
   const { marks: _was, ...rest } = c;
-  const marks = marksOf(
-    stylesOf(c.text.length, c.marks).map((s) => {
-      const to = s?.of == null ? undefined : atom(s.of);
-      return to == null ? untied(s) : { ...s, of: to };
-    }),
-  );
+  const marks = marksOf(namedBy(c.text, stylesOf(c.text.length, c.marks), atom));
   return { ...rest, ...(marks.length ? { marks } : {}) };
 }
