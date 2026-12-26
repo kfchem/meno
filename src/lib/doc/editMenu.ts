@@ -119,19 +119,32 @@ export function watchFocus(tell: () => void, heard: FocusHeard = inThePage()): (
   };
 }
 
-/** `run` given each command the menu sends. What stops it. */
-export function watchEditMenu(run: (command: EditCommand) => void, hear: typeof listen = listen): () => void {
+/** `take` given what the menu sends the page. What stops it. */
+function heardFromMenu(take: (sent: unknown) => void, hear: typeof listen): () => void {
   let gone = false;
   let stop: (() => void) | undefined;
-  void hear<unknown>(EDIT_MENU_EVENT, (e) => {
-    if (isCommand(e.payload)) run(e.payload);
-  })
+  void hear<unknown>(EDIT_MENU_EVENT, (e) => take(e.payload))
     .then((unlisten) => (gone ? unlisten() : (stop = unlisten)))
     .catch(() => {});
   return () => {
     gone = true;
     stop?.();
   };
+}
+
+/** `run` given each command the menu sends. What stops it. */
+export function watchEditMenu(run: (command: EditCommand) => void, hear: typeof listen = listen): () => void {
+  return heardFromMenu((sent) => isCommand(sent) && run(sent), hear);
+}
+
+/** `run` called as File > Close Tab - Close Window, with one tab - is chosen, or its key pressed (./closeTab). What stops it. */
+export function watchCloseMenu(run: () => void, hear: typeof listen = listen): () => void {
+  return heardFromMenu((sent) => sent === "close" && run(), hear);
+}
+
+/** Tells the menu how many tabs there are: its Close says what it closes. A menu that is not there is as it was. */
+export function tellCloseMenu(tabs: number, send: typeof invoke = invoke): void {
+  void send("close_menu_state", { tabs }).catch(() => {});
 }
 
 /** Tells the menu which of its items can do anything, and what each would do (`editMenuState`). A menu that is not there, or is not told, is as it was. */

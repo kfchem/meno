@@ -271,7 +271,14 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   so that it is not asked again: in place of the tab in front if that is a
   canvas nothing is drawn on (`REPLACE_TAB`). A structure from an Office
   document opens the same way, as Meno's own record.
-- **Closing the last tab quits Meno.**
+- **Closing the last tab quits Meno.** Cmd+W (Ctrl+W on Windows and Linux)
+  closes the tab in front, as its × does, asking what the × asks, and nothing
+  while a question is asked (`lib/doc/closeTab`). On a Mac it is an item of the
+  app menu, File > *Close Tab* (`src-tauri/src/editmenu.rs`); with one tab the
+  item is *Close Window*, and closes the window as its red button does. Window >
+  *Close Window*, without a key, always does. With another window in front - the
+  presenter's - the key closes that window. On Windows and Linux the page
+  hears the key itself, and with one tab leaves it alone.
 - **Commands.** The canvas carries nothing but the drawing. Commands are
   on the right-click menus, with their keys: what is under the pointer, or
   the selection, has its own (docs/EDITOR-2D.md, *What a right-click
@@ -348,7 +355,7 @@ source is held to a list with what the menu says for it, and each way of
 drawing, typing, dragging, pasting, setting and conversing is done and read
 back (`store/menuSays.test`): an edit with no name, or with a new one, fails
 there until its words are looked at. Windows and Linux show no app menu, so the
-keys are all there is.
+keys are all there is. (The menu's other item of Meno's own is *Close Tab*, above.)
 
 An edit may say who made it where it was not the person at the keyboard
 (`EditMeta.by`: "a conversation, by <its connection>"). The history keeps it
