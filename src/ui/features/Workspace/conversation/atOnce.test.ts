@@ -311,7 +311,7 @@ function waiting(replies: readonly ModelReply[], went: ModelRequest[]) {
 const answersIn = (r: ModelRequest) => r.said.flatMap((s) => (s.by === "tool" ? [[s.tool, s.ok ? "given" : s.answer]] : []));
 
 describe("May read switched off after something was read", () => {
-  it("before it was sent: the model is told that it may not read, once for each reading, and the send log names nothing of the page", async () => {
+  it("before it was sent: the model is told that it may not read, once for each reading, and the send log names nothing that was read", async () => {
     const p = page();
     const done = p.send([{ text: "", calls: [READ, PUT, { tool: "read", args: { id: "structure:99" } }, ASK] }, { text: "I see." }, { text: "Still." }]);
     await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
@@ -321,7 +321,8 @@ describe("May read switched off after something was read", () => {
     expect(answersIn(p.requests[1])).toEqual(told);
     expect(JSON.stringify(p.requests[1].said)).not.toMatch(/atom:[12]\b|"smiles":"CO"/);
     expect(p.requests[1].tools.map((t) => t.name)).toEqual(["put", "change"]);
-    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
+    // (but what it put there itself, by the name its answer gave)
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things.map((t) => t.id))).toEqual(["structure:30"]);
     // (the card says the same of each)
     expect(p.lines().filter((l) => l === `Not done: ${NOT_READ}`)).toHaveLength(3);
     // (and it stays so: switched on again, what was held back is not sent after all)
@@ -612,7 +613,7 @@ describe("the send log says what a request held", () => {
     expect(log(p)).toEqual([[], ["structure:1", "structure:1"]]);
   });
 
-  it("counts of each thing what its answer holds of it, for each tool that reads", async () => {
+  it("counts of each thing what its answer holds of it, for each tool that reads, and for a change", async () => {
     const p = page();
     const done = p.send([{ text: "", calls: [{ tool: "list" }, READ, { tool: "read", args: { id: "structure:2" } }, { tool: "search", args: { smiles: "CO", how: "same" } }, { tool: "read", args: { id: "structure:99" } }, ASK, PUT] }, { text: "I see." }]);
     // (a search is waited for: longer where the machine is busy)
@@ -628,8 +629,10 @@ describe("the send log says what a request held", () => {
       { id: "structure:1", chars: length(rows[2].answer) },
       { id: "structure:1", chars: "structure:1".length },
       { id: "structure:1", chars: length({ atom: "atom:2", el: "O" }) },
+      { id: "structure:30", chars: length(rows[6].answer) },
     ]);
-    expect(thingsIn(rows[6])).toEqual([]);
+    // (the reading refused, of what is not there, names nothing)
+    expect(thingsIn(rows[4])).toEqual([]);
   }, 30_000);
 });
 

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
 import { useEditor, useEditorStore } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
-import { CHANGED_SAID, runningSaid } from "../pageGl/conversationCard";
+import { CHANGED_SAID, runningSaid, spansOf } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
@@ -14,6 +14,23 @@ import { sentHead, useOutsideOf } from "./outside";
 import { replyStretches } from "./replyStretches";
 import { callJson, callLine, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
+
+/** A paragraph of a reply, its words in code in their face, as the card writes them (pageGl/conversationCard `spansOf`). */
+const Prose = memo(function Prose({ text }: { text: string }) {
+  return (
+    <span>
+      {spansOf(text).map((s, k) =>
+        s.code ? (
+          <span key={k} className="font-mono text-xs">
+            {s.text}
+          </span>
+        ) : (
+          s.text
+        ),
+      )}
+    </span>
+  );
+});
 
 /**
  * A model's words as they came: its prose by paragraph, and the lines whose columns matter (conversation/replyStretches) each on one
@@ -29,7 +46,7 @@ export function Reply({ text, coming }: { text: string; coming?: boolean }) {
             {s.text}
           </div>
         ) : (
-          heardParagraphs(s.text).map((p, n) => <span key={`${k}:${n}`}>{p}</span>)
+          heardParagraphs(s.text).map((p, n) => <Prose key={`${k}:${n}`} text={p} />)
         ),
       )}
     </div>

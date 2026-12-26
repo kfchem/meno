@@ -30,7 +30,7 @@ import { showsLabel } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
-import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../store/types";
+import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D, WorkflowStep } from "../store/types";
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
@@ -41,6 +41,7 @@ import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow"
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { resultsFrom } from "../workflow/earlierRuns";
 import { nameOf, setMembers } from "../workflow/entries";
 import { exitsOf, kindInfo } from "../workflow/kinds";
 import { STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
@@ -136,7 +137,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   }
   for (const id of s.step) {
     const t = d.steps!.find((x) => x.id === id)!;
-    add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
+    add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, ...(ranSaid(d, s, t) ?? ["not run"])].join(" · "));
   }
   // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
   for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: lying(`an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond`, over?.get(`orbital:${id}`)) });
@@ -584,7 +585,18 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
 const boxPlaced = (b: { x0: number; y0: number; x1: number; y1: number }) => ({ x0: placed(Math.min(b.x0, b.x1)), y0: placed(Math.min(b.y0, b.y1)), x1: placed(Math.max(b.x0, b.x1)), y1: placed(Math.max(b.y0, b.y1)) });
 
 /**
- * A step in full: its kind, its doer, its options and whether its last run was done or failed - never its run's line; where its card
+ * How a step's last run ended, in its card's words - done, failed, or stopped by the person - and, where it brought nothing in, whose
+ * results stand under it (workflow/earlierRuns `resultsFrom`), those of its sets in scope alone; none, where it was not run.
+ */
+function ranSaid(d: WorkspaceDocument, s: InScope, t: WorkflowStep): [ended: string, results?: string] | undefined {
+  if (!t.ran) return undefined;
+  const results = resultsFrom({ ...d, sets: d.sets?.filter((b) => s.set.includes(b.id)) }, t);
+  const ended = t.ran.ok ? "done" : t.ran.stopped ? "stopped" : "failed";
+  return results ? [ended, results] : [ended];
+}
+
+/**
+ * A step in full: its kind, its doer, its options and how its last run ended - never its run's line; where its card
  * lies (a Repeat's frame with it); each input it takes, by its port, with the wires into it from a set in scope, by name; and the set
  * each of its exits gives, where it lies in scope. A wire from a set outside the frame is not given.
  */
@@ -596,12 +608,13 @@ function stepRead(d: WorkspaceDocument, s: InScope, id: number) {
     const b = (d.sets ?? []).find((x) => x.made?.step === id && x.made.exit === e.id && s.set.includes(x.id));
     return b ? [{ exit: e.id, name: setName(b, d.steps ?? []), set: seenId("set", b.id) }] : [];
   });
+  const ran = ranSaid(d, s, t);
   return {
     ref: seenId("step", id),
     kind: kindInfo(t.kind).name,
     by,
     options: { ...t.options },
-    ...(t.ran ? { ran: t.ran.ok ? "done" : "failed" } : {}),
+    ...(ran ? { ran: ran[0], ...(ran[1] ? { results: ran[1] } : {}) } : {}),
     ...(t.running ? { running: true } : {}),
     box: boxPlaced(stepBox(t)),
     inputs: inputsFor(t.kind, by).map((p) => {

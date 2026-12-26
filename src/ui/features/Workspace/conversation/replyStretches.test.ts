@@ -51,6 +51,29 @@ describe("a reply in stretches", () => {
     expect(replyStretches("| atom | x   |\n|------|-----|\n| C    | 1.0 |")).toEqual([lined("| atom | x   |\n|------|-----|\n| C    | 1.0 |")]);
   });
 
+  it("sets apart a table with no bar at its lines' ends: its head, the line of hyphens under it, and each line with a bar from there on", () => {
+    const table = "Name | mp\n---- | --\nA | 10\nB | 20\n";
+    expect(replyStretches(`Two of them:\n${table}That is all.`)).toEqual([prose("Two of them:\n"), lined(table), prose("That is all.")]);
+    expect(replyStretches(":-- | :-: | --:\n")).toEqual([prose(":-- | :-: | --:\n")]);
+    expect(replyStretches("a | b | c\n:-- | :-: | --:\nx | y | z")).toEqual([lined("a | b | c\n:-- | :-: | --:\nx | y | z")]);
+    // (a bar in words, one under the other; a rule under a line; a head of another number of columns than the hyphens': no table)
+    for (const text of ["P(A | B) is 0.2.\nP(B | A) is 0.4.", "Either a | b.\n---\nOr c | d.", "a | b | c\n--- | ---\nd | e"]) expect(replyStretches(text), text).toEqual([prose(text)]);
+  });
+
+  it("sets apart lines one under the other whose words a full-width blank sets apart - not one after a sentence's end, nor after a list's number", () => {
+    const table = "\u540d\u79f0\u3000\u878d\u70b9\n\u6c34\u3000\u3000\u30000\n";
+    expect(replyStretches(`${table}\u4ee5\u4e0a\u3002`)).toEqual([lined(table), prose("\u4ee5\u4e0a\u3002")]);
+    for (const text of ["\u672c\u5f53\uff1f\u3000\u306f\u3044\u3002\n\u305d\u3046\uff01\u3000\u305d\u3046\u3002", "\u3000\u6c34\n\u3000\u9152", "\uff11\uff0e\u3000\u6c34\n\uff12\uff0e\u3000\u9152", "\uff08\uff11\uff09\u3000\u6c34\n\uff08\uff12\uff09\u3000\u9152", "\u30fb\u3000\u6c34\n\u30fb\u3000\u9152"])
+      expect(replyStretches(text), text).toEqual([prose(text)]);
+  });
+
+  it("goes on from what came before and is not shown: a file's lines, a table's rows, or prose, as they would be in the whole", () => {
+    const after = (before: string, text: string) => replyStretches(`\u2026\n${text}`, true, before);
+    expect(after("Its file:\n```\nC 1\n", "H 2\n```\nThat is all.")).toEqual([prose("\u2026\n"), held("H 2\n"), prose("That is all.")]);
+    expect(after("```\nC 1\n```\nThat ", "is all.\n```\nC 2")).toEqual([prose("\u2026\nis all.\n"), held("C 2")]);
+    expect(after("Name | mp\n---- | --\nA | 10\n", "B | 20\n\nThat is all.")).toEqual([prose("\u2026\n"), lined("B | 20\n"), prose("\nThat is all.")]);
+  });
+
   it("loses nothing but the lines of backticks, and reads each system's line ends", () => {
     const t = `One.\n\n${WATER}\n- two   three\nfour  five\nsix`;
     expect(replyStretches(t).map((s) => s.text).join("")).toBe(t);
@@ -91,13 +114,15 @@ describe("a reply in stretches", () => {
         "with words right under it": `Two of them:\n${BARS}\nThat is all.`,
         "without its outer bars": "Name | mp\n---- | --\nA | 10\nB | 20\n\nThat is all.",
         "without its outer bars, set out by spaces": "Name  | mp\n----  | --\nA     | 10\nB     | 20\nThat is all.",
+        "a line of hyphens and a bar that goes on in words": "Either a | b.\n- | - is a mark.\nThat is all.",
         "a file's lines": `Its places:\n${WATER}That is water.`,
         "prose": "Ethanol is an alcohol. It boils at 78 degrees.\nIt is polar.  It is a base.\n\n1.  first\n2.  second",
         "a poem": "Rain on glass,\n   light on brass,\n      the slow hours pass.\nO rain,  O rain,\nfall soft,  fall plain.",
       };
       for (const [what, text] of Object.entries(texts)) for (const by of [1, 4]) for (const [k, f] of forms(text, by).entries()) expect(f.length, `${what}, line ${k + 1}, by ${by}: ${f.join(" ")}`).toBeLessThanOrEqual(2);
-      // (plain prose and a table of single spaces never turn at all)
-      for (const by of [1, 4]) for (const text of [texts.prose, texts["without its outer bars"]]) expect(new Set(forms(text, by).flat())).toEqual(new Set(["prose"]));
+      // (plain prose never turns at all; of a table of single spaces its head and the line of hyphens alone, once that line is whole)
+      for (const by of [1, 4]) expect(new Set(forms(texts.prose, by).flat())).toEqual(new Set(["prose"]));
+      for (const by of [1, 4]) expect(forms(texts["without its outer bars"], by).slice(0, 4), `${by}`).toEqual([["prose", "columns"], ["prose", "columns"], ["columns"], ["columns"]]);
     });
 
     it("keeps the last line in the form of the line above it till it has come, and judges it by itself then", () => {

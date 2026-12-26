@@ -85,9 +85,17 @@ describe("a reply in the column", () => {
       expect(html).toContain(`<span>Here it is:\n\n</span>${block}<span>That is all.</span>`);
       expect(html).not.toContain("```");
     }
-    // (a line that holds more backticks after its three is shown, and what follows it is prose)
-    expect(written("```CCO``` is ethanol.\nIt is polar.")).toContain("<span>```CCO``` is ethanol.\nIt is polar.</span></div>");
+    // (a line that holds more backticks after its three is words in code, and what follows it is prose)
+    expect(written("```CCO``` is ethanol.\nIt is polar.")).toContain('<span><span class="font-mono text-xs">CCO</span> is ethanol.\nIt is polar.</span></div>');
     expect(written("One line.  And another.\nA third.")).toMatch(/<div class="[^"]*whitespace-pre-wrap[^"]*"><span>One line\. {2}And another\.\nA third\.<\/span><\/div>/);
+  });
+
+  it("sets words in code in their face, their backticks not shown, as the card does; one alone is a letter like any", () => {
+    const written = (text: string) => renderToString(<Reply text={text} />).replace(/^<div[^>]*>|<\/div>$/g, "");
+    expect(written("Read `CCO` as ethanol, ``C`` as methane.")).toBe('<span>Read <span class="font-mono text-xs">CCO</span> as ethanol, <span class="font-mono text-xs">C</span> as methane.</span>');
+    expect(written("A ` alone.\nOne `a\nb` over two lines.")).toBe("<span>A ` alone.\nOne `a\nb` over two lines.</span>");
+    // (a line whose columns matter is as it was written)
+    expect(written("`a`  1\n`b`  2")).toContain("`a`  1\n`b`  2");
   });
 
   it("sets a table's row, as it comes, as a row from its first letters", () => {

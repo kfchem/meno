@@ -105,6 +105,16 @@ describe("a conversation's words as the card's blocks", () => {
     expect(shown.length).toBeLessThanOrEqual(HEARD_SHOWN + 2);
     expect(long.endsWith(shown.slice(2))).toBe(true);
     expect(heardShown("Short.")).toBe("Short.");
+    // (cut inside a file's lines, or a table's with no bar at its lines' ends: what is shown of them is set as they are, and what follows the
+    //  backticks that close them as words)
+    const code = (text: string) => ({ kind: "reply", spans: [{ text, code: true }] });
+    const words = (text: string) => ({ kind: "reply", spans: [{ text }] });
+    const tail = (heard: string) => cardBlocks([], { running: true, heard }).slice(0, -1).map(({ kind, spans }: CardBlock & { spans?: unknown }) => ({ kind, spans }));
+    const rows = Array.from({ length: 700 }, (_, k) => `C ${1000 + k}`);
+    const file = tail(`Its file:\n\`\`\`\n${rows.join("\n")}\n\`\`\`\nThat is all.`);
+    expect([file[0], file[1], file[file.length - 2], file[file.length - 1]]).toEqual([words("\u2026"), code(rows[700 - (file.length - 2)]), code("C 1699"), words("That is all.")]);
+    const table = tail(`Name | mp\n---- | --\n${rows.map((r) => r.replace(" ", " | ")).join("\n")}\n\nThat is all.`);
+    expect([table[0], table[1].spans, table[table.length - 2], table[table.length - 1]]).toEqual([words("\u2026"), [expect.objectContaining({ code: true })], code("C | 1699"), words("That is all.")]);
     // (no line in it, cut where a character's two halves meet: never half of one)
     const face = "\u{1F642}";
     const unbroken = `${face}${"a".repeat(HEARD_SHOWN - 1)}`;

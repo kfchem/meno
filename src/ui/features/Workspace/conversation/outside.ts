@@ -23,7 +23,7 @@ import { changesCounted, goneOf } from "./changesSaid";
 import { proposedOf } from "../workflow/asked";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
-import { answer, changeSetOf, notLet, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
+import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
 import type { Scope } from "./scope";
 import type { Form } from "./takes";
 import type { Sent as SentLine } from "./types";
@@ -464,6 +464,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       signal: live.end.signal,
       boxes: () => pageBoxes(st(), styleOf(st().docStyle)),
       view: () => st(),
+      passes: () => st().repeatPasses,
     };
     const tryOn = trials.get(ws.doc);
     // (no trial known for this page: nothing is changed in a frame untried - a change is refused, as nothing could be tried)
@@ -481,7 +482,8 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   }
   const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
   // (of a change, where it may not read now, what was done alone: conversation/unread. The card keeps the whole answer)
-  const told = textOf(toldOf(call, got, (conversationOf(ws, id) ?? c).rights));
+  const done = toldOf(call, got, (conversationOf(ws, id) ?? c).rights);
+  const told = textOf(done);
   const text = switched ? `${switched}\n\n${told}` : told;
   const answered = ws.pairs.get(id) === live;
   keep(
@@ -491,7 +493,8 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
           {
             at: now(),
             to: OUTSIDE_TO,
-            things: got.gave,
+            // (told only what was done: nothing of the page is in it)
+            things: sameAs(done, got.answer) ? got.gave : [],
             ...(got.picture ? { pictures: [{ width: got.picture.width, height: got.picture.height, bytes: pictureBytes(got.picture), of: got.things ?? [] }] } : {}),
             chars: text.length,
           },
