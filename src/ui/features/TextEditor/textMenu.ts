@@ -16,6 +16,7 @@
  * first - the one way to follow it (./markdownLinks). The menu itself is
  * TextMenuHost.tsx.
  */
+import type { NumberRow } from "../Workspace/utils/mentions";
 import { create } from "zustand";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
@@ -47,6 +48,8 @@ export type TextMenuTarget = {
   letters?: { has: (side: LetterSide) => boolean; toggle: (side: LetterSide) => void };
   /** Words being written on the page: the typeface of what is selected - or of all of them - to be set otherwise. */
   typeface?: TextTypeface;
+  /** Words being written on the page: what the letters selected - or all of them - are offered as a compound's number (Workspace utils/mentions `numberRow`). */
+  number?: NumberRow | null;
   /**
    * A Markdown text read, right-clicked on a link in it: the link's row, first - *Open link*, its address the tip, or *Go to
    * "Results"* - the one way to follow it, as a PDF's is (./markdownLinks).

@@ -1542,7 +1542,8 @@ small mark at its corner, each opening a row of its own below the first,
 with no heading (the maintainer, 2026-10-29, layout A): *Scheme* - a "+",
 an electron-pushing arrow (from the first atom or bond pressed,
 *Electron-pushing arrows* below), an arrow between atoms (from the first
-atom pressed, *Arrows between atoms* below), a catalytic cycle, an orbital
+atom pressed, *Arrows between atoms* below), a table (*A table* below), a
+catalytic cycle, an orbital
 (its icon opens a row of the kinds, *Orbital lobes* below), a slide of what
 is seen (docs/PRESENTING.md) and a print frame, A4 standing (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
@@ -2793,8 +2794,18 @@ V, as everywhere, and the same from the menus.
   carries one (an Office object as a Mac hands it back, Office's clip
   format as Word and PowerPoint hand it back, a PNG); an RXN file; a MOL
   file; then plain text that is a MOL file or a SMILES (drawn by the
-  engine, as a SMILES typed in Quick Add is). A picture with none of these
-  - a screenshot - goes on the page as a picture.
+  engine, as a SMILES typed in Quick Add is); text holding coordinates;
+  a table (*A table*, below) - in the
+  HTML beside the text, or else text with tabs - before a picture, as a
+  spreadsheet gives one of its cells too -; a picture with none of these - a
+  screenshot -, a picture on the page; and other text, words on the page.
+  What goes on as a table or as words has its middle where the paste goes, is
+  selected, and is one step (utils/textOnPage). A text that lists structures
+  goes on as neither, and the paste says that it holds none it reads: a
+  SMILES first on every line, alone or before a name, or a column headed
+  SMILES whose first value reads as one. A number after the SMILES on each
+  line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
+  SMILES is written in is read as a SMILES, and what is wrong with it said.
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
@@ -5379,8 +5390,13 @@ All hover-based, as above.
     A number typed so and nothing else - 4, 5a, S3, IV, a capital alone
     (`utils/numberLook`) - is set bold as it is kept, as *Number compounds*
     sets one, unless its letters were set by hand; made plain after, it
-    stays plain. It is words like any typed there: *Number compounds* does
-    not write it anew.
+    stays plain. One of digits - 4, 5a, 12ab, 7' (`typedAsNumber`) - is its
+    compound's number at once (`Caption.number`, `writtenAsNumber`), where
+    the structure has none yet: *Number compounds* writes it anew with the
+    others. A name - A, S3, IV - and a mass, an ordinal or a yield (5mg,
+    2nd, 85%) are words. A number written over as a name stays its
+    compound's number, never written anew; written over as anything else,
+    it is words, and the next *Number compounds* puts a new one there.
     Where the structure has its text already, the menu offers nothing
     new: the text is edited by a double-click as any. It is words only -
     no mark, chip or tip, at the page's scale. It keeps its place against
@@ -5449,18 +5465,71 @@ All hover-based, as above.
     moved - the numbers written before are written anew where they stand,
     set as their first letter was; text typed under a structure is left
     as it is. It is one undo step, and nothing where every number is
-    right already. The numbers are not kept in step as the scheme
+    right already. Numbers with letters are families
+    (`lib/chem/compoundMentions` `familyNumbers`): those that share their
+    digits, one at least with a letter or a prime - 5a and 5b; 4, 4a and
+    4d - take one place, where the first of them is met, and keep their
+    letters, so that a step put in before 5a and 5b makes them 6a and 6b. A
+    compound whose number is a name (A) keeps it and takes no place.
+    The numbers are not kept in step as the scheme
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone
     leaves them; freed from its structure, a number is ordinary text, and
     the next *Number compounds* puts a new one under it. What a scheme
     starts at is read off its numbers each time, as its compounds are,
-    and kept nowhere else (`numberedFrom`): the lowest whole number among
-    the numbers under its compounds - 5 after 5, 6, 7, and still 5 with a
+    and kept nowhere else (`numberedFrom`): the lowest among the
+    numbers under its compounds, a letter aside - 5 after 5, 6, 7, and still 5 with a
     compound added before them as yet without one - and 1 where it has
     none. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
+  - **Numbers in words** (`utils/mentions`, `lib/chem/compoundMentions`):
+    a compound's number anywhere in words - a title, a footnote, words
+    over an arrow, a table's cell - can be tied to that compound. Its
+    letters selected while the words are written, their right-click menu
+    has *Number of compound 5a*; where several are read, joined by a
+    hyphen, a comma, "and" or "to", *Numbers of compounds 4a and 4d*, the d
+    of 4a-d tied as a letter alone. Letters that are a number no compound
+    on the page has are offered *Compound number*, a row opening in place
+    to the page's numbers, the one picked written there. On tied letters
+    the row is *Not a compound number*. Nothing selected, it is of all the
+    letters, as the menu's other items are. Tied is a property of letters
+    (`WordsStyle.of`, the atom that names the compound as `Caption.of`
+    does); they look as typed, and no mark says so.
+    What belongs together is seen while one of it is chosen
+    (`utils/numbersLit`, `NumbersLit2D`). A compound selected whole, or its
+    number under it selected or under the pointer, lights its tied numbers
+    in all words on the page. A tied number lights its compound: with the
+    pointer on it, its own letters lit as well; with the caret in it or
+    beside it, or it selected, as its words are written; with its words
+    selected, each compound they name. A compound drawn twice - the same
+    identity, the same number - is lit in both drawings, and either lights
+    its numbers; another structure of the same number, in another scheme,
+    is not. The light is a pointed-at structure's shade and text's light
+    (docs/LOOK.md, *Highlights*), eased in and out; nothing of it stays, and
+    none of it is in a file, a picture or a talk. Only the words it comes to
+    or leaves are drawn again.
+    A tied number reads as its compound's does, in the step that changes
+    it (`mentionsSettled`): numbered again, or typed over, a name too. It
+    keeps the look of the letters it replaces, and the letters round it
+    are never touched. Words stay about their middle as they grow, a table
+    keeps its top left corner. A number written anew is seen to change, the
+    same under a structure as in words (`Captions2D` `useNumbersOver`), an
+    undo of it too: its letters fade out as the new ones fade in, and the
+    words about them go to their new places, eased (`TAU.quick`); a caption
+    or table of more than 400 pieces is there at once. A number the chemist did not tie is never
+    tied nor changed: a yield, an equivalent, a temperature, a locant, a
+    solvent's name, an entry's number. The compound's number deleted, the
+    letters stay, and follow the next one; the compound deleted, they are
+    plain words in that step, unless it is drawn a second time with the
+    same number: then they are that drawing's. Undo ties them again. A
+    letter written into a tied number, or taken from it, lets it go. Copied
+    with their compound, words name the copy. Copied or cut without it and
+    pasted on the same page, they are tied to it still, and read as its
+    number does now (`Drawn.numbersLeft`, `tiedAgain`: the copy says which
+    page it is of, `EditorState.pageKey`); its number gone, or on another
+    page or in another workspace, they are plain words, and nothing is
+    said. No tie goes from one page to another.
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with
@@ -5899,6 +5968,80 @@ All hover-based, as above.
   A copy or a cut with nothing selected and no structure under the
   pointer says so ("Nothing to copy"), and leaves the clipboard as it was;
   so does one with only a conversation, a wire or a mark selected.
+- **A table** is words with a grid (lib/chem/tableWords): their text has a
+  tab between two cells and a line end between two rows, a line break inside
+  a cell being U+2028, and `grid` says the rest - columns' widths, where they
+  are given one, how cells lie in them, how many rows are its head (one,
+  unless said) and its lines. Each cell is set as any words are, so that
+  formulas, letters' styles, the size, the typeface, moving, copying, slides,
+  undo and pictures are the words'. A column is as wide as its widest cell, a
+  row as tall as its tallest, their first lines level; cells are centred, or
+  lie as the words are aligned.
+  - *Put down from Quick add* (*Table*, in *Scheme*; components/tableFrom): three
+    rows of three cells come along under the pointer, lined up with what is
+    near, by a drag from the icon or with the button up until a click. Put down,
+    it is one step, and is written in at once, the caret in its first cell;
+    Escape lets it go. A table with no letter in it stays as it was put down,
+    on the page and in a file; written in, it keeps the rows it had.
+  - *Rows and columns*: *Table* in its menu, a row that opens in place (*Row
+    above*, *Row below*, *Column left*, *Column right*, *Delete row*, *Delete
+    column*; utils/tableMenu), about the cell right-clicked. Each is one step,
+    and the top left corner stays where it is. Letters keep their styles, a
+    number its compound, a column its width; the head's line stays under what
+    it was under. The only row, or column, is not deleted.
+  - *A column's width* (components/TableEdges2D, utils/tableEdge): the edge at
+    its right, seen only while the pointer is on it, is dragged. Its words
+    break in the width it is given, the columns after it go along, and the
+    table's left edge and its top stay. No narrower than a letter's size; as
+    wide as another column of the table, or something near, where it comes
+    near that width (docs/PRESENTING.md, *Guides*). One step a drag.
+    Double-clicked, the column is as wide as its cells again. The width is in
+    the page's units, and goes with the letters as the style changes.
+  - *Its lines*: over it, under its head and at its foot; round every cell;
+    or none - *Lines* in its menu, one row that opens in place (*Three*,
+    *All*, *None*). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    They are as wide as the bonds', in the labels' colour, drawn in WebGL
+    beside the letters (components/TableRules2D), and lines in a picture.
+  - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
+    one before, its words selected; from the last cell, a row put in under
+    it. Enter, the cell below; in the last row the table is kept, as words
+    are. Shift+Enter breaks the line in the cell. Up and down stay in the
+    column. What is deleted or typed across cells empties them and leaves
+    them; Backspace or Delete in an empty row takes the row away. What is
+    pasted in a cell stays in it. Its top left corner stays where it is.
+    Empty rows at its foot go as it is kept; emptied whole, it goes.
+  - *To and from other programs* (utils/tableOnClipboard): beside its text a
+    spreadsheet or a document puts HTML on the clipboard, and a paste takes
+    the table in it - its cells, and which letters are bold, in italics,
+    raised or lowered, whether an element, a style or a stylesheet's rule
+    says so. Nothing else of it is taken; a merged cell fills the first of
+    its places. A count that Meno sets low by itself is not marked. The HTML
+    is data (lib/htmlTable): read letter by letter, once through, with no
+    document made of it, so that nothing in it is run, fetched or followed.
+    It is read only where that table is all it holds, of two cells or more,
+    in no more than 4,000,000 letters; else the text is read, as it is where
+    there is no HTML. *Copy as text*, last under *Table* in its menu, puts
+    out tabbed text - a cell in quotes where a line is broken in it or it
+    begins with one - and an HTML table with letters as they are seen; pasted
+    back it is an equal table, but for its lines, widths, colours, typefaces
+    and what its numbers are tied to. *Copy* puts out what it does of words.
+  - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
+    as an undo or a choice changes them; more than 400 texts to move are where
+    they are to be at once (`MOST_EASED`). With an edge in the hand, what is
+    across goes with the pointer at once; a word that goes to another line,
+    and the rows under it, go there eased. The letters of a row or a column
+    taken out fade where they stood.
+  - It is over no arrow.
+  - *In a picture for Office* (EMF, by itself and in Office's own form): each
+    cell's words are text of their own, a broken cell's lines one each, and its
+    lines are lines - not a table of Office's.
+  - A paste of more than 2,000 cells, or 20,000 letters of words, puts nothing
+    down and says so. Measured here, the layout alone, of 200 rows by 8
+    columns with words of their own in every row: 46 ms as it is first set,
+    0.6 ms for a letter typed, under 0.1 ms for a step of a move, 0.6 ms for a
+    step of a column's edge - 22 to 31 ms at the one where all two hundred
+    cells of the column break anew, each kept for the next time. 20,000 letters
+    of words, as they were first measured: 57 ms.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or

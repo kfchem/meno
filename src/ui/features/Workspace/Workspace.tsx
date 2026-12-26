@@ -215,6 +215,8 @@ import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
+import { changeTable, tableCellAt, tableRowsAndColumns } from "./utils/tableMenu";
+import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
 import { filmPlaying, playFilm } from "./components/pictureTextures";
@@ -344,6 +346,7 @@ import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
 import { orbitalFrom } from "./components/orbitalFrom";
+import { tableFrom } from "./components/tableFrom";
 import { shapeFrom } from "./components/shapeFrom";
 import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
@@ -713,6 +716,8 @@ function WorkspaceContent({
   const [coords, setCoords] = useState<{ structures: CoordinateStructure[]; at: { x: number; y: number }; source: string; named: string; asText?: () => void } | null>(null);
   // Structures made in 3D (chem/make3d): asked first about what their
   // drawing leaves open, then their conformers made and risen out of them
+  /** The cell a table's menu was opened on, where it is now (utils/tableMenu). */
+  const tableCell = useRef<{ menu: object; at: { row: number; column: number } } | null>(null);
   const [ask3d, setAsk3d] = useState<{ blocks: Block[]; open: Open[]; replacing?: Molecule3D } | null>(null);
   // (what the plugin is doing for it, said meanwhile)
   const [working3d, setWorking3d] = useState<string | null>(null);
@@ -2717,6 +2722,10 @@ function WorkspaceContent({
               store.getState().setQuickAdd(null);
               orbitalFrom(store, press, form, clientToWorld);
             }}
+            onTable={(press) => {
+              store.getState().setQuickAdd(null);
+              tableFrom(store, press, clientToWorld);
+            }}
             onSmiles={async (smiles, drawing) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
               // have gone while it was read, or its Stop been pressed: utils/quickAddSmiles - its field says that it is laid out)
@@ -3066,7 +3075,30 @@ function WorkspaceContent({
           })()}
           captionAlign={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
-            return c ? { now: c.align ?? "center", set: (align) => store.getState().updateCaption(c.id, { align }) } : undefined;
+            return c ? { now: c.grid && c.align === "justify" ? "left" : (c.align ?? "center"), cells: !!c.grid, set: (align) => store.getState().updateCaption(c.id, { align }) } : undefined;
+          })()}
+          tableLines={(() => {
+            const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
+            const grid = c?.grid;
+            return c && grid ? { now: grid.lines ?? DEFAULT_TABLE_LINES, set: (lines) => store.getState().updateCaption(c.id, { grid: { ...grid, lines } }) } : undefined;
+          })()}
+          tableChanges={(() => {
+            if (menu.kind !== "caption" || menu.id == null || !store.getState().captions.some((x) => x.id === menu.id && x.grid)) return undefined;
+            const id = menu.id;
+            const changes = tableRowsAndColumns(store, id).map(({ change, name }) => ({
+              name,
+              // (the cell right-clicked, followed as rows and columns come and go beside it: the menu stays open)
+              run: () => {
+                const at = tableCell.current?.menu === menu ? tableCell.current.at : tableCellAt(store, id, menu.at);
+                if (at) tableCell.current = { menu, at: changeTable(store, id, change, at) };
+              },
+            }));
+            // (the whole table, for other programs: done with it, as a copy is, the menu closes)
+            const asText = () => {
+              closeMenu();
+              void clip.copyTable(id);
+            };
+            return [...changes, { name: "Copy as text", run: asText }];
           })()}
           words={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
@@ -3097,7 +3129,7 @@ function WorkspaceContent({
                 wordsEach(
                   ids.filter((id) => {
                     const w = st.captions.find((x) => x.id === id);
-                    return !!w && isList(w) !== toList;
+                    return !!w && !w.grid && isList(w) !== toList;
                   }),
                   "edit text",
                   (w) => {

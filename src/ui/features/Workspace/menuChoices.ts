@@ -1,3 +1,4 @@
+import { TABLE_LINES, type TableLines } from "../../../lib/chem/tableWords";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_SIZES, type OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalLetter } from "./utils/orbitals";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
@@ -139,17 +140,29 @@ export function pushSourceChoice(source: { fromPair: boolean; set: (fromPair: bo
 
 type Align = "left" | "center" | "right" | "justify";
 
-/** How words' lines lie. */
-export function alignChoice(align: { now: Align; set: (align: Align) => void }): ChoiceSet {
+/** How words' lines lie; `cells`, a table's cells, which are spread to no edges. */
+export function alignChoice(align: { now: Align; cells?: boolean; set: (align: Align) => void }): ChoiceSet {
   const options = (
     [
       ["left", "Left"],
       ["center", "Centre"],
       ["right", "Right"],
-      ["justify", "Justify"],
+      ...(align.cells ? [] : ([["justify", "Justify"]] as const)),
     ] as const
   ).map(([a, name]) => ({ name, on: align.now === a, pick: () => align.set(a) }));
   return { name: "Align", now: nowOf(options, ""), options };
+}
+
+/** The lines a table is drawn with (lib/chem/tableWords): over it, under its head and at its foot; round every cell; none. */
+export function tableLinesChoice(table: { now: TableLines; set: (lines: TableLines) => void }): ChoiceSet {
+  const names: Record<TableLines, string> = { three: "Three", all: "All", none: "None" };
+  const options = TABLE_LINES.map((l) => ({ name: names[l], on: table.now === l, pick: () => table.set(l) }));
+  return { name: "Lines", now: nowOf(options, ""), options };
+}
+
+/** A table's rows and columns put in beside the cell right-clicked, or that cell's taken away (utils/tableMenu), and the table copied as text: none is on, each pressed does so. */
+export function tableChoice(changes: readonly { name: string; run: () => void }[]): ChoiceSet {
+  return { name: "Table", now: "", options: changes.map((c) => ({ name: c.name, on: false, pick: c.run })) };
 }
 
 /** A shape's line: as wide as the drawing's bonds, or a width of its own in points. */

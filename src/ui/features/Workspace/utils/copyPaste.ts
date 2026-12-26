@@ -32,6 +32,7 @@ import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
+import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
@@ -69,6 +70,7 @@ import { arrowsAsDrawn } from "./arrowsOpened";
 import { withWholeUnits } from "../chem/repeatUnits";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
+import type { NumberLeft } from "./mentions";
 
 type Pt = { x: number; y: number };
 
@@ -260,7 +262,7 @@ export function recordText(given: Drawn): string {
     ...(part.aromaticRings && Object.keys(part.aromaticRings).length ? { aromaticRings: part.aromaticRings } : {}),
     ...(part.arrows?.length ? { arrows: part.arrows } : {}),
     ...(part.pluses?.length ? { pluses: part.pluses } : {}),
-    ...(part.captions?.length ? { captions: part.captions } : {}),
+    ...(part.captions?.length ? { captions: part.captions, ...(part.numbersLeft ? { numbersLeft: part.numbersLeft } : {}) } : {}),
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
@@ -280,7 +282,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart" | "numbersLeft">,
   0
 >;
 
@@ -465,6 +467,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     pictures?: unknown;
     slides?: unknown;
     apart?: unknown;
+    numbersLeft?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -496,7 +499,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
   const captions = readOnLevels(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
-    if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string" || !c.text.trim()) return null;
+    if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string") return null;
+    // (words without a letter are none - but a table's cells, none of them written in yet)
+    if (!c.text.trim() && !gridRead(c.grid)) return null;
     const from = wordsFromOf(c.from);
     // (words over an arrow not there are over none - and so said)
     if (c.arrow != null && !(isNum(c.arrow) && arrowIds.has(c.arrow))) leftOut("captionArrow");
@@ -520,8 +525,13 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         ...(typeof c.font === "string" && isTypefaceName(c.font) ? { font: c.font } : {}),
         ...(isNum(c.lines) && c.lines !== 1 && c.lines >= WORDS_SPACING_RANGE[0] && c.lines <= WORDS_SPACING_RANGE[1] ? { lines: c.lines } : {}),
         ...(() => {
-          const marks = marksRead(c.marks, c.text.length);
+          const marks = marksRead(c.marks, c.text.length, (id) => ids.has(id));
           return marks.length ? { marks } : {};
+        })(),
+        // (a table: words with a grid, over no arrow - lib/chem/tableWords)
+        ...(() => {
+          const grid = over ? null : gridRead(c.grid);
+          return grid ? { grid } : {};
         })(),
       }
     );
@@ -572,6 +582,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     return read && relationAtoms(read, page) ? read : null;
   }, "push", at.relation);
   const apart = apartOf(r.apart);
+  const numbersLeft = numbersLeftOf(r.numbersLeft);
   // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
   //  the paper's, as it was written; and a slide's steps, on the things that read - those on a PDF or a text by its place in the
   //  file's list yet, which is read apart)
@@ -686,7 +697,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(Object.keys(aromaticRings).length ? { aromaticRings } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),
-    ...(captions.length ? { captions } : {}),
+    ...(captions.length ? { captions, ...(numbersLeft ? { numbersLeft } : {}) } : {}),
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
@@ -773,7 +784,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
 }
 
 /** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
-function marksRead(v: unknown, length: number): WordsMark[] {
+function marksRead(v: unknown, length: number, there: (atom: number) => boolean): WordsMark[] {
   if (!Array.isArray(v)) return [];
   const read = (v as Partial<WordsMark>[]).flatMap((m): WordsMark[] => {
     if (!m || !Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from! < 0 || m.to! > length || m.from! >= m.to!) return [];
@@ -783,10 +794,24 @@ function marksRead(v: unknown, length: number): WordsMark[] {
       ...(isColour(m.color) ? { color: m.color } : {}),
       ...(m.script === "sup" || m.script === "sub" ? { script: m.script } : {}),
       ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
+      // (tied to a compound that is there: else words as they read)
+      ...(isNum(m.of) && there(m.of) ? { of: m.of, ...(m.shows === "suffix" ? { shows: m.shows } : {}) } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });
   return marksOf(stylesOf(length, read));
+}
+
+/** The numbers in a copy's words tied to compounds it does not carry, and the page they are on (`Drawn.numbersLeft`), as far as it reads. */
+function numbersLeftOf(v: unknown): Drawn["numbersLeft"] | null {
+  const n = v as { page?: unknown; of?: unknown } | null | undefined;
+  if (!n || typeof n.page !== "string" || !Array.isArray(n.of)) return null;
+  const of = (n.of as (Partial<NumberLeft> | null)[]).flatMap((m): NumberLeft[] =>
+    m && [m.caption, m.from, m.to, m.of].every(Number.isInteger) && m.from! >= 0 && m.from! < m.to!
+      ? [{ caption: m.caption!, from: m.from!, to: m.to!, of: m.of!, ...(m.suffix === true ? { suffix: true as const } : {}) }]
+      : [],
+  );
+  return of.length ? { page: n.page, of } : null;
 }
 
 /** Which taking of a page's slides a copy is, where their steps show things it does not carry (`Drawn.apart`), as far as it reads. */

@@ -25,6 +25,7 @@ import { onBond, turnable, type OrbitalForm } from "../../../../lib/chem/orbital
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { labelWeightOf } from "../utils/labelWeight";
+import { numberParts } from "../../../../lib/chem/compoundMentions";
 import { compoundsNumbered, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
@@ -397,7 +398,7 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const changed = numbers.filter((c) => before.captions?.find((x) => x.id === c.id)?.text !== c.text).map((c) => c.id);
   const numbered = numbers
     .map((c) => ({ structure: seenId("structure", structureHolding(s, (c.of as { atom: number }).atom)!), number: c.text, words: seenId("caption", c.id) }))
-    .sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number));
+    .sort((a, b) => (numberParts(a.number)?.digits ?? 1e9) - (numberParts(b.number)?.digits ?? 1e9) || a.number.localeCompare(b.number));
   return { ok: true, value: { numbered }, lit: { atoms: [], bonds: [], captions: changed } };
 }
 

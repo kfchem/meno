@@ -16,8 +16,8 @@ export function pageHoldsNothing(st: PageHeld & Pick<EditorState, "renderFrames"
  * orbital being carried (`orbitalDraft`), a curved
  * arrow begun (`pushDraw`), or the pen's card open (`inkMode`). Pure.
  */
-export function thingInHand(st: Pick<EditorState, "extend" | "captionEdit" | "arrowDraft" | "shapeDraft" | "orbitalDraft" | "pushDraw" | "inkMode">): boolean {
-  return st.extend.active || !!st.extend.stroke || !!st.captionEdit || !!st.arrowDraft || !!st.shapeDraft || !!st.orbitalDraft || !!st.pushDraw || !!st.inkMode;
+export function thingInHand(st: Pick<EditorState, "extend" | "captionEdit" | "arrowDraft" | "shapeDraft" | "orbitalDraft" | "tableDraft" | "pushDraw" | "inkMode">): boolean {
+  return st.extend.active || !!st.extend.stroke || !!st.captionEdit || !!st.arrowDraft || !!st.shapeDraft || !!st.orbitalDraft || !!st.tableDraft || !!st.pushDraw || !!st.inkMode;
 }
 
 /**

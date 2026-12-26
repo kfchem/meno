@@ -8,6 +8,7 @@ import { withMapsTaken } from "./mapsCopied";
 import { atomsTaken, bondsAmong, withTheirHydrogens } from "./selection";
 import { anySelected } from "../store/slices/selectionSlice";
 import { pointedAt } from "./pointedAt";
+import { numbersLeftBy } from "./mentions";
 import { tiedGone, tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers, structuresOf } from "../workflow/entries";
@@ -124,6 +125,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(cycles.length ? { cycles } : {}),
     ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
+  // (a number in words tied to a compound that does not go with them, which it is: tied to it still, pasted on this page)
+  const numbersLeft = numbersLeftBy(allWords, atomsCopied);
+  if (numbersLeft.length) all.numbersLeft = { page: state.pageKey, of: numbersLeft };
   // (the atom maps that go whole with it, and what the others put on it: utils/mapsCopied)
   const part = withMapsTaken(all, { ...state, model: state.fullModel ?? model }, ids3d);
   // (a slide's steps go with it, on what goes with it; and where they show more, the copy says which taking of them it is, and of which

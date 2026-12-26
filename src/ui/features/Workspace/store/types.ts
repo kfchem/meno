@@ -8,6 +8,8 @@ import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Numbered } from "../utils/compoundNumbers";
+import type { NumberLeft } from "../utils/mentions";
+import type { NumberInWords } from "../utils/numbersLit";
 import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
@@ -30,6 +32,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
 import type { WordsMark } from "../../../../lib/chem/captions";
+import type { WordsGrid } from "../../../../lib/chem/tableWords";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
 export type { Cycle } from "../../../../lib/chem/cycle";
@@ -401,6 +404,8 @@ export type Caption = Levelled & {
   lines?: number;
   /** Letters of it set otherwise than the rest - bold, in italics, in a colour, raised or lowered - apart and in order (lib/chem/captions `WordsMark`). */
   marks?: WordsMark[];
+  /** What makes them a table: tabs between their cells, line ends between their rows (lib/chem/tableWords). Never over an arrow. */
+  grid?: WordsGrid;
 };
 /**
  * A change to words on the page: written anew, moved, put over an arrow or
@@ -419,6 +424,8 @@ export type CaptionPatch = {
   /** The words of a cycle's arrow, or (null) of none: free. */
   branch?: CaptionBranch | null;
   text?: string;
+  /** Whether they are their structure's compound's number - as they were, unless said. */
+  number?: boolean;
   x?: number;
   y?: number;
   arrow?: number | null;
@@ -428,6 +435,8 @@ export type CaptionPatch = {
   font?: string | null;
   lines?: number | null;
   marks?: WordsMark[];
+  /** A table's grid as it is to be: of words that are one. */
+  grid?: WordsGrid;
 };
 /** Where words taken out of a PDF came from (docs/PDF.md, *Taking things out*): the PDF, by its SHA-256, and the places they ran between. */
 export type WordsFrom = { sha256: string; from: WordPlace; to: WordPlace };
@@ -1507,6 +1516,11 @@ export type Drawn = Model & {
    * steps on those too; pasted where they are not, the steps left without are said (store/slices/modelSlice `pasteModel`).
    */
   apart?: { taken: string; page: string; slides: { slide: number; steps: number }[] };
+  /**
+   * Of words carried without a compound that a number in them is tied to: the page they are of (`EditorState.pageKey`), and each such
+   * number (utils/mentions `NumberLeft`). Pasted on that page it is tied to the compound still; anywhere else it is letters.
+   */
+  numbersLeft?: { page: string; of: NumberLeft[] };
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */
@@ -2079,6 +2093,11 @@ export type EditorState = {
   hoveredPlus: number | null;
   /** The words under the pointer, likewise. */
   hoveredCaption: number | null;
+  /** The compound's number tied in words under the pointer, and the compounds of those the caret is in, or that are selected, as words are written: each lights its compound (utils/numbersLit). */
+  hoveredNumber: NumberInWords | null;
+  setHoveredNumber: (n: NumberInWords | null) => void;
+  writtenNumbers: readonly number[];
+  setWrittenNumbers: (of: readonly number[]) => void;
   /** The PDF under the pointer, likewise. */
   hoveredPdf: number | null;
   setHoveredPdf: (id: number | null) => void;
@@ -2196,6 +2215,8 @@ export type EditorState = {
   bracketTyping: { shape: number } | { unit: number } | null;
   /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
   orbitalDraft: OrbitalDraft | null;
+  /** A table being carried from Quick Add: its middle, where it would be put down now (components/tableFrom) - the view's. */
+  tableDraft: { x: number; y: number } | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
   conversations: Conversation[];
   selConversations: Set<number>;
@@ -2258,6 +2279,7 @@ export type EditorState = {
   setHoveredShape: (id: number | null) => void;
   setShapeDraft: (draft: ShapeDraft | null) => void;
   setOrbitalDraft: (draft: OrbitalDraft | null) => void;
+  setTableDraft: (draft: EditorState["tableDraft"]) => void;
   selectShapes: (ids: Iterable<number>, add?: boolean) => void;
   toggleShapeSel: (id: number) => void;
   /** A shape put on the page, over the others; its id. */
@@ -2374,7 +2396,7 @@ export type EditorState = {
   /** The caption's own words drawn again: what was written no longer drawn over them. */
   captionShown: (id: number) => void;
   /** Words added, as one step - taken out of a PDF, where they came from, as wide as their lines were and lying as they did; their id. */
-  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"] }) => number;
+  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"]; grid?: WordsGrid }) => number;
   /**
    * Words changed - written anew, moved, put over an arrow or taken from
    * one (`arrow` null), made as wide as something or as their words

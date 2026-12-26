@@ -1,3 +1,4 @@
+import type { TableLines } from "../../../lib/chem/tableWords";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
@@ -18,7 +19,7 @@ import ScrollRail from "../../controls/ScrollRail";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -348,6 +349,8 @@ export default function PartMenu({
   onShowSource,
   onFitWords,
   captionAlign,
+  tableLines,
+  tableChanges,
   onRunStep,
   onStepOptions,
   step,
@@ -483,7 +486,11 @@ export default function PartMenu({
   /** Words made as wide as something: as wide as their words again, a line for each line typed. */
   onFitWords?: () => void;
   /** How the words' lines lie, and setting it. */
-  captionAlign?: { now: "left" | "center" | "right" | "justify"; set: (align: "left" | "center" | "right" | "justify") => void };
+  /** The lines the table right-clicked is drawn with. */
+  tableLines?: { now: TableLines; set: (lines: TableLines) => void };
+  /** What is done to its rows and columns, at the cell right-clicked. */
+  tableChanges?: readonly { name: string; run: () => void }[];
+  captionAlign?: { now: "left" | "center" | "right" | "justify"; /** A table's cells. */ cells?: boolean; set: (align: "left" | "center" | "right" | "justify") => void };
   /**
    * What the words right-clicked can do besides (docs/EDITOR-2D.md,
    * *Text*): a size, line spacing and typeface of their own, under the
@@ -1373,7 +1380,8 @@ export default function PartMenu({
             ? [
                 { name: "Bold", keys: shortcut("B"), run: words.onBold, icon: MENU_ICONS.bold, checked: words.bold },
                 { name: "Italic", keys: shortcut("I"), run: words.onItalic, icon: MENU_ICONS.italic, checked: words.italic },
-                { name: "Bullets", keys: "", run: words.onList, icon: MENU_ICONS.bullets, checked: words.list },
+                // (a table's cells are no list's lines)
+                ...(tableLines ? [] : [{ name: "Bullets", keys: "", run: words.onList, icon: MENU_ICONS.bullets, checked: words.list }]),
               ]
             : []),
           ...colour,
@@ -1381,6 +1389,9 @@ export default function PartMenu({
           // (how its lines lie: one row, after its size, line spacing and typeface - `font`, drawn before the list - the ways easing
           //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
           ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
+          // (a table's rows and columns, easing open under one row; and its lines, their three ways under another)
+          ...(tableChanges?.length ? [choiceItem(tableChoice(tableChanges))] : []),
+          ...(tableLines ? [choiceItem(tableLinesChoice(tableLines))] : []),
           ...group([
             ...lieOwn(),
             ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText }] : []),

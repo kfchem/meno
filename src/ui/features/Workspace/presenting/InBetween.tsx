@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import type { Words } from "../../../../lib/chem/captions";
+import { wordsSet, type Words } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import type { PushMeasures, PushShape } from "../../../../lib/chem/pushArrow";
 import type { Relation } from "../../../../lib/chem/relation";
@@ -21,6 +21,8 @@ import { colourBetween, type Becoming } from "../utils/becoming";
 import { arrowBetween, curveBetween, shapeBetween, type ArrowSeen, type ShapeSeen } from "./drawnBetween";
 import type { Turn } from "./talkTurns";
 import { wordsBetween } from "./wordsBetween";
+import { rulesBetween } from "../../../../lib/chem/tableWords";
+import { RulesInk } from "../components/TableRules2D";
 import { easeInOut } from "./zoomPath";
 
 type Two<T> = readonly [T, T];
@@ -70,8 +72,17 @@ function WordsOnTheirWay({ two: [a, b], u, ready }: { two: Two<Words>; u: number
   const fonts = useTypefaces(opts.fontFamily ?? "Arial");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as above
   const letters = useMemo(() => wordsBetween(a, b, opts, labelSetOf(opts)), [a, b, opts, fonts]);
+  // (a table's lines go over, come and go with its letters: lib/chem/tableWords)
+  const ruled = useMemo(() => {
+    if (!a.grid && !b.grid) return null;
+    const [was, now] = [a, b].map((w) => wordsSet(w, opts, labelSetOf(opts), { x: 0, y: 0 }).rules ?? []);
+    return { was: was.map((r) => ({ ...r, strength: 1 })), now };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as above
+  }, [a, b, opts, fonts]);
+  const rules = useMemo(() => ruled && rulesBetween(ruled.was, ruled.now, u), [ruled, u]);
   return (
     <group position={[lerp(a.x, b.x, u), lerp(a.y, b.y, u), 0]}>
+      {rules && <RulesInk rules={rules} />}
       <Letters2D letters={letters} u={u} ready={ready} />
     </group>
   );

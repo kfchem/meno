@@ -28,7 +28,7 @@ const AS_THEY_ARE = new Set([
   "change atom numbering", "change atom to ...", "change bond order", "change bonds' kind", "change calculation", "change charge",
   "change conversation", "change cycle", "change cycle's arrows", "change double bond", "change drawing style", "change electron arrow",
   "change line spacing", "change magnification", "change of slide", "change options", "change orbital", "change radical", "change ring junction", "change shape", "change shapes' lines",
-  "change stereo", "change typeface", "choose atoms", "close results", "close text", "colour", "colour ribbon", "colour shapes' lines", "colour text",
+  "change stereo", "change table", "change typeface", "choose atoms", "close results", "close text", "colour", "colour ribbon", "colour shapes' lines", "colour text",
   "colour writing", "complete without hydrogens", "compounds as a set", "conversation", "cut", "delete PDF", "delete arrow",
   "delete arrow between atoms", "delete atom", "delete atoms", "delete bond", "delete brackets", "delete conversation", "delete cycle", "delete electron arrow", "delete measurement",
   "delete molecule", "delete morph", "delete orbital", "delete picture", "delete plus", "delete print frame", "delete set", "delete sets", "delete shape", "delete slide",
@@ -275,6 +275,7 @@ const WAYS: readonly [string, (p: Page) => unknown, string][] = [
   ["a charge", (p) => p.st().stepCharge(p.ring(0)[0], 1), "Change charge"],
   ["a colour", (p) => p.st().colourParts({ atoms: p.ring(0), bonds: [] }, "color", "#ff0000"), "Colour"],
   ["the drawing style", (p) => p.st().setDocumentStyle({ ...p.st().docStyle, bondLengthPt: 20 } as never), "Change drawing style"],
+  ["the lines of a table", (p) => p.st().updateCaption(p.st().addCaption("a\tb", 0, 0, undefined, undefined, undefined, undefined, { grid: {} }), { grid: { lines: "all" } }), "Change table"],
   ["the size of words", (p) => p.st().updateCaptions([[p.st().addCaption("Pd/C", 0, 0), { size: 14 }]], "size text"), "Change text size"],
   // conversing
   ["what a conversation does", (p) => p.doc.actAs("conversation", changeSet("c-1", "Claude"), () => void p.st().addArrow(0, 0)), "Claude"],

@@ -2,7 +2,8 @@ import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
-import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
+import { tieRenumbered, wordsNotCutFreed, hasMentions } from "../../utils/tiedCaptions";
+import { tiedAgain } from "../../utils/mentions";
 import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -1132,6 +1133,10 @@ export const createModelSlice = (
     // (pictures pasted only where they are held: a copy carries them by what they are known by)
     const pictures = (next.pictures ?? []).filter((p) => pictureBytes(p.sha256));
     const words = next.captions ?? [];
+    // (numbers in them tied to compounds of this page that did not come along: tied still)
+    const numbersLeft = next.numbersLeft?.page === get().pageKey ? next.numbersLeft.of : null;
+    const here = doc.getState();
+    const tiedStill = (all: NonNullable<Drawn["captions"]>) => (numbersLeft ? tiedAgain(all, numbersLeft, here) : all);
     // (PDFs by their SHA-256, as Meno's cache holds them; texts' sheets whole)
     const pdfs = next.pdfs ?? [];
     const sheets = (next.sheets ?? []).filter((t) => t.at);
@@ -1218,7 +1223,7 @@ export const createModelSlice = (
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
         // (and brackets round atoms pasted with them, round the pasted ones)
         ...(shapes.some((s) => s.around) ? { shapes: shapes.map((s) => aroundRenumbered(s, atomOf)) } : {}),
-        ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
+        ...(numbersLeft || words.some((w) => w.of || hasMentions(w)) ? { captions: tiedStill(words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined)))) } : {}),
       };
       // (the drawing put down already, its free orbitals with it: here, what else lies on the page)
       const put = next.atoms.length || carried.length || words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(drawing.doc, ops.schemeOf(tied)) : drawing.doc;

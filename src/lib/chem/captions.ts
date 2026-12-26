@@ -7,13 +7,14 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { apartAtCounts, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { apartAtCounts, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
 import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
 import { letterStarts } from "../text/editing";
+import { tableSet, type CellSpan, type Rule, type WordsGrid } from "./tableWords";
 
 /** How far apart a caption's lines are, baseline to baseline, in ems: single spacing. */
 export const CAPTION_LINE = 1.25;
@@ -62,7 +63,7 @@ export const WORDS_STEPS: readonly number[] = [6, 7, 8, 9, 10, 11, 12, 14, 16, 1
  * like one (`AS_TYPED_WORDS`), and an element's symbol with a number after
  * it alone (P450, H1, C18) but for an element's own molecules (H2, S8).
  */
-function wordRuns(word: string): TextRun[] {
+function readWord(word: string): TextRun[] {
   if (!/\p{L}/u.test(word) || AS_TYPED_WORDS.has(word) || /^pH[\d.]+$/.test(word)) return [{ text: word }];
   // (a name of the list within brackets, before a stop or a comma, or before a hyphen - (SN2), SN2., SN2-type: as typed, what follows the hyphen as any word)
   const [, open, inner, close] = /^([([]*)(.*?)([)\].,:;!?]*)$/u.exec(word)!;
@@ -115,6 +116,22 @@ function captionUnits(word: string): string[] {
   const end = (word.includes("(") ? /[.:!?]+$/ : /[.:!?)]+$/).exec(word)?.[0] ?? "";
   const body = word.slice(0, word.length - end.length);
   return [...(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)).flatMap(apartAtCounts), ...end];
+}
+
+// (each word read once for as long as the chemist's own groups stay as they are: the same words are set again and again, as their lines are broken
+//  anew and as a table is typed in)
+const wordsRead = { groups: null as ReturnType<typeof customAbbreviations> | null, by: new Map<string, readonly TextRun[]>() };
+const MOST_WORDS_READ = 20000;
+
+/** `readWord`, or what it read before. */
+function wordRuns(word: string): readonly TextRun[] {
+  if (wordsRead.groups !== customAbbreviations() || wordsRead.by.size >= MOST_WORDS_READ) {
+    wordsRead.groups = customAbbreviations();
+    wordsRead.by.clear();
+  }
+  let runs = wordsRead.by.get(word);
+  if (!runs) wordsRead.by.set(word, (runs = readWord(word)));
+  return runs;
 }
 
 /** What a caption's brackets hold as it is set: split as its words are, in brackets within them too. */
@@ -185,19 +202,33 @@ function formulaUnits(units: readonly string[]): boolean {
  * chemist marked them: bold, in italics, in a colour, raised or lowered
  * (docs/EDITOR-2D.md, *Text*), or in a typeface of their own (`font`, by
  * its name; none, the words' own). A formula's counts stay low, and its
- * prefixes in italics, whatever is marked.
+ * prefixes in italics, whatever is marked. `of`: they are a compound's
+ * number, tied to it by the chemist - the compound by one of its atoms, as
+ * words that belong to a structure name it - and follow it
+ * (./compoundMentions, ui/features/Workspace/utils/mentions); `shows`: of
+ * that number only its letters, the d of 4a-d. Set as any other letters.
  */
-export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string };
+export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string; of?: number; shows?: "suffix" };
 /** Letters `[from, to)` of a caption's text set as `WordsStyle` says: a caption's marks, apart and in order. */
 export type WordsMark = WordsStyle & { from: number; to: number };
 
-const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
+/** Whether letters look the same: what they are tied to aside, which is not seen. */
+const sameLook = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
   !!a?.bold === !!b?.bold &&
   !!a?.italic === !!b?.italic &&
   (a?.color ?? null) === (b?.color ?? null) &&
   (a?.script ?? null) === (b?.script ?? null) &&
   (a?.font ?? null) === (b?.font ?? null);
-const isPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
+const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) => sameLook(a, b) && (a?.of ?? null) === (b?.of ?? null) && (a?.shows ?? null) === (b?.shows ?? null);
+const looksPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
+const isPlain = (s: WordsStyle | undefined) => looksPlain(s) && s?.of == null;
+
+/** A letter's style without the compound it was tied to: it looks as it did. */
+export function untied(s: WordsStyle | undefined): WordsStyle | undefined {
+  if (s?.of == null) return s;
+  const { of: _of, shows: _shows, ...look } = s;
+  return Object.keys(look).length ? look : undefined;
+}
 
 /** Each letter's style, by its place in a text `length` letters long, as `marks` mark them. */
 export function stylesOf(length: number, marks: readonly WordsMark[] | undefined): (WordsStyle | undefined)[] {
@@ -226,6 +257,7 @@ export function marksOf(styles: readonly (WordsStyle | undefined)[]): WordsMark[
         ...(st!.color ? { color: st!.color } : {}),
         ...(st!.script ? { script: st!.script } : {}),
         ...(st!.font ? { font: st!.font } : {}),
+        ...(st!.of != null ? { of: st!.of, ...(st!.shows ? { shows: st!.shows } : {}) } : {}),
       });
   }
   return out;
@@ -343,7 +375,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     if (!isWord(piece) || (cut?.first && k === firstWord) || (cut?.last && k === lastWord)) formula.push({ text: piece });
     else formula.push(...wordRuns(piece));
   });
-  if (!styles?.some((st) => !isPlain(st))) {
+  if (!styles?.some((st) => !looksPlain(st))) {
     for (const r of formula) push(r);
     return runs;
   }
@@ -354,7 +386,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     while (k < r.text.length) {
       const st = styles[at + k];
       let j = k + 1;
-      while (j < r.text.length && sameStyle(styles[at + j], st)) j++;
+      while (j < r.text.length && sameLook(styles[at + j], st)) j++;
       const raised = st?.script === "sup";
       const lowered = st?.script === "sub";
       push({
@@ -674,8 +706,8 @@ export function captionLines(text: string, fontSize: number, set: LabelSet = ACS
   return linesOf(text, fontSize, set, width, [], breaks).map((l) => l.text);
 }
 
-/** A caption set: its lines - or words - each a text the drawing draws as it draws a label, and how far its ink reaches either way of its middle. */
-export type CaptionSet = { items: TextItem[]; halfW: number; halfH: number };
+/** A caption set: its lines - or words - each a text the drawing draws as it draws a label, and how far its ink reaches either way of its middle; and a table's lines (./tableWords). */
+export type CaptionSet = { items: TextItem[]; halfW: number; halfH: number; rules?: Rule[] };
 
 /** A caption set word by word: each word where it lies in its line, as `captionSet` sets the line, and where it starts and how far it runs. */
 export type CaptionWords = CaptionSet & { words: { x: number; y: number; w: number }[] };
@@ -851,9 +883,9 @@ function setWords(
  * Words on the page as a caption keeps them: their text, where their middle is, how wide and how they lie, their own size, typeface and
  * line spacing, and their letters' marks. `breaks`: where lines begin besides the typed ones, as words over an arrow are laid in the
  * room they have (ui/features/Workspace/utils/arrowWords), and `apart`, those that go on under it - worked out as they are drawn, in no
- * caption kept.
+ * caption kept. `grid`: they are a table (./tableWords).
  */
-export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[]; breaks?: readonly number[]; apart?: Apart };
+export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[]; breaks?: readonly number[]; apart?: Apart; grid?: WordsGrid };
 
 /** The way words are set: the drawing's labels' (`set`), in their own typeface where they have one. */
 export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
@@ -869,7 +901,8 @@ export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
  * `TextItem.fontPx`, `TextItem.family`).
  */
 export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET, at?: { x: number; y: number }): CaptionSet {
-  const s = captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
+  const { grid } = c;
+  const s = grid ? tableSet({ ...c, grid }, sizes, set, at) : captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
   return c.font ? { ...s, items: s.items.map((t) => ({ ...t, family: c.font })) } : s;
 }
 
@@ -902,9 +935,10 @@ export function keptWords(text: string, styles: readonly (WordsStyle | undefined
  * Spaces between words are set as typed, each its own place; those it
  * leaves off a line's ends - before its first letter and after its last,
  * and where a line is broken - hang there, a space apart, as many as were
- * typed; a list item's tabs, where its line begins.
+ * typed; a list item's tabs, where its line begins. `cells`: a table's,
+ * each with the room it has on the page (./tableWords `tablePlaces`).
  */
-export type CaptionPlaces = { at: { line: number; x: number; inside?: true }[]; lines: { y: number; x0: number; x1: number }[] };
+export type CaptionPlaces = { at: { line: number; x: number; inside?: true }[]; lines: { y: number; x0: number; x1: number }[]; cells?: (CellSpan & { x0: number; y0: number; x1: number; y1: number })[] };
 
 export function captionPlaces(
   text: string,
@@ -962,8 +996,16 @@ export function captionPlaces(
   return { at, lines };
 }
 
-/** The place in a caption's text nearest a point, as `captionPlaces` lays its places: on the line nearest it, the place nearest across. */
+/** The place in a caption's text nearest a point, as `captionPlaces` lays its places: on the line nearest it, the place nearest across; in a table, in the cell it is in, or nearest. */
 export function captionPlaceAt(p: CaptionPlaces, q: { x: number; y: number }): number {
+  if (p.cells?.length) {
+    const off = (c: { x0: number; y0: number; x1: number; y1: number }) => Math.max(c.x0 - q.x, 0, q.x - c.x1) + Math.max(c.y0 - q.y, 0, q.y - c.y1);
+    const cell = p.cells.reduce((a, b) => (off(b) < off(a) ? b : a));
+    // (its own lines and places alone, as those of words)
+    const at = p.at.slice(cell.from, cell.to + 1);
+    const [first, last] = [at[0].line, at[at.length - 1].line];
+    return cell.from + captionPlaceAt({ at: at.map((a) => ({ ...a, line: a.line - first })), lines: p.lines.slice(first, last + 1) }, q);
+  }
   let line = 0;
   p.lines.forEach((l, i) => {
     if (Math.abs(l.y - q.y) < Math.abs(p.lines[line].y - q.y)) line = i;

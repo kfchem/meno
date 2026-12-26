@@ -13,7 +13,7 @@
 キャンバスの空白部分をダブルクリックします。その位置にアイコンの列が開き、キャンバスに配置できる要素が1つずつアイコンで並びます。アイコンにポインターを合わせると、その名前が表示されます。アイコンを選ぶと、ダブルクリックした位置に配置されます。Escapeを押すか、ほかの場所をクリックすると、アイコンの列が閉じます。
 
 - 「Bond」「Chain」「SMILES」「Text」「Arrow」。
-- 「Scheme」を選ぶと2段目の列が開き、「Plus」「Electron-pushing arrow」「Catalytic cycle」「Orbital」「Slide」が並びます（「Orbital」は[軌道を描く](#orbitals)を参照）。
+- 「Scheme」を選ぶと2段目の列が開き、「Plus」「Electron-pushing arrow」「Table」「Catalytic cycle」「Orbital」「Slide」が並びます（「Table」は[表](slides#table)、「Orbital」は[軌道を描く](#orbitals)を参照）。
 - 「Marks on the page」を選ぶと、「Rectangle」「Ellipse」「Line」「Pen」が並びます。これらはページ（キャンバス）に図形を描くだけで、化学的な意味は持ちません。
 - 「Projections」を選ぶと、いす形・ハース投影式・ニューマン投影図を描く「Chair」「Haworth ring」「Newman projection」が並びます（[いす形](#projections)を参照）。
 - 「Conversation」を選ぶと、アシスタントとの会話枠が配置されます。

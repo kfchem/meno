@@ -371,6 +371,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ, SVG, PNG and PDF by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, pictures as they are, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record; PNG the same picture in pixels; PDF one page as large as it, the pages of PDFs among it too; each as wide as asked (*Save and Export*) |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
 | **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square pyramid's, an AND or OR group's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") - except where the ring's groups make its two faces unlike and the drawing shows which one its metal is on: that structure is written with a bond from the metal to each atom of its rings, each atom of the unlike ring marked `@` or `@@`, and is read back as the same hand | the selection's structure |
+| **Copy as text**, in a table's menu | `tableAsText` (`utils/tableOnClipboard.ts`), then the clipboard | tabbed text and an HTML table | the whole table; raised, lowered, bold and italic letters in the HTML |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 
 **The label fonts.** A copied picture's EMF names its labels' font -
@@ -1625,9 +1626,15 @@ work.meno (zip)
   or letters marked keep them (`captions[].size`, in points, and
   `captions[].marks`: ranges of their letters, each bold, italic, a colour,
   raised or lowered, or in a typeface of its own, by its name (`font`, read
-  only where it is a name a typeface can have, as `captions[].font` is);
+  only where it is a name a typeface can have, as `captions[].font` is), or
+  tied to a compound as its number (`of`, an atom of it, and `shows`,
+  "suffix" where only its letters are; read only where that atom is there);
   docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
-  reads as it is: it has none. Words of a catalytic
+  reads as it is: it has none. Words that are a table have `captions[].grid`
+  (docs/EDITOR-2D.md, *A table*): `widths`, `aligns`, `head` and `lines`
+  ("three", "all" or "none"), each only where it is not as it is without; what
+  of it does not read is left out, and words without it are words, as in every
+  file from before there were tables. Words of a catalytic
   cycle's arrow coming in or going out name it (`captions[].branch`: the
   cycle's `id`, the angle `at` where the arrow joins the circle, and its
   `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming

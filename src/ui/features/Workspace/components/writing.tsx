@@ -15,6 +15,7 @@ import { selFrom, selTo, type Sel } from "../../../../lib/text/editing";
 import { CARET, COLORS } from "../../../theme/colors";
 import type { Composing } from "../../TextEditor/editor";
 import type { TypingField } from "../../TextEditor/typingField";
+import type { NumberRow } from "../utils/mentions";
 import { fieldTarget, useTextMenu, wordsTarget, type TextTypeface } from "../../TextEditor/textMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import type { CaptionPress } from "../store/types";
@@ -225,6 +226,8 @@ export function usePressAmong(o: {
   off: boolean;
   letters?: boolean;
   typeface?: RefObject<TextTypeface | null>;
+  /** What their letters are offered as a compound's number, asked as their menu opens (utils/mentions `numberRow`). */
+  number?: () => NumberRow | null;
 }): void {
   const { gl } = useThree();
   useEffect(() => {
@@ -278,7 +281,7 @@ export function usePressAmong(o: {
       }
       const target = (o.letters ? wordsTarget : fieldTarget)(ed, () => field.current);
       const typeface = o.typeface?.current;
-      useTextMenu.getState().open(e.clientX, e.clientY, typeface ? { ...target, typeface } : target);
+      useTextMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) });
     };
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("dblclick", swallow, true);

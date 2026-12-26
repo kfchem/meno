@@ -3,14 +3,21 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { Caption, EditorState, WordsFrom } from "../types";
+import type { Caption, CaptionPatch, EditorState, WordsFrom } from "../types";
 import { marksAll, stylesOf, toggled, type WordsMark } from "../../../../../lib/chem/captions";
-import { compoundsNumbered, type Numbered } from "../../utils/compoundNumbers";
+import { compoundsNumbered, writtenAsNumber, type Numbered } from "../../utils/compoundNumbers";
 
 type SetState = StoreApi<EditorState>["setState"];
 
 /** How many writings of words have been opened: each its own number. */
 let writings = 0;
+
+/** A change to words' text with whether they are then their compound's number (utils/compoundNumbers `writtenAsNumber`): as it was for any other change. */
+function asWritten(d: WorkspaceDocument, id: number, patch: CaptionPatch): CaptionPatch {
+  const c = patch.text != null && patch.of === undefined && patch.arrow == null ? d.captions?.find((x) => x.id === id) : undefined;
+  if (!c?.of || !("atom" in c.of) || c.text === patch.text) return patch;
+  return { ...patch, number: writtenAsNumber(d, c.of.atom, patch.text!, id, !!c.number) };
+}
 
 /**
  * Words on the page (lib/chem/captions): edits to the document, so that
@@ -19,7 +26,14 @@ let writings = 0;
  */
 export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState) {
   return {
-    setHoveredCaption: (id: number | null) => set({ hoveredCaption: id }),
+    setHoveredCaption: (id: number | null) => set((prev: EditorState) => ({ hoveredCaption: id, hoveredNumber: prev.hoveredNumber?.caption === id ? prev.hoveredNumber : null })),
+    // (the state as it is where nothing changes: asked at each move of the pointer, each key)
+    setHoveredNumber: (n: EditorState["hoveredNumber"]) =>
+      set((prev: EditorState) => {
+        const was = prev.hoveredNumber;
+        return was === n || (was && n && was.caption === n.caption && was.from === n.from && was.to === n.to && was.of === n.of) ? prev : { ...prev, hoveredNumber: n };
+      }),
+    setWrittenNumbers: (of: readonly number[]) => set((prev: EditorState) => (prev.writtenNumbers.join() === of.join() ? prev : { ...prev, writtenNumbers: of })),
     // (only those on the page, as pictures)
     selectCaptions: (ids: Iterable<number>, add = false) =>
       set((prev: EditorState) => ({ ...prev, selCaptions: new Set([...(add ? prev.selCaptions : []), ...[...ids].filter((id) => prev.captions.some((c) => c.id === id))]), pdfSel: null, pdfBox: null })),
@@ -34,10 +48,11 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       }),
     setWordsWriting: (wordsWriting: EditorState["wordsWriting"]) => set({ wordsWriting }),
     captionShown: (id: number) => set((prev: EditorState) => (prev.captionLeft?.id === id ? { ...prev, captionLeft: null } : prev)),
+    setTableDraft: (tableDraft: EditorState["tableDraft"]) => set({ tableDraft }),
     setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
-    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"] }) => {
+    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"]; grid?: Caption["grid"] }) => {
       const id = doc.getState().nextCaptionId ?? 1;
-      doc.edit("add text", (d) =>
+      doc.edit(more?.grid ? "add table" : "add text", (d) =>
         ops.addCaption(d, {
           text,
           x,
@@ -49,9 +64,12 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           ...(more?.size ? { size: more.size } : {}),
           ...(more?.font ? { font: more.font } : {}),
           ...(more?.marks?.length ? { marks: more.marks } : {}),
+          ...(more?.grid && arrow == null ? { grid: more.grid } : {}),
           ...(more?.shape != null ? { shape: more.shape } : {}),
           // (belonging to a structure - never over an arrow as well)
           ...(more?.of && arrow == null ? { of: more.of } : {}),
+          // (a number written so is its compound's at once: utils/compoundNumbers)
+          ...(more?.of && "atom" in more.of && arrow == null && writtenAsNumber(d, more.of.atom, text) ? { number: true as const } : {}),
           // (the words of a cycle's arrow - never over an arrow, nor a structure's, as well)
           ...(more?.branch && arrow == null && !more.of ? { branch: more.branch } : {}),
         }),
@@ -60,26 +78,28 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     // (words each given their own patch, one step: a menu's item reaching the words selected - docs/EDITOR-2D.md, *Selecting*)
     updateCaptions: (patches: readonly (readonly [number, Parameters<EditorState["updateCaption"]>[1]])[], label: string) => {
-      if (patches.length) doc.edit(label, (d) => patches.reduce((acc, [id, patch]) => ops.updateCaption(acc, id, patch), d));
+      if (patches.length) doc.edit(label, (d) => patches.reduce((acc, [id, patch]) => ops.updateCaption(acc, id, asWritten(acc, id, patch)), d));
     },
     updateCaption: (id: number, patch: Parameters<EditorState["updateCaption"]>[1], gesture?: string) =>
       doc.edit(
-        patch.text != null
-          ? "edit text"
-          : patch.width !== undefined
-            ? "resize text"
-            : patch.align !== undefined
-              ? "align text"
-              : patch.size !== undefined
-                ? "size text"
-                : patch.font !== undefined
-                  ? "change typeface"
-                  : patch.lines !== undefined
-                    ? "change line spacing"
-                    : patch.marks !== undefined
-                      ? "mark text"
-                      : "move text",
-        (d) => ops.updateCaption(d, id, patch),
+        patch.grid !== undefined
+          ? "change table"
+          : patch.text != null
+            ? "edit text"
+            : patch.width !== undefined
+              ? "resize text"
+              : patch.align !== undefined
+                ? "align text"
+                : patch.size !== undefined
+                  ? "size text"
+                  : patch.font !== undefined
+                    ? "change typeface"
+                    : patch.lines !== undefined
+                      ? "change line spacing"
+                      : patch.marks !== undefined
+                        ? "mark text"
+                        : "move text",
+        (d) => ops.updateCaption(d, id, asWritten(d, id, patch)),
         {
           ...(gesture ? gestureStep(`caption:${id}:${gesture}`) : {}),
         },
@@ -105,6 +125,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         set((prev: EditorState) => ({
           ...prev,
           hoveredCaption: prev.hoveredCaption === id ? null : prev.hoveredCaption,
+          hoveredNumber: prev.hoveredNumber?.caption === id ? null : prev.hoveredNumber,
           selCaptions: prev.selCaptions.has(id) ? new Set([...prev.selCaptions].filter((c) => c !== id)) : prev.selCaptions,
         }));
     },

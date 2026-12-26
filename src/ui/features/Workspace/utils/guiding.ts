@@ -26,8 +26,8 @@ export function noneSelected(st: EditorState): EditorState {
   return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE, selPushes: NONE };
 }
 
-/** One thing moved by itself (`guideMove`): an arrow, a "+", a PDF or an orbital free on the page; or a step, a set or a conversation (./frameAlone). */
-export type Alone = { arrow: number } | { plus: number } | { pdf: number } | { orbital: number } | FrameAlone;
+/** One thing moved by itself (`guideMove`): an arrow, a "+", a PDF or an orbital free on the page; or a step, a set or a conversation (./frameAlone); or what is not on the page yet, coming along from Quick Add: its box as it began (`box`). */
+export type Alone = { box: Box } | { arrow: number } | { plus: number } | { pdf: number } | { orbital: number } | FrameAlone;
 
 /**
  * A step, a set or a conversation moved by itself (./frameAlone): its own
@@ -91,6 +91,7 @@ function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }
  */
 function movedAndBesides(st: EditorState, style: DrawingStyle, px: number, alone?: Alone): { moving: Box | null; besides: Box[] } {
   if (!alone) return selectionMove(st, style, px);
+  if ("box" in alone) return { moving: alone.box, besides: [...besidesBoxes(noneSelected(st), style), ...framesBesides(st, alone.box)] };
   if ("arrow" in alone) {
     const moving = arrowBoxOf(st, alone.arrow);
     return { moving, besides: [...besidesBoxes(noneSelected(st), style, undefined, alone), ...framesBesides(st, moving)] };
@@ -148,7 +149,10 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
   const style = styleNow(store);
   const px = pixelOn(toWorld, from);
   const { moving, besides } = movedAndBesides(st, style, px, alone);
-  const others = moving ? nearOf(moving, besides, NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
+  const near = (m: Box) => nearOf(m, besides, NEAR_SIDES * Math.max(m.x1 - m.x0, m.y1 - m.y0) + NEAR_PX * px);
+  // (what comes along from Quick Add goes anywhere on the page: what is near it is looked for where it is)
+  const comes = !!alone && "box" in alone;
+  let others = moving ? near(moving) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
   let heldY = false;
@@ -157,6 +161,7 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
     const axis = keys.shiftKey ? (Math.abs(dx) >= Math.abs(dy) ? "x" : "y") : undefined;
     const kx = axis === "y" ? 0 : dx;
     const ky = axis === "x" ? 0 : dy;
+    if (comes && moving) others = near({ x0: moving.x0 + kx, y0: moving.y0 + ky, x1: moving.x1 + kx, y1: moving.y1 + ky });
     if (!moving || !others.length || off(keys)) {
       heldX = heldY = false;
       showGuides(store, null);
@@ -252,8 +257,8 @@ export function guideScale(store: EditorStore, toWorld: (cx: number, cy: number)
   return { step, end: () => showGuides(store, null) };
 }
 
-/** Words (`caption`) made wider or narrower, guided by what is near: at each step, the width they come to - another's, near it - and what shows it. */
-export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, caption: number): { step: (now: Box, keys: Held) => number | null; end: () => void } {
+/** Words (`caption`) made wider or narrower - or a column of theirs, its table's other columns being `beside` -, guided by what is near: at each step, the width they come to - another's, near it - and what shows it. */
+export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, caption: number, beside: readonly Box[] = []): { step: (now: Box, keys: Held) => number | null; end: () => void } {
   const style = styleNow(store);
   const px = pixelOn(toWorld, at);
   const others = besidesBoxes(store.getState(), style, undefined, { caption });
@@ -264,7 +269,7 @@ export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number)
       showGuides(store, null);
       return null;
     }
-    const w = widthLike(now, nearOf(now, others, NEAR_SIDES * (now.x1 - now.x0) + NEAR_PX * px), (held ? GUIDE_HOLD_PX : GUIDE_PX) * px);
+    const w = widthLike(now, [...beside, ...nearOf(now, others, NEAR_SIDES * (now.x1 - now.x0) + NEAR_PX * px)], (held ? GUIDE_HOLD_PX : GUIDE_PX) * px);
     held = w.size != null;
     showGuides(store, w.marks.length ? { lines: [], marks: w.marks } : null);
     return w.size;

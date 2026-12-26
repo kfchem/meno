@@ -72,6 +72,7 @@ import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layou
 import { withTheirHydrogens } from "./utils/selection";
 import { withDoubleHydrogens } from "./configuration/doubleHydrogens";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
+import { mentionsSettled } from "./utils/mentions";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { bracketsSettled, unitRound } from "./utils/bracketsRound";
 import { holdsUnit, isRepeated, unitsOnto, withoutUnits } from "../../../lib/chem/repeatCount";
@@ -304,8 +305,9 @@ export function createWorkspaceDocument(
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
       const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
+      // (and compounds' numbers in words, tied to them, as those compounds are numbered now: utils/mentions)
       // (and brackets round what they are round, where the edit leaves it: utils/bracketsRound)
-      const settled = bracketsSettled(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before);
+      const settled = bracketsSettled(mentionsSettled(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before), before);
       // (and each slide's steps on what is still there, last: those on what a step gave, run again, on what it now gives - workflow/inPlace -
       //  and what the edit and its settling took away leaves them - presenting/slideSteps)
       return slideStepsSettled(resultsInPlace(settled, before), before);
@@ -3058,7 +3060,7 @@ export function updateCaption(
   const captions = doc.captions ?? [];
   const index = captions.findIndex((c) => c.id === id);
   if (index < 0) return doc;
-  const { arrow, of, branch, width, align, size, font, lines, marks, ...rest } = patch;
+  const { arrow, of, branch, width, align, size, font, lines, marks, number, ...rest } = patch;
   const was = captions[index];
   // (belonging to the structure it did, unless said - none, free; put over an arrow, free of it)
   const owner = of === undefined ? was.of : (of ?? undefined);
@@ -3080,8 +3082,8 @@ export function updateCaption(
     ...kept,
     ...rest,
     ...(link != null ? { arrow: link } : owner ? { of: owner } : by ? { branch: by } : {}),
-    // (a compound's number while it belongs to a drawing's structure: free, words only)
-    ...(was.number && link == null && owner && "atom" in owner ? { number: true as const } : {}),
+    // (a compound's number while it belongs to a drawing's structure, unless said: free, words only)
+    ...((number ?? was.number) && link == null && owner && "atom" in owner ? { number: true as const } : {}),
     ...(wide != null ? { width: wide } : {}),
     ...(lie ? { align: lie } : {}),
     ...(sized != null ? { size: sized } : {}),
@@ -3090,7 +3092,7 @@ export function updateCaption(
     ...(marked ? { marks: marked } : {}),
   };
   const sameMarks = JSON.stringify(next.marks ?? []) === JSON.stringify(was.marks ?? []);
-  if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && sameMarks) return doc;
+  if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && JSON.stringify(next.grid) === JSON.stringify(was.grid) && sameMarks) return doc;
   const out = captions.slice();
   out[index] = next;
   return { ...doc, captions: out };

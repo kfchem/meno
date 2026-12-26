@@ -220,13 +220,13 @@ describe("a scheme's compounds numbered from a number chosen", () => {
     expect(texts(again.st, again.A, again.B, again.C)).toEqual(["5", "6", "7"]);
   });
 
-  it("start where their numbers read as whole numbers only: a number typed over as 5a is not read", () => {
+  it("start at the lowest of their numbers, a letter aside: 5a typed over 5 is read as 5", () => {
     const { st, A, B, a1, a2 } = scheme();
     st().numberCompounds([a1, a2], 5);
     st().updateCaption(numberOf(st, A)!.id, { text: "5a" });
     expect(numberOf(st, A)).toMatchObject({ text: "5a", number: true });
     expect(numberOf(st, B)!.text).toBe("6");
-    expect(numberedFrom(st(), [a1, a2])).toBe(6);
+    expect(numberedFrom(st(), [a1, a2])).toBe(5);
   });
 
   it("asked again from 1, are written anew where they stand - 1, 2, 3 - in one step, which gives 5, 6, 7 back", () => {
@@ -254,5 +254,61 @@ describe("a scheme's compounds numbered from a number chosen", () => {
     if (given != null) st().numberCompounds([a1, a2], given);
     expect(st().captions).toEqual([]);
     expect(doc.history().undoDepth).toBe(depth);
+  });
+});
+
+describe("compounds' numbers with letters, and numbers typed", () => {
+  // (typed under a structure, as Add text keeps them)
+  const typed = (st: () => St, ids: number[], text: string) => st().addCaption(text, 0, -5, undefined, undefined, undefined, undefined, { of: { atom: ids[0] }, marks: [{ from: 0, to: text.length, bold: true }] });
+
+  it("are their compound's number as they are typed as its own words; a name, a yield and a mass are words", () => {
+    const { st, A, B } = scheme();
+    typed(st, A, "5a");
+    expect(numberOf(st, A)).toMatchObject({ text: "5a", number: true });
+    for (const text of ["A", "S3", "85%", "5mg", "2nd", "ethanal", "1.2"]) {
+      const id = typed(st, B, text);
+      expect(numberOf(st, B)).toBeUndefined();
+      st().removeCaption(id);
+    }
+    // (over an arrow, or free: words)
+    st().addCaption("4", 7, 2);
+    expect(st().captions.filter((c) => c.number)).toHaveLength(1);
+  });
+
+  it("are one to a structure: a second number typed under it is words", () => {
+    const { st, A } = scheme();
+    typed(st, A, "3");
+    const more = typed(st, A, "4");
+    expect(st().captions.find((c) => c.id === more)!.number).toBeUndefined();
+  });
+
+  it("written over by a name stay its number, never written anew, and take no place; written over by words, are words", () => {
+    const { st, A, B, C: Cc, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2]);
+    st().updateCaption(numberOf(st, B)!.id, { text: "A" });
+    st().numberCompounds([a1, a2], 4);
+    expect([A, B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["4", "A", "5"]);
+    const b = numberOf(st, B)!.id;
+    st().updateCaption(b, { text: "ethanal, 85%" });
+    st().numberCompounds([a1, a2], 1);
+    expect(st().captions.find((c) => c.id === b)).toMatchObject({ text: "ethanal, 85%" });
+    expect([A, B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["1", "2", "3"]);
+  });
+
+  it("are numbered on as one family: 5a and 5b become 2a and 2b, then 3a and 3b, their letters set as they were", () => {
+    const { doc, st, A, B, C: Cc, A2, D, a1, a2, a3 } = scheme();
+    // (ethanol 1, ethanal 5a, acetic acid 5b; a row below ethanol again and ethylamine)
+    const id = typed(st, B, "5a");
+    st().updateCaption(id, { marks: [{ from: 0, to: 1, bold: true }, { from: 1, to: 2, italic: true }], size: 14 });
+    typed(st, Cc, "5b");
+    const depth = doc.history().undoDepth;
+    st().numberCompounds([a1, a2, a3], 1);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    expect([A, B, Cc, A2, D].map((ids) => numberOf(st, ids)!.text)).toEqual(["1", "2a", "2b", "1", "3"]);
+    expect(numberOf(st, B)).toMatchObject({ id, size: 14, marks: [{ from: 0, to: 1, bold: true }, { from: 1, to: 2, italic: true }] });
+    st().numberCompounds([a1, a2, a3], 9);
+    expect(numberOf(st, B)).toMatchObject({ text: "10a", marks: [{ from: 0, to: 2, bold: true }, { from: 2, to: 3, italic: true }] });
+    doc.undo();
+    expect([B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["2a", "2b"]);
   });
 });

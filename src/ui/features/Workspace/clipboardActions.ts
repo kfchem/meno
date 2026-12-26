@@ -33,6 +33,8 @@ import { markOfKey } from "./utils/markPlaces";
 import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { tableAsText } from "./utils/tableOnClipboard";
+import { pastePut, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 import { flowLeaves, runningSteps } from "./workflow/leaves";
 
@@ -93,7 +95,9 @@ export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): st
  *   else - a screenshot, a photograph a browser copied - goes on the page
  *   as a picture. Text holding coordinates - a paper's supporting
  *   information, copied from a PDF - is shown as the structures it holds,
- *   to be placed in 3D (`onCoordinates`; lib/io/coordinates).
+ *   to be placed in 3D (`onCoordinates`; lib/io/coordinates). Text with
+ *   tabs, as cells are copied from a spreadsheet, goes on the page as a
+ *   table, and other text as words, selected (utils/textOnPage).
  * - `copySmiles` puts the SMILES alone on the clipboard, as plain text.
  */
 /** How long a copy is made before "Copying…" is shown: a small one is done first, with nothing flashed. */
@@ -341,13 +345,24 @@ export function useClipboardActions(
         made();
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
-          const text = onCoordinates ? (await readClipboard(["text"]))?.text : undefined;
-          const structures = text ? readCoordinates(text, quotedTables()) : [];
+          const text = (await readClipboard(["text"]))?.text;
+          const structures = text && onCoordinates ? readCoordinates(text, quotedTables()) : [];
           if (structures.length) {
             pastes.current = now;
             onCoordinates!(structures, at);
             return;
           }
+          // (text that holds none: a table where the HTML beside it holds one, or it has tabs - before a picture, as a spreadsheet gives one of
+          //  its cells too -, else words, after one: utils/textOnPage)
+          const put = pastePut(text, (await readClipboard(["html"]).catch(() => null))?.text);
+          const onPage = (words: Exclude<TextPut, { why: string }>) => {
+            pastes.current = now;
+            const st = store.getState();
+            const id = st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid, marks: words.marks });
+            st.clearSel();
+            st.selectCaptions([id]);
+          };
+          if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
           const png = await pictureOnClipboard();
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
@@ -356,7 +371,8 @@ export function useClipboardActions(
             store.getState().addPictures([picture], at);
             return;
           }
-          onError("There is nothing on the clipboard that reads as a structure or a picture.");
+          if (put && "text" in put) return onPage(put);
+          onError(put ? put.why : "There is nothing on the clipboard that reads as a structure or a picture.");
           return;
         }
         pastes.current = now;
@@ -377,6 +393,27 @@ export function useClipboardActions(
       }
     },
     [busy, store, onError, openFiles, onCoordinates, laying],
+  );
+
+  /** Puts `items`, with no picture to wait for, on the clipboard: a copy begun before and still being made writes nothing over them. */
+  const putNow = useCallback(async (items: ClipItem[]) => {
+    ++begun.current;
+    const written = writeClipboard(items);
+    last.current = written.then(
+      () => true,
+      () => false,
+    );
+    await written;
+  }, []);
+
+  /** The table `id` as tabbed text and an HTML table, for a spreadsheet's cells and a document's table (utils/tableOnClipboard). */
+  const copyTable = useCallback(
+    (id: number) =>
+      copying(async () => {
+        const table = store.getState().captions.find((c) => c.id === id && c.grid);
+        if (table) await putNow(tableAsText(table)).catch((e: unknown) => onError(`Copy as text failed: ${e instanceof Error ? e.message : String(e)}`));
+      }),
+    [store, onError, putNow],
   );
 
   const copySmiles = useCallback(
@@ -412,24 +449,18 @@ export function useClipboardActions(
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
           const { smiles, left } = reaction ?? smilesToCopy(p);
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
-          ++begun.current;
-          const written = writeClipboard([{ flavor: "text", text: smiles }]);
-          last.current = written.then(
-            () => true,
-            () => false,
-          );
-          await written;
+          await putNow([{ flavor: "text", text: smiles }]);
           // (stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
           if (left?.length) onError(`Copy as SMILES: ${STEREO_NOT_WRITTEN}.`, left);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }
       }),
-    [part, onError],
+    [part, onError, putNow],
   );
 
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, part }), [copy, cut, paste, dropPaste, copySmiles, part]);
+  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, dropPaste, copySmiles, copyTable, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";

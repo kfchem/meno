@@ -113,6 +113,24 @@ A print frame is a sheet of paper on the page - A4 or Letter, portrait or landsc
 
 A structure's name or number goes under it with *Add text*, on the right-click menu of the structure chosen whole, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. A number typed so - *4*, *5a*, *A* - is set bold, as *Number compounds* sets one, and a bold one typed over stays bold. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
 
+A number typed under a structure, such as *4* or *5a*, is that compound's number: *Number compounds* numbers it again with the others, and 5a and 5b stay together, as 6a and 6b. To have a number in other words follow its compound - in a title, a footnote or a table - select it while writing and choose *Number of compound 5a* on the right-click menu. *Not a compound number* undoes that. To see what follows what, point at such a number and its compound lights up; choose a compound and its numbers in words light up. Numbers you have not tied are never changed.
+
+## A table {#table}
+
+Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
+
+To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Click to put the table down, and type in its first cell. Escape lets it go.
+
+- Click the table once to choose it, and again to type in it. Tab goes to the next cell, and from the last cell to a new row. Enter goes to the cell below, and in the last row it finishes the table. Shift+Enter starts a new line inside a cell.
+- Formulas are set as you type them, as in any words. Right-click the table for *Size*, *Bold*, *Align* and the rest.
+- *Lines*, on the same menu, draws three lines (over the table, under its first row and at its foot), all of them, or none.
+- *Table*, on the same menu, opens below it: *Row above*, *Row below*, *Column left* and *Column right* put a row or a column in beside the cell you right-clicked, and *Delete row* and *Delete column* take that cell's away. The top left corner of the table stays where it is.
+- To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again.
+- An empty row goes when you press Backspace in it.
+- Move, copy, delete and undo a table as you do words. It goes into slides, SVG, PDF and copied pictures as it looks on the page.
+- To take a table to a spreadsheet or a document, right-click it and choose *Table*, then *Copy as text*. Pasted there, it is cells or a table, not a picture.
+- A table of more than 2,000 cells is not pasted: copy a part of it.
+
 ## Arrows and cycles {#arrows}
 
 *Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic*, *No reaction* or *Dipole* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
@@ -123,7 +141,7 @@ An equilibrium has *Lengths* too: *Even*, *Forward longer* - the line to its poi
 
 *Dipole* draws an arrow whose tail is crossed like a plus sign, to put beside a molecule or a bond. It says nothing of which end is negative: two conventions are in use, and they point opposite ways. Say in your text which one you follow. Meno reads no reaction from it.
 
-*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
+*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Table*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
 
 A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and *Arrows*, how far its arrows stop short of the words on it, from *Close* to *Well apart*. Structures can be put on its line as well; an arrow between two of them can be given an [atom map](3d#linked), and *Number compounds* numbers them from the top round, the way the cycle goes, from the number you type.
 

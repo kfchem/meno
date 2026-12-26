@@ -2,7 +2,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
-import { compoundNumberTyped, compoundsInReadingOrder, inReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
+import { compoundsInReadingOrder, inReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
+import { familyNumbers, numberParts, numberRestyled } from "../../../../lib/chem/compoundMentions";
 import { cycleStretches, type Cycle } from "../../../../lib/chem/cycle";
 import { headLines, headSides } from "../../../../lib/chem/arrowBranches";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
@@ -11,8 +12,8 @@ import { identityOfStructure } from "../chem/identityOf";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Caption, Model, Plus } from "../store/types";
 import { cycleThings, membersOn } from "./cycles";
-import { numberMarks } from "./numberLook";
-import { drawnStructureBox } from "./tiedCaptions";
+import { numberMarks, saysNumber, typedAsNumber } from "./numberLook";
+import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
 
 /**
  * *Number compounds* (docs/EDITOR-2D.md, *Numbering a scheme's compounds*):
@@ -25,7 +26,9 @@ import { drawnStructureBox } from "./tiedCaptions";
  * as asked, and never kept in step: asked again, the numbers written before
  * are written anew where they stand. A scheme is numbered from the number
  * asked (`from`): 5 gives 5, 6, 7; what it was numbered from is read again
- * off its numbers (`numberedFrom`), never kept elsewhere. What is on a
+ * off its numbers (`numberedFrom`), never kept elsewhere. Numbers with
+ * letters are numbered on as families, 5a and 5b as 6a and 6b, and a name (A,
+ * S3) is never written anew (lib/chem/compoundMentions). What is on a
  * catalytic cycle is numbered likewise, on round it (`cycleCompounds`).
  */
 
@@ -98,23 +101,26 @@ export function cycleCompounds(page: Page, id: number): number[][] {
   return [...on.slice(top), ...on.slice(0, top)].map((o) => o.ids);
 }
 
+/** The words that are the number of the structure of the atoms `ids`, if it has one. */
+const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<number>) => captions?.find((c) => c.number && c.of && "atom" in c.of && ids.has(c.of.atom));
+
 /** The structures numbered: a scheme's, by its arrows, or a cycle's. */
 const structuresNumbered = (page: Page, of: Numbered): number[][] =>
   "cycle" in of ? cycleCompounds(page, of.cycle) : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat());
 
 /**
  * The number a scheme or a cycle's compounds (`of`) are numbered from, as
- * its numbers read now: the lowest whole number among the numbers under its
- * compounds (`Caption.number`) - 5 where they are 5, 6, 7, and still 5 with
- * a compound added before them, as yet without one; 1 where it has none.
+ * its numbers read now: the lowest among the numbers under its compounds
+ * (`Caption.number`), a letter aside - 5 where they are 5, 6, 7 or 5a, 5b,
+ * 6, and still 5 with a compound added before them, as yet without one; 1 where it has none.
  * What its first number was is read off the page each time it is asked,
  * as its compounds are: nothing is kept on an arrow.
  */
 export function numberedFrom(page: Page, of: Numbered): number {
   const mine = new Set(structuresNumbered(page, of).flat());
   const whole = (page.captions ?? []).flatMap((c) => {
-    const n = c.number && c.of && "atom" in c.of && mine.has(c.of.atom) ? compoundNumberTyped(c.text) : null;
-    return n == null ? [] : [n];
+    const n = c.number && c.of && "atom" in c.of && mine.has(c.of.atom) ? numberParts(c.text) : null;
+    return n == null ? [] : [n.digits];
   });
   return whole.length ? Math.min(...whole) : 1;
 }
@@ -128,9 +134,12 @@ export function numberedFrom(page: Page, of: Numbered): number {
  * twice - the same identity, as *Duplicates* reads it (chem/identityOf) -
  * has one number under both;
  * a drawing whose identity is not worked out in full is a compound of its
- * own. In the order of their numbers.
+ * own. Those whose numbers have letters are numbered as families
+ * (lib/chem/compoundMentions `familyNumbers`): 5a and 5b together, 6a and
+ * 6b; one numbered by a name takes no number, and is not among them. In the
+ * order of their numbers: `number` its place, `text` as it is written.
  */
-export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: number[]; number: number }[] {
+export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: number[]; number: number; text: string }[] {
   const drawings = new Map<string, number[]>();
   const keyOf = new Map<string, string>();
   const key = (ids: number[]): string => {
@@ -149,8 +158,20 @@ export function compoundNumbers(page: Page, of: Numbered, from = 1): { ids: numb
     return { at: rowOf(a), reactants: reactants.map(key), products: products.map(key) };
   };
   const order = "cycle" in of ? [...new Set(cycleCompounds(page, of.cycle).map(key))] : compoundsInReadingOrder(page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).map(stepOf), ROW);
-  const numberOf = new Map(order.map((k, i) => [k, from + i]));
-  return [...drawings.entries()].map(([drawn, ids]) => ({ ids, number: numberOf.get(keyOf.get(drawn)!)! })).sort((p, q) => p.number - q.number);
+  // (each compound's number as it reads now, under the first of its drawings that has one - a name only where none has a number)
+  const now = new Map<string, string>();
+  for (const [drawn, ids] of drawings) {
+    const [k, held] = [keyOf.get(drawn)!, numberUnder(page.captions, new Set(ids))?.text];
+    if (held != null && (!now.has(k) || (!numberParts(now.get(k)!) && numberParts(held)))) now.set(k, held);
+  }
+  const written = familyNumbers(order.map((k) => now.get(k) ?? null), from);
+  const textOf = new Map(order.map((k, i) => [k, written[i]]));
+  return [...drawings.entries()]
+    .flatMap(([drawn, ids]) => {
+      const text = textOf.get(keyOf.get(drawn)!);
+      return text == null ? [] : [{ ids, number: numberParts(text)!.digits, text }];
+    })
+    .sort((p, q) => p.number - q.number || p.text.localeCompare(q.text));
 }
 
 /** The atom words that belong to the structure of the atoms `ids` are tied by: the first, by id, of its largest piece joined by bonds. */
@@ -183,7 +204,7 @@ function anchorOf(model: Model, ids: readonly number[]): number {
  * `doc` with the compounds of a scheme or a cycle (`of`) numbered
  * from `from` (`compoundNumbers`): a structure with its number already -
  * words marked as its number - has it written anew where it stands, its
- * letters set as its first was; one without has new words, bold, as a
+ * digits set as its first letter was, a name (A) left as it is; one without has new words, bold, as a
  * compound's number is set, centred under its drawn box a line's height
  * below it, as *Add text* puts them - under its own words where those
  * stand below it - that belong to it and are marked as its number. Words typed under a structure
@@ -197,15 +218,14 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
   let captions = [...(doc.captions ?? [])];
   let next = doc.nextCaptionId ?? 1;
   let changed = false;
-  for (const { ids, number } of numbered) {
-    const text = String(number);
+  for (const { ids, text } of numbered) {
     const mine = new Set(ids);
     const tied = captions.filter((c) => c.of && "atom" in c.of && mine.has(c.of.atom));
     const held = tied.find((c) => c.number);
     if (held) {
-      if (held.text === text) continue;
-      const first = stylesOf(held.text.length, held.marks)[0];
-      const marks = marksOf(Array.from(text, () => first));
+      // (a name is the chemist's: left, where another drawing of its compound has a number)
+      if (held.text === text || !numberParts(held.text)) continue;
+      const marks = marksOf(numberRestyled(held.text, stylesOf(held.text.length, held.marks), text));
       const { marks: _was, ...rest } = held;
       captions = captions.map((c) => (c === held ? { ...rest, text, ...(marks.length ? { marks } : {}) } : c));
       changed = true;
@@ -218,4 +238,17 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
     changed = true;
   }
   return changed ? { ...doc, captions, nextCaptionId: next } : doc;
+}
+
+/**
+ * Whether words written as a structure's own - `text`, belonging to the
+ * structure of the atom `atom` - are its compound's number: a number typed
+ * so is at once (utils/numberLook `typedAsNumber`), where the structure has
+ * none yet; words that were its number (`was`) stay it while they say a
+ * number or a name (4 written over as A), and are words only once they do
+ * not. `id`: the words themselves, where they are there already.
+ */
+export function writtenAsNumber(page: Pick<Page, "captions" | "model">, atom: number, text: string, id?: number, was = false): boolean {
+  if (was) return saysNumber(text);
+  return typedAsNumber(text) && !tiedCaptionsOf(page, atom).some((c) => c.number && c.id !== id);
 }

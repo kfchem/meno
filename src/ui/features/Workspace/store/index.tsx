@@ -23,6 +23,7 @@ import { createSelectionSlice } from "./slices/selectionSlice";
 import { oneSelection, type SelectionHeld } from "./oneSelection";
 import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
+import { numberThere } from "../utils/numbersLit";
 import { drawingHeld, selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
@@ -245,6 +246,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
   const bond = prev.hovered.bondId != null && (!hb || moved(hb.a) || moved(hb.b));
   const molecule = (id: number) => now.molecules3d.find((m) => m.id === id);
   const overArrow = kept(prev.hoveredArrow, now.arrows, prev.arrows);
+  const overWords = kept(prev.hoveredCaption, now.captions, prev.captions);
   const branchesOf = (list: readonly Arrow[], id: number) => list.find((a) => a.id === id)?.branches?.length ?? 0;
   const { hovered3d: m3d, hoveredAtom3d: a3d, hoveredMeasure3d: q3d, hoveredMark: mark } = prev;
   return {
@@ -254,7 +256,9 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
     // (of one with as many heads as it had)
     hoveredHead: overArrow != null && branchesOf(now.arrows, overArrow) === branchesOf(prev.arrows, overArrow) ? prev.hoveredHead : null,
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
-    hoveredCaption: kept(prev.hoveredCaption, now.captions, prev.captions),
+    hoveredCaption: overWords,
+    // (while its words read as they did, its letters in the same places)
+    hoveredNumber: overWords != null && prev.hoveredNumber?.caption === overWords ? numberThere(prev.hoveredNumber, now.captions) : null,
     hoveredPdf: kept(prev.hoveredPdf, now.pdfs, prev.pdfs),
     hoveredPicture: kept(prev.hoveredPicture, now.pictures, prev.pictures),
     hoveredSet: kept(prev.hoveredSet, now.sets),
@@ -492,6 +496,8 @@ export function createEditorStore(
     pushDraw: null,
     hoveredPlus: null,
     hoveredCaption: null,
+    hoveredNumber: null,
+    writtenNumbers: [],
     hoveredPdf: null,
     hoveredPicture: null,
     picturesLaid: new Set<number>(),
@@ -518,6 +524,7 @@ export function createEditorStore(
     bracketTyping: null,
     selLetGo: null,
     orbitalDraft: null,
+    tableDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
     inkMode: null,
