@@ -4,6 +4,7 @@ import { MENO } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
 import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
+import { laidOut } from "./cleanUp";
 import { smilesDrawing } from "./fromSmiles";
 import { identityOfDrawn } from "./identityOf";
 
@@ -52,6 +53,36 @@ describe("a chelate at a metal drawn as three lines", () => {
       expect(Math.max(...corners.map((t) => Math.abs(t - 120)))).toBeLessThan(bent);
     }
   });
+
+  // (R at 5 and 5' of a bipyridine, or at 5 alone, points at the next ligand)
+  const at5 = (R: string, other = R) => (n: number, m: number) => `[n]${n}7cc(${R})ccc7c7ccc(${other})c[n]7${m}`;
+  it.each([
+    ["methyl, clear with the bonds of bipyridine itself", at5("C"), 2],
+    ["tert-butyl", at5("C(C)(C)C"), 2.5],
+    ["a carboxylic acid", at5("C(=O)O"), 2.5],
+    ["phenyl", at5("c8ccccc8"), 2.5],
+    ["an ethyl ester at one ring alone, clear only further out", at5("C(=O)OCC", "[H]"), 2.75],
+  ] as const)("tris(bipyridine) with groups at position 5 - %s: no two atoms on each other, the bonds to the metal no longer than that needs", async (_name, l, reach) => {
+    for (const mark of ["@OH1", ""]) {
+      const s = three(mark, "Ru", "+2", l);
+      const m = await smilesDrawing(s, MENO);
+      expect(identityOfDrawn(m).text).toBe(identityText(smilesUnplaced(s).input));
+      const { spokes, own, nearest } = seen(m);
+      for (const r of spokes) expect(r).toBeCloseTo(reach, 2);
+      for (const b of own) expect(b).toBeCloseTo(1, 2);
+      expect(nearest).toBeGreaterThan(0.9);
+      const again = seen(await laidOut(m, MENO));
+      expect(again.spokes[0]).toBeCloseTo(reach, 2);
+      expect(again.nearest).toBeGreaterThan(0.9);
+    }
+  }, 60_000);
+
+  it("lengthens only the bonds of the ligands whose rings hold their donors: an acetylacetonate beside two of them stays as it was", async () => {
+    const m = await smilesDrawing(`[Ru+]123456.${at5("C(C)(C)C")(1, 2)}.${at5("C(C)(C)C")(3, 4)}.${acac(5, 6)}`, MENO);
+    const { spokes, nearest } = seen(m);
+    expect(spokes.map((r) => Math.round(r * 100) / 100).sort()).toEqual([1.8, 1.8, 2.5, 2.5, 2.5, 2.5]);
+    expect(nearest).toBeGreaterThan(0.9);
+  }, 60_000);
 
   it("keeps the configuration of what it moves: tris(propane-1,2-diamine) and a chiral bipyridine", async () => {
     const pn = (n: number, m: number) => `[NH2]${n}C[C@@H](C)[NH2]${m}`;

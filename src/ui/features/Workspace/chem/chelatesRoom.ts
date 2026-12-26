@@ -16,6 +16,10 @@ import { onto, reached } from "./shapesLaid";
 type Pt = { x: number; y: number };
 /** The bonds to donors that lie in rings of their own - a bipyridine's - in bonds: its rings are then regular, and clear of the next ligand's. */
 const RINGS_OPENED = 2;
+/** The same where a group on one ligand would lie on the next, the first that parts them: longer than these the rings no longer close between their donors. */
+const RINGS_WIDER = [2.5, 2.75];
+/** How near two atoms of two ligands lie on each other, in bonds: two bonds of one length that cross have two of their ends within 0.71 of each other. */
+const MEET = 0.75;
 /** How far from 60 degrees apart, in radians, six donors may stand and still be on three lines. */
 const EVEN = (10 * Math.PI) / 180;
 
@@ -32,15 +36,30 @@ export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
     const way = (v: number) => ownMath.atan2(laid.y[v] - laid.y[m], laid.x[v] - laid.x[m]);
     const ways = round.map(way).sort((p, q) => p - q);
     if (!ways.every((t, i) => Math.abs((i + 1 < 6 ? ways[i + 1] : ways[0] + 2 * Math.PI) - t - Math.PI / 3) <= EVEN)) return;
-    for (const p of round) {
+    const pairs = round.flatMap((p) => {
       const unit = reached(near, p, new Set([m]));
       const others = round.filter((d) => d !== p && unit.has(d));
-      if (others.length !== 1 || others[0] < p) continue;
-      out = opened(input, near, out, m, p, others[0]) ?? out;
+      return others.length !== 1 || others[0] < p ? [] : [[p, others[0]]];
+    });
+    if (!pairs.length) return;
+    const given = out;
+    const drawn = new Map<number, Layout2D>();
+    const openedTo = (rings: number) => pairs.reduce((l, [p, q]) => opened(input, near, l, m, p, q, rings, drawn) ?? l, given);
+    const ligands = pairs.map(([p]) => reached(near, p, new Set([m])));
+    out = openedTo(RINGS_OPENED);
+    if (!onEachOther(out, ligands)) return;
+    // (a group that reaches onto the next ligand - a tert-butyl at position 5 of a bipyridine: the bonds longer yet, the first length that parts them; where none does, as they were)
+    for (const rings of RINGS_WIDER) {
+      const wider = openedTo(rings);
+      if (!onEachOther(wider, ligands)) return void (out = wider);
     }
   });
   return out;
 }
+
+/** Whether an atom of one of the `ligands` lies on one of another, or a bond of the one across a bond of the other: two atoms nearer than `MEET`. */
+const onEachOther = (laid: Layout2D, ligands: readonly ReadonlySet<number>[]): boolean =>
+  ligands.some((one, i) => ligands.slice(i + 1).some((other) => [...one].some((a) => [...other].some((b) => ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b]) < MEET))));
 
 /** The shortest way from `p` to `q` in `near`, not through `m`: its atoms, both ends among them. */
 function wayRound(near: readonly (readonly number[])[], m: number, p: number, q: number): number[] {
@@ -60,15 +79,17 @@ function wayRound(near: readonly (readonly number[])[], m: number, p: number, q:
 
 /**
  * `laid` with the ligand of `m` holding its donors `p` and `q` as it is drawn alone, on the side of the two it was on: its rings regular, where
- * they were drawn out of shape to stand on two spokes. `laid` itself where it holds a configuration to keep, or hydrogens drawn.
+ * they were drawn out of shape to stand on two spokes. `laid` itself where it holds a configuration to keep, or hydrogens drawn. `drawn`, the
+ * ligands drawn alone so far, by their first donor: one tried at several lengths is laid out once.
  */
-function asAlone(input: LayoutInput, near: readonly (readonly number[])[], laid: Layout2D, m: number, p: number, q: number): Layout2D {
+function asAlone(input: LayoutInput, near: readonly (readonly number[])[], laid: Layout2D, m: number, p: number, q: number, drawn: Map<number, Layout2D>): Layout2D {
   const unit = reached(near, p, new Set([m]));
   const atoms = [...unit].sort((a, b) => a - b);
   const bonds = input.bonds.filter((b) => unit.has(b.a) && unit.has(b.b));
   if (bonds.some((b) => b.stereo) || laid.wedges.some((w) => unit.has(w.from)) || laid.hydrogens.some((h) => unit.has(h.on)) || atoms.some((a) => laid.depth[a] != null)) return laid;
   const place = new Map(atoms.map((a, i) => [a, i]));
-  const alone = layout2D({ atoms: atoms.map((a) => input.atoms[a]), bonds: bonds.map((b) => ({ ...b, a: place.get(b.a)!, b: place.get(b.b)! })) });
+  const alone = drawn.get(p) ?? layout2D({ atoms: atoms.map((a) => input.atoms[a]), bonds: bonds.map((b) => ({ ...b, a: place.get(b.a)!, b: place.get(b.b)! })) });
+  drawn.set(p, alone);
   if (alone.depth.some((z) => z != null)) return laid;
   const own = (a: number): Pt => ({ x: alone.x[place.get(a)!], y: alone.y[place.get(a)!] });
   const was = (a: number): Pt => ({ x: laid.x[a], y: laid.y[a] });
@@ -81,8 +102,8 @@ function asAlone(input: LayoutInput, near: readonly (readonly number[])[], laid:
   return { ...laid, x, y };
 }
 
-/** `given` with the donors `p` and `q` of `m` out along their spokes and the ring between them closed again, or null where it is as wide already, or is a ring of another size. */
-function opened(input: LayoutInput, near: readonly (readonly number[])[], given: Layout2D, m: number, p: number, q: number): Layout2D | null {
+/** `given` with the donors `p` and `q` of `m` out along their spokes - to `rings` bonds where they lie in rings of their own - and the ring between them closed again, or null where it is as wide already, or is a ring of another size. */
+function opened(input: LayoutInput, near: readonly (readonly number[])[], given: Layout2D, m: number, p: number, q: number, rings: number, drawn: Map<number, Layout2D>): Layout2D | null {
   const ring = wayRound(near, m, p, q);
   if (ring.length !== 4 && ring.length !== 5) return null;
   // (the runs of the ring's atoms that a ring of the ligand's own holds together: each moves as one)
@@ -94,13 +115,13 @@ function opened(input: LayoutInput, near: readonly (readonly number[])[], given:
     else runs.push([v]);
   }
   // (a ligand that is one such run - 1,10-phenanthroline - is as wide as its own rings set its donors; and a bipyridine's rings are regular)
-  const laid = runs.some((r) => r.length > 1) ? asAlone(input, near, given, m, p, q) : given;
+  const laid = runs.some((r) => r.length > 1) ? asAlone(input, near, given, m, p, q, drawn) : given;
   const from = (a: number): Pt => ({ x: laid.x[a], y: laid.y[a] });
   const apart = (a: number, b: number) => ownMath.hypot(from(a).x - from(b).x, from(a).y - from(b).y);
   const centre = from(m);
   const out = (d: number) => ownMath.hypot(given.x[d] - centre.x, given.y[d] - centre.y);
   const reach = Math.min(out(p), out(q));
-  const wide = runs.length === 1 ? apart(p, q) : runs[0].length > 1 || runs[runs.length - 1].length > 1 ? RINGS_OPENED : CHELATE_OPENED;
+  const wide = runs.length === 1 ? apart(p, q) : runs[0].length > 1 || runs[runs.length - 1].length > 1 ? rings : CHELATE_OPENED;
   if (reach >= wide - 1e-6) return null;
   const spoke = (d: number): Pt => ({ x: centre.x + (wide * (given.x[d] - centre.x)) / out(d), y: centre.y + (wide * (given.y[d] - centre.y)) / out(d) });
   const [P, Q] = [spoke(p), spoke(q)];
