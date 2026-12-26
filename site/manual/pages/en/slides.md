@@ -42,7 +42,7 @@ A thing can turn into another in front of the audience. A structure does so atom
 What each kind does:
 
 - Structures: draw the two the same way round. What lies the other way round in the second is seen to turn over on its way. *Turn over left to right*, on a structure's right-click menu, puts it right; an edited copy of the first lies right from the start.
-- Open the step, or the row between the two slides, to see what two structures share, in Meno's colour. Where an atom is taken for the wrong one, choose the two, right-click, and choose *Atom map* ([3D structures](3d#linked)): that map comes first.
+- Open the step, or the row between the two slides, to see what two structures share, in Meno's colour. A lactone, a lactam or an anhydride opens beside its C=O, and an epoxide at the carbon that takes the new group. Where an atom is taken for the wrong one, choose the two, right-click, and choose *Atom map* ([3D structures](3d#linked)): that map comes first.
 - Two structures that share less than 60 % of the smaller one's atoms, hydrogens left out, fade one into the other; the list says so.
 - Words: a word both have goes to its place in the other, and the rest of the one fades into the rest of the other. The words of an arrow are paired by themselves.
 - Arrows and shapes: the ends, the corners, the width and the colour go over. Two arrows of different kinds, such as a reaction arrow and an equilibrium arrow, fade one into the other on the way.
@@ -117,7 +117,7 @@ A number typed under a structure, such as *4* or *5a*, is that compound's number
 
 ## A table {#table}
 
-Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead.
+Copy cells from a spreadsheet, or a table from a document, and paste them on empty paper: they are a table, with its middle at the pointer. Letters that are bold, in italics, raised or lowered stay so. Text without tabs is pasted as words. A single word is read as a SMILES, so type a word of your own instead. One with an arrow in it that is no SMILES, such as I->II, is pasted as words.
 
 To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Escape lets it go. Click to put the table down, and type in its first cell.
 

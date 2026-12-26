@@ -31,7 +31,7 @@ import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
-import { bondingPairs, isQuadruple } from "./perception/graph";
+import { bondingPairs, isQuadruple, ofTheStructure } from "./perception/graph";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
@@ -651,7 +651,7 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
     if ((b.endpoints?.length ?? 0) < 3 || b.attach === "any") continue;
     const ring = b.endpoints!.map((id) => indexOf.get(id)).filter((i): i is number => i != null);
     const inside = new Set(ring);
-    const own = bonds.filter((e) => !e.endpoints?.length && inside.has(e.a1) && inside.has(e.a2));
+    const own = bonds.filter((e) => !e.endpoints?.length && ofTheStructure(e) && inside.has(e.a1) && inside.has(e.a2));
     const degree = new Map<number, number>();
     for (const e of own) for (const i of [e.a1, e.a2]) degree.set(i, (degree.get(i) ?? 0) + 1);
     if (ring.length === inside.size && own.length === ring.length && ring.every((i) => degree.get(i) === 2)) {
@@ -689,6 +689,7 @@ export function cumulatedShown(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   const toMetal = atoms.map(() => false);
   const metal = (el: string | undefined) => !!el && ELEMENTS.some((e) => e.symbol === el) && !notMetal.has(el);
   for (const b of bonds) {
+    if (!ofTheStructure(b)) continue;
     for (const [e, o] of [[b.a1, b.a2], [b.a2, b.a1]]) {
       all[e]++;
       if (b.order === 2) doubles[e]++;
@@ -3366,9 +3367,11 @@ export function wedgeNarrowAtom(
   return degA >= degB ? bond.a1 : bond.a2; // tie: thin end at a1
 }
 
+/** How many bonds of the structure (perception/graph `ofTheStructure`) each atom has. */
 function degreeMap(bonds: Bond[]): Map<number, number> {
   const m = new Map<number, number>();
   for (const b of bonds) {
+    if (!ofTheStructure(b)) continue;
     m.set(b.a1, (m.get(b.a1) || 0) + 1);
     m.set(b.a2, (m.get(b.a2) || 0) + 1);
   }
@@ -4239,6 +4242,7 @@ export function ringCircles(
   const sixCycles = (found: (cycle: number[]) => void) => {
     const adj = new Map<number, number[]>();
     for (const b of bonds) {
+      if (!ofTheStructure(b)) continue;
       for (const [k, v] of [[b.a1, b.a2], [b.a2, b.a1]]) {
         const here = adj.get(k);
         if (here) here.push(v);
@@ -5355,9 +5359,10 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
   const deg = degreeMap(bonds);
   const wedged = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => wedgeNarrowAtom(b, deg)));
   const out = bonds.map((b) => (b.order === 2 && b.stereo === "either" ? { ...b, stereo: "none" as const } : b));
-  // each atom's bonds, by index, in their order
+  // each atom's bonds of the structure, by index, in their order
   const at = new Map<number, number[]>();
   bonds.forEach((b, k) => {
+    if (!ofTheStructure(b)) return;
     for (const e of b.a1 === b.a2 ? [b.a1] : [b.a1, b.a2]) {
       const here = at.get(e);
       if (here) here.push(k);
@@ -5375,7 +5380,7 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
   const otherEnd = (k: number, x: number) => (bonds[k].a1 === x ? bonds[k].a2 : bonds[k].a1);
   // (its runs of cumulated double bonds, as the reader takes them: perception/stereo/runs - a carbon, or an N+, between two double bonds
   //  and bonded to nothing else, a run goes on through; a sulfur's C=S=C is bent, no run)
-  const runs = runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
+  const runs = runsOf({ atoms, bonds: bonds.filter(ofTheStructure).map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
   /** The run of cumulated double bonds from `from` on through `to`, to its end: that end, the atom before it, and the double bonds walked past `from`-`to`. */
   const runEnd = (from: number, to: number): [number, number, number] => {
     const run = runs.from(from, to);
@@ -5541,7 +5546,7 @@ function structureRead(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, either: Re
       ...(a.isotope ? { isotope: a.isotope } : {}),
       ...(read.tetra.has(i) ? { tetra: read.tetra.get(i)! } : {}),
     })),
-    bonds: d.bonds.map((x, k) => ({ a: x.a, b: x.b, order: x.order, ...(read.cisTrans.has(k) && !either.has(k) ? { stereo: read.cisTrans.get(k)! } : {}) })),
+    bonds: d.bonds.flatMap((x, k) => (ofTheStructure(x) ? [{ a: x.a, b: x.b, order: x.order, ...(read.cisTrans.has(k) && !either.has(k) ? { stereo: read.cisTrans.get(k)! } : {}) }] : [])),
     ...(read.axes.length ? { axes: read.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(read.cumulated.length ? { cumulated: read.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
   };
@@ -5589,7 +5594,7 @@ const mirrorsKnown = new Map<string, boolean>();
 /** How many answers `mirrorsKnown` keeps before it starts again. */
 const MIRRORS_KEPT = 256;
 
-/** The drawing's connected parts, as atom indices. */
+/** The drawing's connected parts, by the bonds of the structure (perception/graph `ofTheStructure`), as atom indices. */
 function components(n: number, bonds: Bond[]): number[][] {
   const parent = Array.from({ length: n }, (_, i) => i);
   // (without recursion: a long chain would overflow the stack)
@@ -5599,7 +5604,7 @@ function components(n: number, bonds: Bond[]): number[][] {
     while (parent[i] !== root) [parent[i], i] = [root, parent[i]];
     return root;
   };
-  for (const b of bonds) parent[find(b.a1)] = find(b.a2);
+  for (const b of bonds) if (ofTheStructure(b)) parent[find(b.a1)] = find(b.a2);
   const parts = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
     const r = find(i);

@@ -179,7 +179,7 @@ import { registerKinds } from "../../../../lib/io/kinds";
 import { MANIFESTS } from "../../../../lib/plugins/known";
 import { canWire, resultOf, stateOf } from "../workflow/flow";
 import { MOST_PAIRS } from "../workflow/pairs";
-import { waitingAt } from "../workflow/asked";
+import { asksHydrogens, waitingAt } from "../workflow/asked";
 import { byOf, optionsFor, setName } from "../workflow/doers";
 import { CARD_W } from "../workflow/look";
 import { RESTRAINTS_INPUT } from "../workflow/kinds";
@@ -2022,6 +2022,76 @@ describe("a step that runs a plugin's program", () => {
     return made;
   }
 
+  /** Three waters, the second made another molecule's heavy atoms, its orders known: of a chain, each 1.5 angstroms from the next. */
+  function withBareChain(...els: string[]) {
+    const made = waters(3);
+    const atoms = els.map((el, i) => ({ el, x: 1.22 * i, y: i % 2 ? 0.87 : 0, z: 0 }));
+    const bonds = els.slice(1).map((_, i) => ({ a1: i, a2: i + 1, order: 1 }));
+    made.doc.edit("skeleton", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m, i) => (i === 1 ? { ...m, atoms, bonds } : m)) }));
+    return made;
+  }
+
+  it("given one without its hydrogens that can take them in one way only, gives it them, asks nothing and says so on its line", async () => {
+    const { st, step } = withBareChain("C", "C", "O");
+    const now = () => st().steps.find((s) => s.id === step)!;
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    const sent = worker.prepare.mock.calls[0][1] as { atoms: unknown[]; charge: number; multiplicity: number }[];
+    // (ethanol, C2H6O: nine atoms, neutral, no electron unpaired)
+    expect(sent.map((e) => [e.atoms.length, e.charge, e.multiplicity])).toEqual([[3, 0, 1], [9, 0, 1], [3, 0, 1]]);
+    expect(now().running).toMatchObject({ added: "Hydrogens added: C2H6O" });
+    expect(now().running!.asks).toBeUndefined();
+    // (the molecule on the page as it was)
+    expect(st().molecules3d.map((m) => m.atoms.length)).toEqual([3, 3, 3]);
+    for (const k of [1, 2, 3]) end(k);
+    await st().lookAtJobs();
+    await ran;
+    expect(now().ran).toMatchObject({ ok: true, said: "0:01 \u00b7 3 of 3 \u00b7 Hydrogens added: C2H6O" });
+  });
+
+  it("saved as it runs and opened again, is taken as it ran: with the hydrogens it added, or, where it added none, without", async () => {
+    const { st, step } = withBareChain("C", "C", "O");
+    void st().runStep(step);
+    await settle();
+    await settle();
+    const text = workspaceText(st());
+    const open = (added: boolean) => {
+      const saved = readWorkspace(text)!;
+      const at = saved.workflow!.steps.find((s) => s.id === step)!;
+      expect(at.running!.added).toBe("Hydrogens added: C2H6O");
+      if (!added) delete at.running!.added;
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      store.getState().openWorkspace(saved, true);
+      return store.getState;
+    };
+    const again = open(true);
+    for (const k of [1, 2, 3]) end(k);
+    await again().lookAtJobs();
+    await settle();
+    const after = again().steps.find((s) => s.id === step)!;
+    expect([after.running, after.ran!.ok, after.ran!.said]).toEqual([undefined, true, expect.stringMatching(/3 of 3 \u00b7 Hydrogens added: C2H6O$/)]);
+    const before = open(false);
+    await before().lookAtJobs();
+    await settle();
+    expect(before().steps.find((s) => s.id === step)!.ran!.said).not.toContain("Hydrogens added");
+    const all = (...how: boolean[]) => {
+      const t = programEntries(st(), step, "optimise", {}, undefined, ...how);
+      return t && !("why" in t) ? [t.entries.map((e) => e.atoms.length), t.added] : null;
+    };
+    expect([all(), all(false, true), all(false, false), all(true, false)]).toEqual([[[3, 9, 3], "Hydrogens added: C2H6O"], [[3, 9, 3], "Hydrogens added: C2H6O"], [[3, 3, 3], undefined], [[3, 3, 3], undefined]]);
+  });
+
+  it("inside a Repeat, where nothing is asked, gives them too; a step that pairs what comes in, never", () => {
+    const { st, step, doc } = withBareChain("C", "C", "O");
+    doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [step] } as WorkflowStep] }));
+    const t = programEntries(st(), step, "optimise", {});
+    expect(t && !("why" in t) && [t.entries.map((e) => [e.atoms.length, !!e.skeleton]), t.added]).toEqual([[[3, false], [9, false], [3, false]], "Hydrogens added: C2H6O"]);
+    expect((["path-search", "saddle-point", "atom-map", "barrier"] as const).map(asksHydrogens)).toEqual([false, false, false, false]);
+  });
+
   it("answered otherwise once carried out, works out that molecule alone: the others' jobs, done before, taken up as they are", async () => {
     const each = worker.prepare.getMockImplementation()!;
     // (each molecule's own file, as a program is given it)
@@ -2059,6 +2129,21 @@ describe("a step that runs a plugin's program", () => {
       expect(now().ran).toMatchObject({ ok: true, said: expect.stringMatching(/3 of 3 \u00b7 2 reused$/), answered: [{ key: q.key, chosen: ion }] });
     } finally {
       worker.prepare.mockImplementation(each);
+    }
+  });
+
+  it("done at once by its plugin, gives hydrogens that can go on in one way only, and says so", async () => {
+    const decl = PLUGINS.find((p) => p.id === "tightbind")!.steps.find((s) => s.kind === "optimise") as unknown as { programs?: string[] };
+    const was = decl.programs;
+    decl.programs = [];
+    try {
+      const { st, step } = withBareChain("C", "C");
+      worker.run.mockClear();
+      await st().runStep(step);
+      expect(worker.run.mock.calls.map((c) => (c[1] as { atoms: unknown[] }[]).map((e) => e.atoms.length))).toEqual([[3, 8, 3]]);
+      expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "1 of 3 kept \u00b7 Hydrogens added: C2H6" });
+    } finally {
+      decl.programs = was;
     }
   });
 

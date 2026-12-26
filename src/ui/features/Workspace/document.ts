@@ -89,7 +89,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
+import { centresChangedShown, centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
 import { samePage } from "./utils/samePage";
 import { freeOrbitals } from "../../../lib/chem/relation";
@@ -192,6 +192,31 @@ export type PageHeld = Pick<
   WorkspaceDocument,
   "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps" | "relations"
 >;
+
+/**
+ * What becomes of each kind of thing on the page as a file's drawing takes the place of the page's (`replaceModel`): what is drawn, and
+ * what is made of it, goes; what was put beside it - its texts, PDFs, pictures, handwriting, slides and conversations - stays. A kind the
+ * page comes to hold is said here too, or this does not compile.
+ */
+export const AS_REPLACED = {
+  model: "goes",
+  arrows: "goes",
+  pluses: "goes",
+  captions: "goes",
+  relations: "goes",
+  cycles: "goes",
+  shapes: "goes",
+  molecules3d: "goes",
+  sets: "goes",
+  steps: "goes",
+  texts: "stays",
+  textsLost: "stays",
+  pdfs: "stays",
+  pictures: "stays",
+  inks: "stays",
+  slides: "stays",
+  conversations: "stays",
+} as const satisfies Record<keyof PageHeld, "goes" | "stays">;
 
 /** Whether it holds nothing: no structure, arrow, "+" sign or words drawn, no molecule in 3D, no text, no conversation, no workflow. */
 export function isBlankDocument(doc: PageHeld): boolean {
@@ -1194,7 +1219,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...unitsOnto(chem.sgroups, a.sgroups),
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
-      ...(stereoCentre ? { stereoCentre: true } : {}),
+      ...(stereoCentre != null ? { stereoCentre } : {}),
       ...look,
       ...(group ? {} : asBold(a)),
       ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
@@ -1469,7 +1494,10 @@ export function setAtomChemistry(
   // (a charge put by hand stays where it was put while there is a charge - or a radical's dots - to put)
   const marked = (chem.charge ?? 0) !== 0 || !!chem.radical;
   next[index] = { ...rest, el: chem.el, ...chemistry(chem), ...(marked && chargeAt ? { chargeAt } : {}), ...(typed != null ? { typed } : {}) };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  const model = { atoms: next, bonds: doc.model.bonds };
+  // (another element or group on a drawing with depth can make a centre, open: projections/shownByPlace)
+  const other = was.el !== chem.el || was.isotope !== chem.isotope || was.abbrev !== chem.abbrev;
+  return { ...doc, model: other ? centresChangedShown(model, doc.model, id) : model };
 }
 
 /**
@@ -1573,24 +1601,19 @@ export function replaceModel(
   return {
     // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
     ...page,
+    ...Object.fromEntries(Object.entries(AS_REPLACED).flatMap(([kind, how]) => (how === "goes" ? [[kind, []]] : []))),
     // (which record each stack of drawings shows is the view's, not the document's)
     // (a structure of several parts whose number holds one piece only - read so from a file - is that piece alone: utils/joinedParts)
     model: joinsSettled({ atoms: unmarked(next.atoms), bonds: next.bonds.slice() }),
-    arrows: [],
     nextArrowId: 1,
-    pluses: [],
     nextPlusId: 1,
     ...relationsOpened(next.relations, next),
-    captions: [],
     nextCaptionId: 1,
-    shapes: [],
+    nextCycleId: 1,
     nextShapeId: 1,
-    molecules3d: [],
     nextMolecule3dId: 1,
     structureMaps: [],
     nextStructureMapId: 1,
-    sets: [],
-    steps: [],
     wires: [],
     nextWorkflowId: 1,
     aromaticEnabled: false,

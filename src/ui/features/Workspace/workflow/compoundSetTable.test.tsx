@@ -61,10 +61,10 @@ describe("the table of a PDF's compounds", () => {
   });
 
   it("says of a row whose drawing states stereo its SMILES does not write that it does: in the SMILES's tip and in the text copied", async () => {
-    // (penta-2,3-diene drawn one hand, a methyl on a wedge: Meno's SMILES does not write the axis. Ethanol states nothing)
+    // (penta-2,3-diene drawn in both hands, a methyl on a wedge at an end in an AND group: Meno's SMILES writes neither. Ethanol states nothing)
     const diene = row("CC=C=CC", 1, "1");
     const [, , , c4, c5] = diene.model.atoms;
-    const wedged = { ...diene, model: { ...diene.model, bonds: diene.model.bonds.map((b) => (b.a === c4.id && b.b === c5.id ? { ...b, stereo: "up" as const, narrow: c4.id } : b)) } };
+    const wedged = { ...diene, model: { ...diene.model, atoms: diene.model.atoms.map((a) => (a.id === c4.id ? { ...a, stereoGroup: { kind: "and" as const, n: 1 } } : a)), bonds: diene.model.bonds.map((b) => (b.a === c4.id && b.b === c5.id ? { ...b, stereo: "up" as const, narrow: c4.id } : b)) } };
     const { html, press } = tableOf([wedged, row("CCO", 2, "2")]);
     expect(html).toContain('title="CC=C=CC\nstereo drawn, not written here"');
     expect(html).toContain('title="CCO"');

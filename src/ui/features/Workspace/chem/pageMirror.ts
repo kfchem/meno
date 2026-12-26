@@ -26,6 +26,9 @@ import { facesShown } from "./facesDrawn";
 import { identityInputOf } from "./identityOf";
 import { placesSaid, type StructurePlace } from "./placesSaid";
 import { cisAt, senseAt } from "../../../../lib/chem/perception/stereo/from3d";
+import { inSmallRing } from "../../../../lib/chem/perception/stereo/candidates";
+import { movingCN } from "../../../../lib/chem/perception/stereo/movingCN";
+import { symmetryOrbits } from "../../../../lib/layout/canonical";
 import { sideOfLine, torsionSense } from "../../../../lib/chem/perception/stereo/geometry";
 
 /** A drawing seen in a mirror: each wedge turned over (up for down), each depth turned (a cage drawn in perspective). */
@@ -176,6 +179,29 @@ export function arrangementsMade(c: Pick<Conformers, "frames">, part: Model): { 
     otherwise: (input.arrangements ?? []).filter((x) => !c.frames.every((f) => kept(f, x))).map((x) => x.metal),
     open: part.atoms.flatMap((a, i) => (arrangementMarked(a, part.atoms, part.bonds) ? [i] : [])),
   };
+}
+
+/**
+ * The C=N of `part` that are asked about nowhere, their E and Z being none of their own (perception/stereo/movingCN: an imine's N-H, an
+ * amidine's), and that the drawing gives no side of - its H not drawn, or drawn in line: what is made in 3D stands on one side all the
+ * same, and nobody chose it. By their two atoms' places in the drawing; none in a small ring, nor with two groups alike at an end.
+ */
+export function sidesNotGiven(part: Model): [number, number][] {
+  const { input } = identityInputOf(part);
+  const hs = (i: number) => input.atoms[i].hs ?? 0;
+  let orbit: number[] | null = null;
+  const twoSided = (end: number, other: number) => {
+    const on = input.bonds.flatMap((b) => (b.a === end && b.b !== other ? [b.b] : b.b === end && b.a !== other ? [b.a] : []));
+    if (on.length === 2) {
+      orbit ??= symmetryOrbits(input).orbit;
+      return orbit[on[0]] !== orbit[on[1]];
+    }
+    return on.length + hs(end) > 0 && hs(end) < 2;
+  };
+  return [...movingCN(input.atoms, input.bonds).keys()].flatMap((k): [number, number][] => {
+    const { a, b, stereo } = input.bonds[k];
+    return stereo || inSmallRing(input, k) || !twoSided(a, b) || !twoSided(b, a) ? [] : [[a, b]];
+  });
 }
 
 /** A frame's place of atom `i`. */

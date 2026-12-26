@@ -16,6 +16,7 @@ import { captionBox } from "./utils/extent";
 import { drawWordsOffered, wordsForField } from "./utils/drawWords";
 import { putDownSmiles } from "./utils/quickAddSmiles";
 import { structureFromSmiles } from "./chem/fromSmiles";
+import { resolve } from "./chem/resolve";
 
 // (a plugin that looks names up, where a test asks for one; and what it is sent)
 const online = vi.hoisted(() => ({ takes: "", sent: [] as string[] }));
@@ -75,6 +76,23 @@ describe("the field opened with words", () => {
   it("draws a name the dictionary has without asking anything of anyone", async () => {
     const r = await opened("DMAP");
     expect([r.smiles, r.named]).toEqual([[], ["DMAP"]]);
+  });
+
+  it("draws a peptide's line of symbols from its SMILES", async () => {
+    const r = await opened("H-Ala-Gly-OH");
+    expect([r.smiles.length, r.named]).toEqual([1, []]);
+    expect(resolve(r.smiles[0], "molecule").readings[0]).toMatchObject({ as: "smiles", formula: "C5H10N2O3" });
+  });
+
+  it("takes one-letter symbols alone, which may be a name, for no peptide by itself: EDTA waits for Enter", async () => {
+    const r = await opened("EDTA");
+    expect([r.smiles, r.named, r.field]).toEqual([[], [], "EDTA"]);
+  });
+
+  it("nor where a plugin looks names up: TNT waits, and is not sent", async () => {
+    online.takes = "TNT";
+    const name = await opened("TNT").finally(() => (online.takes = ""));
+    expect([name.smiles, name.named, name.field, online.sent]).toEqual([[], [], "TNT", []]);
   });
 
   it("takes none of several readings by itself: NBS waits for the choice", async () => {

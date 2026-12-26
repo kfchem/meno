@@ -65,7 +65,7 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   // (an element's symbol is a group only on an atom - C, methyl; alone it is a SMILES, read as before)
   if (on !== "atom" && (others || r.as === "element")) return null;
   const g = r.as === "element" ? elementGroup(r) : r;
-  if (on !== "point" || g.as === "ring") return g;
+  if (on !== "point" || g.as === "ring" || g.as === "peptide") return g;
   const whole: GroupStructure = { ...g.group, attach: [] };
   return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
 }

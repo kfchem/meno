@@ -98,9 +98,9 @@ async function page(has: (d: WorkspaceDocument) => WorkspaceDocument) {
   unmounts.push(async () => act(async () => root.unmount()));
   const st = () => store.getState();
   st().selectAll();
-  /** One way out of the page: what it drew, and the notice it gave. */
-  const by = async (way: Way): Promise<{ drawn: string; said: string | null; failed: string | null }> => {
-    useNotices.setState({ notices: [] });
+  /** One way out of the page: what it drew, and the notice it gave - `after` others, what was said of them not cleared. */
+  const by = async (way: Way, after = false): Promise<{ drawn: string; said: string | null; failed: string | null }> => {
+    if (!after) useNotices.setState({ notices: [] });
     failed.length = 0;
     drawnOn.length = 0;
     out.files.clear();
@@ -121,7 +121,7 @@ async function page(has: (d: WorkspaceDocument) => WorkspaceDocument) {
     if (way === "svg") drawn = String(out.files.get("/pages/page.svg") ?? "").replace(/<metadata[\s\S]*?<\/metadata>/g, "");
     if (way === "png") drawn = drawnOn.join("").replace(/<metadata[\s\S]*?<\/metadata>/g, "");
     if (way === "pdf") drawn = out.files.has("/pages/page.pdf") ? new TextDecoder("latin1").decode(out.files.get("/pages/page.pdf") as Uint8Array) : "";
-    const notices = useNotices.getState().notices;
+    const notices = useNotices.getState().notices.filter((n) => n.of !== "tab 2");
     expect(notices.length).toBeLessThan(2);
     expect(notices.map((n) => n.title)).toEqual(notices.map(() => titled[way]));
     return { drawn, said: notices[0]?.text ?? null, failed: failed[0] ?? held.files!.error };
@@ -154,7 +154,7 @@ describe("what lies on the page, on each way out of it", () => {
         continue;
       }
       if (lacks) {
-        expect([kind, said, failed]).toEqual([kind, `${way === "pdf" ? "Left out of the PDF: a" : "A"} ${NAMES[kind]}${way === "pdf" ? "" : " on the page"}.`, null]);
+        expect([kind, said, failed]).toEqual([kind, `A ${NAMES[kind]} on the page.`, null]);
       } else {
         expect([kind, said, failed]).toEqual([kind, null, null]);
         expect([kind, drawn !== bare && drawn !== ""]).toEqual([kind, true]);
@@ -162,6 +162,22 @@ describe("what lies on the page, on each way out of it", () => {
     }
     expect(walked.length).toBe(Object.keys(ONE).length - APART.length);
   }, 60_000);
+
+  it("is said of the way out last taken alone: the next one's in its place, and gone where that leaves nothing out", async () => {
+    const p = await page((d) => ONE.texts(d));
+    // (the workspace in front, whose tab the print's is; what another's page left out stays said beside it)
+    useNotices.setState({ front: "tab", notices: [{ id: "not-in tab 2", title: "Not in the print", text: "A text on the page.", stays: true, of: "tab 2" }] });
+    const said = () => useNotices.getState().notices.filter((n) => n.of !== "tab 2").map((n) => n.title);
+    for (const way of ["print", "png", "pdf", "copy", "svg"] as const) {
+      await p.by(way, true);
+      expect(said()).toEqual([titled[way]]);
+    }
+    p.store.setState({ ...withNothingSelected(p.st()), sel: { atoms: new Set(p.st().model.atoms.map((a) => a.id)), bonds: new Set() } });
+    await p.by("copy", true);
+    expect(said()).toEqual([]);
+    expect(useNotices.getState().notices.map((n) => n.of)).toEqual(["tab 2"]);
+    useNotices.setState({ front: null });
+  }, 30_000);
 
   it("is said in one line, each kind by its count: of what is selected, and of a print what lies in its frame", async () => {
     const p = await page((d) => ONE.steps(OF.slides!(ONE.pdfs({ ...ONE.texts(d), sets: [set({ id: 90, table: TABLE }), set({ id: 91, table: TABLE })] }))));

@@ -76,6 +76,17 @@ describe("atom stereo parity, as the CTfile text defines it", () => {
     expect(atomParities(plain).size).toBe(0);
   });
 
+  it("is that of the centre, not of an atom hydrogen bonds bring as many lines to, the end a wedge is narrow at not said", () => {
+    const m = centreWith([{ el: "O", deg: 90 }, { el: "Cl", deg: 210 }, { el: "Br", deg: 330 }], 0, "up");
+    const o = m.atoms.find((a) => a.el === "O")!;
+    // (the wedge written from its O, which has two waters held to it: three lines there as at the centre)
+    const turned = m.bonds.map((b) => (b.stereo ? { ...b, a: o.id, b: 1, narrow: undefined } : b));
+    const waters = [90, 91].map((id, k) => ({ ...o, id, x: o.x + k * 2 - 1, y: o.y + 1 }));
+    const held = waters.map((w) => ({ a: o.id, b: w.id, order: 1 as const, hydrogen: true }));
+    expect(atomParities({ ...m, atoms: [...m.atoms, ...waters], bonds: [...turned, ...held] })).toEqual(atomParities(m));
+    expect(atomParities(m).get(1)).toBeDefined();
+  });
+
   it("is written in the atom block: V2000's sss, the third field after the symbol, and V3000's CFG", () => {
     const m = centreWith([{ el: "F", deg: 90 }, { el: "Cl", deg: 210 }, { el: "Br", deg: 330 }], 0, "up");
     const p = atomParities(m).get(1)!;

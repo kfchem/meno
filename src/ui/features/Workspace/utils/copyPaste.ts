@@ -1306,15 +1306,6 @@ function readStereo(given: unknown, atoms: number, bonds: number): Carried3D["st
   return { atoms: a, bonds: b, ...(chosen ? { chosen } : {}), ...(shown ? { shown } : {}), ...(anySaid ? { said } : {}) };
 }
 
-/**
- * Whether plain text could be a SMILES: one word of the characters one is
- * written in. Meno's own reader has the last word on it (lib/chem/smiles).
- */
-export function looksLikeSmiles(text: string): boolean {
-  const t = text.trim();
-  return t.length > 0 && t.length < 5000 && /^[A-Za-z0-9@+\-=#$%:.()[\]/\\*~>]+$/.test(t);
-}
-
 /** How far a paste asked for where the last one was goes on from it: down and to the right, by half a bond. */
 export const PASTE_STEP = NOMINAL_BOND_LENGTH / 2;
 

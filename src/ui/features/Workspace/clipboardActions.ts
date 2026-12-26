@@ -34,6 +34,7 @@ import { markOfKey } from "./utils/markPlaces";
 import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
+import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { tableAsText } from "./utils/tableOnClipboard";
@@ -220,7 +221,7 @@ export function useClipboardActions(
       }
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
-      if (lacks) useNotices.getState().show({ id: "not-in-the-copy", title: "Not in the copied picture", text: lacks });
+      sayNotIn("Not in the copied picture", lacks);
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
       if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });

@@ -237,7 +237,7 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
         : [],
     );
     const left = (Array.isArray(k.left) ? k.left : []).flatMap((f: Partial<Record<keyof LeftJobEntry, unknown>> | null): LeftJobEntry[] =>
-      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
+      typeof f?.name === "string" && notedName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(keptName(f.name) && typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
     );
     return [{ job: k.job, files, ...(left.length ? { left } : {}) }];
   });
@@ -245,6 +245,13 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
 
 /** Whether `name` is one a job's kept file may have (src-tauri keptjobs.rs `kept_name`): in its work folder, or one of its logs. */
 export const keptName = (name: string) => name === "log.txt" || name === "after.txt" || (name.startsWith("work/") && IN_FOLDER.test(name.slice(5)));
+
+/**
+ * Whether `name` is one a note of what was not kept of a job may have (./keptJobs; src-tauri keptjobs.rs `UnreadJobFile`): a
+ * kept file's, its work folder itself - not looked through, or with more in it than Meno looks at - or the nearest text to a
+ * name no kept file can have (jobs.rs `Told.unnamed`). Nothing is looked for, or written, by such a name.
+ */
+const notedName = (name: string) => keptName(name) || name === "work" || (name.startsWith("work/") && name.length > "work/".length);
 
 /** A molecule in 3D a set or a run keeps, read as the page's are; none where it does not read. */
 function carriedMolecule(m: unknown): Omit<Molecule3D, "id" | "at">[] {
@@ -398,6 +405,7 @@ function readRunning(v: unknown): StepRunning | undefined {
   const over = (r as { over?: unknown }).over;
   const note = (r as { note?: unknown }).note;
   const paired = (r as { paired?: unknown }).paired;
+  const added = (r as { added?: unknown }).added;
   const adopted = adoptedIn((r as { adopted?: unknown }).adopted);
   // (those its plugin refused as it prepared the others' jobs: kept to be said failed when it ends)
   // (and those the chemist's answers set aside, to be said so)
@@ -420,6 +428,7 @@ function readRunning(v: unknown): StepRunning | undefined {
         ...(typeof over === "string" && over ? { over: over.slice(0, 300) } : {}),
         ...(typeof note === "string" && note ? { note: note.slice(0, 300) } : {}),
         ...(typeof paired === "string" && paired ? { paired: paired.slice(0, 300) } : {}),
+        ...(typeof added === "string" && added ? { added: added.slice(0, 300) } : {}),
         ...(refused.length ? { refused } : {}),
         ...(passed.length ? { passed } : {}),
         ...(asks ? { asks } : {}),

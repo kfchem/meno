@@ -6,9 +6,12 @@
  * `protonationSites`, chem/protonate `protonationOf`), all its sites
  * together, one question for an entry; answered, it goes on with its
  * hydrogens as *Add hydrogens* would put them. Nothing is chosen for the
- * chemist: one not answered waits.
+ * chemist: one not answered waits. One that can take its hydrogens in one
+ * way only, where there is nothing to choose, is given them first, and that
+ * is said (`hydrogensGiven`).
  */
 import { HYDROGEN_BOND } from "../chem/bondedOut";
+import { hydrogensAddedSaid, withHydrogensOneWay } from "../chem/hydrogensOneWay";
 import { drawnAs, moleculeProtonated, protonationOf, type Protonation } from "../chem/protonate";
 import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { reactionText } from "../../../../lib/chem/reactionMap";
@@ -92,8 +95,8 @@ function aloneAs(m: Molecule3D, e: SetEntry): Molecule3D {
   return { ...rest, atoms: m.atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })) };
 }
 
-/** An entry with its molecule's hydrogens put on: where it stands in its set and what it was made from as before; its energy, and all a calculation said of it without them, not. */
-function entryWhole(e: SetEntry, m: Molecule3D, said: string): SetEntry {
+/** An entry with its molecule's hydrogens put on: where it stands in its set and what it was made from as before; its energy, and all a calculation said of it without them, not. `said`, the form chosen and by whom, where one was. */
+function entryWhole(e: SetEntry, m: Molecule3D, said?: string): SetEntry {
   const [whole] = setEntries([m], "molecules");
   const labels = Object.fromEntries(Object.entries(e.properties ?? {}).filter(([, p]) => p.label));
   return {
@@ -105,8 +108,27 @@ function entryWhole(e: SetEntry, m: Molecule3D, said: string): SetEntry {
     ...(e.frame != null ? { frame: e.frame } : {}),
     ...(e.last ? { last: e.last } : {}),
     ...(e.madeOf ? { madeOf: e.madeOf } : {}),
-    properties: { ...labels, [PROTONATION_CHOSEN]: { value: said, unit: "none", label: true, status: "computed" } },
+    properties: { ...labels, ...(said ? { [PROTONATION_CHOSEN]: { value: said, unit: "none", label: true, status: "computed" } } : {}) },
   };
+}
+
+/**
+ * Entries, those without their hydrogens that can take them in one way only
+ * given them (chem/hydrogensOneWay), and what was added in one line
+ * (`added`), for a step to say; the others as they came, in their places.
+ * A compound's conformers are given them together or not at all: they have
+ * the same atoms.
+ */
+export function hydrogensGiven(entries: readonly SetEntry[], molecules: readonly Molecule3D[]): { entries: SetEntry[]; added?: string } {
+  if (!entries.some((e) => e.skeleton)) return { entries: [...entries] };
+  const whole = entries.map((e) => {
+    const of = e.skeleton ? molecules.find((m) => m.id === e.from) : undefined;
+    return of ? withHydrogensOneWay(aloneAs(of, e)) : null;
+  });
+  const without = new Set(entries.flatMap((e, i) => (e.skeleton && !whole[i] ? [e.compound] : [])));
+  const given = whole.map((m, i) => (without.has(entries[i].compound) ? null : m));
+  const added = hydrogensAddedSaid(given.filter((m) => m !== null));
+  return { entries: entries.map((e, i) => (given[i] ? entryWhole(e, given[i]) : e)), ...(added ? { added } : {}) };
 }
 
 /**
@@ -114,7 +136,8 @@ function entryWhole(e: SetEntry, m: Molecule3D, said: string): SetEntry {
  * about: each that can be given them in more ways than one. The others that
  * have none are left as they are, for the step to refuse as it does:
  * one whose bond orders are not known, that has some hydrogens already, or
- * that has one form alone, where there is nothing to choose.
+ * that has one form alone, where there is nothing to choose, and was not
+ * given its hydrogens for all that (`hydrogensGiven`).
  */
 export function hydrogensAsked(entries: readonly SetEntry[], molecules: readonly Molecule3D[], asking: Asking): HydrogensNow {
   if (!entries.some((e) => e.skeleton)) return { entries: [...entries], refused: [] };

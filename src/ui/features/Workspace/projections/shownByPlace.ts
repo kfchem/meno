@@ -11,10 +11,12 @@
  * as it was drawn (lib/chem/perception/projection/cageWords). Drawn elsewhere it can be off from where the compound's own drawing has it, and
  * be read as the other epimer: Clean-up draws a methyl on some of these atoms with a wedge, or with the cage a little otherwise. So a centre
  * the bond makes with its groups at no such place - on a boat, a ring of five, a ring that looks flat - is said to be shown by nothing
- * (`stereoCentre` false): open, and marked so. What Clean-up draws is said by Clean-up, and never asked here.
+ * (`stereoCentre` false): open, and marked so. What Clean-up draws is said by Clean-up, and never asked here; a centre open before it is open after.
  *
  * A bond drawn by no one's hand says nothing wherever it stands: a group typed with an atom selected goes out where there is room, and the bond
- * of a C=O made single lies between the two places, where the double bond was. A centre such a bond makes is open, and marked, too.
+ * of a C=O made single lies between the two places, where the double bond was. A centre such a bond makes is open, and marked, too. So is one
+ * made by another element or group in the place of a cage's atom, or of a group on it - one of two methyls alike made an OH: neither place was
+ * anyone's word for the group now there. An open centre keeps its mark as it is cleaned up, drawn flat and back.
  */
 import { decidingOf } from "../../../../lib/chem/isomers";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -70,17 +72,31 @@ function leftOpenBy(part: Model): number[] {
  * group typed or its order made single.
  */
 export function centresMadeShown(model: Model, before: Model, a: number, b: number, drawn = true): Model {
-  if (!before.atoms.some((x) => (x.id === a || x.id === b) && x.z != null)) return model;
-  const part = structureWith(model, a);
+  return madeShown(model, before, [a, b], drawn);
+}
+
+/** `model`, its atom `id` made another element or group just now: where that makes a centre, said as by a bond no hand drew - at the atom itself and, where it is a group on another, at that one. */
+export function centresChangedShown(model: Model, before: Model, id: number): Model {
+  if (!before.atoms.some((x) => x.z != null)) return model;
+  const was = new Set(unwedgedIn(structureWith(before, id)).map((x) => x.id));
+  if (unwedgedIn(structureWith(model, id)).every((x) => was.has(x.id))) return model;
+  const near = before.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+  return madeShown(model, before, near.length === 1 ? [id, near[0]] : [id], false);
+}
+
+/** `centresMadeShown`, of a change at the atoms `at`. */
+function madeShown(model: Model, before: Model, at: readonly number[], drawn: boolean): Model {
+  const ends = new Set(at);
+  if (!before.atoms.some((x) => ends.has(x.id) && x.z != null)) return model;
+  const part = structureWith(model, at[0]);
   // (the atoms there were: a group typed is Meno's drawing, its own centres said by it)
   const had = new Set(before.atoms.map((x) => x.id));
   const centres = unwedgedIn(part).filter((x) => had.has(x.id));
   if (!centres.length) return model;
-  const parts = [a, b].filter((end) => had.has(end)).map((end) => structureWith(before, end));
+  const parts = at.filter((end) => had.has(end)).map((end) => structureWith(before, end));
   const was = new Set(parts.flatMap(unwedgedIn).map((x) => x.id));
   const open = new Set(parts.flatMap(leftOpenBy));
   // (an end that was no centre says nothing by a word left at it - a group taken off, and another drawn; nor one a bond drawn before left open)
-  const ends = new Set([a, b]);
   const made = centres.filter((x) => (ends.has(x.id) && (!was.has(x.id) || x.stereoCentre === false)) || (x.stereoCentre == null && !open.has(x.id)));
   if (!made.length) return model;
   const place = placeIn(part);

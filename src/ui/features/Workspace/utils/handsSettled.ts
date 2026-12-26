@@ -9,6 +9,7 @@
 import { identity, type IdentityInput } from "../../../../lib/chem/identity";
 import type { SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
+import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { partOf } from "../chem/cleanUp";
 import type { Model } from "../store/types";
 import { drawingKey, hash, structureInputOf } from "../workflow/entries";
@@ -21,7 +22,7 @@ const isObject = (v: unknown): v is Saved => typeof v === "object" && v !== null
 function mayState(m: Saved): boolean {
   if (!Array.isArray(m.atoms) || !Array.isArray(m.bonds)) return false;
   const count = new Map<unknown, number>();
-  for (const b of m.bonds) if (isObject(b)) for (const x of [b.a, b.b]) count.set(x, (count.get(x) ?? 0) + 1);
+  for (const b of m.bonds) if (isObject(b) && ofTheStructure({ hydrogen: b.hydrogen === true })) for (const x of [b.a, b.b]) count.set(x, (count.get(x) ?? 0) + 1);
   if (m.atoms.some((a) => isObject(a) && isObject(a.abbrev) && /"stereo":"(up|down)"/.test(JSON.stringify(a.abbrev)))) return true;
   return m.bonds.some((b) => isObject(b) && (b.stereo === "up" || b.stereo === "down") && [5, 6].includes(count.get(b.narrow ?? b.a) ?? 0));
 }

@@ -10,7 +10,7 @@ import type { Bond } from "../store/types";
 import { degrees, freshNarrowEnd, narrowEnd } from "../chem/drawing";
 import { doubleBondSides } from "../../../../lib/chem/doubleSides";
 import { dBlockMetal } from "../../../../lib/chem/perception/elements";
-import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 
 export type BondKindName = "single" | "double" | "triple" | "quadruple" | "wedge" | "hashed-wedge" | "wavy" | "bold" | "hashed" | "dashed" | "dative";
 
@@ -112,7 +112,7 @@ export function singleRoundPatch(b: Pick<Bond, "a" | "b" | "stereo" | "display" 
 }
 
 type At = { id: number; x: number; y: number; el?: string; charge?: number; hs?: number };
-type Link = { id: number; a: number; b: number };
+type Link = { id: number; a: number; b: number; hydrogen?: boolean };
 
 /**
  * The end a wedge or hashed wedge freshly given to `b` is narrow at (chem/drawing `freshNarrowEnd`): its stereocentre where only one end is
@@ -143,7 +143,7 @@ export function doubleSideAuto(b: Link, atoms: readonly At[], bonds: readonly (L
   if (!index.has(b.a) || !index.has(b.b)) return "center";
   // (the bonds in their order, as the drawing takes them: the one asked about - written as it is asked, and after the rest where
   //  they do not hold it - as a double bond whose side Meno chooses, every other as it is, its own side not asked for)
-  const drawn = bonds.filter((x) => index.has(x.a) && index.has(x.b));
+  const drawn = bonds.filter((x) => ofTheStructure(x) && index.has(x.a) && index.has(x.b));
   if (!drawn.some((x) => x.id === b.id)) drawn.push(b);
   const sides = doubleBondSides(
     atoms.map((a) => ({ x: a.x, y: a.y, el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })),

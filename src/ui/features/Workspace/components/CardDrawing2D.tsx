@@ -10,6 +10,7 @@ import type { Rect } from "../pageGl/hits";
 import type { Model } from "../store/types";
 import { EYE_HEIGHT } from "../utils/page";
 import { Bonds2D } from "./Bonds2D";
+import { inkStrength } from "./drawnInk";
 import { DrawnLayoutContext, useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import Fills2D from "./Fills2D";
 import JoinCaps2D from "./JoinCaps2D";
@@ -43,7 +44,6 @@ export default function CardDrawing2D({ part, like, rect, order, opacity }: { pa
   level.current = opacity;
   useEffect(() => invalidate(), [opacity, drawn, invalidate]);
   const inks = useRef<THREE.Group>(null!);
-  const told = useRef(-1);
   useFrame(() => {
     inks.current.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
@@ -51,20 +51,9 @@ export default function CardDrawing2D({ part, like, rect, order, opacity }: { pa
       // (each layer in the order it has on the page, all of them between the card's boxes and its words)
       const was = (o.userData.orderWas ??= o.renderOrder) as number;
       o.renderOrder = order + 0.5 + was / 100;
-      // (as strong as the card: the drawing's own thinning of a line kept - components/drawnInk)
-      const ink = m.userData.inkWas as { opacity: number; transparent: boolean } | undefined;
-      if (ink) {
-        ink.opacity = level.current;
-        ink.transparent = true;
-      } else m.opacity = level.current;
-      if (!m.transparent) {
-        m.transparent = true;
-        m.needsUpdate = true;
-      }
+      // (as strong as the card, from its first frame on)
+      inkStrength(m, level.current);
     });
-    // (the drawing's ink takes its strength up a frame after it is told)
-    if (told.current !== level.current) invalidate();
-    told.current = level.current;
   });
   return (
     <group position={[(rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2, NEAR]}>

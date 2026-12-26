@@ -671,8 +671,11 @@ function SmilesField({
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
   const shown = fieldRows(readings, lookable, group);
   const { offered, rows } = shown;
-  const [choice, setChoice] = useState(0);
-  const at = Math.min(choice, Math.max(0, rows - 1));
+  // (nothing Enter could do: refused, or a peptide's line with a symbol that is not known, and nothing else read or to be looked up)
+  const notRead = refused ?? (rows ? undefined : beside);
+  // (none chosen: the row the field begins at, ./quickAddSmiles `fieldRows`)
+  const [choice, setChoice] = useState<number | null>(null);
+  const at = Math.min(choice ?? shown.first, Math.max(0, rows - 1));
   const lookupChosen = lookable && at === offered.length;
   const chosen: FieldReading | undefined = lookupChosen ? undefined : offered[at];
   // (what a lookup came to - going, found several to choose from, or said - for the text it was asked for; and which found is chosen)
@@ -703,7 +706,7 @@ function SmilesField({
   useEffect(() => {
     if (!seed) return;
     setText(seed.text);
-    setChoice(0);
+    setChoice(null);
     setError(null);
     setNeeds(null);
   }, [seed]);
@@ -799,8 +802,8 @@ function SmilesField({
   const enter = () => {
     const smiles = text.trim();
     // (a group refused: nothing drawn - its chip says why)
-    if (!smiles || busy || going || reading.current || refused) return;
-    const does = enterDoes(shown, choice, !!several, group);
+    if (!smiles || busy || going || reading.current || notRead) return;
+    const does = enterDoes(shown, at, !!several, group);
     if (does === "group" && group) onGroup!.draw(group);
     else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
     else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
@@ -809,17 +812,22 @@ function SmilesField({
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
     else if (does === "look up") lookUp(smiles);
     else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
+    // (a peptide's line: its SMILES, laid out and put down as one typed is)
+    else if (does === "peptide" && chosen?.as === "peptide") read(chosen.smiles);
     else read(smiles);
   };
   // (words it was opened with, entered once they stand in the field: read as typed ones are - but nothing goes out on its own, and of
-  //  several readings none is taken for the chemist: those wait there for a choice and for Enter)
+  //  several readings none is taken for the chemist: those wait there for a choice and for Enter. A peptide's one-letter symbols are
+  //  no reading beside another - DMAP is the dictionary's - and not taken for the chemist alone: EDTA)
   const entered = useRef(false);
   useEffect(() => {
     if (!seed?.enter || entered.current || text !== seed.text) return;
     entered.current = true;
-    if (offered.length < 2 && !lookupChosen) enter();
+    const sure = offered.filter((r) => !(r.as === "peptide" && r.letters)).length;
+    const waits = lookupChosen || sure > 1 || (offered.length > 0 && !sure);
+    if (!waits) enter();
     // (nothing entered: there is a choice to make, or what cannot be put there to say)
-    if (offered.length >= 2 || lookupChosen || refused) onWaits?.();
+    if (waits || notRead) onWaits?.();
   });
   // (and what could not be drawn is said)
   useEffect(() => {
@@ -844,7 +852,7 @@ function SmilesField({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          setChoice(0);
+          setChoice(null);
           setError(null);
           setNeeds(null);
           // (another text: a lookup under way for the last is let go, and what it found with it)

@@ -127,6 +127,17 @@ describe("a picture whose letters come late", () => {
   }, 60_000);
 });
 
+describe("a typeface of the computer's own whose file comes last", () => {
+  it("is waited for by an SVG that carries its letters, which are Meno's where that typeface has none", async () => {
+    late = ["Own"];
+    const file = written(words["a typeface of the computer's own"]);
+    await askedFor(1);
+    expect(await over(file)).toBe(false);
+    letGo.forEach((go) => go());
+    expect(await file).toContain("@font-face{font-family:'IBM Plex Sans JP'");
+  }, 60_000);
+});
+
 describe("a picture whose letters never come", () => {
   it("is made all the same, its words text: copied in each typeface, bold and italic, and exported", async () => {
     late = [JAPANESE];

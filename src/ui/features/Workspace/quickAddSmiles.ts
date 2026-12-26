@@ -94,10 +94,14 @@ export type PartTyped = { read: (text: string) => { readings: PartReading[]; fir
  * where a lookup is offered beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
+ * `first`: the row chosen until another is - the first, but the lookup's where
+ * the text reads as nothing but a peptide's one-letter symbols: EDTA, DTT and
+ * TNT are names to nearly all who type them.
  */
-export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "template" || r.as === "part") || lookable ? readings : [];
-  return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
+export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number; first: number } {
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part") || lookable ? readings : [];
+  const named = lookable && offered.every((r) => r.as === "peptide" && r.letters);
+  return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : 0 };
 }
 
 /**
@@ -135,6 +139,10 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * ring of 5*, or *Ring of 5 with this atom* where the atom is in no ring yet: utils/grow `spiroBeside`). Where the atom has room for the first alone, why the second is not offered (`beside`), said as
  * what is refused is; Enter draws the first all the same.
  *
+ * A peptide's line of symbols (chem/resolve) is drawn on its own, wherever the field is aimed; one of one-letter symbols comes after
+ * whatever else the text is, a group too. Where a symbol of a line is not known, that is said the same way (`beside`), with no
+ * reading: a name such as Glu-urea-Lys may still be looked up.
+ *
  * A template's name (`templates`), typed as it was given, is the template first, and what else the text is beside it - never refused,
  * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
  *
@@ -169,10 +177,11 @@ function structureReadings(text: string, named: boolean, typed?: GroupTyped): Fi
     const why = typed.refused?.(orbital) ?? null;
     return why ? { readings: [], group: orbital, refused: { head: orbitalName(form), headIsFormula: false, why } } : { readings: [orbital], group: orbital, refused: null };
   }
-  const molecules = named ? resolve(text, "molecule").readings : [];
+  const { readings: molecules, problem } = named ? resolve(text, "molecule") : { readings: [], problem: undefined };
+  const letters = molecules.filter((r) => r.as === "peptide" && r.letters);
   const inRing = () => typed?.inRing?.() ?? false;
-  const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > 0, inRing) : null;
-  if (!read || !typed) return { readings: molecules, group: null, refused: null };
+  const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > letters.length, inRing) : null;
+  if (!read || !typed) return { readings: molecules, group: null, refused: null, ...(problem ? { beside: { head: text.trim(), headIsFormula: false, why: problem } } : {}) };
   if ("problem" in read) return { readings: [], group: null, refused: { head: "SMILES", headIsFormula: false, why: read.problem } };
   const refused = refusedAs(read, typed);
   if (refused) return { readings: [], group: read, refused };
@@ -181,7 +190,7 @@ function structureReadings(text: string, named: boolean, typed?: GroupTyped): Fi
     const beside = refusedAs(spiro, typed);
     return beside ? { readings: [read], group: read, refused: null, beside } : { readings: [read, spiro], group: read, refused: null };
   }
-  return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...groupsBeside(text, typed.on), ...molecules] : [read], group: read, refused: null };
+  return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...groupsBeside(text, typed.on), ...molecules] : [read, ...letters], group: read, refused: null };
 }
 
 /** `r` as its chip says it where it cannot go where the field is aimed, or null where it can. */
@@ -193,7 +202,7 @@ function refusedAs(r: GroupReading, typed: GroupTyped): Refused | null {
 }
 
 /** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "group" | "beside" | "spiro" | "template" | "part" | "found" | "look up" | "named" | "smiles";
+export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -208,6 +217,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
   if (r?.as === "ring" && r !== group) return "spiro";
+  if (r?.as === "peptide") return "peptide";
   // (a group beside the first, joined where that would be; a molecule is attached by none of its atoms)
   if (r?.as === "label" && r !== group && r.group.attach.length) return "beside";
   return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "part" ? "part" : r?.as === "label" ? "named" : "smiles";
@@ -238,11 +248,16 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
   return step ? `${step}.` : null;
 }
 
+/** The longest line of a peptide written out in its chip, in characters. */
+const LINE_SHOWN = 24;
+
 /** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; one the atom is itself in, its name alone; a template, the name it was given and its formula; a part of an entry, its name. */
 export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
+  // (the line with the ends it was read with; a long one, which would push its formula out of the chip, by its length)
+  if (r.as === "peptide") return { head: r.label.length > LINE_SHOWN ? `${r.ring ? "Cyclic peptide" : "Peptide"} of ${r.residues} residues` : r.label, headIsFormula: false, formula: r.formula };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: (r.as === "label" && !r.name && sameFormula(r.label, r.formula)) || (r.as === "ring" && r.spiro) ? null : r.formula };

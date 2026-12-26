@@ -23,8 +23,8 @@ export const CHOOSE = "Choose...";
 /** The chevron on them (pageGl/icons). */
 export const CHOOSE_ICON = "chevron-down";
 
-/** A row of it: its place among what came in, from 0, and what is open in it; `there` how present, `out` how far its answers are out, 0 to 1, and what they are; `onPage`, its structure can be shown on the page; `proposed`, what a conversation proposes for it, and `block`, how much of the row that takes now, in page px, under its answers. Of a PDF's compounds: the page's own figures over it, and how much of the row they take now, what it is called there, and `several`, structures asked about together, of which none is drawn in the row. */
-export type QuestionRow = RowNow & { place: number; said: string; there: number; onPage: boolean; going?: boolean; out?: number; offered?: Offered; proposed?: ProposedShown; block?: number; figures?: { laid: readonly FigureLaid[]; high: number; called: readonly (string | undefined)[] }; named?: string; several?: true };
+/** A row of it: its place among what came in, from 0, and what is open in it; `there` how present, `out` how far its answers are out, 0 to 1, and what they are; `onPage`, its structure can be shown on the page; `open`, how much taller its open answers make it now, in page px, where `more` is not that beside its figures and its block; `proposed`, what a conversation proposes for it, and `block`, how much of the row that takes now, in page px, under its answers. Of a PDF's compounds: the page's own figures over it, and how much of the row they take now, what it is called there, and `several`, structures asked about together, of which none is drawn in the row. */
+export type QuestionRow = RowNow & { place: number; said: string; there: number; onPage: boolean; going?: boolean; out?: number; open?: number; offered?: Offered; proposed?: ProposedShown; block?: number; figures?: { laid: readonly FigureLaid[]; high: number; called: readonly (string | undefined)[] }; named?: string; several?: true };
 /** One answered: the answer it has, by its choice and as its line says it, and, `drawn`, that drawn beside its structure. */
 export type AnsweredRow = QuestionRow & { answer: { choice: string; name: string; drawn: boolean } };
 
@@ -289,8 +289,9 @@ export function questionCard(c: QuestionCardOf): QuestionCardDrawn {
     said.forEach(({ text }, k) => words(`${r.key}:said:${k}`, x, from + (k + 1) * line, line, text, 11, COLORS.quiet, f));
     if (r.onPage && !r.going && !r.several) takes(`show:${r.key}`, drawing, f);
     const block = r.block ?? 0;
-    choose(r.key, top + CHOICE_AT.row, f, r.more - block - over, { ...r, ...(answer ? { line: answer.name, chosen: answer.choice } : { sole: soleAnswer(r.offered)?.[1] }) });
-    if (r.proposed && block > 0) propose(r.key, top + CHOICE_AT.row + ASKED.choice + r.more - block - over, r.proposed, block, f, r.going);
+    const open = r.open ?? r.more - block - over;
+    choose(r.key, top + CHOICE_AT.row, f, open, { ...r, ...(answer ? { line: answer.name, chosen: answer.choice } : { sole: soleAnswer(r.offered)?.[1] }) });
+    if (r.proposed && block > 0) propose(r.key, top + CHOICE_AT.row + ASKED.choice + open, r.proposed, block, f, r.going);
   };
   for (const r of c.rows) rowDrawn(r, tops.get(r.key)!, o * r.there);
   if (had && had.there > 0) {

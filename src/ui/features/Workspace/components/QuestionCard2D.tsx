@@ -191,9 +191,10 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
   };
 
   // (each row coming in and going out, those under one gone moving up, the card as tall as they make it: all eased, frame by frame)
-  const rows = useFaded(shown.map((w, slot) => ({ w, slot })), (r) => r.w.question.key);
-  const hadRows = useFaded(hadShown.map((w, slot) => ({ w, slot })), (r) => answeredKey(r.w.question.key));
-  const every: { key: string; item: { w: Waiting; slot: number }; opacity: number; leaving: boolean }[] = [...rows, ...hadRows];
+  const paged = folds && unfolded && waiting.length > per;
+  const rows = useFaded(shown.map((w, slot) => ({ w, slot, paged })), (r) => r.w.question.key);
+  const hadRows = useFaded(hadShown.map((w, slot) => ({ w, slot, paged: false })), (r) => answeredKey(r.w.question.key));
+  const every: { key: string; item: { w: Waiting; slot: number; paged: boolean }; opacity: number; leaving: boolean }[] = [...rows, ...hadRows];
   const outWas = useRef(new Map<string, number>());
   // (what an open row offers drawn: laid out as it opens, each coming as it is)
   const openHad = hadShown.find((w) => answeredKey(w.question.key) === open);
@@ -247,7 +248,6 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
     new Map([
       ["rows", shown.length],
       ["unfolded", folds && !unfolded ? 0 : 1],
-      ["paged", folds && unfolded && waiting.length > per ? 1 : 0],
       ["all", all ? 1 : 0],
       ["open:all", all && open === "all" ? 1 : 0],
       // (a set's rows are each compared by itself: what is proposed for them is kept one by one; its foot is out with it)
@@ -260,7 +260,7 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
       ["seen", seen && answered.length ? 1 : 0],
       ["hadRows", hadShown.length],
       ["hadPaged", seen && answered.length > ROWS_SHOWN ? 1 : 0],
-      ...rows.map((r): [string, number] => [`proposed:${r.key}`, proposed?.[r.key] ? 1 : 0]),
+      ...rows.flatMap((r): [string, number][] => [[`proposed:${r.key}`, proposed?.[r.key] ? 1 : 0], [`paged:${r.key}`, r.item.paged ? 1 : 0]]),
       ...every.flatMap((r): [string, number][] => [[`slot:${r.key}`, r.item.slot], [`open:${r.key}`, !r.leaving && open === r.key ? 1 : 0]]),
       ...every.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${r.key}:${choice}`, answerModel(choice, r.key) ? 1 : 0])),
       ...(all && waiting.length ? waiting[0].question.choices.map((choice): [string, number] => [`drawn:all:${choice}`, answerModel(choice, "all") ? 1 : 0]) : []),
@@ -290,11 +290,18 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
   if (waiting.length) asksWas.current = { asks: askedAs(waiting.map((w) => w.question)), waiting: waiting.length };
   const hadWas = useRef(answered.length);
   if (answered.length) hadWas.current = answered.length;
+  // (a set's one row and the next stand in one place, one going as the other comes: each has its share of the card, the two one whole between
+  //  them - so that the card goes from the one's height straight to the other's, and both lie under the room their figures have now)
+  const whole = folds ? Math.max(1, rows.reduce((sum, r) => sum + r.opacity, 0)) : 1;
+  const between = (each: (r: (typeof rows)[number]) => number) => rows.reduce((sum, r) => sum + (r.opacity / whole) * each(r), 0);
+  const figuresNow = folds ? between((r) => figuresOf(r.item.w).high) : 0;
+  const openOf = (key: string) => answersHigh(linesOf(offers.get(key)!));
   const faced = ({ key, item: { w, slot }, opacity: there, leaving }: (typeof every)[number]) => ({
     key,
     slot: values.get(`slot:${key}`) ?? slot,
-    more: out(key) * answersHigh(linesOf(offers.get(key)!)) + blockOf(key) + figuresOf(w).high * there,
-    ...(w.figures ? { figures: { laid: figuresOf(w).figures, high: figuresOf(w).high * there, called: w.figures.map((f) => f.called) } } : {}),
+    more: folds ? (there / whole) * ((leaving ? (outWas.current.get(key) ?? 0) : out(key)) * openOf(key) + blockOf(key) + figuresOf(w).high) : out(key) * openOf(key) + blockOf(key) + figuresOf(w).high * there,
+    open: out(key) * openOf(key),
+    ...(w.figures ? { figures: { laid: figuresOf(w).figures, high: folds ? figuresNow : figuresOf(w).high * there, called: w.figures.map((f) => f.called) } } : {}),
     ...(w.named != null ? { named: w.named } : {}),
     ...(w.several ? { several: true as const } : {}),
     block: blockOf(key),
@@ -311,7 +318,7 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
   if (waiting.length) rowsWas.current = { rows: rowsToCheck ?? 0, of };
   const card = questionCard({
     key: folds ? `asked:set:${set}` : `asked:${step}`,
-    ...(folds ? { folds: { out: values.get("unfolded")!, paged: values.get("paged")! }, counted: `${rowsWas.current.rows} of ${structures(rowsWas.current.of)} to check` } : {}),
+    ...(folds ? { folds: { out: values.get("unfolded")!, paged: between((r) => values.get(`paged:${r.key}`)!) }, counted: `${rowsWas.current.rows} of ${structures(rowsWas.current.of)} to check` } : {}),
     x,
     y,
     ...asksWas.current,

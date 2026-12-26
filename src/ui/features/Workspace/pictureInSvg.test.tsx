@@ -120,7 +120,7 @@ describe("a PDF and a text's sheet on the page, which its SVG has no drawing of"
     const { file, error } = await p.exportedPdf();
     expect(error).toBeNull();
     expect(new TextDecoder("latin1").decode(file!.slice(0, 8))).toBe("%PDF-1.7");
-    expect(useNotices.getState().notices.map((x) => [x.title, x.text])).toEqual([["Not in the PDF", "Left out of the PDF: a text."]]);
+    expect(useNotices.getState().notices.map((x) => [x.title, x.text])).toEqual([["Not in the PDF", "A text on the page."]]);
   });
 
   it("are said of a selection's SVG where they are selected, and of a slide's where they lie on it", async () => {

@@ -1,8 +1,8 @@
 /**
  * A molecule in 3D read as the structure a drawing of it is laid out from (docs/WORKSPACE.md, *A drawing of a molecule in 3D*): its atoms,
- * its plain hydrogens counted on the atoms they are on; its bonds' orders and charges, as the molecule has them, or - where every bond is
- * single, as coordinates alone give them, and its hydrogens say that is not all - as its shape gives them (./ordersFromGeometry); and its
- * configuration, each centre's, double bond's and allene's read from where its atoms are (./cip/in3d `configuredIn3d`), with which donors of
+ * its plain hydrogens counted on the atoms they are on, but the one that says the side of an imine's N-H; its bonds' orders and charges, as
+ * the molecule has them, or - where every bond is single, as coordinates alone give them, and its hydrogens say that is not all - as its
+ * shape gives them (./ordersFromGeometry); and its configuration, each centre's, double bond's and allene's read from where its atoms are (./cip/in3d `configuredIn3d`), with which donors of
  * a flat square or an octahedral metal stand across from each other. What a drawing does not say of it is told beside (`unsaid`). An order
  * its shape does not settle is left unknown, every bond single, and no charge given. Pure: no layout, no plugin.
  */
@@ -30,6 +30,7 @@ import { clearlyConfiguredFrom, type Place } from "./perception/stereo/from3d";
 import { movingCN } from "./perception/stereo/movingCN";
 import { tiesOf } from "./perception/stereo/ties";
 import { readsQuadruple } from "./quadrupleSgroup";
+import { symmetryOrbits } from "../layout/canonical";
 import { lacksHydrogens } from "./skeleton";
 
 export type SolidAtom = { el: string; charge?: number; isotope?: number; radical?: Radical };
@@ -386,18 +387,36 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const { shaped } = shapedIn3d(all, bondsRead, xyzs, arrangementsIn3d(all, bondsRead, xyzs));
   const { centres, doubles, axes } = unreadIn3d({ ...solid, exchanging: [] });
   const ends = (ks: number[]) => ks.map((k): [number, number] => [read.list[k].a, read.list[k].b]);
-  // (a double bond that moves with a hydrogen beside it has no configuration of its own - an amidine's, an amidoxime's - but a drawing
-  //  puts its groups on one side or the other: theirs, as they stand - but in a small ring, which leaves them one way)
+  // (a double bond that moves with a hydrogen beside it has no configuration of its own - an amidine's, an amidoxime's - nor one whose N
+  //  carries a hydrogen, but a drawing puts its groups on one side or the other: theirs, as they stand - but in a small ring, which leaves
+  //  them one way. Of an N with no other group its hydrogen says the side, and is drawn: an imine's N-H, an amidine's)
   const bearsMore = (i: number, but: number) => near[i].some((j) => j !== but && !plainH(j));
-  const moving = [...movingCN(solid.input.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0 })), read.list)].flatMap(([k, why]) =>
-    why === "shift" && !inSmallRing(solid.input, k) && bearsMore(read.list[k].a, read.list[k].b) && bearsMore(read.list[k].b, read.list[k].a) ? [k] : [],
-  );
+  let orbit: number[] | null = null;
+  const alike = (i: number, but: number) => {
+    const [p, q] = near[i].filter((j) => j !== but);
+    return q != null && (orbit ??= symmetryOrbits({ atoms: solid.input.atoms, bonds: read.list }).orbit)[p] === orbit[q];
+  };
+  const byH = new Map<number, number>();
+  const moving = [...movingCN(solid.input.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0 })), read.list).keys()].flatMap((k) => {
+    if (inSmallRing(solid.input, k)) return [];
+    const { a, b } = read.list[k];
+    if (bearsMore(a, b) && bearsMore(b, a)) return [k];
+    const [c, n] = all[a].el === "N" ? [b, a] : [a, b];
+    const others = near[n].filter((j) => j !== c);
+    if (others.length !== 1 || !plainH(others[0]) || toMetal[n].length || !bearsMore(c, n) || alike(c, n)) return [];
+    byH.set(k, others[0]);
+    return [k];
+  });
   const standing = new Map(clearlyConfiguredFrom(read.list, all.map((_, i) => place(i)), [], moving).doubles.map((d) => [d.bond, { refs: d.ends, cis: d.cis }]));
+  const saying = new Set([...byH].flatMap(([k, h]) => (standing.has(k) ? [h] : [])));
   const told: IdentityInput = { ...solid.input, bonds: solid.input.bonds.map((b, k) => ({ ...b, ...(standing.has(k) ? { stereo: standing.get(k)! } : {}), ...(read.list[k].quadruple ? { quadruple: true as const } : {}) })), ...(arranged.pairs.length ? { arrangements: arranged.pairs } : {}), ...(shaped.length ? { shaped } : {}) } as IdentityInput;
-  const plain = plainHydrogenAtoms({ ...solid.input, atoms: solid.input.atoms.map((a, i) => ({ ...a, ...(all[i].radical ? { radical: all[i].radical } : {}) })) });
+  // (each hydrogen an atom of the drawing's own where it is no plain one, or says such a side: kept by the fold as a mapped one is, the mark then taken off)
+  const own = { ...told, atoms: told.atoms.map((a, i) => ({ ...a, ...(all[i].radical ? { radical: all[i].radical } : {}), ...(saying.has(i) ? { mapped: true as const } : {}) })) };
+  const plain = plainHydrogenAtoms(own);
   const from = all.flatMap((_, i) => (plain[i] ? [] : [i]));
   const to = new Map(from.map((i, k) => [i, k]));
-  const folded = hydrogensFolded({ ...told, atoms: told.atoms.map((a, i) => ({ ...a, ...(all[i].radical ? { radical: all[i].radical } : {}) })) }) as DrawingFrom3d["input"];
+  const foldedOwn = hydrogensFolded(own);
+  const folded = { ...foldedOwn, atoms: foldedOwn.atoms.map(({ mapped: _mapped, ...a }) => a) } as DrawingFrom3d["input"];
   const shown = read.list.flatMap((b, k) => (plain[b.a] || plain[b.b] ? [] : [k]));
   const bonds = shown.map((k) => ({ ...read.list[k], a: to.get(read.list[k].a)!, b: to.get(read.list[k].b)! }));
   // (the page's own count of each drawn atom's hydrogens; where the molecule's are not that many, said by a valence, never by another H)

@@ -7,6 +7,7 @@ import { listItem, type WordsMark } from "../../../../lib/chem/captions";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { tableText, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { delimiterOf, records } from "../../../../lib/table";
+import { namesByArrows } from "./looksLikeSmiles";
 import { tableOfHtml } from "./tableOnClipboard";
 
 /** The most cells a table pasted has, and the most letters words pasted have: with more, nothing is put down and it is said why. Defaults, by how long as many take to be set (docs/EDITOR-2D.md, *A table*). */
@@ -21,9 +22,9 @@ export const tooManyLetters = (letters: number) => `A text of ${letters} letters
 /** What a text goes on the page as; or why it does not. */
 export type TextPut = { text: string; grid?: WordsGrid; marks?: WordsMark[] } | { why: string };
 
-/** Whether `said` is a SMILES of two atoms or more, as Meno reads one. */
+/** Whether `said` is a SMILES of two atoms or more, as Meno reads one - and no names with an arrow between them (I->II). */
 function isSmiles(said: string): boolean {
-  if (!said || /\s/.test(said)) return false;
+  if (!said || /\s/.test(said) || namesByArrows(said)) return false;
   try {
     return readSmiles(said).atoms.length > 1;
   } catch {

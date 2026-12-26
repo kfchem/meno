@@ -32,6 +32,8 @@ import { taskLook, wentTo } from "./taskLook";
  * workspace in front, whose tab `front` is.
  */
 export default function NetworkToasts({ onOpen, front = null }: { onOpen: () => void; front?: string | null }) {
+  // (what is said of a page by its workspace alone: ../features/Workspace/presenting/notInSaid)
+  useEffect(() => useNotices.setState({ front }), [front]);
   // (none over a talk given in the window: what it would show comes when it ends - ../presenting)
   const talk = usePresentingWindow();
   const notices = useNotices((s) => s.notices);

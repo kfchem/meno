@@ -634,11 +634,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const d = drawingOf(part);
     for (const [i, words] of recognisedSaid(d.atoms, d.bonds, cageViews)) if (words === BETWEEN_AXIAL_AND_EQUATORIAL && laidFlat(indexOf.get(part.atoms[i].id) ?? -1)) unplaced.set(part.atoms[i].id, words);
   }
+  // (a centre said to be shown by nothing, and stated by nothing since: so still - projections/shownByPlace)
+  const openStill = (i: number) => byId.get(ids[i])?.stereoCentre === false && !input.atoms[i].tetra;
   const atoms: Relayout["atoms"] = ids.map((id, i) => ({
     id,
     ...place(laid.x[i], laid.y[i]),
     ...(laid.depth[i] != null ? { z: laid.depth[i]! * k } : {}),
-    ...(laid.solid[i] && input.atoms[i].tetra ? { stereoCentre: true } : {}),
+    ...(laid.solid[i] && input.atoms[i].tetra ? { stereoCentre: true } : openStill(i) ? { stereoCentre: false } : {}),
     ...(open(i) ? { arrangementOpen: true } : {}),
     ...(unplaced.has(id) ? { configurationOpen: unplaced.get(id)! } : {}),
     ...(job.unwedged?.has(id) ? { unwedged: job.unwedged.get(id)! } : {}),
@@ -655,7 +657,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       if (i >= n || laidFlat(i)) return undefined;
       // (a depth that no longer holds a projection keeps no ring: `LayoutJob.depthLost`)
       const z = (job.depthLost?.has(a.id) ? undefined : a.z) ?? recognised.get(i);
-      return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}) };
+      return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : openStill(i) ? { stereoCentre: false } : {}) };
     }),
     (i) => laid.depth[i] == null,
     (i) => place(laid.x[i], laid.y[i]),
@@ -665,7 +667,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     // (a part drawn between the rest's atoms lies where it was put, the ring in perspective held with the rest)
     if (placed && !kept.projected.has(i)) continue;
     const stored = !recognised.has(i);
-    atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
+    atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre != null ? { stereoCentre: spot.stereoCentre } : {}) };
   }
   // each label read the way the layout found runs into less - on an upright bond HO for OH, H2N for NH2 (lib/layout metrics
   // `readingsChosen`); one a bond ran through, on its row on a free side, NH or HN (lib/layout engine `readClear`) - as it was

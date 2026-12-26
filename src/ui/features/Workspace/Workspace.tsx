@@ -87,6 +87,7 @@ import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, 
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completeness";
+import { hydrogensAddedSaid, withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/markdown";
@@ -354,12 +355,13 @@ import { shapeFrom } from "./components/shapeFrom";
 import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
-import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
+import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
+import { textsPlace } from "./utils/textsPlace";
 import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
 import TalkPage from "./presenting/TalkPage";
@@ -461,6 +463,9 @@ function WorkspaceContent({
     viewMiddle,
   } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath);
   pdfTarget.current = pasteTarget;
+  // (the middle of the view, as it is when it is asked for)
+  const viewMiddleNow = useRef(viewMiddle);
+  viewMiddleNow.current = viewMiddle;
   // (where what is opened onto the page goes, of what it takes up about the
   // point it is put at: in free space near the middle of the view, clear of
   // all that is there - as files opened go, utils/freePlace)
@@ -514,10 +519,7 @@ function WorkspaceContent({
   useEffect(
     () =>
       ownTab && officeId == null
-        ? setTextTaker(tabId, (texts) => {
-            const rooms = textsInRow(texts, { x: 0, y: 0 }, store.getState(), pointOfStyle(store.getState().docStyle)).flatMap((t) => sheetRoom(t) ?? []);
-            store.getState().addTexts(texts, freeNear.current(rooms));
-          })
+        ? setTextTaker(tabId, (texts) => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true)))
         : undefined,
     [ownTab, officeId, tabId, store],
   );
@@ -2670,6 +2672,10 @@ function WorkspaceContent({
             skeletons={(ids) => {
               const state = store.getState();
               return carriedOf(state).filter((m, i) => ids.includes(state.molecules3d[i].id) && isSkeleton(m)).length;
+            }}
+            hydrogensAdded={(ids) => {
+              const whole = carriedOf(store.getState(), ids).flatMap((m) => withHydrogensOneWay(m) ?? []);
+              return { count: whole.length, said: hydrogensAddedSaid(whole) };
             }}
             bare={(ids, marked) => {
               const state = store.getState();

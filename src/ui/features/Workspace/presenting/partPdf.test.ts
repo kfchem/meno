@@ -112,7 +112,7 @@ describe("a PDF of what is selected", () => {
     const page = read(bytes);
     expect(page.size[0]).toBeCloseTo(drawn.width * 0.75, 2);
     expect(page.ops.match(/ Do$/gm)).toHaveLength(1);
-    expect(said).toBe(`Left out of the PDF, as its author does not allow printing: n.pdf.`);
+    expect(said).toBe("n.pdf: its author does not allow printing.");
   });
 
   it("holds the pictures among it, and says what it has no form for on paper and what could not be read", async () => {
@@ -123,7 +123,7 @@ describe("a PDF of what is selected", () => {
     });
     const { bytes, said } = await partPdf(part, PAGE, STYLE, null, deps, "a.pdf");
     expect(read(bytes).ops.match(/ Do$/gm)).toHaveLength(1);
-    expect(said).toBe("Left out of the PDF: 2 texts, a workflow, a picture, a film.");
+    expect(said).toBe("2 texts and a workflow on the page. A picture and a film could not be read.");
   });
 
   it("is told of before it is written as an SVG is, by the same sizes", async () => {

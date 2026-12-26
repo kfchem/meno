@@ -84,6 +84,13 @@ describe("the hands of a complex drawn, where structures are compared", () => {
     expect(recordNow(settled(page, of) as never, page, ids(page))?.stale).toBeUndefined();
     expect(recordNow({ of, properties: {} } as never, page, ids(page))?.stale).toBeDefined();
     expect(settled(page, "another").of).toBe("another");
+    // (and with a hydrogen bond drawn to its metal, which is no bond of it)
+    const metal = page.atoms.find((a) => a.el === "Co")!;
+    const held: Model = { atoms: [...page.atoms, { ...metal, id: 990, el: "O", x: metal.x + 9 }], bonds: [...page.bonds, { id: 991, a: metal.id, b: 990, order: 1, hydrogen: true }] };
+    const was = hash(`${identity(before).text}|as drawn|${drawingKey(held, ids(page))}`).toString(36);
+    const out = handsSettled({ ...file(page, was), ...held } as never, (d) => d as Model) as unknown as ReturnType<typeof file>;
+    expect(out.flow.sets[0].members[0].record.of).toBe(drawnHash(held, ids(page)));
+    expect(drawnHash(held, ids(page))).not.toBe(was);
     expect(settled(en3(0), of).of).toBe(of);
     const kept: Model = { ...page, atoms: page.atoms.map((a, i) => (i ? a : { ...a, config: { about: { shape: "OC-6", sites: [2, 5, 4, 3, 7, 6] } } })) };
     expect(settled(kept, of).of).toBe(of);

@@ -130,7 +130,7 @@ describe("a structure's atoms in the order its SMILES writes them, and what it d
     expect(drawnWritten(ethylWith("Ph"))).toMatchObject({ smiles: "CCC1=CC=CC=C1", order: [1, 2, 3, 3, 3, 3, 3, 3] });
   });
 
-  it("names what the drawing states and the text does not write: a centre in an AND group, a wedge that states nothing, an allene's axis", () => {
+  it("names what the drawing states and the text does not write: a centre in an AND group, a wedge that states nothing - and an allene's axis, which it writes", () => {
     // ((R)-butan-2-ol, its O wedged at C2 (1): written - and drawn in an AND group, the SMILES would state one of the two, so not)
     const L = 1.5;
     const p = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
@@ -146,12 +146,14 @@ describe("a structure's atoms in the order its SMILES writes them, and what it d
       bonds: [bond(10, 1, 2, 1, { stereo: "up" }), bond(11, 1, 3), bond(12, 1, 4), bond(13, 3, 5), bond(14, 4, 6), bond(15, 6, 7)],
     };
     expect(drawnWritten(amine)).toMatchObject({ smiles: "[NH+](C)(CC)CCC", order: [1, 2, 3, 5, 4, 6, 7], unwritten: { atoms: [1], bonds: [] } });
-    // (hexa-2,3-diene, its end wedged: an axis no SMILES writes - named by its two double bonds)
+    // (4-methylhexa-2,3-diene, its end wedged: seen from the first methyl its H, the methyl toward the reader and the ethyl go round clockwise - and in an AND group, named by its two double bonds)
     const allene: Model = {
       atoms: [at(1, "C", 0, 0), at(2, "C", 1.3, 0.75), at(3, "C", 2.6, 0.75), at(4, "C", 3.9, 0.75), at(5, "C", 5.2, 0), at(6, "C", 5.2, 1.5), at(7, "C", 6.5, 2.25)],
       bonds: [bond(10, 1, 2), bond(11, 2, 3, 2), bond(12, 3, 4, 2), bond(13, 4, 5, 1, { stereo: "up" }), bond(14, 4, 6), bond(15, 6, 7)],
     };
-    expect(drawnWritten(allene)).toMatchObject({ smiles: "CC=C=C(C)CC", left: true, unwritten: { atoms: [], bonds: [11, 12] } });
+    expect(drawnWritten(allene)).toMatchObject({ smiles: "CC=[C@@]=C(C)CC", left: false, unwritten: { atoms: [], bonds: [] } });
+    const grouped = { ...allene, atoms: allene.atoms.map((a) => (a.id === 4 ? { ...a, stereoGroup: { kind: "and" as const, n: 1 } } : a)) };
+    expect(drawnWritten(grouped)).toMatchObject({ smiles: "CC=C=C(C)CC", left: true, unwritten: { atoms: [], bonds: [11, 12] } });
   });
 });
 

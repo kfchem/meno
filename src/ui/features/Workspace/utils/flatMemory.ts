@@ -66,8 +66,8 @@ function atomEntry(v: unknown): FlatKept | null {
   const out: FlatKept = { of: e.of };
   if (e.was != null) {
     const w = e.was as Record<string, unknown>;
-    if (!isPlace(e.was) || (w.z != null && !isNumber(w.z)) || (w.stereoCentre != null && w.stereoCentre !== true) || (w.reads != null && !LABEL_SIDES.some((s) => s === w.reads))) return null;
-    out.was = { x: w.x as number, y: w.y as number, ...(w.z != null ? { z: w.z as number } : {}), ...(w.stereoCentre ? { stereoCentre: true } : {}), ...(w.reads ? { reads: w.reads as LabelSide } : {}) };
+    if (!isPlace(e.was) || (w.z != null && !isNumber(w.z)) || (w.stereoCentre != null && typeof w.stereoCentre !== "boolean") || (w.reads != null && !LABEL_SIDES.some((s) => s === w.reads))) return null;
+    out.was = { x: w.x as number, y: w.y as number, ...(w.z != null ? { z: w.z as number } : {}), ...(w.stereoCentre != null ? { stereoCentre: w.stereoCentre as boolean } : {}), ...(w.reads ? { reads: w.reads as LabelSide } : {}) };
   }
   if (e.still != null) {
     if (!isPlace(e.still)) return null;

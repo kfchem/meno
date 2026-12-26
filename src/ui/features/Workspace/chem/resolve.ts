@@ -12,7 +12,8 @@
  *   grammar and the dictionary, or a SMILES with its "*".
  * - `"molecule"`: a whole molecule, from Quick Add - a SMILES, or a
  *   molecule the dictionary draws whole (a reagent, a formula read by rule,
- *   a neutral ligand as THF).
+ *   a neutral ligand as THF), or a peptide written as a line of symbols
+ *   (lib/chem/peptideLine).
  *
  * A label typed on an atom is read by the same reader (utils/labelTyping),
  * and stays a label there: nothing here draws it out.
@@ -29,6 +30,7 @@ import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
 import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
+import { peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
@@ -49,7 +51,11 @@ export type Where = "group" | "molecule";
 export type Reading =
   | { typed: string; as: "element"; el: string; charge?: number; isotope?: number; formula: string }
   | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string }
-  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number; spiro?: true };
+  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number; spiro?: true }
+  | PeptideReading;
+
+/** A peptide written as a line of symbols, by the line with both its ends (`label`): put down from its SMILES, as one typed is. `letters`: written in one-letter symbols, which comes after all else the text is. */
+export type PeptideReading = { typed: string; as: "peptide"; label: string; smiles: string; group: GroupStructure; formula: string; residues: number; ring?: true; letters?: true };
 
 /** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. `asks`: where the first is one of two as likely - Cys, bonded by its N or by its C=O -, what to say where nobody chooses among them. */
 export type Resolved = { readings: Reading[]; problem?: string; asks?: string };
@@ -226,6 +232,13 @@ function labelAsGroup(typed: string, label: string): Resolved {
  * and what its letters put together would be comes after it (His, and H, I
  * and S); a nucleoside's one letter comes after all else (C, methane, then
  * cytidine).
+ *
+ * A peptide's line of symbols (Boc-Ala-Gly-OMe: lib/chem/peptideLine) is read
+ * after those, and where it is one but a symbol of it is not known, why is
+ * said (`problem`) with nothing read. One in one-letter symbols comes last:
+ * CCCC is butane, then four cysteines; and beside a SMILES only from
+ * `LETTERS_BESIDE_SMILES` of them on, CC and CCN being typed on the way to
+ * every other SMILES.
  */
 function asMolecule(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
@@ -242,7 +255,20 @@ function asMolecule(typed: string): Resolved {
   if (whole) readings.push(whole);
   const letter = residueByLetter(text);
   if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));
-  return { readings };
+  const line = peptideRead(text, (l) => keptLabel(l, labelReading));
+  if (line && "smiles" in line) readings.push(peptideOf(typed, line));
+  const letters = smiles && text.length < LETTERS_BESIDE_SMILES ? null : peptideOfLetters(text);
+  if (letters && "smiles" in letters) readings.push({ ...peptideOf(typed, letters), letters: true });
+  return line && "problem" in line && !readings.length ? { readings, problem: line.problem } : { readings };
+}
+
+/** How many one-letter symbols a text that is a SMILES too has at least, to be offered as a peptide's line beside it. */
+export const LETTERS_BESIDE_SMILES = 4;
+
+/** A peptide's line, as a reading. */
+function peptideOf(typed: string, { line, smiles, residues, ring }: Extract<PeptideRead, { smiles: string }>): PeptideReading {
+  const group = smilesMolecule(smiles)!;
+  return { typed, as: "peptide", label: line, smiles, group, formula: structureFormula(group), residues, ...(ring ? { ring } : {}) };
 }
 
 /** The free compound a residue's symbol names, as a reading. */

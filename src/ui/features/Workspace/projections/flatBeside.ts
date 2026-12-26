@@ -255,14 +255,14 @@ function pieceEdits(
     const d = door.get(id)!;
     // (an atom bound to a side drawn with depth is that side's group as much as the piece's: its depth kept)
     const z = bound.has(id) && a.z != null ? { z: a.z } : {};
-    atoms.push({ id, x: p.x, y: p.y, ...z, ...(d.reads ? { reads: d.reads } : {}), ...(d.configurationOpen ? { configurationOpen: d.configurationOpen } : {}) });
+    atoms.push({ id, x: p.x, y: p.y, ...z, ...(d.stereoCentre === false ? { stereoCentre: false } : {}), ...(d.reads ? { reads: d.reads } : {}), ...(d.configurationOpen ? { configurationOpen: d.configurationOpen } : {}) });
   }
   for (const side of sides) {
     if (side === kept) continue;
     for (const id of side.atoms) {
       const a = at.get(id)!;
       const p = where(id);
-      atoms.push({ id, x: p.x, y: p.y, ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}), ...(a.reads ? { reads: a.reads } : {}) });
+      atoms.push({ id, x: p.x, y: p.y, ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre != null ? { stereoCentre: a.stereoCentre } : {}), ...(a.reads ? { reads: a.reads } : {}) });
     }
   }
   // (the piece's bonds as the door draws them - a wedge where it draws one, plain where it draws none; a bond to a side wedged only at the

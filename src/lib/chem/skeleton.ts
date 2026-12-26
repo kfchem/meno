@@ -53,7 +53,7 @@ const IN_A_LINE = 165;
  */
 const IN_A_PLANE = 350;
 /** A bond as long as a single bond, as `orderFromLength` reads it: below this - between the 1.28 and 1.44 above. */
-const SINGLE_MOST = 1.36;
+export const SINGLE_MOST = 1.36;
 
 /**
  * Whether a carbon, its bond orders unknown, would carry hydrogens, by

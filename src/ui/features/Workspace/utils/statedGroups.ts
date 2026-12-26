@@ -12,6 +12,7 @@
  * Pure.
  */
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
+import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { FORMULA_VALENCE } from "../../../../lib/chem/perception/hydrogens";
 import type { Box } from "../../../../lib/pdf/figures";
 import { marksBetween, type PageText } from "../../../../lib/pdf/text";
@@ -300,7 +301,7 @@ export function withGroupsStated(model: Model, groups: Groups, page: number): Mo
     if (!isVariableLabel(a.el)) continue;
     const place = placeIn(a.el);
     const value = place && groups.get(place.name);
-    const bonds = model.bonds.filter((b) => b.a === a.id || b.b === a.id);
+    const bonds = model.bonds.filter((b) => (b.a === a.id || b.b === a.id) && ofTheStructure(b));
     if (!place || !value || a.charge || a.radical || bonds.some((b) => b.endpoints?.length)) return null;
     // (a lower-case letter after a capital would be read with it: S and iPr are not Si and Pr)
     const joins = place.before.slice(-1) + value.slice(0, 1);

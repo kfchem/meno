@@ -898,7 +898,7 @@ function residueNamed(label: string): Abbreviation | undefined {
 }
 
 /** The ends of a peptide that are no labels of their own: an amide's NH2, an acid's OH. */
-const ENDS: ReadonlyMap<string, Abbreviation> = new Map([
+export const ENDS: ReadonlyMap<string, Abbreviation> = new Map([
   ["NH2", { label: "NH2", smiles: "*N", name: "amino" }],
   ["OH", { label: "OH", smiles: "*O", name: "hydroxy" }],
 ]);

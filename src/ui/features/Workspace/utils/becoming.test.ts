@@ -82,6 +82,8 @@ const REACTIONS: [string, string, string][] = [
   ["a Diels-Alder reaction", "C=CC=C.C=CC=O", "O=CC1CCC=CC1"],
   ["a glycosylation", "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O", "OC[C@H]1OC(OC)[C@H](O)[C@@H](O)[C@@H]1O"],
   ["a ring closed", "OCCCCC(=O)O", "O=C1CCCCO1"],
+  ["a lactone opened", "O=C1CCCCO1", "COC(=O)CCCCO"],
+  ["an epoxide opened", "CC1CO1", "CC(OC)CO"],
 ];
 
 describe("one structure becoming another", () => {
@@ -98,6 +100,34 @@ describe("one structure becoming another", () => {
 
   it("an alcohol and its ketone: every atom the same, the O of the C-OH that of the C=O", () => {
     expect(counts(drawn("CC(O)CCC"), drawn("CC(=O)CCC"))).toEqual({ same: 6, comes: 0, goes: 0 });
+  });
+
+  // (which atom of the first each of the second is, in the order they are written: worked out by hand)
+  it.each<[string, string, string, number[]]>([
+    ["a lactone hydrolysed", "O=C1CCCCO1", "OC(=O)CCCCO", [-1, 1, 0, 2, 3, 4, 5, 6]],
+    ["a lactone by methanol", "O=C1CCCCO1", "COC(=O)CCCCO", [-1, -1, 1, 0, 2, 3, 4, 5, 6]],
+    ["a lactone closed", "OCCCCC(=O)O", "O=C1CCCCO1", [6, 5, 4, 3, 2, 1, 0]],
+    ["a lactone reduced to its diol", "O=C1CCCC(C)O1", "OCCCCC(C)O", [0, 1, 2, 3, 4, 5, 6, 7]],
+    ["a thiolactone by a thiol", "O=C1CCCS1", "CSC(=O)CCCS", [-1, -1, 1, 0, 2, 3, 4, 5]],
+    ["a lactam by ammonia", "O=C1CCCN1", "NC(=O)CCCN", [-1, 1, 0, 2, 3, 4, 5]],
+    ["an N-methyl lactam by ammonia", "O=C1CCCN1C", "NC(=O)CCCNC", [-1, 1, 0, 2, 3, 4, 5, 6]],
+    ["an N-methyl lactam and the amide that has its methyl", "O=C1CCCN1C", "CNC(=O)CCCN", [6, 5, 1, 0, 2, 3, 4, -1]],
+    ["an anhydride by methanol", "O=C1CC(C)(C)C(=O)O1", "COC(=O)CC(C)(C)C(=O)O", [-1, -1, 1, 0, 2, 3, 4, 5, 6, 7, 8]],
+    ["an epoxide by methoxide, at its CH2", "CC1CO1", "CC(O)COC", [0, 1, 3, 2, -1, -1]],
+    ["an epoxide by methanol and acid, at its CH", "CC1CO1", "CC(OC)CO", [0, 1, -1, -1, 2, 3]],
+    ["an aziridine by methylamine", "CC1CN1", "CC(N)CNC", [0, 1, 3, 2, -1, -1]],
+    ["an ether closed, a mesylate leaving", "CC(O)CCCOS(C)(=O)=O", "CC1CCCO1", [0, 1, 3, 4, 5, 2]],
+  ])("%s: the bond broken, or made, is the reaction's", (_, a, b, of) => {
+    expect(atomsShared(drawn(a), drawn(b))).toEqual(of);
+  });
+
+  it("a lactone hydrolysed with an atom map: what the map says", () => {
+    const [a, b] = [drawn("O=C1CCCCO1"), drawn("OC(=O)CCCCO")];
+    const said = (pairs: [number, number][]) => new Map(pairs.map(([j, i]) => [b.atoms[j].id, a.atoms[i].id]));
+    // (as if the ring's O had kept its acyl carbon: said of it, or of it alone)
+    expect(atomsShared(a, b, said([[0, 6], [1, 1], [2, 0], [3, 2], [4, 3], [5, 4], [6, 5]]))).toEqual([6, 1, 0, 2, 3, 4, 5, -1]);
+    // (a map that says nothing of that O: as without one)
+    expect(atomsShared(a, b, said([[1, 1], [2, 0], [3, 2], [4, 3], [5, 4], [6, 5]]))).toEqual([-1, 1, 0, 2, 3, 4, 5, 6]);
   });
 
   it("a benzene and one turned by 60 degrees: no atom moves", () => {

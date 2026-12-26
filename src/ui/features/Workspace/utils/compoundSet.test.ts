@@ -95,7 +95,7 @@ describe("a PDF's compounds as rows", () => {
   });
 
   it("says of a row copied whose drawing states stereo its SMILES does not write that it does, in a column where any row has some", () => {
-    // (penta-2,3-diene drawn one hand: Meno's SMILES does not write the axis. Ethanol beside it states nothing)
+    // (penta-2,3-diene drawn in an AND group, both hands: Meno's SMILES does not write them. Ethanol beside it states nothing)
     expect(
       rowsCopied([
         { numbers: ["1"], smiles: "CC=C=CC", left: true, pages: [1] },

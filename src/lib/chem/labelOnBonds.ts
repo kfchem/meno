@@ -10,8 +10,8 @@
  * - A label that reads there as a whole molecule or as nothing, and writes
  *   an atom, its H and what it carries: that atom (`atomWritten`) - CHOH,
  *   CHOMe, CHF, SiMe2, CO, SO2 - or a salt's anion and its metal
- *   (`saltWritten`), CO2Na, or a phosphonium and its halide
- *   (`oniumWritten`), PPh3Br.
+ *   (`saltWritten`), CO2Na, or an onium and its anion
+ *   (`oniumWritten`), PPh3Br, NMe3I, SMe2OTf.
  * - A whole molecule on a bond that is a pair lent - to a metal, by a dative
  *   arrow, between a B and an N, an O, a P or an S -, by the one atom of it
  *   that can: the molecule, with all its H (MeOH on a palladium, BF3 on an
@@ -155,7 +155,8 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
     const { anionic, double, ...ligand } = ligandStructure(bound.ligand, bound.descriptor);
     if (!ligand.haptic?.length && !anionic[0] && !double[0]) return { s: { ...ligand, lends: [true] }, takes: null };
   }
-  const written = (charge ? null : ionsWritten(text)) ?? atomWritten(text, charge);
+  // (an onium's salt on one bond to an atom of a compound: PPh3Br on a palladium is a phosphine and a bromide, both the metal's - words)
+  const written = (charge ? null : ionsWritten(text, bonds.some((b) => toMetal(b) || drawnLent(b)) ? 0 : ordersOf(bonds))) ?? atomWritten(text, charge);
   if (!written || ordersOf(bonds) < written.takes) return null;
   return kept(smilesGroup(written.smiles), written.takes, bonds);
 }
@@ -463,20 +464,67 @@ function saltWritten(text: string): { smiles: string; takes: number } | null {
   return smiles ? { smiles: smiles + `.[${m[2]}+]`.repeat(n), takes: 1 } : null;
 }
 
+/** The anions written last in an onium's salt that are no sulfonate (`saltEnds`), each as the ion it is. */
+const COUNTER_IONS: ReadonlyMap<string, string> = new Map(Object.entries({
+  F: "[F-]", Cl: "[Cl-]", Br: "[Br-]", I: "[I-]", OH: "[OH-]",
+  OAc: "[O-]C(C)=O", OCOCF3: "[O-]C(=O)C(F)(F)F", O2CCF3: "[O-]C(=O)C(F)(F)F",
+  CF3SO3: "[O-]S(=O)(=O)C(F)(F)F", HSO4: "[O-]S(=O)(=O)O", NO3: "[O-][N+](=O)[O-]", ClO4: "[O-]Cl(=O)(=O)=O",
+  NTf2: "[N-](S(=O)(=O)C(F)(F)F)S(=O)(=O)C(F)(F)F", "N(Tf)2": "[N-](S(=O)(=O)C(F)(F)F)S(=O)(=O)C(F)(F)F",
+  BF4: "[B-](F)(F)(F)F", PF6: "[P-](F)(F)(F)(F)(F)F", AsF6: "[As-](F)(F)(F)(F)(F)F", SbF6: "[Sb-](F)(F)(F)(F)(F)F",
+  BPh4: "[B-](c1ccccc1)(c1ccccc1)(c1ccccc1)c1ccccc1", "B(C6F5)4": `[B-]${"(c1c(F)c(F)c(F)c(F)c1F)".repeat(4)}`,
+}));
+
+/** Each way a label ends in an anion: what stands before it, and the anion as SMILES - of `COUNTER_IONS`, or a sulfonate's group (OTf, OTs, OMs, OSO2Ph), its O the ion. */
+function* saltEnds(text: string): Generator<{ before: string; anion: string; name: string }> {
+  for (let k = 1; k < text.length; k++) {
+    const name = text.slice(k);
+    const sulfonate = /^O[A-Z]/.test(name) ? /^(?:O|\[O\])(S\(=O\)\(=O\).+|\[S\].*\(=\[O\]\)=\[O\])$/.exec(hanging(name) ?? "") : null;
+    const anion = COUNTER_IONS.get(name) ?? (sulfonate && `[O-]${sulfonate[1]}`);
+    if (anion) yield { before: text.slice(0, k), anion, name };
+  }
+}
+
 /**
- * A phosphonium's or an arsonium's halide, the halogen written last - PPh3Br, CH2PPh3Br, PBu3I -: its P+ with its three groups, and the
- * halide beside it as its ion. Null with a halogen, an =O or an H among the three: PCl4 and PPh2Cl2 are as they say.
+ * An onium of one bond written as it is without its charge, by itself, "*" first: an N, a P or an As with three groups - an N's may be H too,
+ * NH3 -, an S or a Se with two bound by carbon, or a diazonium's N2. Null with a halogen or an =O on it, or an H on a P: PCl3, SO2, PHPh2.
  */
-function oniumWritten(text: string): { smiles: string; takes: number } | null {
-  const m = /^((?:CH2)*)(P|As)([A-Z(].*?)(Cl|Br|I)$/.exec(text);
+function oniumOfOneBond(text: string): string | null {
+  if (text === "N2") return GROUP_WITH_PLUS.N2;
+  const m = /^(N|P|As|S|Se)(?:H(\d?))?([A-Z(].*)?$/.exec(text);
   if (!m) return null;
-  for (const carried of carriedOn(m[3], m[2]))
-    if (carried.length === 3 && !carried.some((g) => /^(?:=|F$|Cl$|Br$|I$)/.test(g))) return { smiles: `*${"C".repeat(m[1].length / 3)}[${m[2]}+]${carried.map((g) => `(${g})`).join("")}.[${m[4]}-]`, takes: 1 };
+  const [hs, wants] = [m[2] == null ? 0 : Number(m[2] || 1), m[1] === "S" || m[1] === "Se" ? 2 : 3];
+  if (hs && m[1] !== "N") return null;
+  for (const carried of m[3] ? carriedOn(m[3], m[1]) : [[]])
+    if (carried.length + hs === wants && !carried.some((g) => /^(?:=|F$|Cl$|Br$|I$)/.test(g) || (wants === 2 && !BY_CARBON.test(g))))
+      return `*[${m[1]}${hs ? `H${hs > 1 ? hs : ""}` : ""}+]${carried.map((g) => `(${g})`).join("")}`;
   return null;
 }
 
-/** A label on one bond that is an ion with its counterion beside it (`saltWritten`, `oniumWritten`), or null. */
-const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
+/**
+ * An onium's salt, its anion written last - PPh3Br, PPh3OTf, NMe3I, NH3Cl, SMe2BF4, N2BF4, CH2PPh3Br -: the N+, P+, As+, S+ or Se+ with its
+ * groups, behind the chain written before it, and the anion beside it as its ion. An amine's hydrochloride (NH2HCl, NMe2HCl) is its
+ * ammonium's. Null where the letters say another thing: a halogen or an =O on the atom (PCl4, PPh2Cl2, SO2Cl), too few groups on it
+ * (NMe2Cl, PPh2Cl, NMeOTf), a fluoride or a hydroxide on any but an N (PPh3F, PPh3OH: bonded, as they say), and on a diazonium one of
+ * these, a carboxylate or a nitrate (N2OAc).
+ */
+function oniumWritten(text: string): { smiles: string; takes: number } | null {
+  for (const { before, anion, name } of saltEnds(text)) {
+    // (an amine's hydrochloride: the H of its HCl on the last N written)
+    const amine = /^(?:Cl|Br|I)$/.test(name) ? /^(.*N)(?:H(\d?))?((?!\d)[^N]*)H$/.exec(before) : null;
+    const cation = amine ? `${amine[1]}${withH(1 + (amine[2] == null ? 0 : Number(amine[2] || 1)))}${amine[3]}` : before;
+    for (let k = cation.length - 1; k >= 0; k--) {
+      const last = cation.slice(k);
+      const ion = oniumOfOneBond(last);
+      if (!ion || ((name === "F" || name === "OH") && !/^N(?![2H])/.test(last)) || (last === "N2" && /^(?:O(?:Ac|2C|CO)|NO3)/.test(name))) continue;
+      const smiles = k ? chainWith(`${cation.slice(0, k)}\u0001`, [ion]) : ion;
+      if (smiles) return { smiles: `${smiles}.${anion}`, takes: 1 };
+    }
+  }
+  return null;
+}
+
+/** A label on bonds of `orders` in all that is an ion with its counterion beside it (`saltWritten`, and on one bond `oniumWritten`), or null. */
+const ionsWritten = (text: string, orders = 1) => saltWritten(text) ?? (orders === 1 ? oniumWritten(text) : null);
 
 /**
  * Whether a label that is no name of the dictionary's reads, as it is written, from its first atom, on bonds of `orders` in all: a salt's
@@ -486,7 +534,7 @@ const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
  * drawn with that atom at its bonds, whichever side they come in from.
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
-  const written = ionsWritten(text) ?? atomWritten(text);
+  const written = ionsWritten(text, orders) ?? atomWritten(text);
   // (one that is short of bonds without the charge set at it reads by that: SO2 with a - on one)
   if (written && (!charge || written.takes <= orders)) return written.takes <= orders;
   const ion = charge ? { el: text, charge } : signWritten(text);

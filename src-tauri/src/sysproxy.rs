@@ -247,7 +247,7 @@ fn proxy(text: &str) -> Option<Via> {
         None => text,
     };
     let (text, after) = text.split_at(text.find(['/', '?', '#']).unwrap_or(text.len()));
-    if after.contains('@') {
+    if signed(after) {
         // (the sign that ended it stands in a name or a password, not written as `%23`: what is before it is a part of them)
         return None;
     }
@@ -264,6 +264,12 @@ fn proxy(text: &str) -> Option<Via> {
         base64::engine::general_purpose::STANDARD.encode(both)
     });
     Some(Via { host, port, known_as })
+}
+
+/// Whether an `@` stands in `text`, the sign after a name and a password: as itself, as its `%40`, or as the wide one of
+/// some keyboards - by which no host is found, and yet what is before it is a name and a password.
+fn signed(text: &str) -> bool {
+    text.contains(['@', '\u{ff20}']) || text.contains("%40")
 }
 
 /// A proxy's host and port as they are written, and nothing else beside them: `host`, `host:8080`, an IPv6 address in
@@ -334,10 +340,10 @@ const WINDOWS_KINDS: [&str; 5] = ["http", "https", "ftp", "gopher", "socks"];
 
 /// The proxy Windows' settings name for `https`, of all in their list: one with its kind before it (`https=b:8080`), or
 /// one for every kind that has none of its own (`a:80`) - the first, where there are several. Parted by semicolons or
-/// blanks, blanks round the `=` too. What parts the list, a kind and its `=` too, may stand in a password as well: where
-/// the one chosen has no `@` and any part after it has, it may be the beginning of a name and a password, and is not read
-/// (`a:80;http=ann:pw@b:81`, as `ann:2024;http=pw@b:81`). Nor is any of several without a kind where an `@` stands among
-/// them (`a:80;ann:pw@b:81`): one proxy with a password that has a semicolon or a blank in it cannot be told from them.
+/// blanks, blanks round the `=` too. What parts the list, a kind and its `=` too, may stand in a password as well: all
+/// that is before the list's last `@` may be one name and one password (`http=ann:pw;24@a:80`, as
+/// `http=ann:pw@b:81;https=bob:pz@a:80`). So the one chosen is read only where it comes after that `@`, or is the first
+/// of all and has it itself; else it, or what it is known as, may be a piece of a password, and is not read.
 fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
     let of_kind = |entry: &str| -> Option<&'static str> {
         let (kind, _) = entry.split_once('=')?;
@@ -354,16 +360,13 @@ fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
             }
         }
     }
-    if each.len() > 1 && list.contains('@') && each.iter().all(|e| of_kind(e).is_none()) {
-        return Some(Err(NotRead));
-    }
-    each.retain(|e| !e.strip_suffix('=').is_some_and(alone));
-    let at = |kind: Option<&str>| each.iter().position(|e| of_kind(e) == kind);
+    let last = each.iter().rposition(|e| signed(e));
+    // (one with its kind and nothing after it names none)
+    let at = |kind: Option<&str>| each.iter().position(|e| of_kind(e) == kind && !e.strip_suffix('=').is_some_and(alone));
     if let Some(i) = at(Some("https")).or_else(|| at(None)) {
         let entry = &each[i];
-        // (an `@` further on: what ended it may stand in a password, and what is before be a part of that - one with an `@` of its own ends at the next with its kind)
-        let cut = each[i + 1..].iter().take_while(|e| !entry.contains('@') || of_kind(e).is_none()).any(|e| e.contains('@'));
-        return if cut { Some(Err(NotRead)) } else { named(if of_kind(entry).is_some() { &entry["https=".len()..] } else { entry }) };
+        let certain = last.is_none_or(|last| i > last || (i, last) == (0, 0));
+        return if certain { named(if of_kind(entry).is_some() { &entry["https=".len()..] } else { entry }) } else { Some(Err(NotRead)) };
     }
     // (a SOCKS proxy takes what has none of its own: named, and not one Meno speaks to)
     at(Some("socks")).map(|_| Err(NotRead))
@@ -589,6 +592,8 @@ pub mod forms {
             ("AT:2024", "2024"),
             ("http://jqx:2024AT", "jqx:2024"),
             ("http://jqx:2024%40AT", "jqx:2024"),
+            ("http://jqx:2024/Zqv%40AT", "jqx:2024/Zqv"),
+            ("jqx:2024/Zqv\u{ff20}AT", "jqx:2024/Zqv"),
             ("http://jqx:2024\u{ff20}AT", "jqx:2024"),
             ("http://[jqx:2024]:80", "jqx:2024"),
             ("http://[::1]2024", "2024"),
@@ -661,9 +666,12 @@ mod tests {
             // (as a variable, as Windows has it for all kinds of address or for one, as a Mac has it: said alike, and nothing of the secret)
             let one = from_variables(|n| (n == "HTTPS_PROXY").then(|| text.clone())).unwrap();
             assert_eq!(one.via("pypi.org", 443), is.as_ref().map(Some).ok_or(NotRead), "{text}");
-            // (Windows' list is parted by semicolons and blanks: one with such a sign in its password is not read there)
-            let parted = text.trim().contains(|c: char| c == ';' || c.is_whitespace());
-            assert_eq!(from_windows(text, "", "").via("pypi.org", 443), if parted { Err(NotRead) } else { one.via("pypi.org", 443) }, "{text}");
+            // (Windows' list is parted by semicolons and blanks: one with such a sign in its password is not read there, and
+            // what one parts from it after its host is another proxy's)
+            let parts = |c: char| c == ';' || c.is_whitespace();
+            let parted = text.trim().rsplit_once('@').is_some_and(|(who, _)| who.contains(parts));
+            let first = proxy(text.trim().split(parts).next().unwrap());
+            assert_eq!(from_windows(text, "", "").via("pypi.org", 443), if parted { Err(NotRead) } else { first.as_ref().map(Some).ok_or(NotRead) }, "{text}");
             let mac = format!("<dictionary> {{\n  HTTPSEnable : 1\n  HTTPSPort : 9\n  HTTPSProxy : {}\n}}\n", text.trim());
             let at = text.trim();
             for rules in [one, from_windows(&format!("http=a.example.org:80;https={at}"), "", ""), from_windows(&format!("https={at};http=a.example.org:80"), "", ""), from_scutil(&mac)] {
@@ -747,10 +755,12 @@ mod tests {
         // (one for all beside one with its kind, before it and after it: a name and a password go with their own proxy, and to no other)
         for (list, is) in [
             ("http=ann:pw@b.example.org:81;a.example.org:80", "a.example.org:80"),
-            ("ann:pw@a.example.org:80;http=bob:pz@b.example.org:81", "ann:pw@a.example.org:80"),
-            ("http=bob:pz@b.example.org:81;ann:pw@a.example.org:80", "ann:pw@a.example.org:80"),
-            ("a.example.org:80;https=ann:pw@b.example.org:81", "ann:pw@b.example.org:81"),
+            ("ann:pw@a.example.org:80;http=b.example.org:81", "ann:pw@a.example.org:80"),
             ("https=ann:pw@b.example.org:81;a.example.org:80", "ann:pw@b.example.org:81"),
+            ("https=ann:pw@b.example.org:81;http=a.example.org:80", "ann:pw@b.example.org:81"),
+            // (two without a kind: the first, with what it is known as)
+            ("ann:pw@a.example.org:80;b.example.org:81", "ann:pw@a.example.org:80"),
+            ("ann:pw@a.example.org:80 b.example.org:81", "ann:pw@a.example.org:80"),
             ("http=ann:pw@b.example.org:81;https=a.example.org:80", "a.example.org:80"),
         ] {
             assert_eq!(from_windows(list, "", "").by, Some(Ok(proxy(is).unwrap())), "{list}");
@@ -771,11 +781,10 @@ mod tests {
             "http=http://jqx:Zqv;pZw;24@a.example.org:80",
             "jqx:Zqv;http=24@b.example.org:81",
             "a.example.org:80;jqx:Zqv@c.example.org:82;http=b.example.org:81",
-            // (none with its kind, and an `@` among them: neither the first, nor the last with all before it for a name and a password)
+            // (none with its kind, and an `@` after the first: neither that, nor the last with all before it for a name and a password)
             "a.example.org:80;ann:pw@b.example.org:81",
             "a.example.org:80 ann:pw@b.example.org:81",
             "ann:pw@a.example.org:80;bob:pz@b.example.org:81",
-            "ann:pw@a.example.org:80;b.example.org:81",
             "http://jqx:Zq;v 7=x@b.example.org:81",
             // (and by what looks like the next with its kind: a port may be the beginning of a password)
             "ann:2024;http=pw@b.example.org:81",
@@ -788,6 +797,18 @@ mod tests {
             "a.example.org:80;http=ann:p;w@b.example.org:81",
             "a.example.org:80;ftp=c.example.org:21;socks=ann:pw@b.example.org:81",
             "https=a.example.org:80;http=ann:pw@b.example.org:81",
+            // (nor one with an `@` of its own after another, or before one: `24` or `ann:Zq` may be a piece of a password)
+            "http=jqx:Zqv;24@a.example.org:80",
+            "http=jqx:Zqv/7;24@a.example.org:80",
+            "http=jqx:Zqv;https=24@a.example.org:80",
+            "https=;Zqv24@a.example.org:80",
+            "ann:Zq@Wv7;http=24@b.example.org:81",
+            "https=ann:Zq@Wv7;http=24@b.example.org:81",
+            "http=bob:pz@b.example.org:81;ann:pw@a.example.org:80",
+            "a.example.org:80;https=ann:pw@b.example.org:81",
+            // (the `@` not written as itself)
+            "http=a.example.org:80;jqx:2024;Zqv%40b.example.org:81",
+            "jqx:2024;Zqv\u{ff20}b.example.org:81",
         ] {
             assert_eq!(by_it(list), Err(NotRead), "{list}");
         }
@@ -801,9 +822,12 @@ mod tests {
             for first in parted {
                 for then in parted.into_iter().map(Some).chain([None]) {
                     let more = then.map(|t| format!("{t}2025:26")).unwrap_or_default();
-                    let list = format!("{of}jqx:2024{first}Zqv:81{more}@b.example.org:82");
-                    let said = from_windows(&list, "", "").via("pypi.org", 443).map(|v| v.map(|v| v.to_string()));
-                    assert!(matches!(said.as_ref().map(|v| v.as_deref()), Err(NotRead) | Ok(None | Some("b.example.org:82"))), "{list}: {said:?}");
+                    // (and one with an `@` of its own, before what parts it or after)
+                    for (name, end) in [("jqx:2024", ""), ("jqx:20@24", ""), ("jqx:2024", "Zq@Wv7"), ("jqx:20/24", ""), ("jqx:2024", "Zq/Wv7")] {
+                        let list = format!("{of}{name}{first}Zqv:81{more}{end}@b.example.org:82");
+                        let rules = from_windows(&list, "", "");
+                        assert!(matches!(rules.via("pypi.org", 443), Err(NotRead) | Ok(None)), "{list}: {rules:?}");
+                    }
                 }
             }
         }
