@@ -906,6 +906,9 @@ too (an atom of two such rings goes where both are regular), never stretched;
 the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
+An atom with one bond, to a metal, goes round the metal at the length that bond
+is drawn - as Clean-up lays a ligand, 1.4 bond lengths off, no farther, and one
+bond length at least (`reachAbout`) - never drawn in onto the metal's letters.
 
 **A bond dragged** (`utils/dragBond`; `bondMoveSnap` in `utils/moveSnap`). A
 bond not selected, dragged past a click's wobble (`MOV_PX`), moves by

@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, snapAngleAbout } from "../utils/moveSnap";
+import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, reachAbout, snapAngleAbout } from "../utils/moveSnap";
 import { projectionDrop } from "../projections/extend";
 import { mergeTarget } from "../utils/dropMerge";
 import { placeTaken } from "../utils/dropOutcome";
@@ -118,7 +118,7 @@ export default function MovePreview2D() {
     const place = deg === 1 ? projectionDrop(model as any, moving.id, ptr) : null;
     const rest = place && !place.swap && place.junction == null && placeTaken(model as any, moving.id, place.to, bondL) ? moving : place?.to;
     if (deg === 1) {
-      // simple: center at neighbor, angle snap + angle spring, fixed radius L
+      // simple: center at neighbor, angle snap + angle spring, fixed radius (as the drop: `reachAbout`)
       const nb = model.atoms.find((a) => a.id === nbrIds[0]);
       if (nb) {
         if (justActivated) {
@@ -126,8 +126,8 @@ export default function MovePreview2D() {
           angVelRef.current = 0;
         }
         // (a projection's group: toward its position, at that position's length, as the drop)
-        const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : L;
-        const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL);
+        const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : reachAbout(model as any, moving.id, nb, bondL);
+        const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL, R);
         const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
         const sprung = springAngle(curAngRef.current, angVelRef.current, snapAng, dt, SNAP_SPRING);
         curAngRef.current = sprung.angle;

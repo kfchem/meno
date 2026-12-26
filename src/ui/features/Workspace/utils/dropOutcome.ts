@@ -1,6 +1,6 @@
 import type { Model } from "../store/types";
 import { mergeTarget, PLACE_CLEAR } from "./dropMerge";
-import { computeMoveSnap, onAnotherAtom, snapAngleAbout } from "./moveSnap";
+import { computeMoveSnap, onAnotherAtom, reachAbout, snapAngleAbout } from "./moveSnap";
 import { bondLengthFrom } from "./magnified";
 import { projectionDrop } from "../projections/extend";
 import { junctionChanged } from "../projections/junction";
@@ -62,8 +62,9 @@ export function dropOutcome(model: Model, movingId: number, pointer: Point, grab
   if (free && !onAnotherAtom(model, movingId, pointer, L)) {
     at = pointer;
   } else if (only) {
-    const turn = snapAngleAbout(model, movingId, only, pointer, L);
-    at = { x: only.x + L * Math.cos(turn), y: only.y + L * Math.sin(turn) };
+    const reach = reachAbout(model, movingId, only, L);
+    const turn = snapAngleAbout(model, movingId, only, pointer, L, reach);
+    at = { x: only.x + reach * Math.cos(turn), y: only.y + reach * Math.sin(turn) };
   } else if (nbrs.length >= 2) {
     const snap = computeMoveSnap(model, movingId, pointer);
     if (Number.isFinite(snap.px) && Number.isFinite(snap.py)) at = { x: snap.px, y: snap.py };

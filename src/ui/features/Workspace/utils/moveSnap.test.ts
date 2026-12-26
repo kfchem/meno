@@ -316,3 +316,34 @@ describe("an atom of a five-membered ring let go near its regular place", () => 
     landsRegular(mol([...right, [6, -C * L, S * L], [7, -C * L, -S * L]], [...fiveBonds(1), [1, 6], [6, 7], [7, 1]]), 1);
   });
 });
+
+describe("an atom on a metal dragged alone", () => {
+  // (pulled to the metal's other side, and as far out)
+  const dragged = (nb: string, from: number) => {
+    const out = dropOutcome({ atoms: [atom(1, 0, 0, nb), atom(2, from * L, 0, "Cl")], bonds: [bond(11, 1, 2)] }, 2, { x: 0, y: 5 * L }, none, false);
+    return "move" in out ? out.move : null;
+  };
+
+  it("goes round it at the length its bond is drawn, from one bond length to the 1.4 a ligand is laid at; off any other atom at one", () => {
+    for (const [nb, from, to] of [["Pd", 1.4, 1.4], ["Pd", 1.2, 1.2], ["Pd", 1, 1], ["Pd", 0.6, 1], ["Pd", 3, 1.4], ["C", 1.4, 1]] as const) {
+      const at = dragged(nb, from)!;
+      expect(at.x, `${nb} ${from}`).toBeCloseTo(0, 6);
+      expect(at.y, `${nb} ${from}`).toBeCloseTo(to * L, 6);
+    }
+  });
+
+  it("goes round praseodymium so, and stays one bond length off a propyl typed Pr", () => {
+    const pr = atom(1, 0, 0, "Pr");
+    const propyl = { ...pr, abbrev: { atoms: [0, 1, 2].map((k) => ({ el: "C", x: k * L, y: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 as const }, { a1: 1, a2: 2, order: 1 as const }], attach: [0] } };
+    const at = (nb: typeof pr) => computeMoveSnap({ atoms: [nb, atom(2, 1.4 * L, 0, "Cl")], bonds: [bond(11, 1, 2)] }, 2, { x: 0, y: 5 * L }).py;
+    expect(at(pr)).toBeCloseTo(1.4 * L, 6);
+    expect(at(propyl)).toBeCloseTo(L, 6);
+  });
+
+  it("is previewed where it is dropped", () => {
+    const model: Model = { atoms: [atom(1, 0, 0, "Pd"), atom(2, 1.4 * L, 0, "Cl")], bonds: [bond(11, 1, 2)] };
+    const snap = computeMoveSnap(model, 2, { x: 0, y: 5 * L });
+    expect(snap.px).toBeCloseTo(0, 6);
+    expect(snap.py).toBeCloseTo(1.4 * L, 6);
+  });
+});
