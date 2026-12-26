@@ -166,13 +166,13 @@ describe("a SMILES copied says the face of a ring its metal is on", () => {
       }
     }, 120_000);
 
-  it("the text itself, worked out by hand; and as before for like groups and a ring drawn flat", async () => {
+  it("the text itself, worked out by hand; and the same with no mark for like groups and a ring drawn flat", async () => {
     // (every atom of the ring says the one face: from the CHO's carbon the other ring carbon, the iron and the next CH, against the clock)
     const hand = await placed(pair("Fe", "@", "@@"));
     expect(drawnWritten(hand).smiles).toBe("O=C[C@]12[C@@H]3[C@@H]4[C@@H]5[C@@]1(C)[Fe]23451234C5C1C2C3C54");
     expect(drawnWritten(mirrored(hand)).smiles).toBe("O=C[C@@]12[C@H]3[C@H]4[C@H]5[C@]1(C)[Fe]23451234C5C1C2C3C54");
-    expect(drawnWritten(await placed(`[CH]19[CH]3[CH]4[CH]5[CH]1[Fe]93451678${CP}`)).smiles).toBe("[CH]1[CH][CH][CH][CH]1.[Fe](*)*.[CH]1[CH][CH][CH][CH]1");
-    expect(drawnWritten(flat(hand))).toMatchObject({ smiles: "O=C[C]1[CH][CH][CH][C]1C.[Fe](*)*.[CH]1[CH][CH][CH][CH]1", left: false });
+    expect(drawnWritten(await placed(`[CH]19[CH]3[CH]4[CH]5[CH]1[Fe]93451678${CP}`)).smiles).toBe("C12C3C4C5C1[Fe]23451234C5C1C2C3C54");
+    expect(drawnWritten(flat(hand))).toMatchObject({ smiles: "O=CC12C3C4C5C1(C)[Fe]23451234C5C1C2C3C54", left: false });
   }, 60_000);
 
   it("says so where it cannot: a ring drawn with its charge", async () => {

@@ -278,7 +278,8 @@ function composedOf(label: string): Abbreviation | undefined {
   if (complex && (refusedForOO(label, complex) || oxoPastHighest(label, complex))) return undefined;
   if (complex) return { label, name: complex.name, smiles: "", kind: "complex" };
   const made = madeStructure(label);
-  if (made && refusedForOO(label, made)) return undefined;
+  // (each molecule of an adduct was asked by itself: a peroxide listed as one, NaBO3, is one with its waters too)
+  if (made && adductPieces(label).length === 1 && refusedForOO(label, made)) return undefined;
   if (made) return { label, name: made.name, smiles: "", kind: "reagent" };
   // (a main-group metal of groups 1, 2 and 13 with the groups written on it, where nothing above reads it - MgBr, AlCl2, BrMg on a
   //  carbon: the metal, bonded where the label is, with its halides - as a transition metal's formula is read; MgBr2, n-BuLi, MeMgBr
@@ -310,11 +311,20 @@ function madeStructure(label: string): (GroupStructure & { name: string }) | nul
  * written with none, at a full stop typed in its place between two parts
  * of a formula (Na2SO4.10H2O, BF3.OEt2): after a letter, a count or a
  * bracket and before a count, a capital or a bracket. A number's decimal
- * point (0.5) is none: nothing but digits before it.
+ * point (0.5) is none: nothing but digits before it. A hyphen or a dash is
+ * one too beside a boron's, an aluminium's, a gallium's or an indium's
+ * three halides, hydrides or groups (BF3-OEt2, Me2S-BH3): its three bonds
+ * are made, and what stands behind the hyphen can only lend it a pair.
  */
+const ACID = "(?:B|Al|Ga|In)(?:H|F|Cl|Br|I|Me|Et|Ph|Bn|\\([A-Za-z][A-Za-z0-9-]*\\))3";
+const ACID_FIRST = new RegExp(`^(${ACID})[-\u2013\u2212](.+)$`);
+const ACID_LAST = new RegExp(`^(.+)[-\u2013\u2212](${ACID})$`);
 function adductPieces(label: string): string[] {
   const dotted = label.split(/[·•∙]/);
-  if (dotted.length > 1 || !label.includes(".")) return dotted;
+  if (dotted.length > 1) return dotted;
+  const lent = ACID_FIRST.exec(label) ?? ACID_LAST.exec(label);
+  if (lent) return [lent[1], lent[2]];
+  if (!label.includes(".")) return dotted;
   const parts = label.split(".");
   const joins = parts.slice(1).every((p, k) => /[A-Za-z)\]]\d*$/.test(parts[k]) && /[A-Za-z]/.test(parts[k]) && /^[\d(A-Z]/.test(p));
   return joins ? parts : [label];
@@ -329,7 +339,7 @@ function countedPieces(pieces: readonly string[]): { label: string; count: numbe
   return read.length === pieces.length ? read : null;
 }
 
-/** The molecules a label writes with a dot between them, each with how many, as `byRule` reads them (CuCl·ZnCl2, CeCl3·7H2O). Null for any other label, and for a reagent listed whole (NaBO3·4H2O), which is the structure listed. */
+/** The molecules a label writes with a dot between them, each with how many, as `byRule` reads them (CuCl·ZnCl2, CeCl3·7H2O). Null for any other label, and for a reagent listed whole (SO3·py), which is the structure listed. */
 export function adductOf(label: string): { label: string; count: number }[] | null {
   const l = label.trim();
   const pieces = adductPieces(l);

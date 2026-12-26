@@ -37,6 +37,9 @@
  *   1-azaallyl's - it is the chain's while it stands near enough (`OVER_CHAIN`).
  * - Not the carbon of a carboxylate, a carbonate or an amide, nor the N of a
  *   nitrate, behind the one O or N that binds.
+ *   Such a carbon between two of them that is not flat, its fourth place
+ *   open toward the metal, is a carbanion's, as in 2-lithio-1,3-dithiane:
+ *   bonded within reach, where the file gives its hydrogens.
  * - Not the carbon behind the O or N that binds, a carbonyl's or an
  *   alcohol's, unless it stands at a bond's length itself, as in an
  *   eta-2 ketone or acyl, or is one of a ring's bound by its face (a
@@ -121,6 +124,8 @@ export function withoutUnbound(pairs: number[], xyz: ArrayLike<number>, els: rea
   /** Whether atom `a`, one `m` is near, has another beside `e` that it is near: one of a ring's or a chain's, all of them by the metal. */
   const goesOn = (m: number, a: number, e: number) => beside.get(a)!.others.some((o) => o !== e && els[o] !== "H" && heldBy(m, o));
 
+  // (a file that leaves its hydrogens out does not say whether a carbon of three neighbours has a place left)
+  const hydrogens = els.includes("H");
   const binds = (m: number, e: number, others: readonly number[]): boolean => {
     const el = els[e];
     if (el === "H") return others.every((o) => BRIDGES_BY_HYDROGEN.has(els[o]));
@@ -137,7 +142,7 @@ export function withoutUnbound(pairs: number[], xyz: ArrayLike<number>, els: rea
     }
     /** Whether it stands behind an O, N or S of its own: nearer to the metal, that one is within reach too. */
     const behind = hetero.some((o) => stretch(m, o) < far);
-    if (others.length >= 3 && hetero.length >= 2 && (behind || (el === "C" && far > WHOLE_BOND))) return false;
+    if (others.length >= 3 && hetero.length >= 2 && (behind || (el === "C" && far > WHOLE_BOND && !(hydrogens && openTo(xyz, m, e, others))))) return false;
     return !(el === "C" && behind && far > WHOLE_BOND);
   };
 
@@ -147,6 +152,22 @@ export function withoutUnbound(pairs: number[], xyz: ArrayLike<number>, els: rea
   const out: number[] = [];
   for (let k = 0; k < pairs.length; k += 2) if (!unbound.has(`${pairs[k]} ${pairs[k + 1]}`)) out.push(pairs[k], pairs[k + 1]);
   return out;
+}
+
+/**
+ * Whether atom `e`, its other neighbours `others`, has a place open toward `m`: they stand to one side of it, half as far at least as at a
+ * tetrahedron's centre, and `m` opposite them, within about 37 degrees.
+ */
+function openTo(xyz: ArrayLike<number>, m: number, e: number, others: readonly number[]): boolean {
+  const to = (i: number) => {
+    const d = [0, 1, 2].map((k) => xyz[3 * i + k] - xyz[3 * e + k]);
+    const long = ownMath.hypotOf(d);
+    return d.map((x) => x / long);
+  };
+  // (three of a tetrahedron's four directions together are as long as one, and away from the fourth; three in a plane, nothing)
+  const side = others.map(to).reduce((sum, u) => sum.map((x, k) => x + u[k]), [0, 0, 0]);
+  const long = ownMath.hypotOf(side);
+  return long >= 0.5 && to(m).reduce((sum, x, k) => sum + x * side[k], 0) <= -0.8 * long;
 }
 
 /** The sine of how far atom `m` stands out of the plane of `e`, `p` and `q`, seen from `e`: 0 in it, 1 straight over `e`. 0 where the three make no plane. */

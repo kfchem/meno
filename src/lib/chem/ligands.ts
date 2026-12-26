@@ -627,6 +627,8 @@ function itemsOf(text: string, names: Names): Item[] | null {
     // (CO2 in no brackets is a carboxylate's or carbon dioxide, never two carbon monoxides; nor is the CO right before a metal one, first
     //  or behind a group - MeCOCu, an acyl -, nor one with an H at the end, a formyl's: none is read)
     if (item.kind === "ligand" && item.ligand.label === "CO" && text[i - 1] === "O" && (count?.[0] === "2" || text.slice(i) === "H" || (!count && (!out.length || out[out.length - 1]?.kind === "x") && metalAt(text, i, names)))) return null;
+    // (the count of a phosphate's or a sulfate's last O - OPO3Na2, no metal with three O-P=O: a group on its atom, read by its own rule)
+    if (count && item.kind === "x" && /^O[SP]O$/.test(text.slice(at, i))) return null;
     if (count) {
       // (a copy counted: what a text was read as is kept as it was read)
       item = { ...item, n: Number(count[0]) };

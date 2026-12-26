@@ -136,7 +136,7 @@ describe("Copy as SMILES", () => {
     expect([...read]).toEqual([identityText(smilesInput("C[C@H]1[N@@](Cl)C1") as IdentityInput)]);
   });
 
-  it("says that a bond to a whole ring has no SMILES, and leaves the clipboard as it was", async () => {
+  it("copies an iron bonded to the middle of a ring, and says that a bond to some one of its atoms has no SMILES, the clipboard as it was", async () => {
     const { store, said, clip } = await mounted();
     await writeClipboard([{ flavor: "text", text: "CCO" }]);
     // (an iron bonded to the middle of a five-membered ring of carbons, as a ferrocene's half is drawn)
@@ -145,10 +145,18 @@ describe("Copy as SMILES", () => {
       atoms: [{ id: 1, x: 0, y: 0, el: "Fe" }, { id: 2, x: 0, y: 2, el: "*" }, ...ring],
       bonds: [{ id: 30, a: 1, b: 2, order: 1, coordination: true, endpoints: ring.map((a) => a.id), attach: "all" }, ...ring.map((a, k) => ({ id: 20 + k, a: a.id, b: ring[(k + 1) % 5].id, order: 1 }))],
     };
-    store.setState({ model, fullModel: model, sel: { atoms: new Set(model.atoms.map((a) => a.id)), bonds: new Set(model.bonds.map((b) => b.id)) } } as never);
-    await act(async () => void (await clip.copySmiles()));
-    expect(said).toEqual(["Copy as SMILES: a bond to a whole ring has no SMILES."]);
-    expect((await readClipboard(["text"]))?.text).toBe("CCO");
+    const copied = async (attach: string) => {
+      const of = { ...model, bonds: model.bonds.map((b) => ("endpoints" in b ? { ...b, attach } : b)) };
+      store.setState({ model: of, fullModel: of, sel: { atoms: new Set(of.atoms.map((a) => a.id)), bonds: new Set(of.bonds.map((b) => b.id)) } } as never);
+      await act(async () => void (await clip.copySmiles()));
+      return (await readClipboard(["text"]))?.text;
+    };
+    expect(await copied("any")).toBe("CCO");
+    expect(said).toEqual(["Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them."]);
+    // (C5H5Fe, the iron bonded to each of the five)
+    const text = (await copied("all"))!;
+    expect(said).toHaveLength(1);
+    expect([text.match(/Fe/g)?.length, text.match(/C/g)?.length, /[*.]/.test(text)]).toEqual([1, 5, false]);
   });
 
   it("writes the ring atom by atom where its front edge and its groups say which face the metal is on, each hand its own", async () => {

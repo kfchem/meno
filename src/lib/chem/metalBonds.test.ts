@@ -314,6 +314,32 @@ const KNOWN: Known[] = [
     for (const k of [1, -1]) m.put("H", add(c, [0.92 * k, 0.3, -0.5]), "Hformaldehyde");
   }), "C 11, O 1"],
   // hydrogen
+  // (radii 1.33 and 0.75: 2.35 is 1.13 of them together. Its hydrogen and two sulfurs round the side away from the lithium, a sulfur of the
+  //  next molecule on it)
+  ["lithiated bis(methylthio)methane, its carbon 2.35 from the lithium", make(new Made(["Li"]), (m) => {
+    const c = m.put("C", [2.35, 0, 0]);
+    m.on("H", c, 1.09, [0, 0, 0], 107, Y, 0);
+    for (const turn of [120, -120]) m.on("C", m.on("S", c, 1.79, [0, 0, 0], 108, Y, turn, "Sfar"), 1.8, c, 100, [0, 0, 0], 180, "Cfar");
+    m.lone("S", neg(X), 2.5);
+  }), "C 1, S 1"],
+  ["a lithium over the flat carbon of a dithioester, 2.35 from it: not bonded to it", make(new Made(["Li"]), (m) => {
+    const c = m.put("C", [2.35, 0, 0], "Cfar");
+    for (const turn of [0, 120]) m.on("S", c, 1.7, [0, 0, 0], 95, Y, turn, "Sfar");
+    m.three("H", m.on("C", c, 1.5, [0, 0, 0], 95, Y, -120, "Cfar"), 1.09, c, 109.5, "Hfar");
+    m.lone("S", neg(X), 2.5);
+  }), "S 1", "Cfar 1, S 1"],
+  ["a lithium on a CH2 beside such a carbon, on the side its groups are: the CH2 alone", make(new Made(["Li"]), (m) => {
+    const c = m.put("C", [2.35, 0, 0], "Cfar");
+    for (const turn of [120, -120]) m.on("S", c, 1.7, [0, 0, 0], 88, Y, turn, "Sfar");
+    const ch2 = m.on("C", c, 1.5, [0, 0, 0], 60, Y, 0);
+    for (const turn of [60, -60]) m.on("H", ch2, 1.09, c, 109.5, [0, 0, 0], 180 + turn, "Hfar");
+  }), "C 1", "C 1, Cfar 1"],
+  ["a carbon with a methyl and two sulfurs, 2.35 from a lithium, in a file with no hydrogens: it may have its own there", make(new Made(["Li"]), (m) => {
+    const c = m.put("C", [2.35, 0, 0], "Cfar");
+    m.on("C", c, 1.53, [0, 0, 0], 108, Y, 0, "Cfar");
+    for (const turn of [120, -120]) m.on("S", c, 1.8, [0, 0, 0], 108, Y, turn, "Sfar");
+    m.lone("S", neg(X), 2.5);
+  }), "S 1", "Cfar 1, S 1"],
   ["methyl dithioacetate on iron, eta-2: its C and one S", make(new Made(["Fe"]), (m) => {
     const c = m.put("C", [1.98, 0, 0]);
     m.on("S", c, 1.74, [0, 0, 0], 76.5, Y, 0);

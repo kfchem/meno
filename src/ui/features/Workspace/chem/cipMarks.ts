@@ -17,6 +17,10 @@ import type { IdentityInput } from "../../../../lib/chem/identity";
 import { protonatedAmineHeld } from "../../../../lib/chem/lonePairCentres";
 import type { Model } from "../store/types";
 import { endpointsHeld } from "../document";
+import { boundAt, faceOnSystems } from "../../../../lib/chem/perception/faceOn";
+import { readAs, undrawnHydrogens } from "./drawing";
+import { linesToMiddles } from "./etaLines";
+import { holdsMetal } from "./facesDrawn";
 import { fragmentsHolding } from "./cleanUp";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 import { unitsWritten } from "./repeatUnits";
@@ -72,15 +76,36 @@ export function cipJobsOf(model: Model, asked?: { atoms: readonly number[]; bond
     // (a repeat unit there a number of times, that many times: each of its centres is asked of every copy, under the one drawn. One there
     //  n times is read as it is drawn)
     const units = unitsWritten(once);
-    const part = "why" in units ? once : units.model;
+    const { part, bound } = atItsAtoms("why" in units ? once : units.model);
     const drawnAtom = (id: number) => ("why" in units ? id : (units.atomOf.get(id) ?? id));
     const drawnBond = (id: number) => ("why" in units ? id : (units.bondOf.get(id) ?? id));
     const { input, bondAt, perspective } = identityInputOf(part);
-    const centres = part.atoms.flatMap((a, at) => (askedAtoms.has(drawnAtom(a.id)) ? [{ at, id: drawnAtom(a.id), ...(perspective.has(at) ? { perspective: perspective.get(at)! } : {}) }] : []));
+    const centres = part.atoms.flatMap((a, at) => (askedAtoms.has(drawnAtom(a.id)) && !bound.has(a.id) ? [{ at, id: drawnAtom(a.id), ...(perspective.has(at) ? { perspective: perspective.get(at)! } : {}) }] : []));
     // (by its place among the input's bonds, which a hydrogen bond is not among)
     const asked = part.bonds.flatMap((b, k) => (askedBonds.has(drawnBond(b.id)) && bondAt[k] >= 0 ? [{ at: bondAt[k], id: drawnBond(b.id) }] : []));
     return { input, centres, bonds: oneForEachRun(input, asked) };
   });
+}
+
+/**
+ * `part` with each ring or chain bound to a metal through its atoms, at its middle or by lines, bound to each of them, and its own bonds
+ * single, so that none has a bond too many: the metal is a neighbour of every atom it is bound to, and a ferrocenyl's carbon, (Fe, C, C),
+ * ranks over a phenyl's, (C, C, C), at the second sphere (Sequence Rule 1a), however the ferrocene is drawn. `bound` are the atoms that
+ * were bound at their middle, of which nothing new is asked. As it is, where the lines would be read with other hydrogens.
+ */
+function atItsAtoms(part: Model): { part: Model; bound: ReadonlySet<number> } {
+  const asDrawn = { part, bound: new Set<number>() };
+  if (!holdsMetal(part.atoms)) return asDrawn;
+  const lined = linesToMiddles(part);
+  const at = new Map(lined.atoms.map((a, i) => [a.id, i]));
+  const systems = faceOnSystems(lined.atoms.map((a) => ({ el: readAs(a) })), lined.bonds.map((b) => ({ ...b, a: at.get(b.a)!, b: at.get(b.b)!, ...boundAt(b, at) })))
+    .filter((s) => s.atoms.length > 2)
+    .map((s) => new Set(s.atoms.map((i) => lined.atoms[i].id)));
+  if (!systems.length) return asDrawn;
+  const single: Model = { ...lined, bonds: lined.bonds.map((b) => (b.order !== 1 && systems.some((s) => s.has(b.a) && s.has(b.b)) ? { ...b, order: 1 } : b)) };
+  const [was, now] = [undrawnHydrogens(part), undrawnHydrogens(single)];
+  if (single.atoms.some((a) => (was.get(a.id) ?? 0) !== (now.get(a.id) ?? 0))) return asDrawn;
+  return { part: single, bound: new Set(part.bonds.flatMap((b) => b.endpoints ?? [])) };
 }
 
 /**

@@ -27,7 +27,7 @@ describe("the reagents", () => {
     PyAOP: "C17H27F6N7OP2", TCFH: "C5H12ClF6N2P", DEPBT: "C11H14N3O5P", EEDQ: "C14H17NO3", "BOP-Cl": "C6H8ClN2O5P",
     DMP: "C13H13IO8", IBX: "C7H5IO4", PIDA: "C10H11IO4", PIFA: "C10H5F6IO4", TEMPO: "C9H18NO", AZADO: "C9H14NO",
     PCC: "C5H6ClCrNO3", PDC: "C10H12Cr2N2O7", TPAP: "C12H28NO4Ru", NMO: "C5H11NO2", mCPBA: "C7H5ClO3", DDQ: "C8Cl2N2O2",
-    Oxone: "H3K5O18S4", OsO4: "O4Os", RuO4: "O4Ru", "NaBO3·4H2O": "B2H16Na2O14", KMnO4: "KMnO4", MnO2: "MnO2",
+    Oxone: "H3K5O18S4", OsO4: "O4Os", RuO4: "O4Ru", NaBO3: "BNaO3", KMnO4: "KMnO4", MnO2: "MnO2",
     SeO2: "O2Se", CrO3: "CrO3", CAN: "CeH8N8O18", LTA: "C8H12O8Pb", "SO3·py": "C5H5NO3S", DMDO: "C3H6O2",
     TBHP: "C4H10O2", H2O2: "H2O2", O3: "O3", "Davis oxaziridine": "C13H11NO3S",
     LAH: "AlH4Li", STAB: "C6H10BNaO6", DIBAL: "C8H19Al", "Red-Al": "C6H16AlNaO4", "L-Selectride": "C12H28BLi",
@@ -278,6 +278,29 @@ describe("simple formulas, read by rule", () => {
     for (const no of ["2.5", "CC.O", "O.O", "[Na+].[Cl-]", "c1ccccc1.O", "Na.Cl"]) expect(abbreviationOf(no), no).toBeUndefined();
   });
 
+  it("read a hyphen or a dash for the dot beside a boron's or an aluminium's three groups, where the rest is a molecule of its own", () => {
+    for (const dash of ["-", "\u2013", "\u2212"]) expect(formula(`BF3${dash}OEt2`)).toBe("C4H10BF3O");
+    expect(adductOf("BF3-OEt2")).toEqual([{ label: "BF3", count: 1 }, { label: "OEt2", count: 1 }]);
+    expect(formula("BH3-THF")).toBe("C4H11BO");
+    expect(formula("BH3-SMe2")).toBe("C2H9BS");
+    expect(formula("Me2S-BH3")).toBe("C2H9BS");
+    expect(formula("AlCl3-THF")).toBe("C4H8AlCl3O");
+    expect(formula("BF3-i-Pr2O")).toBe("C6H14BF3O");
+    // (a group has a bond of its own to make, and no pair to lend; a hyphen elsewhere joins two halves of one name)
+    for (const no of ["BF3-Me", "BF3-OEt", "BF3-Ph", "BH3-CN", "BF3-K", "BF3-", "BF3-Foo", "Ph-Me", "HO-OH", "DMSO-d6", "Et-OH"]) expect(adductOf(no), no).toBeNull();
+    for (const no of ["BF3-Me", "BF3-OEt", "BF3-Ph", "BF3-", "BF3-Foo"]) expect(abbreviationOf(no), no).toBeUndefined();
+  });
+
+  it("read sodium perborate as the one NaBO3 its label writes, with the waters it writes: a dot, a full stop or none", () => {
+    for (const label of ["NaBO3.4H2O", "NaBO3\u00b74H2O"]) expect(formula(label), label).toBe("BH8NaO7");
+    expect(formula("NaBO3\u00b7H2O")).toBe("BH2NaO4");
+    expect(adductOf("NaBO3\u00b7H2O")).toEqual([{ label: "NaBO3", count: 1 }, { label: "H2O", count: 1 }]);
+  });
+
+  it("does not read a phosphate's or a sulfate's salt alone as a metal with the groups O-P=O or O-S=O", () => {
+    for (const salt of ["OPO3Na2", "OPO3K2", "OPO3Li2", "OPO3Na", "OSO3Na", "OSO3K"]) expect(abbreviationOf(salt), salt).toBeUndefined();
+  });
+
   it("make a Buchwald precatalyst of its phosphine and its generation", () => {
     expect(formula("XPhos Pd G2")).toBe("C45H59ClNPPd");
     expect(formula("XPhos-Pd-G3")).toBe("C46H62NO3PPdS");
@@ -302,7 +325,7 @@ describe("the molecules a label writes with a dot between them", () => {
     expect(adductOf("CeCl3\u00b77H2O")).toEqual([{ label: "CeCl3", count: 1 }, { label: "H2O", count: 7 }]);
     // (a full stop typed for the dot)
     expect(adductOf("BF3.OEt2")).toEqual([{ label: "BF3", count: 1 }, { label: "OEt2", count: 1 }]);
-    for (const label of ["K2PtCl4", "NaBO3\u00b74H2O", "SO3\u00b7py", "Foo\u00b7Bar", "Me"]) expect(adductOf(label), label).toBeNull();
+    for (const label of ["K2PtCl4", "SO3\u00b7py", "Foo\u00b7Bar", "Me"]) expect(adductOf(label), label).toBeNull();
   });
 });
 
