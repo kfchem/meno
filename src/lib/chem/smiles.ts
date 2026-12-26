@@ -15,6 +15,7 @@ import { lonePairCentres } from "./lonePairCentres";
 import { bondingPairs, isQuadruple } from "./perception/graph";
 import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
 import { smilesGraph } from "./smilesGraph";
+import type { Polyhedral } from "./perception/polyhedral";
 import { plainHydrogens, smilesMeaning, type AromaticRead, type NotShown, type OverBondedRead } from "./smilesMeaning";
 import type { StereoMark } from "./smilesStereo";
 import { smilesText, type AfterSpace } from "./smilesText";
@@ -56,9 +57,10 @@ export type SmilesBond = { a1: number; a2: number; order: number; coordination?:
  * bond's: an allene's axis, from an @ or @@ on its middle atom (`axes`),
  * and an odd cumulene's cis or trans, from the directional bonds at its
  * ends (`cumulated`) - each by atom index, as lib/layout/stereo has them -
- * and which of a metal's neighbours are across (`arrangements`).
+ * which of a metal's neighbours are across (`arrangements`), and an octahedron's or a trigonal bipyramid's neighbours by their corners
+ * (`shaped`, ./perception/polyhedral).
  */
-export type Smiles = { atoms: SmilesAtom[]; bonds: SmilesBond[]; axes?: Axial[]; cumulated?: Cumulated[]; arrangements?: MarkedArrangement[] };
+export type Smiles = { atoms: SmilesAtom[]; bonds: SmilesBond[]; axes?: Axial[]; cumulated?: Cumulated[]; arrangements?: MarkedArrangement[]; shaped?: Polyhedral[] };
 /** A metal whose square-planar or octahedral mark (@SP1-3, @OH1-30) says which of its neighbours are across from each other: by atom index. */
 export type MarkedArrangement = { metal: number; pairs: [number, number][] };
 /**
@@ -105,6 +107,7 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
       ...(m.axes.length ? { axes: m.axes } : {}),
       ...(m.cumulated.length ? { cumulated: m.cumulated } : {}),
       ...(m.arrangements.length ? { arrangements: m.arrangements } : {}),
+      ...(m.shaped.length ? { shaped: m.shaped } : {}),
       places: { atoms: g.atomPlaces, bonds: g.bondPlaces },
       hydrogens: m.hydrogens,
       orders: m.orders,

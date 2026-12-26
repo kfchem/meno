@@ -98,7 +98,9 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     //  in the group, but for `at`)
     const arrangements = (g.arrangements ?? []).flatMap((x) => (group.has(x.metal) ? [{ metal: index.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [index.get(p) ?? -2, index.get(q) ?? -2] as const) }] : []));
     if (arrangements.some((x) => x.pairs.some(reaching))) return null;
-    return { ...out, ...(arrangements.length ? { arrangements } : {}), ...(g.alikeByFirst ? { alikeByFirst: true } : {}) };
+    const shaped = (g.shaped ?? []).flatMap((x) => (group.has(x.metal) ? [{ ...x, metal: index.get(x.metal)!, sites: x.sites.map((d) => index.get(d) ?? -2) }] : []));
+    if (shaped.some((x) => reaching(x.sites))) return null;
+    return { ...out, ...(arrangements.length ? { arrangements } : {}), ...(shaped.length ? { shaped } : {}), ...(g.alikeByFirst ? { alikeByFirst: true } : {}) };
   };
   // (the text of the group `root` begins, alone; null where it cannot stand alone, or where the search was not complete)
   const textOf = (at: number, root: number, group: ReadonlySet<number>): string | null => {
@@ -123,6 +125,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
       ...g.bonds.flatMap((b) => (b.stereo ? [b.a, b.b, ...b.stereo.refs] : [])),
       ...[...(g.axes ?? []), ...(g.cumulated ?? [])].flatMap((x) => [...x.atoms, ...x.refs]),
       ...(g.arrangements ?? []).flatMap((x) => [x.metal, ...x.pairs.flat()]),
+      ...(g.shaped ?? []).flatMap((x) => [x.metal, ...x.sites]),
     ]));
   // (whether the group `root` begins at `at` is a chain, branched or not, with no ring and nothing `naming` has)
   const bare = (at: number, root: number): boolean => {

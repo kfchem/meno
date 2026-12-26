@@ -28,6 +28,9 @@ import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } 
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { acrossIn } from "../../../../lib/chem/perception/polyhedral";
+import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
+import { spokesAt } from "./shapesOfDrawing";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
@@ -147,43 +150,21 @@ export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: numbe
     return { d, angle: ownMath.atan2(drawing.atoms[d].y - c.y, drawing.atoms[d].x - c.x), stereo: w ? (w.narrow === at ? w.stereo : null) : undefined, order: b.order };
   });
   // (a wedge narrow at its donor, or on a bond of more than one order: none of the forms)
-  if (spokes.some((s) => s.stereo === null || s.order !== 1) || !spokes.some((s) => s.stereo)) return null;
-  // (how far two spokes are from straight across)
+  if (spokes.some((s) => s.stereo === null || (s.stereo && s.order !== 1)) || !spokes.some((s) => s.stereo)) return null;
+  // (the form it is drawn in, by the one table of them; each line within 30 degrees of straight)
+  const drawn = shapeDrawn(spokesAt(drawing, at).map((s) => s.spoke));
+  if (drawn?.shape !== "OC-6") return null;
   const off = (p: number, q: number) => Math.abs((((p - q) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
-  const kinds = (i: number) => spokes[i].stereo ?? "plain";
-  // (of the fifteen ways to pair the six, those whose every pair is within 30 degrees of across and is two plain bonds or a solid and a
-  // hashed wedge: the straightest kept - not the first found)
-  let best: { worst: number } | null = null;
-  const pairings = (left: number[], acc: [number, number][]): void => {
-    if (!left.length) {
-      const worst = Math.max(...acc.map(([i, j]) => off(spokes[i].angle, spokes[j].angle)));
-      if (acc.every(([i, j]) => [kinds(i), kinds(j)].sort().join(",") === "plain,plain" || [kinds(i), kinds(j)].sort().join(",") === "down,up") && worst <= Math.PI / 6 && (!best || worst < best.worst)) best = { worst };
-      return;
-    }
-    const [i, ...rest] = left;
-    rest.forEach((j) => pairings(rest.filter((k) => k !== j), [...acc, [i, j]]));
-  };
-  pairings([0, 1, 2, 3, 4, 5], []);
-  if (!best) return null;
-  // (the order of the bonds' kinds round the metal one of the forms': the first, H P H S P S - its solid and hashed pairs each about
-  // a plain spoke - or the same solid and hashed changed round; the third, solid and hashed in turn; the fourth, P H P P S P. Two
-  // solid wedges on one side of the plain line, three side by side: none of them, and no hand is read from them)
-  const round = spokes.map((sp, i) => ({ t: sp.angle, k: kinds(i) === "up" ? "S" : kinds(i) === "down" ? "H" : "P" })).sort((p, q) => p.t - q.t);
-  const canonical = (seq: string) => {
-    const forms: string[] = [];
-    for (const w of [seq, [...seq].reverse().join("")]) for (const sw of [w, w.replace(/S/g, "x").replace(/H/g, "S").replace(/x/g, "H")]) for (let r = 0; r < 6; r++) forms.push(sw.slice(r) + sw.slice(0, r));
-    return forms.sort()[0];
-  };
-  const form = ["HPHSPS", "SHSHSH", "PHPPSP"].findIndex((f) => canonical(f) === canonical(round.map((x) => x.k).join("")));
-  if (form < 0) return null;
+  if (acrossIn({ metal: at, ...drawn }).some(([i, j]) => off(spokes[i].angle, spokes[j].angle) > Math.PI / 6)) return null;
+  const crossed = spokes.filter((s) => !s.stereo).length === 4;
   // (straightened as a whole onto its form's lines: 60 degrees apart for the first and third, 45 for the fourth - the set turned by the
   // middle one of how far each spoke is off them, so that one spoke drawn astray moves none of the others, each then put on the nearest)
-  const step = form === 2 ? Math.PI / 4 : Math.PI / 3;
+  const step = crossed ? Math.PI / 4 : Math.PI / 3;
   const offGrid = (t: number) => t - step * Math.round(t / step);
   const offs = spokes.map((sp) => offGrid(sp.angle));
   const middle = offs.reduce((b, u) => (offs.reduce((t, v) => t + Math.abs(offGrid(v - u)), 0) < offs.reduce((t, v) => t + Math.abs(offGrid(v - b)), 0) ? u : b), offs[0]);
   // (and upright, as the text draws each form - a line straight up - where the set is drawn within 7.5 degrees of that)
-  const upright = form === 2 ? 0 : Math.PI / 6;
+  const upright = crossed ? 0 : Math.PI / 6;
   const turn = Math.abs(offGrid(middle - upright)) < Math.PI / 24 ? upright : middle;
   const straight = (t: number) => turn + step * Math.round((t - turn) / step);
   return { at, donors: spokes.map(({ d, angle, stereo }) => ({ d, angle: straight(angle), ...(stereo ? { stereo } : {}) })) };

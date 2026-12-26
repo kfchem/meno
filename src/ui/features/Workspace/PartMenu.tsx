@@ -312,6 +312,7 @@ export default function PartMenu({
   asChair,
   fischer,
   figure,
+  donorsSaid,
   labels,
   numbers,
   onDelete,
@@ -800,6 +801,8 @@ export default function PartMenu({
   fischer?: { run: () => void };
   /** The structure right-clicked read from a figure (utils/figureNotes): where it came from - and, not yet said to be checked against it, saying so. */
   figure?: { from: string; run?: () => void };
+  /** What the drawing says of how the donors of the centre of five or six under the menu stand, or that it does not (chem/shapesOfDrawing `shapeSaid`): a greyed line. */
+  donorsSaid?: string;
   /** The structure right-clicked has labels marked to be checked (utils/labelMarks), `n` of them: saying they are; and `here`, the one right-clicked. */
   labels?: { n: number; run: () => void; here?: () => void };
   /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
@@ -1258,6 +1261,7 @@ export default function PartMenu({
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
+    ...(donorsSaid ? [{ name: donorsSaid, keys: "", run: () => {}, disabled: true, divider: true }] : []),
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
     ...(oneStructure ? labelItems : []),
     ...(oneStructure ? stackItem : []),

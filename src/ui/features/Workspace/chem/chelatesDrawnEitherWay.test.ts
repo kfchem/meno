@@ -13,7 +13,8 @@ import { mixed, numbers } from "./testdata/arrangedIsomers";
 
 // A chelate of two like ends is drawn with one of them on a single bond and the other on a double: which one is no part of what the
 // structure is (lib/chem/perception/donorEnds). Each complex here is written with its chelates drawn either way at random and its groups
-// in any order, at every arrangement round its centre in turn; how many isomers it has is counted by hand, its hands left out.
+// in any order, at every arrangement round its centre in turn; how many isomers it has is counted by hand, the two
+// mirror images of an octahedron of chelates each one of them (Lambda- and Delta-Co(acac)3).
 
 // (typed SMILES read and drawn by Meno itself: no plugin at hand)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -65,31 +66,31 @@ function arrangements(centre: string, groups: readonly string[], times: number):
 
 describe("a chelate of two like ends is one, whichever end is drawn with the double bond", () => {
   it.each<[string, string, string, number]>([
-    ["Co(acac)3", "Co", "acac acac acac", 1],
-    ["Cr(acac)3", "Cr", "acac acac acac", 1],
-    ["Al(acac)3", "Al", "acac acac acac", 1],
-    ["Ga(acac)3", "Ga", "acac acac acac", 1],
-    ["Co(hfac)3", "Co", "hfac hfac hfac", 1],
-    ["In(hfac)3", "In", "hfac hfac hfac", 1],
-    ["Fe(S2CNMe2)3", "Fe", "dtc dtc dtc", 1],
-    ["Bi(S2CNMe2)3", "Bi", "dtc dtc dtc", 1],
-    ["Fe(tropolonate)3", "Fe", "trop trop trop", 1],
-    ["Al(tropolonate)3", "Al", "trop trop trop", 1],
-    ["Co(OAc)3", "Co", "oac oac oac", 1],
-    ["In(OAc)3", "In", "oac oac oac", 1],
-    ["Ti(amidinate)3", "Ti", "amidinate amidinate amidinate", 1],
-    ["Al(amidinate)3", "Al", "amidinate amidinate amidinate", 1],
-    // (cis and trans)
-    ["TiCl2(acac)2", "Ti", "acac acac Cl Cl", 2],
-    ["SnCl2(acac)2", "Sn", "acac acac Cl Cl", 2],
-    ["SnCl2(S2CNMe2)2", "Sn", "dtc dtc Cl Cl", 2],
-    // (fac and mer: the two ends of each are not alike)
-    ["Co(tfac)3", "Co", "tfac tfac tfac", 2],
-    ["Al(tfac)3", "Al", "tfac tfac tfac", 2],
-    ["Co(salicylaldehydate)3", "Co", "sal sal sal", 2],
-    ["Al(ketoiminate)3", "Al", "acnac acnac acnac", 2],
-    // (the chlorides across, like ends across or not; the chlorides beside each other, one pair of like ends across of either kind, or none)
-    ["SnCl2(tfac)2", "Sn", "tfac tfac Cl Cl", 5],
+    ["Co(acac)3", "Co", "acac acac acac", 2],
+    ["Cr(acac)3", "Cr", "acac acac acac", 2],
+    ["Al(acac)3", "Al", "acac acac acac", 2],
+    ["Ga(acac)3", "Ga", "acac acac acac", 2],
+    ["Co(hfac)3", "Co", "hfac hfac hfac", 2],
+    ["In(hfac)3", "In", "hfac hfac hfac", 2],
+    ["Fe(S2CNMe2)3", "Fe", "dtc dtc dtc", 2],
+    ["Bi(S2CNMe2)3", "Bi", "dtc dtc dtc", 2],
+    ["Fe(tropolonate)3", "Fe", "trop trop trop", 2],
+    ["Al(tropolonate)3", "Al", "trop trop trop", 2],
+    ["Co(OAc)3", "Co", "oac oac oac", 2],
+    ["In(OAc)3", "In", "oac oac oac", 2],
+    ["Ti(amidinate)3", "Ti", "amidinate amidinate amidinate", 2],
+    ["Al(amidinate)3", "Al", "amidinate amidinate amidinate", 2],
+    // (trans, and cis of either hand)
+    ["TiCl2(acac)2", "Ti", "acac acac Cl Cl", 3],
+    ["SnCl2(acac)2", "Sn", "acac acac Cl Cl", 3],
+    ["SnCl2(S2CNMe2)2", "Sn", "dtc dtc Cl Cl", 3],
+    // (fac and mer, each of either hand: the two ends of each are not alike)
+    ["Co(tfac)3", "Co", "tfac tfac tfac", 4],
+    ["Al(tfac)3", "Al", "tfac tfac tfac", 4],
+    ["Co(salicylaldehydate)3", "Co", "sal sal sal", 4],
+    ["Al(ketoiminate)3", "Al", "acnac acnac acnac", 4],
+    // (the chlorides across, like ends across or not; the chlorides beside each other, one pair of like ends across of either kind, or none, each of either hand)
+    ["SnCl2(tfac)2", "Sn", "tfac tfac Cl Cl", 8],
     ["Pd(acac)2", "Pd", "acac acac", 1],
     ["Pt(tfac)2", "Pt", "tfac tfac", 2],
     ["PtCl2(acac)", "Pt", "acac Cl Cl", 1],
@@ -127,7 +128,9 @@ describe("a chelate of two like ends is one, whichever end is drawn with the dou
       for (let n = 1; n <= 30; n++) {
         if (pairsMarked(`OH${n}`, ends.map((_, i) => i))!.some(([p, q]) => ends[p] === ends[q])) continue;
         const { smiles } = complex(centre, all, n, next);
-        const text = identityText(smilesUnplaced(smiles).input);
+        // (the hand of an octahedron is not in the drawing: asked of its donors across alone)
+        const { shaped: _hand, ...across } = smilesUnplaced(smiles).input;
+        const text = identityText(across);
         if (!seen.has(text)) seen.set(text, identityOfDrawn((await structureFromSmiles(smiles, MENO))!).text);
       }
       expect(seen.size).toBe(2);

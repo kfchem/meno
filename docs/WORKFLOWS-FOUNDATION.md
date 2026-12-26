@@ -991,7 +991,21 @@ step takes it yet: *Stereoisomers* will, in its own change.
 - with each stereocentre's and each double bond's configuration as drawn,
   and each axis of chirality;
 - and, for a square-planar or an octahedral metal, which of its donors are
-  across from each other (`src/lib/chem/arrangement.ts`).
+  across from each other (`src/lib/chem/arrangement.ts`);
+- and, where it is stated whole how the donors of a centre of five or six
+  stand - which of an octahedron's two mirror images it is, which donors
+  are on a trigonal bipyramid's axis, which is a square pyramid's apex -,
+  that (`src/lib/chem/perception/polyhedral.ts`): the donors in the order
+  of the shape's corners, two such orders one where a rotation of the shape
+  takes the one to the other. A SMILES states it by `@OH` or `@TB`,
+  a molecule in 3D by its places, a drawing by wedges at the centre in one
+  of the forms of IUPAC's recommendations (docs/EDITOR-2D.md, *How the
+  donors of a centre of five or six stand*). It is
+  written only where it sets something: Lambda- and Delta-[Co(en)3]3+ are
+  two structures and trans-[Co(en)2Cl2]+ is one, whichever of its marks it
+  is written with, as is Fe(CO)5 with a mark or with none. **Not stated is
+  not stated:** [Co(en)3]3+ given only by which donors are across is
+  neither of the two, and a duplicate of neither.
 
 The texts are compared, not their hashed keys. The set states the method:
 *Remove duplicates judged by Meno's identity: constitution and configurations as
@@ -1134,7 +1148,15 @@ drawn, aromatic rings as one form.* What that means, plainly:
   them at the metal is at least 150 degrees (four donors) or 135 (six:
   a terpyridine holds its outer donors short of a line), with no other
   donor within 15 degrees of that angle. A flattened tetrahedron and a
-  trigonal prism have none. An entry's stereo key in 3D holds those pairs
+  trigonal prism have none. Places in 3D say the hand too: of six donors by
+  those pairs and which way round the others go, of five by the ideal shape
+  their angles come nearest (`lib/chem/donorShape.ts`: a trigonal bipyramid
+  or a square pyramid, no further than 20 degrees from it). So Lambda and
+  Delta, axial and equatorial, apical and basal are two stereoisomers each
+  pair, and conformers of one are one. Half-way between two shapes, or in a
+  trigonal prism, the centre is not read: its key says so, and it is a
+  duplicate of none that is read. Donors bonded to each other, a ligand side
+  on, are not told apart so yet. An entry's stereo key in 3D holds those pairs
   in one key with its ligands' configurations as its places give them -
   centres, double bonds' cis or trans - so that which ligand is across
   which donor is kept with the hand of each: PtCl(L)3 with two L of one
@@ -1195,15 +1217,10 @@ drawn, aromatic rings as one form.* What that means, plainly:
   out apart, with a metal on it as without;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
-  - the hand of an octahedral centre: the two enantiomers of
-    [Co(en)3]3+ are one structure. With two such centres, or one beside
-    another place that is set, structures that differ by a hand are
-    joined though they are not mirror images: two metals of six donors
-    sharing an edge, their axial donors on one side of the bridges' plane
-    or on opposite sides, are one structure where they are two compounds;
-  - the places round an atom of five bonds, a main-group one or a metal's:
-    PF3Cl2 with its two Cl on the axis, or one of them round the middle,
-    is one structure;
+  - two octahedra that share an edge drawn in plain lines, their axial
+    donors on one side of the bridges' plane or on opposite sides: drawn
+    with wedges at each metal they are two structures, in plain lines one,
+    how each metal's donors stand not stated;
   - a plane of chirality other than a metal's on a ring: a cyclophane's, and
     which face of an allyl's, a diene's or an alkene's chain a metal is on.
     Which face of a ring it is on is read where the drawing shows it, by its

@@ -444,7 +444,11 @@ Taken while stage 1 was built, on 2026-10-03:
     the version after 0.1.26. A file from before has none: what it
     states is kept with the first change made to it, and nothing is said
     for that. One that does not read whole, or names an atom the drawing
-    has not, is left out and read again.
+    has not, is left out and read again. How the donors of a centre of five
+    or six stand (`about`) is such a field, with no new version: a file
+    without it is read by its wedges, and a step's record of a structure
+    that states it, given before Meno read it, is made that structure's as
+    the file opens (`utils/handsSettled.ts`).
   - Save is the icon in the title bar, between Undo and Settings, and
     Ctrl/Cmd+S. Held, or right-clicked, it opens a small menu under it,
     eased in and out as the app's menus are: *Save*, *Save As…*

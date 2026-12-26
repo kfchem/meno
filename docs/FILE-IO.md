@@ -795,10 +795,16 @@ Each point is resolved by the plan below (see *Every point resolved*).
       and "(character 2)"; a step names the SMILES and the sentence.
     - What the drawing cannot show yet - a trigonal bipyramid's
       arrangement, which of two mirror images an octahedron is, where its
-      mirror image is another arrangement - is read, the structure drawn,
+      mirror image is another arrangement - is read and told apart by
+      identity (`shaped`, `lib/chem/perception/polyhedral.ts`: the
+      neighbours by the shape's corners, the same whichever of the marks
+      and orders that state it is written), the structure drawn,
       and said in one sentence (`notShown`), to the conversation and in
       the row of its put-down that the person reads, and on the page
-      where a SMILES typed or pasted is put down. A rewrite and a
+      where a SMILES typed or pasted is put down; the drawing then states
+      none, and the metal's menu says that ("Octahedron; mirror image not
+      stated"). Drawn with wedges it is read (docs/EDITOR-2D.md), and a
+      molfile's wedges at a metal with it. A rewrite and a
       group refuse a metal's arrangement, which they do not keep.
     - Meno also writes SMILES itself, for an abbreviation made from a
       selection - a lent bond inside it in the same form, so an

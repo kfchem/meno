@@ -3,6 +3,7 @@ import { pageCounts } from "../../../../lib/chem/smilesCounts";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { pairedAsDrawn } from "../../../../lib/chem/perception/lonePairs";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { renumbered, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import { layout2D, type Layout2D } from "../../../../lib/layout/engine";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
@@ -13,6 +14,9 @@ import type { Model } from "../store/types";
 import { OverlapsRefused, relayoutFrom } from "../chem/engineLayout";
 import { layOut } from "../chem/layOut";
 import { centresStatingNothingDropped } from "./centresStated";
+
+/** What a SMILES gives the engine to lay out, with what it says of an octahedron's or a trigonal bipyramid's donors by their corners, which the engine has no use of and identity reads (lib/chem/perception/polyhedral). */
+type SmilesInput = LayoutInput & { shaped?: readonly Polyhedral[] };
 
 export { centresStatingNothingDropped };
 
@@ -59,7 +63,7 @@ export async function drawnFromSmilesOff(smiles: string, sugars: "flat" | "chair
  * configuration is drawn by puts one back only where a wedge needs it; every other H written stays an atom. `atoms`: each of the
  * drawing's atoms' places among the SMILES's.
  */
-export function smilesUnplaced(smiles: string): { model: Model; input: LayoutInput; atoms: number[] } {
+export function smilesUnplaced(smiles: string): { model: Model; input: SmilesInput; atoms: number[] } {
   const { model, laid } = toLay(smiles, "flat", true);
   const { sugarsFlat: _flat, ...input } = laid;
   const r = <A extends { el: string }>(a: A): A => (a.el === "*" ? { ...a, el: "R" } : a);
@@ -73,7 +77,7 @@ export function smilesUnplaced(smiles: string): { model: Model; input: LayoutInp
  * bond's, an axis's or a run's configuration is set by stays an atom; so does a second on one centre (a centre with two H's states
  * nothing, and the reader marks none).
  */
-function centresHydrogensFolded(model: Model, input: LayoutInput): { model: Model; input: LayoutInput; atoms: number[] } {
+function centresHydrogensFolded(model: Model, input: SmilesInput): { model: Model; input: SmilesInput; atoms: number[] } {
   const plain = plainHydrogenAtoms({ ...input, atoms: input.atoms.map((a, i) => ({ ...a, ...(model.atoms[i].isotope ? { isotope: model.atoms[i].isotope } : {}), ...(model.atoms[i].map ? { mapped: true as const } : {}) })) });
   const refs = new Set([...input.bonds.flatMap((b) => b.stereo?.refs ?? []), ...[...(input.axes ?? []), ...(input.cumulated ?? [])].flatMap((x) => x.refs)]);
   const into = new Map<number, number>();
@@ -100,13 +104,14 @@ function centresHydrogensFolded(model: Model, input: LayoutInput): { model: Mode
   });
   const gone = (b: { a: number; b: number }) => into.has(b.a) || into.has(b.b);
   const pair = <T extends { atoms: readonly [number, number]; refs: readonly [number, number] }>(x: T): T => ({ ...x, atoms: [at.get(x.atoms[0])!, at.get(x.atoms[1])!], refs: [at.get(x.refs[0])!, at.get(x.refs[1])!] });
-  const folded: LayoutInput = {
+  const folded: SmilesInput = {
     ...input,
     atoms,
     bonds: input.bonds.filter((b) => !gone(b)).map((b) => ({ ...b, a: at.get(b.a)!, b: at.get(b.b)!, ...(b.stereo ? { stereo: { ...b.stereo, refs: [at.get(b.stereo.refs[0])!, at.get(b.stereo.refs[1])!] as const } } : {}) })),
     ...(input.axes ? { axes: input.axes.map(pair) } : {}),
     ...(input.cumulated ? { cumulated: input.cumulated.map(pair) } : {}),
     ...(input.arrangements ? { arrangements: input.arrangements.map((x) => ({ metal: at.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [at.get(p)!, at.get(q)!] as const) })) } : {}),
+    ...(input.shaped ? { shaped: input.shaped.flatMap((x) => renumbered(x, (i) => at.get(i)) ?? []) } : {}),
   };
   const ids = new Set(kept.map((i) => model.atoms[i].id));
   return { model: { ...model, atoms: kept.map((i) => model.atoms[i]), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }, input: folded, atoms: kept };
@@ -177,10 +182,10 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   };
   const atoms = s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"];
   // (each configuration that states nothing left out, the atoms read as the drawing holds them)
-  const input = centresStatingNothingDropped(read, atoms);
-  const model: Model = { atoms, bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
-  // (and which donors of a metal its mark puts across - for the engine to lay a chelated metal out so, where it can: lib/layout/ringSystem)
-  const marked = s.arrangements ? { ...input, arrangements: s.arrangements } : input;
+  // - and which donors of a metal its mark puts across, for the engine to lay a chelated metal out so, where it can (lib/layout/ringSystem),
+  //  and the donors of an octahedron or a trigonal bipyramid by their corners, for identity: a centre may be one only through them
+  const marked: SmilesInput = centresStatingNothingDropped({ ...read, ...(s.arrangements ? { arrangements: s.arrangements } : {}), ...(s.shaped ? { shaped: s.shaped } : {}) }, atoms);
+  const model: Model = { atoms, bonds: marked.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
   const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
   // (a metal its mark gives the arrangement of is not marked as one nobody gave: chem/engineLayout `relayoutFrom`)
   const arranged = new Set((s.arrangements ?? []).map((x) => x.metal + 1));

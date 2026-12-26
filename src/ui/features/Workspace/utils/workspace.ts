@@ -37,6 +37,7 @@ import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { handsSettled } from "./handsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
 import { ENTRY_BYTES, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type KeptName } from "../../../../lib/doc/menoFile";
@@ -573,7 +574,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const data = arrangementsSettled(current.data, readDrawn);
+  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;

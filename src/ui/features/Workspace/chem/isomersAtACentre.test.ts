@@ -30,7 +30,11 @@ const COMPOUNDS = [...SQUARE, ...OCTAHEDRAL, ...MAIN_GROUP];
 const ORDERS = 20;
 const orders = Array.from({ length: ORDERS }, (_, k) => k);
 const drawnText = (m: Model) => identityOfDrawn(m).text;
-const typedText = (s: string) => identityText(smilesUnplaced(s).input);
+/** What a SMILES says of its centres' donors across, as these isomers are told apart: the hand its mark states with it, which is another isomer's (./mirrorImageComplexes.test), left out. */
+const typedText = (s: string) => {
+  const { shaped: _hand, ...across } = smilesUnplaced(s).input;
+  return identityText(across);
+};
 /** What each isomer of each compound is written as by `texts`: one text an isomer, and none another's. */
 function apart(texts: (iso: Placed, next: () => number) => string[]): void {
   for (const c of COMPOUNDS) {

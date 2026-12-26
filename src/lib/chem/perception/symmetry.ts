@@ -32,6 +32,7 @@
  */
 import { orderSaid, type ChemGraph } from "./graph";
 import { partsOf } from "./parts";
+import { leastTurned, type Polyhedral } from "./polyhedral";
 import type { Cumulated } from "./stereo/types";
 import { parity } from "./stereo/geometry";
 import { runsThrough } from "./stereo/runs";
@@ -39,12 +40,13 @@ import { trigonalEnd } from "./stereo/lonePairs";
 
 /**
  * What the symmetry reads: the core's graph, with an odd run of cumulated double bonds set cis or trans (a butatriene's), and
- * which of a metal's donors are across from each other where that is given (the layout's `Arranged`) - structurally the
- * layout's input, without what is an instruction to the layout.
+ * which of a metal's donors are across from each other where that is given (the layout's `Arranged`), and how the donors of a centre
+ * of five or six stand, whole, where that is (./polyhedral) - structurally the layout's input, without what is an instruction to the layout.
  */
 export type SymmetryInput = ChemGraph & {
   cumulated?: readonly Cumulated[];
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
+  shaped?: readonly Polyhedral[];
   /**
    * An atom alike to one searched already is told so by its first order alone (`search`): set where identity writes the donors of a
    * delocalised ligand as one kind (./donorEnds), which leaves a complex with more symmetries than the search has steps for one by one.
@@ -187,6 +189,9 @@ function classedNow(input: SymmetryInput): Classed {
       partnerOf.set(p, [...(partnerOf.get(p) ?? []), q]);
       partnerOf.set(q, [...(partnerOf.get(q) ?? []), p]);
     }
+  // (each centre whose donors' places are given whole, by itself and by each of its donors: ./polyhedral)
+  const shapedAt = new Map<number, Polyhedral[]>();
+  for (const x of input.shaped ?? []) for (const a of [x.metal, ...x.sites]) shapedAt.set(a, [...(shapedAt.get(a) ?? []), x]);
   const stereoKey = (r: number[], i: number): string => {
     const a = input.atoms[i];
     const parts: (number | string)[] = [];
@@ -217,6 +222,9 @@ function classedNow(input: SymmetryInput): Classed {
     //  bridge is a donor of two metals, across one donor at each: those ranks in order, not in the order the input lists the
     //  metals - else the bridges of a dimer ranked by the order of its atoms, two texts for one structure: found in the chemistry check)
     for (const v of (partnerOf.get(i) ?? []).map((q) => r[q]).sort((p, q) => p - q)) parts.push(`x${v}`);
+    // (and a centre's donors as they stand, by their ranks, as the least of the ways the shape turned gives them; a donor by the same,
+    //  its own place marked: a bipyramid's axial Cl is not its equatorial one. A bridge has one of these at each metal, in order)
+    for (const v of (shapedAt.get(i) ?? []).map((x) => `${x.shape}:${leastTurned(x.shape, x.sites.map((d) => 2 * r[d] + (d === i ? 1 : 0))).join(".")}`).sort()) parts.push(v);
     return parts.join(",");
   };
   const withStereo = (r: number[]): number[] => {
@@ -641,7 +649,9 @@ function written(input: SymmetryInput, what: readonly string[], r: readonly numb
   const arranged = (input.arrangements ?? [])
     .map((x) => `${pad(r[x.metal])}:${x.pairs.map(([p, q]) => (r[p] < r[q] ? pad(r[p]) + pad(r[q]) : pad(r[q]) + pad(r[p]))).sort().join(".")}`)
     .sort();
-  return `${atoms.join(";")}|${bonds.join(" ")}|${pis}|${axes.join(" ")}${cumulated.length ? `|${cumulated.join(" ")}` : ""}${arranged.length ? `|m${arranged.join(" ")}` : ""}`;
+  // (and a centre's donors as they stand, whole, by its shape and their places in the least of the orders the shape turned gives)
+  const shaped = (input.shaped ?? []).map((x) => `${pad(r[x.metal])}:${x.shape}:${leastTurned(x.shape, x.sites.map((d) => r[d])).map(pad).join("")}`).sort();
+  return `${atoms.join(";")}|${bonds.join(" ")}|${pis}|${axes.join(" ")}${cumulated.length ? `|${cumulated.join(" ")}` : ""}${arranged.length ? `|m${arranged.join(" ")}` : ""}${shaped.length ? `|s${shaped.join(" ")}` : ""}`;
 }
 
 /**

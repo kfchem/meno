@@ -6,6 +6,7 @@ import { groupsAlike, identity, type IdentityInput } from "../../../../lib/chem/
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
+import type { Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
 
 /**
@@ -22,12 +23,12 @@ import type { LayoutInput } from "../../../../lib/layout/perceive";
  * R1, R2, and a centre between two (F[C@](*)(*)Cl) states its hand once they are. Each molecule and ion the SMILES holds is asked by
  * itself, those alike once: what a centre states is a question of its own molecule, whatever stands beside it.
  */
-export function centresStatingNothingDropped(input: LayoutInput, told: readonly Told[] = []): LayoutInput {
+export function centresStatingNothingDropped<I extends Stated>(input: I, told: readonly Told[] = []): I {
   if (!input.atoms.some((a) => a.tetra)) return input;
   const known = new Map<string, readonly number[]>();
   const drop = partsOf(input).flatMap(({ atoms, own }) => {
     const here = atoms.map((i) => ({ isotope: told[i]?.isotope, radical: told[i]?.radical }));
-    const key = JSON.stringify([own.atoms, own.bonds, own.axes, own.cumulated, own.arrangements, here]);
+    const key = JSON.stringify([own.atoms, own.bonds, own.axes, own.cumulated, own.arrangements, own.shaped, here]);
     const nothing = known.get(key) ?? centresStatingNothing(own, here);
     known.set(key, nothing);
     return nothing.map((k) => atoms[k]);
@@ -35,15 +36,18 @@ export function centresStatingNothingDropped(input: LayoutInput, told: readonly 
   return unmarked(input, new Set(drop));
 }
 
+/** What is asked: what the engine is given, with how the donors of a centre of five or six stand where the SMILES states it (lib/chem/perception/polyhedral) - a carbon between two phosphorus atoms may be a centre only through theirs. */
+type Stated = LayoutInput & { shaped?: readonly Polyhedral[] };
+
 /** What else of an atom tells two apart, as the drawing holds it. */
 type Told = { isotope?: number; radical?: Radical };
 
 /** `from` with the configurations of the centres `drop` left out. */
-const unmarked = (from: LayoutInput, drop: ReadonlySet<number>): LayoutInput =>
+const unmarked = <I extends Stated>(from: I, drop: ReadonlySet<number>): I =>
   drop.size ? { ...from, atoms: from.atoms.map((a, i) => (drop.has(i) ? (({ tetra: _t, ...rest }) => rest)(a) : a)) } : from;
 
 /** The centres of one molecule whose configurations state nothing (`centresStatingNothingDropped`). */
-function centresStatingNothing(input: LayoutInput, told: readonly Told[]): number[] {
+function centresStatingNothing(input: Stated, told: readonly Told[]): number[] {
   const marked = input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   if (!marked.length) return [];
   // (each `*` one mass number of its own, as identity tells two atoms apart: lib/chem/identity `compared`)
@@ -52,7 +56,7 @@ function centresStatingNothing(input: LayoutInput, told: readonly Told[]): numbe
   const tells = (i: number) => ({ ...(mass(i) ? { isotope: mass(i) } : {}), ...(told[i]?.radical ? { radical: told[i].radical } : {}) });
   // (each atom as identity reads it, and as the candidates read one: its mass number and unpaired electrons part of what it is -
   //  lib/chem/perception/stereo/from2d `writtenEl`)
-  const asRead = (from: LayoutInput): IdentityInput => ({ ...from, atoms: from.atoms.map((a, i) => ({ ...a, ...tells(i) })) });
+  const asRead = (from: Stated): IdentityInput => ({ ...from, atoms: from.atoms.map((a, i) => ({ ...a, ...tells(i) })) });
   const named = { ...input, atoms: input.atoms.map((a, i) => ({ ...a, el: `${a.el}${mass(i) ? `^${mass(i)}` : ""}${told[i]?.radical ? `.${told[i].radical}` : ""}` })) };
   const centres = new Set(candidates(named).flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
   const none = marked.filter((i) => !centres.has(i));

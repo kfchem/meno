@@ -27,6 +27,7 @@ import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
 import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { facesShown } from "./facesDrawn";
+import { shapesOfDrawing } from "./shapesOfDrawing";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
@@ -61,6 +62,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const pi = piSystems(part, drawing);
   // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
   const quadruple = new Set(part.bonds.filter(isQuadruple).map((b) => `${drawing.index.get(b.a)},${drawing.index.get(b.b)}`));
+  const shaped = shapesOfDrawing(part, drawing);
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
@@ -85,6 +87,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     }),
     ...(stereo.axes.length ? { axes: stereo.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(stereo.cumulated.length ? { cumulated: stereo.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
+    // (how the donors of a centre of five or six stand, where its wedges state it: ./shapesOfDrawing)
+    ...(shaped.length ? { shaped } : {}),
   };
   let kept = 0;
   const bondAt = drawing.bonds.map((b) => (ofTheStructure(b) ? kept++ : -1));
@@ -100,7 +104,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   let perspective: ReadonlyMap<number, string> | null = null;
   return {
     input: arrangements.length ? { ...input, arrangements } : input,
-    unread: unreadWedges(drawing, read).map((i) => part.atoms[i].id),
+    // (wedges that say how a centre of five or six has its donors are read, as that)
+    unread: unreadWedges(drawing, read).flatMap((i) => (shaped.some((x) => x.metal === i) ? [] : [part.atoms[i].id])),
     bondAt,
     get perspective() {
       // (a centre with a wedge of its own, as one of a cage on a ring that looks flat takes it, is read from that, not from the ring)

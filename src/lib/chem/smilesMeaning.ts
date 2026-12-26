@@ -11,6 +11,7 @@ import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
+import type { Polyhedral } from "./perception/polyhedral";
 import { ringsFaceOn, ringsUnlike, senseMarked } from "./perception/faceHands";
 import { bondingPairs, isQuadruple } from "./perception/graph";
 import { mostRead, NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
@@ -26,12 +27,12 @@ import {
   CLASS_NEIGHBOURS,
   alleneAxis,
   handMatters,
+  shapedBy,
   atomSaid,
   chelateAcross,
   configuration,
   neighboursSaid,
   pairsMarked,
-  trigonalOf,
   type StereoMark,
 } from "./smilesStereo";
 import { CHELATE_RING } from "./chelateRing";
@@ -54,6 +55,7 @@ export type Meaning = {
   axes: Axial[];
   cumulated: Cumulated[];
   arrangements: MarkedArrangement[];
+  shaped: Polyhedral[];
   hydrogens: number[];
   orders: number[];
   marks: StereoMark[];
@@ -128,7 +130,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   if (overBondedRead === "refuse") faults.push(...tooManyBonds(g, hydrogens, orders).filter((e) => !carbonyls.has(e.atom!)));
   // (the first fault in the text; at one place, the first found)
   if (faults.length) throw faults.reduce((p, q) => (q.at < p.at ? q : p));
-  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, hydrogens, orders, marks: stereo.marks, notShown: stereo.notShown };
+  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, shaped: stereo.shaped, hydrogens, orders, marks: stereo.marks, notShown: stereo.notShown };
 }
 
 /**
@@ -397,15 +399,16 @@ function facesConflict(g: Graph, hydrogens: readonly number[]): SmilesError[] {
 }
 
 /**
- * Every stereo mark read (./smilesStereo): a centre's configuration, an allene's axis, which of a metal's neighbours are across, a
- * trigonal bipyramid's axis and turn; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
+ * Every stereo mark read (./smilesStereo): a centre's configuration, an allene's axis, which of a metal's neighbours are across, an
+ * octahedron's or a trigonal bipyramid's by their corners; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
  * two at one end that put their groups on one side refused. Each fault kept with its place.
  */
-function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
+function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; shaped: Polyhedral[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
   const { atoms, bonds, around } = g;
   const faults: SmilesError[] = [];
   const axes: Axial[] = [];
   const arrangements: MarkedArrangement[] = [];
+  const shaped: Polyhedral[] = [];
   const marks: StereoMark[] = [];
   const notShown: NotShown[] = [];
   let classes: number[] | undefined;
@@ -451,7 +454,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
         //  octahedron's, are its atoms as written - an H of its own is written as one, [H])
         if (own) throw ownH();
         if (neighbours.length !== CLASS_NEIGHBOURS.TB) throw count(CLASS_NEIGHBOURS.TB);
-        trigonalOf(written.number, neighbours);
+        shaped.push(shapedBy({ atom: at, class: cls, number: written.number, neighbours })!);
         keep(neighbours);
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
         continue;
@@ -467,10 +470,12 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
       if (chelateAcross(at, pairs, around))
         throw new SmilesError("mark-count", `${said.written} puts two ends of one chelate across, which a ring of ${CHELATE_RING} atoms or fewer cannot span`, said.place, at);
       arrangements.push({ metal: at, pairs });
+      const whole = shapedBy({ atom: at, class: cls, number: written.number, neighbours });
+      if (whole) shaped.push(whole);
       keep(neighbours);
       // (an octahedron's hand, said only where its mirror image is another arrangement: not where its groups, alike by the molecule's
       //  symmetry and joined as its chelates join them, give it a mirror plane - cis-[Co(NH3)4Cl2] - but [Co(en)3]'s, and six unlike)
-      if (cls === "OH" && handMatters(written.number, neighbours, at, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
+      if (whole && handMatters(whole, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
     } catch (e) {
       if (!(e instanceof SmilesError)) throw e;
@@ -511,5 +516,5 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
     const [p, q] = [side(t1, c1), side(t2, c2)];
     if (p && q) cumulated.push({ atoms: [t1, t2], refs: [p.n, q.n], cis: p.above === q.above });
   }
-  return { axes, cumulated, arrangements, marks, notShown, faults };
+  return { axes, cumulated, arrangements, shaped, marks, notShown, faults };
 }

@@ -4427,12 +4427,39 @@ All hover-based, as above.
   said as its own
   (`Workspace/configuration`: `configurationChanges`, `watchConfiguration`;
   `utils/configurationNotes`, `components/FigureNotes2D`).
+  **How the donors of a centre of five or six stand.** Wedges narrow at a
+  metal of five or six donors, or at a main-group atom of five or six bonds,
+  are matched to the forms Brecher 2006 gives
+  (`lib/chem/perception/shapeDrawn.ts`, one table): an octahedron with its
+  upright line plain, two hashed and two solid bonds beside it, down its
+  threefold axis, or with four of its bonds plain in the page (ST-2.11: the
+  first, third and fourth); a trigonal bipyramid with its axis upright, or
+  down its axis (ST-2.9: the first and third); a square pyramid with its
+  apex upright, from its apex, or with two of its base in the page
+  (ST-2.10). The form is turned as it fits best, each bond within 30 degrees
+  of its place; where a form that says otherwise fits nearly as well (within
+  8 degrees), and where wedges are in none of them, nothing is read and the
+  wedges are said to be unread, as at a carbon. What is read is the whole
+  arrangement (`lib/chem/perception/polyhedral.ts`): which of its two mirror
+  images an octahedron is, which donors are on the axis, which is at the
+  apex. Plain bonds alone state no mirror image, and five of them no shape.
+  It is compared by identity, kept on the centre (`about`, below), saved,
+  and copied. Meno says nothing of it on the page; the centre's menu has one
+  greyed line of what is stated: "Octahedron", "Octahedron; mirror image not
+  stated", "Trigonal bipyramid; N and Cl on the axis", "Square pyramid; O at
+  the apex", "No arrangement stated". An edit that turns it into its mirror
+  image, arranges it otherwise or leaves it unstated is said as a centre's
+  is, where it makes another compound. Clean-up keeps an octahedron so drawn
+  and refuses the others, moving nothing.
+
   **The configuration kept.** What a structure states is kept on its own
   atoms and bonds, by id (`Atom.config`, `Bond.config`;
   configuration/kept): each centre's neighbours and sense, each double
   bond's two refs and whether they are on one side, each axis's two refs -
   at each end the other neighbour its sense is taken against - and that
-  sense; "open" where the drawing says it is not known; unread, with why,
+  sense; how the donors of a centre of five or six stand, by the corners of
+  its shape (`about`: the shape and its donors' ids); "open" where the
+  drawing says it is not known; unread, with why,
   where its marks say nothing readable. Each ref is read at the end it is
   bonded to, so that E and Z, and the SMILES written, are the same from
   whichever of its two atoms a double bond is listed. Every atom a unit names is kept by

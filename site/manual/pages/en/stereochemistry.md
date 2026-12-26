@@ -17,6 +17,8 @@ A wedge says that the bond comes towards you from the atom at its narrow end; a 
 
 Where a wedge states its configuration only by how its bonds happen to fall - two of them in a line, say - or a double bond has a group almost in line with it, or both groups of one end on the same side of it, Meno rings the atom or the bond, dashed. Point at the ring: "This stereocentre can be read either way as drawn.", or "This double bond can be read as cis or trans as drawn." Move an atom until the ring goes.
 
+A metal of five or six groups, and an atom such as the P of PF3Cl2, can be drawn with wedges too, every narrow end at the metal. Meno reads an octahedron (a plain upright line, two hashed wedges and two wedges beside it), a trigonal bipyramid (a plain upright line, one plain bond to the side, a wedge and a hashed wedge on the other) and a square pyramid (one plain upright bond, two wedges and two hashed wedges). The two mirror images of tris(ethylenediamine)cobalt drawn so are two compounds wherever Meno compares structures. Plain bonds alone do not say which mirror image it is. To see what a drawing says, right-click the metal: a grey line reads, for example, *Octahedron; mirror image not stated*. *Clean up this structure* keeps an octahedron drawn so, unless a ligand holds the metal by two atoms; that one, and a bipyramid or a pyramid drawn with wedges, it leaves as you drew them and says so.
+
 ## R and S, E and Z {#labels}
 
 Meno works out R and S, E and Z itself, from the drawing, with no plugin. They are hidden until you ask for them, on every drawing: a chair, a Haworth ring and a Newman projection too ([Chairs, Haworth rings and Newman projections](projections)).

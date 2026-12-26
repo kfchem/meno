@@ -184,6 +184,7 @@ import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
@@ -3579,6 +3580,7 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          donorsSaid={menu.kind === "atom" && menu.id != null ? shapeOfAtom(store.getState().model, menu.id) : undefined}
           figure={(() => {
             // (its structure read from a figure: where it came from - and, not yet said to be checked, saying so, one step)
             const at = structureOfMenu(menu);
