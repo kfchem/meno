@@ -46,7 +46,7 @@ const AS_THEY_ARE = new Set([
   "send to back", "separate", "set ...", "set bond orders", "show R/S", "show another atom map", "show as abbreviation", "show atom map",
   "show atom numbers", "show frame", "show frames", "show run", "show the chair's other view", "show the page about a slide", "spread pages", "start of step",
   "stop keeping raw outputs", "stop keeping run", "stop step", "superpose", "swap groups", "swap morph", "take an option from a property", "take waters off", "tell apart by colour",
-  "tell apart by paleness", "treat frames as conformers",
+  "tell apart by paleness", "tie numbers", "treat frames as conformers",
   "treat frames as separate", "turn cycle round", "turn molecule", "turn molecules", "turn over", "turn page", "turn picture", "type text",
   "use primary style", "use secondary style", "write at brackets", "write by hand", "write count",
 ]);

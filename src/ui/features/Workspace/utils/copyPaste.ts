@@ -801,6 +801,8 @@ function marksRead(v: unknown, length: number, there: (atom: number) => boolean)
       ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
       // (tied to a compound that is there: else words as they read)
       ...(isNum(m.of) && there(m.of) ? { of: m.of, ...(m.shows === "suffix" ? { shows: m.shows } : {}) } : {}),
+      // (what letters not tied read as, likewise)
+      ...(m.maybe === "lost" || m.maybe === "words" || (isNum(m.maybe) && there(m.maybe)) ? { maybe: m.maybe } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });

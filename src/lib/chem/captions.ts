@@ -206,9 +206,12 @@ function formulaUnits(units: readonly string[]): boolean {
  * number, tied to it by the chemist - the compound by one of its atoms, as
  * words that belong to a structure name it - and follow it
  * (./compoundMentions, ui/features/Workspace/utils/mentions); `shows`: of
- * that number only its letters, the d of 4a-d. Set as any other letters.
+ * that number only its letters, the d of 4a-d. `maybe`, on letters not
+ * tied: the compound they read as when the compounds were numbered again and
+ * they were left as they were - or "lost", their compound deleted, or "words",
+ * said by the chemist to be no compound's number. Set as any other letters.
  */
-export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string; of?: number; shows?: "suffix" };
+export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string; of?: number; shows?: "suffix"; maybe?: number | "lost" | "words" };
 /** Letters `[from, to)` of a caption's text set as `WordsStyle` says: a caption's marks, apart and in order. */
 export type WordsMark = WordsStyle & { from: number; to: number };
 
@@ -219,14 +222,14 @@ const sameLook = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
   (a?.color ?? null) === (b?.color ?? null) &&
   (a?.script ?? null) === (b?.script ?? null) &&
   (a?.font ?? null) === (b?.font ?? null);
-const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) => sameLook(a, b) && (a?.of ?? null) === (b?.of ?? null) && (a?.shows ?? null) === (b?.shows ?? null);
+const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) => sameLook(a, b) && (a?.of ?? null) === (b?.of ?? null) && (a?.shows ?? null) === (b?.shows ?? null) && (a?.maybe ?? null) === (b?.maybe ?? null);
 const looksPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
-const isPlain = (s: WordsStyle | undefined) => looksPlain(s) && s?.of == null;
+const isPlain = (s: WordsStyle | undefined) => looksPlain(s) && s?.of == null && s?.maybe == null;
 
-/** A letter's style without the compound it was tied to: it looks as it did. */
+/** A letter's style without the compound it was tied to, or read as: it looks as it did. */
 export function untied(s: WordsStyle | undefined): WordsStyle | undefined {
-  if (s?.of == null) return s;
-  const { of: _of, shows: _shows, ...look } = s;
+  if (s?.of == null && s?.maybe == null) return s;
+  const { of: _of, shows: _shows, maybe: _maybe, ...look } = s;
   return Object.keys(look).length ? look : undefined;
 }
 
@@ -258,6 +261,7 @@ export function marksOf(styles: readonly (WordsStyle | undefined)[]): WordsMark[
         ...(st!.script ? { script: st!.script } : {}),
         ...(st!.font ? { font: st!.font } : {}),
         ...(st!.of != null ? { of: st!.of, ...(st!.shows ? { shows: st!.shows } : {}) } : {}),
+        ...(st!.of == null && st!.maybe != null ? { maybe: st!.maybe } : {}),
       });
   }
   return out;

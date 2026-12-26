@@ -13,9 +13,10 @@ export function useNumbersLit(): NumbersLit {
   const hovered = useEditor((s) => s.hoveredCaption);
   const pointed = useEditor((s) => s.hoveredNumber);
   const written = useEditor((s) => s.writtenNumbers);
+  const offered = useEditor((s) => s.offeredNumbers);
   const talk = useEditor((s) => s.presenting != null);
   return useMemo(
-    () => numbersLit({ model, captions: talk ? [] : captions }, talk ? NONE : { atoms, captions: selected, hovered, pointed, written }),
-    [model, captions, atoms, selected, hovered, pointed, written, talk],
+    () => numbersLit({ model, captions: talk ? [] : captions }, talk ? NONE : { atoms, captions: selected, hovered, pointed, written, offered }),
+    [model, captions, atoms, selected, hovered, pointed, written, offered, talk],
   );
 }

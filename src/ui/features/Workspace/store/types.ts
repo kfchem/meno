@@ -1658,8 +1658,8 @@ export type EditorState = {
    * to follow it; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click
    * on it selects it; or a conversation's, by its frame - never selected.
    */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "molecule3d" | "conversation"; link?: PdfLink } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /**
    * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
    * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
@@ -2108,6 +2108,9 @@ export type EditorState = {
   /** The compound's number tied in words under the pointer, and the compounds of those the caret is in, or that are selected, as words are written: each lights its compound (utils/numbersLit). */
   hoveredNumber: NumberInWords | null;
   setHoveredNumber: (n: NumberInWords | null) => void;
+  /** The numbers in words offered to be tied, while the menu's line that offers them is pointed at: lit, each with its compound. */
+  offeredNumbers: readonly NumberInWords[];
+  setOfferedNumbers: (offered: readonly NumberInWords[]) => void;
   writtenNumbers: readonly number[];
   setWrittenNumbers: (of: readonly number[]) => void;
   /** The PDF under the pointer, likewise. */
@@ -2431,6 +2434,9 @@ export type EditorState = {
    * step; nothing where there is none.
    */
   numberCompounds: (of: Numbered, from?: number) => void;
+  /** Numbers in words that read as compounds' numbers tied to them, or letters said to be words (utils/numbersFound). */
+  tieFound: (found: readonly NumberInWords[]) => void;
+  foundAreWords: (at: readonly { caption: number; from: number; to: number }[]) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */

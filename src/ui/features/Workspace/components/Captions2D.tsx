@@ -193,7 +193,7 @@ const CaptionWords = memo(function CaptionWords({ c, out, aside, set, selected, 
   const relaid = c.grid ? cells : over;
   // (where their letters are, for the compounds' numbers tied among them: asked only of words that have one, or had - its light goes out eased, the compound deleted and the number let go)
   const [tied, setTied] = useState(false);
-  if (!tied && hasMentions(shown)) setTied(true);
+  if (!tied && (hasMentions(shown) || numbersLit)) setTied(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as `laid`
   const numbers = useMemo(() => (tied ? placesAbout(shown, fs, set, { w: laid.halfW, h: laid.halfH }) : undefined), [tied, shown, fs, set, laid, fonts]);
   // its typeface changed: the words in the one it had fading out as those in its new one fade in (TAU.quick)

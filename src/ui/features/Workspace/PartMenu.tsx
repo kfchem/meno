@@ -312,6 +312,34 @@ function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) =>
   );
 }
 
+/** The numbers in words that read as a scheme's compounds and are not tied, offered under *Number compounds* (utils/numbersFound): how many; `light` lights them on the page, or no more; `words`, where some were left by a numbering before. */
+export type NumbersOffered = { count: number; tie: () => void; words?: () => void; light: (on: boolean) => void };
+
+/** The line that offers them: lit on the page, each with its compound, while the pointer is on it or a button of it has the keys. */
+function Offered({ count, tie, words, light }: NumbersOffered) {
+  const lit = useRef(light);
+  lit.current = light;
+  useEffect(() => () => lit.current(false), []);
+  const button = "h-6 px-2 rounded-md text-xs text-gh-black outline-none hover:bg-gh-base focus-visible:bg-gh-base transition-colors duration-150 ease-meno";
+  return (
+    <div className="pt-1.5 pb-1" onPointerEnter={() => light(true)} onPointerLeave={() => light(false)} onFocus={() => light(true)} onBlur={() => light(false)}>
+      {count > 0 && <div className="text-[11px] leading-4 text-gh-gray">{count === 1 ? "1 number in words reads as one of these" : `${count} numbers in words read as these`}</div>}
+      <div className="flex gap-1 -mx-2">
+        {count > 0 && (
+          <button type="button" className={button} onClick={tie}>
+            {count === 1 ? "Tie it" : "Tie them"}
+          </button>
+        )}
+        {words && (
+          <button type="button" className={button} onClick={words}>
+            These are words
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function PartMenu({
   target,
   scope,
@@ -678,7 +706,7 @@ export default function PartMenu({
      * number they start at now - the lowest of the scheme's numbers, or 1 - and numbered from the one given; where a compound is
      * drawn by it.
      */
-    numberCompounds?: { from: number; run: (from: number) => void };
+    numberCompounds?: { from: number; run: (from: number) => void; found?: NumbersOffered };
     /**
      * Its reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
      * how it stands - none made, made of a drawing changed since, made with
@@ -798,7 +826,7 @@ export default function PartMenu({
   /** A repeat unit's brackets right-clicked (docs/EDITOR-2D.md, *Brackets round a repeat unit*): its count written anew, square or round, and its atoms selected. */
   unit?: { onCount?: () => void; round: boolean; onRound: (round: boolean) => void; onSelect: () => void };
   /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the atom map of its arrow there (chem/cycleMaps), the way it goes turned round (lib/chem/cycle). */
-  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
+  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void; found?: NumbersOffered }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
   /** Brackets round the atoms and bonds selected - a repeat unit's, or round all of them - or round whatever else is selected. */
@@ -1135,7 +1163,7 @@ export default function PartMenu({
   const lineUpOwn = (extra?: Partial<Item>): Item[] => (ownRule && menuOf === "kind" ? lineUpItem(extra) : []);
   // (*Number compounds*, a scheme's by its arrow or a cycle's: from the number in a field under it, as it is pressed, given with Enter,
   //  as a size typed in the words' menu is)
-  const numberRow = (numbered: { from: number; run: (from: number) => void } | undefined): Item[] =>
+  const numberRow = (numbered: { from: number; run: (from: number) => void; found?: NumbersOffered } | undefined): Item[] =>
     numbered
       ? [
           {
@@ -1153,15 +1181,24 @@ export default function PartMenu({
                     animate={{ height: ROW2 + 4, opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                    className="flex items-center gap-2 px-3 overflow-hidden"
+                    className="px-3 overflow-hidden"
                   >
-                    <StartAt
-                      from={numbered.from}
-                      onNumber={(from) => {
-                        onClose();
-                        numbered.run(from);
-                      }}
-                    />
+                    <div className="flex items-center gap-2">
+                      <StartAt
+                        from={numbered.from}
+                        onNumber={(from) => {
+                          onClose();
+                          numbered.run(from);
+                        }}
+                      />
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {numbered.found && (
+                        <motion.div key="offered" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}>
+                          <Offered {...numbered.found} />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -121,7 +121,7 @@ import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
 import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
 import { selectionMoving } from "./utils/dragSelection";
-import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
+import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget, type NumbersOffered } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
@@ -335,6 +335,8 @@ import Slides2D from "./components/Slides2D";
 import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
+import SchemeNotes2D from "./components/SchemeNotes2D";
+import { numbersFound, schemesLeft } from "./utils/numbersFound";
 import { watchConfiguration } from "./configuration/watch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import { layoutNotesOf } from "./utils/layoutNotes";
@@ -574,6 +576,18 @@ function WorkspaceContent({
     },
     [store],
   );
+  /** The numbers in words that read as the compounds `of` and are not tied, for the line under *Number compounds* (utils/numbersFound): none, no line. */
+  const numbersOffered = (of: Numbered): { found?: NumbersOffered } => {
+    const st = store.getState();
+    const page = { ...st, style: st.docStyle };
+    const found = numbersFound(page, of);
+    const left = "cycle" in of ? [] : schemesLeft(page).filter((s) => s.arrows.some((a) => of.includes(a))).flatMap((s) => s.left);
+    if (!found.length && !left.length) return {};
+    const done = (run: () => void) => () => (st.setOfferedNumbers([]), run());
+    return {
+      found: { count: found.length, tie: done(() => st.tieFound(found)), light: (on) => st.setOfferedNumbers(on ? found : []), ...(left.length ? { words: done(() => st.foundAreWords(left)) } : {}) },
+    };
+  };
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
   const sayPutDown = useCallback(
@@ -3318,7 +3332,7 @@ function WorkspaceContent({
               ...(() => {
                 const page = { ...st, style: st.docStyle };
                 if (!cycleCompounds(page, cy.id).length) return {};
-                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => numberAndSay({ cycle: cy.id }, from) } };
+                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => numberAndSay({ cycle: cy.id }, from), ...numbersOffered({ cycle: cy.id }) } };
               })(),
               // (ends set by hand: those of the arrow right-clicked, and all)
               ...(() => {
@@ -3834,7 +3848,7 @@ function WorkspaceContent({
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
                 // (from the number they start at now: the lowest of its numbers, or 1)
-                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => numberAndSay(scheme, from) } } : {};
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => numberAndSay(scheme, from), ...numbersOffered(scheme) } } : {};
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
@@ -4185,6 +4199,7 @@ function WorkspaceContent({
           <StackChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
+          <SchemeNotes2D />
           {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
               becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
           <TalkPage />

@@ -26,7 +26,8 @@ import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { labelWeightOf } from "../utils/labelWeight";
 import { numberParts } from "../../../../lib/chem/compoundMentions";
-import { compoundsNumbered, notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { numberedAnew } from "../utils/numbersFound";
 import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
@@ -373,7 +374,7 @@ export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<s
   if (!arrows.length) return no("There are no compounds to number by that arrow", "A reaction arrow with a structure at its tail or past its point is numbered - not a line with no head, nor one with a head at both ends", NUMBER_EXAMPLE);
   if (arrows.some((a) => !s.arrow.includes(a))) return no("That scheme reaches past the frame: nothing was numbered", "Ask the person to make the frame larger, or to number it themselves", NUMBER_EXAMPLE);
   const from = typeof args.from === "number" ? args.from : numberedFrom(page, arrows);
-  const after = compoundsNumbered(page, arrows, from);
+  const after = numberedAnew(page, arrows, from);
   if (after === page) return no("The compounds are numbered so already: nothing was changed", "", NUMBER_EXAMPLE);
   // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame, nor on a PDF)
   const frame = wordsFrame(scope);

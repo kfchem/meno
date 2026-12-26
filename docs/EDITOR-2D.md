@@ -5648,7 +5648,7 @@ All hover-based, as above.
     tied nor changed: a yield, an equivalent, a temperature, a locant, a
     solvent's name, an entry's number. The compound's number deleted, the
     letters stay, and follow the next one; the compound deleted, they are
-    plain words in that step, unless it is drawn a second time with the
+    plain words in that step - said in the scheme's mark, below - unless it is drawn a second time with the
     same number: then they are that drawing's. Undo ties them again. A
     letter written into a tied number, or taken from it, lets it go. Copied
     with their compound, words name the copy. Copied or cut without it and
@@ -5657,6 +5657,42 @@ All hover-based, as above.
     page it is of, `EditorState.pageKey`); its number gone, or on another
     page or in another workspace, they are plain words, and nothing is
     said. No tie goes from one page to another.
+  - **Numbers in words read as compounds'** (`lib/chem/numbersRead`,
+    `utils/numbersFound`): numbers in words that could name a compound of a
+    scheme are found on the page, offered, and never changed by themselves.
+    Under *Start at*, once *Number compounds* is pressed, a line says how
+    many there are that are not tied - "6 numbers in words read as these" -
+    with *Tie them*, one step, after which they read as their compounds'
+    numbers do. While the pointer is on the line they are lit on the page,
+    each with its compound; nothing else on the page says that a number only
+    reads as one.
+    A number is found where it is one in use in that scheme (digits, a letter
+    or two or none), or one's digits with a letter no compound has - 4a, 4b
+    in a table, where 4 is drawn: the letter stays as typed. In doubt it is
+    not, and can be tied by hand. Never found: an amount or a count (3 h, 3
+    equiv, 3 steps, 2 or 3 h), what something else is numbered (Table 3,
+    entry 3, ref. 3, Tables 1, 2 and 3), a locant, a formula, a range or a
+    ratio (3-bromo, 3a-c, C3, 3:1, 2,3-), a list's own number (1. ...), a
+    number raised or lowered, a letter that is a unit too (3h, 5g) where no
+    other of its family is in the same words, a name (A), and the same in
+    Japanese, where only a particle or a stop may follow the number. In a
+    table a bare number is one only in a column headed as compounds are
+    (*Product*). A number that two different compounds on the page have names
+    neither.
+    Numbered again with some not tied, those keep what they read as
+    (`WordsStyle.maybe`, the atom; saved, copied and renumbered as a tie is),
+    since their letters may be another compound's number by now: tied later,
+    they read rightly. While they differ from their compound's number, and
+    where a tied number's compound was deleted ("lost"), the scheme has one
+    small mark at its top right (`SchemeNotes2D`; docs/WORKSPACE.md, *A
+    thing's notice*), its words in the tip: "3 numbers in words were left as
+    they were: 3, 4, 4a", "1 number in words has lost its compound: 3".
+    Right-clicked, it gives the arrow's menu, whose line has *These are
+    words* beside *Tie them*: said so, or let go by *Not a compound number*,
+    letters are not read again (`"words"`). A lost number is said at the
+    scheme nearest its words, until it is written over. A file saved before
+    opens with nothing tied and nothing marked. Whatever numbers a scheme
+    goes through one function (`numberedAnew`).
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with

@@ -389,7 +389,7 @@ export class WordsEditor implements FieldHost {
     this.styles = this.styles.map((s, i) => {
       const m = mentions.find((x) => i >= x.from && i < x.to);
       const look = gone.some((x) => i >= x.from && i < x.to) ? untied(s) : s;
-      return m ? { ...(untied(look) ?? {}), of: m.of, ...(m.suffix ? { shows: "suffix" as const } : {}) } : look;
+      return m ? { ...(untied(look) ?? {}), of: m.of, ...(m.suffix ? { shows: "suffix" as const } : {}) } : !mentions.length && look !== s ? { ...(look ?? {}), maybe: "words" as const } : look;
     });
     this.moved(this.sel, true);
   }

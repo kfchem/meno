@@ -34,7 +34,7 @@ import { drawnStructureBox, tiedCaptionsOf } from "./tiedCaptions";
  * catalytic cycle is numbered likewise, on round it (`cycleCompounds`).
  */
 
-type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions?: readonly Caption[]; style?: StyleChoice; cycles?: readonly Cycle[] };
+export type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions?: readonly Caption[]; style?: StyleChoice; cycles?: readonly Cycle[] };
 
 /** Whose compounds are numbered: the scheme's of these reaction arrows, by id (`schemeArrows`), or those on a catalytic cycle. */
 export type Numbered = readonly number[] | { cycle: number };
@@ -109,7 +109,7 @@ const ownNumber = (tied: readonly Caption[] | undefined) => tied?.find((c) => c.
 const numberUnder = (captions: readonly Caption[] | undefined, ids: ReadonlySet<number>) => ownNumber(captions?.filter((c) => c.of && "atom" in c.of && ids.has(c.of.atom)));
 
 /** The structures numbered: a scheme's, by its arrows, or a cycle's. */
-const structuresNumbered = (page: Page, of: Numbered): number[][] =>
+export const structuresNumbered = (page: Page, of: Numbered): number[][] =>
   "cycle" in of ? cycleCompounds(page, of.cycle) : page.arrows.filter((a) => of.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat());
 
 /**

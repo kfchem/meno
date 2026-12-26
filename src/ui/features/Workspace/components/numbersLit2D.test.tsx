@@ -193,7 +193,7 @@ describe("compounds and their numbers in words, lit together", () => {
     await act(async () => p.st().setSel({ atoms: new Set(p.compounds.flat()), bonds: new Set() }));
     await p.frames(90);
     await act(async () => p.st().deleteSelection());
-    expect(p.st().captions.map((c) => [c.text, c.marks])).toEqual([["from 1 to 2", undefined]]);
+    expect(p.st().captions.map((c) => [c.text, c.marks?.some((m) => m.of != null) ?? false])).toEqual([["from 1 to 2", false]]);
     await p.frames(3);
     const on = p.letters(id).map((l) => l.strength);
     expect(on).toHaveLength(2);

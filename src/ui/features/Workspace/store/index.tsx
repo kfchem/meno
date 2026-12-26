@@ -498,6 +498,7 @@ export function createEditorStore(
     hoveredCaption: null,
     hoveredNumber: null,
     writtenNumbers: [],
+    offeredNumbers: [],
     hoveredPdf: null,
     hoveredPicture: null,
     picturesLaid: new Set<number>(),
