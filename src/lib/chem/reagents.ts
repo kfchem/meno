@@ -179,6 +179,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TEA", use: "base", smiles: "CCN(CC)CC", name: "triethylamine" },
   { label: "DABCO", use: "base", smiles: "C1CN2CCN1CC2", name: "1,4-diazabicyclo[2.2.2]octane" },
   { label: "NMM", use: "base", smiles: "CN1CCOCC1", name: "N-methylmorpholine" },
+  { label: "pyridine", use: "base", smiles: "c1ccncc1", name: "pyridine" },
   { label: "2,6-lutidine", also: ["lutidine"], use: "base", smiles: "Cc1cccc(C)n1", name: "2,6-dimethylpyridine" },
   { label: "collidine", also: ["2,4,6-collidine"], use: "base", smiles: "Cc1cc(C)nc(C)c1", name: "2,4,6-trimethylpyridine" },
   { label: "Proton-Sponge", also: ["proton sponge", "DMAN"], use: "base", smiles: "CN(C)c1cccc2cccc(N(C)C)c12", name: "1,8-bis(dimethylamino)naphthalene" },

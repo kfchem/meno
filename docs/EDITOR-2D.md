@@ -4875,9 +4875,20 @@ All hover-based, as above.
       One rule, no list of labels (`utils/pushes` `lonePairsOn`,
       `chem/atomsHeld` `labelsAsAtoms`). The dots stand by that atom's
       letter, clear of the rest of the label, EtO and Me2N on a bond's left
-      alike. A label of no known group (R, X), a reagent's that is bonded by
-      no atom of its own (NEt3) and a name that writes no letter of that atom
-      (THF, DMAP) have none. Nothing of it is kept: a label changed so that
+      alike. A label of no known group (R, X) and one on a bond that writes no
+      letter of the atom there (THF) have none;
+    - a reagent's label standing alone, bonded to nothing, gives the pair of
+      the atom its name stands for (`givesFrom`): one at the N of NEt3, DMAP
+      or pyridine and the P of PPh3, two at the O of THF, Et2O or MeOH. Of
+      several, the one a chemist draws the arrow from: an N or a P that
+      shares its pair with nothing beside it (DBU's N of the C=N, DMAP's of
+      its ring), then such an O or S, then the O of a C=O or an S=O that is
+      there alone (DMF, DMSO), then an aniline's N, a phenol's O; of two
+      alike, the first of the group (DABCO). None for a salt, a group with a
+      charge in it, or one of several C=O alike (NCS). Its dots stand by the
+      letter the formula writes for it, the left of NEt3 and the right of
+      Et3N, and by the middle of a name that writes none.
+      Nothing of it is kept: a label changed so that
       the pair is gone leaves its arrow leaving the atom itself, as an O
       changed to a carbon does;
     - from an atom with a negative charge - O-, N-, a carbanion, a halide,

@@ -48,6 +48,7 @@ import { allylEndsLaid, allylsBound } from "../../../../lib/chem/perception/ally
 import { allylEndsDrawn, allylEndsKept, allylEndsStated, statedAt } from "./allylEnds";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
+import { labelsClearAtMetals } from "./labelsAtMetals";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
@@ -843,6 +844,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  if (input.atoms.some((a) => isMetal(a.el))) clearAtMetals(part, change, style, placed);
   // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
   //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
   //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
@@ -1254,6 +1256,23 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
     const { a, b: other } = labelTrims(atoms, b, as, zoom, undefined, shapes);
     setOut(sideToMove(after, p, q, placed), p, q, (a + other) / (1 - BOND_SEEN_LEAST));
   }
+}
+
+/** The labels round each metal of `part`, laid out by `change`, clear of each other and of the other ligands' bonds (./labelsAtMetals): the edits the same, with each label it turns and each ligand it sets elsewhere. `placed`: laid out between atoms that stay, no atom is moved. */
+export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false): void {
+  const free = nextFree(part);
+  const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: free }, change).model;
+  const clear = labelsClearAtMetals(after, style, placed);
+  if (clear === after) return;
+  const edited = new Map(change.atoms.map((a, i) => [a.id, i]));
+  // (the hydrogens Clean-up draws: new atoms, in the order it gives them)
+  const added = new Map(after.atoms.filter((a) => a.id >= free).map((a, k) => [a.id, k]));
+  clear.atoms.forEach((a, i) => {
+    if (a === after.atoms[i]) return;
+    const [k, h] = [edited.get(a.id), added.get(a.id)];
+    if (k != null) change.atoms[k] = { ...change.atoms[k], x: a.x, y: a.y, ...(a.reads ? { reads: a.reads } : {}) };
+    else if (h != null && change.added?.[h]) change.added[h] = { ...change.added[h], x: a.x, y: a.y };
+  });
 }
 
 /**

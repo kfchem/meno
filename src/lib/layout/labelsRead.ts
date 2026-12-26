@@ -5,7 +5,7 @@
  * atom apart, which is trimmed to it - and on another label where it comes as near to one of that label's glyphs. Everything at
  * bond length 1.
  */
-import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond, type TextItem } from "../chem/layout2d";
+import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond, type LayoutOptions, type TextItem } from "../chem/layout2d";
 import { doubleBondSides } from "../chem/doubleSides";
 import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
@@ -49,9 +49,23 @@ export function labelsLanding(
   onLabels = LANDS_WITHIN,
 ): Set<string> {
   const { drawnAtoms, drawnBonds } = drawnOf(atoms, bonds);
-  const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
-  const drawn = buildAllPrimitives(drawnAtoms, drawnBonds, OPTIONS, ZOOM, labels);
-  return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a, b.b] as const])), id, within, of, onLabels);
+  return labelsLandingIn(drawnAtoms, drawnBonds, OPTIONS, id, within, of, onLabels);
+}
+
+/** The same of a drawing as the page has it - `atoms` and `bonds` as it gives them to be drawn, at its own scale -, drawn as `as` says: the rest as `labelsLanding`. */
+export function labelsLandingIn(
+  atoms: readonly Atom[],
+  bonds: readonly Bond[],
+  as: LayoutOptions,
+  id: (i: number) => string = String,
+  within = LANDS_WITHIN,
+  of?: ReadonlySet<number>,
+  onLabels = LANDS_WITHIN,
+): Set<string> {
+  const tagged = bonds.map((b, k) => ({ ...b, color: tag(k) }));
+  const labels = buildTextLabels([...atoms], as, tagged);
+  const drawn = buildAllPrimitives([...atoms], tagged, as, ZOOM, labels);
+  return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a1, b.a2] as const])), id, within, of, onLabels, as);
 }
 
 /**
@@ -208,15 +222,16 @@ function landed(
   within: number,
   of?: ReadonlySet<number>,
   onLabels = LANDS_WITHIN,
+  as = OPTIONS,
 ): Set<string> {
   const out = new Set<string>();
   const L = NOMINAL_BOND_LENGTH;
-  const set = labelSetOf(OPTIONS);
+  const set = labelSetOf(as);
   // (each label's glyphs where they lie, by its atom)
   const glyphs = new Map<number, Point[][]>();
   for (const t of labels) {
     if (t.atom == null) continue;
-    const hulls = labelHulls(t, OPTIONS.fontPx, set).map((h) => h.map((p) => ({ x: (t.x + p.x) / L, y: (t.y + p.y) / L })));
+    const hulls = labelHulls(t, as.fontPx, set).map((h) => h.map((p) => ({ x: (t.x + p.x) / L, y: (t.y + p.y) / L })));
     glyphs.set(t.atom, [...(glyphs.get(t.atom) ?? []), ...hulls]);
   }
   if (!glyphs.size) return out;

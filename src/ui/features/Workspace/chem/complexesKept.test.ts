@@ -44,7 +44,7 @@ describe("the complexes kept", () => {
 
   it("lie on themselves nowhere, but these, which no name mends", async () => {
     const lying = [...(await complexesKept()).values()].flatMap((k) => (liesOnItself(unpacked(k)).length ? [k.name] : []));
-    expect(lying).toEqual(["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "BrettPhos Pd G2", "AdBrettPhos Pd G2", "Pd(dppf)2", "[Ir(cod)Cl]2"]);
+    expect(lying).toEqual(["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "Pd(dppf)2", "[Ir(cod)Cl]2"]);
   });
 });
 
@@ -76,7 +76,7 @@ describe("a complex put down by its name", () => {
     expect(laying).not.toHaveBeenCalled();
     // (a longer bond gives the letters more room, a shorter one less)
     expect([lettersTakeMore({ ...MENO, bondLengthPt: 20 }), lettersTakeMore({ ...MENO, bondLengthPt: 10 }), lettersTakeMore(large)]).toEqual([false, true, true]);
-    const roomier = await namedArriving("SPhos Pd G2", large);
+    const roomier = await namedArriving("BrettPhos Pd G2", large);
     expect(laying).toHaveBeenCalled();
     /** How far two drawings of the same atoms are from each other's shape. */
     const apart = (p: Model, q: Model) => {
@@ -85,8 +85,8 @@ describe("a complex put down by its name", () => {
       return Math.max(...d.map((v, i) => Math.abs(v - e[i])));
     };
     expect(written(roomier)).toEqual(["Cy", "Cy"]);
-    expect(apart(roomier, await complexPlaced(namedDrawn("SPhos Pd G2"), large))).toBeLessThan(0.01);
-    expect(apart(roomier, await namedArriving("SPhos Pd G2", MENO))).toBeGreaterThan(0.1);
+    expect(apart(roomier, await complexPlaced(namedDrawn("BrettPhos Pd G2"), large))).toBeLessThan(0.01);
+    expect(apart(roomier, await namedArriving("BrettPhos Pd G2", MENO))).toBeGreaterThan(0.1);
     // (one that stands as the dictionary draws it does so in any)
     laying.mockClear();
     expect(await namedArriving("Grubbs III", large)).toEqual(await namedArriving("Grubbs III", MENO));

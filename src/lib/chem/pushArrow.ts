@@ -23,7 +23,8 @@ import { bondFraction, type DrawingStyle } from "./style";
 type P = { x: number; y: number };
 
 /**
- * An end as the drawing has it: an atom - where it is, how far round it its
+ * An end as the drawing has it: an atom - where it is (the letter of a label
+ * standing alone that gives the pair, `label` then where that label is set), how far round it its
  * label (or its bare vertex) keeps clear in a direction, whether a lone pair
  * is drawn there, or else the mark it leaves from (its negative charge's,
  * its radical's: the mark's middle and how far it reaches), which way its
@@ -34,7 +35,7 @@ type P = { x: number; y: number };
  * atoms with a gap between them.
  */
 export type PushEndAt =
-  | { atom: P; clear: (toward: P) => number; pair?: boolean; mark?: { c: P; r: number }; bonds?: readonly P[]; losing?: readonly P[] }
+  | { atom: P; label?: P; clear: (toward: P) => number; pair?: boolean; mark?: { c: P; r: number }; bonds?: readonly P[]; losing?: readonly P[] }
   | { bond: readonly [P, P]; outside?: P; middle?: P; reach?: { left: number; right: number } }
   | { gap: readonly [P, P] };
 
@@ -312,6 +313,10 @@ function segmentsCross(a: P, b: P, c: P, d: P): boolean {
   return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
 }
 
+/** How far round an arrow turns at most, in degrees, before it is a loop - one that comes back round what it leaves, an F- beside its silicon - and what each radian more counts: half a bond crossed. */
+const LOOPED = 165;
+const LOOPS = 3;
+
 /**
  * How badly a curve sits: each bond it crosses, each stretch of it inside a
  * label or close by an atom it neither leaves nor reaches, and how far it
@@ -372,7 +377,7 @@ function fault(pts: readonly P[], scene: PushScene, ends: readonly P[], L: numbe
   const way = unit(sub(pts[pts.length - 1], pts[0]));
   let rise = 0;
   for (const p of pts) rise = Math.max(rise, Math.abs(cross(sub(p, pts[0]), way)));
-  return f + 0.6 * Math.max(0, length / chord - 1.25) + 1.5 * Math.max(0, rise / L - 0.8) + 0.25 * Math.max(0, turning - 100 * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
+  return f + 0.6 * Math.max(0, length / chord - 1.25) + 1.5 * Math.max(0, rise / L - 0.8) + 0.25 * Math.max(0, turning - 100 * DEG) + LOOPS * Math.max(0, turning - LOOPED * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
 }
 
 /**
@@ -410,7 +415,7 @@ function laidCurve(from: PushEndAt, to: PushEndAt, scene: PushScene, L: number):
   const atomsAt = [
     s0,
     e0,
-    ...("atom" in from ? (from.mark ? [from.atom] : []) : "bond" in from ? from.bond : from.gap),
+    ...("atom" in from ? [...(from.mark ? [from.atom] : []), ...(from.label ? [from.label] : [])] : "bond" in from ? from.bond : from.gap),
     ...("atom" in to ? [] : "bond" in to ? to.bond : to.gap),
   ];
   // (each curve it could take, and what it costs besides how it sits - scored after, against what lies near them)
