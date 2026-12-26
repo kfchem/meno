@@ -83,6 +83,12 @@ describe("Check structures, Meno's", () => {
     expect(of("[CH3].[Na+]", new Set<Check>(["parts"]))).toEqual({ aside: "a radical: unpaired electrons on C", kind: "radical" });
   });
 
+  it("sets O2 aside as the diradical it is, unless radicals are kept", () => {
+    expect(of("O=O")).toEqual({ aside: "a radical: O2 has two unpaired electrons, which O=O does not say", kind: "radical" });
+    expect(of("O=O", new Set<Check>(["radicals"]))).toEqual({ as: "drawn" });
+    expect(of("OO")).toEqual({ as: "drawn" });
+  });
+
   it("finds an odd number of electrons with no atom to name, and says what the drawing does not say", () => {
     expect(of("C[Hg]")).toEqual({ aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" });
     // (a lone C atom; a carbene marked: a singlet's two a pair, a triplet's not)

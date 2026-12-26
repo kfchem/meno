@@ -4216,6 +4216,9 @@ All hover-based, as above.
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
     or where the SMILES's marks cannot be read.
+    Two square metals that share two donors side by side, each with its own
+    mark - cis- and trans-[Pt2Cl4(PMe3)2] - are both drawn as their marks
+    say, and read at both, whichever donor the text begins with.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of

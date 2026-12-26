@@ -4,17 +4,18 @@
  * a conversation is told of a structure, take of a drawing.
  */
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
-import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
 import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
-import { undrawnHydrogens } from "./drawing";
+import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown } from "./facesDrawn";
 import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
+import { centresStatingNothingDropped } from "../utils/centresStated";
 
 /**
  * A structure drawn as SMILES, as Meno writes it from the drawing, and
@@ -22,7 +23,7 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * constitution, bonds in Kekulé form, each atom's hydrogens as Meno counts
  * them, a label that stands for a group - OH, Ph, NO2, Boc - as the
  * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it), one
- * that names none - an R group, any other text - as "*"; a lent bond, an
+ * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*"; a lent bond, an
  * arrow or a coordination line, in its one form (`lentFormDrawn`): between
  * two main-group atoms a single bond with its charges, Me3N->O as
  * C[N+](C)(C)[O-], and to a metal `->` from its donor, its two atoms in
@@ -41,7 +42,8 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * whose mirror image is another compound and not stated, where its donors
  * across tell something, centres drawn in an AND or OR group
  * (a SMILES would state one configuration of them), wedges that do not
- * read, and any centre or double bond the writer cannot state
+ * read or state nothing - a tert-butyl's carbon drawn with a wedge and a
+ * hash, two of its groups alike (`statingNothing`) -, and any centre or double bond the writer cannot state
  * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
  * is written with its map number in its bracket ([CH3:1]). A repeat unit
  * is written as often as its count says (chem/repeatUnits); where that is
@@ -66,15 +68,20 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const read = identityInputOf(drawn);
   const unread = byAtoms ? read.unread.filter((id) => !byAtoms.ringAtoms.has(id)) : read.unread;
-  const input = byAtoms ? { ...read.input, atoms: read.input.atoms.map((a, i) => (byAtoms.ringAtoms.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
+  const asRead = byAtoms ? { ...read.input, atoms: read.input.atoms.map((a, i) => (byAtoms.ringAtoms.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
+  // (a centre whose groups' places tell nothing has no mark: said where a wedge of its own is drawn, and not where a ring drawn in perspective alone gives it)
+  const nothing = statingNothing(asRead);
+  const wedged = new Set(nothing.size ? drawn.bonds.flatMap((b) => (b.stereo ? [index.get(b.narrow ?? b.a)] : [])) : []);
+  const input = nothing.size ? { ...asRead, atoms: asRead.atoms.map((a, i) => (nothing.has(i) && !wedged.has(i) ? { ...a, tetra: undefined } : a)) } : asRead;
   // (the AND and OR groups its centres are drawn in: the atoms' own marks, as a structure's identity takes them)
   const groups = withGroups(input, drawn).groups ?? [];
   const grouped = new Set(groups.flatMap((g) => g.atoms));
   const { tells, stands } = standings(input, (m) => squareStated(drawn, m));
+  const el = readIn(drawn);
   const atoms: SmilesAtomOut[] = drawn.atoms.map((a, i) => {
     const mark = byAtoms?.marks.get(a.id);
-    const tetra = mark ? { neighbours: mark.neighbours.map((n) => (n === -1 ? -1 : index.get(n)!)), volume: mark.volume } : input.atoms[i]?.tetra;
-    return isElementSymbol(a.el) && !a.abbrev
+    const tetra = mark ? { neighbours: mark.neighbours.map((n) => (n === -1 ? -1 : index.get(n)!)), volume: mark.volume } : nothing.has(i) ? undefined : input.atoms[i]?.tetra;
+    return isElementSymbol(el(a))
       ? {
           el: a.el,
           hs: hs.get(a.id) ?? 0,
@@ -134,6 +141,15 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     !!input.axes?.length ||
     !!input.cumulated?.length;
   return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
+}
+
+/** The centres of `input` whose configuration states nothing (utils/centresStated): two groups alike, and the structure the same without it. Asked only where one has groups its constitution does not part. */
+function statingNothing(input: IdentityInput): Set<number> {
+  const parted = groupsParted(input);
+  const asked = input.atoms.flatMap((a, i) => (a.tetra && !parted(i) ? [i] : []));
+  if (!asked.length) return new Set();
+  const stated = centresStatingNothingDropped(input, input.atoms).atoms;
+  return new Set(asked.filter((i) => !stated[i].tetra));
 }
 
 /**

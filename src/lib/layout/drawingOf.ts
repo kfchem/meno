@@ -7,6 +7,7 @@
 import { wedgeNarrowAtom } from "../chem/layout2d";
 import { setValenceOrder, type AtomChem, type BondChem } from "../chem/molecule";
 import { boundAt } from "../chem/perception/faceOn";
+import { groupSymbols, type SymbolAtom, type SymbolBond } from "../chem/symbolOnBonds";
 import { hydrogenCounts } from "../chem/perception/hydrogens";
 import { isElementSymbol } from "../roles/molblock";
 import { linesOpen, readStereo, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -34,6 +35,15 @@ export type DrawingModel = { atoms: readonly DrawingAtom[]; bonds: readonly Draw
  */
 export function readAs(a: { el: string; abbrev?: unknown }): string {
   return a.abbrev ? heldName(a.el) : a.el;
+}
+
+/**
+ * `readAs` for each atom of `model`, whose bonds and charge say what a symbol stands for too: an Ar on a bond, an aryl group's, or a Y in
+ * a substituent's place is given as that group's name, never as argon or yttrium (../chem/symbolOnBonds).
+ */
+export function readIn(model: { atoms: readonly SymbolAtom[]; bonds: readonly SymbolBond[] }): (a: { id: number; el: string; abbrev?: unknown }) => string {
+  const groups = groupSymbols(model);
+  return groups.size ? (a) => (groups.has(a.id) ? heldName(a.el) : readAs(a)) : readAs;
 }
 
 /** How many bonds each atom has, as the drawing counts them to say which end of a wedge is narrow. */
@@ -72,15 +82,16 @@ export function statedHydrogens(model: { atoms: readonly { id: number; el?: stri
 export function undrawnHydrogens(model: DrawingModel): Map<number, number> {
   const at = new Map(model.atoms.map((a, i) => [a.id, i]));
   const stated = statedHydrogens(model);
+  const el = readIn(model);
   // (those stated told to the count, which counts a BH3's with its boron's bonds)
   const counted = hydrogenCounts(
-    model.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
+    model.atoms.map((a) => ({ el: a.abbrev ? a.el : el(a), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
     model.bonds.flatMap((b) => {
       const [p, q] = [at.get(b.a), at.get(b.b)];
       return p == null || q == null ? [] : [{ ...b, a: p, b: q, ...boundAt(b, at) }];
     }),
   );
-  return new Map(model.atoms.map((a, i) => [a.id, !isElementSymbol(a.el) || a.abbrev ? 0 : counted[i]]));
+  return new Map(model.atoms.map((a, i) => [a.id, !isElementSymbol(el(a)) ? 0 : counted[i]]));
 }
 
 /** The structure as ./drawn reads it, atoms in the model's order. */
@@ -88,11 +99,12 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const hs = undrawnHydrogens(model);
   const degree = degrees(model.bonds);
+  const el = readIn(model);
   const faceOn = new Set(model.bonds.flatMap((b) => (b.attach === "all" ? (b.endpoints ?? []) : [])));
   const atoms: DrawnAtom[] = model.atoms.map((a) => ({
     x: a.x,
     y: a.y,
-    el: readAs(a),
+    el: el(a),
     hs: hs.get(a.id) ?? 0,
     ...(a.charge ? { charge: a.charge } : {}),
     ...(a.isotope ? { isotope: a.isotope } : {}),

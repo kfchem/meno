@@ -360,6 +360,14 @@ is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
 written with a plain bond, and the - of Cp is on one of its carbons. The
 - of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
 - is on its O. A group with a charge of its own (NO2) takes no other.
+N2 with a + - N2+ typed - is the diazonium, its one charge on the N bonded;
+N2 without it, and either bonded to nothing, are words.
+
+A label bonded to nothing is the molecule its name is, or its group with an
+H where it would be attached. NO and NO2 are nitric oxide and nitrogen
+dioxide there, each with one electron unpaired and no H; NO2 with a charge,
+and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
+its pair its own and no H on that carbon.
 
 What does not fit is not written as something else. A label with fewer
 bonds than it takes (CHOH at an end), a molecule on a carbon, and a
@@ -649,17 +657,28 @@ that already means something - Meno's, one put together by rule, or
 another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
 name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
-ester as a group does.
+ester as a group does, wherever its "*" is written: CC[C@H](*)C is read
+there from its "*". One whose configuration no SMILES from there says (an
+allene's) stands only by itself.
+In a formula - of a metal, or of one element with its groups - an alkenyl's cis or trans is
+to the metal or the atom it is on.
 
 A label known any of these ways can be expanded, is counted and written out
 whole, and is what RDKit is asked about; one not known is text. Ar is
 argon's symbol as well as aryl's (GR-9.2): typed alone, it is argon; drawn
 with a bond, which argon never has, it is aryl's - written as a label, a
 star atom with its alias, as is any element that forms no bonds (He, Ne)
-drawn with one. Y is yttrium's symbol and a variable's: with one bond and no
+drawn with one. With a charge it is the element's ion, drawn with a bond
+or not: HeH+. Y is yttrium's symbol and a variable's: with one bond and no
 charge, in a substituent's place, it stands for a group as X and Z do, and a
 file is written with it as a label, a star atom with its alias; alone, with
-several bonds, or with a charge (a variable carries none), it is yttrium. The groups
+one bond lent to it by a donor or to a whole ring, with
+several bonds, or with a charge (a variable carries none), it is yttrium. A hydrogen bond
+counts for none of this. One rule says so (`src/lib/chem/symbolOnBonds.ts`),
+and all that reads a drawing's atoms asks it - the file, *Copy as SMILES*, a
+formula, R and S, a set's columns, what a plugin is sent, a conversation -
+so that such an Ar or Y is read everywhere as an R or X is: "*" in a SMILES,
+no formula, and no rank of argon's or yttrium's. The groups
 named as an element is - Ac (acetyl), Pr (propyl), Ts (tosyl), Fm
 (fluorenylmethyl), At (HOAt's) - are the groups (the maintainer,
 2026-10-10): typed, or written by Clean-up, the atom holds the group

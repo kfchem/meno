@@ -5,6 +5,7 @@
  * atoms (OMe, Ph, Boc), or one that stands for none (R) - as [*:n], kept as it is where the form keeps it. Pure: no store.
  */
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { readIn } from "../chem/drawing";
 import { labelsDrawnOut } from "../chem/identityOf";
 import { drawnWritten } from "../chem/drawnSmiles";
 import type { Model } from "../store/types";
@@ -20,9 +21,10 @@ export function elementsOf(part: Model): { el: Map<number, string>; groups: Set<
   const drawn = new Map(out.atoms.map((a) => [a.id, a]));
   const el = new Map<number, string>();
   const groups = new Set<number>();
+  const read = readIn(part);
   for (const a of part.atoms) {
     const d = drawn.get(a.id);
-    if (expanded.has(a.id) || !d || d.abbrev || !isElementSymbol(d.el)) groups.add(a.id);
+    if (expanded.has(a.id) || !d || !isElementSymbol(read(d))) groups.add(a.id);
     else el.set(a.id, d.el);
   }
   return { el, groups };

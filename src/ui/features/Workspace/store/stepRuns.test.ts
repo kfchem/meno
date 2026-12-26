@@ -160,6 +160,7 @@ vi.mock("../../../../lib/calc/asks", async (actual) => {
   };
 });
 
+import type { Molecule3D } from "./types";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
@@ -1831,6 +1832,24 @@ describe("a step that runs a plugin's program", () => {
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
     const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[1, "refused", expect.stringMatching(/^This molecule has no hydrogens/)]]);
+  });
+
+  it("refuses O2 among what came in while nobody gave its multiplicity, never setting one in silence; given one, it is sent with that", async () => {
+    const made = waters(3);
+    const { st, step } = made;
+    // (the second and third waters made oxygen, the third a triplet as a calculation gives it)
+    const oxygen = (m: Molecule3D) => ({ ...m, atoms: [0, 1.21].map((x) => ({ el: "O", x, y: 0, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 2 }] }) as Molecule3D;
+    made.doc.edit("oxygen", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m, i) => (i === 0 ? m : i === 1 ? oxygen(m) : { ...oxygen(m), calc: { readers: [], multiplicity: 3 } })) }));
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect((worker.prepare.mock.calls[0][1] as { multiplicity: number }[]).map((e) => e.multiplicity).sort()).toEqual([1, 3]);
+    end(1);
+    end(2);
+    await st().lookAtJobs();
+    await ran;
+    const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+    expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[2, "refused", expect.stringMatching(/^O2 has two unpaired electrons, .*Species step/)]]);
   });
 
   it("sends an optimisation that did not converge out of its Failed exit - its path and the last geometry it reached, never passed on as done - kept so when saved", async () => {

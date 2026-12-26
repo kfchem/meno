@@ -108,6 +108,8 @@ function elementRead(text: string, isElement: (s: string) => boolean): ReadLabel
   const t = text.trim();
   const alone = readCharge(t);
   if (t && alone != null) return { kind: "charge", charge: alone };
+  // (N2+ is a diazonium's N2 with its one +, no nitrogen of two charges)
+  if (t === "N2+") return { kind: "element", el: "N2", charge: 1 };
   const m = new RegExp(`^(\\d{1,3})?([A-Z][a-z]?)(H\\d*)?((?:${SIGN}|\\d)*)$`).exec(t);
   if (m && isElement(m[2])) {
     const charge = readCharge(m[4]);

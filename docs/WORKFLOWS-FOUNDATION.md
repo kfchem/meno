@@ -1028,7 +1028,12 @@ drawn, aromatic rings as one form.* What that means, plainly:
   of 1,4-dimethylcyclohexane are alike only until the other centre is
   counted, so its cis and trans stay two structures, a pseudoasymmetric
   centre keeps its r or s, and the two enantiomers of a spirane such as
-  2,6-dimethylspiro[3.3]heptane are two structures. Places are filled one
+  2,6-dimethylspiro[3.3]heptane are two structures. Whether a centre given
+  sets something is asked by writing the structure with it turned over
+  (`unitsOf`) - but a centre no two of whose groups share a class of the
+  constitution sets something whatever else is given (`groupsParted`), and
+  is told so with no writing: all but a few centres of a long peptide, whose
+  every writing goes through the whole chain. Places are filled one
   at a time, the lowest in the canonical order first, then asked again.
   The order matters, so it is always that one - but a centre or double
   bond two of whose groups are alike (two methyls, PPh3's three phenyls:
@@ -1133,11 +1138,11 @@ drawn, aromatic rings as one form.* What that means, plainly:
   cisplatin and transplatin, fac and mer, the cis and trans forms of
   [Co(en)2Cl2]+ (Brecher 2006, ST-2.6 and ST-2.11). A drawing states
   them for a metal of six donors however drawn, and for a metal of four
-  drawn as the X or in ST-2.6's wedge form, or as the upright cross where
-  it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and
+  drawn as the X or in ST-2.6's wedge form, or as a cross, upright or turned
+  any way on the page, where it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and
   not marked "Which donors are next to each other is not given", as Meno
-  marks one it laid out with nothing given. Any other upright cross states
-  no geometry and is read as none, and so is any metal, of four donors or
+  marks one it laid out with nothing given. Any other metal's upright cross
+  states no geometry and is read as none, and so is any metal, of four donors or
   six, that still carries that mark. A drawing nearer the diagonals is the
   X, one nearer the page's axes the cross. A surely square-planar metal held
   to another by bridges - [Pt2Cl4(NH3)2]'s, its donors joined only through

@@ -76,12 +76,17 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
     const at = atoms.length;
     // (which atom is outside it, said once it is bonded: `on`)
     atoms.push(...p.s.atoms.map((a) => movedAtom(a, (i) => i + at, OUTSIDE)));
-    bonds.push(...p.s.bonds.map((b) => movedBond(b, (i) => i + at)));
+    bonds.push(...p.s.bonds.map((b) => movedBond(b, (i) => i + at, OUTSIDE)));
     return p.s.attach[0] + at;
   };
   /** The part bound by its atom `head`, on the atom `outside`: an H (-1), or none where it is an ion's - its centre there then states nothing. */
   const on = (head: number, outside?: number) => {
     atoms[head] = movedAtom(atoms[head], (i) => i, outside);
+    // (and its double bond's cis or trans to that atom: none to an H, nor in an ion)
+    const there = outside === -1 ? undefined : outside;
+    bonds.forEach((b, k) => {
+      if (b.a1 === head || b.a2 === head) bonds[k] = movedBond(b, (i) => (i === OUTSIDE ? there : i));
+    });
   };
   const isH = (p: Part) => p.kind === "element" && p.el === "H";
   // (a metal bound as an ion: one of `alwaysIonic` to anything, lithium to anything but carbon)

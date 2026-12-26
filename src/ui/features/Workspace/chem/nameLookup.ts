@@ -18,7 +18,7 @@ import { fits } from "../../../../lib/plugins/accepts";
 import type { ConsentRequest } from "../../../../lib/net/network";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
-import { undrawnHydrogens } from "./drawing";
+import { readIn, undrawnHydrogens } from "./drawing";
 
 /** The role of a plugin that looks names up at a service outside Meno (lib/plugins/roles). */
 export const NAMES_ROLE = "names" as const;
@@ -313,11 +313,12 @@ export function formulaOfDrawn(model: Model): Formula | null {
   const units = timesOf(model);
   if ("why" in units) return null;
   const hs = undrawnHydrogens(model);
+  const read = readIn(model);
   const counts = new Map<string, number>();
   let charge = 0;
   for (const a of model.atoms) {
     const el = HYDROGEN_ISOTOPES.has(a.el) ? "H" : a.el;
-    if (!isElementSymbol(el) || a.abbrev) return null;
+    if (!isElementSymbol(el) || a.abbrev || (el === a.el && !isElementSymbol(read(a)))) return null;
     const times = units.times.get(a.id) ?? 1;
     counts.set(el, (counts.get(el) ?? 0) + times);
     const h = hs.get(a.id) ?? 0;

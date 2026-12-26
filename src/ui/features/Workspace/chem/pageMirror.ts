@@ -17,6 +17,7 @@ import { identitiesAsked } from "./identityOff";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import type { ConfiguredAxis, ConfiguredRun } from "../../../../lib/chem/perception/stereo/configuration";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { readIn } from "./drawing";
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
 import { facesShown } from "./facesDrawn";
@@ -51,7 +52,7 @@ export function mirroredConfiguration<C extends IsomerConfiguration>(c: C): C {
  * so that nothing is taken for a mirror image that is not one; nor where the two identities did not come.
  */
 export async function madeAs(part: Model, isomer: IsomerConfiguration): Promise<"itself" | "mirror"> {
-  if (part.atoms.some((a) => !isElementSymbol(a.el) || a.abbrev) || part.bonds.some((b) => b.endpoints?.length)) return "itself";
+  if (part.atoms.map(readIn(part)).some((el) => !isElementSymbol(el)) || part.bonds.some((b) => b.endpoints?.length)) return "itself";
   const { input, unread } = identityInputOf(part);
   if (unread.length || facesShown(part).length) return "itself";
   const own = withConfiguration(input, isomer);

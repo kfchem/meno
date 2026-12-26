@@ -745,7 +745,8 @@ export function complexStructure(
     const at = atoms.length;
     // (a centre's neighbours by index, moved with it)
     atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at, outside)));
-    for (const b of s.bonds) bonds.push(movedBond(b, (i) => i + at));
+    // (a double bond's cis or trans to the metal with it: an alkenyl's)
+    for (const b of s.bonds) bonds.push(movedBond(b, (i) => i + at, outside));
     for (const h of s.haptic ?? []) haptic.push({ star: h.star + at, atoms: h.atoms.map((e) => e + at) });
     for (const ax of s.axes ?? []) {
       axes.push({ atoms: [ax.atoms[0] + at, ax.atoms[1] + at], refs: [ax.refs[0] + at, ax.refs[1] + at], sense: ax.sense });

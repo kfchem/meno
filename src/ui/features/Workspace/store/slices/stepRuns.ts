@@ -43,7 +43,7 @@ import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
 import { partOf } from "../../chem/cleanUp";
-import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
+import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
 import { convergedOf, heldWhy } from "../../workflow/converged";
 import { runTook } from "../../workflow/runTime";
 import { entryMark } from "../../workflow/sameEntry";
@@ -1727,13 +1727,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const wired = restraintsWired(d, id, step.kind, plugin, entries);
     if (wired && "why" in wired) return void fail(id, wired.why, at, key);
     // (refused besides, before anything is sent: an entry whose restraints wired in cannot be held as they are - none made for
-    //  it, made in another numbering, of a kind its program does not hold - never left unheld unsaid; and frequencies of an
-    //  entry optimised with atoms held, at no stationary point)
+    //  it, made in another numbering, of a kind its program does not hold - never left unheld unsaid; frequencies of an
+    //  entry optimised with atoms held, at no stationary point; and O2, whose multiplicity nobody gave)
     const unpaired = [
       ...(taking?.refused ?? []),
       ...entries.flatMap((e, entry) => {
         const mine = wired?.each[entry];
-        const why = (mine && "why" in mine ? mine.why : null) ?? (step.kind === "frequencies" ? heldWhy(convergedOf(e)) : null);
+        const why = (mine && "why" in mine ? mine.why : null) ?? (step.kind === "frequencies" ? heldWhy(convergedOf(e)) : null) ?? spinUnsaidWhy(step.kind, e);
         return why && !(taking?.refused ?? []).some((u) => u.entry === entry) ? [{ entry, why }] : [];
       }),
     ];

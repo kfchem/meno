@@ -1383,7 +1383,9 @@ they hang from.
   H's is an amido and counts one; a carbonyl's or an isocyanide's C -
   triple-bonded to an O, or to an N that goes on - lends its pair and
   counts nought, as drawn its bonds would have it count one; a cyanide's,
-  its N bare, counts one). Every other such metal, an ambiguous
+  its N bare, counts one; a carbene's C, on a plain line with two single
+  bonds of its own and no H, an N-heterocyclic one's between its N's, lends
+  its pair and counts nought). Every other such metal, an ambiguous
   one too (Ni(II), a state not counted plainly), is the upright cross: the
   text's form for four groups, which states no geometry, where the X
   states square planar (TiCl4, ZnCl4 2-, FeCl4-, NiCl4 2-, Ni(CO)4,

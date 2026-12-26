@@ -43,7 +43,7 @@ import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
 import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
-import { degrees, drawingOf, linesStating, narrowEnd, readAs } from "./drawing";
+import { degrees, drawingOf, linesStating, narrowEnd, readAs, readIn } from "./drawing";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -400,11 +400,12 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // a star at a haptic bond's end: the pi system it stands for (an H of a stereocentre is none of one)
   const pi = new Map<number, number[]>();
   for (const [star, atoms] of piSystems(part, drawing)) if (atoms.every((i) => at.has(i))) pi.set(star, atoms.map((i) => at.get(i)!));
+  const el = readIn(part);
   const built: LayoutInput = {
     atoms: kept.map((i) => {
       const t = configuration(i);
       return {
-        el: readAs(part.atoms[i]),
+        el: el(part.atoms[i]),
         ...(part.atoms[i].charge ? { charge: part.atoms[i].charge } : {}),
         hs: drawing.atoms[i].hs + (folded.get(at.get(i)!)?.length ?? 0),
         ...(t ? { tetra: t } : {}),

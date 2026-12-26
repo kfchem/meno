@@ -26,7 +26,8 @@
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
-import { canonicalWritten, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
+import { canonicalWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
+import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
@@ -42,6 +43,7 @@ import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
 import { notStatedAt, notStatedText } from "./ligandsNotStated";
+import { eitherSymbol } from "./symbolOnBonds";
 import * as ownMath from "../ownMath";
 
 // (identity's fill of what sets nothing: the core's, perception/stereo/units)
@@ -176,7 +178,7 @@ function compared(input: IdentityInput, before = false): LayoutInput {
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
   const folded = hydrogensFolded(metalHydrogensDrawn(drawn));
-  const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${a.el}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
+  const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${symbolWritten(a.el)}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
   const plain = unchargedEnds({ ...folded, atoms });
   const form = aromaticForm(plain);
@@ -228,6 +230,15 @@ function written(g: LayoutInput): { text: string; complete: boolean } {
   return { text: found.text, complete: found.complete && filled.complete };
 }
 
+/**
+ * An atom's symbol as the text writes it: a symbol that stands for a group (./symbolOnBonds) as it is drawn, Ar. Its bonds, beside it in
+ * the text, tell it from the element, and the keys kept in a file have it so.
+ */
+function symbolWritten(el: string): string {
+  const bare = el.endsWith(HELD_NAME) ? el.slice(0, -HELD_NAME.length) : el;
+  return eitherSymbol(bare) ? bare : el;
+}
+
 /** A configuration given in identity's input: a centre's by its atom, a double bond's by its bond, an axis's or an odd cumulene's by its place in its list. */
 export type GivenPlace = { kind: "centre" | "bond" | "axis" | "cumulated"; at: number };
 
@@ -242,21 +253,64 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
  * another identity. One that sets nothing (a wedge at an isopropyl's CH, a cis or trans drawn on a CH=C(CH3)2) writes the same; where
  * none is given, nothing is set. Each is asked of its own molecule (`ownPlace`), written as drawn once, on the first ask; each ask writes it turned. Where a search
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
- * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread.
+ * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread. A
+ * centre whose groups the constitution alone parts is not written at all (`groupsParted`): nearly every centre of a long chain, each
+ * writing of which goes through the whole molecule.
  */
 export function unitsOf(input: IdentityInput): (place: Place) => boolean {
   const of = ownPlace(input);
   const drawn = new Map<IdentityInput, string>();
+  const parted = new Map<IdentityInput, (at: number) => boolean>();
   return (whole) => {
     const found = of(whole);
     if (!found) return false;
     const { own, place } = found;
+    if (place.kind === "centre") {
+      let known = parted.get(own);
+      if (!known) parted.set(own, (known = groupsParted(own)));
+      if (known(place.at)) return true;
+    }
     const ways = waysAt(own, place);
     if (ways.length !== 2 || ways[0] !== own) return false;
     let text = drawn.get(own);
     if (text == null) drawn.set(own, (text = identity(own).text));
     return identity(ways[1]).text !== text;
   };
+}
+
+/**
+ * Whether the centre given at an atom of `input` sets something by its constitution alone: no two of its groups share a class of it
+ * (perception/symmetry `symmetryClasses`), so turned over it is another structure, whatever else is given. Every map of the structure
+ * onto one alike keeps the classes, so each centre of that class keeps its sense as its groups' classes order it, and how many of
+ * them have one sense is the same in both; turning one over changes that number by one. (Such a centre is never one identity's fill
+ * takes off or gives: perception/stereo/units `filledIn`.) Asked of the structure as identity compares it, its classes worked out
+ * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
+ * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
+ */
+export function groupsParted(input: IdentityInput): (at: number) => boolean {
+  let asked: ((at: number) => boolean) | null = null;
+  const worked = (): ((at: number) => boolean) => {
+    if (input.groups?.length || notStated(input)) return () => false;
+    const g = compared(input);
+    const near: number[][] = g.atoms.map(() => []);
+    for (const b of g.bonds) {
+      near[b.a].push(b.b);
+      near[b.b].push(b.a);
+    }
+    const rank = symmetryClasses({ atoms: g.atoms.map(({ tetra: _tetra, ...a }) => a), bonds: g.bonds.map(({ stereo: _stereo, ...b }) => b) });
+    // (each atom's place once the plain hydrogens are folded in: they are none of identity's atoms)
+    let k = 0;
+    const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
+    return (at) => {
+      const a = place[at] ?? -1;
+      const t = a < 0 ? undefined : g.atoms[a]?.tetra;
+      if (!t || (g.atoms[a].hs ?? 0) > 1) return false;
+      const groups = t.neighbours.filter((m) => m >= 0);
+      if (groups.length !== near[a].length || t.neighbours.length - groups.length > 1 || !near[a].every((m) => groups.includes(m))) return false;
+      return new Set(groups.map((m) => rank[m])).size === groups.length;
+    };
+  };
+  return (at) => (asked ??= worked())(at);
 }
 
 /**

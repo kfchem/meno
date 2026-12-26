@@ -53,18 +53,20 @@ describe("a structure a set holds, or a molecule in 3D was made from, turned or 
   }, measured(2000));
 
   it("of several molecules alike asks each of its own molecule, and like ones once: four are written no more often than one", () => {
-    const read = (copies: number) => {
-      const drawn = drawnFromSmiles(Array(copies).fill("C[C@H](O)[C@@H](N)C(=O)N[C@@H](C)c1ccccc1").join("."));
+    const read = (smiles: string, copies: number) => {
+      const drawn = drawnFromSmiles(Array(copies).fill(smiles).join("."));
       writings.n = 0;
       const as = signatureOf(drawn, drawn.atoms.map((a) => a.id));
       return { said: as.split(",").filter((x) => /^c\d+:/.test(x)).length, written: writings.n };
     };
-    const four = read(4);
-    expect(four.said).toBe(12);
-    // (each of its three centres: the molecule as drawn, once, and with that centre turned over)
-    expect(four.written).toBe(4);
+    // (cis-1,4-dimethylcyclohexane: each of its two centres has two groups alike, the ring's two ways round, so what it sets is asked by
+    //  writing: the molecule as drawn, once, and with that centre turned over)
+    const cis = "C[C@H]1CC[C@@H](C)CC1";
+    expect(read(cis, 4)).toEqual({ said: 8, written: 3 });
     // (and a fifth beside them: known)
-    expect(read(5)).toEqual({ said: 15, written: 0 });
+    expect(read(cis, 5)).toEqual({ said: 10, written: 0 });
+    // (the three centres of threonine's 1-phenylethylamide, no two groups of any alike: told by the constitution, with no writing at all - lib/chem/identity `groupsParted`)
+    expect(read("C[C@H](O)[C@@H](N)C(=O)N[C@@H](C)c1ccccc1", 4)).toEqual({ said: 12, written: 0 });
   });
 
   it("is still read anew where a configuration changes: a centre's wedge turned over is another drawing", () => {
