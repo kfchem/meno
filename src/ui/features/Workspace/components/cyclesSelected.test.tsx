@@ -165,6 +165,25 @@ async function page() {
   return { win, doc, store, st, cycle, line, send, pressOnLine, clickLine, box };
 }
 
+describe("a print frame and the box", () => {
+  it("is not taken by a box inside it, Ctrl or \u2318 held or not, which takes the structure alone; it is by one round the whole of it", async () => {
+    const { doc, st, store, box } = await page();
+    const atoms = await act(async () => ethane(store, 0, 8));
+    // (24 by 28 about the page's middle: from 160 to 640 px across, 20 to 580 down; a journal's column likewise)
+    for (const paper of [{ size: "a4" as const }, { width: 84 }]) {
+      await act(async () => void doc.edit("draw", (d) => ({ ...d, slides: [{ id: 70, x: 0, y: 0, w: 24, h: 28, paper }] })));
+      for (const keys of [{}, ADD]) {
+        await act(async () => st().clearSel());
+        await box({ x: 300, y: 100 }, { x: 560, y: 440 }, keys);
+        expect([...st().sel.atoms].sort()).toEqual(atoms);
+        expect([...st().selSlides]).toEqual([]);
+      }
+      await box({ x: 100, y: 10 }, { x: 700, y: 590 });
+      expect([...st().selSlides]).toEqual([70]);
+    }
+  });
+});
+
 describe("a catalytic cycle and the box", () => {
   it("is taken by a box round its whole circle; not by one round its middle alone, nor by one cutting across its line", async () => {
     const { st, cycle, box } = await page();

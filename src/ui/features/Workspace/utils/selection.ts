@@ -289,6 +289,15 @@ export function cyclesIn(cycles: readonly { id: number; x: number; y: number; r:
   return cycles.filter((c) => insidePolygon(c, points) && points.every((a, i) => segmentDistance(c, a, points[(i + 1) % points.length]) >= c.r)).map((c) => c.id);
 }
 
+/**
+ * The slides a box or a lasso takes, by id: each by its middle; and of a print frame - a paper's or a journal's column's, laid round what
+ * is on the page already - only one that lies in it whole, by its corners, so that a box round a structure in it takes the structure alone.
+ */
+export function slidesIn(slides: readonly { id: number; x: number; y: number; w: number; h: number; paper?: unknown }[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  const corners = ({ x, y, w, h }: (typeof slides)[number]): Pt[] => [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: x + (i * w) / 2, y: y + (j * h) / 2 })));
+  return slides.filter((s) => (s.paper ? corners(s) : [s]).every((q) => inPlace(q, kind, points))).map((s) => s.id);
+}
+
 /** How far `p` is from the line from `a` to `b`, its ends included. */
 function segmentDistance(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x;

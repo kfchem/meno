@@ -42,8 +42,13 @@ export function statedAt(input: Configured, placeIn: (i: number) => number = (i)
   };
 }
 
-/** An allyl's chain laid out straighter than this, as an angle, is bent to `BENT` first: a straight one has no sides. */
+/**
+ * An allyl's chain laid out this straight, as an angle, or straighter is bent to `BENT` first: a straight one has no sides. The layout lays
+ * some at 150 degrees, a cinnamyl's beside a PPh3: they are bent, and told from a chain less straight by more than rounding (`ROUNDING`),
+ * which hangs on where the structure stands on the page.
+ */
 const STRAIGHT = (150 * Math.PI) / 180;
+const ROUNDING = 1e-6;
 const BENT = (120 * Math.PI) / 180;
 
 /** How a bond of the drawing is to be drawn, by its id: wavy from an allyl's end, or no longer marked, the wavy bond saying it. */
@@ -101,7 +106,7 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
     const [p, m, q] = chain;
     const told = [p, q].filter((end) => set.has(end));
     const bend = wrapped(way(at(m), at(q)) - way(at(m), at(p)));
-    if (Math.abs(bend) > STRAIGHT) {
+    if (Math.abs(bend) > STRAIGHT - ROUNDING) {
       // (laid out straight it is no allyl to look at and says no side of either end: bent, its ends toward the metal)
       const arm = hanging(m, q, new Set([...own].filter((i) => i !== q)), metal);
       if (!arm && Math.abs(ownMath.sin(bend)) < OFF_LINE) continue;

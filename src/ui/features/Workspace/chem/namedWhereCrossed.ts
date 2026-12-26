@@ -24,7 +24,7 @@ const MOST_TRIED = 8;
 
 /**
  * How near, as a share of the drawing's own middle bond, two atoms not bound to each other are too near to be read apart: a ring of a
- * PPh3 so near a cinnamyl's end (0.42) reads as joined to it, while the ligands' rings of the complexes that show well drawn out -
+ * PPh3 so near an allyl's end (0.42) reads as joined to it, while the ligands' rings of the complexes that show well drawn out -
  * Pd(PPh3)4, RhCl(PPh3)3, both Grubbs, PdCl2(dppf), XPhos Pd G3 - keep 0.51 and more.
  */
 const TOO_NEAR = 0.5;

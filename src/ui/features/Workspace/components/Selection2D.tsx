@@ -14,7 +14,7 @@ import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
 import { wordsUnderWay } from "../store/gesture";
-import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
+import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, slidesIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -193,8 +193,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           ),
           add,
         );
-        // (and slides and shapes, by their middles)
-        s.selectSlides(molecules3dIn(s.slides.map((x) => ({ id: x.id, at: x })), kind, points), add);
+        // (and slides and shapes, by their middles, but a print frame only whole)
+        s.selectSlides(slidesIn(s.slides, kind, points), add);
         s.selectShapes(molecules3dIn(s.shapes.map((x) => ({ id: x.id, at: shapeMiddle(x) })), kind, points), add);
         // (and writing by hand, each piece by its middle)
         s.selectInks(molecules3dIn(s.inks.flatMap((k) => {

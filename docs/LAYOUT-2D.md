@@ -3047,7 +3047,7 @@ round, as elements either).
   with the metal being how a metallacyclopropane is drawn as well; an
   η3-allyl, once laid out, posed with its middle carbon away from the
   metal and its delocalisation curve inside it, one whose three carbons
-  came out in a line bent to 120 degrees first, EDITOR-2D.md *An
+  came out in a line, or at 150 degrees or more, bent to 120 degrees first, EDITOR-2D.md *An
   η3-allyl*, an end no side is given of laid out as a syn one
   (`inputLaid`) and its group's bond drawn wavy; where a group on its end then lies within 0.8 of a bond of
   what else the metal holds - cinnamyl's phenyl, of a phosphine - the
@@ -3590,8 +3590,8 @@ differ: a structure placed keeps every group drawn out.
   count: a place of metals and the atoms bound to them alone, as in a
   cluster. A complex typed by its name in the dictionary stands as the
   dictionary draws it, and is laid out as above where that drawing lies on
-  itself (`complexPlaced`). Half a bond: a ring of the PPh3 beside a
-  cinnamyl's end came to 0.42 of a bond from it, and read as joined to it;
+  itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
+  from an allyl's end beside it reads as joined to it;
   the complexes that show well drawn out keep 0.51 and more.
   To find which go by name takes seconds and comes out the same each
   time, so the finished drawings of the dictionary's complexes of twenty
@@ -3612,8 +3612,10 @@ differ: a structure placed keeps every group drawn out.
   Where it does, the complex is drawn as one put down is, by the same
   `fewestNamed`: its groups drawn out but for the fewest names that show it
   well, if that lies on itself at fewer places (`drawnAfresh`). So
-  (cinnamyl)PdCl(PPh3), put down with its PPh3 by name, stays as it was put
-  down, and cleaned twice is cleaned once. A label on the page is judged as
+  (1,1-diphenylallyl)PdCl(PPh3), put down with its PPh3 by name, stays as it
+  was put down, and cleaned twice is cleaned once. Several cleaned up
+  together are each drawn as alone: what stands beside one, and where on the
+  page it stands, has no say in it. A label on the page is judged as
   any group, whoever wrote it, and one that stays is that label, its colour
   with it. This is *Labels*, *Auto*, alone: *Kept as written* keeps every
   label and writes no other, and *Drawn out* draws every group out, on
