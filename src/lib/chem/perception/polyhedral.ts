@@ -76,6 +76,9 @@ export const mirrored = (p: Polyhedral): Polyhedral => ({ ...p, sites: CORNERS[p
 /** The donors across from each other in it, each pair lower first: an octahedron's three, a trigonal bipyramid's axis, a square pyramid's base. */
 export const acrossIn = (p: Polyhedral): [number, number][] => CORNERS[p.shape].across.map(([i, j]) => [Math.min(p.sites[i], p.sites[j]), Math.max(p.sites[i], p.sites[j])]);
 
+/** An octahedron whose three `pairs` of donors lie across from each other, in one of its two hands: the other is its mirror image (`mirrored`). */
+export const octahedronOf = (metal: number, [[a, b], [p, q], [r, s]]: readonly (readonly [number, number])[]): Polyhedral => ({ metal, shape: "OC-6", sites: [a, b, p, r, q, s] });
+
 const orders = new Map<Shape, readonly (readonly number[])[]>();
 /** Every arrangement of the donors of `p` in its shape, each once: 30, 20 or 30, by what the shape is. */
 export function arrangementsIn(p: Polyhedral): Polyhedral[] {

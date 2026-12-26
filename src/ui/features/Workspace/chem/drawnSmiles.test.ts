@@ -200,8 +200,8 @@ describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => 
     expect(drawnSmiles(carbonyl(D, -1, 1))).toBe("[Ni]<-[C-]#[O+]");
     // (a plain coordination line between them gives the arrow's text: the C, which takes no pair, is the one that lends)
     expect(drawnSmiles(carbonyl({ coordination: true }))).toBe("[Ni]<-[C]#O");
-    // (cis-PtCl2(PH3)2, the Pt first: each P lends, three H on each; its two donors across or side by side are not written - said)
-    expect(drawnWritten(platinum(D))).toMatchObject({ smiles: "[Pt](<-[PH3])(<-[PH3])(Cl)Cl", left: true });
+    // (cis-PtCl2(PH3)2, the Pt first: each P lends, three H on each; its two P side by side, the four the way round they are written: @SP1)
+    expect(drawnWritten(platinum(D))).toMatchObject({ smiles: "[Pt@SP1](<-[PH3])(<-[PH3])(Cl)Cl", left: false });
     // (PtCl2(en): the chelate's ring closes on its own C-N bond, not on a metal's)
     expect(drawnSmiles(chelate)).toBe("[Pt](<-[NH2]CC1)(<-[NH2]1)(Cl)Cl");
     // (Me2O->AlCl3, the C first: the O lends; aluminium takes a pair as a metal does, so ->; a platinum lending to a gold and to a BH3)

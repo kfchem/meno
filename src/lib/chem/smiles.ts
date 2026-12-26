@@ -17,7 +17,7 @@ import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
 import { smilesGraph } from "./smilesGraph";
 import type { Polyhedral } from "./perception/polyhedral";
 import { plainHydrogens, smilesMeaning, type AromaticRead, type NotShown, type OverBondedRead } from "./smilesMeaning";
-import type { StereoMark } from "./smilesStereo";
+import { markStating, standsAlike, type Standing, type StereoMark } from "./smilesStereo";
 import { smilesText, type AfterSpace } from "./smilesText";
 import { asFormula, formulaSentence, formulaSmiles } from "./smilesWhy";
 
@@ -138,9 +138,10 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
 /**
  * An atom to write: its element ("*" for an attachment), what a bracket says of it, and its configuration where it is a
  * tetrahedral centre to write with its @ or @@ (`tetra`, as the reader gives it: its neighbours by index, -1 for its H, last); and its
- * atom class (`cls`), a reaction's atom map number, written in its bracket ([CH3:1]).
+ * atom class (`cls`), a reaction's atom map number, written in its bracket ([CH3:1]); and how its donors stand, by atom, where it is a
+ * centre to write with its @SP, @TB or @OH (`stands`).
  */
-export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs: number; tetra?: Configuration; cls?: number };
+export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs: number; tetra?: Configuration; cls?: number; stands?: Standing };
 
 /**
  * How `smilesWritten` writes: the centres drawn in AND or OR groups, by atom, and the reader its text is read back by (Meno's own, an
@@ -149,8 +150,8 @@ export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs:
 export type WrittenOptions = { groups?: readonly { atoms: readonly number[] }[]; readBack?: (text: string) => Smiles };
 
 /**
- * A SMILES as written (`smilesWritten`); the configurations given that it does not state - centres by atom, double bonds by bond
- * index; and the atoms, by index, in the order the text writes them (`order`: its first atom first) - every atom, an attachment's
+ * A SMILES as written (`smilesWritten`); the configurations given that it does not state - centres by atom, one whose donors stand as
+ * no mark says among them, double bonds by bond index; and the atoms, by index, in the order the text writes them (`order`: its first atom first) - every atom, an attachment's
  * "*" too, once.
  */
 export type SmilesWritten = { text: string; unwritten: { centres: number[]; bonds: number[] }; order: number[] };
@@ -224,9 +225,11 @@ export function writeSmiles(atoms: readonly SmilesAtomOut[], bonds: readonly Smi
 /**
  * `writeSmiles`, with each configuration given written as `readSmiles` reads it (OpenSMILES): a centre's @ or @@ by its
  * neighbours in the order the text gives them - the atom before it, its H, its ring closures as their digits come, the atoms
- * after it - and a double bond's cis or trans by a / or \ on a single bond at each end, one bond's mark serving both double
+ * after it - a centre of four, five or six donors by the number of its class that puts those neighbours so (./smilesStereo
+ * `markStating`: @SP1-3, @TB1-20, @OH1-30) - and a double bond's cis or trans by a / or \ on a single bond at each end, one bond's mark serving both double
  * bonds of a conjugated chain where it lies between them. What it cannot state so is left unwritten, and said
- * (`unwritten`), never written otherwise: a centre whose neighbours are not the atom's own; one with a lone pair the reader
+ * (`unwritten`), never written otherwise: a centre whose neighbours are not the atom's own; a square pyramid, which SMILES has no mark
+ * for, and a mark the reader refuses; one with a lone pair the reader
  * would not take where the walk puts it (written first, or closing a ring at itself), where no other start and no other way
  * round its rings avoids that - a ring whose every bond is on such a centre, a diaziridine's, closes at one; a
  * double bond with no single bond at an end, or whose marks would state another double bond's that is not given, or that
@@ -252,8 +255,8 @@ export function smilesWritten(
   const doubled = atoms.map((_, i) => near[i].some((e) => e.order === 2));
   // (the centres that can be written at all: their neighbours the atom's own, and four of them with its H, or three and a lone
   //  pair that holds it - as the reader takes them)
-  const given = atoms.flatMap((a, i) => (a.tetra ? [i] : []));
-  const pyramid = given.some((i) => atoms[i].tetra!.neighbours.length === 3)
+  const given = atoms.flatMap((a, i) => (a.tetra || a.stands ? [i] : []));
+  const pyramid = given.some((i) => atoms[i].tetra?.neighbours.length === 3)
     ? lonePairCentres(
         atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs })),
         bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
@@ -263,7 +266,7 @@ export function smilesWritten(
   const grouped = new Set(groups.flatMap((g) => g.atoms));
   const centres = new Set(
     given.filter((i) => {
-      if (grouped.has(i)) return false;
+      if (grouped.has(i) || !atoms[i].tetra) return false;
       const ns = atoms[i].tetra!.neighbours;
       const own = near[i].map((e) => e.to);
       const atomsOf = ns.filter((n) => n !== -1);
@@ -272,6 +275,8 @@ export function smilesWritten(
       return atoms[i].hs === 0 && (ns.length === 4 || (ns.length === 3 && pyramid(i)));
     }),
   );
+  // (and those written by how their donors stand, whose neighbours are those donors and no H of their own: `markStating`, below)
+  const standing = new Set(given.filter((i) => atoms[i].stands && !atoms[i].tetra && !grouped.has(i)));
   // (the walk: which bonds it goes along, the rest closing rings, and each atom's place in the text - and where bonds are to be `held`,
   //  no ring among them, along every one: an atom taken in brings in with it the atoms they join to it, so that no ring closes on one of them)
   const plan = (first: number, held?: ReadonlySet<number>) => {
@@ -345,6 +350,7 @@ export function smilesWritten(
     if (lonePair(u)) written = [written[0], -3, ...written.slice(1)];
     return t.volume * permutationSign(fourOf(t), written) === 1 ? "@" : "@@";
   };
+  for (const i of [...standing]) if (!markStating(atoms[i].stands!, order(i))) standing.delete(i);
   // (a marked bond as the reader takes its direction: from the atom written first to the other)
   const from = (k: number) => (place[bonds[k].a1] < place[bonds[k].a2] ? bonds[k].a1 : bonds[k].a2);
   const excluded = new Set<number>();
@@ -432,7 +438,7 @@ export function smilesWritten(
   const text = (slashes: ReadonlyMap<number, boolean>, marked: ReadonlySet<number>) => {
     const atomText = (i: number) => {
       const a = atoms[i];
-      const mark = marked.has(i) ? markOf(i) : "";
+      const mark = marked.has(i) ? markOf(i) : standing.has(i) ? markStating(atoms[i].stands!, order(i))! : "";
       if (a.el === "*" && !a.charge && !a.isotope && !a.hs && !mark) return "*";
       const plain = plainHydrogens(a.el, sums[i]);
       if (!a.charge && !a.isotope && plain === a.hs && !mark && !lentAt[i]) return a.el;
@@ -479,20 +485,25 @@ export function smilesWritten(
     return roots.map(write).join(".");
   };
   // (read back: each configuration as given, and none stated that was not; a double bond that reads otherwise, and those whose
-  //  marks touch it, taken out, until it reads so - or, the text not read at all, its centres with a lone pair, then every mark)
-  if (!centres.size && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: { centres: given, bonds: [] }, order: byPlace };
+  //  marks touch it, taken out, until it reads so - or, the text not read at all, the centre whose donors' mark is refused, its
+  //  centres with a lone pair, then every mark)
+  if (!centres.size && !standing.size && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: { centres: given, bonds: [] }, order: byPlace };
   const fromPlaces = (t: Configuration): Configuration => ({ neighbours: t.neighbours.map((n) => (n < 0 ? n : byPlace[n])), volume: t.volume });
   const rounds = given.length + bonds.length + 2;
   for (let round = 0; ; round++) {
+    if (round >= rounds) standing.clear();
     if (round >= rounds) return { text: text(new Map(), new Set()), unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) }, order: byPlace };
     const slashes = round > bonds.length ? new Map<number, boolean>() : marks();
     const written = text(slashes, centres);
     let back: Smiles;
     try {
       back = readBack(written);
-    } catch {
+    } catch (e) {
       const pairs = [...centres].filter(lonePair);
-      if (pairs.length) pairs.forEach((i) => centres.delete(i));
+      const refused = e instanceof SmilesError && e.atom != null ? byPlace[e.atom] : -1;
+      if (standing.has(refused)) standing.delete(refused);
+      else if (standing.size) standing.clear();
+      else if (pairs.length) pairs.forEach((i) => centres.delete(i));
       else if (centres.size || slashes.size) {
         centres.clear();
         bonds.forEach((_, k) => excluded.add(k));
@@ -501,12 +512,16 @@ export function smilesWritten(
     }
     const wrong = new Set<number>();
     // (a centre that reads back otherwise: taken out, and the text written again without its mark)
-    const before = centres.size;
+    const before = centres.size + standing.size;
     for (const c of [...centres]) {
       const t = back.atoms[place[c]]?.tetra;
       if (!t || !sameConfiguration(atoms[c].tetra!, fromPlaces(t))) centres.delete(c);
     }
-    if (centres.size < before) continue;
+    for (const m of [...standing]) {
+      const read = back.shaped?.find((x) => x.metal === place[m]) ?? back.arrangements?.find((x) => x.metal === place[m]);
+      if (!read || !standsAlike(atoms[m].stands!, "pairs" in read ? { ...read, pairs: read.pairs.map(([p, q]) => [byPlace[p], byPlace[q]] as const) } : { ...read, sites: read.sites.map((d) => byPlace[d]) })) standing.delete(m);
+    }
+    if (centres.size + standing.size < before) continue;
     const readOf = new Map(back.bonds.map((b) => [[byPlace[b.a1], byPlace[b.a2]].sort((p, q) => p - q).join(","), b.cisTrans]));
     bonds.forEach((b, k) => {
       if (b.order !== 2) return;
@@ -529,7 +544,7 @@ export function smilesWritten(
       const said = (k: number) => !!bonds[k].cisTrans && (excluded.has(k) || !slashes.size);
       return {
         text: written,
-        unwritten: { centres: given.filter((i) => !centres.has(i)), bonds: bonds.flatMap((b, k) => (b.cisTrans && said(k) ? [k] : [])) },
+        unwritten: { centres: given.filter((i) => !centres.has(i) && !standing.has(i)), bonds: bonds.flatMap((b, k) => (b.cisTrans && said(k) ? [k] : [])) },
         order: byPlace,
       };
     }

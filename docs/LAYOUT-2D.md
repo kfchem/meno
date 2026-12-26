@@ -3147,7 +3147,12 @@ round, as elements either).
   lie in rings of its own - a bipyridine, a phenanthroline - to 2 bonds or
   as wide as it is drawn alone: its rings are then regular and clear of
   the next ligand's (`chem/chelatesRoom.ts`, after the layout, on every
-  path; with a hand stated and without). A ligand of three donors or more
+  path; with a hand stated and without). Where a group on such a ligand
+  still lies on the next - a tert-butyl, a phenyl or an ester at position 5
+  of a bipyridine - those bonds are 2.5 bonds long, or 2.75: the first
+  that parts them (`RINGS_WIDER`). A 1,10-phenanthroline, whose rings hold
+  its two donors a set way apart, cannot stand further out: such groups at
+  its positions 3 and 8 can lie on each other. A ligand of three donors or more
   is left as it is. A metal of four bonds with one
   chelate is laid out square: the chelate's two ends side by side, its
   other two ligands on the right angles left. A tridentate - dien, tacn -

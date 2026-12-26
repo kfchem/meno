@@ -202,7 +202,8 @@ describe("a structure from its SMILES, read by Meno itself", () => {
 
   it("says in a sentence each what its marks state that the drawing does not show", async () => {
     const { structureFromSmiles } = await import("./fromSmiles");
-    expect((await structureFromSmiles("S[As@TB1](F)(Cl)(Br)N")).unshown).toEqual(["Its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show."]);
+    expect((await structureFromSmiles("[Co@OH1-]123456.[N]17(CC[N]28CC(=O)O3)CC(=O)O4.C7C(=O)O5.C8C(=O)O6")).unshown).toEqual(["The drawing shows which groups at its 1st atom, [Co@OH1-], are across, but not which of two mirror images it is."]);
+    expect((await structureFromSmiles("S[As@TB1](F)(Cl)(Br)N")).unshown).toBeUndefined();
     expect((await structureFromSmiles("CCO")).unshown).toBeUndefined();
   });
 });
@@ -284,7 +285,7 @@ describe("a SMILES given alone, as the MOL block of Meno's drawing of it (smiles
     const block = (await smilesBlock("CCO ethanol"))!;
     expect(block).toContain("M  V30 COUNTS 3 2 ");
     expect(await smilesBlock("CC(C")).toBeNull();
-    engine.fails = true;
+    door.refuses = true;
     expect(await smilesBlock("CCO")).toBeNull();
     expect(request).not.toHaveBeenCalled();
   });

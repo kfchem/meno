@@ -3,7 +3,9 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { pdfBounds } from "../../../../lib/pdf/layout";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
+import { MENO } from "../../../../lib/chem/style";
 import { cleanUp } from "../chem/cleanUp";
+import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIndex, indexPdf, labelsRead } from "../utils/compoundIndex";
 import type { Frame } from "../workflow/entries";
 import { CARD_H, CARD_W } from "../workflow/look";
@@ -376,6 +378,21 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
         ],
       },
     });
+  });
+
+  it("says how the groups at a metal of six stand, in its menu's line, and at no other atom", async () => {
+    const said = async (plain: boolean) => {
+      const m = await smilesDrawing("[Co@OH1+3]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6", MENO);
+      // (as put down, one hand by its wedges; and with them taken off, neither)
+      const model = plain ? { atoms: m.atoms.map(({ config: _c, ...x }) => x), bonds: m.bonds.map(({ config: _c, narrow: _n, ...x }) => ({ ...x, stereo: "none" as const })) } : { atoms: m.atoms, bonds: m.bonds };
+      const doc = createWorkspaceDocument();
+      doc.reset({ ...doc.getState(), model, nextId: 1000 });
+      const { x, y } = model.atoms[0];
+      const { value } = callTool(doc.getState(), { frame: about({ x, y }, 40) }, { tool: "read", args: { id: `structure:${model.atoms[0].id}` } }) as unknown as { value: { smiles: string; atoms: { arrangement?: string }[] } };
+      return [value.smiles.match(/^\[[^\]]*\]/)![0], value.atoms.map((x) => x.arrangement).filter(Boolean)];
+    };
+    expect(await said(false)).toEqual(["[Co@OH27+3]", ["Octahedron"]]);
+    expect(await said(true)).toEqual(["[Co+3]", ["Octahedron; mirror image not stated"]]);
   });
 
   it("says what the SMILES does not write, by name: a centre drawn in an AND group", () => {

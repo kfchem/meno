@@ -7,7 +7,6 @@ import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
 import { drawingOf } from "./drawing";
-import { drawnWritten } from "./drawnSmiles";
 import { smilesBlock, smilesDrawing } from "./fromSmiles";
 import { drawingFrom3d } from "../../../../lib/chem/drawingFrom3d";
 import { formulaOf } from "./make3d";
@@ -192,14 +191,6 @@ describe("Clean-up of a centre of five or six drawn with wedges", () => {
     expect(texts.size).toBe(30);
     expect(comparedTo(all[0], all[1])).not.toBe("same");
   }, 60_000);
-});
-
-describe("a SMILES written of a drawing that states such an arrangement", () => {
-  it.each([["a hand", tris(1, en, "+3"), true], ["a bipyramid's axis", "Cl[P@TB1](F)(F)(F)Cl", true], ["nothing told", "O=C=[Fe@TB1](=C=O)(=C=O)(=C=O)=C=O", false]] as const)("says that it leaves out %s", async (_name, smiles, left) => {
-    const written = drawnWritten(await smilesDrawing(smiles, MENO));
-    expect(written.left).toBe(left);
-    expect(written.unwritten.atoms).toHaveLength(left ? 1 : 0);
-  });
 });
 
 describe("a SMILES a name's service gave alone", () => {

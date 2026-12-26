@@ -698,7 +698,7 @@ thing is asked for is refused too: it is read with its structure.
     - *Each atom and bond by its name*, with where each atom is (a bond is drawn 1.8 long, y up) and each bond's atoms and order.
     - *What is drawn.* Each atom's label as the drawing shows it (*OH*, *NH3+*, *Ph*; none on a carbon of the skeleton), and how many H's it carries that are not drawn as atoms. Where its label writes them, their name: `atom:12/h`. A drawn H is an atom with its own name. Each bond drawn other than as a plain line: a wedge, a hashed wedge, wavy, either E or Z, bold, hashed, dashed, a wedge in perspective, an arrow from its first atom, a hydrogen bond. Each wedge's narrow end, by its atom's name.
     - *Meno's reading.* Each centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page shows them when asked, and where a drawn wedge or double bond has none, the page's own words for why. A centre in an AND or OR group says its group (*and1*).
-    - *Its SMILES*, as Meno writes it from the drawing, with its atoms in the order it writes them (`smilesOrder`), by name: an atom a label stands for (OMe's methyl, Ph's six carbons) is named by the label's atom, once for each atom written. And what the drawing states that the SMILES does not write (`notInSmiles`), by name: a centre in an AND or OR group, a wedge that states nothing, an axis, a metal's arrangement.
+    - *Its SMILES*, as Meno writes it from the drawing, with its atoms in the order it writes them (`smilesOrder`), by name: an atom a label stands for (OMe's methyl, Ph's six carbons) is named by the label's atom, once for each atom written. And what the drawing states that the SMILES does not write (`notInSmiles`), by name: a centre in an AND or OR group, a wedge that states nothing, an axis, a square pyramid. A metal's arrangement is in the SMILES (`@SP`, `@TB`, `@OH`), and at an atom of five or six groups `arrangement` says how they stand in the line its menu has (*Octahedron; mirror image not stated*); the mapped SMILES leaves it out, since a rewrite does not draw it.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
   - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
@@ -1179,9 +1179,9 @@ and sends it back, `{"command": "rewrite", "id": "structure:12",
   Where a centre is inverted, its own wedge is turned the other way where
   that says it; else, and at a centre new, Meno draws its own marks there
   only. A double bond new is laid cis or trans as written.
-- **What a SMILES does not write** - an AND or OR group, an axis, wedges
-  that read as nothing, a metal's arrangement: `read`'s `notInSmiles` - is
-  kept where it and its neighbours are untouched. A rewrite that would touch
+- **What the mapped SMILES does not write** - an AND or OR group, an axis,
+  wedges that read as nothing: `read`'s `notInSmiles`; and a metal's
+  arrangement - is kept where it and its neighbours are untouched. A rewrite that would touch
   it is refused, saying to use `set` there.
 - **Read back before anything changes.** What would be drawn is read by
   Meno's own identity and must be the compound the SMILES names, every

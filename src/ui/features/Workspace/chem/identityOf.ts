@@ -409,9 +409,29 @@ function squarePlanarDrawn(drawing: ReturnType<typeof drawingOf>, m: number, ang
     const q = (((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) - Math.PI / 4;
     return (Math.abs(q) * 180) / Math.PI;
   };
-  if (angle.every((t) => offDiagonal(t) < X_SLACK)) return true;
+  return angle.every((t) => offDiagonal(t) < X_SLACK) || squareByWedges(drawing, m);
+}
+
+/** Whether a metal's four bonds are ST-2.6's wedge form: two wedges and two hashes, each narrow at it. */
+function squareByWedges(drawing: ReturnType<typeof drawingOf>, m: number): boolean {
   const wedges = drawing.bonds.filter((b) => (b.a === m || b.b === m) && b.wedge?.narrow === m).map((b) => b.wedge!.stereo);
   return wedges.length === 4 && wedges.filter((w) => w === "up").length === 2;
+}
+
+/**
+ * Whether the four-donor metal `m` of `part`, by its place, is square planar beyond doubt: drawn so with wedges, or one that surely is
+ * (`surelySquare`). A plain X at any other - a dichromate's chromium, a zinc - is how a tetrahedral one is drawn too: identity compares
+ * which of its groups lie across, and a text that names a geometry (@SP) does not state it.
+ */
+export function squareStated(part: Model, m: number): boolean {
+  const drawing = drawingOf(part);
+  const around: number[][] = drawing.atoms.map(() => []);
+  for (const b of drawing.bonds) {
+    if (!ofTheStructure(b)) continue;
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  return squareByWedges(drawing, m) || surelySquare(drawing, m, around, true);
 }
 
 /** Whether a four-donor metal's bonds, at `angle`, are the upright cross: each within `X_SLACK` degrees of the page's axes. */

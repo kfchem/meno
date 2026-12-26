@@ -8,11 +8,11 @@
 import { torsionSense, type Axial } from "../layout/stereo";
 import { CHELATE_RING } from "./chelateRing";
 import { implicitHydrogens } from "./molecule";
-import { mirrored, rotationsOf, type Polyhedral } from "./perception/polyhedral";
+import { comparedTo, mirrored, rotationsOf, type Polyhedral } from "./perception/polyhedral";
 import type { Runs } from "./perception/stereo/runs";
 import type { Configuration, SmilesAtom } from "./smiles";
 import { SmilesError, type Place } from "./smilesError";
-import type { StereoClass } from "./smilesText";
+import { CLASS_NUMBERS, type StereoClass } from "./smilesText";
 import { ordinal } from "./smilesWhy";
 
 /** A stereo mark as read: its atom, its class and number (a bare @ is TH1, or AL1 on an allene's middle atom, or OH1 at a metal of six), and its neighbours in the specification's order, -1 for the atom's own H. */
@@ -107,6 +107,30 @@ export function trigonalOf(number: number, neighbours: readonly number[]): { axi
 export function shapedBy(mark: Pick<StereoMark, "atom" | "class" | "number" | "neighbours">): Polyhedral | null {
   const read = mark.class === "OH" ? octahedralOf(mark.number, mark.neighbours) : mark.class === "TB" ? trigonalOf(mark.number, mark.neighbours) : null;
   return read && { metal: mark.atom, shape: mark.class === "OH" ? "OC-6" : "TBPY-5", sites: [...read.axis, ...read.around] };
+}
+
+/** How a centre's donors stand, as a SMILES's mark can say it: four by which of them lie across from each other, five or six by the corners of their shape. */
+export type Standing = Polyhedral | { metal: number; pairs: readonly (readonly [number, number])[] };
+
+/** Whether the donors of one centre stand alike in `p` and `q`. */
+export function standsAlike(p: Standing, q: Standing): boolean {
+  if (!("pairs" in p) && !("pairs" in q)) return comparedTo(p, q) === "same";
+  return "pairs" in p && "pairs" in q && p.pairs.length === q.pairs.length && p.pairs.every((pair) => q.pairs.some((other) => pair.every((d) => other.includes(d))));
+}
+
+/**
+ * The mark that says how a centre's donors stand, for its neighbours in the order the text gives them: the one number of its class that
+ * reads as that (`pairsMarked`, `shapedBy`). Null where none does: a square pyramid, which the specification has no class for, or
+ * neighbours that are not those donors.
+ */
+export function markStating(stands: Standing, neighbours: readonly number[]): string | null {
+  const donors = "pairs" in stands ? stands.pairs.flat() : stands.sites;
+  if (donors.length !== neighbours.length || new Set(neighbours).size !== neighbours.length || !donors.every((d) => neighbours.includes(d))) return null;
+  const cls = "pairs" in stands ? "SP" : stands.shape === "OC-6" ? "OH" : stands.shape === "TBPY-5" ? "TB" : null;
+  const metal = stands.metal;
+  const read = (number: number): Standing => (cls === "SP" ? { metal, pairs: pairsMarked(`SP${number}`, neighbours)! } : shapedBy({ atom: metal, class: cls!, number, neighbours: [...neighbours] })!);
+  const number = cls && Array.from({ length: CLASS_NUMBERS[cls] }, (_, k) => k + 1).find((n) => standsAlike(stands, read(n)));
+  return number ? `@${cls}${number}` : null;
 }
 
 /** How an atom is named in a sentence: "its 2nd atom, [C@H]". */

@@ -10,8 +10,8 @@
  * A centre or a double bond whose configuration is as it was keeps its marks exactly; one inverted has its own wedges turned the other
  * way where that says it, else - and one new - is drawn with Meno's own marks (lib/layout/stereo `placeStereo`), and a new part is
  * turned over across its double bond where that alone says the form's cis or trans. What a SMILES does not write (read's
- * `notInSmiles`: AND and OR groups, an axis, wedges that do not read, a metal's arrangement) is kept where it and its neighbours are
- * untouched; a rewrite that touches it is refused.
+ * `notInSmiles`: AND and OR groups, an axis, wedges that do not read) is kept where it and its neighbours are untouched, as a metal's
+ * arrangement is, which the mapped SMILES leaves out; a rewrite that touches it is refused.
  *
  * Planned on the page as it is, nothing changed: what would be drawn is read back by Meno's own identity and must be the compound the
  * form names. Then made in one page edit (store `rewriteStructure`, document `structureRewritten`), inside the turn's change set, the
@@ -401,7 +401,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
       );
   }
 
-  // what the SMILES does not write (read's notInSmiles): kept where it and its neighbours are untouched - by the chemistry, or by a
+  // what the mapped SMILES does not write (read's notInSmiles, a metal's arrangement): kept where it and its neighbours are untouched - by the chemistry, or by a
   // centre beside it drawn anew - refused where it is not
   const unwritten = drawnWritten(asElements(kept, true), "as drawn").unwritten;
   const before = read(drawn);
@@ -423,7 +423,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   if (atomsHit.length || bondsHit.length)
     return refused(
       "It would change stereo a SMILES does not write: nothing was changed",
-      `${[...atomsHit.map((id) => refText({ atom: id })), ...bondsHit.map((id) => refText({ bond: id }))].join(", ")} - in read's "notInSmiles" - ${stepwise}`,
+      `${[...atomsHit.map((id) => refText({ atom: id })), ...bondsHit.map((id) => refText({ bond: id }))].join(", ")} - in read's "notInSmiles", or a metal's arrangement - ${stepwise}`,
       SET_EXAMPLE,
     );
 

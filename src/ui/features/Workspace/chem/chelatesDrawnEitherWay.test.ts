@@ -8,7 +8,7 @@ import { measured } from "../../../../testing/timeouts";
 import { readMarks } from "../utils/figures";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { structureFromSmiles } from "./fromSmiles";
-import { identityOfDrawn } from "./identityOf";
+import { identityInputOf } from "./identityOf";
 import { mixed, numbers } from "./testdata/arrangedIsomers";
 
 // A chelate of two like ends is drawn with one of them on a single bond and the other on a double: which one is no part of what the
@@ -128,10 +128,12 @@ describe("a chelate of two like ends is one, whichever end is drawn with the dou
       for (let n = 1; n <= 30; n++) {
         if (pairsMarked(`OH${n}`, ends.map((_, i) => i))!.some(([p, q]) => ends[p] === ends[q])) continue;
         const { smiles } = complex(centre, all, n, next);
-        // (the hand of an octahedron is not in the drawing: asked of its donors across alone)
+        // (asked of its donors across alone: which of its two hands it is, is chem/shapesLaid.test.ts's)
         const { shaped: _hand, ...across } = smilesUnplaced(smiles).input;
         const text = identityText(across);
-        if (!seen.has(text)) seen.set(text, identityOfDrawn((await structureFromSmiles(smiles, MENO))!).text);
+        if (seen.has(text)) continue;
+        const { shaped: _drawnHand, ...drawnAcross } = identityInputOf((await structureFromSmiles(smiles, MENO))!).input;
+        seen.set(text, identityText(drawnAcross));
       }
       expect(seen.size).toBe(2);
       for (const [typed, drawn] of seen) expect(drawn).toBe(typed);

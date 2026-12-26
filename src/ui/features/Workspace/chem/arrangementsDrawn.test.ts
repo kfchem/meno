@@ -3,7 +3,7 @@ import type { Model } from "../store/types";
 import { arrangementsDrawn, identityInputOf, identityOfDrawn } from "./identityOf";
 import { identity } from "../../../../lib/chem/identity";
 import { drawingOf } from "./drawing";
-import { drawnStereo } from "./drawnSmiles";
+import { drawnSmiles, drawnStereo } from "./drawnSmiles";
 import { ARRANGEMENT_SAID, arrangementAs } from "../utils/arrangement";
 import { laidOut } from "./cleanUp";
 import { MENO } from "../../../../lib/chem/style";
@@ -221,8 +221,9 @@ describe("a metal's donors across, read from a drawing", () => {
     expect(identityOfDrawn(six(["N", "N", "Cl", "N", "Cl", "Cl"])).text).toBe(mer);
   });
 
-  it("a table's SMILES says it leaves the drawing's stereo out for cisplatin drawn as the X, not for PtCl4 2-", () => {
-    expect(drawnStereo(drawn("Pt", square(["Cl", "Cl", "N", "N"], 45)))).toBe(true);
-    expect(drawnStereo(drawn("Pt", square(["Cl", "Cl", "Cl", "Cl"], 45)))).toBe(false);
+  it("a table's SMILES says which groups are across in cisplatin drawn as the X, and nothing of them in PtCl4 2-, with nothing left out", () => {
+    expect(drawnSmiles(drawn("Pt", square(["Cl", "Cl", "N", "N"], 45)))).toMatch(/\[Pt@SP[1-3]/);
+    expect(drawnSmiles(drawn("Pt", square(["Cl", "Cl", "Cl", "Cl"], 45)))).not.toContain("@");
+    for (const groups of [["Cl", "Cl", "N", "N"], ["Cl", "Cl", "Cl", "Cl"]]) expect(drawnStereo(drawn("Pt", square(groups, 45)))).toBe(false);
   });
 });

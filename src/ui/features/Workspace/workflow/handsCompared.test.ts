@@ -90,12 +90,12 @@ describe("the hands of a complex drawn, where structures are compared", () => {
   });
 });
 
-describe("a SMILES whose metal's hand the page does not draw yet", () => {
+describe("a SMILES put down that states how the groups at its metal stand", () => {
   const put = async (smiles: string) => (await structureFromSmiles(smiles, MENO))!;
   it.each([
-    ["Lambda", "F[Co@OH1](Cl)(Br)(I)([NH3])[OH2]", "Octahedron; mirror image not stated"],
+    ["Lambda", "F[Co@OH1](Cl)(Br)(I)([NH3])[OH2]", "Octahedron"],
     ["trans, whose hand sets nothing", "Cl[Co@OH1+]([NH3])([NH3])([NH3])([NH3])Cl", "Octahedron"],
-    ["a bipyramid", "CP(C)(C)[Fe@TB1](C#O)(C#O)(C#O)C#O", "No arrangement stated"],
+    ["a bipyramid", "CP(C)(C)[Fe@TB1](C#O)(C#O)(C#O)C#O", "Trigonal bipyramid; C and P on the axis"],
   ])("%s: its menu says so on the page", async (_name, smiles, said) => {
     const m = await put(smiles);
     const metal = m.atoms.find((a) => a.el === "Co" || a.el === "Fe")!;
