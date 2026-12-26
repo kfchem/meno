@@ -1,5 +1,5 @@
 /**
- * The H's drawn at a double bond that says cis or trans, as atoms are put elsewhere by hand (docs/EDITOR-2D.md, *Selecting*): what a
+ * The H's drawn at a double bond that says cis or trans, or at an end of an allene that says its axis, as atoms are put elsewhere by hand (docs/EDITOR-2D.md, *Selecting*): what a
  * person gives a new place is the atom they drag, not the H on it, which the drawing says the same without. So the H is laid out from
  * where its double bond and its end's other group now are: E stays E, wherever the groups themselves say so.
  * Pure: no DOM, no store.
@@ -29,6 +29,8 @@ const from = (p: Pt, q: Pt): Pt => ({ x: q.x - p.x, y: q.y - p.y });
  *   bond from that group, whichever side that is now;
  * - at an end with H's alone (an imine's N-H), at the angle to its double bond it was at, and on the side that keeps cis or trans.
  *
+ * An allene's end is as an end with another group: its H across from that group, about the double bond at that end.
+ *
  * An H that is moved itself stays where it is put, but on the side of its double bond that would lose or exchange cis and trans.
  */
 export function withDoubleHydrogens(model: Model, moves: readonly Move[]): Move[] {
@@ -52,7 +54,8 @@ export function withDoubleHydrogens(model: Model, moves: readonly Move[]): Move[
   const now = (id: number): Pt => to.get(id) ?? was(id);
   const led = new Map(to);
   for (const b of drawn) {
-    if (!said.has(b.a) || !said.has(b.b)) continue;
+    // (an allene's end is one of a double bond whose other atom is none: laid out by itself)
+    if (!said.has(b.a) && !said.has(b.b)) continue;
     // (each end's one other group: the angle to it from the double bond, before and now)
     const [a, z] = [[b.a, b.b], [b.b, b.a]].map(([at, across]) => {
       const others = next.get(at)!.filter((id) => id !== across);
@@ -63,8 +66,9 @@ export function withDoubleHydrogens(model: Model, moves: readonly Move[]): Move[
       return { at, across, hs: others.filter(isH), angle, group: group == null ? null : { was: angle(was, group), now: angle(now, group) } };
     });
     for (const [end, other] of [[a, z], [z, a]]) {
+      if (!said.has(end.at)) continue;
       // (its other end's group led across the line: the H's here cross with it)
-      const crossed = other.group != null && other.group.was * other.group.now < 0;
+      const crossed = said.has(other.at) && other.group != null && other.group.was * other.group.now < 0;
       for (const h of end.hs) {
         const own = end.angle(was, h);
         const angle = end.group ? acrossFrom(own, end.group.was, end.group.now) : crossed ? -own : own;

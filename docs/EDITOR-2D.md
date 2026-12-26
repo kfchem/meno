@@ -522,7 +522,9 @@ from where the double bond and the end's other group now are
 (`withDoubleHydrogens`, configuration/doubleHydrogens): in the wide angle
 the two leave, as far across it as the H was, so that a person who gives a
 carbon a new place has E stay E, and a carbon led across its other group's
-line reads as it would with no H drawn. At an end with H's alone the H is
+line reads as it would with no H drawn. So is a plain H at an end of an
+allene whose axis a wedge says, wherever that end or the atom beside it is
+dragged: across from the end's other group. At an end with H's alone the H is
 what says it, and it keeps to the side that keeps E or Z. All of it is the
 drag's one undo step, and the H is shown there while the drag lasts. An H
 dragged itself goes where it is put, and one at a double bond that says
@@ -2027,7 +2029,7 @@ on a page), and the **Newman projection** (`newman`).
   between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`) or the key that holds the guides off is held: then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
-  groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
+  groups change places, each carried whole and turned with its bond as *Flip chair* turns it - the one not dragged too -, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
   drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
   eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;

@@ -142,13 +142,77 @@ describe.each(["E", "Z"] as const)("(%s)-but-2-ene, its two H's drawn", (form) =
   });
 });
 
-describe("what goes with a double bond's atoms, and what does not", () => {
-  const taken = (m: Model, ids: number[]) => {
-    const p = page(m);
-    p.st().setSel({ atoms: new Set(ids), bonds: new Set() });
-    return partTaken(p.st())!.part.atoms.map((a) => a.id).sort((x, y) => x - y);
-  };
+/** The atoms taken with `ids`, as a part is copied. */
+const taken = (m: Model, ids: number[]) => {
+  const p = page(m);
+  p.st().setSel({ atoms: new Set(ids), bonds: new Set() });
+  return partTaken(p.st())!.part.atoms.map((a) => a.id).sort((x, y) => x - y);
+};
 
+/** The angle at `end` from its double bond, to `inner`, round to `id`, in degrees: its sign the side of the bond. */
+function offLine(m: Model, end: number, inner: number, id: number): number {
+  const [e, i, x] = [place(m, end), place(m, inner), place(m, id)];
+  const [ux, uy, vx, vy] = [i.x - e.x, i.y - e.y, x.x - e.x, x.y - e.y];
+  return (Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180) / Math.PI;
+}
+
+/** Penta-2,3-diene, both H's drawn on plain bonds, its axis said by the wedge to the methyl on the left. */
+const pentadiene = (stereo: "up" | "down"): Model => ({
+  atoms: [atom(1, "C", -0.5, 0.866), atom(2, "C", 0, 0), atom(3, "C", 1, 0), atom(4, "C", 2, 0), atom(5, "C", 2.5, 0.866), atom(6, "H", -0.4, -0.7), atom(7, "H", 2.4, -0.7)],
+  bonds: [bond(11, 2, 1, { stereo }), bond(12, 2, 3, { order: 2 }), bond(13, 3, 4, { order: 2 }), bond(14, 4, 5), bond(15, 2, 6), bond(16, 4, 7)],
+});
+const axis = (m: Model) => [...readingOf(m).said.axes];
+
+describe("an allene whose axis is said by a wedge at an end, an H on a plain bond at each", () => {
+  it("its two drawings are two hands", () => {
+    const [[[at, up]], [[, down]]] = [axis(pentadiene("up")), axis(pentadiene("down"))];
+    expect([at, up]).toEqual(["2,4", -down]);
+  });
+
+  it.each(Object.entries(DRAGS).flatMap(([name, drag]) => (name === "dragged alone" ? [[2], [3], [4]] : [[2], [3], [4], [1, 2], [2, 3], [4, 5], [2, 3, 4], [1, 2, 3, 4, 5]]).map((ids) => [name, ids, drag] as const)))(
+    "%s, atoms %j: each H across from its carbon, as long a bond as before, the hand as the carbons say it, one undo step",
+    (_, ids, drag) => {
+      const was = pentadiene("up");
+      let read = 0;
+      for (const by of WAYS) {
+        const p = page(was);
+        drag(p, ids, by);
+        const m = p.model();
+        const line = (end: number, group: number) => Math.min(Math.abs(offLine(m, end, 3, group)), 180 - Math.abs(offLine(m, end, 3, group)));
+        if (line(2, 1) < 15 || line(4, 5) < 15) continue;
+        read++;
+        for (const [end, group, h] of [[2, 1, 6], [4, 5, 7]]) {
+          expect(offLine(m, end, 3, h) * offLine(m, end, 3, group), JSON.stringify(by)).toBeLessThan(0);
+          expect(length(m, end, h)).toBeCloseTo(length(was, end, h), 6);
+        }
+        // (read with no H drawn, what the two carbons and the wedge say)
+        const bare = (x: Model): Model => ({ atoms: x.atoms.filter((a) => a.el !== "H"), bonds: x.bonds.filter((b) => b.id < 15) });
+        expect(axis(bare(was)), JSON.stringify(by)).toHaveLength(1);
+        expect(axis(m), JSON.stringify(by)).toEqual(axis(bare(m)));
+        p.doc.undo();
+        expect(p.model().atoms).toEqual(was.atoms);
+      }
+      expect(read).toBeGreaterThan(WAYS.length / 2);
+    },
+  );
+
+  it("an H is copied with its end; one where the drawing says no axis stays", () => {
+    expect(taken(pentadiene("up"), [1, 2, 3])).toContain(6);
+    const plain: Model = { ...pentadiene("up"), bonds: pentadiene("up").bonds.map((b) => ({ ...b, stereo: undefined })) };
+    expect(taken(plain, [1, 2, 3])).not.toContain(6);
+    const p = page(plain);
+    p.st().moveAtom(2, 0, 0.4);
+    expect(place(p.model(), 6)).toEqual(place(plain, 6));
+  });
+
+  it("its methyl, wedged, dragged by itself goes where it is put, and nothing else", () => {
+    const p = page(pentadiene("up"));
+    p.st().moveAtom(1, -0.8, 0.6);
+    expect(p.model().atoms).toEqual(pentadiene("up").atoms.map((a) => (a.id === 1 ? { ...a, x: -0.8, y: 0.6 } : a)));
+  });
+});
+
+describe("what goes with a double bond's atoms, and what does not", () => {
   it("an H at a double bond drawn cis or trans is copied with its end: the copy of an imine without it would say neither", () => {
     expect(taken(imine("Z"), [1, 2, 3])).toEqual([1, 2, 3, 4]);
     expect(taken(butene("E"), [1, 2, 3, 4])).toEqual([1, 2, 3, 4, 5, 6]);

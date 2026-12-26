@@ -545,15 +545,18 @@ function keyTexts(m: Molecule3D): readonly string[] {
 
 /**
  * `doc`'s steps, opened from a file of an earlier form: the key of what each ran on, or is running on, as this Meno makes it, where that is
- * what comes into it still. Such a file's keys say nothing of which face of a ring a metal is on (entries `drawnKey`).
+ * what comes into it still. Such a file's keys say nothing of which face of a ring a metal is on (entries `drawnKey`). Nor did a run keep
+ * what its structures drawn were (`StepRan.on`): where what comes in is what it ran on, they are what comes in now, and are kept, so
+ * that it is done still where they are only drawn another way, as Clean up draws them. None kept with a run that failed (model `setRan`).
  */
 export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string): Flow["steps"] {
   return doc.steps?.map((step) => {
     const { ran, running } = step;
     if (!ran && !running) return step;
     const [was, now] = [inputKey(doc, step, by(step), false), inputKey(doc, step, by(step))];
-    if (was === now) return step;
-    return { ...step, ...(ran?.input === was ? { ran: { ...ran, input: now } } : {}), ...(running?.input === was ? { running: { ...running, input: now } } : {}) };
+    const on = ran?.ok && !ran.on && (ran.input === was || ran.input === now) ? ranOn(doc, step, by(step)) : undefined;
+    if (was === now && !on) return step;
+    return { ...step, ...(ran && (on || ran.input === was) ? { ran: { ...ran, input: now, ...(on ? { on } : {}) } } : {}), ...(running?.input === was ? { running: { ...running, input: now } } : {}) };
   });
 }
 

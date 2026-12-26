@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { cipMarksOf } from "../chem/cipMarks";
+import { identityOfStructure } from "../chem/identityOf";
 import { createWorkspaceDocument } from "../document";
 import { storeOf } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
@@ -108,6 +109,66 @@ describe("a longer group of a chair dragged by its first atom", () => {
     expect(apart(get(now, 50), ax)).toBeLessThan(1e-9);
     expect(apart(get(now, 60), get(m, 50))).toBeLessThan(1e-9);
     for (const [p, q] of [[50, 51], [60, 61]]) expect(apart(get(now, p), get(now, q))).toBeCloseTo(L, 9);
+  });
+
+  it("the group not dragged is turned with its bond, as the dragged one is: at every atom, from either place, bent either way", () => {
+    for (let k = 0; k < 6; k++)
+      for (const [mine, theirs] of [["equatorial", "axial"], ["axial", "equatorial"]])
+        for (const by of [60, -60]) {
+          const [root, from, to] = [chair.atoms[k], place(chair, k, theirs), place(chair, k, mine)];
+          const m = withEthyl(k, theirs, by);
+          m.atoms.push(atom(60, to, "O"));
+          m.bonds.push(bond(160, root.id, 60));
+          const { m: now, out } = dropped(m, 60, from);
+          const said = `atom ${k}, ${theirs} to ${mine}, ${by}`;
+          expect("swap" in out, said).toBe(true);
+          expect(apart(get(now, 50), to), said).toBeLessThan(1e-9);
+          expect(apart(get(now, 51), turned(root, to, by)), said).toBeLessThan(1e-9);
+          // (no nearer the ring atom they hang from than it was: moved without a turn, a quarter of a bond from it at half of these)
+          expect(apart(get(now, 51), root), said).toBeCloseTo(apart(get(m, 51), root), 6);
+        }
+  });
+
+  it("the group not dragged keeps what it says: a wedged centre in it its hand, a label between two atoms its end on each", () => {
+    // (a 1-hydroxyethyl; and an ester written on one label)
+    const m = withEthyl(0, "axial", 60);
+    const root = chair.atoms[0];
+    m.atoms.push(atom(52, turned(root, get(m, 50), -60), "O"), atom(60, place(chair, 0, "equatorial"), "O"));
+    m.bonds.push(bond(152, 50, 52, { stereo: "up" } as Partial<Bond>), bond(160, root.id, 60));
+    m.atoms = m.atoms.map((a) => ({ ...a, stereoShown: true as const }));
+    const was = cipMarksOf(m).centres;
+    expect(was.get(50)).toMatch(/^[RS]$/);
+    expect(cipMarksOf(dropped(m, 60, place(chair, 0, "axial")).m).centres.get(50)).toBe(was.get(50));
+
+    // (from an equatorial place, along whose bond it is read; an axial one is upright)
+    for (let k = 0; k < 6; k++) {
+      const from = place(chair, k, "equatorial");
+      const e = withEthyl(k, "equatorial", 0);
+      e.atoms = e.atoms.map((a) => (a.id === 50 ? { ...a, el: "C(O)O" } : a));
+      e.atoms.push(atom(60, place(chair, k, "axial"), "F"));
+      e.bonds.push(bond(160, chair.atoms[k].id, 60));
+      const said = identityOfStructure(e);
+      const { m: now, out } = dropped(e, 60, from);
+      expect("swap" in out).toBe(true);
+      expect(said.unread, `atom ${k}`).toEqual([]);
+      expect(identityOfStructure(now), `atom ${k}`).toEqual(said);
+    }
+  });
+
+  it("a second chair in the group not dragged is moved, never turned", () => {
+    const at = place(chair, 0, "equatorial");
+    const two = chairDrawing({ at: { x: -5 * L, y: 0 }, firstId: 20, firstBondId: 200 });
+    const from = two.atoms[3];
+    const p = place(two, 3, "equatorial");
+    const o = { x: at.x - L, y: at.y };
+    const m: Model = {
+      atoms: [...chair.atoms, atom(50, at), atom(51, o, "O"), ...two.atoms.map((a) => ({ ...a, x: a.x + o.x - p.x, y: a.y + o.y - p.y })), atom(60, place(chair, 0, "axial"), "F")],
+      bonds: [...chair.bonds, ...two.bonds, bond(150, chair.atoms[0].id, 50), bond(152, 50, 51), bond(153, 51, from.id), bond(160, chair.atoms[0].id, 60)],
+    };
+    const { m: now, out } = dropped(m, 60, at);
+    expect("swap" in out).toBe(true);
+    expect(projectionsIn(now)).toHaveLength(2);
+    for (const a of [51, ...two.atoms.map((x) => x.id)]) for (const axis of ["x", "y"] as const) expect(get(now, a)[axis] - get(m, a)[axis]).toBeCloseTo(get(now, 50)[axis] - get(m, 50)[axis], 9);
   });
 
   it("keeps the configuration of a centre in it, and turns its ring atom's, as a group of one atom does", () => {

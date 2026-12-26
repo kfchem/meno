@@ -2062,6 +2062,12 @@ opens: it is converted to the form this build saves as it is read, once.
     and a flat drawing kept under a chair is taken for the structure's by either
     key. A value of a step's structure (`Property.of`) has the key it had: that
     structure names no unpaired electron;
+  - a label that names a ligand or a complex with an allyl or a ring on a metal
+    (dppf, [Pd(allyl)Cl]2, a Cp* on iron) was read with an unpaired electron on
+    a carbon of it: its record's key is asked for as that Meno made it, with
+    the mark (`chem/identityOf` `labelsDrawnOut`, `before`), and is given the
+    key of now. One drawn out on the page has the mark on its atom, and keeps
+    it, its key and its values;
   - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
     search for a structure's identity ran out of steps where many groups are
     alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the
@@ -2130,9 +2136,14 @@ opens: it is converted to the form this build saves as it is read, once.
   (`steps[].ran.on`, `workflow/flow` `ranOn`; docs/WORKFLOWS.md, *Drawn
   another way*): the key of all else it ran on, and for each structure two
   short hashes, its drawing's and its compound's. A field a file may hold
-  or not, so the form stays: a run saved before holds none, or one that
-  does not read, and is compared by its drawing alone, as it was; a Meno of
-  before leaves it out as it reads the file.
+  or not, so the form stays: one that does not read is compared by its
+  drawing alone; a Meno of before leaves it out as it reads the file. A run
+  in a file of an earlier form holds none: where what comes into its step is
+  what it ran on still, it is given that as the file opens (`workflow/flow`
+  `keysOfEarlierForm`), the compound of a large structure once that is known
+  (`workflow/drawnTaken`), so that the step is done still once *Clean up*
+  has drawn the same compounds another way. One that had changed, or failed,
+  is given none.
 
   A map between two structures (`structureMaps`) also keeps the catalytic
   cycle it was made on, by the `id` the cycle has in the file (`cycle`,

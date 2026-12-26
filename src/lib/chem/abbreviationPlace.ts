@@ -410,9 +410,12 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
  * a drawing counts them (molecule.valenceOrder, implicitHydrogens): one
  * that says more than that - Bu3SnH's tin, a metal's hydride - has the
  * rest drawn as atoms; one that says fewer is a radical where it is one
- * short and bonded to nothing outside (TEMPO's oxygen, a neutral Cp*'s
- * ring), and else keeps the valence it has (a carbene's carbon). With each
- * atom's H as drawn.
+ * short and bonded to nothing outside (TEMPO's oxygen, the ring of a Cp*
+ * alone), and else keeps the valence it has (a carbene's carbon). Not the
+ * odd carbon of a pi system bound to a metal face-on, within it or by a bond
+ * out - an allyl's end, a ring's fifth carbon: that one it gives to the
+ * bond, as one drawn there by hand does (./perception/faceOn), and has no
+ * mark. With each atom's H as drawn.
  *
  * `ways`, the bonds out as they are drawn, in order - those past the atoms
  * it is attached by at the first of them - each a single one where none is
@@ -443,9 +446,13 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
   });
   if (s.attach.length) for (const b of ways.slice(s.attach.length)) count(s.attach[0], { order: 1, ...b });
   const outside = new Set(s.attach);
-  // (a pi system's atom, bound face-on: one short is the ring's unpaired
-  // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
+  // (a pi system's atom one short: the ring's unpaired electron, of a Cp* alone, drawn as its circle is - or, bound to a metal, what the
+  //  metal has of it)
   const pi = new Set((s.haptic ?? []).flatMap((h) => h.atoms));
+  const onMetal = (star: number) =>
+    s.bonds.some((b) => (b.a1 === star && metal.has(atoms[b.a2].el)) || (b.a2 === star && metal.has(atoms[b.a1].el))) ||
+    ways.some((b, k) => b.to && metal.has(b.to.el) && (s.attach[k] ?? s.attach[0]) === star);
+  const toMetal = new Set((s.haptic ?? []).flatMap((h) => (onMetal(h.star) ? h.atoms : [])));
   // (what the label's bonds to metals take of it: a P or an S is lifted to a higher valence by none of those)
   const metals = ways.reduce((n, b) => n + (b.to && metal.has(b.to.el) && s.attach.length ? valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el) : 0), 0);
   const usualOf = (i: number, bondsOf: number, radical?: Said["radical"]) => implicitHydrogens(atoms[i].el, bondsOf, atoms[i].charge ?? 0, radical, i === s.attach[0] && ways.length ? metals : undefined);
@@ -467,7 +474,8 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
       }
       if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: set[i] + own };
     } else if (a.hs < usual) {
-      if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
+      if (usual - a.hs === 1 && a.el === "C" && toMetal.has(i)) sum[i]++;
+      else if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
       else atoms[i] = { ...a, valence: set[i] + a.hs };
     }
   }

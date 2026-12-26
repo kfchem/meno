@@ -148,8 +148,8 @@ function addedToWhole(before: Drawing, whole: ReadonlyMap<number, { bonds: boole
  * - every H drawn at a stereocentre (configuration/centres), on a plain bond, a bold one, a hashed one, a wavy one or a wedge, and on
  *   whichever side of the other bonds: any of them may be what the centre's configuration is read by, and so like centres are treated
  *   alike. A deuterium, a tritium, an H with a map number and a charged one too: there each is one of the centre's four groups;
- * - every H drawn at an end of a double bond drawn cis or trans (configuration/centres `doubleEndsAmong`), an imine's N-H among them: which
- *   side it is on is part of what the drawing says there;
+ * - every H drawn at an end of a double bond drawn cis or trans (configuration/centres `doubleEndsAmong`), an imine's N-H among them, or of
+ *   an allene whose axis is drawn: which side it is on is part of what the drawing says there;
  * - a plain H on a wedge, hashes, a wavy bond or a bold or hashed line at any other atom, as the two of a CH2 drawn so: they are never
  *   left loose, and an atom whose marks together say nothing states nothing without them either.
  *

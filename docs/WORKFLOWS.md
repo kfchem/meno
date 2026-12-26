@@ -2387,7 +2387,9 @@ is not held to one.
   one whose drawing is another has its identity worked out, once, off the
   drawing thread where it is large, and until that is known the card says
   *Changed*. A run asked for meanwhile waits for it, so no step before is
-  run again for want of it.
+  run again for want of it. A run in a file of an earlier form kept
+  none of it: it is taken of what comes in as the file opens, where that is
+  what the step ran on (flow `keysOfEarlierForm`).
   In doubt it has changed. Compared by the drawing alone are: a structure
   whose identity is not known for certain, or whose atoms carry map
   numbers; one whose double bonds could shift to another compound, a

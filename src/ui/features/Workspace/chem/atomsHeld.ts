@@ -5,6 +5,7 @@
  */
 import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
+import { metal } from "../../../../lib/chem/perception/elements";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { coordinatesDrawnOut } from "../document";
@@ -64,13 +65,20 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
     const s = groups.get(id);
     if (!s) return { id, coordination: false };
     const k = on.get(id)!.indexOf(b);
-    return { id: first.get(id)! + (s.attach[k] ?? s.attach[0] ?? 0), coordination: coordinatesDrawnOut(s, k, b, at.get(other)) };
+    const by = s.attach[k] ?? s.attach[0] ?? 0;
+    // (a ring a metal holds by its middle, Cp*: by its atoms, as it is drawn out)
+    const pi = metal.has(readAs(at.get(other)!)) ? s.haptic?.find((h) => h.star === by) : undefined;
+    return { id: first.get(id)! + by, coordination: coordinatesDrawnOut(s, k, b, at.get(other)), pi: pi?.atoms.map((i) => first.get(id)! + i) };
   };
   const bonds = m.bonds.map((b) => {
     const [p, q] = [end(b, b.a, b.b), end(b, b.b, b.a)];
-    return { ...b, a: p.id, b: q.id, ...(p.coordination || q.coordination ? { coordination: true } : {}) };
+    const pi = p.pi ?? q.pi;
+    return { ...b, a: p.id, b: q.id, ...(p.coordination || q.coordination ? { coordination: true } : {}), ...(pi ? { endpoints: pi, attach: "all" as const } : {}) };
   });
-  const within = [...groups].flatMap(([id, s]) => s.bonds.map((b) => ({ ...b, a: first.get(id)! + b.a1, b: first.get(id)! + b.a2, order: b.order ?? 1 })));
+  // (each by the drawing's ids, the atoms one bond binds a ring by too: a metallocene's carbons have the H their metal leaves them)
+  const within = [...groups].flatMap(([id, s]) =>
+    s.bonds.map((b) => ({ ...b, a: first.get(id)! + b.a1, b: first.get(id)! + b.a2, order: b.order ?? 1, ...(b.endpoints ? { endpoints: b.endpoints.map((e) => first.get(id)! + e) } : {}) })),
+  );
   const heads = new Map([...groups].map(([id, s]) => [id, first.get(id)! + (s.attach[0] ?? 0)]));
   return { drawing: { atoms, bonds: [...bonds, ...within] as unknown as DrawingModel["bonds"] }, heads };
 }
