@@ -4483,7 +4483,11 @@ does, counts as open: the view goes once, as the column opens, to where it
 comes to rest beside it. The view goes along first, as little as takes it in with a
 margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
-the view as it is. Molecules made in 3D from a drawing that come out of
+the view as it is. So is all that is put where nobody asked for it, by one
+rule (`utils/arrivalView` `putAndShown`): a PDF or a picture opened, a paste
+with the pointer off the drawing, a PDF's compounds as a set, and what Quick
+Add puts down beside a conversation's frame it was opened in. What it puts
+down just where it was opened leaves the view. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
 take both in, along or out as little as needed. And a Clean-up that draws a
 structure wider never leaves it cut: what was seen whole as it was asked

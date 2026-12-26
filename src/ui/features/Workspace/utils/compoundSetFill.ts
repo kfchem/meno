@@ -19,6 +19,7 @@ import { onPageOrder } from "../pdfMake";
 import type { CompoundRow } from "./compoundSet";
 import { rowsJoined } from "./compoundsJoined";
 import { compoundPdfsAdded, compoundPdfsOf, compoundsAnew, compoundSetAdded, compoundSetOfAll, compoundsFilled } from "./compoundSetPage";
+import { arrivedRoom } from "./arrivalView";
 import { aloneSaid, compoundSetPlace, compoundsRead, forgetNamed, readCompounds, type CompoundsRead } from "./compoundRowsNow";
 import { fillKey, useCompoundFills, type CompoundFill, type PdfFill } from "./compoundFills";
 import { conversationRooms, pageBoxes } from "./freePlace";
@@ -61,6 +62,9 @@ export function compoundsAsSet(store: EditorStore, pdfId: number | readonly numb
     id = made;
   }
   store.getState().readSetTable(id);
+  // (made now: the view eases to it, beside the column its table opens in - ./arrivalView)
+  const room = arrivedRoom(st, store.getState());
+  if (room) store.getState().requestShow(room);
   // (every PDF it is filled from that is on the page, in its order)
   const set = findSet(doc.getState(), id);
   const all = [...new Set([...(set ? compoundPdfsOf(set) : []), ...shas])];

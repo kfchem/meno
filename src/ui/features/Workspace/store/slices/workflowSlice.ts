@@ -10,7 +10,7 @@ import { extentIn, style3dOf } from "../../style3dOf";
 import { ONE_INPUT } from "../../workflow/kinds";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { comingIntoView } from "../../utils/appear";
-import { conversationRooms, freeOutside, pageBoxes } from "../../utils/freePlace";
+import { conversationRooms, freeOutside, outOfRooms, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow/doers";
@@ -196,10 +196,10 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (where it was put down, or lower where something is there: never over a set, a card or a wire - or, brought by a wire
       //  from an exit's port, close by its card and wired, in the same step of the history: model `addStepFrom`)
       doc.edit("add step", (d) => {
-        if (from) return wf.addStepFrom(d, kind, from, x, y, options, by);
+        if (from) return wf.addStepFrom(d, kind, from, x, y, options, by, outside);
         // (put down by the person from Quick Add, out of every conversation's frame; by a conversation, in its own)
         const at = placeCard(d, x, y, outside ? undefined : { x, y });
-        return wf.addStep(d, kind, at.x, at.y, options, by);
+        return wf.addStep(d, kind, at.x, at.y, options, by, outside);
       });
       return id;
     },
@@ -311,7 +311,11 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const procedure = proceduresSaved().find((p) => p.id === id);
       if (!procedure) return;
       // (its middle where Quick Add was opened, as a paste's is; put down, it is the selection - to be moved as one)
-      const added = get().placeProcedure(procedure.parts, x, y);
+      // (and out of every conversation's frame, whole: utils/conversationRooms)
+      const b = partsBounds(procedure.parts);
+      const [w, h] = b ? [(b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2] : [0, 0];
+      const at = outOfRooms(conversationRooms(get()), { x0: -w, y0: -h, x1: w, y1: h }, { x, y });
+      const added = get().placeProcedure(procedure.parts, at.x, at.y);
       if (!added) return;
       set((prev: EditorState) => ({
         ...prev,

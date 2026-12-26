@@ -115,14 +115,23 @@ The same holds for the exchange as it is saved and opened again.
     What comes onto the page otherwise goes in the nearest free room
     outside every frame, whole, though the point it was asked for lies in
     one: a file, a text, a picture or a PDF opened; what Quick Add puts
-    down, its icons and a step's card among them (`utils/arrivalPlace`
-    `iconPlace`); a paste with the pointer off the drawing
+    down, each of its icons, a procedure and a step's card among them
+    (`utils/quickAddPut`, `utils/arrivalPlace` `ICON_ROOMS`); a paste with the pointer off the drawing
     (`unpointedPaste`); a structure read from a PDF or a picture; a PDF's
     compounds as a set; a table's rows put on the page; a render; a
-    slide's copy; a step's result set. A drop, or a paste with the pointer
+    slide's copy; a step's result set, though its card lies in the frame.
+    The view then eases to it where it is not seen whole
+    (`utils/arrivalView`; docs/WORKSPACE.md, *Putting things down*). A
+    slide, or a print's frame, goes outside where its middle would lie in
+    a frame; one that only reaches over a frame beside what it is made
+    round stays. What the pointer draws or carries from Quick Add is where
+    the person draws it or lets it go: a chain, a shape, an arrow led by a
+    drag, an orbital, a table, brackets, an arrow between atoms or an
+    electron-pushing one, and the pen's writing. A drop, or a paste with the pointer
     in the frame, is the person's own and goes in; so do a card let go
-    there with a wire, words typed there, and what the conversation itself
-    puts down. A step's result set that lies in or over a frame already
+    there with a wire - its exits' sets go outside (workflow/model
+    `withExits`) - and what the conversation itself puts down, its steps'
+    exits with them. A step's result set that lies in or over a frame already
     stays there as the step runs again (workflow/place `roomsKept`), and
     what is made of a thing inside a frame - its shape in 3D, an edited
     copy of a result - stands beside it, in that frame.

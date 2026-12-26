@@ -1,5 +1,6 @@
 import type { EditorStore } from "../store";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
+import { putIcon } from "../utils/quickAddPut";
 import { drawnArrowPoint } from "../../../../lib/chem/reactionScheme";
 
 type Pt = { x: number; y: number };
@@ -65,8 +66,8 @@ export function arrowFrom(
     st.setArrowDraft(null);
     st.suppressDoubleClick(DOUBLE_CLICK_MS);
     if (!started) {
-      // (a click: one as an arrow is made, where Quick Add was)
-      st.addArrow(start.x, start.y);
+      // (a click: one as an arrow is made, where Quick Add was - put as each of its icons is: utils/quickAddPut)
+      putIcon(store, "arrow", start);
       return;
     }
     last = { x: ev.clientX, y: ev.clientY };

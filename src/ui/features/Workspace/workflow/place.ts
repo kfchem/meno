@@ -47,7 +47,7 @@ export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; 
  * from it to the steps it goes into are (`lineFrom`): the exit it was made
  * by, where it is made - `exit`, where it is not yet.
  */
-export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt };
+export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt; outside?: boolean };
 
 /**
  * The conversations' frames a card or a set being placed keeps clear of:
@@ -55,9 +55,12 @@ export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: Reado
  * step added, goes into one by itself (utils/conversationRooms).
  * Not in the way: a frame round `self.within` - where the person let a wire
  * go, or the card whose exits these are - nor, for a set that stands on the
- * page already, one it lies in or over: it was put there.
+ * page already, one it lies in or over: it was put there. `self.outside`:
+ * all of them, for the exits just made of a card the person put in one -
+ * they put the card there, not what it gives.
  */
 function roomsKept(doc: WorkspaceDocument, self?: Self): Frame[] {
+  if (self?.outside) return conversationRooms(doc);
   if (self?.within) return conversationRooms(doc, self.within);
   const b = self?.set != null ? doc.sets?.find((x) => x.id === self.set) : undefined;
   return conversationRooms(doc).filter((c) => !(b && b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));

@@ -310,9 +310,9 @@ describe("a double-click on its card or tab", () => {
 
 describe("the column", () => {
   it("shows a conversation only when it is opened there: a conversation put down from Quick Add is not read in it", () => {
-    // (Quick Add's conversation is put down by the workspace: read as written - added, and nothing read)
-    const workspace = readFileSync(join(__dirname, "../Workspace.tsx"), "utf8");
-    const quickAdd = workspace.match(/else if \(what === "conversation"\) \{[\s\S]*?\n {14}\}/)?.[0] ?? "";
+    // (Quick Add's conversation, as each of its icons, is put down by utils/quickAddPut: read as written - added, and nothing read)
+    const put = readFileSync(join(__dirname, "../utils/quickAddPut.ts"), "utf8");
+    const quickAdd = put.match(/case "conversation": \{[\s\S]*?\n {4}\}/)?.[0] ?? "";
     expect(quickAdd).toMatch(/st\.addConversation\(/);
     expect(quickAdd).not.toMatch(/readConversation|showText|showPdf/);
     // (its tab, not selected, clicked: as its card is - selected alone, read only by a double-click; the tab is drawn by WebGL, its

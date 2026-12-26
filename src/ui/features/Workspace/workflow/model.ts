@@ -207,13 +207,13 @@ export function removeSet(doc: WorkspaceDocument, id: number): WorkspaceDocument
   return { ...doc, sets, wires: (doc.wires ?? []).filter((w) => !("set" in w.from && w.from.set === id)) };
 }
 
-/** `doc` with a step of `kind`, done by `by` - Meno, or a plugin - whose card's top left is at (x, y); it is numbered `nextWorkflowId`. */
-export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: number, options?: OptionValues, by?: string): WorkspaceDocument {
+/** `doc` with a step of `kind`, done by `by` - Meno, or a plugin - whose card's top left is at (x, y); it is numbered `nextWorkflowId`. `outside`: its exits' sets out of every conversation's frame (`withExits`). */
+export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: number, options?: OptionValues, by?: string, outside = false): WorkspaceDocument {
   const id = idOf(doc);
   // (a Repeat put down alone: an empty frame of room for a few steps, its card at its top left - steps dragged in join it)
   const frame = kind === "repeat" ? { frame: { w: REPEAT_EMPTY.w, h: REPEAT_EMPTY.h } } : {};
   const step: WorkflowStep = { id, kind, x, y, ...(by ? { by } : {}), ...(options && Object.keys(options).length ? { options } : {}), ...frame };
-  return withExits({ ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), step] }, id);
+  return withExits({ ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), step] }, id, outside);
 }
 
 /**
@@ -226,7 +226,7 @@ export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: nu
  * from a step's exit or a set the chemist made alike. Where none of its
  * inputs takes it, unwired, where it was let go (place `placeCard`).
  */
-export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEnd, x: number, y: number, options?: OptionValues, by?: string): WorkspaceDocument {
+export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEnd, x: number, y: number, options?: OptionValues, by?: string, outside = false): WorkspaceDocument {
   const id = idOf(doc);
   // (the input it would be wired into, by the step alone - its exits are placed by where it goes)
   const bare: WorkspaceDocument = { ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), { id, kind, x, y, ...(by ? { by } : {}) }] };
@@ -234,7 +234,7 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
   // (the wire ends where it was let go: the card as far down as its input is below the first)
   const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
   const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
-  const added = addStep(doc, kind, at.x, at.y, options, by);
+  const added = addStep(doc, kind, at.x, at.y, options, by, outside);
   return port ? connect(added, from, id, port) : added;
 }
 
@@ -246,9 +246,12 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
  * the right of the card, the first level with its top and a second under
  * it, half as high - or lower, where something is there already: clear of
  * the page's sets, cards, structures, molecules and wires (place
- * `placeBelow`).
+ * `placeBelow`). Of a card in a conversation's frame they stand in it with
+ * the card - or, `outside`, the person having put the card there by a wire,
+ * out of every such frame: what a step gives goes into one by the person's
+ * own drag alone (docs/CONVERSATIONS.md, *The frame is its scope*).
  */
-export function withExits(doc: WorkspaceDocument, stepId: number): WorkspaceDocument {
+export function withExits(doc: WorkspaceDocument, stepId: number, outside = false): WorkspaceDocument {
   const step = doc.steps?.find((s) => s.id === stepId);
   if (!step) return doc;
   let next = doc;
@@ -261,7 +264,7 @@ export function withExits(doc: WorkspaceDocument, stepId: number): WorkspaceDocu
     if (!was) {
       const setId = next.nextWorkflowId ?? 1;
       next = holdMembers(addSet(next, frameAt(step.x + CARD_W + GAP, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
-      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
+      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
       next = resizeSet(next, setId, frame);
       top = frame.y0 - BETWEEN;
     } else top = was.y0 - BETWEEN;

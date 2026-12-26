@@ -1,15 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { NOMINAL_BOND_LENGTH as B } from "../../../../lib/chem/acs";
 import { MENO } from "../../../../lib/chem/style";
+import { arrowFrom } from "../components/arrowFrom";
 import { inScope } from "../conversation/scope";
 import { exitsOf } from "../workflow/kinds";
 import { resultOf } from "../workflow/flow";
 import { placeAgain, placeFor } from "../workflow/place";
 import { besideSlide } from "../presenting/pairs";
 import { slideOfView, WIDE } from "../presenting/slides";
-import { iconPlace, unpointedPaste } from "./arrivalPlace";
+import { ICON_ROOMS, iconPlace, unpointedPaste } from "./arrivalPlace";
+import { putAndShown } from "./arrivalView";
+import { pdfRoom } from "../../../../lib/pdf/layout";
+import { putIcon } from "./quickAddPut";
+import { viewToShow } from "./viewShow";
+import type { QuickAddChoice } from "../QuickAdd";
 import { compoundSetPlace } from "./compoundRowsNow";
 import { conversationRooms, freeOutside, pageBoxes } from "./freePlace";
 import { placedBeside } from "./figures";
@@ -51,10 +57,6 @@ const WAYS: [string, (p: Page) => unknown][] = [
   ["Open, a text", (p) => p.st().addTexts([{ name: "a.txt", text: "words" }], textsPlace(p.st(), [{ name: "a.txt", text: "words" }], MIDDLE, true))],
   ["Open, a picture or a PDF (their room)", (p) => p.st().pasteModel(drawn(freeOutside(pageBoxes(p.st(), MENO), conversationRooms(p.st()), { x0: -2 * B, y0: -B, x1: 2 * B, y1: B }, MIDDLE, B)))],
   ["a paste, the pointer off the drawing", (p) => p.st().pasteModel(drawn(unpointedPaste(p.st(), MIDDLE, drawn())))],
-  ["Quick Add, a plus", (p) => p.st().addPlus(iconPlace(p.st(), "plus", MIDDLE).x, iconPlace(p.st(), "plus", MIDDLE).y)],
-  ["Quick Add, an arrow", (p) => p.st().addArrow(iconPlace(p.st(), "arrow", MIDDLE).x, iconPlace(p.st(), "arrow", MIDDLE).y)],
-  ["Quick Add, a chair", (p) => p.st().putChair(iconPlace(p.st(), "chair", MIDDLE))],
-  ["Quick Add, a Haworth ring", (p) => p.st().putHaworth(iconPlace(p.st(), "haworth", MIDDLE))],
   ["Quick Add, a step and its exits", (p) => p.st().putDownStep("optimise", "meno", 0, 0)],
   ["a table's rows put on the page", (p) => p.st().placeAsSet([water()], MIDDLE, "From a table")],
   ["a PDF's compounds as a set", (p) => p.st().addSet(boxAt(compoundSetPlace([], PDF(p.frame().x0 - 210) as never, conversationRooms(p.st()))))],
@@ -156,5 +158,116 @@ describe("where the person points, a thing goes in", () => {
     p.st().addStep("optimise", "meno", -20 * B, 10 * B);
     expect(p.seen()).toContain(`step:${p.st().steps[0].id}`);
     expect(p.seen().filter((s) => s.startsWith("set:")).length).toBeGreaterThan(0);
+  });
+});
+
+/** The view over the frame's middle, 24 by 16 bonds: what the person sees as they press. */
+const SEEN = { x0: -12 * B, x1: 12 * B, y0: -8 * B, y1: 8 * B };
+const VIEW = { x: 0, y: 0, zoom: 30 / B };
+const SCREEN = { w: 900, h: 640, cover: 200 };
+type Room = { x0: number; x1: number; y0: number; y1: number };
+const inView = (v: { x: number; y: number; zoom: number }, b: Room) => b.x0 >= v.x - SCREEN.w / 2 / v.zoom && b.x1 <= v.x + (SCREEN.w / 2 - SCREEN.cover) / v.zoom && b.y0 >= v.y - SCREEN.h / 2 / v.zoom && b.y1 <= v.y + SCREEN.h / 2 / v.zoom;
+const clearOfFrame = (p: Page, b: Room) => b.x1 <= p.frame().x0 || b.x0 >= p.frame().x1 || b.y1 <= p.frame().y0 || b.y0 >= p.frame().y1;
+
+describe("Quick Add's icons, opened in a conversation's frame", () => {
+  // (every one the code has: the record is by its type the whole of the choices)
+  const icons = Object.keys(ICON_ROOMS) as QuickAddChoice[];
+  const pointer = icons.filter((k) => ICON_ROOMS[k] === "pointer");
+  it("those that put nothing down by the press: an arrow between atoms, an electron-pushing one, the pen", () => {
+    expect([...pointer].sort()).toEqual(["link", "pen", "push"]);
+    for (const k of pointer) {
+      const p = page();
+      const undo = p.doc.history().undoDepth;
+      putIcon(p.store, k, MIDDLE, SEEN);
+      expect(p.doc.history().undoDepth).toBe(undo);
+    }
+  });
+  it.each(icons.filter((k) => !pointer.includes(k) && k !== "text"))("%s: whole outside the frame, and the view eases to the whole of it, clear of the column", (k) => {
+    const p = page(90, 70);
+    putIcon(p.store, k, MIDDLE, SEEN);
+    const room = p.st().showRequest!.box;
+    expect(clearOfFrame(p, room)).toBe(true);
+    expect(p.seen()).toEqual([]);
+    const to = viewToShow(VIEW, SCREEN, room)!;
+    expect(inView(to, room)).toBe(true);
+    // (the zoom as it was, where the whole of it can be seen at that)
+    const fits = room.x1 - room.x0 <= (SCREEN.w - SCREEN.cover - 96) / VIEW.zoom && room.y1 - room.y0 <= (SCREEN.h - 96) / VIEW.zoom;
+    if (fits) expect(to.zoom).toBe(VIEW.zoom);
+    // (a chair, a plus: each does fit)
+    if (["bond", "arrow", "plus", "chair", "haworth", "newman"].includes(k)) expect(fits).toBe(true);
+  });
+  it("the arrow's own press: a click puts it outside; led by a drag it is drawn where the pointer goes", () => {
+    const at = new EventTarget();
+    vi.stubGlobal("window", Object.assign(at, { setTimeout, clearTimeout }));
+    const ev = (type: string, x: number) => at.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: 0, pointerId: 1 }));
+    const press = { pointerId: 1, clientX: 0, clientY: 0 };
+    const p = page();
+    arrowFrom(p.store, press, MIDDLE, (x, y) => ({ x, y }));
+    ev("pointerup", 0);
+    expect(p.st().arrows).toHaveLength(1);
+    expect(p.seen()).toEqual([]);
+    const led = page();
+    arrowFrom(led.store, press, MIDDLE, (x, y) => ({ x: (x * B) / 20, y }));
+    ev("pointermove", 80);
+    ev("pointerup", 80);
+    expect(led.seen()).toEqual([`arrow:${led.st().arrows[0].id}`]);
+    vi.unstubAllGlobals();
+  });
+  it("words: the caret outside the frame", () => {
+    const p = page();
+    putIcon(p.store, "text", MIDDLE, SEEN);
+    const { at } = p.st().captionEdit!;
+    expect(at.y > p.frame().y1 || at.y < p.frame().y0 || at.x < p.frame().x0 || at.x > p.frame().x1).toBe(true);
+  });
+  it("where no frame is in the way: just where it was asked for, and the view stays", () => {
+    const p = page();
+    const n = p.st().showRequest?.n;
+    putIcon(p.store, "arrow", { x: 40 * B, y: 0 }, SEEN);
+    putIcon(p.store, "plus", { x: 50 * B, y: 0 }, SEEN);
+    expect(p.st().arrows[0]).toMatchObject({ x: 40 * B, y: 0 });
+    expect(p.st().pluses[0]).toMatchObject({ x: 50 * B, y: 0 });
+    // (a slide of what is seen, the frame at its side: it stays what is seen)
+    putIcon(p.store, "slide", MIDDLE, { x0: 0, x1: 48 * B, y0: -10 * B, y1: 10 * B });
+    expect(p.st().slides[0].x).toBeCloseTo(24 * B, 6);
+    expect(p.st().showRequest?.n).toBe(n);
+  });
+});
+
+describe("what was put where nobody asked for it is seen", () => {
+  it("a PDF opened, a paste with the pointer off the drawing: the view asked to show the whole of each", () => {
+    const p = page();
+    putAndShown(p.store, () => p.st().addPdfs([PDF(0)] as never, { x: 0, y: -40 * B }));
+    const pdf = p.st().showRequest!.box;
+    const lies = pdfRoom(p.st().pdfs[0]);
+    expect(pdf.x0 <= lies.x0 && pdf.x1 >= lies.x1 && pdf.y0 <= lies.y0 && pdf.y1 >= lies.y1).toBe(true);
+    putAndShown(p.store, () => p.st().pasteModel(drawn(unpointedPaste(p.st(), MIDDLE, drawn()))));
+    const box = p.st().showRequest!.box;
+    for (const a of p.st().model.atoms) expect(a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1).toBe(true);
+    expect(box.y1 - box.y0).toBeLessThan(6 * B);
+  });
+  it("nothing put down: the view is not asked for anything", () => {
+    const p = page();
+    const n = p.st().showRequest?.n;
+    putAndShown(p.store, () => {});
+    expect(p.st().showRequest?.n).toBe(n);
+  });
+});
+
+describe("a step's card let go in a frame with a wire", () => {
+  it.each([[24, 14], [90, 70]])("the card where it was let go, its exits' sets outside every frame (a frame %i by %i)", (w, h) => {
+    const p = page(w, h);
+    const f = p.frame();
+    const set = p.st().addSet({ x0: f.x0 - 20 * B, x1: f.x0 - 10 * B, y0: -3 * B, y1: 3 * B })!;
+    const id = p.st().putDownStep("duplicates", "meno", 0, 0, { set })!;
+    const step = p.st().steps.find((s) => s.id === id)!;
+    expect(step.x).toBeCloseTo(0, 6);
+    expect(p.seen()).toEqual([`step:${id}`]);
+    const sets = p.st().sets.filter((b) => b.made?.step === id);
+    expect(sets.length).toBe(exitsOf("duplicates").length);
+    for (const b of sets) expect(clearOfFrame(p, b)).toBe(true);
+    // (its results as it runs: there still)
+    for (const b of sets) expect(clearOfFrame(p, placeAgain(p.doc.getState(), step, b, 12 * B, 10 * B))).toBe(true);
+    p.doc.undo();
+    expect(p.st().sets.filter((b) => b.made)).toEqual([]);
   });
 });
