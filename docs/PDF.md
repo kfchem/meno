@@ -241,6 +241,10 @@ stops being part of the work.
     waited for, and at most 24 tiles are kept under, those of the nearest
     levels first, so that panning and zooming a long while keeps no more
     than a few screens' worth.
+  - A tile let go gives back its texture at once and the bitmap it was put
+    up from a second later (`letPicGo`), its page by then drawn without it;
+    one that comes for a tile no longer asked for, or for a workspace
+    closed meanwhile, is closed as it comes.
   - Tiles are 1024 pixels a side, four on their way at once: a quarter as
     many requests as at 512, each carrying the page's part from PDFium
     to the window.

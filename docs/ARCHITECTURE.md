@@ -254,6 +254,10 @@ scripts/figure/draw, scripts/figure/still, scripts/document
     before the screen shows it; the one left keeps its page's picture on its
     own canvas while it fades out. The workspace's own canvas takes the
     pointer and the keys, and is what places are measured from.
+  - What the graphics card holds for a page as large whatever is on it is
+    held once for them all, not for each workspace open: the map its
+    shadows are cast in (`pageShadow`), 32 MB, cast anew as a workspace
+    comes to the front.
   - A context taken away all the same is made again, and everything drawn
     with it is drawn again, the workspaces as they were. What only the
     graphics card held - a picture drawn into a target - is drawn again by

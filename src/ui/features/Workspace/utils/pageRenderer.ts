@@ -47,6 +47,8 @@ class PageRenderer extends SharedRenderer {
     const r = this.sound();
     this.shown?.keepStill(r);
     this.shown = view;
+    // (the shadow map is the pages' one, and holds those of the page left: `pageShadow`)
+    view.castAnew();
     view.canvas.after(r.domElement);
   }
 
@@ -118,6 +120,33 @@ class PageView extends ViewOf {
     this.still = undefined;
     if (this.canvas.width > 1) this.canvas.width = this.canvas.height = 1;
   }
+}
+
+/** The map the pages' shadows are cast in, and the lights that cast them there. */
+const shadow: { map: THREE.WebGLRenderTarget | null; lights: Set<THREE.DirectionalLight> } = { map: null, lights: new Set() };
+
+/**
+ * `light`, on the page drawn with `gl`, casts its shadows in the one map
+ * the pages have, made as the first of them casts: 32 MB on the graphics
+ * card at 2048 texels a side, whatever is on the page - for each workspace
+ * open, were it each light's own - and only the page in front is drawn,
+ * which casts its own anew as it comes there (`PageRenderer.show`). Every
+ * such light's map is to be as large. What it gives back lets the light go,
+ * and the map with the last of them. A renderer that is no page's: the
+ * light keeps a map of its own.
+ */
+export function pageShadow(gl: Renderer, light: THREE.DirectionalLight): () => void {
+  if (!(viewOf(gl) instanceof PageView)) return () => undefined;
+  light.shadow.map?.dispose();
+  shadow.lights.add(light);
+  Object.defineProperty(light.shadow, "map", { configurable: true, enumerable: true, get: () => shadow.map, set: (map: THREE.WebGLRenderTarget | null) => void (shadow.map = map) });
+  return () => {
+    Object.defineProperty(light.shadow, "map", { configurable: true, enumerable: true, writable: true, value: null });
+    shadow.lights.delete(light);
+    if (shadow.lights.size) return;
+    shadow.map?.dispose();
+    shadow.map = null;
+  };
 }
 
 /** The renderer of a workspace whose own canvas is `canvas`; throws where there is no WebGL. */

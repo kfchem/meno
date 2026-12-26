@@ -1,8 +1,9 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { castersNow, castersOn, fitShadow, lightBoxOf, SHADOW_SOFT, type LightBox } from "../utils/shadows3d";
 import { LARGE_ATOMS, largeOn, lighterText } from "../utils/largeDrawing";
+import { pageShadow } from "../utils/pageRenderer";
 import { useNotices } from "../../../notices";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { withSharedSetting } from "../../../../lib/chem/style3d";
@@ -64,7 +65,14 @@ export default function KeyLight3D({
     gl.shadowMap.needsUpdate = true;
     invalidate();
   }, [gl, invalidate]);
-  useEffect(() => () => light.dispose(), [light]);
+  // (before it first casts: on a page, in the one map of every page)
+  useLayoutEffect(() => {
+    const leave = pageShadow(gl, light);
+    return () => {
+      leave();
+      light.dispose();
+    };
+  }, [gl, light]);
   useEffect(() => invalidate(), [strength, invalidate]);
   const level = useRef(strength);
   const last = useRef<{ sign: number; box: string } | null>(null);
