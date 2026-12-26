@@ -12,7 +12,7 @@ import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { cameIn } from "../workflow/flow";
-import { questionOf, waitingAt } from "../workflow/asked";
+import { offeredAll, offeredOf, questionOf, waitingAt, type Waiting } from "../workflow/asked";
 import { answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, FOOT, proposedHigh, rowsLaid, whyLines, type ProposedShown } from "../workflow/askedCard";
 import { placeCard } from "../workflow/place";
 import { CARD_TALL, PX } from "../workflow/look";
@@ -23,6 +23,7 @@ import { answerPart, questionCard, type QuestionCardOf } from "../pageGl/questio
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import { fittedModel } from "./fittedModel";
 import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
+import { SELECTION_SHADE } from "./selectionShade";
 
 // (letters set by nothing here: a batch that holds none)
 vi.mock("./textBatch", async () => {
@@ -228,6 +229,18 @@ describe("the card of what a step asks", () => {
     expect(answersLaid(offered).map((a) => [a.top, a.h])).toEqual([[4, 72], [4, 72], [80, 24], [80, 24]]);
   });
 
+  it("says what each answer drawn is to who does not see it: an N-H's tautomers, the first as drawn; forms; a map by its name", () => {
+    const named = (of: Offered["of"], more: Partial<Offered> = {}) =>
+      [...renderToStaticMarkup(<ChoiceButtons label="Choose for structure 1" offered={{ pictures: ["a", "b"], words: [["aside", "Set aside"]], of, ...more }} at={{ x: 0, y: 0 }} onShut={() => {}} onPick={() => {}} onPoint={() => {}} />).matchAll(/aria-label="([^"]*)"/g)].slice(1).map(([, name]) => name);
+    expect(named("carrier")).toEqual(["Tautomer 1 of 2, as drawn", "Tautomer 2 of 2", "Set aside"]);
+    expect(named("hydrogens")).toEqual(["Form 1 of 2", "Form 2 of 2", "Set aside"]);
+    expect(named("half")).toEqual(["Stereoisomer 1 of 2", "Stereoisomer 2 of 2", "Set aside"]);
+    // (which a row of the card, and the one that answers them all, say of their questions)
+    const asks = { kind: "carrier", choices: ["a", "b"], every: 0 } as unknown as Waiting["question"];
+    expect([offeredOf({ question: asks } as Waiting).of, offeredAll([{ question: asks }, { question: asks }] as Waiting[])]).toEqual(["carrier", { of: "carrier", pictures: ["a", "b"], words: [["aside", "Set aside"]] }]);
+    expect(named("map", { called: ["Map 1: C-O (1-3) formed", "Map 2: C-N (1-4) formed"] })).toEqual(["Map 1: C-O (1-3) formed", "Map 2: C-N (1-4) formed", "Set aside"]);
+  });
+
   it("what is pressed is what is drawn there: each unseen button lies on its own row or answer, none on the next one's", async () => {
     const now = (await asked(2, 7)).read();
     const key = now.waiting[0].question.key;
@@ -338,6 +351,11 @@ describe("the card of what a step asks", () => {
     // (each row's highlights, bonds, joins and wedges)
     expect(inks.length).toBeGreaterThanOrEqual(4);
     expect(inks.every((o) => o.renderOrder > 106 && o.renderOrder < 107 && (o.material as THREE.Material).transparent)).toBe(true);
+    // (what each row is about in a selected atom's light, and nothing in another: the fills, which alone have a colour at each corner)
+    const fills = inks.map((o) => o.geometry.getAttribute("color")).filter((c) => c?.itemSize === 4);
+    const light = new THREE.Color(SELECTION_SHADE);
+    expect(fills.length).toBeGreaterThanOrEqual(2);
+    for (const c of fills) for (let i = 0; i < c.count; i++) expect([c.getX(i), c.getY(i), c.getZ(i)].map((v) => v.toFixed(4))).toEqual([light.r, light.g, light.b].map((v) => v.toFixed(4)));
   });
 
   it("is kept clear of by a card put down after it", async () => {

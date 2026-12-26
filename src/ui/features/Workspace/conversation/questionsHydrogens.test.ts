@@ -54,7 +54,7 @@ it("a form is read by its SMILES, proposed, kept, and the entry goes on as it; a
   expect(read.ok).toBe(true);
   const { questions } = read.answer as unknown as { questions: { row: number; open: string; choices: Record<string, unknown>[] }[] };
   expect(questions).toHaveLength(1);
-  expect(questions[0]).toMatchObject({ row: 1, open: "no hydrogens: Carboxyl O3, O4" });
+  expect(questions[0]).toMatchObject({ row: 1, open: "no hydrogens: carboxyl" });
   // (in the card's order, and no R or S, E or Z said of any)
   expect(questions[0].choices).toEqual([...q.choices, "aside"].map((choice) => ({ choice })));
   const refused = await answer(q.key, "every");

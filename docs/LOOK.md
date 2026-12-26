@@ -165,6 +165,11 @@ source of its measures):
   the person about, `AskCard2D`; a compound whose number in words is
   pointed at or chosen, `NumbersLit2D`): the selection's discs and bands at
   half its strength; picked and pointed at, 1.3 times.
+- **What a step's question is about** (`askedLit`, in the drawing on its card,
+  `QuestionCard2D`): the atoms' ground in `SELECTION_SHADE`, as a selected
+  atom's, so that the letters over it are read: the drawing's ink stands out
+  from it 15.5 to 1, and letters of a colour of their own that would not by
+  4.5 to 1 (WCAG 2, 1.4.3) are in ink there.
 - **Text**: `highlight` at 0.3 behind the letters - a compound's numbers in
   words, while the compound is chosen, too; found, `found` at 0.3 (0.6 for
   the one shown).

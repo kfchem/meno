@@ -18,7 +18,7 @@ describe("a choice that is no SMILES, called and drawn", () => {
 
   it("draws a substitution's pair, each atom with the number of the one it is, and says the bonds it changes", () => {
     const { name, drawn } = choicesDrawn(substitution, into(methanol, bromide), into(hydroxide, bromomethane))!.get("m0")!;
-    expect(name).toBe("Map 1: O1-C3 formed, C3-Br4 broken");
+    expect(name).toBe("Map 1: O-C (1-3) formed, C-Br (3-4) broken");
     const m = drawn();
     expect(m.atoms.map((a) => `${a.el}${a.numberText!.base}`)).toEqual(["O1", "H2", "C3", "Br4", "C3", "O1", "H2", "Br4"]);
     expect(m.bonds.map((b) => [b.a, b.b])).toEqual([[1, 2], [3, 4], [5, 6], [6, 7]]);
@@ -32,7 +32,7 @@ describe("a choice that is no SMILES, called and drawn", () => {
     const enol = entry(["C", "C", "O", "H", "H", "H", "H"], [[0, 1, 2], [1, 2], [2, 3], [0, 4], [0, 5], [1, 6]]);
     const aldehyde = entry(["C", "C", "O", "H", "H", "H", "H"], [[0, 1], [1, 2, 2], [0, 3], [0, 4], [0, 5], [1, 6]]);
     const { name, drawn } = choicesDrawn(asked([aldehyde], [enol], [[0, 1, 2, 3, 4, 5, 6]]), into(aldehyde), into(enol))!.get("m0")!;
-    expect(name).toBe("Map 1: C1-H4 formed, O3-H4 broken, C1-C2 changed, C2-O3 changed");
+    expect(name).toBe("Map 1: C-H (1-4) formed, O-H (3-4) broken, C-C (1-2) and C-O (2-3) changed");
     expect(drawn().atoms.map((a) => `${a.el}${a.numberText!.base}`)).toEqual(["C1", "C2", "O3", "H4", "C1", "C2", "O3", "H4"]);
   });
 

@@ -3310,7 +3310,9 @@ in a band, a pill or a line of words under or over it (the maintainer,
     from has changed since - *Make again from the drawing* is in its menu
     (which bonded atoms lie across from each other at a metal, or at a
     main-group atom of six bonds, is not looked at: a cis complex redrawn
-    trans leaves its molecule in 3D as it was, unsaid);
+    trans leaves its molecule in 3D as it was, unsaid); what a calculation
+    changed of its bonding, *H moved from N to O*, its bonds still drawn as
+    they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
   - A structure in 2D read from a figure: its parts still unsure; in grey,

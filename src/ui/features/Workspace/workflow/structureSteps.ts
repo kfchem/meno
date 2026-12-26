@@ -15,6 +15,7 @@ import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
 import { constitutionOf } from "../../../../lib/nodes/group";
+import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import { atomsFromOne, comparedBonding, matchingReference, type CompareOptions } from "../../../../lib/steps/compareBonding";
@@ -289,7 +290,8 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   // (each re-bonded without where it stood and how it ended - its number, state, failure - which are of the set it came from,
   //  and which Meno gives the re-bonded entry anew: none of them a value of a structure to mark. Its group names the new one)
   const bare = (e: Entry): Entry => {
-    const { number: _n, state: _s, failure: _f, ...properties } = e.properties;
+    // (nor what a calculation changed of the bonds it had: it is given others)
+    const { number: _n, state: _s, failure: _f, [BONDS_CHANGED]: _b, ...properties } = e.properties;
     return { ...e, properties };
   };
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)

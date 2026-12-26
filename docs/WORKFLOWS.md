@@ -1072,7 +1072,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   that Undo of a run, an earlier run shown again and a file opened bring back
   that run's questions, with no run.
 - **The card** stands under the step's (components/QuestionCard2D): three
-  rows at a time, each as it is drawn, what is open in it highlighted and
+  rows at a time, each as it is drawn, what is open in it lit as a selected
+  atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
   R and S are not shown. Its drawing pressed, the view goes to the structure
@@ -1087,7 +1088,9 @@ stereoisomer is meant, and only of the structures that leave something open.
   pointed at lights its structure on the page. What an open row offers is
   drawn the same way, so that it is as sharp as the rest at every zoom; over
   each answer lies an unseen button, HTML, that the hand, a keyboard and a
-  screen reader reach. The rows under them move down, and back, eased, and a
+  screen reader reach, named by what it is: a stereoisomer, a form, an
+  N-H's tautomer - the first of them as drawn -, a map or an entry by its
+  name. The rows under them move down, and back, eased, and a
   row answered goes with its answers, both as strong as each other. What is
   open in a structure is said whole, on as many lines as it takes.
 - **An answer** is one step of the history, however many rows it answers. It
@@ -1175,7 +1178,9 @@ stereoisomer is meant, and only of the structures that leave something open.
   for without that its charge and spin are not known
   (workflow/hydrogensAsked). It has no option for it: before, the entry was
   refused. The card, *How is it protonated?*, is of the entry, whatever the
-  number of its sites, which it names and highlights. Its answers are the
+  number of its sites, which it names as groups, several of a kind by how
+  many (*no hydrogens: carboxyl, 2 amines*), and highlights: no atom is named
+  by its symbol and number, the drawing having none. Its answers are the
   forms the page's own card lists (WORKSPACE.md, *How it is protonated*),
   those of all its sites together, each drawn, then *Set aside*. Forms that
   differ only in which of atoms alike has the hydrogen - an acid's on either
@@ -1185,7 +1190,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   draws them. An answered entry goes on with its hydrogens placed as *Add
   hydrogens* places them, on its own geometry, and says which form and who
   chose it (`protonation_chosen`); its energy, and what a calculation said
-  of it without them, are left out. The molecule that came in is not
+  of it without them, are left out. One set aside by the answer has not
+  failed (*Failed entries*). The molecule that came in is not
   changed. Refused as before, with nothing asked: one whose bond orders are
   not known, that has some of its hydrogens, or that has nothing to choose
   (toluene); one with more than 24 forms, for which the hydrogens are added
@@ -1238,7 +1244,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   three to choose from. Atoms alike in their bonds but not in space, a CH2's
   two hydrogens beside a stereocentre, count as alike: which of them moves is
   not asked. The card, *Which map?*, shows one pair to a line, each atom with
-  its map number, called by the bonds the map changes, then *Every map*, one
+  its map number, called by the bonds the map changes, each with its atoms'
+  map numbers beside it (*C-O (2-12) formed*), then *Every map*, one
   of each choice, and *Set aside*. A side that waits is in no exit and not
   counted among those mapped; one answered says which map of how many and who
   chose it (`map_chosen`), and keeps the numbers the card showed. A
@@ -3319,7 +3326,11 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
 - **Steps' cards**: the icons in a column of their own - what it does,
   and its state's beside its state - and no rule; what it does and how,
   whole, on the lines it needs, four at most on a shut card, broken as its state is
-  (pageGl/cardFace `settingLines`). A step Meno does may say its
+  (pageGl/cardFace `settingLines`): with any one of its options changed it
+  is whole still, for every kind of step. So a choice is said by its short
+  name and by what it has before a colon (*Shading: Toon*), and *Render* by
+  its width and what is chosen, a look without the parts it is made of; the
+  opened card has every option. A step Meno does may say its
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
   `--page`, set on the layer the page's HTML is drawn in as the zoom
@@ -3941,6 +3952,13 @@ them again*; the maintainer's rulings of 2026-10-22):
   what follows runs on what was done. It fails only where nothing was,
   saying why in the program's own words. The line counts the failures
   by kind: *1 of 3 failed (1: not converged)*.
+- **An entry the chemist's answer set aside has not failed** (*A step that
+  asks*: how one without hydrogens is protonated, which of several is meant):
+  it comes out of the same second exit with why on it (`set_aside`), as out of
+  every other step's, with no failure, and the line counts it apart: *2 of 3 ·
+  1 set aside*. The exit is named by what stands there: *Set aside*, where all
+  of it was, *Failed and set aside* beside others that failed. Where nothing
+  else came in the step is done, not failed.
 - **The kinds of failure are core's**: not started, stopped before it
   finished, the program stopped with an error, refused, another molecule
   came back, no geometry came back, not converged - and *failed* for any
@@ -4334,6 +4352,8 @@ molecules in 3D. *Enumerate* (P3) is the first step to use it.
   reach - a stretch towards a transition state, a symmetric hydrogen
   bond - is read as the same compound and keeps the link: right for
   minima. One that crosses it, as a proton shifted does, drops the link.
+  What the result says of it beside its own mark: *Bonds that changed in a
+  calculation*, below.
 
 None of Meno's steps takes structures drawn yet, so a wire from a set of
 them to one is refused, as before. P3 adds *Enumerate*, the first.
@@ -4353,6 +4373,59 @@ step runs again or one of its runs is shown, as a large set of molecules
 does. Held off the page,
 they are kept as the step drew them: a change of the workspace's style
 reaches them only once they are on the page.
+
+### Bonds that changed in a calculation
+
+A calculation moves atoms, not the bonds drawn between them. Glycine's
+zwitterion optimised without solvent gives an H of its N to its O, and the
+result is still drawn with that H on the N, by a long bond. So such a result
+says what changed, in its small mark (WORKSPACE.md, *A thing's notice*), in a
+chemist's words: *H moved from N to O*, *H moved from one O to another*, *H
+split off from C*, *H2 split off*, *C-Cl bond broken*, *2 C-C bonds formed*
+(lib/chem/bondsChanged). No atom is numbered: the molecule shows which.
+
+- **Which results**: those of *Optimise*, *Minimise with restraints* and
+  *Conformers*, which give back the compound that went in, whatever program
+  worked it out: asked once, where a step's results come in (workflow/programs
+  `bondsSaidOn`), of the geometry against the bonds the entry came with. What
+  stopped or did not converge says it too, out of *Failed*. *Energy* and
+  *Frequencies* move no atom and leave what an entry says. *Optimise to a
+  saddle point*, *Path search* and *Follow the reaction path* say nothing: what
+  they give is between two bondings, or goes from one to the other.
+- **The bonds stay those given.** *Re-bond* gives the result others, those of
+  a molecule drawn as it now is, and it then says nothing.
+- **When a bond is made or gone.** By how far apart its atoms stand, against
+  their single-bond covalent radii together (Pyykkö's, lib/chem/elements).
+  Meno reads a bond where they are within 1.2 times those (FILE-IO.md, *Bonds
+  by distance*). A word here that is wrong is worse than none, so it is said
+  only well to either side of that, and between the two nothing is:
+
+  | | times the radii together | for example |
+  |---|---|---|
+  | made | within 1.1, or 0.15 Å over them for the small ones | O-H 1.10 Å, N-H 1.18, C-C 1.65 |
+  | an H gone, one that has made a bond elsewhere | past 1.5 | N-H 1.55 Å, O-H 1.43 |
+  | gone, any other | past 1.6 | C-C 2.40 Å, C-Cl 2.78 |
+
+- **What is not said**, so:
+  - a bond stretched: N2O3's N-N, 1.870 Å (J. Demaison et al., J. Mol.
+    Spectrosc. 2007), is 1.32 times its radii;
+  - a bond half made or half broken, C-C at 2.2 Å or C-Cl at 2.4;
+  - a hydrogen bond, and an H shared by two atoms: an H has moved only where
+    it has left the one and is bonded to the other;
+  - a metal's bonds, coordination bonds, and an element with no radius;
+  - two atoms bonded to one other, which may stand near and be no bond: the
+    silicons of a four-membered Si2O2 ring, the borons of diborane. The
+    closing of a three-membered ring goes unsaid with them;
+  - a pair of atoms the step held at a distance, or fixed: the chemist's own;
+  - two atoms that stood as if bonded when they came in, no bond being given
+    and nothing else having changed: a bond the file leaves out;
+  - a peroxide's O-O made, 1.475 Å, which is 1.17 times its radii.
+- **Where it is kept**: on the entry, as the property `bonds_changed` ("H
+  moved from N to O; C-O bond broken"), so that it is saved, stands in the
+  set's table and can be filtered on. A step that moves atoms again works it
+  out anew. An optimisation's path says that of its end, whichever frame is
+  shown; a compound's conformers say whose it is, *Conformer 3: H moved from N
+  to O*, six by their numbers at most and the rest counted.
 
 ### Stereoisomers is Meno's (2026-11-04)
 

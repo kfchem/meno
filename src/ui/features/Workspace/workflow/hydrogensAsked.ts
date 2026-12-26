@@ -9,7 +9,7 @@
  * chemist: one not answered waits.
  */
 import { HYDROGEN_BOND } from "../chem/bondedOut";
-import { drawnAs, moleculeProtonated, protonationOf, siteName, type Protonation } from "../chem/protonate";
+import { drawnAs, moleculeProtonated, protonationOf, type Protonation } from "../chem/protonate";
 import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { reactionText } from "../../../../lib/chem/reactionMap";
 import { writeSmiles } from "../../../../lib/chem/smiles";
@@ -26,7 +26,7 @@ export const MOST_FORMS = 24;
 const MOST_WAYS = 512;
 
 /** Entries as a step goes on with them: those answered with their hydrogens, those set aside refused; and how many wait, in none of them, with what was asked. */
-export type HydrogensNow = { entries: SetEntry[]; refused: { entry: number; why: string }[]; waits?: number; left?: LeftAsked };
+export type HydrogensNow = { entries: SetEntry[]; refused: { entry: number; why: string; aside?: true }[]; waits?: number; left?: LeftAsked };
 
 /** A part drawn as chosen, by its SMILES - and by what it is however its atoms are numbered, so that an acid's hydrogen on either of its oxygens is one form. */
 function formOf(p: Protonation, forms: readonly number[]): { smiles: string; is: string } | null {
@@ -72,6 +72,17 @@ export function formsOf(p: Protonation): Map<string, number[]> | "too many" {
     out.set(made.smiles, forms);
   }
   return out.size > MOST_FORMS ? "too many" : out;
+}
+
+/** The sites asked about, as groups: "carboxyl, 2 amines". Which atoms they are is highlighted in the drawing, so none is named - nor numbered, no number being on it. */
+export function sitesSaid(sites: readonly { title: string }[]): string {
+  const count = new Map<string, number>();
+  // (only its first capital: a metal's symbol, in "Bond to Zn", stays)
+  for (const { title } of sites) {
+    const name = title.replace(/[A-Z]/, (c) => c.toLowerCase());
+    count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  return [...count].map(([name, n]) => (n === 1 ? name : `${n} ${name.startsWith("bond to ") ? name.replace("bond", "bonds") : `${name}s`}`)).join(", ");
 }
 
 /** The molecule in 3D an entry is of, that entry's geometry alone. */
@@ -134,14 +145,14 @@ export function hydrogensAsked(entries: readonly SetEntry[], molecules: readonly
       continue;
     }
     const atoms = [...new Set(p.sites.flatMap((s) => s.changing))].sort((a, b) => a - b);
-    const q = questionOn(entryRow(e), { kind: "hydrogens", said: `no hydrogens: ${p.sites.map((s) => siteName(p, s)).join("; ")}`, atoms, bonds: [], choices: [...forms.keys()], every: 0 });
+    const q = questionOn(entryRow(e), { kind: "hydrogens", said: `no hydrogens: ${sitesSaid(p.sites)}`, atoms, bonds: [], choices: [...forms.keys()], every: 0 });
     left.met.add(q.key);
     const given = answerTo(asking.answers, q);
     if (!given) {
       waits++;
       if (!left.asked.some((o) => o.key === q.key)) left.asked.push(q);
     } else if (given.choice === ASIDE) {
-      refused.push({ entry: out.length, why: "It has no hydrogens, and how it is protonated was not chosen: set aside when asked" });
+      refused.push({ entry: out.length, why: "It has no hydrogens, and how it is protonated was not chosen: set aside when asked", aside: true });
       out.push(e);
     } else {
       out.push(entryWhole(e, moleculeProtonated(m, p, { forms: forms.get(given.choice)!, charges: new Map() }), `${given.choice}, ${chosenBy(given)}`));

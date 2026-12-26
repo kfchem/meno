@@ -15,6 +15,7 @@ import { kindInfo, type StepKind } from "./kinds";
 import type { AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
+import type { Offered } from "./askedCard";
 import { choicesDrawn, type ChoiceDrawn } from "./entryRows";
 import { cameIn, entriesIn, stepOf, type Flow } from "./flow";
 import { stepValues } from "./doers";
@@ -121,6 +122,19 @@ export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "ev
 /** The answers drawn that mean the same for every one of `questions`: the forms of one molecule without its hydrogens, or with one its file does not place, where all of them are of it - its conformers. */
 export const drawnForAll = (questions: readonly Pick<AskedQuestion, "kind" | "choices">[]): readonly string[] =>
   questions.length && questions.every((q) => (q.kind === "hydrogens" || q.kind === "carrier") && q.choices.join("\n") === questions[0].choices.join("\n")) ? questions[0].choices : [];
+
+/**
+ * What the `i`-th of `n` answers drawn is, in words, for who does not see it (its button on the card): a form of the molecule, or a
+ * tautomer of it - the first as drawn (workflow/carriersAsked `waysDrawn`) -, else a stereoisomer. One that is called something, a map
+ * or an entry, is called that.
+ */
+export const drawnNamed = (kind: AskedQuestion["kind"] | undefined, i: number, n: number): string =>
+  `${kind === "hydrogens" ? "Form" : kind === "carrier" ? "Tautomer" : "Stereoisomer"} ${i + 1} of ${n}${kind === "carrier" && i === 0 ? ", as drawn" : ""}`;
+
+/** What a row's question offers. */
+export const offeredOf = ({ question: q, drawn }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q), ...(drawn ? { called: q.choices.map((c) => drawn.get(c)!.name) } : {}), ...(q.kind === "map" ? { wide: true } : {}), of: q.kind });
+/** What the row that answers them all offers. */
+export const offeredAll = (waiting: readonly Waiting[]): Offered => ({ of: waiting[0]?.question.kind, pictures: drawnForAll(waiting.map((w) => w.question)), words: wordsForAll(waiting.map((w) => w.question)) });
 
 /** Whether a question offers an answer. */
 export const offers = (q: Pick<AskedQuestion, "kind" | "every" | "choices">, choice: string): boolean => q.choices.includes(choice) || wordsOf(q).some(([c]) => c === choice);

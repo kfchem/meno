@@ -76,8 +76,15 @@ export function asOne(entries: readonly Entry[]) {
   return all;
 }
 
-/** The bonds a map changes, each by the atoms of what it is mapped onto, numbered from 1: "C1-O3 formed, C1-Br2 broken". */
-const changesSaid = (rows: readonly BondChangeRow[]): string => rows.map((r) => `${r.element1}${r.a1 + 1}-${r.element2}${r.a2 + 1} ${r.change === "order" ? "changed" : r.change}`).join(", ");
+/** The bonds a map changes: what each is, and beside it the map numbers of its atoms, which its drawing shows (`pairDrawn`) - never a symbol and a number in one, as "C9" reads as the ninth carbon: "C-O (1-3) and O-H (3-4) formed, C-Br (1-2) broken". */
+function changesSaid(rows: readonly BondChangeRow[]): string {
+  const by = new Map<string, string[]>();
+  for (const r of rows) {
+    const is = r.change === "order" ? "changed" : r.change;
+    by.set(is, [...(by.get(is) ?? []), `${r.element1}-${r.element2} (${r.a1 + 1}-${r.a2 + 1})`]);
+  }
+  return [...by].map(([is, bonds]) => `${bonds.length > 1 ? `${bonds.slice(0, -1).join(", ")} and ${bonds[bonds.length - 1]}` : bonds[0]} ${is}`).join(", ");
+}
 
 /** How far apart the entries of a pair are drawn, in bonds. */
 const PAIR_GAP = 1.5;

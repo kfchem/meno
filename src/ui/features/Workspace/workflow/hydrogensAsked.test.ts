@@ -4,7 +4,7 @@ import { protonationOf } from "../chem/protonate";
 import type { Molecule3D } from "../store/types";
 import { ASIDE, askedAs, asks, asksHydrogens, drawnForAll, wordsForAll, wordsOf } from "./asked";
 import { setEntries } from "./entries";
-import { formsOf, hydrogensAsked, PROTONATION_CHOSEN } from "./hydrogensAsked";
+import { formsOf, hydrogensAsked, PROTONATION_CHOSEN, sitesSaid } from "./hydrogensAsked";
 import { speciesOf } from "../../../../lib/io/writers";
 import { smilesMeaningKey } from "./hydrogensAsked.fixtures";
 
@@ -68,6 +68,17 @@ describe("the forms a molecule without its hydrogens can have", () => {
   });
 });
 
+describe("the sites asked about, as groups", () => {
+  it("each by its name, several of one kind by how many - no atom named or numbered", async () => {
+    const said = async (smiles: string) => sitesSaid(protonationOf(await bare(1, smiles), null)!.sites);
+    expect(await said("NCCCCC(N)C(=O)O")).toBe("carboxyl, 2 amines");
+    expect(await said("OC(=O)CCC(=O)O")).toBe("2 carboxyls");
+    expect(await said("NC(Cc1c[nH]cn1)C(=O)O")).toBe("imidazole, carboxyl, amine");
+    expect(await said("c1ccncc1-c1ccncc1")).toBe("2 pyridine nitrogens");
+    expect(sitesSaid(["Bond to Zn", "Bond to Zn", "1,2,4-Triazole"].map((title) => ({ title })))).toBe("2 bonds to Zn, 1,2,4-triazole");
+  });
+});
+
 describe("a step that needs whole molecules asks of those without hydrogens", () => {
   const given = (molecules: Molecule3D[], answers?: Parameters<typeof hydrogensAsked>[2]["answers"]) => hydrogensAsked(setEntries(molecules, "molecules"), molecules, { answers });
 
@@ -75,7 +86,7 @@ describe("a step that needs whole molecules asks of those without hydrogens", ()
     const now = given([glycine, toluene]);
     expect([now.waits, now.entries.map((e) => [e.from, e.skeleton]), now.refused]).toEqual([1, [[2, true]], []]);
     expect(now.left!.asked).toHaveLength(1);
-    expect(now.left!.asked[0]).toMatchObject({ kind: "hydrogens", said: "no hydrogens: Carboxyl O4, O5; Amine N1", atoms: [0, 3, 4], bonds: [], every: 0 });
+    expect(now.left!.asked[0]).toMatchObject({ kind: "hydrogens", said: "no hydrogens: carboxyl, amine", atoms: [0, 3, 4], bonds: [], every: 0 });
     expect(now.left!.asked[0].choices).toHaveLength(4);
     expect(given([toluene]).left).toBeUndefined();
   });
@@ -92,7 +103,7 @@ describe("a step that needs whole molecules asks of those without hydrogens", ()
     }
   });
 
-  it("answered, goes on with the hydrogens of the form chosen, its charge and spin known; set aside, is refused; one of another molecule's keeps waiting", () => {
+  it("answered, goes on with the hydrogens of the form chosen, its charge and spin known; set aside, is so by its answer; one of another molecule's keeps waiting", () => {
     const [q] = given([glycine]).left!.asked;
     for (const [known, hydrogens, charge] of [["NCC(=O)O", 5, 0], ["[NH3+]CC(=O)[O-]", 5, 0], ["NCC(=O)[O-]", 4, -1], ["[NH3+]CC(=O)O", 6, 1]] as const) {
       const choice = q.choices.find((c) => smilesMeaningKey(c) === smilesMeaningKey(known))!;
@@ -105,7 +116,7 @@ describe("a step that needs whole molecules asks of those without hydrogens", ()
       expect([e.from, e.compound, e.number, e.properties![PROTONATION_CHOSEN].value]).toEqual([1, 0, 1, `${choice}, chosen by you`]);
     }
     const aside = given([glycine], { [q.key]: { choice: ASIDE, at: 1 } });
-    expect([aside.waits, aside.entries.length, aside.refused]).toEqual([0, 1, [{ entry: 0, why: expect.stringMatching(/set aside when asked$/) }]]);
+    expect([aside.waits, aside.entries.length, aside.refused]).toEqual([0, 1, [{ entry: 0, why: expect.stringMatching(/set aside when asked$/), aside: true }]]);
     const moved = { ...glycine, atoms: glycine.atoms.map((a, i) => (i ? a : { ...a, z: 0.2 })) };
     expect(given([moved], { [q.key]: { choice: q.choices[0], at: 1 } }).waits).toBe(1);
   });

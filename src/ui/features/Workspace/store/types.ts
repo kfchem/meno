@@ -1307,6 +1307,8 @@ export type StepRan = {
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
   keep?: true;
+  /** Out of its *Failed* exit stand entries the chemist's answers set aside, no failures: all there are, or some of them (workflow/doers `setName`). */
+  aside?: "all" | "some";
   /** The questions it left waiting for the person (workflow/asked): rows it neither kept nor set aside. */
   asked?: AskedQuestion[];
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
@@ -1403,7 +1405,7 @@ export type StepRunning = {
   /** How a step of two inputs paired them, where it is said on its line: "paired in order, by place", two conformer sets paired by their places (programs `programEntries`). */
   paired?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
-  refused?: { entry: number; kind: FailureKind; why: string }[];
+  refused?: { entry: number; kind: FailureKind; why: string; aside?: true }[];
   /** Of a step that asks: the questions it left waiting, how many of what came in wait, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */
   asks?: { asked: AskedQuestion[]; waits: number; met: string[]; answers?: WorkflowStep["answers"] };
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */

@@ -196,6 +196,7 @@ function readRan(v: unknown): StepRan | undefined {
     ...(keys ? { keys } : {}),
     ...(gave ? { gave } : {}),
     ...(states ? { states } : {}),
+    ...(["all", "some"].includes((r as { aside?: string }).aside ?? "") ? { aside: (r as { aside: "all" | "some" }).aside } : {}),
     ...readAccounting(r),
     ...(KINDS.some((k) => k.kind === r.kind) ? { kind: r.kind as StepKind } : {}),
     ...(Object.keys(options).length ? { options } : {}),
@@ -394,7 +395,10 @@ function readRunning(v: unknown): StepRunning | undefined {
   const paired = (r as { paired?: unknown }).paired;
   const adopted = adoptedIn((r as { adopted?: unknown }).adopted);
   // (those its plugin refused as it prepared the others' jobs: kept to be said failed when it ends)
-  const refused = readRefused({ refused: (r as { refused?: unknown }).refused }, Number.MAX_SAFE_INTEGER);
+  // (and those the chemist's answers set aside, to be said so)
+  const told = (r as { refused?: unknown }).refused;
+  const aside = new Set(Array.isArray(told) ? told.filter((x) => (x as { aside?: unknown } | null)?.aside === true).map((x) => (x as { entry?: unknown }).entry) : []);
+  const refused = readRefused({ refused: told }, Number.MAX_SAFE_INTEGER).map((x) => (aside.has(x.entry) ? { ...x, aside: true as const } : x));
   // (the lone atoms it passed through as they came: kept to be brought in when it ends)
   const passedIn = (r as { passed?: unknown }).passed;
   const passed = Array.isArray(passedIn) ? [...new Set(passedIn.filter((i): i is number => Number.isInteger(i) && i >= 0))] : [];

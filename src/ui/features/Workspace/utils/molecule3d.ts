@@ -11,7 +11,7 @@ import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { ChainRun } from "../../../../lib/chem/biopolymer";
 import { ribbonPoints, ribbonsBy } from "./ribbon";
-import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
+import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, bondsChangedMarks, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
@@ -1636,7 +1636,8 @@ const lastUnfinished = (m: Pick<Molecule3D, "entryFrames" | "notConverged" | "fr
  * hidden; its file's hydrogens missing; hydrogens added to it; its bond
  * orders not known - its own, or a biopolymer's chains' where they are
  * drawn as atoms; atoms of its file's it leaves out, their element not
- * read; an optimisation it was opened from that never converged. All of
+ * read; an optimisation it was opened from that never converged; bonds
+ * a calculation changed, still drawn as they were given. All of
  * it is said in a picture made of it (`notePictureMarks`); on the page,
  * only what is not the chemist's own choice (`notesOf`).
  */
@@ -1657,6 +1658,7 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
     ...(m.entryFrames ? [entriesMark(m.entryFrames.length, 1 + (m.frames?.length ?? 0), m.noEntryWhy, lastUnfinished(m))] : []),
     ...(m.notConverged ? [notConvergedMark(m.entryFrames ? m.entryFrames.length - (lastUnfinished(m) ? 1 : 0) : 0)] : []),
     ...(m.atomsLeftOut ? [atomsLeftOutMark(m.atomsLeftOut)] : []),
+    ...bondsChangedMarks(m),
   ];
 }
 

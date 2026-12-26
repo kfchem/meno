@@ -211,7 +211,8 @@ start of a restrained minimisation towards the product.
     standing. A name (the compound's) is such a value, and the new entry
     has none. Where each entry stood in its set and how it ended (its
     number, its state) are not values of it, and are not marked: Meno gives
-    the new entry its own.
+    the new entry its own. What a calculation changed of the bonds either
+    had (`bonds_changed`) is left behind with those bonds.
 - **While it runs.** Each bonding entry's structure is known by its key
   once, however many geometries take its bonds. A large structure's key -
   a metal with four phosphines on it - takes long to work out, so it is

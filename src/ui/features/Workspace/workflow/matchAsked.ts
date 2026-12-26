@@ -18,8 +18,8 @@ import { hash, type SetEntry } from "./entries";
 export type Asking = { answers: WorkflowStep["answers"] };
 /** What its run leaves: the questions that wait, and every one it met, answered or not (workflow/asked `askedKept`). */
 export type LeftAsked = { asked: AskedQuestion[]; met: Set<string> };
-/** An entry as it is matched: with one of the others - by whom, where that was answered -, with none, and why, or waiting for its answer, by its question's key. */
-export type MatchedNow = { index: number; chosen?: string } | { why: string } | { waits: string };
+/** An entry as it is matched: with one of the others - by whom, where that was answered -, with none, and why - `aside`, as it was answered -, or waiting for its answer, by its question's key. */
+export type MatchedNow = { index: number; chosen?: string } | { why: string; aside?: true } | { waits: string };
 /** `matchesAsked` as a step that asks gives it to what pairs its entries (workflow/pairs, loaded before this module). */
 export type MatchAsks = (matched: ReturnType<typeof matchedOn>, entries: readonly SetEntry[], others: readonly SetEntry[]) => { matched: MatchedNow[]; left?: LeftAsked };
 export const matchAsks = (asking: Asking | undefined): MatchAsks | undefined => (asking ? (matched, entries, others) => matchesAsked(matched, entries, others, asking) : undefined);
@@ -33,7 +33,7 @@ export function oneMatchAsked(m: { why: string; found: readonly number[] }, mine
   const q = questionOn(row, { kind: "match", said: m.why, atoms: [], bonds: [], choices, every: 0 }, also);
   left.met.add(q.key);
   const given = answerTo(asking.answers, q);
-  if (given?.choice === ASIDE) return m;
+  if (given?.choice === ASIDE) return { why: m.why, aside: true };
   if (given) return { index: m.found[choices.indexOf(given.choice)], chosen: chosenBy(given) };
   if (!left.asked.some((o) => o.key === q.key)) left.asked.push(q);
   return { waits: q.key };

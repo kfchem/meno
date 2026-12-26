@@ -1649,10 +1649,11 @@ export const briefOf = (o: Option) => o.brief ?? o.label.replace(/\s*\([^)]*\)/g
 /**
  * How a step does its work, in a line: each option that applies (`shownOptions`) - a number by its value with its unit, a
  * switch on by its label, a choice by its name and what is chosen ("Method: GFN2-xTB"), so that two choices alike never
- * read as one twice; several choices with one value said once, the options after it ("Set aside: parts, radicals"), after the
- * rest - so a choice that differs is read first, where a card cuts its line short. One of
- * none, a number that sets nothing (its `unset`), a number not given yet and a `quiet` one with its default, left out; or as `said` says it (a kind's
- * `how`, where Meno does it).
+ * read as one twice, by what its label has before a colon ("Lit: light and shadow as a renderer finds them", lit) -; several
+ * choices with one value said once, the options after it ("Set aside: parts, radicals"), after the rest. One of none, a number
+ * that sets nothing (its `unset`), a number not given yet and a `quiet` one that is as it is without being chosen - its
+ * default, or what a choice made sets it to (a look's parts) - left out; or as `said` says it (a kind's `how`, where Meno
+ * does it).
  */
 export function howOf(
   options: readonly Option[],
@@ -1662,16 +1663,19 @@ export function howOf(
 ): string {
   const values = optionsOf(options, own);
   if (said) return said(values, bound);
-  const shown = shownOptions(options, values).filter((o) => !o.quiet || values[o.id] !== o.default);
+  const applying = shownOptions(options, values);
+  const unchosen = new Map(applying.map((o): [string, string | number | boolean] => [o.id, o.default]));
+  for (const o of applying) if (o.type === "choice") for (const [id, v] of Object.entries(o.choices.find((c) => c.value === values[o.id])?.sets ?? {})) unchosen.set(id, v);
+  const shown = applying.filter((o) => !o.quiet || values[o.id] !== unchosen.get(o.id));
   // (each choice's value as said, and how many choices say it)
-  const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label ?? String(values[o.id])) : null);
+  const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label.split(": ")[0] ?? String(values[o.id])) : null);
   const alike = new Map<string, Option[]>();
   for (const o of shown) {
     const c = chosen(o);
     if (c != null) alike.set(c, [...(alike.get(c) ?? []), o]);
   }
   const said2 = new Set<string>();
-  // (several choices with one value said after the rest: a choice that differs is read first, where a card cuts its line short)
+  // (several choices with one value said after the rest: a choice that differs is read first)
   const many = (o: Option) => {
     const c = chosen(o);
     return c != null && alike.get(c)!.length > 1;
