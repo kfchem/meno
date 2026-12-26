@@ -6,7 +6,7 @@ import { COLORS } from "../../../theme/colors";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
 import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
-import { ASKED_AS, wordsForAll, wordsOf, type Waiting } from "../workflow/asked";
+import { askedAs, wordsForAll, wordsOf, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
@@ -18,7 +18,7 @@ import PageHtml from "./PageHtml";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
 import { useEditorStore, useEditor } from "../store";
-import type { AskedQuestion, Model, ProposedAnswer } from "../store/types";
+import type { Model, ProposedAnswer } from "../store/types";
 
 /** Answers laid out once, by their SMILES and the style they are drawn in - none, one that cannot be; the oldest let go past so many. */
 const laidOut = new Map<string, Model | null>();
@@ -196,13 +196,13 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   const settles = [...rows.map((r) => r.key), "all"].flatMap((key) => [`keep:${key}`, `discard:${key}`]);
   const lights = useEasedValues(new Map(["earlier", "later", "back", ...settles, ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
   // (what is asked, kept as it last was while the card goes)
-  const asksWas = useRef<AskedQuestion["kind"]>("stereo");
-  if (waiting.length) asksWas.current = waiting[0].question.kind;
+  const asksWas = useRef("");
+  if (waiting.length) asksWas.current = askedAs(waiting.map((w) => w.question));
   const card = questionCard({
     key: `asked:${step}`,
     x,
     y,
-    asks: ASKED_AS[asksWas.current],
+    asks: asksWas.current,
     waiting: waiting.length,
     of,
     rows: rows.map(({ key, item: { w, slot }, opacity: there, leaving }) => ({

@@ -1,3 +1,4 @@
+import { groupName } from "../../../../lib/chem/perception/stereo/configuration";
 import { EXAMINE_MS, MOST_ISOMERS, stereoGraphOf } from "../../../../lib/chem/stereoOpen";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { ChemClient } from "../../../../lib/roles/client";
@@ -32,8 +33,11 @@ export const STEREO_OPTIONS: readonly Option[] = [
  * stereocentre and double bond given, as a drawing, in a fixed order - by
  * its SMILES - or, the option says so, set aside, or asked about: the
  * question, with each stereoisomer it could be, and what *Every* makes of
- * it. Of a structure with AND or OR groups, whose halves are no answers to
- * what is left open, only all of them or none is asked. An allene's axis left
+ * it. Of a structure with AND or OR groups that leaves stereo open too,
+ * whose halves are no answers to what is left open, only all of them or none
+ * is asked; of one with OR groups alone - each one of the two, not known
+ * which - which of its halves it is; an AND group is a mixture of both, with
+ * nothing to ask. An allene's axis left
  * open is always set aside (no stereoisomer of it is given), and so is one
  * with more stereoisomers than `most`, whole: never some of them. One not
  * looked at within its time is set aside alone; one of whose stereoisomers
@@ -93,7 +97,14 @@ export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly 
     ...(ordered.some((i) => i.configuration) ? { configurations: ordered.map((i) => i.configuration) } : {}),
     ...note(lines),
   };
-  if (options.open !== ASK || !anyOpen(open.left)) return every;
+  if (options.open !== ASK) return every;
+  if (!anyOpen(open.left)) {
+    const { groups } = open.groups;
+    if (!groups.length || groups.some((g) => g.kind !== "or")) return every;
+    const said = `${groups.map(groupName).join(", ")}: ${groups.length === 1 ? "" : "each "}one of the two, not known which`;
+    const atoms = [...new Set(groups.flatMap((g) => g.centres))].sort((p, q) => p - q);
+    return { ask: { kind: "half", said, atoms, bonds: [], choices: every.smiles, every: every.made.length }, made: every };
+  }
   const bondsOf = stereoGraphOf(molblocks)?.bonds ?? [];
   const { atoms, bonds: doubles } = open.left;
   return {

@@ -44,6 +44,8 @@ With *Stereo left open* set to *Ask*, *Stereoisomers* asks which stereoisomer yo
 2. Click *Choose...* and pick one of the stereoisomers drawn, *Both* (or *Every stereoisomer*), or *Set aside*. With more than three structures waiting, *All ... not answered* gives them all one answer.
 3. The step says it has changed. Run it again to send on what you answered. Calculations already done are not repeated.
 
+A structure drawn with an OR group, one of two stereoisomers and not known which, is asked about too: *Which of the two?* offers the one as drawn, then the other, *Both*, and *Set aside*. An AND group is a mixture of both, so both are made and nothing is asked.
+
 A conversation can propose the answers. Draw its frame round the step, click *Hand to a conversation* at the foot of the card, and choose it. Then ask it in words, as in [Conversations with an assistant](conversations#questions). What it proposes appears under each structure, with a reason. *Keep* makes it your answer and *Discard* removes it; at the foot of the card, *Keep all* and *Discard all* do so for every structure. You can still choose another answer yourself. *Take back* ends the conversation's access to the questions.
 
 Each answer is one undo. Questions and answers are saved with the workspace. A structure you redraw as another one is asked about again at the next run. A step inside a *Repeat* cannot ask.

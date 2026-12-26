@@ -162,7 +162,7 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     const p = page(THREE());
     await p.run();
     const asked = p.at().ran!.asked!;
-    expect(readWorkflow(JSON.parse(JSON.stringify({ steps: p.doc.getState().steps }))).steps?.[0].ran?.asked).toEqual(asked);
+    expect(readWorkflow(JSON.parse(JSON.stringify({ steps: p.doc.getState().steps })))!.steps![0].ran!.asked).toEqual(asked);
     p.st().answerQuestions(p.step, [{ key: asked[0].key, choice: "leave" }]);
     p.doc.edit("move", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m) => (m.id === 2 ? methane(2, "Br", 0.3) : m)) }));
     await p.run();

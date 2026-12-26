@@ -60,7 +60,9 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
 }
 
 /** What is asked, by the kind of question, as the card's head says it. */
-export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", isomer: "Stereoisomer not known" };
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known" };
+/** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer. */
+export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): string => ASKED_AS[questions.every((q) => q.kind === questions[0].kind) ? (questions[0]?.kind ?? "stereo") : "stereo"];
 /** The answers a question has in words, after those it draws: each with its name on the card. */
 export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
   q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]];
@@ -257,10 +259,10 @@ export const WHY_MOST = 160;
 export function readAsked(v: unknown): AskedQuestion[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((q: Partial<Record<keyof AskedQuestion, unknown>> | null): AskedQuestion[] => {
-    if (!q || !isText(q.key, KEY) || (q.kind !== "stereo" && q.kind !== "isomer") || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
+    if (!q || !isText(q.key, KEY) || typeof q.kind !== "string" || !Object.keys(ASKED_AS).includes(q.kind) || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
     if (!Array.isArray(q.atoms) || !q.atoms.every(isPlace) || !Array.isArray(q.bonds) || !q.bonds.every((b) => Array.isArray(b) && b.length === 2 && b.every(isPlace))) return [];
     if (!Array.isArray(q.choices) || !q.choices.every((c) => isText(c, SMILES_MOST))) return [];
-    return [{ key: q.key, kind: q.kind, row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every }];
+    return [{ key: q.key, kind: q.kind as AskedQuestion["kind"], row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every }];
   });
 }
 

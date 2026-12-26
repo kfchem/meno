@@ -1108,10 +1108,17 @@ stereoisomer is meant, and only of the structures that leave something open.
   again. A structure that comes in twice, from two sets, is asked about once,
   and the answer is both rows'. A procedure saved of the step has none of its
   answers.
+- **An OR group** - one of the two, not known which - is asked about where
+  nothing else is left open: its halves as drawings, the half as drawn first,
+  *Both* and *Set aside*, its centres highlighted, under *Which of the two?*
+  (with stereo left open in other rows, *Which stereoisomer?*). An AND group
+  is a mixture of both, with nothing to ask: both halves are made, and so is
+  every half of a structure that has an AND group beside an OR group, for one
+  chosen would leave the mixture out.
 - **Not asked**: what is set aside for another reason (an allene's axis, more
   than *At most*, too long to examine). Of a structure with AND or OR groups
-  only *Every stereoisomer* and *Set aside* are offered, its halves being no
-  answers to what is left open. Inside a Repeat the choice is not offered,
+  that leaves stereo open too only *Every stereoisomer* and *Set aside* are
+  offered, its halves being no answers to what is left open. Inside a Repeat the choice is not offered,
   and a step set to ask before it was put there says that it cannot.
 - **As conformers asks of itself**, with no option: an entry whose
   stereoisomer is not known would else stop the whole step. That entry waits

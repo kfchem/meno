@@ -5,6 +5,8 @@ import { HEXAGON, v3000 } from "../../../../lib/chem/testdata/v3000";
 import { drawnGroupsOf } from "../../../../lib/chem/stereoOpen";
 import { STEREO_OPTIONS, stereoisomersAnswer } from "./stereoisomers";
 import { optionsOf } from "./kinds";
+import { asAnswered } from "./programs";
+import { askedAs, questionOn, readAsked, wordsOf } from "./asked";
 
 /**
  * The plugin that makes stereoisomers, scripted: each request kept; asked to make one configuration whole (Meno's stereoisomers,
@@ -130,6 +132,33 @@ describe("Stereoisomers of a structure with AND and OR groups (foundation part 7
     expect((asked[0].args.open as { atoms: number[] }).atoms).toEqual([0, 1]);
     const aside = await stereoisomersAnswer(plugin(() => null, { isomers: [half(true, "turned", "a"), half(false, "drawn", "b")], free: false }).chem, [RACEMATE], optionsOf(STEREO_OPTIONS, { open: "aside" }), "Sketchkit");
     expect(aside).toMatchObject({ made: ["drawn", "turned"] });
+  });
+
+  it("set to ask, asks which half of an OR group it is, the half as drawn first - and nothing of an AND group, which is a mixture of both", async () => {
+    const ask = optionsOf(STEREO_OPTIONS, { open: "ask" });
+    const both = () => ({ isomers: [half(true, "turned", "a"), half(false, "drawn", "b")], free: false });
+    expect(await stereoisomersAnswer(plugin(() => null, both()).chem, [RACEMATE], ask, "Sketchkit")).toMatchObject({ made: ["drawn", "turned"] });
+    const one = v3000(atoms, bonds, [{ name: "STEREL1", atoms: [0, 1] }]);
+    const a = await stereoisomersAnswer(plugin(() => null, both()).chem, [one], ask, "Sketchkit");
+    if (!("ask" in a)) throw new Error("nothing asked");
+    expect(a.ask).toEqual({ kind: "half", said: "or1: one of the two, not known which", atoms: [0, 1], bonds: [], choices: ["b", "a"], every: 2 });
+    expect(asAnswered(a, "a")).toMatchObject({ made: ["turned"], smiles: ["a"], chosen: { at: 1, of: 2 } });
+    expect(asAnswered(a, "every")).toMatchObject({ made: ["drawn", "turned"] });
+    expect(asAnswered(a, "aside")).toEqual({ aside: "or1: one of the two, not known which, set aside when asked", kind: "one of the two" });
+    // (set to make every one, both halves are made as before)
+    expect(await stereoisomersAnswer(plugin(() => null, both()).chem, [one], DEFAULTS, "Sketchkit")).toMatchObject({ made: ["drawn", "turned"] });
+    // (as the card says it, and as a file has it; with stereo left open beside it, which stereoisomer)
+    const q = questionOn("row", a.ask);
+    expect(readAsked(JSON.parse(JSON.stringify([q, { ...q, kind: "toString" }])))).toEqual([q]);
+    expect([askedAs([q]), askedAs([q, { kind: "stereo" }]), wordsOf(q).map(([, name]) => name)]).toEqual(["Which of the two?", "Which stereoisomer?", ["Both", "Set aside"]]);
+  });
+
+  it("asks nothing where an OR and an AND group are in one structure: a half of it chosen would leave the mixture out", async () => {
+    const mixed = v3000(atoms, bonds, [{ name: "STEREL1", atoms: [0] }, { name: "STERAC1", atoms: [1] }]);
+    const turned = (k: number, name: string) => ({ configured: { centres: read.map((c, i) => ((k >> i) & 1 ? { ...c, sense: c.sense > 0 ? -1 : 1 } : c)), doubles: [] }, smiles: name, molblock: name });
+    const all = { isomers: [0, 1, 2, 3].map((k) => turned(k, `m${k}`)), free: false };
+    const a = await stereoisomersAnswer(plugin(() => null, all).chem, [mixed], optionsOf(STEREO_OPTIONS, { open: "ask" }), "Sketchkit");
+    expect("made" in a && !("ask" in a) && a.made).toHaveLength(4);
   });
 
   it("keeps it as drawn where the turned half cannot be made, and says so", async () => {
