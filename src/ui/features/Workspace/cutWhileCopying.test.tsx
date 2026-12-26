@@ -101,7 +101,7 @@ const goOn = async (waiting: "pictures" | "writes") => {
 describe("Cut with another copy begun before its own is on the clipboard", () => {
   it("a Copy as SMILES that is refused: the cut is written, and goes", async () => {
     const p = await page();
-    // (a bond to a whole ring has no SMILES)
+    // (a bond to the middle of atoms with no star of its own has no SMILES)
     p.doc.edit("ring bond", (d) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 90, el: "Fe", x: 300, y: 300, r: 0.9 }, { id: 91, el: "C", x: 320, y: 300, r: 0.9 }], bonds: [...d.model.bonds, { id: 92, a: 90, b: 91, order: 1 as const, endpoints: [91] }] }, nextId: 100 }) as never);
     held.holdPictures = true;
     structure(p);
@@ -111,7 +111,7 @@ describe("Cut with another copy begun before its own is on the clipboard", () =>
     await act(() => p.clip.copySmiles());
     await goOn("pictures");
     await act(() => cut);
-    expect(p.said).toEqual(["Copy as SMILES: a bond to a whole ring has no SMILES."]);
+    expect(p.said).toEqual(["Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them."]);
     expect(await board()).toMatchObject({ atoms: [{ x: 0, y: 0 }, { x: L, y: 0 }], bonds: [{ order: 1 }] });
     expect(p.st().model.atoms.map((a) => a.id)).toEqual([90, 91]);
   });

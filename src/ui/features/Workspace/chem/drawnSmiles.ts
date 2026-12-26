@@ -11,6 +11,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown } from "./facesDrawn";
+import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
 import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -51,6 +52,10 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * `units` "as drawn", it is written once: for what is to write the drawing
  * again, never for what says which compound it is - and with no centre's
  * donors, which a rewrite does not draw again (conversation/rewriteDraft).
+ * A ring, a chain or a double bond bound to a metal at its middle is written
+ * as the same compound drawn with a line to each of its atoms is
+ * (./etaLines): one text for ferrocene, either way. A bond to the middle of
+ * atoms that no metal is bound to so has none, and why is said.
  */
 export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted"): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
@@ -60,7 +65,9 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   // (each atom drawn out of a label, by the label's atom: the atom it is drawn in - and each of a repeat unit's copies by the atom it is a copy of)
   const from = new Map<number, number>();
   const { stood, hs, byAtoms } = ringsByAtoms(part, from);
-  const drawn = byAtoms?.model ?? stood;
+  // (a ring, a chain or a double bond bound at its middle: a line to each of its atoms, as it is drawn by hand)
+  const drawn = linesToMiddles(byAtoms?.model ?? stood);
+  if (counted && middleLeft(drawn)) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: MIDDLE_WHY };
   const shownAs = (id: number) => {
     const at = from.get(id) ?? id;
     return counted?.atomOf.get(at) ?? at;
@@ -213,12 +220,8 @@ function ringsByAtoms(given: Model, from?: Map<number, number>) {
   return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
 }
 
-/** Whether a drawing has a bond to a whole ring, a chain or a double bond that its SMILES does not write as bonds to its atoms (`drawnWritten`): a ferrocene's iron to its rings. */
-export function wholeRingLeft(given: Model): boolean {
-  if (!given.bonds.some((b) => b.endpoints?.length)) return false;
-  const { stood, byAtoms } = ringsByAtoms(given);
-  return (byAtoms?.model ?? stood).bonds.some((b) => b.endpoints?.length);
-}
+/** Why a drawing with a bond to the middle of several atoms has no SMILES, in a sentence's end (./etaLines `middleLeft`): null where it has none left, a ferrocene's iron to its rings written as a line to each atom. */
+export const middleWhy = (given: Model): string | null => (given.bonds.some((b) => b.endpoints?.length) && middleLeft(linesToMiddles(labelsDrawnOut(given))) ? MIDDLE_WHY : null);
 
 /** A structure drawn as SMILES, as Meno writes it from the drawing (`drawnWritten`). */
 export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;
