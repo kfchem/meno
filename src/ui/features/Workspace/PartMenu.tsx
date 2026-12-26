@@ -388,6 +388,7 @@ export default function PartMenu({
   lineUp,
   onFrontBack,
   onCombinePdfs,
+  onPdfsCompounds,
   canvas = [],
   clipboard,
   molecule3d,
@@ -546,6 +547,8 @@ export default function PartMenu({
   };
   /** The PDFs selected made one new PDF, in the order they are read on the page. */
   onCombinePdfs?: () => void;
+  /** The compounds of the PDFs selected as one set: a paper's and its supporting information's. */
+  onPdfsCompounds?: () => void;
   /** The figure in the box drawn on the PDF right-clicked, or the picture right-clicked cut out of a PDF, read as a structure drawn beside it (docs/PDF.md, *Stage 5*). */
   onReadStructure?: () => void;
   /** What a text whose sheet was right-clicked can do: read in the column, made an icon or full size. */
@@ -1737,7 +1740,11 @@ export default function PartMenu({
         ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lies) }] : []),
         ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lies) }] : []),
         ...(onBracketsAround ? [{ name: `Brackets around ${these}`, keys: "", run: onBracketsAround }] : []),
-        ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
+        // (several PDFs: what is read from them, as one PDF's menu names it, and a new PDF of them)
+        ...group([
+          ...(onPdfsCompounds ? [{ name: "Compounds as a set", keys: "", run: onPdfsCompounds }] : []),
+          ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs }] : []),
+        ]),
         ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
         ...(drawing

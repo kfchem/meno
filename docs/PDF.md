@@ -3178,6 +3178,69 @@ certainty from the set's own port, those to check from its *To check*.
   structure that could not be read - a numbered one counted in the
   table's head, its pages on hover.
 
+**A paper and its supporting information.** Two PDFs or more, selected
+together, give one set (the maintainer's ruling): the structures and their
+numbers are often in the one, the data under those numbers in the other.
+
+- *Asked for* by *Compounds as a set* on the selection's right-click menu,
+  over *Combine into one PDF*. The PDFs are taken in the order they are read
+  on the page, and read one after another, the head naming the one being
+  read ("reading p. 4 of 30 of SI.pdf"). The set is named by them:
+  "Compounds of paper.pdf and SI.pdf", of three "Compounds of paper.pdf and
+  2 more PDFs". Where one of them has a set, the others are added to that
+  set, one step, its name following unless it was changed; a set filled from
+  just these PDFs is opened again. Of one PDF, its own set is opened before
+  one it shares.
+- *One compound, one row*: the same structure under the same number, in
+  whichever PDFs, with every place. The same structure under another number
+  in another PDF is another row, and each is to check, saying so: "the same
+  structure is also S3 (SI.pdf, p. 7)"; *Remove duplicates* takes them for
+  one. A structure drawn with no number is on that structure's row where
+  there is one alone, else on a row of its own.
+- *One number, two structures* is two rows, both to check, each saying which
+  PDF has the other: "3 also numbers a different structure (SI.pdf, p. 5)".
+  A number in a supporting information is not always the paper's.
+- *A number with no structure* in one PDF, set by a structure in another, is
+  on that row: the page that first names it is one of the row's places. On
+  none where two rows have the number, nor where the PDF sets the number by
+  a drawing of its own that could not be read. Named surely, as a compound's
+  number in the text is (*A compound's number*), and not just after a year,
+  where a bold number is a journal's volume, nor where it counts something
+  else ("Step 1", "General procedure 2", "Page 3") or is a piece of another
+  number ("3.1", "7.26"). One that begins a line as a heading's does ("2.
+  General"), or ends or begins a page's first or last line, may be a
+  heading's or the page's own: it is taken only where nothing names the
+  number more surely, and is to check, saying so.
+- *Numbers written otherwise*: spaces, primes and dashes aside, a number is
+  the same only where it is the same whole. "12 a" with both bold is 12a;
+  where it may be 12 and the word "a", it is neither. S12 is never 12, nor
+  12A 12a.
+- *Groups filled in* are each PDF's own: a family's drawing is filled in from
+  what its own PDF says, the PDF named with the page. A compound filled in
+  in one and drawn whole under that number in another is shown as drawn
+  whole, and is not to check.
+- *What waits*: a row that a page still to be read may join to another PDF's,
+  or draw whole, comes once every page has been gone through, so no row
+  comes twice. The rows are the same whichever order the PDFs are in, and
+  whether they are added one at a time or all together: a drawing with no
+  number leaves a number's row where a PDF added since gives its structure
+  another, a place only named goes where one sets the number under another
+  structure, and a group filled in is no longer to check where one draws the
+  compound whole. One difference is left: two rows of one structure under two
+  numbers, which a PDF added since sets under both, stay two, since a drawing
+  on the page is never taken off it; both are to check, "another row of this
+  set has the same places".
+- *Which PDF*: in the table's *Source*, each PDF's name, shortened where it is
+  long, before its pages; a page pressed shows that PDF there. *Source*
+  orders by PDF, then by page. *Copy* has a column more, *PDF*, and an SD
+  file names each PDF with its pages. A set of one PDF's rows says pages
+  alone, as before.
+- *Undoing it*: the set's making, or the PDFs added to it, is one step; the
+  rows an added PDF gave go with it.
+- *A PDF taken off the page*: its rows stay, their places said to be of "a PDF
+  no longer on the page", and a number it sets still counts, so the other
+  PDF's row stays to check.
+
 **Where its rows are kept.** Each row is a structure on the page, a member
 of the set; the record it carries (*A structure drawn's record*,
 docs/WORKFLOWS.md) holds its sources, each a lasting reference to a region
@@ -3199,6 +3262,8 @@ pictures), `utils/compoundSet` (the rows, pure), `utils/statedGroups` (what a pa
 states of a number's groups, and a drawing with them filled in, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
+`utils/compoundsJoined` (several PDFs' rows as one set's, and the numbers a
+text surely names, pure),
 `workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
 `chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
 `utils/compoundItems` (what *Export...* writes), `utils/rowCheck` (which
@@ -3210,7 +3275,10 @@ app's PDF reader (`utils/compoundSetPdf.test.ts`); the SD file written
 from its rows is read back atom by atom, by Meno's reader and by one that
 knows only a record's columns (`utils/compoundsSent.test.ts`).
 
-**Not yet.** A family's generic drawing whose groups are not filled in goes
+**Not yet.** Of several PDFs: a family drawn in the one whose groups only
+the other states keeps its R, and a member drawn whole in the other is a
+second row under that number, both to check; two rows already in a set that a
+PDF added since shows to be one compound stay two, both to check. A family's generic drawing whose groups are not filled in goes
 into a step as drawn, its R group and all, so *Conformers* cannot make it
 in 3D. Not filled in: a place written NR2, whose 2 may be how many; a group
 with two bonds that is no element (NMe, CMe2 at an X); a number that shares

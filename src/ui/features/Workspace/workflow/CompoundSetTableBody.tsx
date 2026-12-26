@@ -10,8 +10,8 @@ import { drawingSvg } from "../fileActions";
 import { partOf } from "../chem/cleanUp";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
-import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillPictures, fillReading, useCompoundFills } from "../utils/compoundFills";
+import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
+import { fillOf, fillParts, fillPictures, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
 import { lensDpi, lensPictureOf } from "../utils/lensPicture";
@@ -83,6 +83,28 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
   );
 }
 
+/** The pages of a PDF that draw a row's structure, or name its number: each pressed shows its place there - of one PDF among several, by its name. */
+function Pages({ of, name, onShow }: { of: ReturnType<typeof rowPdfs>[number]; name?: string; onShow: (sha256: string, page: number, box: Box) => void }) {
+  return of.pages.map((page, k) => {
+    const r = regionOf(of.sources.find((s) => regionOf(s.at)?.page === page - 1)!.at)!;
+    return (
+      <span key={page}>
+        {k === 1 ? "· also " : k > 1 ? ", " : ""}
+        <button
+          title={`Show it on p. ${page} of ${name ?? "the PDF"}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onShow(r.pdf, r.page, r.box as Box);
+          }}
+          className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
+        >
+          {`p. ${page}`}
+        </button>
+      </span>
+    );
+  });
+}
+
 /**
  * A PDF's compounds read as a table in the column (docs/PDF.md, *A PDF's
  * compounds as a set*): a row for each structure the set holds - its
@@ -97,7 +119,8 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
  * beside this one, *Export...* writes those chosen - or all - as a file, and
  * *Copy* puts them on the clipboard as text: number, SMILES and page. Where
  * a drawing states stereo that its SMILES does not write, the SMILES's tip
- * and the text copied say so.
+ * and the text copied say so. Of rows from several PDFs - a paper and its
+ * supporting information - each place says which, by its name.
  */
 export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
@@ -121,7 +144,16 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)
   const [order, setOrder] = useState<CompoundOrder>(COMPOUND_ORDER);
-  const sorted = useMemo(() => compoundOrder(rows, order).map((k) => rows[k]), [rows, order]);
+  // (the PDFs its rows come from, in the set's order; more than one, each place says which)
+  const from = useMemo(() => {
+    const drawn = new Set(rows.flatMap((r) => rowPdfs(r.sources).map((p) => p.pdf)));
+    const said = (set.compounds?.pdfs ?? []).filter((p) => drawn.has(p));
+    return [...said, ...[...drawn].filter((p) => !said.includes(p))];
+  }, [rows, set]);
+  const several = from.length > 1;
+  const pdfName = (sha256: string) => pdfs.find((p) => p.sha256 === sha256)?.name ?? PDF_GONE;
+  const placesOf = (sources: readonly CompoundSource[]) => rowPdfs(sources).sort((a, b) => from.indexOf(a.pdf) - from.indexOf(b.pdf));
+  const sorted = useMemo(() => compoundOrder(rows, order, from).map((k) => rows[k]), [rows, order, from]);
   const height = sorted.length * COMPOUND_ROW_PX;
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const anchor = useRef<number | null>(null);
@@ -175,7 +207,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const exportRows = (e: React.MouseEvent<HTMLElement>) =>
     store.getState().askExport({ part: chosenDrawn(store.getState(), set, sent), as: "sdf", by: e.currentTarget.getBoundingClientRect() });
   const copy = () => {
-    const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, left: r.left, pages: rowPages(r.sources) })));
+    const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, left: r.left, pages: rowPages(r.sources), ...(several ? { in: placesOf(r.sources).map((p) => ({ pdf: pdfName(p.pdf), pages: p.pages })) } : {}) })));
     void writeClipboard([{ flavor: "text", text }]).then(
       () => setCopied(`${sent.length.toLocaleString("en-US")} copied`),
       (e: unknown) => setCopied(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -188,11 +220,14 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   }, [copied]);
 
   const n = rows.length;
-  const reading = fillReading(fill);
-  const unread = fill?.unread.length ? `${fill.unread.length} not read` : null;
-  const pictures = fillPictures(fill);
+  const filledFrom = set.compounds?.pdfs;
+  const parts = fillParts(fill, filledFrom);
+  const reading = fillReading(fill, filledFrom);
+  const notRead = parts.filter((p) => p.unread.length);
+  const unread = notRead.length ? `${notRead.reduce((k, p) => k + p.unread.length, 0)} not read` : null;
+  const pictures = fillPictures(fill, filledFrom);
   const picturesTitle = pictures ? `Figures that are pictures, their structures not taken: ${pictures.pages}. Draw a box round one in the PDF to read it as a structure.` : undefined;
-  const unreadTitle = fill?.unread.length ? `Numbered structures that could not be read: ${pagesSaid([...new Set(fill.unread.map((u) => u.page + 1))])}. Point at each in the PDF to read it again.` : undefined;
+  const unreadTitle = notRead.length ? `Numbered structures that could not be read: ${notRead.map((p) => inPdf(p, pagesSaid([...new Set(p.unread.map((u) => u.page + 1))]), parts)).join("; ")}. Point at each in the PDF to read it again.` : undefined;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-white text-xs text-gh-black">
@@ -276,26 +311,17 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
                     </span>
                   )}
                 </div>
-                <div role="gridcell" className="min-w-0 px-2 flex items-center flex-wrap gap-x-1 whitespace-nowrap">
-                  {rowPages(row.sources).map((page, k) => {
-                    const s = row.sources.find((x) => regionOf(x.at)?.page === page - 1)!;
-                    const r = regionOf(s.at)!;
-                    return (
-                      <span key={page}>
-                        {k === 1 ? "· also " : k > 1 ? ", " : ""}
-                        <button
-                          title={`Show it on p. ${page} of the PDF`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            show(r.pdf, r.page, r.box as Box);
-                          }}
-                          className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
-                        >
-                          {`p. ${page}`}
-                        </button>
-                      </span>
-                    );
-                  })}
+                <div role="gridcell" className={clsx("min-w-0 px-2 flex whitespace-nowrap", several ? "flex-col justify-center overflow-hidden" : "items-center flex-wrap gap-x-1")}>
+                  {several
+                    ? placesOf(row.sources).map((p) => (
+                        <div key={p.pdf} className="flex min-w-0 items-center gap-x-1">
+                          <span className="max-w-[9rem] truncate text-gh-gray" title={pdfName(p.pdf)}>
+                            {pdfName(p.pdf)}
+                          </span>
+                          <Pages of={p} name={pdfName(p.pdf)} onShow={show} />
+                        </div>
+                      ))
+                    : placesOf(row.sources).map((p) => <Pages key={p.pdf} of={p} onShow={show} />)}
                 </div>
               </div>
             ))}

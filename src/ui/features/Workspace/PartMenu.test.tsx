@@ -668,8 +668,9 @@ describe("the menu of a PDF", () => {
     // (nothing of a selection's: no new PDF of one, no slide round it)
     expect(one.listed).toEqual(PAGES);
     const scope = { menu: "mixed" as const, thing: "This PDF", count: "2 PDFs", more: true, ofKind: "2 PDFs", whole: false };
-    const two = menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf, scope, onCombinePdfs: none });
-    expect(two.listed).toContain("Combine into one PDF");
+    const two = menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf, scope, onCombinePdfs: none, onPdfsCompounds: none });
+    // (what is read from them - one table of their compounds - before a new PDF of them)
+    expect(two.listed.filter((n) => n === "Compounds as a set" || n === "Combine into one PDF")).toEqual(["Compounds as a set", "Combine into one PDF"]);
   });
 
   it("right-clicked on a link: the link's row first - Open link, its address its tip, or Go to page 3 - a rule under it; none elsewhere", () => {

@@ -72,6 +72,13 @@ Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads fr
 - Figures that are pictures give no structures. The top of the table says how many there are, as "3 figures are pictures"; rest the pointer on it to see their pages.
 - To take a compound out, delete its structure on the page. It is not put back.
 
+A paper and its supporting information can share one table. Choose both PDFs, right-click one of them, and choose *Compounds as a set*.
+
+- A compound with the same number and the same structure in both PDFs is one row. If only one of them draws the structure and the other names its number, the row has both places.
+- *Source* says which PDF each page is in. Click the page to see it there.
+- A number that stands for different structures in the two PDFs has a row for each, both with the warning sign. So does a structure with a different number in each PDF.
+- If one of the PDFs has a table already, the other is added to it.
+
 Click rows to choose them (Shift and a click for a run of them, ⌘ or Ctrl and a click for one more). Then, at the top of the table:
 
 - *Put on the page* copies the rows chosen to a set of their own beside this one, in the table's order.
