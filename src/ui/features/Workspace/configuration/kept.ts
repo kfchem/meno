@@ -300,7 +300,8 @@ export function groupsKept(drawn: Model, group: ReadonlySet<number>): Model {
   const keeping = atomsKeeping(drawn);
   const { atoms, bonds } = drawingOf(drawn);
   const said = saidOf(atoms, bonds, drawn.atoms.map((a) => a.id), () => false, readStereo(atoms, bonds));
-  return withKept(drawn, new Set([...group].filter((id) => keeping.has(id))), keptFrom(drawn, { said, unread: new Map(), open: new Set() }));
+  // (how the donors of a centre of five or six stand is read off its marks where nothing is kept: chem/shapesOfDrawing)
+  return withKept(drawn, new Set([...group].filter((id) => keeping.has(id))), keptFrom(drawn, { said, unread: new Map(), open: new Set(), about: new Map() }));
 }
 
 /**
