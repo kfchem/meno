@@ -11,6 +11,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { beingWritten } from "./doc/beingWritten";
 import { savedPaths } from "./doc/savers";
 
 type Send = (command: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -76,8 +77,22 @@ export async function whileSaving<T>(path: string, save: () => Promise<T>, to: S
   }
 }
 
-/** What the page is to say after a stop: `words` at once, and `opened` once each of `files` is open. */
-export type Back = { words: string; files: string[]; opened: string | null };
+/**
+ * What the page is to say after a stop: `words` at once, and `opened` once each of `files` is open. `waits`: the saves the page before it
+ * left still being written; `ended`: the one of them whose end the words say, and whether its file is known to be written.
+ */
+export type Back = { words: string; files: string[]; opened: string | null; waits?: { token: number; path: string }[]; ended?: { token: number; written: boolean } | null };
+
+/** The saves of a page before this one still being written, by their tokens: each told how it ended. */
+const left = new Map<number, (written: boolean) => void>();
+
+/** The saves `back` names noted as files being written, as this page's own are, till each has ended: Meno is not closed on one unsaid (lib/doc/closing). */
+function noteWrites({ waits, ended }: Back): void {
+  for (const { token, path } of waits ?? []) void beingWritten(path, () => new Promise<boolean>((end) => left.set(token, end)));
+  if (!ended) return;
+  left.get(ended.token)?.(ended.written);
+  left.delete(ended.token);
+}
 
 /**
  * What the page is to say as it comes up: the app's words, where this page
@@ -112,7 +127,9 @@ export function allOpen(paths: readonly string[]): Promise<boolean> {
  * said so instead, as any file opened is. What stops it.
  */
 export function sayCameBack(say: (words: string) => void, to: Send = send, hear: typeof listen = listen): () => void {
-  const sayBack = ({ words, files, opened }: Back) => {
+  const sayBack = (back: Back) => {
+    const { words, files, opened } = back;
+    noteWrites(back);
     say(words);
     if (opened) void allOpen(files).then((all) => all && say(opened));
   };

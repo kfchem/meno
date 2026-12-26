@@ -2323,6 +2323,10 @@ is not held to one.
 - **Jobs go on** (decided). Closing with jobs waiting or running says how
   many will go on, and asks nothing else; those waiting start in turn,
   without Meno.
+- **What Meno itself was working out goes with the page** (`leaveSteps`,
+  `stepRuns.ts`). A tab closed, the keys of a *Re-bond*, a mapping, a list
+  of stereoisomers still being worked out for its steps are let go of as
+  *Stop* lets go of them: nobody is there to be given them.
 - **An update waits for them** (Windows). Installing a newer Meno ends
   every process of Meno's executable, the jobs' runners among them, and
   with each the program it runs. So while any job - of any workspace -

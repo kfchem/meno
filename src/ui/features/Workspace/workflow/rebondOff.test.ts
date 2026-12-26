@@ -259,4 +259,22 @@ describe("Re-bond run on the page, with workers", () => {
       vi.useRealTimers();
     }
   });
+
+  it("its page gone, its key is worked on no longer than after a Stop, and nothing is made", async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, step } = page();
+      const { doc, st } = opened(d, step);
+      const run = st().runStep(step);
+      await vi.advanceTimersByTimeAsync(ASK_WORKING_AFTER_MS + 50);
+      const [before, molecules] = [letGo, doc.getState().molecules3d];
+      st().leaveSteps();
+      await run;
+      await vi.advanceTimersByTimeAsync(2 * SHOWN_MS);
+      expect(letGo).toBe(before + 1);
+      expect(doc.getState().molecules3d).toBe(molecules);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

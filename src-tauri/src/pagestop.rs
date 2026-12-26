@@ -101,6 +101,10 @@ pub struct Back {
     pub words: String,
     pub files: Vec<String>,
     pub opened: Option<String>,
+    /// The saves still being written, begun by a page that stopped: files being written to the page too, so that Meno is not closed on one unsaid (src/lib/doc/closing.ts).
+    pub waits: Vec<Waits>,
+    /// The one of them these words are of: waited for no more.
+    pub ended: Option<Ended>,
     /// The saves, by their tokens, of which the words say all there is to say.
     #[serde(skip)]
     ends: Vec<u64>,
@@ -212,6 +216,8 @@ pub fn later_said(saving: &Saving, files: Vec<String>) -> Back {
         words: save_said(&saving.name, saving.written, false),
         opened: (!files.is_empty()).then(|| format!("{} is open again.", saving.name)),
         files,
+        waits: Vec::new(),
+        ended: Some(Ended { token: saving.token, written: saving.written == Written::Done }),
         ends: vec![saving.token],
     }
 }
@@ -220,6 +226,20 @@ pub fn later_said(saving: &Saving, files: Vec<String>) -> Back {
 /// path is spelled (savefile.rs `same_file`) - never another of the same name.
 pub fn split_files(files: Vec<String>, writing: Option<&Path>) -> (Vec<String>, Vec<String>) {
     files.into_iter().partition(|f| writing.is_none_or(|target| !crate::savefile::same_file(Path::new(f), target)))
+}
+
+/// A save still being written, by its token, and the file it writes.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Waits {
+    pub token: u64,
+    pub path: String,
+}
+
+/// A save waited for that has ended, or is waited for no longer: whether its file is known to be written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Ended {
+    pub token: u64,
+    pub written: bool,
 }
 
 /// What a stop is to do, as `Held::stopped` finds it.
@@ -626,6 +646,8 @@ fn run_start_again(state: &PageStop, plan: Plan, limit: Duration, open: impl Fn(
             words,
             files: now.clone(),
             opened: (!now.is_empty() && unread.is_empty()).then(|| open_again_said(others)),
+            waits: held.waiting.iter().map(|w| Waits { token: w.token, path: w.target.to_string_lossy().into_owned() }).collect(),
+            ended: None,
             ends: plan.saves.iter().filter(|s| !plan.waited.contains(&s.token)).map(|s| s.token).collect(),
         });
         // (what comes back is what its tabs are tied to, till the page started again has tried it: should it stop
@@ -1011,6 +1033,26 @@ mod tests {
         // and once the write has ended, an Open of it opens at once
         assert_eq!(state.hold_opens(vec![at(&dir, "w/Route.meno")]), vec![at(&dir, "w/Route.meno")]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_still_being_written_is_told_to_the_page_started_again_and_so_is_its_end() {
+        for (n, (ok, written)) in [(true, true), (false, false)].into_iter().enumerate() {
+            let (dir, state, token, mut write, plan) = stopped_while_writing(&format!("waits{n}"), "Route.meno", &["w/Route.meno"]);
+            let (runs, mut first) = (state.clone(), None);
+            // (what the page asks for as it comes up; then its write ends)
+            let reload = || {
+                first = runs.held().now_said.clone();
+                write.ended(ok);
+                drop(write);
+            };
+            run_start_again(&state, plan, Duration::from_secs(60), |files| files, reload, || {});
+            let first = first.unwrap();
+            assert_eq!((first.waits, first.ended), (vec![Waits { token, path: at(&dir, "w/Route.meno") }], None));
+            let later = state.held().later_said[0].clone();
+            assert_eq!((later.waits, later.ended), (Vec::new(), Some(Ended { token, written })));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

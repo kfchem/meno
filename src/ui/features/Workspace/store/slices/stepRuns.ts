@@ -2713,6 +2713,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         .catch(() => {})
         .then(() => lookAtJobs());
     },
+    /** The page gone, its tab closed: what Meno itself was working out for its steps is let go of, as by Stop - nobody is there to be given it. The programs' jobs go on, or were stopped with it (ui/views/leaving). */
+    leaveSteps: () => {
+      for (const id of Object.keys(get().menoWorking)) menoStops.add(Number(id));
+      menoKills.forEach((kill) => kill());
+    },
     stopAll: () => {
       for (const id of Object.keys(get().menoWorking)) menoStops.add(Number(id));
       for (const [id, pass] of Object.entries(get().repeatPasses)) {
