@@ -11,13 +11,13 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { learnPrinting, NOT_ALLOWED, printDpi, releasePicture, showPageToPrinter } from "../../../../lib/pdf/print";
 import { boxPicture } from "../../../../lib/pdf/reader";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
-import { useNotices } from "../../../notices";
 import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { couldNotBeRead, onPageAlone, pictureShown } from "../utils/pictureShown";
 import { paperPt } from "./printFrames";
 import { notDrawnOn } from "./notDrawn";
+import { sayNotIn } from "./notInSaid";
 import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
 
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
@@ -58,7 +58,7 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
         const left = leftOutOfPrint({ ...page, undrawn: notDrawnOn(st, f) });
-        if (left) useNotices.getState().show({ id: `not-in-the-print ${tab} ${id}`, title: "Not in the print", text: left, stays: true, of: tab });
+        sayNotIn("Not in the print", left, { stays: true, of: tab });
         await showPageToPrinter(page.svg, paperPt(f.paper));
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);

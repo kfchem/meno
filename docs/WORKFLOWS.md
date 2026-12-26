@@ -993,20 +993,23 @@ one of the kinds of calculation it does (decided: 16):
 
 A chemist's set may hold both. Such a set is one of structures drawn
 (`workflow/entries` `holdsOf`), and a step it is wired into works on the
-drawings alone. Every molecule in 3D that came with them is named in the
-step's line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own
-line): "2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name,
-the rest counted. *Check structures* checks them all the same, each by its own
-atoms and bonds - no hydrogen is counted that is no atom of it - and says
-what it found, those with something found first, each with what: "2 in 3D
-checked and left in the set: ferrocene, not checked: its bond orders are not
-known; nothing found in 1: aspirin" - read on the card itself once the step has
-ended, whose state then has up to four lines. It sets none of them aside and passes none on: its
-exits hold drawings, and the molecules stay in the set they are in. A step that
-takes molecules in 3D alone refuses such a set as it is wired, and *Remove
-duplicates* as it runs, each in words. No entry of a set is ever passed over
-unsaid: `store/everyEntrySaid.test` walks every step of Meno's own with
-drawings, a molecule in 3D, one without its hydrogens and one with no atoms.
+drawings alone. Every molecule in 3D that came with them is named in the step's
+line (`workflow/beside3d`, by `withWiresSaid` and by *Conformers*' own line):
+"2 in 3D not taken beside drawings: aspirin, ferrocene" - five by name, the
+rest counted. *Check structures* checks them all the same, each by its own
+atoms and bonds - no hydrogen is counted that is no atom of it - and says what
+it found, those with something found by name, each with what: "2 in 3D checked
+and left in the set: ferrocene, not checked: its bond orders are not known;
+nothing found in 1" - read on the card itself once the step has ended, whose
+state then has up to four lines. Where nothing is found in any, the line is
+short enough for two at every count: "2 of 2 kept · 2 in 3D: nothing found".
+Those with nothing are named in the line's tip (`clear3dNamed`). It sets none
+of them aside and passes none on: its exits hold drawings, and the molecules
+stay in the set they are in. A step that takes molecules in 3D alone refuses
+such a set as it is wired, and *Remove duplicates* as it runs, each in words.
+No entry of a set is ever passed over unsaid: `store/everyEntrySaid.test` walks
+every step of Meno's own with drawings, a molecule in 3D, one without its
+hydrogens and one with no atoms.
 
 ### Several wires into one input
 
@@ -1234,10 +1237,18 @@ stereoisomer is meant, and only of the structures that leave something open.
   chose it (`protonation_chosen`); its energy, and what a calculation said
   of it without them, are left out. One set aside by the answer has not
   failed (*Failed entries*). The molecule that came in is not
-  changed. Refused as before, with nothing asked: one whose bond orders are
-  not known, that has some of its hydrogens, or that has nothing to choose
-  (toluene); one with more than 24 forms, for which the hydrogens are added
-  on the page; and all inside a Repeat. Steps that pair entries (*Path
+  changed. One whose hydrogens can go on in one way only (toluene; the rule is
+  in WORKSPACE.md, *Hydrogens that can go on in one way only*) is not asked
+  about: it is given them (`hydrogensGiven`), inside a Repeat too and by a step
+  that works values out of each entry, and the step's line says what was added,
+  *Hydrogens added: C7H8*, each formula once and three at the most. The line is
+  kept with the run (`StepRunning.added`): a run opened again takes the entries
+  it was started with, and one that added none takes them without. Refused as
+  before, with nothing asked: one whose bond orders are not known, that has some
+  of its hydrogens, or that has no site to ask about and is not known to have
+  one way only (succinimide); one with more than 24 forms, for which the
+  hydrogens are added on the page; and, inside a Repeat, all that would be
+  asked about. Steps that pair entries (*Path
   search*, *Barrier*, *Optimise to a saddle point*) do not ask it, their
   geometries having to hold the same atoms.
 - **Electrons in no bond, paired or not.** *Check structures* with *Electrons
@@ -4673,7 +4684,10 @@ of its own, and Meno never chooses one for it.
   it, unsaid. Now each is counted, made and refused alike.
 
 The C=N's E/Z is left to the 3D structure: a molecule made in 3D from it
-has whichever the embedding places, as a single bond has its turn.
+has whichever the embedding places, as a single bond has its turn, and its
+card says that the side was not given (docs/WORKSPACE.md, *Atom numbers*).
+Where the drawing shows a side, the H on the N drawn as an atom, the 3D
+structure has that side; drawn as a formula again, it keeps it, its H drawn.
 
 ### A structure drawn's record (2026-10-22)
 
@@ -4871,10 +4885,12 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   with two wedges and two hashes. An octahedron drawn as three plain lines
   has its mark where its mirror image is the same compound: cis- and
   trans-[CoCl2(NH3)4]+. Fe(CO)5 and PtCl4 2-, one compound however their
-  groups stand, have none. The text is
+  groups stand, have none. An allene's hand is an `@` or `@@` on the
+  middle atom of its run, `CC=[C@]=CC`, and the cis or trans of three
+  double bonds in a row a `/` or `\` at each end. The text is
   SMILES as OpenSMILES specifies it, whether or not a program goes on to
   read the mark. What that SMILES does not
-  write - an axis, an odd cumulene's cis or trans, a square pyramid, which
+  write - a biaryl's axis or a square pyramid, which
   SMILES has no mark for, an octahedron in plain lines whose groups across
   tell something and whose mirror image is another compound (Co(gly)3), a
   plain X at a metal not surely square planar, which a tetrahedral one is

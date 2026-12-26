@@ -116,13 +116,13 @@ describe("each structure on a page says its own configuration, whatever the othe
     }
   });
 
-  it("an allene's axis too, by the page's identity and its MOL file: the copied SMILES writes no axis, beside another or alone", async () => {
+  it("an allene's axis too, by the page's identity, its MOL file and the copied SMILES", async () => {
     const page = opened([CHANGED.drawn(), drawnFromSmiles("CC=[C@]=CCCl")]);
     page.lengthen(0);
     const wanted = compound(`${CHANGED.is}.CC=[C@]=CCCl`);
     expect(wanted).not.toBe(compound(`${CHANGED.is}.CC=[C@@]=CCCl`));
-    expect(await whole(page.model())).toMatchObject({ identity: wanted, "MOL file": wanted });
-    expect(smilesToCopy(page.model()).left.length).toBeGreaterThan(0);
+    expect(await whole(page.model())).toEqual(all(wanted));
+    expect(smilesToCopy(page.model()).left).toEqual([]);
   });
 
   it("three, the middle one changed, and then the last: the first says what it said throughout", { timeout: measured(2_500) }, async () => {

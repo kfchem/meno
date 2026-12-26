@@ -190,6 +190,13 @@ function linkedAsWritten(r: Read): boolean {
   //  ./labelOnBonds `oniumWritten` -, no P with five bonds; five with a fluorine, or with two halogens or more, are)
   const heavy = (i: number) => many(i).filter((b) => /^(?:Cl|Br|I)$/.test(r.atoms[b.a === i ? b.b : b.a].el)).length;
   if (r.atoms.some((a, i) => (a.el === "P" || a.el === "As") && single(a, i) === 5 && a.used === 5 && heavy(i) === 1 && halogens(i) === 1)) return false;
+  // (nor three groups or more and one anion of a salt's - a triflate or another sulfonate, an acetate, a triflimide: PPh3OTf is a salt too)
+  const on = (i: number) => r.groups.filter((g) => g.on === i).map((g) => g.smiles);
+  const across = (i: number, from: number) => many(i).map((b) => (b.a === i ? b.b : b.a)).filter((j) => j !== from);
+  const sulfonyl = (i: number, from: number) => on(i).some((g) => /^\*S\(=O\)\(=O\)/.test(g)) || across(i, from).some((j) => r.atoms[j].el === "S" && many(j).filter((b) => b.order === 2).length === 2);
+  const acetyl = (i: number, from: number) => on(i).includes("*C(C)=O") || across(i, from).some((j) => r.atoms[j].el === "C" && many(j).some((b) => b.order === 2) && on(j).some((g) => /^\*C(?:$|\(F\))/.test(g)));
+  const anions = (i: number) => on(i).filter((g) => /^\*(?:OS\(=O\)\(=O\)|OC\(C\)=O$|\[?N\]?\(S\(=O\))/.test(g)).length + across(i, -1).filter((j) => (r.atoms[j].el === "O" && (sulfonyl(j, i) || acetyl(j, i))) || (r.atoms[j].el === "N" && on(j).filter((g) => /^\*S\(=O\)\(=O\)/.test(g)).length === 2)).length;
+  if (r.atoms.some((a, i) => (a.el === "P" || a.el === "As") && single(a, i) === 5 && a.used === 5 && !halogens(i) && anions(i) === 1)) return false;
   const near = (i: number) => r.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, b }] : b.b === i ? [{ to: b.a, b }] : []));
   return r.bonds.every((b) => {
     const el = r.atoms[b.a].el;

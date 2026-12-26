@@ -94,7 +94,7 @@ function asTheyLie(p: MatchDrawing, q: MatchDrawing): number[] | null {
  * comes first (`said`: the atom of `a` an atom of `b` is, by id - an atom map between the two); else Meno's match (lib/layout/morph
  * `matchedAtoms`), or what lies in one place in both (`asTheyLie`) where that is as much, nothing of it moving. And from either an atom
  * on: beside two that are one, two of one element left over are one too - the O of a C=O and of the C-OH it becomes -, those nearest one
- * another first.
+ * another first. And where a bond is broken, or made, between two atoms both have, it is the one the reaction breaks (`asReacts`).
  */
 export function atomsShared(a: Part, b: Part, said?: ReadonlyMap<number, number> | null): number[] | null {
   const [p, q] = [drawing(a), drawing(b)];
@@ -112,14 +112,14 @@ export function atomsShared(a: Part, b: Part, said?: ReadonlyMap<number, number>
         return i;
       }),
     );
-    if (told) return withLeftOver(p, q, told);
+    if (told) return asReacts(p, q, withLeftOver(p, q, told), told);
   }
   const many = (of: number[] | null) => of?.filter((i) => i >= 0).length ?? 0;
   const lying = enough(asTheyLie(p, q));
-  const still = lying && withLeftOver(p, q, lying);
+  const still = lying && asReacts(p, q, withLeftOver(p, q, lying));
   if (many(still) === Math.min(p.atoms.length, q.atoms.length)) return still;
   const matched = matchedAtoms(p, q);
-  const moved = matched && withLeftOver(p, q, matched);
+  const moved = matched && asReacts(p, q, withLeftOver(p, q, matched));
   return many(still) >= many(moved) ? still : moved;
 }
 
@@ -148,6 +148,57 @@ function withLeftOver(p: MatchDrawing, q: MatchDrawing, of: readonly number[]): 
     }
   }
   return out;
+}
+
+/** The elements that part from a carbon, or join one, as another of their kind comes to it or leaves it. */
+const PARTING: ReadonlySet<string> = new Set(["O", "S", "Se", "Te", "N"]);
+
+/** Each atom's place in the first's `count`, by its place in the second (`of`), the other way round. */
+const turned = (of: readonly number[], count: number): number[] => {
+  const back = Array<number>(count).fill(-1);
+  of.forEach((i, j) => {
+    if (i >= 0) back[i] = j;
+  });
+  return back;
+};
+
+/**
+ * `of` with each O, S or N that joined two atoms of `p`, apart in `q` with one of its element at each, as the one the reaction leaves it:
+ * where most of what it was bonded to still is; else away from an acyl carbon, whose bond a nucleophile breaks - a lactone's O stays with
+ * its alkyl carbon, an amide's N with the amine -; else, of two alike in that - an anhydride's, an epoxide's -, the one with nothing new
+ * on it, for the other came with the nucleophile. Not one that was said (`told`), nor to one that is an atom of `p` already.
+ */
+function parted(p: MatchDrawing, q: MatchDrawing, of: readonly number[], told: ReadonlySet<number>): number[] {
+  const out = [...of];
+  const [nearA, nearB] = [neighbours(p), neighbours(q)];
+  const acyl = (c: number) => p.atoms[c].el === "C" && p.bonds.some((b) => b.order === 2 && (b.a === c || b.b === c) && ["O", "S"].includes(p.atoms[b.a === c ? b.b : b.a].el));
+  p.atoms.forEach((x, i) => {
+    const j = out.indexOf(i);
+    if (j < 0 || told.has(i) || !PARTING.has(x.el)) return;
+    const ends = nearA[i].flatMap((c) => (out.includes(c) ? [{ c, near: nearB[out.indexOf(c)] }] : []));
+    const stand = (k: number) => {
+      const kept = ends.filter((e) => e.near.includes(k));
+      return [-kept.length, kept.filter((e) => acyl(e.c)).length, nearB[k].filter((n) => out[n] < 0 && q.atoms[n].el !== "H").length];
+    };
+    let best = { k: j, at: stand(j) };
+    for (const k of new Set(ends.flatMap((e) => e.near))) {
+      if (out[k] >= 0 || q.atoms[k].el !== x.el) continue;
+      const at = stand(k);
+      const first = at.findIndex((n, r) => n !== best.at[r]);
+      if (first >= 0 && at[first] < best.at[first]) best = { k, at };
+    }
+    out[j] = -1;
+    out[best.k] = i;
+  });
+  return out;
+}
+
+/** `of` as the reaction between the two has it, whichever way it is written (`parted`), and what is left over then beside those that are one; `told`: as it was said, which stays. */
+function asReacts(p: MatchDrawing, q: MatchDrawing, of: readonly number[], told: readonly number[] = []): number[] {
+  const saidOf = (all: readonly number[]) => new Set(all.filter((i) => i >= 0));
+  const there = parted(p, q, of, saidOf(told));
+  const back = parted(q, p, turned(there, p.atoms.length), saidOf(turned(told, p.atoms.length).filter((j) => j >= 0)));
+  return withLeftOver(p, q, turned(back, q.atoms.length));
 }
 
 /**

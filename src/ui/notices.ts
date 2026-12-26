@@ -16,8 +16,8 @@ const NOTICE_MS = 9000;
 /** A notice; its action, clicked, lets it go - unless it `keeps` it, to say in its place what came of it. `of`: the workspace it is about, by its tab; unset, the window's. */
 export type Notice = { id: string; title: string; text: string; action?: { label: string; run: () => void; keeps?: true }; stays?: boolean; of?: string };
 
-/** `closed`: a tab closed, what was said of its workspace goes. */
-type Notices = { notices: Notice[]; show: (n: Notice) => void; dismiss: (id: string) => void; closed: (tab: string) => void };
+/** `front`: the tab in front (./network/NetworkToasts says it). `closed`: a tab closed, what was said of its workspace goes. */
+type Notices = { notices: Notice[]; front: string | null; show: (n: Notice) => void; dismiss: (id: string) => void; closed: (tab: string) => void };
 
 /** The notices shown with the tab `front` in front: the window's, and those of its workspace. */
 export const noticesWith = (notices: readonly Notice[], front: string | null): Notice[] => notices.filter((n) => n.of === undefined || n.of === front);
@@ -29,6 +29,7 @@ const held: Notice[] = [];
 
 export const useNotices = create<Notices>((set, get) => ({
   notices: [],
+  front: null,
   show: (n) => {
     // (asked for while something is only tried: not shown, not held, no while begun - ./tried)
     if (triedNow()) return;

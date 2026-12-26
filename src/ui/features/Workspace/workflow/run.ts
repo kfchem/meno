@@ -37,7 +37,7 @@ import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMen
 import { answeredOnes, answersRan, asks, askedKept, MAPS, SEVERAL, type LeftAsked } from "./asked";
 import { CARRIER, UNSAID } from "./checkStructures";
 import type { OptionValues } from "../../../../lib/options";
-import { beside3dSaid } from "./beside3d";
+import { beside3dSaid, clear3dNamed } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
@@ -220,7 +220,8 @@ export function ranAs(doc: WorkspaceDocument, id: number, outcome: Outcome, key:
   if (!outcome.ok) return setRan(keepRun(doc, step, false), id, { at: w.now, ok: false, said: outcome.said, input: key, ...as });
   // (its room made for each molecule as it will be turned - as what it came from is, where it passed through: the caller's `turnsOf`)
   const turns = w.turnsOf?.(doc, id, step.kind, resultsOf(outcome, step.kind));
-  return setRan(withResults(keepRun(doc, step), step, outcome, w, turns), id, { at: w.now, ok: true, said: withWiresSaid(doc, step, outcome.said), input: key, ...as });
+  const named = clear3dNamed(step, inputOf(doc, id)?.molecules ?? []);
+  return setRan(withResults(keepRun(doc, step), step, outcome, w, turns), id, { at: w.now, ok: true, said: withWiresSaid(doc, step, outcome.said), ...(named ? { named } : {}), input: key, ...as });
 }
 
 /**

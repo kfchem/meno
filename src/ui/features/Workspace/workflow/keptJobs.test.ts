@@ -3,6 +3,7 @@ import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib
 import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
+import { readWorkflow } from "./saved";
 import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsNotFoundSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
@@ -77,6 +78,22 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(jobsNamedBy({ ...s, running: { ...run("a"), adopted: { b: 1 } }, ran: { ...s.ran!, held: run("c", J1), unaccounted: ["d"], adopted: { e: 1 } } }).sort()).toEqual([J1, J2, "a", "b", "c", "d", "e"].sort());
     const kept = await jobsToKeep([s], async () => here(folder("a")));
     expect([...kept.records.keys()]).toEqual([J1, J2]);
+  });
+
+  it("says a work folder of more than Meno looks at, once the file is opened again and saved without that folder - and asks for no file by a name none can have", async () => {
+    const unread: UnreadJobFile[] = [{ name: "work/c:run.out", size: null, role: "raw" }];
+    const first = await jobsToKeep([step(1, [J1])], async () => ({ ...here(folder("a"), unread), more: true }));
+    const left = [
+      { name: "work/c:run.out", size: 0, why: "not had" },
+      { name: "work", size: 0, why: "not had" },
+    ];
+    expect(first.records.get(J1)!.left).toEqual(left);
+    // (written, and read back)
+    const [opened] = readWorkflow(JSON.parse(JSON.stringify({ sets: [], wires: [], steps: [step(1, [J1], { ran: { ...step(1, [J1]).ran!, kept: [first.records.get(J1)!] } })] })))!.steps;
+    const asked: string[] = [];
+    const again = await jobsToKeep([opened], async (_, also) => (asked.push(...also), null), () => new Uint8Array(1));
+    expect(again.records.get(J1)!.left).toEqual(left);
+    expect(asked).toEqual(folder("a").map((f) => f.name));
   });
 
   it("keeps again, from the file it was opened from, a job not on this computer - and says what is not to be had", async () => {

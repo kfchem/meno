@@ -86,12 +86,16 @@ describe("Copy as SMILES", () => {
     const { store, said, about, clip } = await mounted();
     const c = (id: number, x: number, y: number) => ({ id, x, y, el: "C" });
     const chosen = (model: { atoms: { id: number }[]; bonds: { id: number }[] }) => store.setState({ model, fullModel: model, sel: { atoms: new Set(model.atoms.map((a) => a.id)), bonds: new Set(model.bonds.map((b) => b.id)) } } as never);
-    // (4-methylhexa-2,3-diene drawn one hand, its axis said by a wedge at its end: Meno's SMILES does not write an axis's)
-    const allene = (stereo: object) => ({
-      atoms: [c(1, 0, 0), c(2, 1.3, 0.75), c(3, 2.6, 0.75), c(4, 3.9, 0.75), c(5, 5.2, 0), c(6, 5.2, 1.5), c(7, 6.5, 2.25)],
+    // (4-methylhexa-2,3-diene, its axis said by a wedge at its end: written - and, that end in an AND group, both hands, which a SMILES does not state)
+    const allene = (stereo: object, group: object = {}) => ({
+      atoms: [c(1, 0, 0), c(2, 1.3, 0.75), c(3, 2.6, 0.75), { ...c(4, 3.9, 0.75), ...group }, c(5, 5.2, 0), c(6, 5.2, 1.5), c(7, 6.5, 2.25)],
       bonds: [{ id: 10, a: 1, b: 2, order: 1 }, { id: 11, a: 2, b: 3, order: 2 }, { id: 12, a: 3, b: 4, order: 2 }, { id: 13, a: 4, b: 5, order: 1, ...stereo }, { id: 14, a: 4, b: 6, order: 1 }, { id: 15, a: 6, b: 7, order: 1 }],
     });
     chosen(allene({ stereo: "up", narrow: 4 }));
+    await act(async () => void (await clip.copySmiles()));
+    expect(said).toEqual([]);
+    expect((await readClipboard(["text"]))?.text).toBe("CC=[C@@]=C(C)CC");
+    chosen(allene({ stereo: "up", narrow: 4 }, { stereoGroup: { kind: "and", n: 1 } }));
     await act(async () => void (await clip.copySmiles()));
     expect(said).toEqual(["Copy as SMILES: stereo drawn, not written here."]);
     expect(about).toEqual([[2, 3, 4]]);

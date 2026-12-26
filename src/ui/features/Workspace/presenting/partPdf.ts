@@ -16,6 +16,7 @@ import type { Box } from "../utils/extent";
 import { EVERYWHERE, leftOutOf } from "./notDrawn";
 import { draws, pagesShown, printPage, type PageDeps } from "./printPage";
 import { leftOutWords, titleOf } from "./slidesPdf";
+import { leftOutOfPrint } from "./usePrintFrame";
 
 /** The resolution molecules in 3D are drawn at, in dots to the inch of the PDF's page. */
 export const PART_DPI = 600;
@@ -45,7 +46,7 @@ export async function partPdf(part: Drawn, aromatic: PictureState, style: Drawin
     PART_DPI * factor,
   );
   const { bytes, notCarried } = await pdfOfPages([page.svg], deps, titleOf(path));
-  // (what has no form on paper yet, as of a slide: ./notDrawn)
-  const notDrawn = [...leftOutOf(part, "pdf"), ...page.missing];
-  return { bytes, said: leftOutWords({ notDrawn, refused: page.refused, notCarried }) };
+  // (what has no form on paper yet, ./notDrawn: said as of a print frame)
+  const said = [leftOutOfPrint({ ...page, undrawn: leftOutOf(part, "pdf") }), leftOutWords({ notDrawn: [], refused: [], notCarried })];
+  return { bytes, said: said.filter(Boolean).join(" ") || null };
 }

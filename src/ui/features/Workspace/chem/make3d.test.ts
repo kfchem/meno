@@ -18,7 +18,7 @@ import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
 import { blocksRead } from "./menoIsomers";
 import { biarylWedged } from "./testdata/axesDrawn";
-import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, formulaSaid, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -366,9 +366,24 @@ describe("a molecule in 3D drawn as a formula", () => {
   /** A periodate's five atoms, whose orders and charges its shape does not settle. */
   const unsettled = oxides("I", 1.03);
 
+  it("is drawn of one without its hydrogens that can take them in one way only, which is said: of the frame shown, tied by the atoms it has", async () => {
+    const asked = worker(true);
+    const { wholeWithoutH: _said, ...bent } = chain(3);
+    const frame = [0, 0, 0, 1.25, 0.85, 0, 2.5, 0, 0];
+    const propane = { ...bent, frames: [frame] };
+    const drawn = await formulaOf(async () => asked.chem, propane, 1);
+    expect([drawn.model.atoms.map((a) => a.el), drawn.model.bonds.map((b) => b.order), drawn.link.length, drawn.ordersUnknown, drawn.doubtful]).toEqual([["C", "C", "C"], [1, 1], 3, false, []]);
+    expect(drawn.unsaid).toEqual(["Hydrogens added: C3H8."]);
+    expect(formulaSaid(propane as never, drawn)).toBe("Hydrogens added: C3H8.");
+    // (in its other frame, in a line, it is not)
+    await expect(formulaOf(async () => asked.chem, propane, 0)).rejects.toThrow(/no hydrogens, or lacks some/);
+    expect([propane.atoms.length, asked.asked]).toEqual([3, []]);
+  });
+
   it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
     const asked = worker(true);
-    const { wholeWithoutH: _said, ...skeleton } = chain(2);
+    // (three carbons in a line, their bonds single: no propane stands so)
+    const { wholeWithoutH: _said, ...skeleton } = chain(3);
     await expect(formulaOf(async () => asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, or lacks some, so its charge and spin are not known/);
     expect(asked.asked).toEqual([]);
   });

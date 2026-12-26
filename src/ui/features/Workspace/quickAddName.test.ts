@@ -23,7 +23,7 @@ describe("Quick Add's field, where a plugin looks names up", () => {
   it("a SMILES alone: offered beside the lookup, and first; with no plugin for names, drawn as ever with no row", () => {
     expect(enterDoes(field("CCO", true), 0, false)).toBe("smiles");
     expect(field("CCO", true).rows).toBe(2);
-    expect(field("CCO", false)).toEqual({ offered: [], lookup: false, rows: 0 });
+    expect(field("CCO", false)).toEqual({ offered: [], lookup: false, rows: 0, first: 0 });
     expect(enterDoes(field("CCO", false), 0, false)).toBe("smiles");
   });
 
@@ -37,6 +37,22 @@ describe("Quick Add's field, where a plugin looks names up", () => {
     expect(field("  ", true).rows).toBe(0);
     // (several found on show: Enter draws the one chosen among them)
     expect(enterDoes(rows, 0, true)).toBe("found");
+  });
+
+  it('"EDTA", "DTT", "TNT", "HEPES": names first, the lookup chosen till another is, the peptide of those letters a row beside it; any other reading comes first', () => {
+    const begun = (typed: string, lookable = true) => {
+      const rows = field(typed, lookable);
+      return [rows.offered.map((r) => r.as).join(" "), enterDoes(rows, rows.first, false)];
+    };
+    for (const name of ["EDTA", "DTT", "TNT", "HEPES"]) expect([name, ...begun(name)]).toEqual([name, "peptide", "look up"]);
+    expect(enterDoes(field("EDTA", true), 0, false)).toBe("peptide");
+    // (nothing here looks names up: the one reading there is)
+    expect(begun("EDTA", false)).toEqual(["peptide", "peptide"]);
+    // (written in residues' own symbols, it is a peptide and no name)
+    expect(begun("H-Ala-Gly-OH")).toEqual(["peptide", "peptide"]);
+    expect(begun("CCCC")).toEqual(["smiles peptide", "smiles"]);
+    expect(begun("DMF")).toEqual(["label peptide", "named"]);
+    expect(begun("aspirin")).toEqual(["", "look up"]);
   });
 
   it("a SMILES with a metal's arrangement mark (@SP, @OH, a bare @): offered as a structure first, as any SMILES is - the lookup after it, never alone", () => {

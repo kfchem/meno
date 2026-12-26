@@ -36,6 +36,7 @@ export default function ExportCard({
   selected,
   known,
   skeletons,
+  hydrogensAdded,
   bare,
   said,
   measure,
@@ -55,6 +56,8 @@ export default function ExportCard({
   known: (ids: readonly number[]) => Partial<Record<Known, string | number>>;
   /** How many of the molecules in 3D, by their ids, are skeletons - their hydrogens not there (lib/chem/skeleton). */
   skeletons: (ids: readonly number[]) => number;
+  /** Of the skeletons among them, those that can take their hydrogens in one way only, which a writer given molecules writes with them: how many, and what is added, in words (chem/hydrogensOneWay). */
+  hydrogensAdded?: (ids: readonly number[]) => { count: number; said?: string };
   /** What is said of the skeletons among them as they are written, and whether the file marks them as such (utils/completeness `skeletonsWritten`). */
   bare: (ids: readonly number[], marked: boolean) => string | null;
   /** What a kind of file does not say of what is written as it is, in plain words over its options, a sentence for each thing; none where it says it all. */
@@ -78,7 +81,8 @@ export default function ExportCard({
   const values = chosen[writer.id] ?? valuesOf(writer.options, remembered[writeRole(writer.id)], known(given));
   const shown = optionsFor(writer, { drawing: what.drawn || what.reaction, molecules3d: what.solid });
   // (skeletons among what is written: a writer given one molecule - its charge and spin - takes none; Meno's write them as they are)
-  const lacking = writer.takes === "molecule" ? skeletons(given) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
+  const added = writer.takes === "molecule" ? hydrogensAdded?.(given) : undefined;
+  const lacking = writer.takes === "molecule" ? skeletons(given) - (added?.count ?? 0) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
   const refused = writer.takes === "molecule" && lacking > 0;
   // (a picture's size, measured once as its kind is first chosen: said once it is known)
   const picture = writer.options.some((o) => o.id === "width");
@@ -160,6 +164,11 @@ export default function ExportCard({
       {lacking > 0 && (
         <p role="note" className={`mb-3 text-xs ${refused ? "text-red-700" : "text-gh-gray"}`}>
           {refused ? skeletonWhy(lacking) : bare(selected, writer.id === "sdf")}
+        </p>
+      )}
+      {!refused && added?.said && (
+        <p role="note" className="mb-3 text-xs text-gh-gray">
+          {added.said}
         </p>
       )}
       {/* (what this kind cannot hold of it, and so leaves out: said before it is written, never silently) */}

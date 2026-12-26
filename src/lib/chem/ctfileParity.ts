@@ -32,7 +32,7 @@ export function atomParities(model: WriterModel): Map<number, 1 | 2 | 3> {
   if (!model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy")) return out;
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const degree = new Map<number, number>();
-  for (const b of model.bonds) for (const id of [b.a, b.b]) degree.set(id, (degree.get(id) ?? 0) + 1);
+  for (const b of model.bonds) if (ofTheStructure(b)) for (const id of [b.a, b.b]) degree.set(id, (degree.get(id) ?? 0) + 1);
   // (the end a wedge is narrow at, as the writer writes it: the one said, else the end with more bonds)
   const narrowOf = (b: WriterModel["bonds"][number]) =>
     b.narrow === b.a || b.narrow === b.b ? b.narrow : (degree.get(b.a) ?? 0) >= (degree.get(b.b) ?? 0) ? b.a : b.b;

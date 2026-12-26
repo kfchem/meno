@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { OptionValues } from "../../../../lib/options";
-import { beside3dSaid, foundIn3d } from "../workflow/beside3d";
+import { beside3dSaid, clear3dNamed, foundIn3d } from "../workflow/beside3d";
 import type { Check } from "../workflow/checkStructures";
 import { setEntries, setMolecules } from "../workflow/entries";
 import { wireRefusal, resultsOf } from "../workflow/flow";
@@ -60,7 +60,7 @@ const TOLD: Partial<Record<StepKind, OptionValues>> = {
   ensemble: { value: "energy" },
 };
 
-/** What becomes of each entry in 3D that goes into a step of `kind`: refused as it is wired, or not run, in words; else which of them no exit holds and the line does not name. */
+/** What becomes of each entry in 3D that goes into a step of `kind`: refused as it is wired, or not run, in words; else which of them no exit holds and neither the line nor its tip names. */
 async function walked(kind: StepKind, drawings: boolean): Promise<{ why: string } | { said: string; lost: string[] }> {
   const { doc, st, set } = page(drawings);
   const step = st().addStep(kind, "meno", 20, 0);
@@ -75,10 +75,10 @@ async function walked(kind: StepKind, drawings: boolean): Promise<{ why: string 
   if (kind === "onto-structures") st().connect({ set: st().addSet({ x0: -16, y0: -20, x1: -4, y1: 20 }) }, step, "results");
   await st().runStep(step);
   await vi.waitFor(() => expect(now().ran).toBeDefined(), { timeout: 5000 });
-  const { ok, said } = now().ran!;
+  const { ok, said, named = "" } = now().ran!;
   if (!ok) return { why: said };
   const out = resultsOf(doc.getState(), step).flatMap((b) => setEntries(setMolecules(doc.getState(), b), "molecules").map((e) => e.name));
-  return { said, lost: IN_3D.filter((n) => !out.includes(n) && !said.includes(n)) };
+  return { said, lost: IN_3D.filter((n) => !out.includes(n) && !said.includes(n) && !named.includes(n)) };
 }
 
 const OWN = MENO_DOES.filter((k) => kindInfo(k).takes.length);
@@ -106,13 +106,15 @@ describe("every entry that goes into a step", () => {
       );
     }, 20_000);
 
-  it("of molecules in 3D beside drawings, says each something was found in first, with what, then those with nothing", () => {
+  it("of molecules in 3D beside drawings, says each something was found in, with what, and counts those with nothing, whose names its tip has", () => {
     const step = { kind: "check-structures" as const, options: {} };
     const methanol = (name: string): Molecule3D => ({ ...in3d(name, METHANOL, "0-1 0-2 0-3 0-4 1-5"), id: 1 });
     const methyl = (name: string): Molecule3D => ({ ...in3d(name, "C 0 0 0; H 1.08 0 0; H -0.54 0.94 0; H -0.54 -0.94 0", "0-1 0-2 0-3"), id: 1 });
-    expect(beside3dSaid(step, [methanol("a")])).toBe("1 in 3D checked and left in the set, nothing found: a");
-    expect(beside3dSaid(step, [methanol("a"), methyl("m"), methanol("b")])).toBe("3 in 3D checked and left in the set: m, a radical: unpaired electrons on C; nothing found in 2: a, b");
-    expect(beside3dSaid(step, "abcdefg".split("").map(methanol))).toBe("7 in 3D checked and left in the set, nothing found: a, b, c, d, e and 2 more");
+    expect(beside3dSaid(step, [methanol("a")])).toBe("1 in 3D: nothing found");
+    expect(beside3dSaid(step, [methanol("a"), methyl("m"), methanol("b")])).toBe("3 in 3D checked and left in the set: m, a radical: unpaired electrons on C; nothing found in 2");
+    expect(clear3dNamed(step, [methanol("a"), methyl("m"), methanol("b")])).toBe("Checked in 3D and left in the set, nothing found: a, b");
+    expect([clear3dNamed(step, [methyl("m")]), clear3dNamed({ kind: "conformers", options: {} }, [methanol("a")])]).toEqual([null, null]);
+    expect(beside3dSaid(step, "abcdefg".split("").map(methanol))).toBe("7 in 3D: nothing found");
   });
 
   it("of a molecule in 3D, is checked by its own bonds, no hydrogen counted that is not there", () => {

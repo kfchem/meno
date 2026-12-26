@@ -168,8 +168,9 @@ describe("a step on a thing made again", () => {
     const steps: Thing[][] = [[{ structure: 1 }], [{ structure: 1 }, pic(1)], [of("cycle")(1)]];
     e.put(...steps.map((things) => ({ things })));
     e.state().replaceModel(drawn("NN"));
-    andBack(e, steps, [[pic(1)], [of("cycle")(1)]]);
-    expect(said).toEqual([TWO]);
+    // (a catalytic cycle is part of the drawing: ../document `AS_REPLACED`)
+    andBack(e, steps, [[pic(1)]]);
+    expect(said).toEqual([TWO.replace("2", "3")]);
   });
 });
 

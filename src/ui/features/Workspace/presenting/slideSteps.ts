@@ -415,8 +415,9 @@ function stepsSettled(doc: WorkspaceDocument, before: WorkspaceDocument): Worksp
  * marks it replaces gone - its own atoms may have the same ids, and stand for none of them.
  */
 export function withoutDrawing(doc: WorkspaceDocument): WorkspaceDocument {
-  const stays: readonly ThingKind[] = ["picture", "pdf", "text", "ink", "cycle"];
-  return putInPlace(doc, () => (doc.slides ?? []).flatMap((s) => namedOn<Thing>(s)).flatMap((t) => ("thing" in t && stays.includes(t.thing) ? [] : [{ was: [t], now: [] }])));
+  // (each kind as the page's own goes or stays: ../document `AS_REPLACED`)
+  const stays: Record<ThingKind, boolean> = { picture: true, pdf: true, text: true, ink: true, molecule: false, arrow: false, plus: false, caption: false, shape: false, cycle: false, relation: false };
+  return putInPlace(doc, () => (doc.slides ?? []).flatMap((s) => namedOn<Thing>(s)).flatMap((t) => ("thing" in t && stays[t.thing] ? [] : [{ was: [t], now: [] }])));
 }
 
 // --- the steps of a slide, changed ---------------------------------------------------

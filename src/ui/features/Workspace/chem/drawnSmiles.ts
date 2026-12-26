@@ -33,12 +33,13 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * not, being no bond of the structure (`ofTheStructure`), so that the
  * molecules it joins are written apart, after a dot; and each wedged
  * centre's @ or @@ and each double bond's cis or
- * trans, as Meno reads them of the drawing (`identityInputOf`, as a
+ * trans, an allene's hand and an odd cumulene's cis or trans, as Meno
+ * reads them of the drawing (`identityInputOf`, as a
  * structure's identity does); and how the donors of a centre of four, five
  * or six stand, where that tells one compound from another (`standings`):
  * cisplatin's @SP, a mirror image's @OH, a bipyramid's @TB - PtCl4 2-, which
- * every pairing writes alike, with none. Not written, and said (`left`): an
- * axis, an odd cumulene's cis or trans, a square pyramid, a plain X at a
+ * every pairing writes alike, with none. Not written, and said (`left`): a
+ * biaryl's axis, which SMILES has no mark for, a square pyramid, a plain X at a
  * metal not surely square planar, an octahedron
  * whose mirror image is another compound and not stated, where its donors
  * across tell something, centres drawn in an AND or OR group
@@ -51,7 +52,7 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * not stated, or it cannot be, nothing is, and why is said (`why`) - or,
  * `units` "as drawn", it is written once: for what is to write the drawing
  * again, never for what says which compound it is - and with no centre's
- * donors, which a rewrite does not draw again (conversation/rewriteDraft).
+ * donors, no axis and no odd cumulene's cis or trans, which a rewrite does not draw again (conversation/rewriteDraft).
  * A ring, a chain or a double bond bound to a metal at its middle is written
  * as the same compound drawn with a line to each of its atoms is
  * (./etaLines): one text for ferrocene, either way. A bond to the middle of
@@ -121,15 +122,18 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
     return [{ a1, a2, order: b.order, ...(isQuadruple(b) ? { quadruple: true as const } : {}), ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
-  const written = smilesWritten(atoms, bonds, 0, { groups });
+  // (each axis and odd cumulene, but where it is to write the drawing again, as a centre's donors)
+  const { axes = [], cumulated = [] } = input;
+  const written = smilesWritten(atoms, bonds, 0, { groups, ...(units === "counted" ? { axes, cumulated } : {}) });
+  const runsLeft = units === "counted" ? [...(written.unwritten.axes ?? []).map((k) => axes[k]), ...(written.unwritten.cumulated ?? []).map((k) => cumulated[k])] : [...axes, ...cumulated];
   const order = written.order.map((i) => shownAs(drawn.atoms[i].id));
   // (a ring's marks each say its one face: said by none of them, the ring is not written)
   const centresLeft = written.unwritten.centres.filter((i) => !byAtoms?.marks.has(drawn.atoms[i].id));
   const unsaid = new Set(written.unwritten.centres.map((i) => drawn.atoms[i].id));
   const ringsLeft = byAtoms ? [...byAtoms.left, ...facesShown(stood).flatMap(({ ring }) => (ring.some((a) => byAtoms.marks.has(a)) && ring.every((a) => !byAtoms.marks.has(a) || unsaid.has(a)) ? [ring] : []))] : [];
   // (what the drawing states and the text does not write, by atom and bond as drawn: a centre not written - in an AND or OR group, on a
-  //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and each axis's and odd cumulene's
-  //  bonds, which no SMILES writes; a bond within a label by the label's atom)
+  //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and the bonds of
+  //  each axis and odd cumulene not written; a bond within a label by the label's atom)
   const saysStanding = (m: number) => !!atoms[m].stands && !written.unwritten.centres.includes(m);
   const standingLeft = tells.filter((m) => !saysStanding(m));
   // (a square drawn with two wedges and two hashes, which state no configuration but how its groups stand: read, where that is written)
@@ -143,7 +147,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const leftBonds = new Set<number>();
   const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
   for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
-  for (const unit of [...(input.axes ?? []), ...(input.cumulated ?? [])]) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
+  for (const unit of runsLeft) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
   const left =
     notRead.length > 0 ||
     ringsLeft.length > 0 ||
@@ -151,8 +155,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     centresLeft.length > 0 ||
     standingLeft.length > 0 ||
     written.unwritten.bonds.length > 0 ||
-    !!input.axes?.length ||
-    !!input.cumulated?.length;
+    runsLeft.length > 0;
   return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
 

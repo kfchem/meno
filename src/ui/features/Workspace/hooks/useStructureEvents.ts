@@ -29,6 +29,7 @@ import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { textsPlace } from "../utils/textsPlace";
 import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
@@ -488,9 +489,9 @@ export function useStructureEvents(
       setImportError(null);
       return true;
     }
-    // a text: held in the workspace, its sheet on the page where it was dropped, shown in its column
+    // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column
     if (read.kind === "text") {
-      putTexts([read], at, again);
+      putTexts([read], at, again, free);
       return true;
     }
     // a record dropped: what it holds, beside what is drawn, selected
@@ -514,10 +515,11 @@ export function useStructureEvents(
     }
   };
 
-  /** Texts held in the workspace, their sheets on the page about `at`, the last shown in its column - and said where no plugin added tells what they are. */
-  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void) => {
+  /** Texts held in the workspace, their sheets on the page about `at`, in clear room there (utils/textsPlace; `opened`: `at` the middle of the view), the last shown in its column - and said where no plugin added tells what they are. */
+  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void, opened = false) => {
     if (!texts.length) return;
-    store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
+    const held = texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) }));
+    store.getState().addTexts(held, textsPlace(store.getState(), held, at, opened));
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
     const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";

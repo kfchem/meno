@@ -104,8 +104,8 @@ export type Atom = EditorAtom & {
    * with no wedge: it is read from where its bonds point (lib/layout/drawn).
    * False where a group was put at it by hand at a place that shows none
    * (projections/shownByPlace): it is open, with the page's mark, till a
-   * wedge says it, its group is put at a place that does, or Clean-up draws
-   * the structure anew.
+   * wedge says it or its group is put at a place that does - cleaned up,
+   * drawn flat and back too.
    */
   stereoCentre?: boolean;
   /**
@@ -159,7 +159,7 @@ export type FlatKept = {
   /** Which drawing it is of: one number for each drawing remembered, none other in its structure the same. */
   of: number;
   /** Where it was in the flat drawing - with its depth, whether it was a centre in space, and which way its label read there - given back. None: only looked at. */
-  was?: { x: number; y: number; z?: number; stereoCentre?: true; reads?: LabelSide };
+  was?: { x: number; y: number; z?: number; stereoCentre?: boolean; reads?: LabelSide };
   /** Where it lay as the chair was drawn: where it must lie still, as the chair lies, for the drawing to be given back - it is not the chair's to move. */
   still?: { x: number; y: number };
   /** One of the ring's atoms: its place round the ring, 0 to 5. */
@@ -1323,7 +1323,7 @@ export type StepRan = {
   asked?: AskedQuestion[];
   /** Those it met answered, each with the answer it carried out: what may be answered otherwise. None in a file of before they were kept. */
   answered?: AnsweredQuestion[];
-  /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
+  /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`), and each molecule in 3D checked beside drawings with nothing found (workflow/beside3d `clear3dNamed`): shown where the line is pointed at. */
   named?: string;
 };
 /**
@@ -1417,6 +1417,8 @@ export type StepRunning = {
   note?: string;
   /** How a step of two inputs paired them, where it is said on its line: "paired in order, by place", two conformer sets paired by their places (programs `programEntries`). */
   paired?: string;
+  /** What hydrogens were added to entries that came without theirs and could take them in one way only, as its line says it: "Hydrogens added: C7H8" (hydrogensAsked `hydrogensGiven`); none, where none were - and so taken again as it ran. */
+  added?: string;
   /** The entries its plugin refused as it prepared the others' jobs: each by its place among those that came in, and why - out of its Failed exit when it ends. */
   refused?: { entry: number; kind: FailureKind; why: string; aside?: true }[];
   /** Of a step that asks: the questions it left waiting, how many of what came in wait, those answered with what was chosen, the keys of all it met, and the answers it ran on - kept with the run when it ends, whatever is answered meanwhile. */

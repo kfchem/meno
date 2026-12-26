@@ -32,15 +32,15 @@ describe("texts that were read as another group, silently", () => {
     ["His", ["-His C6H8N3O2", "His- C6H8N3O"], ["His C6H9N3O2", "HIS HIS"]],
     ["Fru", [], ["Fru C6H12O6", "FRu FRu"]],
     ["ONp", ["ONp C6H4NO3"], []],
-    // (two capitals that are an element's symbol are that element: a line of one-letter symbols is not read)
-    ["AG", ["Ag Ag"], []],
+    // (two capitals that are an element's symbol are that element on an atom; whole, where they are nothing else, a line of one-letter symbols)
+    ["AG", ["Ag Ag"], ["H-Ala-Gly-OH C5H10N2O3"]],
   ])("%s", (typed, onAtom, whole) => {
     expect(rows(typed, "group")).toEqual(onAtom);
     expect(rows(typed, "molecule")).toEqual(whole);
   });
   it("leaves what is written otherwise as it was", () => {
     expect(["CyS", "PrO", "TrP", "AdO", "HSe", "HIS", "mes", "ONpe", "OPfp"].map(kept)).toEqual(["SCy", "OPr", "PTr", "OAd", "SeH", "HIS", "SMe", "ONpe", "OPfp"]);
-    expect([rows("CyS", "group"), rows("HIS", "molecule")]).toEqual([["SCy C6H11S"], ["HIS HIS"]]);
+    expect([rows("CyS", "group"), rows("HIS", "molecule")]).toEqual([["SCy C6H11S"], ["HIS HIS", "H-His-Ile-Ser-OH C15H25N5O5"]]);
   });
 });
 

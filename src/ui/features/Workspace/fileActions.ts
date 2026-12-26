@@ -54,6 +54,7 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, ty
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
+import { withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
@@ -91,6 +92,7 @@ import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
 import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
+import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
@@ -1114,16 +1116,16 @@ export async function pictureDrawn(part: Drawn, aromatic: PictureState, style: D
  */
 export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<{ level: number; svg: string }[]> {
   // (its words placed by their typefaces' own bold and italic, though one has not been on the page yet)
-  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, [], null, true);
+  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, [], null, "all");
   return svgOfLevels(layout, opts, letters);
 }
 
-/** The drawing laid out - once its typefaces' files are read, asked to be `placed` by them - and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
-export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null, placed = letters === "drawn") {
+/** The drawing laid out - once its typefaces' files are read, asked to be `placed` by them: the "own" ones its words name, or "all", the one that has the letters those have not among them - and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
+export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null, placed: false | "own" | "all" = letters === "drawn" ? "all" : letters && "own") {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
   const lay = () => seenLayout(model, aromatic, style, pictures);
-  const { layout, opts, reach } = placed ? await withLetters(lay) : lay();
+  const { layout, opts, reach } = placed ? await withLetters(lay, placed === "own") : lay();
   const factor = factorFor(wide, mmOfPx(svgSize(layout, opts).width));
   const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi * factor, reach);
   for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
@@ -1386,10 +1388,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
           const chosen = carriedOf(state, molecules);
           if (!chosen.length) throw new Error(`There is no molecule in 3D to write as ${writer.name}.`);
-          // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it - lib/chem/skeleton)
-          const skeletons = chosen.filter(isSkeleton).length;
+          // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it
+          //  - lib/chem/skeleton - unless it can take its hydrogens in one way only: written with them, as its card says)
+          const whole = chosen.map((m) => withHydrogensOneWay(m) ?? m);
+          const skeletons = whole.filter(isSkeleton).length;
           if (skeletons) throw new Error(skeletonWhy(skeletons));
-          const text = await (await readerClient(plugin)).write(writer.id, fileNameOf(path), [writtenOf(chosen, style3dOf(state))], options);
+          const text = await (await readerClient(plugin)).write(writer.id, fileNameOf(path), [writtenOf(whole, style3dOf(state))], options);
           await writeDocument(path, text);
           return;
         }
@@ -1409,7 +1413,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
             });
             await writeDocument(path, bytes);
-            if (said) useNotices.getState().show({ id: `not-in-the-pdf ${path}`, title: "Not in the PDF", text: said });
+            sayNotIn("Not in the PDF", said);
             return;
           }
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
@@ -1425,7 +1429,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           await writeDocument(path, made);
           // (what lies there and is not in it: said)
           const left = notInSvg({ left: leftOutOf(part ?? { ...drawn, pdfs: state.pdfs }, kind), missing });
-          if (left) useNotices.getState().show({ id: `not-in-the-${kind} ${path}`, title: `Not in the ${kind.toUpperCase()}`, text: left });
+          sayNotIn(`Not in the ${kind.toUpperCase()}`, left);
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)
@@ -1437,7 +1441,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (notWritten) useNotices.getState().show({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten });
         // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written)
         const apart = kind === "rxn" ? notInReaction(seenDrawing(drawn)) : null;
-        if (apart) useNotices.getState().show({ id: `not-in-the-rxn ${path}`, title: "Not in the RXN file", text: apart.said });
+        sayNotIn("Not in the RXN file", apart?.said ?? null);
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
         if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"));
         // (an SD file: the properties it could not write, or wrote under another name, said)

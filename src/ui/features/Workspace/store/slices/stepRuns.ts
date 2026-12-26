@@ -33,7 +33,8 @@ import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
 import { answerTo, ASIDE, asks, asksHydrogens, LEAVE, nothingAsked, questionMet, questionOf, questionOn, SEVERAL, type LeftAsked, type Open } from "../../workflow/asked";
-import { hydrogensAsked, type HydrogensNow } from "../../workflow/hydrogensAsked";
+import { hydrogensAsked, hydrogensGiven, type HydrogensNow } from "../../workflow/hydrogensAsked";
+import { isSkeleton } from "../../utils/completeness";
 import { entryRow, isomerOpen } from "../../workflow/entryRows";
 import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
@@ -1642,9 +1643,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!gives) return void fail(id, ON_DRAWN, at, key);
     const came = setEntries(input.molecules, input.holds);
     if (!came.length) return void fail(id, "Nothing came in", at, key);
-    // (how each without its hydrogens is protonated asked, the rest gone on with: workflow/hydrogensAsked)
+    // (each without its hydrogens that can take them in one way only given them, and said; how any other is protonated asked, the
+    //  rest gone on with: workflow/hydrogensAsked)
+    const { entries: given, added }: ReturnType<typeof hydrogensGiven> = asksHydrogens(step.kind) ? hydrogensGiven(came, input.molecules) : { entries: came };
     const asking = asksHydrogens(step.kind) && repeatHolding(d, id) == null;
-    const { entries, refused: aside, waits, left }: HydrogensNow = asking ? hydrogensAsked(came, input.molecules, { answers: step.answers }) : { entries: came, refused: [] };
+    const { entries, refused: aside, waits, left }: HydrogensNow = asking ? hydrogensAsked(given, input.molecules, { answers: step.answers }) : { entries: given, refused: [] };
     const toAnswer = waits ? `${waits} to answer` : "";
     if (!entries.length) return void bringIn(id, [], gives, { at, ok: true, said: toAnswer, input: key, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, [], [], left, plugin.id);
     // (skeletons, their hydrogens not there, refused before anything is sent: lib/chem/skeleton)
@@ -1681,7 +1684,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       id,
       entries.filter((_, i) => keep.has(i)),
       gives,
-      { at, ok: true, said: [`${keep.size} of ${entries.length} kept${calls}`, ...asideSaid(byAnswer.length), ...(toAnswer ? [toAnswer] : [])].join(" \u00b7 "), input: key, took, kind: step.kind, ...asideOf(byAnswer.length, entries.length - keep.size), ...(step.options ? { options: step.options } : {}) },
+      { at, ok: true, said: [`${keep.size} of ${entries.length} kept${calls}`, ...(added ? [added] : []), ...asideSaid(byAnswer.length), ...(toAnswer ? [toAnswer] : [])].join(" \u00b7 "), input: key, took, kind: step.kind, ...asideOf(byAnswer.length, entries.length - keep.size), ...(step.options ? { options: step.options } : {}) },
       entries.flatMap((e, i) => (keep.has(i) ? [] : answered.has(i) ? [withSaid(e, SET_ASIDE, answered.get(i)!)] : cannot.has(i) ? [{ ...e, failed: { kind: "refused" as const, why: cannot.get(i)! } }] : [e])),
       [],
       left,
@@ -1708,19 +1711,22 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (input.holds === "structures") return void fail(id, ON_DRAWN, at, key);
     const gives = givesFor(step.kind, input.holds);
     if (!gives) return void fail(id, ON_DRAWN, at, key);
-    const entries = setEntries(input.molecules, input.holds);
+    // (each without its hydrogens that can take them in one way only given them, and said: workflow/hydrogensAsked)
+    const { entries, added } = hydrogensGiven(setEntries(input.molecules, input.holds), input.molecules);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const options: OptionValues = stepValues(step, plugin.id);
     // (those that are not known whole - their bond orders, their hydrogens: set aside by name before anything is sent, never
     //  counted as the molecules they are not (entries `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
     //  what went wrong with it: each alone, the rest sent. `counted`, what the step's line counts it by)
     const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
-    const whyOf = new Map(input.molecules.map((m) => [m.id, notDescribedWhy(m)]));
+    const whyOf = new Map(input.molecules.map((m) => [m.id, { why: notDescribedWhy(m), bare: isSkeleton(m) }]));
     const notSent = new Map<number, { why: string; counted: string }>();
     const sendIdx: number[] = [];
     const given: (PluginEntry & { compound: number; degeneracy?: number })[] = [];
     for (const [i, e] of entries.entries()) {
-      const why = whyOf.get(e.from!);
+      const of = whyOf.get(e.from!);
+      // (one given its hydrogens has its bonds' orders known besides: nothing else is said against it)
+      const why = of?.bare && !e.skeleton ? null : of?.why;
       if (why) {
         notSent.set(i, { why, counted: why });
         continue;
@@ -1768,7 +1774,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       kept.push({ ...e, properties: { ...e.properties, ...Object.fromEntries(Object.entries(a.properties).map(([name, p]) => [name, workedOut(p, plugin)])) } });
     }
     const took = Date.now() - at;
-    bringIn(id, kept, gives, { at, ok: true, said: valuesSaid(kinds, kept.length, entries.length), input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, aside);
+    bringIn(id, kept, gives, { at, ok: true, said: [valuesSaid(kinds, kept.length, entries.length), ...(added ? [added] : [])].join(" \u00b7 "), input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, aside);
   }
 
   /** A step a plugin's program does: prepared by the plugin, a job for each entry, started - and waited for. */
@@ -1828,7 +1834,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (lone atoms alone - besides those refused: no job, nothing asked of its plugin - brought in at once)
     if (!sendIdx.length) {
       const refusedHere = [...skeletons.map((entry): Refusal => ({ entry, kind: "refused", why: skeletonWhy() })), ...unpaired.map(refusalOf)];
-      doc.amend((x) => setRunning(x, id, { at, input: key, options, jobs: [], kind: step.kind, passed: lone, ...asked, ...(refusedHere.length ? { refused: refusedHere } : {}) }), { unsaved: true });
+      doc.amend((x) => setRunning(x, id, { at, input: key, options, jobs: [], kind: step.kind, passed: lone, ...(taking?.added ? { added: taking.added } : {}), ...asked, ...(refusedHere.length ? { refused: refusedHere } : {}) }), { unsaved: true });
       return void (await finishStep(id));
     }
     // (the cores each job takes, as Settings says - unset, those jobs may use shared among its jobs, one for each entry
@@ -1975,7 +1981,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       return void fail(id, `It could not be started: ${message(e)}`, at, key);
     }
     if (gone(id)) return forgetStarted(jobs);
-    doc.amend((x) => setRunning(x, id, { at, input: key, options, jobs, kind: step.kind, ...(over ? { over } : {}), ...(note ? { note } : {}), ...(taking?.paired ? { paired: taking.paired } : {}), ...(refused.length ? { refused } : {}), ...(lone.length ? { passed: lone } : {}), ...asked }), { unsaved: true });
+    doc.amend((x) => setRunning(x, id, { at, input: key, options, jobs, kind: step.kind, ...(over ? { over } : {}), ...(note ? { note } : {}), ...(taking?.paired ? { paired: taking.paired } : {}), ...(taking?.added ? { added: taking.added } : {}), ...(refused.length ? { refused } : {}), ...(lone.length ? { passed: lone } : {}), ...asked }), { unsaved: true });
     set((prev) => ({ ...prev, jobsSeen: { ...prev.jobsSeen, ...Object.fromEntries(jobs.map((j): [string, JobSeen] => [j.id, { state: j.reused ? "done" : "waiting", created: at }])) } }));
     void lookAtJobs();
     await ended(id);
@@ -2328,7 +2334,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (and on the answers it ran on, whatever was answered since)
       const same = !snap && inputKey(d, { ...step, kind, options: run.options, ...(run.asks ? { answers: run.asks.answers } : {}) }, by) === run.input;
       // (taken now as the run took them: a kind of two inputs, its pairs - workflow/programs `programEntries`)
-      const now = !snap && same ? programEntries(d, id, kind, optionsOf(optionsFor(kind, by), run.options), run.asks?.answers, !!run.asks) : null;
+      const now = !snap && same ? programEntries(d, id, kind, optionsOf(optionsFor(kind, by), run.options), run.asks?.answers, !!run.asks, !!run.added) : null;
       const entries: SetEntry[] = snap ? snap.entries : now && !("why" in now) ? now.entries : [];
       const holds = snap?.holds ?? (now && !("why" in now) ? now.holds : input?.holds);
       const total = run.jobs.reduce((n, j) => n + j.entries.length, 0) + (run.refused?.length ?? 0) + (run.passed?.length ?? 0);
@@ -2563,7 +2569,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         !ok && failures.length && total === 1
           ? folded(failures[0].why)
           : [...(ok ? [found] : []), ...(passedLine ? [passedLine] : []), ...failuresLine(failures, total, !ok), ...asideSaid(aside), ...(stopped ? [stoppedSaid(stopped)] : []), ...(warned ? [`${warned} with warnings`] : []), ...(restarted ? [`${restarted === total ? (total === 1 ? "started" : "each started") : `${restarted} started`} from a failed run's geometry`] : [])].join(" \u00b7 ")
-      }${again ? ` \u00b7 ${again === run.jobs.length ? "Reused" : `${again} reused`}` : ""}${took_up ? ` \u00b7 ${took_up} adopted` : ""}${run.note && ok ? ` \u00b7 ${run.note}` : ""}${run.paired && ok ? ` \u00b7 ${run.paired}` : ""}${carried > 0 ? ` \u00b7 the ${PAIRED} ${carried === 1 ? "a pair" : `${carried} pairs`} carried replaced` : ""}${run.over ? ` \u00b7 ${run.over}` : ""}${run.asks?.waits ? ` \u00b7 ${run.asks.waits} to answer` : ""}`;
+      }${again ? ` \u00b7 ${again === run.jobs.length ? "Reused" : `${again} reused`}` : ""}${took_up ? ` \u00b7 ${took_up} adopted` : ""}${run.note && ok ? ` \u00b7 ${run.note}` : ""}${run.paired && ok ? ` \u00b7 ${run.paired}` : ""}${run.added ? ` \u00b7 ${run.added}` : ""}${carried > 0 ? ` \u00b7 the ${PAIRED} ${carried === 1 ? "a pair" : `${carried} pairs`} carried replaced` : ""}${run.over ? ` \u00b7 ${run.over}` : ""}${run.asks?.waits ? ` \u00b7 ${run.asks.waits} to answer` : ""}`;
       const keys = run.jobs.every((j) => j.key) ? { keys: run.jobs.map((j) => j.key!), gave: digests } : {};
       // (jobs adopted: taken as its result, with when - said, so that what came of them is never taken for checked)
       const adopted = run.adopted && Object.keys(run.adopted).length ? { adopted: run.adopted } : {};

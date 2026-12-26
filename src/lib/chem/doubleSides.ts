@@ -20,11 +20,12 @@
  * right, undefined centred.
  */
 import { ringSidesOf } from "./aromaticSides";
+import { ofTheStructure } from "./perception/graph";
 import { symmetryClasses } from "./perception/symmetry";
 import * as ownMath from "../ownMath";
 
 export type SideAtom = { x: number; y: number; el: string; charge?: number; hs?: number };
-export type SideBond = { a1: number; a2: number; order: number; doubleMode?: "auto" | "center" | "left" | "right" };
+export type SideBond = { a1: number; a2: number; order: number; doubleMode?: "auto" | "center" | "left" | "right"; hydrogen?: boolean };
 export type SideOptions = {
   /** A neighbour nearer the bond's line than this share of the bond's length counts on neither side (the style's). */
   doubleSideThreshold?: number;
@@ -58,11 +59,16 @@ function classesOf(atoms: readonly SideAtom[], bonds: readonly SideBond[]): numb
 
 /**
  * The side of each double bond whose side Meno chooses (`doubleMode` unset or "auto"), by its index in `bonds`: +1, -1 or
- * undefined (centred). A bond whose side the chemist picked is not in it.
+ * undefined (centred). A bond whose side the chemist picked is not in it. A hydrogen bond closes no ring and is no neighbour
+ * (perception/graph `ofTheStructure`): a double bond is drawn beside one as without it.
  */
 export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly SideBond[], opts: SideOptions = {}): Map<number, 1 | -1 | undefined> {
   const out = new Map<number, 1 | -1 | undefined>();
   if (!bonds.some((b) => b.order === 2 && (b.doubleMode ?? "auto") === "auto")) return out;
+  if (!bonds.every(ofTheStructure)) {
+    const own = bonds.flatMap((b, i) => (ofTheStructure(b) ? [i] : []));
+    return new Map([...doubleBondSides(atoms, own.map((i) => bonds[i]), opts)].map(([k, side]) => [own[k], side]));
+  }
   // A ring's double bond goes inside the ring - an aromatic ring's into the ring that shows as aromatic by it, since fused rings
   // share a bond and it can go into only one of them (aromaticSides)
   const ringSide = ringSidesOf(

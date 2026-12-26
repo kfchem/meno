@@ -229,6 +229,22 @@ describe("structure document operations", () => {
     expect(replaced.aromaticRings).toEqual({});
   });
 
+  it("clears the page of every kind of thing drawn on it as a file's drawing takes its place, and leaves the rest", () => {
+    // (one of each kind there is, whatever it holds: a kind added to the page fails here until it is said what becomes of it)
+    const kinds = Object.keys(ops.AS_REPLACED).filter((k) => k !== "model") as (keyof typeof ops.AS_REPLACED)[];
+    const d = { ...ethane(), ...Object.fromEntries(kinds.map((k) => [k, [{ id: 3 }]])), nextCycleId: 4 } as unknown as WorkspaceDocument;
+    const next = ops.replaceModel(d, { atoms: [], bonds: [] });
+    const left = kinds.filter((k) => (next[k] as unknown[] | undefined)?.length);
+    expect(left.sort()).toEqual(["conversations", "inks", "pdfs", "pictures", "slides", "texts", "textsLost"]);
+    expect([next.cycles, next.nextCycleId]).toEqual([[], 1]);
+  });
+
+  it("takes a catalytic cycle's steps from the slides with it", () => {
+    const step = (id: number, thing: "cycle" | "picture") => ({ id, motion: "in", things: [{ thing, id: 3 }], start: "click", seconds: 1 });
+    const d = { ...ethane(), cycles: [{ id: 3 }], pictures: [{ id: 3 }], slides: [{ id: 1, x: 0, y: 0, steps: [step(1, "cycle"), step(2, "picture")] }] } as unknown as WorkspaceDocument;
+    expect(ops.replaceModel(d, { atoms: [], bonds: [] }).slides![0].steps!.map((s) => s.id)).toEqual([2]);
+  });
+
   it("renumbers an appended structure so ids stay unique", () => {
     const d = ethane();
     const appended = ops.appendModel(d, {

@@ -145,7 +145,7 @@ export function withFlatKept(part: Model, ring: readonly number[], made: FromFla
     const i = inRing.get(id);
     const entry: FlatKept = { of };
     if (moved.has(id)) {
-      entry.was = { x: was.x, y: was.y, ...(was.z != null ? { z: was.z } : {}), ...(was.stereoCentre ? { stereoCentre: true } : {}), ...(was.reads ? { reads: was.reads } : {}) };
+      entry.was = { x: was.x, y: was.y, ...(was.z != null ? { z: was.z } : {}), ...(was.stereoCentre != null ? { stereoCentre: was.stereoCentre } : {}), ...(was.reads ? { reads: was.reads } : {}) };
       if (held.has(id)) entry.still = { x: now.x, y: now.y };
     } else entry.still = { x: was.x, y: was.y };
     if (i != null) entry.ring = i;
@@ -208,7 +208,7 @@ export function givenBack(part: Model, ring: readonly number[]): FromFlat | null
     if (!e.was) return rest;
     const { z: _z, stereoCentre: _c, reads: _r, ...plain } = rest;
     const p = to(e.was);
-    return { ...plain, x: p.x, y: p.y, ...(e.was.z != null ? { z: k === 1 ? e.was.z : e.was.z * k } : {}), ...(e.was.stereoCentre ? { stereoCentre: true } : {}), ...(e.was.reads ? { reads: e.was.reads } : {}) };
+    return { ...plain, x: p.x, y: p.y, ...(e.was.z != null ? { z: k === 1 ? e.was.z : e.was.z * k } : {}), ...(e.was.stereoCentre != null ? { stereoCentre: e.was.stereoCentre } : {}), ...(e.was.reads ? { reads: e.was.reads } : {}) };
   });
   const bondsOut: Bond[] = bonds.map(({ b, e }) => {
     const { stereo: _s, narrow: _n, ...plain } = letGo(b, of1);

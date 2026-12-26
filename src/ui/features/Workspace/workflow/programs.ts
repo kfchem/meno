@@ -27,7 +27,7 @@ import { convergedAt, convergedOf, heldSaid } from "./converged";
 import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
 import { inputOf, repeatHolding, type Flow } from "./flow";
 import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
-import { hydrogensAsked } from "./hydrogensAsked";
+import { hydrogensAsked, hydrogensGiven } from "./hydrogensAsked";
 import { matchAsks, type LeftAsked, type MatchAsks } from "./matchAsked";
 import type { OptionValues } from "../../../../lib/options";
 import type { WorkflowStep } from "../store/types";
@@ -939,8 +939,8 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
   });
 }
 
-/** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said; and, of one that asks, how many wait and what was asked. */
-type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string; aside?: true }[]; paired?: string; waits?: number; left?: LeftAsked };
+/** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said, and what hydrogens were added (hydrogensAsked `hydrogensGiven`); and, of one that asks, how many wait and what was asked. */
+type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string; aside?: true }[]; paired?: string; added?: string; waits?: number; left?: LeftAsked };
 
 /**
  * What a program step takes as its entries now, from the flow `d`: what
@@ -952,8 +952,11 @@ type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: n
  * (`answers`): how many wait, in none of its entries, and what was asked -
  * how each without its hydrogens is protonated too (workflow/hydrogensAsked),
  * unless a run that asked nothing is taken again as it was (`hydrogens`).
+ * One that can take its hydrogens in one way only has them, inside a Repeat
+ * too, and that is said (`added`) - unless a run that added none is taken
+ * again (`oneWay`).
  */
-export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"], hydrogens = true): ProgramEntries | { why: string } | null {
+export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"], hydrogens = true, oneWay = hydrogens): ProgramEntries | { why: string } | null {
   const ports = inputsOf(kind);
   const matching = matchAsks(asks(kind, options, SEVERAL) ? { answers } : undefined);
   if (kind === "saddle-point") return guessesWithSides(d, step, options, matching);
@@ -977,10 +980,11 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
   }
   const input = inputOf(d, step);
   if (!input || input.holds === "structures") return null;
-  const entries = jobEntries(kind, setEntries(input.molecules, input.holds), input.holds);
+  const came = jobEntries(kind, setEntries(input.molecules, input.holds), input.holds);
+  const { entries, added } = oneWay && asksHydrogens(kind) ? hydrogensGiven(came, input.molecules) : { entries: came };
   // (inside a Repeat nothing is asked: refused, as every skeleton was)
   const asking = hydrogens && asksHydrogens(kind) && repeatHolding(d, step) == null;
-  return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds };
+  return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds, ...(added ? { added } : {}) };
 }
 
 /**

@@ -16,6 +16,8 @@ import { nameOf, notDescribedWhy } from "./entries";
 
 /** How many molecules in 3D a step's line names, the rest counted. */
 const NAMED = 5;
+/** How many its line's tip names. */
+const TIP_NAMED = 30;
 
 /** A molecule in 3D as the checks read a structure (checkStructures `readOf`), by its own atoms and bonds: no hydrogen counted that is no atom of it. */
 export function readOf3d(m: Pick<Molecule3D, "atoms" | "bonds">): ReadStructure {
@@ -42,20 +44,31 @@ export function foundIn3d(m: Molecule3D, keep: ReadonlySet<Check>): string {
 
 /**
  * What a step's line says of the molecules in 3D beside the structures drawn it worked on, each by its name, else its place among them:
- * "2 in 3D not taken beside drawings: aspirin, ferrocene"; of *Check structures*, what it found, each with something found named
- * first, with what, then those with nothing: "3 in 3D checked and left in the set: salt, 2 parts; nothing found in 2: aspirin, ferrocene".
+ * "2 in 3D not taken beside drawings: aspirin, ferrocene"; of *Check structures*, what it found, each with something found by name,
+ * with what, those with nothing counted: "3 in 3D checked and left in the set: salt, 2 parts; nothing found in 2", "2 in 3D: nothing
+ * found" - a line its card holds whole. The names of those with nothing are in its tip (`clear3dNamed`).
  */
 export function beside3dSaid(step: Pick<WorkflowStep, "kind" | "by" | "options">, molecules: readonly Molecule3D[]): string | null {
   if (!molecules.length) return null;
-  const names = molecules.map((m, i) => nameOf(m) || `molecule ${i + 1}`);
-  const more = names.length > NAMED ? ` and ${names.length - NAMED} more` : "";
-  if (step.kind !== "check-structures") return `${names.length} in 3D not taken beside drawings: ${names.slice(0, NAMED).join(", ")}${more}`;
+  if (step.kind !== "check-structures") return `${molecules.length} in 3D not taken beside drawings: ${listed(molecules.map(called), ", ", NAMED)}`;
+  const { some, clear } = checked3d(step, molecules);
+  if (!some.length) return `${clear.length} in 3D: nothing found`;
+  return `${molecules.length} in 3D checked and ${LEFT_WITH}${listed(some.map((e) => `${e.name}, ${e.found}`), "; ", NAMED)}${clear.length ? `; nothing found in ${clear.length}` : ""}`;
+}
+
+/** The molecules in 3D *Check structures* found nothing in, by name, for its line's tip (`StepRan.named`): "Checked in 3D and left in the set, nothing found: aspirin, ferrocene". Null of any other step, and where there is none. */
+export function clear3dNamed(step: Pick<WorkflowStep, "kind" | "by" | "options">, molecules: readonly Molecule3D[]): string | null {
+  const clear = step.kind === "check-structures" ? checked3d(step, molecules).clear : [];
+  return clear.length ? `Checked in 3D and left in the set, nothing found: ${listed(clear.map((e) => e.name), ", ", TIP_NAMED)}` : null;
+}
+
+const called = (m: Molecule3D, i: number): string => nameOf(m) || `molecule ${i + 1}`;
+const listed = (said: readonly string[], by: string, most: number): string => `${said.slice(0, most).join(by)}${said.length > most ? ` and ${said.length - most} more` : ""}`;
+
+/** Each molecule in 3D by name with what the step's checks found in it: those with something, and those with nothing. */
+function checked3d(step: Pick<WorkflowStep, "kind" | "by" | "options">, molecules: readonly Molecule3D[]) {
   const own = stepValues(step);
   const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
-  const each = molecules.map((m, i) => ({ name: names[i], found: foundIn3d(m, keep) }));
-  const [some, clear] = [each.filter((e) => e.found !== "nothing found"), each.filter((e) => e.found === "nothing found")];
-  const listed = (said: readonly string[], by: string) => `${said.slice(0, NAMED).join(by)}${said.length > NAMED ? ` and ${said.length - NAMED} more` : ""}`;
-  const nothing = clear.length ? `nothing found${some.length ? ` in ${clear.length}` : ""}: ${listed(clear.map((e) => e.name), ", ")}` : "";
-  // (those something was found in first, each with what: what the card has room for)
-  return `${names.length} in 3D checked and ${some.length ? `${LEFT_WITH}${listed(some.map((e) => `${e.name}, ${e.found}`), "; ")}${nothing ? `; ${nothing}` : ""}` : `left in the set, ${nothing}`}`;
+  const each = molecules.map((m, i) => ({ name: called(m, i), found: foundIn3d(m, keep) }));
+  return { some: each.filter((e) => e.found !== "nothing found"), clear: each.filter((e) => e.found === "nothing found") };
 }

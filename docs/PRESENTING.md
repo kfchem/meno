@@ -463,8 +463,14 @@ does so on its way too.
   (docs/WORKSPACE.md, *Stacks of drawings*), or what lies in one place in
   both, of one element and bonded alike, where that is as much, nothing of it
   moving. Beside two atoms that are one, two of one element left over are one
-  too: the O of a C=O is that of the C-OH it becomes. An atom map between the
-  two puts a wrong match right.
+  too: the O of a C=O is that of the C-OH it becomes. An O, S or N between
+  two atoms, which the other structure has one of at each, goes as in the
+  reaction, opened or closed: where most of what it was bonded to still is;
+  else away from an acyl carbon (a lactone's O stays with its alkyl carbon, a
+  lactam's N with the amine); else it is the one with nothing new on it (an
+  epoxide's, an anhydride's: the other came with the nucleophile). An ester
+  that becomes its acid alone keeps its O: the drawing does not say which
+  bond broke. An atom map between the two puts a wrong match right.
 - **On its way**: what the two share is there all the way, turned as one the
   shorter way round. What only the first has goes in the first two fifths;
   then the letters that differ change; what only the second has comes in the

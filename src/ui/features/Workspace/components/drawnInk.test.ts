@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { devicePx } from "../pageGl/units";
-import { drawnInk, inkOnce } from "./drawnInk";
+import { drawnInk, inkOnce, inkStrength } from "./drawnInk";
 import { widenedMaterial } from "./instances";
 
 const opts = editorLayoutOptions(ACS_1996);
@@ -162,6 +162,19 @@ describe("the drawing's lines widened on the graphics card", () => {
       const f = shader.fragmentShader;
       expect(f).toContain("varying float vStrength;");
       expect(f.indexOf("diffuseColor.a *= vStrength;")).toBeGreaterThan(f.indexOf("#include <color_fragment>"));
+    }
+  });
+
+  it("is as strong as what it is drawn in from its first frame, its own thinning kept", () => {
+    for (const thin of [1, 0.4]) {
+      const m = widenedMaterial("y", { color: "#ffffff", transparent: true }).material;
+      inkOnce(m, thin);
+      inkStrength(m, 0);
+      expect(m.opacity).toBe(0);
+      inkStrength(m, 0.5);
+      expect(m.opacity).toBeCloseTo(0.5 * thin, 12);
+      inkOnce(m, thin);
+      expect(m.opacity).toBeCloseTo(0.5 * thin, 12);
     }
   });
 });
