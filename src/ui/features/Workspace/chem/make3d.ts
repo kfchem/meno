@@ -5,10 +5,12 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
-import { metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
+import { LIGANDS_NOT_STATED, metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
+import { repeatState } from "../../../../lib/chem/repeatCount";
+import { repeatsWhy, unitsWritten, WRITTEN_MOST, WRITTEN_MOST_3D } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { DrawingStyle } from "../../../../lib/chem/style";
@@ -23,9 +25,11 @@ import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../
 import { pageThreadsOf } from "../../../../lib/jobs";
 import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
+import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
+import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { hydrogenIsotope } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { isSkeleton } from "../utils/completeness";
 import { editorModelOf, processFileContent } from "../utils/io";
@@ -38,10 +42,20 @@ import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
+import { boundToMiddles, facesHeld, facesInSpace } from "./facesDrawn";
+import { FaceNotMade, facesMade } from "./facesMade";
+import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { unplacedLaidOut } from "./fromSmiles";
+import { formulaReadOff, MOST_DRAWN } from "./formulaReadOff";
+import { netCharge, type DrawingFrom3d, type NetCharge, type Unsaid } from "../../../../lib/chem/drawingFrom3d";
+import { metal } from "../../../../lib/chem/perception/elements";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { drawnBox } from "../../../../utils/importers";
+import { atomCalled, calledIn } from "./bondedOut";
 import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
@@ -77,11 +91,17 @@ export type Block = {
   atoms: number[];
   bonds: number[];
   part: Model;
+  /** The structure as it is drawn, where `part` is it with its repeat units written out; else `part` is. */
+  drawn?: Model;
   like?: Like;
   /** Its bonds from a metal to a star at a ring's, chain's or double bond's centre, by atom place in the block as written: the metal and the atoms (`centresIn`). */
   centres?: { metal: number; atoms: number[] }[];
+  /** The atoms its repeat units' further copies are of, by id (chem/repeatUnits): the block's after its drawing's own, each no atom of the drawing. */
+  copies?: number[];
   /** Its coordination bonds - drawn as a dative arrow or as a coordination bond, a donor's to its metal - by place among its bonds as written, each written from the atom that lends its pair. */
   coordination?: number[];
+  /** Its quadruple bonds, by place among its bonds as written, each written as a triple bond with the word on its two atoms (lib/chem/quadrupleSgroup). */
+  quadruple?: number[];
 };
 
 /**
@@ -95,7 +115,7 @@ export type Block = {
 export function blocksStill(blocks: readonly Block[], model: Model): boolean {
   // (a hydrogen bond drawn or taken away meanwhile changes no structure: no block holds one, `blocksOf`)
   const structure = { ...model, bonds: model.bonds.filter((b) => !b.hydrogen) };
-  return blocks.every((b) => groupShape(b.part, b.atoms) === groupShape(structure, b.atoms));
+  return blocks.every((b) => groupShape(b.drawn ?? b.part, b.atoms) === groupShape(structure, b.atoms));
 }
 
 /**
@@ -104,15 +124,32 @@ export function blocksStill(blocks: readonly Block[], model: Model): boolean {
  * 2026-10-13) - an element with the H it carries (C is CH4, O H2O, N NH3),
  * or a label Meno knows, written out as what it stands for (THF, DMSO,
  * MeOH, Et3N). A bare atom - Na+, Cl-, a lone metal, a label of nothing
- * known - is no molecule to make.
+ * known - is no molecule to make. Nor is one whose composition its
+ * drawing does not state (`notStatedWhy`), or that has more than `most`
+ * atoms drawn once its repeat units are written out.
  */
-export function standsForMolecule(part: Model): boolean {
-  if (notStatedIn(part).length) return false;
+export function standsForMolecule(part: Model, most = WRITTEN_MOST_3D): boolean {
+  return !notStatedWhy(part, most) && moleculeDrawn(part);
+}
+
+/** Whether a structure as drawn is a molecule, whatever its composition: any but a bare atom. */
+function moleculeDrawn(part: Model): boolean {
   if (part.bonds.length > 0) return true;
   if (part.atoms.length !== 1) return false;
   const [a] = part.atoms;
-  if (a.abbrev || !isElementSymbol(a.el)) return !!(a.abbrev || abbreviationOf(a.el));
+  if (a.abbrev || !isElementSymbol(a.el)) return !!a.abbrev || (!!abbreviationOf(a.el) && bondsWantedAlone(a.el) == null);
   return (undrawnHydrogens(part).get(a.id) ?? 0) > 0;
+}
+
+/**
+ * Why a structure's composition is not stated - a metal's ligands (lib/chem/ligandsNotStated), or how often a repeat unit comes
+ * (lib/chem/repeatCount; its units that cannot be written out within `most` atoms too) - in a sentence's end, and the state's name,
+ * where a step counts what it set aside; null where it is. What claims a composition asks this first: none is given where it says why.
+ */
+export function notStatedWhy(part: Model, most = WRITTEN_MOST): { why: string; state: string } | null {
+  if (notStatedIn(part).length) return { why: NOT_STATED_WHY, state: LIGANDS_NOT_STATED };
+  const why = repeatsWhy(part, most);
+  return why ? { why, state: repeatState(why) } : null;
 }
 
 /** The bare atoms among the structures that hold these atoms (`structuresIn`): left out of a 3D structure, one atom alone having none. */
@@ -120,14 +157,16 @@ export function bareAtomsOf(model: Model, atoms: Iterable<number>): Model["atoms
   return structuresIn(model, atoms)
     .filter((part) => !standsForMolecule(part))
     .map((part) => {
-      const unstated = notStatedIn(part)[0];
-      if (unstated) leftNotStated.add(unstated);
-      return unstated ?? part.atoms[0];
+      const metal = notStatedIn(part)[0];
+      const left = metal ?? part.atoms[0];
+      const why = notStatedWhy(part, WRITTEN_MOST_3D);
+      if (why) leftNotStated.set(left, metal ? { why: why.why } : { why: why.why, unit: true });
+      return left;
     });
 }
 
-/** The atoms `bareAtomsOf` gave for a structure left out because its ligands are not stated, not for one atom alone: what `bareWords` says of each. */
-const leftNotStated = new WeakSet<Model["atoms"][number]>();
+/** The atoms `bareAtomsOf` gave for a structure left out because its composition is not stated, not for one atom alone: why, and whether for its repeat units, which no one atom of it names. */
+const leftNotStated = new WeakMap<Model["atoms"][number], { why: string; unit?: true }>();
 
 /**
  * The atoms of a structure that are a metal whose ligands are not stated (lib/chem/ligandsNotStated): LnPd, MgX, or a metal an L
@@ -145,7 +184,10 @@ export function notStatedIn(part: Model): Model["atoms"] {
   return notStatedAt(labels, bonds).map((i) => part.atoms[i]);
 }
 
-/** Whether an atom left out of a 3D structure (`bareAtomsOf`) is a metal whose ligands are not stated, rather than one atom alone. */
+/** Why the structure an atom left out of a 3D structure (`bareAtomsOf`) stands for was left out, where its composition is not stated. */
+export const leftWhy = (a: Model["atoms"][number]): string | null => leftNotStated.get(a)?.why ?? (isNotStated(a) ? NOT_STATED_WHY : null);
+
+/** Whether an atom left out of a 3D structure (`bareAtomsOf`) stands for a structure whose composition is not stated, rather than for one atom alone. */
 export const isNotStated = (a: Model["atoms"][number]): boolean => leftNotStated.has(a) || (!a.list && !!metalNotStated(a.el));
 
 /** A bare atom as the chemist is told of it: its label and its charge - Na+, Cl−, Ca2+. */
@@ -160,9 +202,13 @@ function nameOf(a: Model["atoms"][number]): string {
  * else named, as counter-ions left out of a salt made in 3D.
  */
 export function bareWords(bare: Model["atoms"], madeAny: boolean): string {
-  const unstated = bare.filter(isNotStated);
+  const units = bare.filter((a) => leftNotStated.get(a)?.unit);
+  const unstated = bare.filter((a) => isNotStated(a) && !units.includes(a));
   const lone = bare.filter((a) => !isNotStated(a));
   const said: string[] = [];
+  // (a structure with repeat units by them, no one atom of it naming it: each reason once)
+  const others = madeAny || lone.length > 0 || unstated.length > 0;
+  for (const why of new Set(units.map((a) => leftNotStated.get(a)!.why))) said.push(others ? `A structure was left out: ${why}.` : `No 3D structure: ${why}.`);
   if (lone.length) said.push(madeAny || unstated.length ? `${bareNames(lone)} ${lone.length > 1 ? "were" : "was"} left out: one atom alone has no 3D structure.${madeAny ? takenAlong(lone) : ""}` : "One atom alone has no 3D structure.");
   if (unstated.length) said.push(`${bareNames(unstated)} ${madeAny || lone.length ? (unstated.length > 1 ? "were left out" : "was left out") : unstated.length > 1 ? "have no 3D structure" : "has no 3D structure"}: ${NOT_STATED_THEIR(unstated.length)}.`);
   return said.join(" ");
@@ -197,7 +243,8 @@ export function bareNames(bare: Model["atoms"]): string {
  * element to give.
  */
 export function asDrawn(part: Model): boolean {
-  if (standsForMolecule(part)) return true;
+  if (standsForMolecule(part, WRITTEN_MOST)) return true;
+  if (repeatsWhy(part)) return false;
   const [a] = part.atoms;
   return part.atoms.length === 1 && !a.abbrev && isElementSymbol(a.el);
 }
@@ -209,22 +256,41 @@ export function asDrawn(part: Model): boolean {
  */
 export function blocksOf(model: Model, atoms: Iterable<number>, keep: (part: Model) => boolean = standsForMolecule): Block[] {
   return structuresIn(model, atoms)
-    .filter(keep)
-    .map(blockOf);
+    .filter((part) => keep(part))
+    .map(countedBlockOf);
 }
 
 /** The structures `blocksOf` makes blocks of for these atoms, each as a part of the drawing, with nothing asked of them: what a 3D structure of them would make. */
 export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
-  return structuresIn(model, atoms).filter(standsForMolecule);
+  return structuresIn(model, atoms).filter((part) => standsForMolecule(part));
 }
 
-/** A structure drawn, as the plugin is asked about it (`blocksOf`). */
+/**
+ * A structure drawn as `blockOf` gives it, its repeat units there as often as their counts say (./repeatUnits): the drawing's own atoms
+ * first, in their order, as in any block; the copies after them (`copies`), each no atom of the drawing in what is made.
+ */
+function countedBlockOf(part: Model): Block {
+  const written = unitsWritten(part);
+  if ("why" in written || !written.atomOf.size) return blockOf(part);
+  const block = blockOf(written.model);
+  return {
+    ...block,
+    atoms: part.atoms.map((a) => a.id),
+    bonds: block.bonds.map((id) => written.bondOf.get(id) ?? id),
+    copies: written.model.atoms.slice(part.atoms.length).map((a) => written.atomOf.get(a.id)!),
+    drawn: part,
+  };
+}
+
+/** A structure drawn, as the plugin is asked about it (`blocksOf`): as it is drawn, a repeat unit once. */
 export function blockOf(part: Model): Block {
   // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
   //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
-  //  none, where the drawing sets none of its own)
-  const bare = !standsForMolecule(part);
-  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => ({ ...a, valence: a.valence ?? 0 })) } : part);
+  //  none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives
+  //  them, keeps its own)
+  const bare = !moleculeDrawn(part);
+  const hs = undrawnHydrogens(part);
+  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
   const index = molIndex(asked);
   // (a centre the drawing shows by depth alone - a cage in perspective, no wedge - given the wedge that says it, as a file is:
   //  chem/drawing `forFlatReaders`. It adds an H where the engine drew one, after every atom and bond of the part and its
@@ -233,9 +299,11 @@ export function blockOf(part: Model): Block {
   const centres = centresIn(molblock);
   // (a dative arrow or a coordination bond between two atoms - not a multi-centre bond's to its star, which is none of the molecule's bonds)
   const coordination = index.bonds.flatMap((b, i) => ((b.dative || b.coordination) && !b.endpoints?.length ? [i] : []));
+  const quadruple = index.bonds.flatMap((b, i) => (isQuadruple(b) ? [i] : []));
   return {
     ...(centres.length ? { centres } : {}),
     ...(coordination.length ? { coordination } : {}),
+    ...(quadruple.length ? { quadruple } : {}),
     molblock,
     // (the drawing's own atoms: the stars etaBound adds come after them, and are no atoms of the drawing)
     atoms: part.atoms.map((a) => a.id),
@@ -252,12 +320,13 @@ export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
 /**
  * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
  * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
- * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block. A lone D or T, hydrogen by its
+ * isotope's own symbol, is a part as a lone H is.
  */
 export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
   const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
   return structuresIn(model, atoms)
-    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .filter((part) => asDrawn(part) || (part.atoms.length === 1 && hydrogenIsotope.has(part.atoms[0].el)) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
     .map(etaBound);
 }
 
@@ -271,8 +340,10 @@ export type Open = { atoms: number[]; bonds: number[]; runs?: number[][]; groups
 
 /** What a block leaves open (chem/openStereo `isomersToMake`), in the drawing's ids. */
 export function openIn(block: Block, made: { open: OpenStereo; count: number; upTo?: true }): Open {
+  // (one of a repeat unit's copies by the atom it is a copy of: counted for each)
+  const drawn = [...block.atoms, ...(block.copies ?? [])];
   return {
-    atoms: made.open.left.atoms.map((i) => block.atoms[i]).filter((id) => id != null),
+    atoms: made.open.left.atoms.map((i) => drawn[i]).filter((id) => id != null),
     bonds: made.open.left.bonds.map((i) => block.bonds[i]).filter((id) => id != null),
     runs: made.open.left.cumulated.map((r) => r.map((i) => block.bonds[i]).filter((id) => id != null)).filter((r) => r.length > 0),
     groups: made.open.groups.groups.map((g) => ({ kind: g.kind, name: groupName(g) })),
@@ -347,6 +418,8 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
   const bondAt = new Map(bondsKept.map((i, k) => [i, k]));
   const places = (f: number[]) => kept.flatMap((i) => [f[3 * i] ?? 0, f[3 * i + 1] ?? 0, f[3 * i + 2] ?? 0]);
   const first = places(c.frames[0] ?? []);
+  // (the isotopes as the block says them, atom for atom, those of a label drawn out in it among them: the plugin's answer names none)
+  const isotopes = /\bMASS=|^M {2}ISO/m.test(block.molblock) ? (readMolfile(block.molblock)?.atoms.map((a) => a.mass) ?? []) : [];
   const renumbered = (r: Record<string, string> | undefined, at: Map<number, number>) =>
     Object.fromEntries(Object.entries(r ?? {}).flatMap(([k, v]) => (at.has(Number(k)) ? [[String(at.get(Number(k))), v]] : [])));
   const chosen = { atoms: renumbered(c.chosen.atoms, atomAt), bonds: renumbered(c.chosen.bonds, bondAt) };
@@ -360,22 +433,25 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
         ...(a.charge ? { charge: a.charge } : {}),
         // (a radical as drawn: the plugin's answer says none, and a triplet is no singlet)
         ...(i < block.part.atoms.length && block.part.atoms[i].radical ? { radical: block.part.atoms[i].radical } : {}),
+        ...(isotopes[i] ? { isotope: isotopes[i] } : {}),
         x: first[3 * k],
         y: first[3 * k + 1],
         z: first[3 * k + 2],
       };
     }),
-    // (a coordination bond as drawn: the CTfile's type, from the atom that lends its pair - the plugin's answer says single)
+    // (a coordination bond as drawn: the CTfile's type, from the atom that lends its pair - the plugin's answer says single; and a
+    //  quadruple bond as drawn, of order 3 and said to be one - the plugin's answer says triple)
     bonds: bondsKept.map((i) => {
       const [a1, a2] = [atomAt.get(c.bonds[i].a1)!, atomAt.get(c.bonds[i].a2)!];
-      return block.coordination?.includes(i) ? { a1, a2, order: COORDINATION_BOND } : { a1, a2, order: c.bonds[i].order };
+      if (block.coordination?.includes(i)) return { a1, a2, order: COORDINATION_BOND };
+      return { a1, a2, order: c.bonds[i].order, ...(block.quadruple?.includes(i) ? { quadruple: true as const } : {}) };
     }),
     // (each multi-centre bond one stick from the metal to its atoms' centre, the star no atom: utils/molecule3d withCentres)
     ...centresOf(block, atomAt),
     ...(c.frames.length > 1 ? { frames: c.frames.slice(1).map(places) } : {}),
     energies: c.energies,
-    drawnFrom: kept.map((i) => (i < block.part.atoms.length ? block.atoms[i] : null)),
-    drawnAs: signatureOf(block.part, block.atoms),
+    drawnFrom: kept.map((i) => block.atoms[i] ?? null),
+    drawnAs: signatureOf(block.drawn ?? block.part, block.atoms),
     conformerSet: true,
     // (a structure of several parts, each searched alone: no shares of the whole - chem/partsAlone)
     ...(c.partsAlone ? { partsAlone: true as const } : {}),
@@ -567,8 +643,8 @@ export function takenOnPage(
   }
   const pad = 0.4 * NOMINAL_BOND_LENGTH;
   for (const r of page.arrows) {
-    // (its ends and the corners it turns at)
-    const pts = arrowPoints(r);
+    // (its ends, each head's, and the corners it turns at)
+    const pts = arrowReach(r);
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
     boxes.push({ x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad });
@@ -707,12 +783,19 @@ type AtIsomer = { place: number | null };
  * of the others. They are made without it, and that is said on them
  * (`said`); asked for `one`, the next is made. The refusal stands, in the
  * words it came in, where none is left - the one a drawing states - and for
- * a group's halves.
+ * a group's halves. So it is where none of what came back has its metal on
+ * the face of a ring it is drawn on (chem/facesMade). Of such a drawing no
+ * half is another's reflection: that has the metal on the other face.
  */
 async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
-  let all = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
+  const isomers = async (of: "one" | "all") => {
+    const to = await isomersToMake(stereo, block.molblock, block.like, of, CONFORMERS_MS);
+    if (!to.halves?.some((h) => h?.mirrorOf != null) || !facesMade(block.part).any) return to;
+    return { ...to, halves: to.halves.map((h) => (h?.mirrorOf != null ? { turned: h.turned, name: h.name, plain: h.plain, words: h.plain } : h)) };
+  };
+  let all = await isomers(which);
   const refused = new Set<number>();
-  let first: ChemRefusal | undefined;
+  let first: ChemRefusal | FaceNotMade | undefined;
   for (;;) {
     const left = all.isomers.flatMap((_, i) => (refused.has(i) ? [] : [i]));
     if (first && !left.length) throw first;
@@ -722,9 +805,9 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
     try {
       return await make({ ...all, isomers: places.map((i) => all.isomers[i]), said }, at);
     } catch (e) {
-      if (!(e instanceof ChemRefusal) || at.place == null || all.halves) throw e;
+      if (!(e instanceof ChemRefusal || e instanceof FaceNotMade) || at.place == null || all.halves) throw e;
       // (asked for one: the others there are, only now that the first is refused)
-      if (!first && which === "one") all = await isomersToMake(stereo, block.molblock, block.like, "all", CONFORMERS_MS);
+      if (!first && which === "one") all = await isomers("all");
       first ??= e;
       refused.add(places[at.place]);
     }
@@ -789,10 +872,19 @@ async function conformersMade(
   const axesOf = axesBeside(block.molblock, made.open.read);
   // (which of those to make each configuration asked is: none for one's mirror image, which is asked for itself where that is refused)
   const placeOf = new Map<Configuration, number>(made.isomers.map((iso, i) => [iso, i]));
+  // (of each answer, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
+  const faces = facesMade(block.part);
   const once = async (molblock: string, isomers: Configuration[]) => {
     const holds = held(molblock);
     at.place = isomers.length === 1 ? (placeOf.get(isomers[0]) ?? null) : null;
-    if (!rounds) return (await chem.request("conformers", { ...searchedFor(molblock, isomers), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
+    if (!rounds) {
+      const { isomers: got } = await chem.request("conformers", { ...searchedFor(molblock, isomers), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS);
+      if (!faces.any || got.length !== isomers.length) return got;
+      return got.map((c, i) => {
+        at.place = placeOf.get(isomers[i]) ?? null;
+        return faces.found(faces.kept(c, isomers[i]));
+      });
+    }
     // (in rounds: each alone, as many as it needs, in what is left of the time the search takes at most - its first round always)
     const out: Omit<Conformers, "chosen">[] = [];
     for (const iso of isomers) {
@@ -800,11 +892,11 @@ async function conformersMade(
       const ask = async (n: number, draw: number) => {
         const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
         if (!c) throw new Error("the search gave nothing for a round");
-        return c as Conformers;
+        return faces.kept(c as Conformers, iso);
       };
       const asked = { ...rounds, draws: true, budget: SEARCH_BUDGET_MS - (Date.now() - start) };
       const { made: c, run } = await inRounds(ask, asked, (first) => roundsJudge(first, rounds.window));
-      out.push({ ...c, how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] });
+      out.push({ ...faces.found(c), how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] });
     }
     return out;
   };
@@ -979,6 +1071,8 @@ async function growthOf(
   const checks = madeChecksOf(block.molblock, holds);
   // (the axes each block asked of states, sent beside it - chem/menoIsomers `axesSent`)
   const axesOf = axesBeside(block.molblock, made.open.read);
+  // (of each round, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
+  const faces = facesMade(block.part);
   // (a structure of several parts: each part searched alone - chem/partsAlone)
   const parts = partsAlone(block.part, block);
   // (each search, and its judge, which makes what the page shows of it)
@@ -993,7 +1087,7 @@ async function growthOf(
       //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
       const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
-      return c as Conformers;
+      return faces.kept(c as Conformers, iso);
     };
     let judge: GrowingJudge | null = null;
     const self: { search?: RoundsSearch } = {};
@@ -1006,7 +1100,10 @@ async function growthOf(
     self.search = search;
     const l: Live = { search, rounds: r, judge: () => judge, let: () => judge?.end(), reflect, w };
     try {
-      await search.next();
+      // (none of its first rounds with the metal on the face drawn: the next asked, until one has it or the search ends)
+      let on = await search.next();
+      while (on && !search.made!.frames.length) on = await search.next();
+      faces.found(search.made!);
     } catch (e) {
       // (its first round failed: its judge, where one was made, let go with it - here, being none of the live ones yet)
       (judge as GrowingJudge | null)?.end();
@@ -1047,8 +1144,9 @@ async function growthOf(
       return "partsAlone" in theirs ? { ...c, partsAlone: true as const } : c;
     },
   });
-  // (a first look before the first rounds, where the structure is not small and not of parts searched alone: firstLookOf)
-  const k = parts ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
+  // (a first look before the first rounds, where the structure is not small and not of parts searched alone: firstLookOf - nor drawn with
+  //  its metal on one face of a ring, which none of a look's few may have)
+  const k = parts || faces.any ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
   const as = parts ? [] : await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
   const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
   // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)
@@ -1231,30 +1329,165 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
   return like;
 }
 
+/** A drawing of a molecule in 3D (`formulaOf`): which of its atoms each of the molecule's is - none for a hydrogen it does not draw - whether its bonds' orders are still unknown, what of the molecule it does not say, in a sentence each, and which of the molecule's atoms its places do not tell the orders at for certain (`doubtful`). */
+export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: boolean; unsaid: string[]; doubtful: number[] };
+
 /**
- * A molecule in 3D drawn as a formula, by Meno's own engine (as a SMILES is):
- * the frame it shows, its heavy atoms, wedged as it is in 3D - its bonds'
- * orders found where it has none (all single, as a file of coordinates
- * gives them) - laid out in the style of the drawing it goes into, where
- * one is given. And which of the formula's atoms each of its atoms is: none
- * for a hydrogen the formula leaves out (lib/chem/tiedAtoms); and whether
- * its orders, wanted, are still unknown - not found, and so drawn single. A
- * skeleton - its hydrogens not there - is not drawn: a formula says how
- * every atom is protonated, and a skeleton does not (lib/chem/skeleton).
+ * A molecule in 3D drawn as a formula, the frame it shows: read by Meno (lib/chem/drawingFrom3d: its orders, charges and configuration, from
+ * where its atoms are) and laid out through the one door, as a SMILES of it is (fromSmiles `unplacedLaidOut`), in the style of the drawing
+ * it goes into, where one is given. What the drawing does not say of the molecule is said beside it (`unsaid`), and where its orders
+ * are read but not for certain (`doubtful`). Where Meno does not tell
+ * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
+ * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
+ * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
+ * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton).
+ * Which of the formula's atoms each of the molecule's is, the reading itself says; of the plugin's answer it is read from both
+ * (lib/chem/tiedAtoms).
  */
-export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<{ model: Model; link: (number | null)[]; ordersUnknown: boolean }> {
-  const { drawn, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
+export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
+  if (m.atoms.length > MOST_DRAWN) throw new Error(`It has ${m.atoms.length.toLocaleString("en")} atoms, and a formula is drawn of a molecule of ${MOST_DRAWN} at the most.`);
+  if (isSkeleton(m)) throw new Error(skeletonWhy());
+  const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
+  const asked = async () => {
+    const chem = await plugin().catch(() => null);
+    return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
+  };
+  if (read.ordersUnknown) {
+    const drawn = await asked();
+    if (drawn && !drawn.ordersUnknown) return drawn;
+  }
+  let failed: unknown;
+  try {
+    const linked = (drawn: Model) => {
+      const link: (number | null)[] = m.atoms.map(() => null);
+      read.atoms.forEach((a, k) => (link[a.from] = drawn.atoms[k]?.id ?? null));
+      return link;
+    };
+    const faces = facesGivenIn3d(m, frame, model, linked(model));
+    const laid = await unplacedLaidOut({ model, input, faces: placedIn(model, faces) }, style);
+    // (never one with its metal on the other face: another molecule)
+    if (!laid.lost && facesHeld(faces, laid.model)) {
+      const link = linked(laid.model);
+      const id = (k: number) => model.atoms[k].id;
+      const said = (f: Unsaid["faces"][number]) => faces.some((g) => g.metal === id(f.metal) && g.ring.length === f.atoms.length && f.atoms.every((k) => g.ring.includes(id(k))));
+      // (and which way a metal's ligands turn round it, where the drawing shows it of each)
+      const shaped = read.input.shaped ?? [];
+      const hands = shaped.filter((x) => x.shape === "OC-6").length >= read.unsaid.hands.length && shaped.every((x) => laid.shown.has(x.metal)) ? [] : read.unsaid.hands;
+      const unsaid = { ...read.unsaid, hands, faces: read.unsaid.faces.filter((f) => !said(f)) };
+      return { model: laid.model, link, ordersUnknown: read.ordersUnknown, unsaid: [...unsaidWords(unsaid), ...unreadWords(m, read.unread)], doubtful: read.doubtful.map((i) => read.atoms[i].from) };
+    }
+    failed = new Error("Its drawing could not be laid out keeping its stereochemistry.");
+  } catch (e) {
+    failed = e;
+  }
+  console.warn("Meno's engine could not lay the molecule in 3D out", failed);
+  const drawn = read.ordersUnknown ? null : await asked();
+  if (drawn) return drawn;
+  throw failed;
+}
+
+/** The most atoms a sentence names; more are counted. */
+const NAMED = 6;
+/** Names as a sentence lists them: "C2", "C2 and C5", "O1, C4 and C5". */
+const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ` : "") + names[names.length - 1];
+/** What is said of a drawing's atoms whose bonds' orders the molecule's places do not tell for certain (`Formula` `doubtful`), which are selected on it; null, where there are none. */
+export function doubtfulWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, doubtful: readonly number[]): string | null {
+  if (!doubtful.length) return null;
+  const names = doubtful.map((i) => atomCalled(m, i));
+  const named = names.length > NAMED ? "" : `: ${listed(names)}`;
+  return `Bond orders not certain at ${names.length === 1 ? "one atom" : `${names.length} atoms`}${named}. ${names.length === 1 ? "It is" : "They are"} selected in the formula.`;
+}
+
+/** What is said of a molecule read with a charge its file does not give it: right as it may be, no file of coordinates tells an acetate from the radical of the same atoms. */
+export function chargeWords({ read, given, radical }: NetCharge): string {
+  const signed = (q: number) => (q > 0 ? `+${q}` : `${q}`);
+  return `Read with charge ${signed(read)}: the file gives ${given ? signed(given) : "none"}.${radical ? ` With ${given ? "that" : "none"}, this is a radical.` : ""}`;
+}
+
+/** What is said of the centres and double bonds a drawing leaves open, the molecule's places showing no configuration of theirs clearly (`DrawingFrom3d` `unread`): a sentence for each kind, naming them by its atoms as its card does (utils/stereoSaid). */
+export function unreadWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, { centres, doubles, axes }: DrawingFrom3d["unread"]): string[] {
+  const called = calledIn(m, m.atoms.map((_, i) => i));
+  const bond = ([a, b]: [number, number]) => `${called(a)}=${called(b)}`;
+  const of = (names: string[], kind: string, one: string, more: string) =>
+    names.length ? [`${names.length > NAMED ? `${names.length} ${kind}` : listed(names)} ${names.length === 1 ? one : more} in 3D, and ${names.length === 1 ? "is drawn without a configuration" : "are drawn without configurations"}.`] : [];
+  return [
+    ...of(centres.map(called), "stereocentres", "is nearly flat", "are nearly flat"),
+    ...of(doubles.map(bond), "double bonds", "is twisted nearly a right angle", "are twisted nearly a right angle"),
+    ...of(axes.map(bond), "allenes", "has the groups at its two ends nearly in one plane", "have the groups at their two ends nearly in one plane"),
+  ];
+}
+
+/** What a drawing of a molecule in 3D does not say of it, a sentence each. */
+export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran }: Unsaid): string[] {
+  const named = (els: readonly string[]) => [...new Set(els)].join(" and ");
+  return [
+    ...(charge ? [chargeWords(charge)] : []),
+    ...(axes ? [`The formula does not say which way the rings are turned about ${axes === 1 ? "one bond that holds" : `${axes} bonds that hold`} them.`] : []),
+    ...(metals.length ? [`The formula does not say how the groups on ${named(metals)} are arranged.`] : []),
+    ...(hands.length ? [`The formula does not say which way the ligands turn round ${named(hands)}.`] : []),
+    ...(faces.length ? [`The formula does not say on which face of its ring or chain ${named(faces.map((f) => f.el))} is.`] : []),
+    ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
+    ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
+    ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
+  ];
+}
+
+/**
+ * What is said once a molecule in 3D has been drawn, of its drawing: that its bonds are drawn single where their orders could not be had,
+ * which bonds' orders its places do not tell for certain, and what the drawing does not say of the molecule. Null where there is nothing.
+ */
+export function formulaSaid(m: Molecule3D, { ordersUnknown, unsaid, doubtful }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful">): string | null {
+  const doubt = doubtfulWords(m, doubtful);
+  return [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid].join(" ") || null;
+}
+
+/** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
+async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
+  const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
   // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)
-  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, drawn);
-  const link = at.map((i) => (i == null ? null : drawn.atoms[i].id));
+  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, answer);
+  const link = at.map((i) => (i == null ? null : answer.atoms[i].id));
+  // (its bonds from a metal to the middle of a ring, which the plugin's block does not carry: drawn as the drawing it was made from has them)
+  const drawn = boundToMiddles(answer, (m.centres ?? []).map((c) => ({ metal: link[c.metal] ?? -1, atoms: c.atoms.map((a) => link[a] ?? -1) })));
   // (its allenes' axes and odd cumulenes' cis or trans, which the plugin's block cannot carry, read from its places - and given to the
   //  layout as a SMILES's own reading gives them: else every such run would be drawn open, the molecule's own configuration lost)
   // (and the configuration the plugin read of it in 3D, where it sends it - not its drawing's wedges)
-  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration);
+  const faces = facesGivenIn3d(m, frame, drawn, link);
+  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration, [], placedIn(drawn, faces));
   // (its coordinates nobody's drawing: laid out as new - or, where it cannot be, kept as it came, its square-planar centres marked as a layout
   //  would mark them, and a run it shows other than the places give marked unsaid)
-  const model = await laidOut(drawn, style, given, undefined, true).catch(() => arrangementsMarked(runsAsCame(drawn, given)));
-  return { model, link, ordersUnknown };
+  //  (nor one with a metal on the other face of its ring, another molecule: the drawing as it came shows neither, and that is said)
+  const model = await laidOut(drawn, style, given, undefined, true)
+    .then((laid) => (facesHeld(faces, laid) ? laid : Promise.reject(new Error("a metal is on the other face of its ring"))))
+    .catch(() => arrangementsMarked(runsAsCame(drawn, given)));
+  const open = faces.filter((f) => !facesHeld([f], model)).map((f) => ({ el: drawn.atoms.find((a) => a.id === f.metal)!.el, metal: f.metal, atoms: f.ring }));
+  // (a charge it is read with that neither the file nor its run gives, said as of Meno's own reading)
+  const charge = ordersUnknown || m.calc?.charge != null || m.atoms.some((a) => metal.has(a.el)) ? null : netCharge(m.atoms, model.atoms);
+  return { model, link, ordersUnknown, unsaid: unsaidWords({ axes: 0, metals: [], hands: [], faces: open, ions: [], charge, oxygen: false, ran: null }), doubtful: [] };
+}
+
+/** A molecule's bonds in a frame, each of its bonds from a metal to the middle of a ring, a chain or a double bond (`centres`) as one to each of its atoms, as a file of coordinates has them: what the reading of it takes (lib/chem/heldIn3d `boundThrough`). */
+function boundAtomByAtom(m: Molecule3D, frame: number): ParsedBond[] {
+  const bonds = bondsAt(m, frame);
+  const joined = (p: number, q: number) => bonds.some((b) => (b.a1 === p && b.a2 === q) || (b.a1 === q && b.a2 === p));
+  const more = (m.centres ?? []).flatMap(({ metal: centre, atoms }) => (atoms.some((a) => joined(centre, a)) ? [] : atoms.map((a): ParsedBond => ({ a1: centre, a2: a, order: 1 }))));
+  return more.length ? [...bonds, ...more] : bonds;
+}
+
+/** Which face of each ring bound face-on with unlike groups its metal is on in 3D (chem/facesDrawn), by the drawing's atoms' ids (`link`: that of each of the molecule's). */
+function facesGivenIn3d(m: Molecule3D, frame: number, drawn: Model, link: readonly (number | null)[]): FaceHand[] {
+  const xyz = placesOf(m, frame);
+  const from = new Map(link.flatMap((id, i) => (id == null ? [] : [[id, i] as const])));
+  return facesInSpace(drawn, (id) => {
+    const i = from.get(id);
+    return i == null ? null : { x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] };
+  });
+}
+
+/** The same `faces` by their atoms' places in the drawing, as the layout is given them. */
+function placedIn(drawn: Model, faces: readonly FaceHand[]): FaceHand[] {
+  const place = new Map(drawn.atoms.map((a, i) => [a.id, i]));
+  return faces.map((f) => ({ ...f, metal: place.get(f.metal)!, ring: f.ring.map((id) => place.get(id)!) }));
 }
 
 /**
@@ -1265,8 +1498,8 @@ export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, 
  * not there - is refused here, for every caller: a drawing says how each
  * atom is protonated, and a skeleton does not (lib/chem/skeleton).
  */
-export type Drawable = Pick<Molecule3D, "atoms" | "bonds" | "frames" | "bondsFrom" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders" | "wholeWithoutH">;
-export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Promise<{ drawn: Model; ordersUnknown: boolean; configuration?: IsomerConfiguration }> {
+type Drawable = Pick<Molecule3D, "atoms" | "bonds" | "frames" | "bondsFrom" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders" | "wholeWithoutH">;
+async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Promise<{ drawn: Model; ordersUnknown: boolean; configuration?: IsomerConfiguration }> {
   if (isSkeleton(m)) throw new Error(skeletonWhy());
   // (the frame drawn: kept to the frames it has, as edit3d `placesOf`)
   const xyz = placesOf(m, frame);
@@ -1275,8 +1508,35 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
   const bonds = bondsAt(m, frame);
   const wanted = bonds.length > 0 && bonds.every((b) => b.order === 1);
   const { molblock, perceived, configuration } = await chem.request("drawing_of", { molblock: writeMolfile3d(atoms, bonds), perceive: wanted });
-  const drawn = editorModelOf((await processFileContent("formula.mol", molblock)).model);
+  const drawn = quadrupleFrom3d(editorModelOf((await processFileContent("formula.mol", molblock)).model), atoms, bonds);
   return { drawn, ordersUnknown: wanted && !perceived, ...(configuration ? { configuration } : {}) };
+}
+
+/**
+ * `drawn`, a molecule in 3D's formula, with each quadruple bond between two metals the molecule has said to be one, where the plugin's
+ * answer has a triple bond there and no word of it: and a valence it states of an atom of one, which counts that bond three, counting four
+ * (as utils/structureParsers reads a file). The answer has the heavy atoms in their order, and among them the hydrogens it keeps as atoms,
+ * as those of H2: heavy atom is matched with heavy atom, element for element, and where the two lists do not agree throughout, the formula
+ * stays as the answer has it.
+ */
+function quadrupleFrom3d(drawn: Model, atoms: readonly { el: string }[], bonds: Molecule3D["bonds"]): Model {
+  const four = bonds.filter((b) => isQuadruple(b) && readsQuadruple(atoms[b.a1].el, atoms[b.a2].el));
+  if (!four.length) return drawn;
+  // (deuterium, D in 3D, is an H of its mass in the answer)
+  const isHeavy = (a: { el: string }) => a.el !== "H" && a.el !== "D" && a.el !== "T";
+  const heavy = atoms.flatMap((a, i) => (isHeavy(a) ? [i] : []));
+  const came = drawn.atoms.filter(isHeavy);
+  if (came.length !== heavy.length || came.some((a, k) => a.el !== atoms[heavy[k]].el)) return drawn;
+  const id = new Map(heavy.map((i, k) => [i, came[k].id]));
+  const pairs = new Set(four.flatMap((b) => [`${id.get(b.a1)},${id.get(b.a2)}`, `${id.get(b.a2)},${id.get(b.a1)}`]));
+  const unsaid = drawn.bonds.filter((b) => b.order === 3 && !b.quadruple && pairs.has(`${b.a},${b.b}`));
+  if (!unsaid.length) return drawn;
+  const more = (atom: number) => unsaid.filter((b) => b.a === atom || b.b === atom).length;
+  return {
+    ...drawn,
+    atoms: drawn.atoms.map((a) => (a.valence != null && more(a.id) ? { ...a, valence: a.valence + more(a.id) } : a)),
+    bonds: drawn.bonds.map((b) => (unsaid.includes(b) ? { ...b, quadruple: true as const } : b)),
+  };
 }
 
 /**

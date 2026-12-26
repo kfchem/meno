@@ -5,6 +5,7 @@
  */
 import type { Cumulated, Tetrahedral } from "./stereo";
 import type { LabelSide } from "./names";
+import type { FaceHand } from "../chem/perception/faceHands";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
@@ -62,6 +63,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   cumulated?: readonly Cumulated[];
   /** Which of a metal's donors are across from each other, where that is given (`Arranged`): identity's, not the layout's. */
   arrangements?: readonly Arranged[];
+  /** Which face its metal is on of each ring bound face-on whose groups make the two faces unlike, where that is known (chem/perception/faceHands). */
+  faces?: readonly FaceHand[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
   /** Every ring system drawn flat, its centres marked, never as a solid seen in space (*Perspective* *Flat* asks it, engine `ringsLaidFlat`): an instruction to the layout. */
@@ -744,7 +747,7 @@ const SQUARE_PLANAR: Record<string, number> = { Pt: 2, Pd: 2, Au: 3, Rh: 1, Ir: 
 /**
  * A metal with four bonds - bound to no pi system's centre and to no other metal, and no chelate's (two of its donors joined other
  * than through it) - as the drawing makes it: whether it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I), the state
- * counted plainly: a donor whose valence is full without its bond to the metal counts nought, one the bond completes one, the
+ * counted plainly: a donor whose valence is full without its bond to the metal, and a carbene's carbon, counts nought, one the bond completes one, the
  * metal's own charge added; a state not counted plainly is not sure); whether its four donors are ends; and whether they can be
  * arranged round it in more than one way (two and two, two and one and one, four different - told apart as ligands, `donorKinds`).
  * Null for any other atom.
@@ -787,7 +790,8 @@ export function squarePlanarMetal(v: FourView, a: number, valence: (el: string, 
       if (others < full) state += (full - others) / (metals.length + 1);
       continue;
     }
-    if (others >= full) continue;
+    // (a carbene's C, drawn on a plain line with two bonds of its own and no H - an N-heterocyclic one's between its N's: its pair lent, nought)
+    if (others >= full || (v.el(d) === "C" && v.order(a, d) === 1 && !v.charge(d) && !v.hs(d) && v.neighbours(d).length === 3 && others === 2)) continue;
     if (others + 1 === full) state++;
     else return { sure: false, ends, open };
   }

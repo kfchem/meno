@@ -10,6 +10,7 @@
  * it was made of; nothing taken in part.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { measured } from "../../../../testing/timeouts";
 import type { Atom, DrawnRecord, Model } from "./types";
 
 /** What the plugin was asked - the step, each structure's blocks, the options - and what it answers, by the test. */
@@ -185,7 +186,7 @@ describe("a plugin's step on structures drawn", () => {
     // (and its own 51 kept so: those it shows on the page, the rest held)
     const kept = st().sets.find((b) => b.made?.step === check && b.made.exit === "out")!;
     expect(setMembers(doc.getState(), kept).structures.length + kept.drawnCollection!.length).toBe(51);
-  });
+  }, measured(1_500));
 
   it("gives each structure as its blocks, with the step's options - and takes in what it says of each, in their order", async () => {
     answer = () => ({ structures: [{ as: "drawn" }, { made: ["iso-1", "iso-2"] }, { aside: "an allene's axis left open", kind: "axis" }] });

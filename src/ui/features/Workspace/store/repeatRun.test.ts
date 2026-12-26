@@ -102,6 +102,21 @@ describe("a Repeat run pass by pass", () => {
     expect(held()).toEqual(now);
   });
 
+  it("run again with nothing changed, makes its passes again: Again or Done left empty by its last run ends nothing", async () => {
+    // (known by hand: two waters pass twice and leave at the third pass, or are both still going round after two - run once or three times)
+    for (const [options, said, out, reached] of [
+      [{}, "3 passes \u00b7 2 done", 2, 2],
+      [{ repeat: "times", times: 2 }, "2 passes \u00b7 0 done \u00b7 2 still going round, out by Out", 2, 2],
+    ] as const) {
+      const { st, r, exit } = page(options);
+      for (let run = 1; run <= 3; run++) {
+        await st().runStep(r);
+        expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: true, said });
+        expect(["out", "reached"].map((id) => setMolecules(st(), st().sets.find((b) => b.id === exit(r, id))!).length)).toEqual([out, reached]);
+      }
+    }
+  });
+
   it("run again and failing on its way, keeps the run before with This pass as that run left it", async () => {
     const { st, r, f, exit } = page({ repeat: "times", times: 2 });
     const passes = () => ["out", "reached"].map((id) => setMolecules(st(), st().sets.find((b) => b.id === exit(r, id))!).map((m) => props(m, PASS)));

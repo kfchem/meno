@@ -23,9 +23,10 @@ export type EntryAtom = { el: string; isotope?: number; charge?: number; radical
  * A bond between two atoms by their number, from 0, with its order - and,
  * where it is a coordination bond (a ligand's donor to a metal, as drawn or
  * as a reader knows it), so: a restraint keeps such a bond as one, not as a
- * covalent bond of its order.
+ * covalent bond of its order. A quadruple bond is of order 3, and said so
+ * (lib/chem/perception/graph `isQuadruple`).
  */
-export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true };
+export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true; quadruple?: true };
 
 /**
  * Where an entry's atoms are: none (a graph, as a generator may give), its

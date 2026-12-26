@@ -54,7 +54,7 @@ const NAMES = {
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides" | "relations" | "selPushes">>;
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides" | "shapes" | "relations" | "selPushes">>;
 
 /** How many of the slides selected are print frames (slides with a paper: presenting/printFrames), where the slides are known. */
 const framesSelected = (st: Held): number => (st.slides ? st.slides.filter((s) => s.paper && st.selSlides.has(s.id)).length : 0);
@@ -182,8 +182,11 @@ export function menuScope(st: Held, given: ScopedKind, id: number): MenuScope {
   // (words that are a compound's number - Number compounds writes them - said to be one: "This number", "2 numbers")
   const words = kind === "caption" && st.captions ? new Map(st.captions.map((c) => [c.id, c])) : null;
   const numbers = !!words?.get(id)?.number && [...st.selCaptions].every((c) => words!.get(c)?.number);
-  const name = (k: ScopedKind, n: number): string => (k === "caption" && numbers ? (n === 1 ? "number" : "numbers") : NAMES[k][n === 1 ? 0 : 1]);
-  const thing = `This ${name(kind, 1)}`;
+  // (shapes that are brackets, and no others: "These brackets", "2 pairs of brackets")
+  const brackets = kind === "shape" && !!st.shapes?.some((s) => s.id === id && s.kind === "brackets") && st.shapes.every((s) => s.kind === "brackets" || !st.selShapes.has(s.id));
+  const name = (k: ScopedKind, n: number): string =>
+    k === "caption" && numbers ? (n === 1 ? "number" : "numbers") : k === "shape" && brackets ? (n === 1 ? "pair of brackets" : "pairs of brackets") : NAMES[k][n === 1 ? 0 : 1];
+  const thing = brackets ? BRACKETS_SAID : `This ${name(kind, 1)}`;
   const held = counts(st);
   // (the selection is the one thing: it alone - a bond selected alone, its atoms not with it; a bond with its two atoms is "2 atoms, 1 bond")
   const alone = held.length === 1 && held[0][0] === kind && held[0][1] === 1 && (kind !== "bond" || st.sel.bonds.has(id));
@@ -231,6 +234,13 @@ export function partsScope(chosen: { atoms: readonly number[]; bonds: readonly n
   const ofKind = said(kind, held[0]?.[1] ?? 1);
   const alone = held.length === 1 && held[0][1] === 1;
   return { menu: "mixed", thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
+}
+
+const BRACKETS_SAID = "These brackets";
+
+/** The first line of the menu of a repeat unit's brackets, which act on them alone. */
+export function unitScope(): MenuScope {
+  return { menu: "thing", thing: BRACKETS_SAID, count: BRACKETS_SAID, more: false, ofKind: "1 pair of brackets", whole: false };
 }
 
 /**

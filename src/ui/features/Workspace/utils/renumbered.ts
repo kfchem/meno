@@ -27,12 +27,14 @@ export const ATOM: Carried<Atom> = {
   typed: SAME,
   color: SAME,
   highlight: SAME,
+  weight: SAME,
   seen: SAME,
   // (an arrangement not given names the neighbours it was said of)
   unsure: (unsure, to) => ({ ...unsure, as: arrangementRenumbered(unsure.as, (id) => to.atoms.get(id)) }),
   stack: APART,
   joined: APART,
   magnified: SAME,
+  level: SAME,
   // (told apart within a structure; its places are the page's as it was then)
   flatKept: SAME,
 };

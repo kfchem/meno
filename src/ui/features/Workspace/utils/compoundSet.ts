@@ -20,7 +20,11 @@
  *   (the maintainer's ruling): each number set under it, or, for a number
  *   that stands for its family alone ("12" for 12a, 12b), each member the
  *   PDF's text names that has no drawing of its own, else the number
- *   itself - once every page has been read, as a compound's card shows it;
+ *   itself - once every page has been read, as a compound's card shows it.
+ *   Where the PDF states what a number's R is ("4a, R = Me"), its row is
+ *   that structure, the group filled in and marked as one to check
+ *   (./statedGroups) - a compound of its own, one row with any drawing of
+ *   the same structure;
  * - a structure in a figure that is a picture is left out (numbers read
  *   from pictures are not taken yet), and one not read is said, not made
  *   a row.
@@ -32,6 +36,7 @@ import type { Box } from "../../../../lib/pdf/figures";
 import type { CompoundSource, Model } from "../store/types";
 import { marksBetween, wordAt, type PageText } from "../../../../lib/pdf/text";
 import type { LabelPlace } from "./compoundIndex";
+import { filledIn } from "./filledMarks";
 import { mentionAt } from "./compoundMentions";
 import { familyOf, isVariableLabel } from "./pageStructures";
 import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
@@ -48,6 +53,12 @@ export type CompoundRow = { key: string; model: Model; sources: CompoundSource[]
 /** What a set of a PDF's compounds holds, as far as its pages have been read: its rows, and the numbered structures that could not be read. */
 export type CompoundRows = { rows: CompoundRow[]; unread: { label: string; page: number }[] };
 
+/**
+ * A row before its doubts are said (`doubtsSaid`): whether what it shows is a family's drawing with its groups filled in
+ * (`shownFilled`), and, by each source of such a drawing, what was filled in for it (`filledFor`).
+ */
+export type RowRead = CompoundRow & { shownFilled: boolean; filledFor: ReadonlyMap<CompoundSource, string> };
+
 /** A box as a reference holds one: each side to a hundredth of a point, as Meno writes a number. */
 const boxOf = (b: Box | PdfRegion["box"]): [number, number, number, number] => b.map((v) => Math.round(v * 100) / 100) as [number, number, number, number];
 
@@ -61,13 +72,14 @@ export function regionOf(text: string | undefined): PdfRegion | null {
 }
 
 /** Whether a drawing shows a variable group (pageStructures `isVariableLabel`): a family's generic drawing. */
-const generic = (m: Model) => m.atoms.some((a) => isVariableLabel(a.el));
+export const generic = (m: Model) => m.atoms.some((a) => isVariableLabel(a.el));
 
 /**
  * A PDF's compounds as rows (see above): from every number of its index with the structure it is set by (`places`, in the PDF's order),
  * and each structure it draws with no number (`label` empty: its place its drawing's own),
  * what each structure reads as (`readOf`: none where it is not read), and, for a number that stands for its family alone, the members its
- * text names (`named`) - asked only once the whole PDF has been read (`whole`).
+ * text names (`named`) - asked only once the whole PDF has been read (`whole`); and what a number's own structure is where its
+ * drawing is its family's and the PDF states its groups (`filled`: none where it states none - "wait" where a page not read yet may).
  */
 export function compoundRows(
   pdf: string,
@@ -75,7 +87,21 @@ export function compoundRows(
   readOf: (place: LabelPlace) => StructureRead | null,
   whole: boolean,
   named: (family: string) => readonly Named[] = () => [],
+  filled: (place: LabelPlace, label: string) => StructureRead | "wait" | null = () => null,
 ): CompoundRows {
+  const { rows, unread } = rowsRead(pdf, places, readOf, whole, named, filled);
+  return { rows: doubtsSaid(rows, (at) => pagesSaid(rowPages(at))), unread };
+}
+
+/** A PDF's compounds as rows (`compoundRows`), their doubts not said yet: for the rows of several PDFs, joined first (./compoundsJoined). */
+export function rowsRead(
+  pdf: string,
+  places: readonly { label: string; place: LabelPlace }[],
+  readOf: (place: LabelPlace) => StructureRead | null,
+  whole: boolean,
+  named: (family: string) => readonly Named[] = () => [],
+  filled: (place: LabelPlace, label: string) => StructureRead | "wait" | null = () => null,
+): { rows: RowRead[]; unread: CompoundRows["unread"] } {
   const unread: CompoundRows["unread"] = [];
   // (each drawing once - one may carry several numbers - in the PDF's order, with its numbers in theirs)
   const drawings = new Map<string, { place: LabelPlace; read: StructureRead; labels: { label: string; place: LabelPlace }[] }>();
@@ -104,8 +130,16 @@ export function compoundRows(
   }
   for (const d of drawings.values()) if (!generic(d.read.model)) for (const l of d.labels) if (l.label) drawnOwn.add(l.label);
   const rows = new Map<string, CompoundRow>();
-  const add = (key: string, model: Model, source: CompoundSource) => {
-    const row = rows.get(key) ?? rows.set(key, { key, model, sources: [] }).get(key)!;
+  // (the rows shown as a family's drawing filled in; and, by each source of such a drawing, what was filled in for it)
+  const shownFilled = new Set<CompoundRow>();
+  const filledFor = new Map<CompoundSource, string>();
+  const add = (key: string, model: Model, source: CompoundSource, isFilled = false) => {
+    const had = rows.get(key);
+    const row = had ?? rows.set(key, { key, model, sources: [] }).get(key)!;
+    if (isFilled) filledFor.set(source, model.atoms.flatMap((a) => a.unsure?.said.flatMap((w) => filledIn(w) ?? []) ?? []).filter((w, i, all) => all.indexOf(w) === i).join(", "));
+    if (!had && isFilled) shownFilled.add(row);
+    // (a structure the PDF draws whole somewhere is shown as it is drawn there, not as its family's drawing filled in)
+    if (had && !isFilled && shownFilled.delete(row)) row.model = model;
     if (!row.sources.some((s) => s.at === source.at && s.label === source.label && s.named === source.named)) row.sources.push(source);
   };
   for (const d of drawings.values()) {
@@ -124,35 +158,59 @@ export function compoundRows(
       for (const l of d.labels) add(base, read.model, source(l));
       continue;
     }
-    // (a family's generic drawing: a row for each number it stands for, the same drawing on each)
+    // (a family's generic drawing: a row for each number it stands for - its own structure, where the PDF states its groups, else the
+    //  same drawing on each)
+    const addMember = (l: { label: string; place: LabelPlace }, from: CompoundSource) => {
+      const own = from.label ? filled(l.place, from.label) : null;
+      if (own === "wait") return;
+      add(own?.identity ?? (from.label ? `${base} #${from.label}` : base), own?.model ?? read.model, from, !!own);
+    };
     for (const l of d.labels) {
       if (!l.place.generic) {
-        add(l.label ? `${base} #${l.label}` : base, read.model, source(l));
+        addMember(l, source(l));
         continue;
       }
       // (a number standing for its family alone: each member the text names with no drawing of its own, else the number itself - only
       //  once every page is read, where a member's own drawing, or its name, may yet be)
       if (!whole) continue;
       const members = named(l.label).filter((m) => familyOf(m.label) === l.label && !drawnOwn.has(m.label));
-      if (!members.length) add(`${base} #${l.label}`, read.model, source(l));
+      if (!members.length) addMember(l, source(l));
       const firstOf = new Map<string, Named>();
       for (const m of members) if (!firstOf.has(m.label)) firstOf.set(m.label, m);
-      for (const m of firstOf.values()) add(`${base} #${m.label}`, read.model, { ...source(l), label: m.label, named: refText({ ...m.at, box: boxOf(m.at.box) }) });
+      for (const m of firstOf.values()) addMember(l, { ...source(l), label: m.label, named: refText({ ...m.at, box: boxOf(m.at.box) }) });
     }
   }
-  // (a number on two rows - set under two structures that are not the same: each of its sources there unsure)
-  const all = [...rows.values()];
-  const rowsOf = new Map<string, CompoundRow[]>();
-  for (const r of all) for (const s of r.sources) if (s.label) rowsOf.set(s.label, [...new Set([...(rowsOf.get(s.label) ?? []), r])]);
-  for (const r of all)
-    r.sources = r.sources.map((s) => {
-      const others = s.label ? rowsOf.get(s.label)!.filter((o) => o !== r) : [];
-      if (!others.length) return s;
-      const pages = [...new Set(others.flatMap((o) => o.sources.filter((x) => x.label === s.label).map((x) => sourcePage(x))))].filter((p): p is number => p != null);
-      const also = `${s.label} also numbers a different structure${pages.length ? ` (${pagesSaid(pages)})` : ""}`;
-      return { ...s, unsure: s.unsure ? `${s.unsure}; ${also}` : also };
-    });
+  const all = [...rows.values()].map((r) => ({ ...r, shownFilled: shownFilled.has(r), filledFor: new Map(r.sources.flatMap((x) => (filledFor.has(x) ? [[x, filledFor.get(x)!] as const] : []))) }));
   return { rows: all, unread };
+}
+
+/**
+ * Rows with why each is to check said on its sources: a number whose groups were filled in, on the row of a structure drawn whole under
+ * other numbers alone; and a number on two rows, the places the other row has it given in words (`said`). `held`: the sources of rows
+ * not worked out now, each with the row they are on where that is one of these - a number there counts, their own doubts as they were.
+ */
+export function doubtsSaid(rows: readonly RowRead[], said: (places: readonly CompoundSource[]) => string, held: readonly { sources: readonly CompoundSource[]; row: RowRead | null }[] = []): CompoundRow[] {
+  // (a number whose groups were filled in, on the row of a structure drawn whole under other numbers alone: the tie is what was filled in - to check)
+  const all = rows.map((r) => {
+    if (r.shownFilled) return { of: r, sources: r.sources };
+    const drawnAs = new Set(r.sources.flatMap((s) => (s.label && !r.filledFor.has(s) ? [s.label] : [])));
+    return { of: r, sources: r.sources.map((s) => (r.filledFor.has(s) && !drawnAs.has(s.label!) ? { ...s, unsure: [s.unsure, `${s.label} with ${r.filledFor.get(s)}`].filter(Boolean).join("; ") } : s)) };
+  });
+  // (a number on two rows - set under two structures that are not the same: each of its sources there unsure)
+  const lists: { of: RowRead | null; sources: readonly CompoundSource[] }[] = [...all, ...held.map((h) => ({ of: h.row, sources: h.sources }))];
+  const listsOf = new Map<string, typeof lists>();
+  for (const l of lists) for (const n of new Set(l.sources.flatMap((s) => (s.label ? [s.label] : [])))) listsOf.set(n, [...(listsOf.get(n) ?? []), l]);
+  return all.map(({ of, sources }) => ({
+    key: of.key,
+    model: of.model,
+    sources: sources.map((s) => {
+      const others = s.label ? listsOf.get(s.label)!.filter((l) => l.of !== of) : [];
+      if (!others.length) return s;
+      const at = said(others.flatMap((l) => l.sources.filter((x) => x.label === s.label)));
+      const also = `${s.label} also numbers a different structure${at ? ` (${at})` : ""}`;
+      return { ...s, unsure: s.unsure ? `${s.unsure}; ${also}` : also };
+    }),
+  }));
 }
 
 /** Every compound's number a page's text mentions (utils/compoundMentions `mentionAt`), each with the region of its first line: for a family's members, named. */
@@ -185,6 +243,22 @@ export const rowNumbers = (sources: readonly CompoundSource[]): string[] => [...
 /** A row's pages, from 1, each once, in the order of its sources. */
 export const rowPages = (sources: readonly CompoundSource[]): number[] => [...new Set(sources.flatMap((s) => sourcePage(s) ?? []))];
 
+/** A row's places by its PDFs, by SHA-256, each once in the order of its sources: that PDF's sources, and their pages from 1. */
+export function rowPdfs(sources: readonly CompoundSource[]): { pdf: string; sources: CompoundSource[]; pages: number[] }[] {
+  const of = new Map<string, CompoundSource[]>();
+  for (const s of sources) {
+    const pdf = regionOf(s.at)?.pdf;
+    if (pdf) of.set(pdf, [...(of.get(pdf) ?? []), s]);
+  }
+  return [...of].map(([pdf, own]) => ({ pdf, sources: own, pages: rowPages(own) }));
+}
+
+/** What a PDF is called where it is no longer on the page: only among others that are. */
+export const PDF_GONE = "a PDF no longer on the page";
+
+/** Places in several PDFs as a row says them, each PDF by its name (`names`, by SHA-256): "paper.pdf, p. 3; SI.pdf, p. 5 \u00b7 also p. 7". */
+export const placesSaid = (sources: readonly CompoundSource[], names: Readonly<Record<string, string>>): string => rowPdfs(sources).map((p) => `${names[p.pdf] ?? PDF_GONE}, ${pagesSaid(p.pages)}`).join("; ");
+
 /** Numbers as a reader orders them: by the numbers in them, then their letters - 2 before 10, 4a before 4b before 5. */
 const naturally = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
@@ -198,18 +272,26 @@ export function rowNumberKey(sources: readonly CompoundSource[]): string | null 
  * A row's place in its PDF as its rows are put in order by where they are
  * drawn: the first page that draws it, then where on that page - top down,
  * then left to right, to a tenth of a point - as one number to order by;
- * none where no source names a place.
+ * none where no source names a place. Of several PDFs (`pdfs`, in their
+ * order), the first PDF's places before the next's.
  */
-export function rowPlaceKey(sources: readonly CompoundSource[]): number | null {
+export function rowPlaceKey(sources: readonly CompoundSource[], pdfs: readonly string[] = []): number | null {
   let first: number | null = null;
   for (const s of sources) {
     const r = regionOf(s.at);
     if (!r) continue;
     const tenth = (v: number) => Math.min(99_999, Math.max(0, Math.round(v * 10)));
-    const key = (r.page + 1) * 1e10 + tenth(r.box[1]) * 1e5 + tenth(r.box[0]);
+    // (a PDF's place among them, its page and the place on it: each in a range of its own of one whole number)
+    const key = Math.min(89, Math.max(0, pdfs.indexOf(r.pdf))) * 1e14 + Math.min(r.page + 1, 9_999) * 1e10 + tenth(r.box[1]) * 1e5 + tenth(r.box[0]);
     if (first == null || key < first) first = key;
   }
   return first;
+}
+
+/** Two rows, by their sources, in the PDF's order (`rowPlaceKey`) - those of one place, a family's drawn once, by their numbers; one in no place last. */
+export function byPlace(a: readonly CompoundSource[], b: readonly CompoundSource[], pdfs: readonly string[] = []): number {
+  const [p, q] = [rowPlaceKey(a, pdfs) ?? Infinity, rowPlaceKey(b, pdfs) ?? Infinity];
+  return p !== q ? (p < q ? -1 : 1) : naturally(rowNumberKey(a) ?? "", rowNumberKey(b) ?? "");
 }
 
 /** Pages as a row says them: "p. 3", "p. 3 · also p. 7, p. 12". */
@@ -224,12 +306,18 @@ export { toCheck } from "./rowCheck";
 /**
  * Rows copied as text (tab between columns, a line each): their numbers, their SMILES and their pages, under a line naming each - and,
  * where the drawing of any states stereo that its SMILES does not write (`left`), a column that says which, as the structures table has it.
+ * Of rows from several PDFs, each row's pages by its PDFs (`in`: each one's name and its pages): "3; 5", and a column more, "paper.pdf; SI.pdf".
  */
-export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: string; left?: boolean; pages: readonly number[] }[]): string {
+export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: string; left?: boolean; pages: readonly number[]; in?: readonly { pdf: string; pages: readonly number[] }[] }[]): string {
   const any = rows.some((r) => r.left);
-  const lines = rows.map((r) => [r.numbers.join(", "), r.smiles, ...(any ? [r.left ? STEREO_NOT_WRITTEN : ""] : []), r.pages.join(", ")].join("\t"));
-  return [["Number", "SMILES", ...(any ? [STEREO_COLUMN] : []), "Page"].join("\t"), ...lines].join("\n");
+  const several = rows.some((r) => r.in);
+  const pages = (r: (typeof rows)[number]) => (several ? [(r.in ?? []).map((p) => p.pages.join(", ")).join("; "), (r.in ?? []).map((p) => p.pdf).join("; ")] : [r.pages.join(", ")]);
+  const lines = rows.map((r) => [r.numbers.join(", "), r.smiles, ...(any ? [r.left ? STEREO_NOT_WRITTEN : ""] : []), ...pages(r)].join("\t"));
+  return [["Number", "SMILES", ...(any ? [STEREO_COLUMN] : []), "Page", ...(several ? ["PDF"] : [])].join("\t"), ...lines].join("\n");
 }
+
+/** A source as one row's place: the region it is drawn in, its number, and the member of its family it is - two alike are one place. */
+export const placeKey = (s: CompoundSource): string => `${s.at}|${s.label ?? ""}|${s.named ?? ""}`;
 
 /** Two lists of sources alike: the same places, numbers and marks, in the same order. */
 export function sameSources(a: readonly CompoundSource[] | undefined, b: readonly CompoundSource[] | undefined): boolean {

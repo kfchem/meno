@@ -10,7 +10,10 @@
 
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import type { Model } from "../store/types";
 import { atomInFront } from "./inFront";
+import { topLevelAt } from "./onTop";
+import { atomLevels } from "./pageOrder";
 
 type Pt = { x: number; y: number };
 type Frame = { x0: number; x1: number; y0: number; y1: number };
@@ -37,13 +40,30 @@ export function atomOfLabelAt(reach: ReadonlyMap<number, Frame> | undefined, p: 
 /**
  * The atom the pointer at `p` (on the page) lights on `store`'s canvas: the nearest within its hover ring, or the one whose label's letters
  * `p` is on; where several lie at that one place, the one in front (./inFront) - for the hover and for whatever must act on what the
- * hover shows (components/Atoms2D, components/BondsPick2D).
+ * hover shows (components/Atoms2D, components/BondsPick2D). Not one that lies under something there (docs/EDITOR-2D.md, *Front and
+ * back*): of those, the nearest that is on top.
  */
 export function atomLitAt(
-  store: { getState: () => { findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } & Parameters<typeof atomInFront>[0] },
+  store: {
+    getState: () => { model: Pick<Model, "atoms" | "bonds">; findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } & Parameters<typeof atomInFront>[0];
+  },
   p: Pt,
 ): number | null {
   const st = store.getState();
-  const near = st.findAtomNear(p.x, p.y, ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH, null) ?? atomOfLabelAt(labelReachOf(store), p);
-  return near == null ? null : atomInFront(st, near);
+  const reach = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
+  const near = st.findAtomNear(p.x, p.y, reach, null) ?? atomOfLabelAt(labelReachOf(store), p);
+  if (near == null) return null;
+  const top = topLevelAt(store, p);
+  const levels = atomLevels(st.model);
+  const seen = (atom: number) => (levels.get(atom) ?? 0) >= top;
+  // (of those at one place, one that is on top)
+  const front = atomInFront(st, near);
+  if (seen(front)) return front;
+  let best: { id: number; d: number } | null = null;
+  for (const a of st.model.atoms) {
+    const d = Math.hypot(p.x - a.x, p.y - a.y);
+    // (as near as another, the last drawn)
+    if (d <= reach && seen(a.id) && (!best || d <= best.d)) best = { id: a.id, d };
+  }
+  return best?.id ?? null;
 }

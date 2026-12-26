@@ -10,8 +10,8 @@
  * A centre or a double bond whose configuration is as it was keeps its marks exactly; one inverted has its own wedges turned the other
  * way where that says it, else - and one new - is drawn with Meno's own marks (lib/layout/stereo `placeStereo`), and a new part is
  * turned over across its double bond where that alone says the form's cis or trans. What a SMILES does not write (read's
- * `notInSmiles`: AND and OR groups, an axis, wedges that do not read, a metal's arrangement) is kept where it and its neighbours are
- * untouched; a rewrite that touches it is refused.
+ * `notInSmiles`: AND and OR groups, an axis, wedges that do not read) is kept where it and its neighbours are untouched, as a metal's
+ * arrangement is, which the mapped SMILES leaves out; a rewrite that touches it is refused.
  *
  * Planned on the page as it is, nothing changed: what would be drawn is read back by Meno's own identity and must be the compound the
  * form names. Then made in one page edit (store `rewriteStructure`, document `structureRewritten`), inside the turn's change set, the
@@ -26,6 +26,7 @@ import { readSmiles, SmilesError, type Smiles, type SmilesRead } from "../../../
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { layout2D } from "../../../../lib/layout/engine";
 import { key, perceive, type LayoutInput } from "../../../../lib/layout/perceive";
+import { isQuadruple, orderSaid } from "../../../../lib/chem/perception/graph";
 import { placeStereo, type Wedge } from "../../../../lib/layout/stereo";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { identity, unitsOf, type IdentityInput } from "../../../../lib/chem/identity";
@@ -38,6 +39,7 @@ import type { StructureEdit } from "../document";
 import { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../chem/drawing";
 import { identityInputOf, labelsDrawnOut } from "../chem/identityOf";
 import { drawnWritten } from "../chem/drawnSmiles";
+import { facesShown } from "../chem/facesDrawn";
 import { keepsAny, keptFrom, marksOnly, withKept } from "../configuration/kept";
 import { readingOf } from "../configuration/changes";
 import { newBondFrom } from "../utils/geometry";
@@ -82,7 +84,7 @@ const median = (xs: number[]) => {
 /** Fields an atom made another element or charge no longer carries: what it was drawn as (setAtomChemistry's, document). */
 const CHEMISTRY_DROPPED = ["charge", "radical", "isotope", "rgroups", "list", "valence", "hCount", "abbrev", "shown", "typed", "map", "config"] as const;
 /** Fields a bond made another order no longer carries: its wedge, its line and its query - as the bond's menu makes it (utils/bondKinds). */
-const ORDER_DROPPED = ["display", "narrow", "query", "stereoAt", "config", "dative", "hydrogen", "coordination"] as const;
+const ORDER_DROPPED = ["display", "narrow", "query", "stereoAt", "config", "dative", "hydrogen", "coordination", "quadruple"] as const;
 
 function without<T extends object>(o: T, keys: readonly string[]): T {
   const out = { ...o } as Record<string, unknown>;
@@ -132,7 +134,8 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   const stepwise = 'Change it a bond or an atom at a time with "set"';
   if (part.bonds.some((b) => !inPart.has(b.a) || !inPart.has(b.b) || b.dative || b.hydrogen || b.coordination || b.endpoints?.length))
     return refused("A structure with a dative, coordination or hydrogen bond, or a bond to a ring as a whole, is not rewritten in place", `${name} has one - ${stepwise}`, SET_EXAMPLE);
-  if (part.atoms.some((a) => a.z != null)) return refused("A structure drawn in perspective is not rewritten in place", `${name} is - ${stepwise}`, SET_EXAMPLE);
+  // (in depth, or by the edge in front of a ring bound to a metal face-on, which says which face the metal is on: chem/facesDrawn)
+  if (part.atoms.some((a) => a.z != null) || facesShown(part).length) return refused("A structure drawn in perspective is not rewritten in place", `${name} is - ${stepwise}`, SET_EXAMPLE);
 
   // the form, read by Meno's own reader - its bonds Kekule (lib/layout/smilesInput)
   let s: SmilesRead;
@@ -238,13 +241,13 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
 
   // the structure as it is to be: kept atoms and bonds as they were where nothing of them changes, the drawn H's kept with theirs
   const hBonds = part.bonds.filter((b) => keptH.has(b.a) || keptH.has(b.b));
-  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number }[], id: number) =>
+  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number; quadruple?: true }[], id: number) =>
     bonds
       .filter((b) => b.a === id || b.b === id)
-      .map((b) => `${b.a === id ? b.b : b.a}:${b.order}`)
+      .map((b) => `${b.a === id ? b.b : b.a}:${orderSaid(b)}`)
       .sort()
       .join(",");
-  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k] })), ...hBonds];
+  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k], ...(b.quadruple ? { quadruple: true as const } : {}) })), ...hBonds];
   const atoms: Atom[] = [
     ...s.atoms.map((a, i) => {
       const id = idOf[i];
@@ -268,9 +271,10 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
       const was = pageBond.get(key(p, q));
       const order = orders[k] as Bond["order"];
       bondIdOf[k] = was ? was.id : next;
-      if (!was) return { id: next++, a: p, b: q, order, stereo: "none" } as Bond;
-      if (was.order === order) return was;
-      return { ...without(was, ORDER_DROPPED), order, stereo: "none" } as Bond;
+      const four = b.quadruple ? { quadruple: true as const } : {};
+      if (!was) return { id: next++, a: p, b: q, order, stereo: "none", ...four } as Bond;
+      if (was.order === order && isQuadruple(was) === !!b.quadruple) return was;
+      return { ...without(was, ORDER_DROPPED), order, stereo: "none", ...four } as Bond;
     }),
     ...hBonds,
   ];
@@ -300,8 +304,12 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   for (const b of part.bonds) if (nowBond.get(b.id) !== b) [b.a, b.b].forEach((x) => touched.add(x));
 
   // the configuration the form gives, unit by unit - only where it sets something (lib/chem/identity `unitsOf`); a drawn H kept stands
-  // for the H the form leaves its centre
-  const formInput = { ...input, atoms: input.atoms.map((a, i) => (s.atoms[i].isotope ? { ...a, isotope: s.atoms[i].isotope } : a)) } as unknown as IdentityInput;
+  // for the H the form leaves its centre; its isotopes and its quadruple bonds, which the engine's own input leaves out, with it
+  const formInput = {
+    ...input,
+    atoms: input.atoms.map((a, i) => (s.atoms[i].isotope ? { ...a, isotope: s.atoms[i].isotope } : a)),
+    bonds: input.bonds.map((b, k) => (s.bonds[k].quadruple ? { ...b, quadruple: true } : b)),
+  } as unknown as IdentityInput;
   const sets = unitsOf(formInput);
   const hKeptOn = new Map([...keptH].map(([h, p]) => [p, h]));
   const wanted = new Map<number, Tetrahedral>();
@@ -393,9 +401,9 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
       );
   }
 
-  // what the SMILES does not write (read's notInSmiles): kept where it and its neighbours are untouched - by the chemistry, or by a
+  // what the mapped SMILES does not write (read's notInSmiles, a metal's arrangement): kept where it and its neighbours are untouched - by the chemistry, or by a
   // centre beside it drawn anew - refused where it is not
-  const unwritten = drawnWritten(asElements(kept, true)).unwritten;
+  const unwritten = drawnWritten(asElements(kept, true), "as drawn").unwritten;
   const before = read(drawn);
   const redraw = new Set<number>();
   for (const id of new Set([...wanted.keys(), ...before.tetra.keys()])) {
@@ -415,7 +423,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   if (atomsHit.length || bondsHit.length)
     return refused(
       "It would change stereo a SMILES does not write: nothing was changed",
-      `${[...atomsHit.map((id) => refText({ atom: id })), ...bondsHit.map((id) => refText({ bond: id }))].join(", ")} - in read's "notInSmiles" - ${stepwise}`,
+      `${[...atomsHit.map((id) => refText({ atom: id })), ...bondsHit.map((id) => refText({ bond: id }))].join(", ")} - in read's "notInSmiles", or a metal's arrangement - ${stepwise}`,
       SET_EXAMPLE,
     );
 
@@ -538,7 +546,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   const { axes: _x, cumulated: _c, arrangements: _a, ...plain } = drawnInput;
   const asDrawn = { ...plain, atoms: plain.atoms.map((a, i) => (a.tetra && keptAround.has(drawnOut.atoms[i].id) ? without(a, ["tetra"]) : a)) } as IdentityInput;
   if (identity(asRead).text !== identity(asDrawn).text)
-    return refused("Drawn in place it would not be the compound written: nothing was changed", `Drawn here it would read ${drawnWritten(asElements(drawn, false)).smiles} - ${stepwise}`, SET_EXAMPLE);
+    return refused("Drawn in place it would not be the compound written: nothing was changed", `Drawn here it would read ${drawnWritten(asElements(drawn, false), "as drawn").smiles} - ${stepwise}`, SET_EXAMPLE);
 
   // what changed: lit till it is kept or discarded
   const was = new Map(part.atoms.map((a) => [a.id, a]));

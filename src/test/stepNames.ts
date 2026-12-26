@@ -9,8 +9,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
-/** The store's calls that take a step's name, and which argument it is. */
-const TAKES: Readonly<Record<string, number>> = { asOneStep: 0, updateCaptions: 1, wordsEach: 1, changeMolecule3d: 0, placeSolid: 1, addSolid: 2, pasteModel: 1 };
+/** The store's calls, and its edits' own helpers, that take a step's name, and which argument it is. */
+const TAKES: Readonly<Record<string, number>> = { asOneStep: 0, updateCaptions: 1, wordsEach: 1, changeMolecule3d: 0, placeSolid: 1, addSolid: 2, pasteModel: 1, editBonds: 1 };
 
 export type NamedStep = { /** The name, a template's holes as "...". */ name: string; at: string };
 export type StepNames = {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Pixels } from "./inkFit";
 import { readFigure } from "./read";
 import type { Blob, Point, Shapes } from "./drawn";
-import { closedJoints, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
+import { closedJoints, widePieces, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
 import type { FigureRead } from "./read";
 import type { FigureLetter } from "./drawn";
 import { bondAsRead, finer, LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
@@ -247,6 +247,23 @@ describe("a picture traced", () => {
     expect(r.atoms.filter((a) => near(a, j, 15))).toHaveLength(1);
     expect([r.atoms.length, r.bonds.length]).toEqual([6, 5]);
     expect(r.bonds.filter((b) => b.stereo === "up")).toHaveLength(1);
+  });
+
+  it("tells a short piece on along a wedge from its wide end for the wedge's own, and never one leaving it at a bond's angle", () => {
+    const v = (x: number, y: number, free = false): Vertex => ({ at: { x, y }, deep: 1, free, pieces: [] });
+    const lay = (a: Vertex, b: Vertex) => ({ piece: { a, b, pts: [], patch: 0 } as Piece, a: a.at, b: b.at, length: Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y) });
+    // (a wedge 45 long from the left, its wide end at 45; 26 on, a corner; a ring's side from there)
+    const with26 = (x: number, y: number) => {
+      const [base, corner] = [v(45, 0), v(x, y)];
+      return [lay(v(0, 0, true), base), lay(base, corner), lay(corner, v(corner.at.x + 30, corner.at.y + 52, true))];
+    };
+    const wide = (k: number) => (k === 0 ? ("b" as const) : null);
+    expect([...widePieces(with26(70, 6), wide, 60)]).toEqual([1]);
+    expect([...widePieces(with26(58, 22), wide, 60)]).toEqual([]);
+    // (as long as a short bond; or no wedge there; or the wedge's narrow end)
+    expect([...widePieces(with26(85, 6), wide, 60)]).toEqual([]);
+    expect([...widePieces(with26(70, 6), () => null, 60)]).toEqual([]);
+    expect([...widePieces(with26(70, 6), (k) => (k === 0 ? "a" : null), 60)]).toEqual([]);
   });
 
   it("closes a joint left open into one atom where the lines into it cross, a fork's two lines each ending on its own line", () => {

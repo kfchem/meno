@@ -33,12 +33,13 @@ import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
-import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
+import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
+import { carbonylWaysOf, drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { cageFlat, cageRoundRing, onOneSide, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
+import { askedWay, betterForCarbonyls, carbonylsAsked, mayBeBetter, ringRead, WAYS_TRIED } from "./carbonylsOut";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
@@ -53,12 +54,13 @@ import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } fr
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
 import { crossedBehind, crossingsDrawn } from "../chem/perception/projection/crossed";
-import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFormsView, widerReading, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
+import { facesKept, facesOf } from "./facesKept";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
@@ -67,7 +69,7 @@ import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrb
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
-import { lactonesCounterclockwise, lactonesIn, lactonesLaid, type LaidLactone } from "./lactoneFrame";
+import { lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, type LaidLactone } from "./lactoneFrame";
 import { crowdingProlines } from "./prolineRoom";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
@@ -161,9 +163,17 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     laidOutBefore.set(key, laid);
     return finished(input, given, laid, to);
   }
-  laid = laidOutKeepingToday(own);
-  if (formsFault(own, laid)) return null;
-  laid = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
+  const drawn = () => {
+    widerReading.could = false;
+    const laid = laidOutKeepingToday(own);
+    if (formsFault(own, laid)) return null;
+    const could = widerReading.could || drawnByForms.has(laid);
+    const marked = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
+    return could ? byWiderReading(own, marked) : marked;
+  };
+  const first = drawn();
+  if (!first) return null;
+  laid = groupsTurnedOff(own, carbonylsLaidOut(own, first, drawn));
   kept(key, laid);
   return finished(input, given, laid, to);
 }
@@ -267,13 +277,215 @@ function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
 export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
   const { to, own, key } = ownOrder(input);
   const chosen = (of: LayoutInput, { laid, engaged }: WithoutForms, before: Layout2D | null) => (engaged ? keptOrToday(of, laid, before ?? withoutForms(of, false).laid) : laid);
-  const given = givenWay(own, chosen(own, fresh, today), {
+  const again: Again = {
     asBefore: (giving) => chosen(giving, withoutForms(giving, true), null),
     byRules: (caged) => withoutForms(caged, true).laid,
-  });
-  const laid = cagesMarked(own, given);
+  };
+  const drawn = (first: Layout2D) => byWiderReading(own, cagesMarked(own, givenWay(own, first, again)));
+  const laid = groupsTurnedOff(own, carbonylsLaidOut(own, drawn(chosen(own, fresh, today)), () => drawn(chosen(own, withoutForms(own, true), null))));
   kept(key, laid);
   return finished(input, JSON.stringify(input), laid, to);
+}
+
+/**
+ * A molecule's finished drawing `was` - and where a centre or a double bond of it is not shown as given, or a cage of it is itself at
+ * fault (`faultsWritten`; a label in the way alone does not ask for it), the molecule laid out again with its cages' forms read more
+ * widely (cageForms `widerReading`; a group turned about its atom to stand clear, a cage in its forms drawn wider: `restOfGroups`,
+ * `restWithRoom`): that kept only where no centre and no double bond is less well shown and its faults are fewer. Else `was`, as it is.
+ */
+function byWiderReading(own: LayoutInput, was: Layout2D): Layout2D {
+  if (!readingWider.on) return was;
+  const faults = faultsWritten(own, was);
+  if (!faults.unread && !faults.skeleton) return was;
+  widerReading.on = true;
+  try {
+    const laid = laidOutKeepingToday(own);
+    if (!drawnByForms.has(laid) || formsFault(own, laid)) return was;
+    const wide = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
+    const then = faultsWritten(own, wide);
+    return then.unread <= faults.unread && allOf(then) < allOf(faults) ? wide : was;
+  } finally {
+    widerReading.on = false;
+  }
+}
+
+/** How far a group off a cage drawn in space may be turned about its atom to take its label off a bond (`groupsTurnedOff`), in degrees. */
+const TURNED_OFF_MOST = 30;
+
+/** How long the bond of a group so turned may be drawn, of its own length: as it is, or where that turns it less a little shorter. */
+const TURNED_OFF_LENGTHS = [1, 0.95];
+
+/**
+ * A drawing with each group off a cage drawn in space, whose label lies on a bond or on another label as the page writes it, turned about
+ * the cage's atom to stand beside it: by the least angle that leaves the room the page keeps round a label (`LABEL_CLEARANCE`) on every
+ * side of it; where there is no such place within `TURNED_OFF_MOST`, to where it has the most. The groups behind first. The cage itself
+ * stays as it is, to the last digit, and no mark is added: a turn is taken only where every centre reads as before and nothing else that
+ * hangs from the cage comes to lie worse (`formFaults`). Not a cage drawn by its forms: its groups were set as it was laid out.
+ */
+function groupsTurnedOff(own: LayoutInput, laid: Layout2D): Layout2D {
+  if (!turningOff.on || !laid.solid.some(Boolean) || drawnByForms.has(laid)) return laid;
+  const mol = perceive(own);
+  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const bonds = own.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  const lengths = own.bonds.map(({ a, b }) => ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b])).sort((p, q) => p - q);
+  const L = lengths[lengths.length >> 1] || 1;
+  const reads = asItStands(own, structuredClone(laid)).reads;
+  // (each place where a label comes nearer than `within` to a bond or a label, by the labels' atoms and the bond's)
+  const landings = (d: Layout2D, within: number): number[][] =>
+    [...landingOf(atoms, bonds, (i) => ({ x: d.x[i] / L, y: d.y[i] / L }), { wedges: d.wedges, hydrogens: d.hydrogens.map((h) => ({ on: h.on, at: { x: h.at.x / L, y: h.at.y / L } })) }, reads, within, undefined, within)].map((k) => k.split(/[/~-]/).map((a) => Number(a.replace("H", ""))));
+  let on = landings(laid, LANDS_WITHIN);
+  if (!on.length) return laid;
+  const groups = mol.systems.flatMap((sys) => {
+    if (!sys.atoms.every((a) => laid.depth[a] != null) || !sys.atoms.some((a) => laid.solid[a])) return [];
+    const inside = new Set(sys.atoms);
+    return sys.atoms.flatMap((about) =>
+      mol.neighbours[about]
+        .filter((x) => !inside.has(x))
+        .map((x) => ({ sys, about, beyond: [x, ...sideAtoms(mol, about, x).filter((y) => y !== x)] }))
+        .filter((g) => !g.beyond.some((y) => inside.has(y))),
+    );
+  });
+  const faultsOf = (d: Layout2D, sys: RingSystem) => {
+    const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
+    return formFaults(mol, piece, atBondLength(mol, piece, new Map(piece.map((a) => [a, { x: d.x[a], y: d.y[a] }]))), sys.atoms, { wedges: d.wedges, depth: d.depth }).faults.length;
+  };
+  let out = laid;
+  for (const g of groups.sort((p, q) => (laid.depth[p.beyond[0]] ?? 0) - (laid.depth[q.beyond[0]] ?? 0) || p.beyond[0] - q.beyond[0])) {
+    const mine = new Set(g.beyond);
+    const ofIt = (l: number[][]) => l.filter((k) => k.some((a) => mine.has(a)));
+    const lands = ofIt(on).length;
+    if (!lands) continue;
+    const from = out;
+    const turned = (deg: number, by: number): Layout2D => {
+      const [ox, oy] = [from.x[g.about], from.y[g.about]];
+      const [c, s] = [ownMath.cos((deg * Math.PI) / 180), ownMath.sin((deg * Math.PI) / 180)];
+      // (the first atom on its bond, the rest carried with it whole)
+      const f = { x: from.x[g.beyond[0]] - ox, y: from.y[g.beyond[0]] - oy };
+      const at = (px: number, py: number) => ({ x: ox + (px - ox) * c - (py - oy) * s + (by - 1) * (f.x * c - f.y * s), y: oy + (px - ox) * s + (py - oy) * c + (by - 1) * (f.x * s + f.y * c) });
+      const place = from.x.map((x, a) => (mine.has(a) ? at(x, from.y[a]) : { x, y: from.y[a] }));
+      return { ...from, x: place.map((p) => p.x), y: place.map((p) => p.y), hydrogens: from.hydrogens.map((h) => (mine.has(h.on) ? { ...h, at: { ...h.at, ...at(h.at.x, h.at.y) } } : h)) };
+    };
+    const [faults, unread] = [faultsOf(from, g.sys), misreadCentres(own, from).length];
+    const fits = (d: Layout2D) => faultsOf(d, g.sys) <= faults && misreadCentres(own, d).length <= unread;
+    let best: Layout2D | null = null;
+    let most = 0;
+    search: for (let deg = 1; deg <= TURNED_OFF_MOST; deg++) {
+      for (const by of TURNED_OFF_LENGTHS) for (const way of [1, -1]) {
+        const d = turned(way * deg, by);
+        if (ofIt(landings(d, Math.max(most + 0.01, LANDS_WITHIN))).length || !fits(d)) continue;
+        best = d;
+        if (!ofIt(landings(d, LABEL_CLEARANCE)).length) break search;
+        for (most = Math.max(most + 0.01, LANDS_WITHIN); most + 0.01 < LABEL_CLEARANCE && !ofIt(landings(d, most + 0.01)).length; ) most += 0.01;
+      }
+    }
+    if (!best) continue;
+    out = best;
+    on = landings(out, LANDS_WITHIN);
+  }
+  return out;
+}
+
+/** All that `faultsWritten` counts. */
+const allOf = (f: { unread: number; skeleton: number; labels: number }): number => f.unread + f.skeleton + f.labels;
+
+/** How near two labels' letters may stand, in bond lengths, and still each read alone (`faultsWritten`): as near as a bond may come to one. */
+const LABELS_TIGHT = LABEL_CLEARANCE;
+
+/**
+ * What a reader cannot miss in a drawing with a cage in space, as the page writes it: the centres and double bonds not shown as given;
+ * and the faults - those of a cage's shape with what hangs from it (cageForms `formFaults`, its labels' apart), for a ring system drawn
+ * flat that does not lie so without one (`flatAtFault`) with each two of its bonds that cross, neither behind; and the labels', measured
+ * as they are written, each read the way it finally is, letter by letter: a bond, or a bond's end, nearer to a label than the room the
+ * page keeps round one (`LABEL_CLEARANCE`), or another label as near (`LABELS_TIGHT`). Exported for its test.
+ */
+export function faultsWritten(own: LayoutInput, laid: Layout2D): { unread: number; skeleton: number; labels: number } {
+  const mol = perceive(own);
+  const out = asItStands(own, laid);
+  const seen = new Set<string>();
+  const tight = new Set<string>();
+  mol.systems.forEach((sys, i) => {
+    const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
+    const pos = new Map(atBondLength(mol, piece, new Map(piece.map((a) => [a, { x: out.x[a], y: out.y[a] }]))));
+    const flat = !sys.atoms.some((a) => out.solid[a] || out.marked?.[a]);
+    if (flat) {
+      const deep = sys.atoms.every((a) => out.depth[a] != null) ? new Map(sys.atoms.map((a) => [a, out.depth[a]!])) : undefined;
+      if (!flatAtFault(mol, sys, pos, deep)) return;
+      const crossed = crossedInFlat(mol, sys, pos, deep);
+      for (const c of crossed.length ? crossed : [`system ${i}`]) seen.add(`flat: ${c}`);
+    }
+    // (a flat system's hashes are drawn as on any flat ring: how many marks of one show is a cage's question)
+    const others = flat ? /^(label|hashes)/ : /^label/;
+    for (const f of formFaults(mol, piece, pos, sys.atoms, { wedges: out.wedges, depth: out.depth }).faults) if (!others.test(f.kind)) seen.add(`${f.kind}: ${f.atoms.join(" ")}`);
+  });
+  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const bonds = own.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  const lengths = own.bonds.map(({ a, b }) => ownMath.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
+  const L = lengths[lengths.length >> 1] || 1;
+  const at = (i: number) => ({ x: out.x[i] / L, y: out.y[i] / L });
+  const stereo = { wedges: out.wedges, hydrogens: out.hydrogens.map((h) => ({ on: h.on, at: { x: h.at.x / L, y: h.at.y / L } })) };
+  // (a label once, however many bonds it is on: two that meet by it are one place too tight)
+  for (const k of landingOf(atoms, bonds, at, stereo, out.reads, LABEL_CLEARANCE, undefined, LABELS_TIGHT)) tight.add(k.split("/")[0]);
+  return { unread: misreadCentres(own, laid).length + turnedDoubleBonds(own, laid).length, skeleton: seen.size, labels: tight.size };
+}
+
+/** A piece's places with its bonds, by their median, one long - as its finished drawing is judged (`ruleFaults`) and shown, its labels that bond's measure. */
+function atBondLength(mol: Molecule, piece: readonly number[], pos: ReadonlyMap<number, Point>): ReadonlyMap<number, Point> {
+  const lengths: number[] = [];
+  for (const a of piece) for (const b of mol.neighbours[a]) {
+    const [p, q] = [pos.get(a), pos.get(b)];
+    if (a < b && p && q) lengths.push(ownMath.hypot(p.x - q.x, p.y - q.y));
+  }
+  const L = lengths.sort((p, q) => p - q)[lengths.length >> 1] || 1;
+  return new Map([...pos].map(([a, p]) => [a, { x: p.x / L, y: p.y / L }]));
+}
+
+/** Places with a ring system's atoms drawn `by` times as far apart sideways, each group moved with the atom of it that it hangs from. */
+function widerSideways(mol: Molecule, sysAtoms: readonly number[], pos: ReadonlyMap<number, Point>, by: number): Map<number, Point> {
+  const from = new Map<number, number>(sysAtoms.map((a) => [a, a]));
+  const todo = [...sysAtoms];
+  while (todo.length) {
+    const a = todo.pop()!;
+    for (const b of mol.neighbours[a]) if (!from.has(b)) {
+      from.set(b, from.get(a)!);
+      todo.push(b);
+    }
+  }
+  const mid = sysAtoms.reduce((t, a) => t + pos.get(a)!.x, 0) / sysAtoms.length;
+  return new Map([...pos].map(([a, p]) => [a, from.has(a) ? { x: p.x + (pos.get(from.get(a)!)!.x - mid) * (by - 1), y: p.y } : p]));
+}
+
+/** How near another atom, in bonds, a group turned about its atom to stand clear may come (`restOfGroups`): nearer, it reads as bonded to it. */
+const TURNED_CLEAR = 0.75;
+
+/** How much wider sideways a cage in its forms may be drawn where it has a fault left (`restWithRoom`), in steps. */
+const WIDER = [1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4];
+
+/**
+ * A molecule's finished drawing (`drawn`) - and where most C=O of a large ring that is not a cyclic peptide's point into it, or a
+ * double bond of it is turned, the molecule laid out again (`again`) in the outlines found for the ring (ringSystem.ts
+ * `carbonylWaysOf`) that can be better, the best first: the first kept whose drawing is (carbonylsOut.ts, the order of what is
+ * asked), and that a reader finds no worse (`readerCounts`).
+ */
+function carbonylsLaidOut(own: LayoutInput, drawn: Layout2D, again: () => Layout2D | null): Layout2D {
+  let laid = drawn;
+  const mol = perceive(own);
+  for (const sys of mol.systems) {
+    const asked = carbonylWaysOf(mol, sys);
+    if (!asked) continue;
+    const { ring } = asked;
+    const read = (of: Layout2D) => ringRead(mol, ring, (a) => ({ x: of.x[a], y: of.y[a] }), turnedDoubleBonds(own, of).length);
+    const before = read(laid);
+    if (!carbonylsAsked(mol, ring, before)) continue;
+    const counts = readerCounts(own, laid);
+    const ways = asked.ways(before.turned > 0).filter((way) => mayBeBetter(mol, ring, way, before));
+    for (const { shape } of ways.slice(0, WAYS_TRIED)) {
+      const next = askedWay(ring, shape, again);
+      if (!next || !betterForCarbonyls(read(next), before) || readerCounts(own, next).some((c, k) => c > counts[k])) continue;
+      laid = next;
+      break;
+    }
+  }
+  return laid;
 }
 
 /** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
@@ -349,24 +561,40 @@ function marksAgainstSolid(input: LayoutInput, mol: Molecule, laid: Layout2D, na
 /** A molecule's drawing in its own order kept for later (`laidOutBefore`). */
 function kept(key: string, laid: Layout2D): void {
   laidOutBefore.set(key, laid);
-  if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
+  oldestLetGo(laidOutBefore);
 }
 
 /** A molecule's drawing in its own order handed back in the order `input` gives, as it finally stands, and kept for later. */
 function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[]): Layout2D {
-  const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
-  // (each label on an upright bond read the way it runs into less, as the drawing finally stands; and then each label a bond
-  // still runs through read the way it runs through fewer)
+  const out = asItStands(input, restored(structuredClone(laid), to));
+  laidOutAsGiven.set(given, structuredClone(out));
+  oldestLetGo(laidOutAsGiven);
+  return out;
+}
+
+/** A drawing as it finally stands: its chelates opened, its groups on their spokes, and its labels read as `withLabelsRead` reads them. */
+function asItStands(input: LayoutInput, laid: Layout2D): Layout2D {
+  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, laid)));
+}
+
+/**
+ * `placed`, a whole drawing as it finally stands - `layout2D`'s, or that one folded (foldToward.ts) - with each label on an upright bond
+ * read the way it runs into less, and then each label a bond still runs through read the way it runs through fewer.
+ */
+export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
   const mol = perceive(input);
   const reads = readingsOf(input, mol, placed);
-  const out = readClear(input, mol, reads ? { ...placed, reads } : placed);
-  laidOutAsGiven.set(given, structuredClone(out));
-  if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
-  return out;
+  return readClear(input, mol, reads ? { ...placed, reads } : placed);
 }
 
 /** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */
 const byForms = { on: true };
+
+/** Whether a cage's forms may be read more widely where its drawing has a fault (`byWiderReading`): off only for tests that compare. */
+const readingWider = { on: true };
+
+/** Whether a group off a cage drawn in space is turned to take its label off a bond (`groupsTurnedOff`): off only for tests that compare. */
+const turningOff = { on: true };
 
 /** Whether two systems drawn in perspective and joined by a bond are turned apart where they lie over each other (joinedCages): off only for tests that compare. */
 const turningApart = { on: true };
@@ -391,6 +619,19 @@ const laidOutBefore = new Map<string, Layout2D>();
 
 /** How many molecules `layout2D` keeps laid out, the least recently asked for going first. */
 const LAID_OUT_KEPT = 64;
+/** And how many atoms those may have in all: a drawing is kept with what it was measured by, over 2 kB an atom. The last two are kept whatever they have. */
+export const LAID_OUT_ATOMS = 6400;
+
+/** Lets go of the molecules laid out longest ago, past how many are kept and how many atoms they may have (`LAID_OUT_KEPT`, `LAID_OUT_ATOMS`). */
+export function oldestLetGo(kept: Map<string, Pick<Layout2D, "x">>): void {
+  let atoms = 0;
+  for (const laid of kept.values()) atoms += laid.x.length;
+  for (const [key, laid] of kept) {
+    if (kept.size <= 2 || (kept.size <= LAID_OUT_KEPT && atoms <= LAID_OUT_ATOMS)) break;
+    kept.delete(key);
+    atoms -= laid.x.length;
+  }
+}
 
 /**
  * Each six-bond atom laid out as three lines through it (`octahedronUpright`) with its donors back on their spokes: a single donor a
@@ -538,13 +779,28 @@ function chelatesOpened(input: LayoutInput, out: Layout2D): Layout2D {
  * nothing kept from earlier layouts and nothing kept for later: for tests that compare the two.
  */
 export function layout2DWithoutForms(input: LayoutInput): Layout2D {
+  return laidOutWith(byForms, input);
+}
+
+/** The same with its cages' forms never read more widely (`byWiderReading`): the drawing that reading is weighed against, for tests that compare. */
+export function layout2DWithoutWiderReading(input: LayoutInput): Layout2D {
+  return laidOutWith(readingWider, input);
+}
+
+/** The same with no group off a cage turned to take its label off a bond (`groupsTurnedOff`), for tests that compare. */
+export function layout2DWithoutTurningOff(input: LayoutInput): Layout2D {
+  return laidOutWith(turningOff, input);
+}
+
+/** `input` laid out as `layout2D` lays it out with a rule off, nothing kept from earlier layouts and nothing kept for later. */
+function laidOutWith(off: { on: boolean }, input: LayoutInput): Layout2D {
   const kept = [new Map(laidOutAsGiven), new Map(laidOutBefore)] as const;
-  byForms.on = false;
+  off.on = false;
   forgetLaidOut();
   try {
     return layout2D(input);
   } finally {
-    byForms.on = true;
+    off.on = true;
     forgetLaidOut();
     kept[0].forEach((v, k) => laidOutAsGiven.set(k, v));
     kept[1].forEach((v, k) => laidOutBefore.set(k, v));
@@ -556,17 +812,7 @@ export function layout2DWithoutForms(input: LayoutInput): Layout2D {
  * (joinedCages) - the drawing it had before - nothing kept from earlier layouts and nothing kept for later: for tests that compare the two.
  */
 export function layout2DWithoutTurningApart(input: LayoutInput): Layout2D {
-  const kept = [new Map(laidOutAsGiven), new Map(laidOutBefore)] as const;
-  turningApart.on = false;
-  forgetLaidOut();
-  try {
-    return layout2D(input);
-  } finally {
-    turningApart.on = true;
-    forgetLaidOut();
-    kept[0].forEach((v, k) => laidOutAsGiven.set(k, v));
-    kept[1].forEach((v, k) => laidOutBefore.set(k, v));
-  }
+  return laidOutWith(turningApart, input);
 }
 
 /**
@@ -586,6 +832,9 @@ export function layout2DWithoutBridgesInside(input: LayoutInput): Layout2D {
     kept[1].forEach((v, k) => laidOutBefore.set(k, v));
   }
 }
+
+/** How many molecules `layout2D` keeps laid out (for tests). */
+export const laidOutHeld = (): number => laidOutBefore.size;
 
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {
@@ -1186,6 +1435,9 @@ const CAGE_VIEW_MARGIN = 3;
 /** What a cage laid flat and seen from the side its crossing reads worse from (cageFlat.ts) adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const TURNED_AWAY = 40;
 
+/** How much more a large ring laid out in an outline found for its C=O may cost with its ester at the lower left than otherwise and be drawn so. */
+const LOW_MARGIN = 1.5;
+
 /** What each heavy atom pointing into a large ring closed round from two small ones adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const INSIDE_MARGIN = 20;
 
@@ -1480,6 +1732,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // square to its metal)
   // (nor a group on a sugar's chair moved off the chair's place for it: its first atom is held where the chair puts it)
   const onChair = new Set(chairs ? [...chairs.values()].flatMap((c) => [...c.hints.values()].flatMap((m) => [...m.keys()])) : []);
+  const faces = facesOf(mol, input.faces ?? []);
   const fixed = (atoms: readonly number[]) =>
     atoms.some((a) => upright.has(mol.systemOf[a]) || etaOf.has(mol.systemOf[a]) || unitOf.has(mol.systemOf[a]) || onChair.has(a));
   const sides = sidesOf(mol);
@@ -1507,16 +1760,12 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // first bond (0.85 to 1.5 long, its direction and so its reading the same), the one that lowers what the drawing misreads, then its
   // faults (cageForms `formFaults`), then its crossings - again until none does; of slides alike on those, the length nearest one. A mirroring moves neither the system nor a group's first atom, so the
   // centres read alike in every one: read once.
-  const restOfGroups = (i: number, piece: number[], start: Grown, flipsHere: [number, number][], rule: FormsInfo): Grown => {
+  const judgedAt = (piece: readonly number[], pos: Grown) => (widerReading.on ? atBondLength(mol, piece, pos) : pos);
+  const restOfGroups = (i: number, piece: number[], start: Grown, flipsHere: [number, number][], rule: FormsInfo, turning = true): Grown => {
     const sysAtoms = mol.systems[i].atoms;
     const sysSet = new Set(sysAtoms);
     const wrong = formsMisread(input, mol, start, depth, sysAtoms, rule.wedges).length;
-    const measureOf = (pos: Grown) => {
-      const k = formFaults(mol, piece, pos, sysAtoms, { wedges: rule.wedges, depth });
-      return { key: wrong * 1e6 + k.faults.length * 1000 + k.crossings, faults: k.faults };
-    };
     let cur = start;
-    let now = measureOf(cur);
     const moves = flipsHere.filter(([a, b]) => {
       const beyondB = sides.get(`${a}>${b}`) ?? 0;
       const beyondA = sides.get(`${b}>${a}`) ?? 0;
@@ -1536,10 +1785,29 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
             .map((x) => ({ about: p, beyond: sideAtoms(mol, p, x) }))
             .filter((t) => t.beyond.length && !t.beyond.some((y) => sysSet.has(y) || y === t.about)),
     );
+    // (and a group at an atom where a chair is fused on, which has one place free: set there, or - in the way there - turned about the
+    //  atom, 15 degrees at a time, to where it has the most room and the centre still reads: on the atom's open side, its four bonds leaving
+    //  no half of the page round it empty, so that a mark on one of them would read too. Kept only where, all groups set, it stands clear)
+    const onFused = new Set(rule.read.filter((r) => r.how === "C").map((r) => r.atom));
+    const swings = rule.exits
+      .filter((x) => widerReading.on && turning && onFused.has(x.from) && !sysSet.has(x.to))
+      .map((x) => ({ about: x.from, beyond: [x.to, ...sideAtoms(mol, x.from, x.to).filter((y) => y !== x.to)] }));
     const lengthOf = (pos: Grown, f: number, t: number) => ownMath.hypot(pos.get(t)!.x - pos.get(f)!.x, pos.get(t)!.y - pos.get(f)!.y);
     const ringBonds = sysAtoms.flatMap((a) => mol.neighbours[a].filter((b) => a < b && sysSet.has(b) && cur.has(a) && cur.has(b)).map((b) => lengthOf(cur, a, b))).sort((p, q) => p - q);
     const bond = ringBonds.length ? ringBonds[ringBonds.length >> 1] : 1;
-    const slack = (pos: Grown) => slides.reduce((t, sl) => t + Math.abs(lengthOf(pos, sl.from, sl.to) / bond - 1), 0);
+    // (how near, in bonds, a turned group comes to an atom that is neither of it nor the one it hangs from)
+    const roomOf = (pos: Grown, t: (typeof swings)[number]) =>
+      Math.min(...t.beyond.flatMap((x) => (pos.has(x) ? [...pos.keys()].filter((y) => y !== t.about && !t.beyond.includes(y)).map((y) => lengthOf(pos, x, y)) : []))) / bond;
+    const turned = new Set<(typeof swings)[number]>();
+    const measureOf = (pos: Grown, turning?: (typeof swings)[number]) => {
+      const k = formFaults(mol, piece, judgedAt(piece, pos), sysAtoms, { wedges: rule.wedges, depth });
+      const near = swings.filter((t) => (t === turning || turned.has(t)) && roomOf(pos, t) < TURNED_CLEAR).map((t) => ({ kind: "turned group too near an atom", atoms: t.beyond }));
+      return { key: wrong * 1e6 + (k.faults.length + near.length) * 1000 + k.crossings, faults: [...k.faults, ...near] };
+    };
+    let now = measureOf(cur);
+    // (a turned group slides as the others do)
+    const slidesNow = () => [...slides, ...[...turned].map((t) => ({ from: t.about, to: t.beyond[0], beyond: t.beyond }))];
+    const slack = (pos: Grown) => slidesNow().reduce((t, sl) => t + Math.abs(lengthOf(pos, sl.from, sl.to) / bond - 1), 0);
     for (let pass = 0; pass < 12; pass++) {
       let bestPos: Grown | null = null;
       let bestKey = now.key;
@@ -1552,7 +1820,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       }
       // (a group slides only where the drawing as it stands has a fault one of its atoms is in)
       const named = new Set(now.faults.flatMap((f) => f.atoms));
-      for (const sl of slides) {
+      for (const sl of slidesNow()) {
         if (!sl.beyond.some((x) => named.has(x))) continue;
         const F = cur.get(sl.from)!;
         const T = cur.get(sl.to)!;
@@ -1585,11 +1853,50 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           if (key < bestKey) [bestPos, bestKey, bestSlack] = [trial, key, slack(trial)];
         }
       }
+      let bestRoom = 0;
+      let bestTurn: (typeof swings)[number] | null = null;
+      for (const t of swings) {
+        if (!t.beyond.some((x) => named.has(x))) continue;
+        const O = cur.get(t.about)!;
+        for (let deg = -90; deg <= 90; deg += 15) {
+          if (!deg) continue;
+          const r = (deg * Math.PI) / 180;
+          const trial = new Map(cur);
+          for (const x of t.beyond) {
+            const P = cur.get(x);
+            if (P) trial.set(x, { x: O.x + (P.x - O.x) * ownMath.cos(r) - (P.y - O.y) * ownMath.sin(r), y: O.y + (P.x - O.x) * ownMath.sin(r) + (P.y - O.y) * ownMath.cos(r) });
+          }
+          const round = mol.neighbours[t.about].filter((x) => trial.has(x)).map((x) => ownMath.atan2(trial.get(x)!.y - O.y, trial.get(x)!.x - O.x)).sort((p, q) => p - q);
+          if (Math.max(...round.map((v, k) => (k ? v - round[k - 1] : v + 2 * Math.PI - round[round.length - 1]))) > Math.PI - 0.1) continue;
+          const key = measureOf(trial, t).key;
+          const room = roomOf(trial, t);
+          // (bestRoom: that of the turned place kept so far, 0 where what is kept is no turned one)
+          if (!(key < bestKey || (key === bestKey && bestRoom > 0 && room > bestRoom + 1e-9)) || formsMisread(input, mol, trial, depth, sysAtoms, rule.wedges).length > wrong) continue;
+          [bestPos, bestKey, bestSlack, bestRoom, bestTurn] = [trial, key, slack(trial), room, t];
+        }
+      }
       if (!bestPos) break;
+      if (bestTurn) turned.add(bestTurn);
       cur = bestPos;
       now = measureOf(cur);
     }
-    return cur;
+    return [...turned].some((t) => roomOf(cur, t) < TURNED_CLEAR) ? restOfGroups(i, piece, start, flipsHere, rule, false) : cur;
+  };
+  // The same with the system itself drawn wider sideways where that leaves a fault (`widerSideways`): only as wide as leaves the fewest,
+  // the groups set clear again at each width.
+  const restWithRoom = (i: number, piece: number[], start: Grown, flipsHere: [number, number][], rule: FormsInfo): Grown => {
+    const sysAtoms = mol.systems[i].atoms;
+    const faultsOf = (pos: Grown) => formFaults(mol, piece, atBondLength(mol, piece, pos), sysAtoms, { wedges: rule.wedges, depth }).faults.length;
+    let best = restOfGroups(i, piece, start, flipsHere, rule);
+    let fewest = faultsOf(best);
+    if (!widerReading.on || planarRingIn(mol, mol.systems[i])) return best;
+    for (const by of WIDER) {
+      if (!fewest) break;
+      const pos = restOfGroups(i, piece, widerSideways(mol, sysAtoms, start, by), flipsHere, rule);
+      const n = faultsOf(pos);
+      if (n < fewest) [best, fewest] = [pos, n];
+    }
+    return best;
   };
   // a macrocycle's shape chosen for what hangs from it: each shape offered
   // tried, grown in every frame, and the best kept
@@ -1665,7 +1972,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         const rule = views?.[v].rule;
         if (rule) {
           const pos = restOfGroups(i, piece, done.pos, flipsHere, rule);
-          const k = formFaults(mol, piece, pos, mol.systems[i].atoms, { wedges: rule.wedges, depth });
+          const k = formFaults(mol, piece, judgedAt(piece, pos), mol.systems[i].atoms, { wedges: rule.wedges, depth });
           const entry = { v, misread: formsMisread(input, mol, pos, depth, mol.systems[i].atoms, rule.wedges).length, faults: k.faults.length, crossings: k.crossings, cost: rule.cost, restUp: rule.restUp };
           const was = ranked.find((r) => r.v === v);
           const keyOf = (r: typeof entry) => r.misread * 1e6 + r.faults * 1000 + r.crossings;
@@ -2019,7 +2326,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
-      for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restOfGroups(si, piece, settled, flipsHere, rule);
+      for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restWithRoom(si, piece, settled, flipsHere, rule);
       return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted, k: cand.k };
     };
     // (where they differ in what they misstate or in faults, each finished
@@ -2051,10 +2358,18 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // none in the other, and the wedge go on a ring bond instead. Of
     // those, the one that reads best with its stereochemistry drawn as it
     // will be; still alike, the first.
-    const tied = pool.filter((c) => c.score <= pool[0].score + 1e-9);
+    // (a ring laid out in an outline found for its C=O: with its ester at the lower left, where that costs little)
+    const anew = lactonesHere.filter((l) => askedWay.of(l.numbered));
+    const lowOf = (c: (typeof set)[number]) => lactonesLow(anew, (a) => c.pos.get(a)!);
+    const tiedOf = (of: typeof set) => {
+      const near = anew.length ? of.filter((c) => c.score <= of[0].score + LOW_MARGIN) : of;
+      const most = anew.length ? Math.max(...near.map(lowOf)) : 0;
+      const lowest = anew.length ? near.filter((c) => lowOf(c) === most) : near;
+      return lowest.filter((c) => c.score <= lowest[0].score + 1e-9);
+    };
+    const tied = tiedOf(pool);
     // (where the rules leave other drawings to choose among than today's choice does, they took part)
-    const today = rowsLaid(rowsHere, set);
-    const todayTied = today.filter((c) => c.score <= today[0].score + 1e-9);
+    const todayTied = tiedOf(rowsLaid(rowsHere, set));
     if (!again && (tied.length !== todayTied.length || tied.some((c, k) => c !== todayTied[k]))) rules.engaged = true;
     const centres = piece.filter((a) => mol.tetra.has(a) && !solid[a]);
     if (tied.length > 1 && centres.length) {
@@ -2067,7 +2382,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       });
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
       best = each[k];
-    } else best = finished(pool[0]);
+    } else best = finished(tied[0]);
     if (best.k != null) picked.set(piece[0], best.k);
     const { lift } = best.m;
     const drafted = best.drafted ?? best.pos;
@@ -2122,6 +2437,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, squareBy);
       else standUp(mol, piece, best.pos);
     }
+    // (each ring bound face-on with its metal on the face it is on, where its groups make the two unlike: `facesKept`)
+    if (faces.length) for (const [a, p] of facesKept(mol, piece, best.pos, faces, drawnFlaws(mol, piece, depth, solid, keepsAnti))) best.pos.set(a, p);
     // (a cyclic peptide's tail, its ring laid as ever: laid as a regular zigzag on from its ring, where that brings nothing into the
     // way and bends nothing more - `tailLaid`)
     if (chainHere && onMacrocycle && !lift) {
@@ -2767,6 +3084,30 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
 }
 
 /**
+ * Whether a ring system drawn flat is so with a fault, the room its bonds out of it have counted: a flat drawing that leaves a substituent
+ * none is not one without. Not where its bonds are only a little uneven and a bond or two passes behind another where a bridge crosses a
+ * ring - no atom on another or on a bond, no bond crossing one in front of it: how morphine and strychnine are drawn, flat with their
+ * bridges across.
+ */
+function flatAtFault(mol: Molecule, sys: RingSystem, pos: Map<number, Point>, depth?: Map<number, number>): boolean {
+  const faults = flatCost(mol, sys, pos, depth, true);
+  return faults >= 1 && (faults >= 3 || flatCost(mol, sys, pos, depth, true, true) >= 1);
+}
+
+/** The bonds of a ring system drawn flat that cross with neither said to be behind the other: each two, by their atoms. */
+function crossedInFlat(mol: Molecule, sys: RingSystem, pos: ReadonlyMap<number, Point>, depth?: ReadonlyMap<number, number>): string[] {
+  const own = new Set(sys.atoms);
+  const bonds = sys.atoms.flatMap((a) => mol.neighbours[a].flatMap((b) => (a < b && own.has(b) ? [[a, b] as const] : [])));
+  const middle = ([a, b]: readonly [number, number]) => (depth!.get(a)! + depth!.get(b)!) / 2;
+  return bonds.flatMap((p, i) =>
+    bonds.slice(i + 1).flatMap((q) => {
+      if (p.some((a) => q.includes(a)) || (depth && Math.abs(middle(p) - middle(q)) > 0.25)) return [];
+      return segmentsCross(pos.get(p[0])!, pos.get(p[1])!, pos.get(q[0])!, pos.get(q[1])!) ? [`${p.join("-")} ${q.join("-")}`] : [];
+    }),
+  );
+}
+
+/**
  * A cage laid flat, its bridges inside its outline (cageFlat.ts): one with a stereocentre given, whose solid would show it by depth alone,
  * where one bond at the most passes over another and nothing else is at fault; null for any other. To be tried as its solid too, where
  * the whole drawing has a fault with it flat.
@@ -2826,11 +3167,7 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   const unshown = cageBlock(mol, i) ? 0 : oneSided.filter((a) => mol.tetra.has(a)).length;
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
   const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true) + CENTRE_NOT_SHOWN * unshown;
-  // (and not where its bonds are only a little uneven and a bond or two
-  // passes behind another where a bridge crosses a ring - no atom on
-  // another or on a bond, no bond crossing one in front of it: how morphine
-  // and strychnine are drawn, flat with their bridges across)
-  if (flatFaults < 1 || (flatFaults < 3 && flatCost(mol, sys, flat.pos, flat.depth, true, true) < 1)) return flat;
+  if (!unshown && !flatAtFault(mol, sys, flat.pos, flat.depth)) return flat;
   const laid = laidFlat();
   if (laid) return laid;
   // Where it will not lie flat without a fault, it is drawn as the solid it

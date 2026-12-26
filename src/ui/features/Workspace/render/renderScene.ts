@@ -17,11 +17,11 @@ import { writeGltf, type GltfAnimation, type GltfChannel, type GltfMaterial, typ
 import { tubeAlong, unitCylinder, unitRing, unitSphere, type Shape as Solid } from "../../../../lib/scene/shapes";
 import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
-import { ribbonMesh } from "../utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { memberStyle, paled, paledPoints } from "../utils/memberLook";
 import { framesThrough, laidWith, placesAmong } from "../utils/superposition3d";
 import { ALIKE } from "../utils/together3d";
-import { withCentres, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
+import { drawnBonds, drawnLines, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
 import { COLORS } from "../../../theme/colors";
@@ -297,8 +297,8 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     const goesRound = film && motion === "turn" && off.lengthSq() > 1e-12;
     // its bonds: those any frame has, where they come and go frame by frame (each frame's say which), less those to an atom left out
     const fb = frameBondsOf(molecule);
-    // (and its sticks to ring centres, after them: withCentres)
-    const all = withCentres(molecule, fb ? fb.bonds : bondsAt(molecule, shownFrame));
+    // (and its sticks to ring centres and its forming bonds' dashes, after them: drawnBonds)
+    const all = drawnBonds(molecule, fb ? fb.bonds : bondsAt(molecule, shownFrame));
     const keep = all.map((b) => !left[b.a1] && !left[b.a2]);
     const bonds = all.filter((_, i) => keep[i]);
     const presenceAt = (f: number) => (fb ? Float32Array.from(fb.present[f].filter((_, i) => keep[i])) : null);
@@ -415,15 +415,17 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     if (bondR > 0 && bonds.length) {
       const byAtom = drawn.bondColouring === "byAtom";
       // (which bond each line is of, a bond's lines side by side)
-      const lineOf = bonds.flatMap((b, i) => Array<number>(linesOf(b.order)).fill(i));
+      const ends = drawnLines(bonds);
+      const lineOf = ends.map((l) => l.bond);
       const seeThrough = sticksStopped(ask);
       // (a line curving in to a lone atom, as straight pieces along its curve: a plugin's sticks are straight; seen through, a line stops
       // at the surface of the ball it leaves - the lone atom's end, with no ball of its own to speak of, runs to it)
       const linesIn = (x: Sample) =>
         // (bondLines works in whatever units it is given: here ångströms)
-        bondLines({ ...molecule, bonds }, x.places, bondR, solid.ends[look], drawn.multipleBonds === "one").map((l, li) => {
+        bondLines({ ...molecule, bonds }, x.places, bondR, solid.ends[look], drawn.multipleBonds === "one", { balls: (i) => (left[i] ? 0 : radii[i] / k) }).map((l, li) => {
           const pieces = bentPieces(l);
-          if (seeThrough) {
+          // (a forming bond's dashes lie between the balls as they are)
+          if (seeThrough && !bonds[lineOf[li]].dashed) {
             const b = bonds[lineOf[li]];
             const ball = (atom: number) => (left[atom] || radii[atom] <= 0 ? 0 : radii[atom] / k);
             const centre = (atom: number) => new THREE.Vector3(x.places[3 * atom], x.places[3 * atom + 1], x.places[3 * atom + 2]);
@@ -444,6 +446,8 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
         linesIn(x).flatMap((pieces, li) => {
           if (!byAtom) return [{ pieces, line: li, atom: -1 }];
           const b = bonds[lineOf[li]];
+          // (a dash is wholly the nearer atom's)
+          if (b.dashed) return [{ pieces, line: li, atom: ends[li].a }];
           const [one, two] = halvesOf(pieces);
           const at = (atom: number) => new THREE.Vector3(x.places[3 * atom], x.places[3 * atom + 1], x.places[3 * atom + 2]);
           // (the half that starts nearer the bond's first atom is that atom's)
@@ -518,7 +522,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       const mat = kept(`ribbon ${made} ${drawn.roughness} ${drawn.metalness}`, () => ({ ...moleculeMaterial("#ffffff", drawn, made), name: `ribbon ${made}` }));
       const ribbonOf = (x: Sample) => {
         // (ribbonMesh sizes the ribbon in its places' units to the ångström: here ångströms)
-        const r = ribbonMesh(x.places, runs, bp, own.ribbonColours, 1, 1, through);
+        const r = ribbonMesh(x.places, runs, bp, ribbonsBy(own.ribbonColours, m.chainsDrawn?.[look]), 1, 1, through);
         if (pale) paledPoints(r.colours, ALIKE);
         const at = meshes.length;
         meshes.push({ name: `ribbon ${materials[mat].name}`, positions: r.positions, normals: r.normals, indices: r.indices, ...(plain ? {} : { colours: rgba(r.colours) }), material: mat });
@@ -569,7 +573,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
         const pieces: [THREE.Vector3, THREE.Vector3][] = [];
         const fan: THREE.Vector3[] = [];
         for (const one of measures) {
-          const marks = measureMarks(world, one.atoms);
+          const marks = measureMarks(world, one.atoms, molecule.forming);
           for (const [a, b] of piecesOf(marks)) pieces.push([a.clone().divideScalar(k), b.clone().divideScalar(k)]);
           for (const p of marks.fan) fan.push(p.clone().divideScalar(k));
         }

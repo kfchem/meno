@@ -45,9 +45,17 @@ describe("the electrons of a structure as drawn", () => {
       "C[N+](=O)[O-]", "CS(=O)C", "C[S+]([O-])C", "CS(=O)(=O)C", "CP(=O)(C)C", "C[P+](C)(C)[CH2-]", "CP(C)(C)=C", "C[N+](C)(C)[O-]",
       "[NH3+]CC(=O)[O-]", "[N-]=[N+]=[N-]", "[C-]#[O+]", "C[N+]#[C-]", "N#[N+][O-]", "[O-]Cl(=O)(=O)=O", "F[P-](F)(F)(F)(F)F", "F[B-](F)(F)F",
       "F[Si-2](F)(F)(F)(F)F", "FS(F)(F)(F)(F)F", "FS(F)(F)F", "F[Xe]F", "F[Xe](F)(F)F", "FI(F)(F)(F)F", "FI(F)(F)(F)(F)(F)F", "C[CH+]C", "[CH3-]", "CB(C)C", "[BH4-]",
-      "O=O", "[H][H]", "[H-]", "[He]", "[Xe]", "[S-2]",
+      "[H][H]", "[H-]", "[He]", "[Xe]", "[S-2]",
     ];
     for (const s of closed) expect(one(s), s).toMatchObject({ unpaired: [], either: [], beyond: [], multiplicity: 1 });
+  });
+
+  it("tells of oxygen alone, a triplet in its ground state that O=O does not show, its multiplicity not said", () => {
+    expect(one("O=O")).toMatchObject({ electrons: 16, oxygen: true, multiplicity: null });
+    // (superoxide's odd electron; peroxide; hydrogen peroxide; singlet oxygen marked so)
+    expect(one("[O]O").oxygen).toBeUndefined();
+    for (const s of ["[O-][O-]", "OO", "O=C=O", "O=S=O"]) expect(one(s), s).toMatchObject({ multiplicity: 1 });
+    expect(one("O=O", { 0: "singlet" })).toMatchObject({ multiplicity: 1 });
   });
 
   it("finds an electron with no partner on an atom drawn short of a bond, marked or not", () => {
@@ -145,6 +153,7 @@ describe("the electrons of a structure as drawn", () => {
     const on = (el: string, others: string[]) => electronsOf([{ el }, ...others.map((o) => ({ el: o }))], others.map((_, i) => ({ a: 0, b: i + 1, order: 1 })))[0];
     expect(on("C", ["D"])).toMatchObject({ electrons: 10, multiplicity: 1 });
     expect(on("O", ["D", "D"])).toMatchObject({ electrons: 10, multiplicity: 1 });
+    expect(electronsOf([{ el: "D" }], [])[0]).toMatchObject({ electrons: 1, unpaired: [0], multiplicity: 2 });
     expect(on("H", ["T"])).toMatchObject({ electrons: 2, multiplicity: 1 });
     expect(electronsOf([{ el: "C", radical: "doublet" }, { el: "D" }, { el: "D" }, { el: "D" }], [1, 2, 3].map((b) => ({ a: 0, b, order: 1 })))[0]).toMatchObject({ electrons: 9, unpaired: [0], multiplicity: 2 });
   });
@@ -189,6 +198,15 @@ describe("the electrons of a structure as drawn", () => {
     expect(one("*c1ccccc1")).toMatchObject({ electrons: null, beyond: [0], unpaired: [], multiplicity: null });
     // (but still finds the electron drawn on another atom)
     expect(one("*[CH]C")).toMatchObject({ electrons: null, unpaired: [1] });
+  });
+
+  it("counts atoms said to be together as one piece, with no bond between them", () => {
+    // (two AlCl2, 13 + 2 x 17 each, and a water: an odd number apart, an even one together)
+    const atoms = ["Al", "Cl", "Cl", "O", "Al", "Cl", "Cl"].map((el) => ({ el }));
+    const bonds = [[0, 1], [0, 2], [4, 5], [4, 6]].map(([a, b]) => ({ a, b, order: 1 as const }));
+    const read = (together?: number[]) => electronsOf(atoms, bonds, { together }).map((p) => [p.atoms.length, p.electrons, p.multiplicity]);
+    expect(read()).toEqual([[3, 47, 2], [1, 10, 1], [3, 47, 2]]);
+    expect(read([0, 1, 2, 4, 5, 6])).toEqual([[6, 94, 1], [1, 10, 1]]);
   });
 
   it("joins no pieces by a hydrogen bond, and counts a pi system's star as no atom", () => {

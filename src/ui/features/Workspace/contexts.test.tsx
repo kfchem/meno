@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { act, useRef, type RefObject } from "react";
+import { act, useRef, type ReactNode, type RefObject } from "react";
 import { createRoot, useFrame, type RootState } from "@react-three/fiber";
 import { STYLE_3D } from "../../../lib/chem/style3d";
 import { SAMPLE_3D, SAMPLE_TURN } from "../StyleEditor/sample3d";
@@ -23,6 +23,7 @@ let pictures: typeof import("./utils/pictureRenderer");
 let shared: typeof import("./utils/sharedRenderer");
 let render3d: typeof import("./render3d");
 let useCanvasSetup: (typeof import("./hooks/useCanvasSetup"))["useCanvasSetup"];
+let KeyLight3D: (typeof import("./components/KeyLight3D"))["default"];
 
 beforeEach(async () => {
   win = new FakeWindow();
@@ -32,6 +33,7 @@ beforeEach(async () => {
   shared = await import("./utils/sharedRenderer");
   render3d = await import("./render3d");
   useCanvasSetup = (await import("./hooks/useCanvasSetup")).useCanvasSetup;
+  KeyLight3D = (await import("./components/KeyLight3D")).default;
 });
 const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -47,8 +49,8 @@ const scene = (name: string) => Object.assign(new THREE.Scene(), { name });
 const camera = new THREE.OrthographicCamera();
 const SIZE = { width: 800, height: 600, top: 0, left: 0 };
 
-/** A workspace: its own canvas, its page drawn as `name`, in front or not; `front` puts it there or behind - still seen there, or not. */
-async function workspace(name: string, inFront = true) {
+/** A workspace: its own canvas, its page drawn as `name` - `on` it, where anything is - in front or not; `front` puts it there or behind - still seen there, or not. */
+async function workspace(name: string, inFront = true, on: ReactNode = null) {
   const own = canvas();
   own.seen = inFront;
   let setup: ReturnType<typeof useCanvasSetup> | null = null;
@@ -68,7 +70,7 @@ async function workspace(name: string, inFront = true) {
   const frames: string[] = [];
   function Page() {
     useFrame(() => void frames.push(name));
-    return null;
+    return on;
   }
   await act(async () => {
     await root.configure({ gl: setup!.gl, onCreated: (s) => ((state = s), setup!.onCreated(s)), size: SIZE, dpr: 2, frameloop: "never", orthographic: true });
@@ -371,6 +373,43 @@ describe("what is drawn with the pictures' renderer", () => {
     expect(win.contexts[0].canvas.width).toBe(1);
   });
 
+  it("is drawn in the upper left corner of a canvas held open, which is made no other size by a smaller picture, nor once all are drawn - until it is let go of", async () => {
+    const shut = pictures.picturesHeldOpen(1400);
+    const real = win.contexts[0].canvas;
+    const sizes: number[][] = [];
+    const drew = vi.spyOn(FakeRenderer.prototype, "setDrawingBufferSize");
+    let drewIn: FakeRenderer["drewIn"] = null;
+    const render = vi.spyOn(FakeRenderer.prototype, "render").mockImplementation(function (this: FakeRenderer) {
+      const own = this as unknown as { viewport: number[]; scissor: number[]; scissored: boolean };
+      drewIn = { viewport: own.viewport, scissor: own.scissored ? own.scissor : null };
+    });
+    const picture = (w: number, h: number) =>
+      pictures.inPictureTurn(async () => {
+        const { gl, done } = pictures.pictureGl();
+        gl.setSize(w, h, false);
+        gl.render(scene("picture"), camera);
+        done();
+        sizes.push([real.width, real.height]);
+      });
+    await picture(500, 300);
+    // (from the bottom up, as the graphics card counts: the canvas's first rows)
+    expect(drewIn).toEqual({ viewport: [0, 1100, 500, 300], scissor: [0, 1100, 500, 300] });
+    await picture(900, 200);
+    expect(drew).not.toHaveBeenCalled();
+    // (a larger one: as much larger as it needs)
+    await picture(1600, 200);
+    expect(drewIn).toEqual({ viewport: [0, 1200, 1600, 200], scissor: [0, 1200, 1600, 200] });
+    expect(sizes).toEqual([[1400, 1400], [1400, 1400], [1600, 1400]]);
+    render.mockRestore();
+    drew.mockRestore();
+    shut();
+    shut();
+    expect(real.width).toBe(1);
+    const again = pictures.picturesHeldOpen(10);
+    again();
+    expect(real.width).toBe(1);
+  });
+
   it("draws nothing of a copy no longer wanted by the time its turn comes", async () => {
     const { solidsDrawnInSteps } = render3d;
     const { pictureMarks } = await import("./utils/molecule3d");
@@ -390,5 +429,65 @@ describe("what is drawn with the pictures' renderer", () => {
     expect((await third)?.canvas.width).toBeGreaterThan(10);
     expect(win.canvases - before).toBe(3 * forOne);
     expect(win.contexts).toHaveLength(1);
+  });
+});
+
+describe("the shadows' map on the pages", () => {
+  const lit = () => <KeyLight3D intensity={1} shadows={1} />;
+  const maps = () => win.contexts[0].shadowMaps.size;
+
+  it("is one for every workspace open, not one for each, and is given back with the last", async () => {
+    const all = [];
+    for (let i = 0; i < 12; i++) {
+      for (const w of all) await w.front(false);
+      all.push(await workspace(`page ${i}`, true, lit()));
+      all[i].state.advance(i);
+    }
+    expect(maps()).toBe(1);
+    for (const w of all.slice(1)) await w.close();
+    expect(maps()).toBe(1);
+    await all[0].front(true);
+    expect(maps()).toBe(1);
+    await all[0].close();
+    expect(maps()).toBe(0);
+    // (and is made again for the next)
+    const next = await workspace("next", true, lit());
+    next.state.advance(1);
+    expect(maps()).toBe(1);
+  });
+
+  it("holds the shadows of the page in front: cast there as it comes, before it is seen, and no more while it stays", async () => {
+    const a = await workspace("a", true, lit());
+    a.state.advance(1);
+    await a.front(false);
+    const b = await workspace("b", true, lit());
+    b.state.advance(1);
+    const { casts } = win.contexts[0];
+    expect(casts[casts.length - 1]).toBe("b");
+    await b.front(false);
+    await a.front(true);
+    expect(casts[casts.length - 1]).toBe("a");
+    const many = casts.length;
+    a.state.advance(2);
+    a.state.advance(3);
+    expect(casts.length).toBe(many);
+  });
+
+  it("is not a picture's or a preview's: a light there keeps a map of its own, and gives it back", async () => {
+    const page = await workspace("page", true, lit());
+    page.state.advance(1);
+    const { gl } = preview();
+    const own = canvas();
+    const root = createRoot(onPage(own));
+    let state: RootState | null = null;
+    await act(async () => {
+      await root.configure({ gl, onCreated: (s) => void (state = s), size: SIZE, frameloop: "never", orthographic: true });
+      root.render(lit());
+    });
+    state!.advance(1);
+    expect(win.contexts.map((c) => c.shadowMaps.size)).toEqual([1, 1]);
+    await act(async () => void root.unmount());
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    expect(win.contexts.map((c) => c.shadowMaps.size)).toEqual([1, 0]);
   });
 });

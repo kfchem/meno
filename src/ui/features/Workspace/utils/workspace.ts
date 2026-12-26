@@ -23,16 +23,22 @@ import { POINT, pointFor } from "../../../../lib/pdf/layout";
 import { acceptWorkspace3d, type Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
 import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, PictureKept, TextOf, WorkflowStep } from "../store/types";
 import { collectionHash, setMembers, structuresOf } from "../workflow/entries";
+import { conversationsNumbered } from "../workflow/asked";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
+import { hasSteps, placedAgain, slideCarried, slideReplaced, thingAt } from "../presenting/slideSteps";
+import { picturesSaved } from "./entryMarks";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
+import { arrowsAsDrawn } from "./arrowsOpened";
+import { signedAnew } from "./drawnLink";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { handsSettled } from "./handsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
 import { ENTRY_BYTES, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type KeptName } from "../../../../lib/doc/menoFile";
@@ -47,6 +53,7 @@ import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { inRoom, jobFilesNamed, jobFilesNotHadSaid, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
 import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
+import { levelRead, type Levelled } from "../../../../lib/doc/level";
 
 export { WORKSPACE };
 /**
@@ -57,6 +64,8 @@ export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 
 /** What a workspace file holds, read. */
 export type Workspace = {
+  /** It was saved in an earlier form (lib/fileForms): what its steps ran on is told anew as it opens (workflow/flow `keysOfEarlierForm`). */
+  ofEarlierForm?: true;
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -85,7 +94,7 @@ export type Workspace = {
 };
 
 /** A text as a workspace's file keeps it: its name, and the file kept with its words, by SHA-256 - and where its sheet lies on the page, whether it is made an icon, and whether it is read in the column; and what it is the text of - a step, by its id, or a molecule, by its place among `molecules3d`. */
-export type SavedText = { name: string; sha256: string; text?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type SavedText = Levelled & { name: string; sha256: string; text?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 
 type Saved = Pick<
   EditorState,
@@ -168,6 +177,8 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const without = <M extends Pick<Drawn, "atoms" | "bonds">>(m: M): M => ({ ...m, atoms: m.atoms.filter((a) => !atomsNotKept.has(a.id)), bonds: m.bonds.filter((b) => !atomsNotKept.has(b.a) && !atomsNotKept.has(b.b)) });
   const state = atomsNotKept.size ? { ...kept3d, model: without(given.model), ...(given.fullModel ? { fullModel: without(given.fullModel) } : {}) } : kept3d;
   const moleculeAt = new Map(state.molecules3d.map((m, i) => [m.id, i]));
+  // (its conversations by their places, from 1: a file's are numbered again as it opens, and a step's questions stay handed to the one they were)
+  const placeSaved = (id: number) => { const at = (state.conversations ?? []).findIndex((c) => c.id === id); return at < 0 ? undefined : at + 1; };
   const pictureAt = new Map((state.pictures ?? []).map((p, i) => [p.id, i]));
   // (each set's members by what a file can say them by: a structure by its atoms' ids, kept; a molecule or a picture by its place in its list)
   // (the atoms a step put on the page, of those written: one not written - a set kept out of the file - could be another's once the file is opened and numbering goes on)
@@ -206,6 +217,20 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const fills = fillsAmong(state.ringFills, drawn);
   // (whether a ring's circle is drawn, of rings still drawn only: an atom's id is given again once the workspace opens, and a ring of new atoms would take a gone ring's)
   const aromatic = fillsAmong(state.aromaticRings, drawn);
+  // (what each slide's steps name, by its place in the lists written here - a structure by its atom, where it is written)
+  const stepOn = thingAt((id) => (drawn.has(id) ? id : undefined), {
+    molecule: state.molecules3d,
+    picture: state.pictures,
+    pdf: state.pdfs,
+    text: column,
+    arrow: state.arrows,
+    plus: state.pluses,
+    caption: state.captions,
+    shape: state.shapes,
+    ink: state.inks,
+    cycle: state.cycles,
+    relation: state.relations,
+  });
   return (
     JSON.stringify({
       format: WORKSPACE,
@@ -223,7 +248,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (words that belong to a molecule in 3D, by its place among them - as a text is of one)
       ...(state.captions.length ? { captions: state.captions.map((c) => tieRenumbered(c, (id) => id, (id) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; })) } : {}),
       molecules3d,
-      ...(state.sets?.length || state.steps?.length ? { sets: savedSets, steps: withKeptJobs(state.steps ?? [], jobs), wires: state.wires ?? [] } : {}),
+      ...(state.sets?.length || state.steps?.length ? { sets: savedSets, steps: conversationsNumbered(withKeptJobs(state.steps ?? [], jobs), placeSaved), wires: state.wires ?? [] } : {}),
       ...(state.docStyle ? { style: state.docStyle } : {}),
       // (its styles in 3D, each whole: it opens the same on any computer)
       ...(state.docStyle3d ? { style3d: state.docStyle3d } : {}),
@@ -231,14 +256,15 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       ...(Object.keys(aromatic).length ? { aromaticRings: aromatic } : {}),
       // (and those that could not be read, after them, as the file named them: by what they are known by, which it does not hold - so that, opened again, they are named again)
       ...(column.length
-        ? { texts: column.map((t, i) => ({ name: t.name, sha256: "sha256" in t ? t.sha256 : texts[i], ...(t.markdown ? { markdown: true } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false } : {}), ...(t.icon ? { icon: true } : {}), ...ofSaved(t.of) })) }
+        ? { texts: column.map((t, i) => ({ name: t.name, sha256: "sha256" in t ? t.sha256 : texts[i], ...(t.markdown ? { markdown: true } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t), ...ofSaved(t.of) })) }
         : {}),
       ...(shown >= 0 ? { textShown: shown } : {}),
       ...(state.pdfs?.length ? { pdfs: state.pdfs.map(({ id: _id, ...p }) => p) } : {}),
       ...(pdfShown >= 0 ? { pdfShown } : {}),
-      ...(state.pictures?.length ? { pictures: state.pictures } : {}),
+      // (which entry each rendered one is of, only where the slides have steps, which may be on it: utils/entryMarks)
+      ...(state.pictures?.length ? { pictures: picturesSaved(state.pictures, !!state.slides?.some(hasSteps)) } : {}),
       // (the slides, in the talk's order: docs/PRESENTING.md)
-      ...(state.slides?.length ? { slides: state.slides } : {}),
+      ...(state.slides?.length ? { slides: state.slides.map((s) => slideCarried(s, stepOn)) } : {}),
       // (the shapes, from the back: docs/PRESENTING.md, *Shapes*)
       ...(state.shapes?.length ? { shapes: state.shapes } : {}),
       // (writing by hand, each piece in the order written: docs/PRESENTING.md, *Handwriting*)
@@ -246,7 +272,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (catalytic cycles: lib/chem/cycle)
       ...(state.cycles?.length ? { cycles: state.cycles } : {}),
       // (atom maps between structures, each as it was made: chem/structureMaps)
-      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map }) => ({ map })) } : {}),
+      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map, cycle }) => ({ map, ...(cycle != null ? { cycle } : {}) })) } : {}),
       // (conversations, what was said and sent with them: saved by default - conversation/saved)
       // (what a model's plugin keeps of a reply, not: it is its own, for while the conversation is open; nor a picture a look made -
       //  it is made again by looking again)
@@ -547,8 +573,9 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, WORKSPACE);
   if ("problem" in current) return null;
+  leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const data = arrangementsSettled(current.data, readDrawn);
+  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;
@@ -567,7 +594,12 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const given = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
   if (!given) return null;
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
-  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  // (and of one: its arrows as long as their words drew them - utils/arrowsOpened)
+  const long = data.arrowsDrawnOut === true ? arrowsAsDrawn(given, { style }) : given;
+  const mapped = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(long) : long;
+  // (what its molecules in 3D and its maps say of their drawings said whole, where it was saved before they did: utils/drawnLink)
+  const signed = signedAnew({ atoms: mapped.atoms, bonds: mapped.bonds }, mapped.molecules3d ?? [], mapped.arrows ?? []);
+  const drawn = { ...mapped, ...(mapped.molecules3d ? { molecules3d: signed.molecules } : {}), ...(mapped.arrows ? { arrows: signed.arrows } : {}) };
   const rings: Record<string, boolean> = {};
   if (typeof r.aromaticRings === "object" && r.aromaticRings) {
     for (const [k, v] of Object.entries(r.aromaticRings)) if (typeof v === "boolean") rings[k] = v;
@@ -602,7 +634,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
     if (t.of != null && (!of || ofMolecule === -1)) leftOut("textOf");
     const ofRead = of && ofMolecule == null ? { of } : ofMolecule != null && ofMolecule >= 0 ? { of: { molecule: ofMolecule } } : {};
     textAt.set(i, texts.length);
-    texts.push({ name: t.name.slice(0, 260), sha256: t.sha256, ...(t.markdown === true ? { markdown: true as const } : {}), ...at, ...(typeof t.point === "number" && t.point > 0 && Number.isFinite(t.point) ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon === true && at.at ? { icon: true as const } : {}), ...ofRead });
+    texts.push({ name: t.name.slice(0, 260), sha256: t.sha256, ...(t.markdown === true ? { markdown: true as const } : {}), ...at, ...(typeof t.point === "number" && t.point > 0 && Number.isFinite(t.point) ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon === true && at.at ? { icon: true as const } : {}), ...levelRead(t), ...ofRead });
   }
   const textShown = Number.isInteger(r.textShown) ? textAt.get(r.textShown as number) : undefined;
   const pdfsAt = readPdfsAt(r.pdfs);
@@ -612,12 +644,18 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (its atom maps between structures: one that does not read is left out, and said)
   const structureMaps = readStructureMaps(r.structureMaps);
   for (let k = 0; k < structureMaps.left; k++) leftOut("structureMap");
-  const conversations = readConversations(r.conversations, () => leftOut("conversation"));
+  // (and a step's questions handed to one: to it by its number as it opens - store/slices/modelSlice `openWorkspace` -, those that do not read counted out)
+  const conversationsAt: number[] = [];
+  const conversations = readConversations(r.conversations, () => leftOut("conversation"), (at) => conversationsAt.push(at));
+  const placeRead = (place: number) => (conversationsAt.includes(place - 1) ? conversationsAt.indexOf(place - 1) + 1 : undefined);
+  // (what a slide's steps name of its PDFs and texts, by the places of those that read)
+  const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: [...textAt.keys()] })));
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
-    drawn,
+    ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
+    drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
-    ...(workflow ? { workflow } : {}),
+    ...(workflow ? { workflow: { ...workflow, steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),
     ...(style !== undefined ? { style } : {}),
     ...(acceptWorkspace3d(r.style3d) ? { style3d: acceptWorkspace3d(r.style3d)! } : {}),
     aromaticEnabled: r.aromaticEnabled === true,

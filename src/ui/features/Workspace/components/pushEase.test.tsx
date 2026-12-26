@@ -136,7 +136,7 @@ async function drawn(kind: "electrons" | "link") {
 type Shape = Awaited<ReturnType<typeof drawn>>["shape"] extends () => infer S ? S : never;
 const apart = (p: Shape, q: Shape) => Math.max(...KEYS.map((k) => Math.hypot(p[k].x - q[k].x, p[k].y - q[k].y)));
 const between = (p: Shape, q: Shape, u: number): Shape =>
-  Object.fromEntries(KEYS.map((k) => [k, { x: p[k].x + (q[k].x - p[k].x) * u, y: p[k].y + (q[k].y - p[k].y) * u }])) as Shape;
+  Object.fromEntries(KEYS.map((k) => [k, { x: p[k].x + (q[k].x - p[k].x) * u, y: p[k].y + (q[k].y - p[k].y) * u }])) as unknown as Shape;
 
 describe("an arrow laid again otherwise than it was", () => {
   /** What lays each kind of arrow otherwise, and back, its atoms where they are. */
@@ -179,7 +179,7 @@ describe("an arrow laid again otherwise than it was", () => {
     const at = (p: P): P => ({ x: -p.y + 5, y: p.x + 1 });
     await act(async () => otherwise.electrons(d, false));
     const first = await d.moves(at);
-    const carried = Object.fromEntries(KEYS.map((k) => [k, at(was[k])])) as Shape;
+    const carried = Object.fromEntries(KEYS.map((k) => [k, at(was[k])])) as unknown as Shape;
     expect(apart(first, carried)).toBeCloseTo(0, 6);
     const there = await d.frame(MOVE);
     expect(apart(there, carried)).toBeGreaterThan(0.2 * B);

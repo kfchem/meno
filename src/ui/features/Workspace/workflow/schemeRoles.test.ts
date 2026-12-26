@@ -297,4 +297,9 @@ describe("a set around a drawn reaction, as the page reads it", () => {
     const at = names.indexOf("role");
     expect(table.rows.map((r) => String((r[at] as { value?: unknown })?.value ?? r[at])).sort()).toEqual(["product", "reactant", "reactant", "reagent"]);
   });
+
+  it("says a reaction whose starting material stands too far from its arrow's tail to be read", () => {
+    expect(saidOf(page([pair(1, -9, 0), C], [arrow(1, 0, 0)]))).toEqual(["1 reaction: 1 product", "1 reaction with no starting material near its arrow's tail", "1 structure on no arrow"]);
+    expect(saidOf(page([A1, C], [arrow(1, 0, 0)]))).toEqual(["1 reaction: 1 reactant, 1 product"]);
+  });
 });

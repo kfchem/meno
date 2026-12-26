@@ -1,6 +1,7 @@
 import { standingBeside } from "../lib/chem/abbreviationPlace";
 import { NOMINAL_BOND_LENGTH } from "../lib/chem/acs";
 import { kekulized } from "../lib/chem/kekulize";
+import { isRepeated } from "../lib/chem/repeatCount";
 import {
   bondChem,
   chemistry,
@@ -30,6 +31,8 @@ import {
   type Molecule as ParsedMol,
 } from "./structureParsers";
 import { readRxnfile } from "../lib/chem/ctfile";
+import { frontsRead } from "../lib/chem/frontEdgeSgroup";
+import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
 import { ARROW_LENGTH_BONDS } from "../lib/chem/reactionScheme";
 import { ELEMENTS } from "../lib/chem/elements";
 import { pushAll } from "../lib/chem/lists";
@@ -385,7 +388,9 @@ function markSgroups(
     bonds[k] = { ...bonds[k], endpoints: ends, attach: b.attach ?? "all" };
   });
   const ids = new Map<number, number>();
-  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded));
+  // (nor the data that says a bond is a quadruple one, or a ring's front edge: the bonds say it - bondOf)
+  const front = frontsRead(ct.sgroups, ct.atoms, ct.bonds).groups;
+  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds, ct.atoms) == null && !front.has(g));
   for (const g of kept) ids.set(g.index, nextId++);
   for (const g of kept) {
     const id = ids.get(g.index)!;
@@ -457,6 +462,8 @@ function contractAbbreviations(
     const head = atoms.find((a) => a.id === idOf(ends[0] ?? g.atoms[0]));
     if (!head) continue;
     const ids = new Map(g.atoms.map((a, k) => [idOf(a), k]));
+    // (one with a repeat unit in it stays drawn out: its label says no count)
+    if (ct.sgroups.some((u) => isRepeated(u) && u.atoms.some((a) => inside.has(a)) && g.atoms.some((a) => !u.atoms.includes(a)))) continue;
     // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
     // atoms at each end, with the system's atoms by their place in the structure)
     const piOf = new Map<string, number[]>();
@@ -573,6 +580,9 @@ function bondOf(
     ...(b.stereoCode === 1 || b.stereoCode === 6 ? { narrow: first } : {}),
     ...(b.order === COORDINATION_BOND ? (arrow ? { dative: true } : { coordination: true }) : {}),
     ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+    ...(b.quadruple ? { quadruple: true } : {}),
+    // (`first` is the id of its first atom, the file's atoms' ids in their order)
+    ...(b.display ? { display: b.display, ...(b.narrow != null ? { narrow: first + b.narrow - b.a1 } : {}) } : {}),
     ...(query ? { query } : {}),
     ...(centre ? { reactingCentre: centre } : {}),
     ...(group ? { stereoGroup: group } : {}),

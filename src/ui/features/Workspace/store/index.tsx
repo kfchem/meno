@@ -12,11 +12,11 @@ import type { Trial } from "../conversation/turn";
 import type { View3D } from "../conversation/tools";
 import { tried } from "../../../tried";
 import type { DocumentStore } from "../../../../lib/doc";
-import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, opensReadingFilled, type MarkOf, type WorkspaceDocument } from "../document";
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
-import type { Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
+import type { Arrow, Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
@@ -49,6 +49,8 @@ import { COLUMN_WIDTH, columnOf, shownPdf, shownText } from "../utils/texts";
 import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
+import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
+import { useNotices } from "../../../notices";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -110,12 +112,21 @@ function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly Wo
   return { sets: new Set([...sel.sets].filter((id) => setIds.has(id))), steps: new Set([...sel.steps].filter((id) => stepIds.has(id))), wires: new Set([...(sel.wires ?? [])].filter((id) => wireIds.has(id))) };
 }
 
-/** The marks selected, kept to those whose atom or bond the drawing still has (utils/markPlaces `markOfKey`). */
-function marksHeld(sel: Set<string>, model: { atoms: readonly { id: number }[]; bonds: readonly { id: number }[] }): Set<string> {
+/** A drawing as its marks are looked for in it. */
+type Marked = { atoms: readonly { id: number; sgroups?: readonly { id: number }[] }[]; bonds: readonly { id: number }[] };
+
+/** Whether what a mark is of - an atom, a bond, a repeat unit in brackets - is still in the drawing. */
+function markThere(of: MarkOf, model: Marked): boolean {
+  if ("unit" in of) return model.atoms.some((a) => a.sgroups?.some((g) => g.id === of.unit));
+  return "bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom);
+}
+
+/** The marks selected, kept to those whose atom, bond or unit the drawing still has (utils/markPlaces `markOfKey`). */
+function marksHeld(sel: Set<string>, model: Marked): Set<string> {
   if (!sel.size) return sel;
   const there = (key: string) => {
     const of = markOfKey(key);
-    return !!of && ("bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom));
+    return !!of && markThere(of, model);
   };
   return [...sel].every(there) ? sel : new Set([...sel].filter(there));
 }
@@ -233,11 +244,15 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
   const atom = prev.hovered.atomId != null && (!atoms.some((a) => a.id === prev.hovered.atomId) || moved(prev.hovered.atomId));
   const bond = prev.hovered.bondId != null && (!hb || moved(hb.a) || moved(hb.b));
   const molecule = (id: number) => now.molecules3d.find((m) => m.id === id);
+  const overArrow = kept(prev.hoveredArrow, now.arrows, prev.arrows);
+  const branchesOf = (list: readonly Arrow[], id: number) => list.find((a) => a.id === id)?.branches?.length ?? 0;
   const { hovered3d: m3d, hoveredAtom3d: a3d, hoveredMeasure3d: q3d, hoveredMark: mark } = prev;
   return {
     hovered: atom || bond ? { atomId: atom ? null : prev.hovered.atomId, bondId: bond ? null : prev.hovered.bondId } : prev.hovered,
     hoveredPush: kept(prev.hoveredPush, now.relations, prev.relations),
-    hoveredArrow: kept(prev.hoveredArrow, now.arrows, prev.arrows),
+    hoveredArrow: overArrow,
+    // (of one with as many heads as it had)
+    hoveredHead: overArrow != null && branchesOf(now.arrows, overArrow) === branchesOf(prev.arrows, overArrow) ? prev.hoveredHead : null,
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
     hoveredCaption: kept(prev.hoveredCaption, now.captions, prev.captions),
     hoveredPdf: kept(prev.hoveredPdf, now.pdfs, prev.pdfs),
@@ -249,7 +264,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
     hovered3d: m3d && !molecule(m3d.id) ? null : m3d,
     hoveredAtom3d: a3d && !((molecule(a3d.id)?.atoms.length ?? 0) > a3d.atom) ? null : a3d,
     hoveredMeasure3d: q3d && !molecule(q3d.id)?.measures?.some((x) => x.id === q3d.measure) ? null : q3d,
-    hoveredMark: mark && ("bond" in mark ? !bonds.some((b) => b.id === mark.bond) : !atoms.some((a) => a.id === mark.atom)) ? null : mark,
+    hoveredMark: mark && !markThere(mark, now.model) ? null : mark,
   };
 }
 
@@ -273,7 +288,9 @@ export function connectStoreToDocument(
 ): () => void {
   let was = doc.getState();
   const follow = selectionFollowed();
-  const sync = () =>
+  const sync = () => {
+    // (steps of slides an edit left without what they showed, as nothing stands for it: said once, as nothing on the page shows it - presenting/slideSteps `putInPlace`)
+    const lost = doc.lastChange() === "edit" ? stepsLost(doc.getState(), was) : 0;
     store.setState((prev) => {
       const now = doc.getState();
       // (a search going on whose molecule is gone - an undo took it away, it was made again - let go: its search ends)
@@ -297,6 +314,7 @@ export function connectStoreToDocument(
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
         leaving,
+        ...(change === "reset" ? { pageKey: crypto.randomUUID() } : {}),
         ...(appeared !== prev.appeared ? { appeared } : {}),
         ...heldOf(prev, mirrored.molecules3d),
         // (a structure selected whole is so still, with what an edit, an undo or a redo - the person's or a conversation's - draws on it; not where a file is opened)
@@ -366,9 +384,13 @@ export function connectStoreToDocument(
         texts.open || pdf.open || prev.setTableShown == null ? null : setsRead.includes(prev.setTableShown) ? prev.setTableShown : (setsRead[setsRead.length - 1] ?? null);
       // (a conversation read there, while it is on the page: the column stays open on it - a text or a PDF come gives way to it no more than a table)
       const talk = held.conversationShown ?? null;
-      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, textsOpen };
+      // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
+      const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
+      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
+    if (lost) useNotices.getState().show({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+  };
   sync();
   return doc.subscribe(sync);
 }
@@ -464,6 +486,7 @@ export function createEditorStore(
     measureEdit3d: null,
     copied3d: null,
     hoveredArrow: null,
+    hoveredHead: null,
     hoveredPush: null,
     hoveredPushGrip: null,
     pushDraw: null,
@@ -483,12 +506,17 @@ export function createEditorStore(
     selConversations: new Set<number>(),
     hoveredConversation: null,
     conversationShown: null,
+    stepListShown: false,
+    slideSeen: null,
+    morphFrom: null,
     talking: {},
     asked: null,
     selArrows: new Set<number>(),
     selPluses: new Set<number>(),
     hoveredShape: null,
     shapeDraft: null,
+    bracketTyping: null,
+    selLetGo: null,
     orbitalDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
@@ -497,6 +525,7 @@ export function createEditorStore(
     talkInk: [],
     arrowDraft: null,
     presenting: null,
+    pageKey: crypto.randomUUID(),
     guides: null,
     setGuides: (guides: EditorState["guides"]) => set({ guides }),
     hoveredMark: null,

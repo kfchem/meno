@@ -136,7 +136,13 @@ describe("what the card says of orders given from a SMILES", () => {
   });
 
   it("two electrons in no bond, of which the SMILES does not say whether they are paired", () => {
-    expect(given("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toBe("C1 has two electrons in no bond, and the SMILES does not say whether they are paired: it is taken as a triplet.");
+    expect(given("C C C", "1-2:1.50 2-3:1.50", "C[C]C")).toBe("C2 has two electrons in no bond, and the SMILES does not say whether they are paired: it is taken as a triplet.");
+    // (a carbene between two nitrogens is a singlet, as it is drawn: nothing to say)
+    expect(given("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toBeNull();
+    // (one such ring and its dihydro ring, alike in every length: the pair is the one's or the other's, and no electron is unpaired)
+    const two = given("C N C C C N C C N C C N C C", "1-2:1.40 2-3:1.46 2-4:1.40 4-5:1.34 5-6:1.40 6-1:1.40 6-7:1.46 7-8:1.53 8-9:1.46 9-10:1.40 10-11:1.34 11-12:1.40 12-13:1.46 12-14:1.40 14-9:1.40", "[C]1N(C)C=CN1CCN2C=CN(C)C2");
+    expect(two).toMatch(/electron pair on C1 could as well be on C14/);
+    expect(two).not.toMatch(/unpaired|triplet/);
     // (the same carbene on silver: its two are the pair it lends, and its C-N as short as before)
     expect(given("C N C C N C C Ag", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46 1-8:2.08", "[C]1N(C)C=CN1C.[Ag+]")).toBeNull();
     // (one unpaired electron leaves nothing to say: nitric oxide, a nitroxide)

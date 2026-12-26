@@ -32,7 +32,7 @@
 import { rangeOf, type DependDecl, type InterfaceDecl, type UsedInterface, type UsedProgram } from "./depends";
 import { acceptOptions, type Option } from "../options";
 import { TONE_NAMES, type Tone } from "../text/tones";
-import { isRole, ROLES, type RoleId } from "./roles";
+import { isRole, isRoleOrWas, ROLES, type RoleId } from "./roles";
 import { acceptsOf, type AcceptsDecl } from "./accepts";
 import { HELD_KINDS, HOLDS_RESTRAINTS, isStepKind, LONE_ATOM_PASSES, MENO_ONLY, VALUE_KINDS, type HeldKind, type StepKind, type ValueKind } from "./steps";
 
@@ -1137,7 +1137,7 @@ export function newerOf(raw: unknown): string | null {
   const said: string[] = [];
   if (m.contract !== undefined && (typeof m.contract !== "number" || !CONTRACTS.includes(m.contract))) said.push("a contract");
   if (m.environment !== undefined && m.environment !== "uv" && m.environment !== "pixi") said.push("an environment");
-  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRole((r as Record<string, string>).role))) said.push("a role");
+  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRoleOrWas((r as Record<string, string>).role))) said.push("a role");
   if (list(m.steps).some((st) => list((st as Record<string, unknown> | null)?.kinds).some((k) => typeof k === "string" && !isStepKind(k)))) said.push("a kind of step");
   if (!said.length) return null;
   return `It says ${said.length < 2 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`} this Meno does not know`;

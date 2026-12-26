@@ -31,7 +31,7 @@ export function held(smiles: string): { model: Model; laid: boolean } {
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
     input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
   );
-  const written = (i: number) => (s.atoms[i].hs == null || s.atoms[i].hs === counts.hs[i] ? {} : { valence: Math.round(counts.sum[i]) + s.atoms[i].hs! });
+  const written = (i: number) => (s.atoms[i].hs == null || s.atoms[i].hs === counts.hs[i] ? {} : { valence: Math.round(counts.drawn[i]) + s.atoms[i].hs! });
   const model = {
     atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i) })),
     bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),

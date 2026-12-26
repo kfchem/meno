@@ -10,6 +10,8 @@ import * as THREE from "three";
 import type { Molecule3D } from "../store/types";
 import { kindOf, measureValue, type MeasureKind } from "./measure3d";
 import { bondsAt, WORLD_PER_ANGSTROM } from "./molecule3d";
+import type { Biopolymer } from "../../../../lib/chem/biopolymer";
+import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { senseAt } from "../../../../lib/chem/perception/stereo/from3d";
 
 type Bonded = { atoms: readonly unknown[]; bonds: readonly { a1: number; a2: number }[] };
@@ -272,10 +274,16 @@ export function editedCopy(m: Molecule3D, frame: number, xyz: readonly number[],
     together: _together,
     atomsLeftOut: _leftOut,
     stereo: _stereo,
+    biopolymer,
+    fileResidues,
     ...rest
   } = m;
+  // (what its file says of its atoms in that frame)
+  const alone = (bp: Biopolymer) => withEach(bp, [recordsIn(bp, frame)]);
   return {
     ...rest,
+    ...(biopolymer ? { biopolymer: alone(biopolymer) } : {}),
+    ...(fileResidues ? { fileResidues: alone(fileResidues) } : {}),
     atoms: m.atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })),
     bonds: bondsAt(m, frame).map((b) => ({ ...b })),
     at,

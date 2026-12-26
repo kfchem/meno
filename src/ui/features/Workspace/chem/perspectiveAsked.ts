@@ -11,7 +11,7 @@ import type { ChemGraph } from "../../../../lib/chem/perception/graph";
 import type { NotFlat } from "../../../../lib/layout/engine";
 import { perceive } from "../../../../lib/layout/perceive";
 import type { Model } from "../store/types";
-import { readAs } from "./drawing";
+import { readIn } from "./drawing";
 import type { LayoutJob } from "./engineLayout";
 
 /** `job` with its ring systems drawn as `perspective` asks: as it is for *Auto*, the engine's own rules. */
@@ -28,8 +28,9 @@ export function ringsAskedFlat(job: LayoutJob): Set<number> {
 /** What a structure's rings are (lib/chem/perception/facts): read from what it is made of, as drawn, by the places of its atoms. */
 export function ringFactsOf(part: Model) {
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const el = readIn(part);
   const graph: ChemGraph = {
-    atoms: part.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}) })),
+    atoms: part.atoms.map((a) => ({ el: el(a), ...(a.charge ? { charge: a.charge } : {}) })),
     bonds: part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : [])),
   };
   return factsOf(graph);

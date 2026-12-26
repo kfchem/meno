@@ -6,13 +6,10 @@
  * of its record - and its numbers again as the record's title. Pure.
  */
 import type { CompoundSource } from "../store/types";
-import { regionOf, rowNumbers, rowPages } from "./compoundSet";
+import { PDF_GONE, regionOf, rowNumbers, rowPages } from "./compoundSet";
 
 /** The names of these items: a property of such a compound's own under one of them is written under another (../fileActions `propertyLabel`). */
 export const COMPOUND_ITEMS: ReadonlySet<string> = new Set(["Number", "Pages", "PDF", "To check"]);
-
-/** What a PDF is called in the file whose compounds came from it, where the PDF itself is no longer on the page: only among others that are. */
-const GONE = "a PDF no longer on the page";
 
 /**
  * A compound's data items, each its name and its text: `Number` ("1, 1'"),
@@ -27,7 +24,7 @@ export function compoundItems(sources: readonly CompoundSource[], names: Readonl
   return [
     ...(numbers.length ? [["Number", numbers.join(", ")] as [string, string]] : []),
     ...(pdfs.length ? [["Pages", pdfs.map((p) => rowPages(sources.filter((s) => regionOf(s.at)?.pdf === p)).join(", ")).join("\n")] as [string, string]] : []),
-    ...(known ? [["PDF", pdfs.map((p) => names[p] ?? GONE).join("\n")] as [string, string]] : []),
+    ...(known ? [["PDF", pdfs.map((p) => names[p] ?? PDF_GONE).join("\n")] as [string, string]] : []),
     ...(why ? [["To check", why] as [string, string]] : []),
   ];
 }

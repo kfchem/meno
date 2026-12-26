@@ -8,7 +8,7 @@
  */
 import { labelRuns } from "../../../../lib/chem/abbreviations";
 import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
-import { labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
+import { boldLabel, labelBox, runsPlaces, runsWidth, type Atom, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { letterStarts } from "../../../../lib/text/editing";
 import { DURATION, easeInOut } from "../../../theme/motion";
@@ -55,6 +55,9 @@ export function writtenLetters(text: string, fs: number, set: LabelSet): { laid:
   });
   return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })), places: { at, lines: [{ y: 0, x0: dx - wide / 2, x1: dx + wide / 2 }] } };
 }
+
+/** A label's letters `items` as they are written over atom `a`: bold where its label is (`Atom.weight`), as they are drawn once kept. */
+export const lettersOver = (a: Pick<Atom, "weight"> | undefined, items: TextItem[]): TextItem[] => (a?.weight === "bold" ? items.map(boldLabel) : items);
 
 /**
  * How long an atom's bonds take to make room for a label being written over

@@ -20,6 +20,12 @@ const byNumber = (...ranges: readonly (readonly [number, number])[]): ReadonlySe
  */
 export const transitionMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [57, 80], [89, 112]);
 
+/**
+ * The metals of the d block: groups 3 to 12, Sc to Zn, Y to Cd, Lu to Hg and Lr to Cn, with no lanthanoid nor actinoid before lutetium and
+ * lawrencium. The two atoms a quadruple bond is drawn between (the bond's menu, a conversation), its fourth pair a d orbital's of each.
+ */
+export const dBlockMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [71, 80], [103, 112]);
+
 /** The metals of the main groups: the alkali and alkaline-earth metals, and the metals of groups 13 to 16 (Al to Nh, Sn to Fl, Bi and Mc, Po and Lv). */
 export const mainGroupMetal: ReadonlySet<string> = new Set("Li Na K Rb Cs Fr Be Mg Ca Sr Ba Ra Al Ga In Tl Nh Sn Pb Fl Bi Mc Po Lv".split(" "));
 
@@ -107,6 +113,15 @@ export function arrangedCentre(el: string, donors: number): boolean {
 }
 
 /**
+ * Whether an atom of element `el` with `donors` bonds is a centre whose bonds stand in a shape that says which compound it is, whole
+ * (./polyhedral): a metal's five or six, or a main-group atom's (PF3Cl2, a phosphorane; SF4Cl2). The six are `arrangedCentre`'s; of five,
+ * which lie across from each other does not say it.
+ */
+export function shapedCentre(el: string, donors: number): boolean {
+  return arrangedCentre(el, donors === 5 ? 6 : donors) && donors > 4;
+}
+
+/**
  * Whether an atom with neighbours `donors` is a corner of a closed cage - four or more bonds between those neighbours, as the five round
  * a silaborane's or an aluminacarborane's Si or Al close a ring: six neighbours, and no octahedron. Three chelates that bind side on
  * (peroxides) have three such bonds.
@@ -143,3 +158,6 @@ export const alwaysIonic: ReadonlySet<string> = new Set([...ionic].filter(([el, 
  * left Sb out).
  */
 export const inValenceSums: ReadonlySet<string> = new Set("H B C N O F Si P S Cl Ge As Se Br Sb Te I".split(" "));
+
+/** Hydrogen's isotopes by the symbols they alone have: D and T, each a hydrogen where a drawing is counted. */
+export const hydrogenIsotope: ReadonlySet<string> = new Set(["D", "T"]);

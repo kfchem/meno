@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import type { Molecule3D } from "../store/types";
+import { withAdded } from "../../../../lib/chem/biopolymer";
 import type { Component } from "../../../../lib/chem/ccd";
+import { chainHydrogens, chainsSurvey } from "../../../../lib/chem/chainHydrogens";
+import { waterHydrogens, watersSurvey } from "../../../../lib/chem/waterHydrogens";
+import { inventedChain } from "../../../../testing/inventedChain";
 import { bondsByDistance } from "../../../../utils/structureParsers";
-import { blockOf, ligandGroups, ligandOf, noHydrogensInFile, ordersUnknown, partOf, withComponents, withHydrogens, withOrders } from "./completeness";
+import { blockOf, ligandGroups, ligandOf, noHydrogensInFile, ordersUnknown, partOf, withComponents, withHydrogens, withOrders, skeletonsWritten } from "./completeness";
 
 /** Acetic acid's heavy atoms, all bonds single, as a file of coordinates gives them. */
 const acetic = (extra: Partial<Molecule3D> = {}): Molecule3D => ({
@@ -218,19 +222,19 @@ describe("what a molecule's file leaves out", () => {
     expect(blockOf(m, [3, 4]).molblock).toContain("M  RAD  1   2   2\n");
   });
 
-  it("takes the hydrogens the worker added: after its atoms, bonded to theirs, in their residue", () => {
-    const m = withLigand();
-    const answer = writeMolfile3d(
-      [{ el: "C", x: 0, y: 9, z: 0 }, { el: "O", x: 1.2, y: 9, z: 0 }, { el: "H", x: -1, y: 9, z: 0 }, { el: "H", x: 0, y: 10, z: 0 }],
-      [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }],
-    );
-    const next = withHydrogens(m, [3, 4], answer)!;
-    expect(next.atoms.slice(6).map((a) => a.el)).toEqual(["H", "H"]);
-    expect(next.bonds.slice(1)).toEqual([{ a1: 3, a2: 6, order: 1 }, { a1: 3, a2: 7, order: 1 }]);
+  it("takes hydrogens: after its atoms, bonded to theirs, in their residue, of no atom of a drawing", () => {
+    const m = { ...withLigand(), drawnFrom: withLigand().atoms.map((_, i) => i) };
+    const next = withHydrogens(m, [{ on: 3, x: -1, y: 9, z: 0 }, { on: 3, x: 0, y: 10, z: 0 }]);
+    expect(next.atoms.slice(0, 6)).toEqual(m.atoms);
+    expect(next.atoms.slice(6)).toEqual([{ el: "H", x: -1, y: 9, z: 0 }, { el: "H", x: 0, y: 10, z: 0 }]);
+    expect(next.bonds.slice(m.bonds.length)).toEqual([{ a1: 3, a2: 6, order: 1 }, { a1: 3, a2: 7, order: 1 }]);
     expect(next.biopolymer!.residueOf.slice(6)).toEqual([3, 3]);
     expect(next.biopolymer!.names.slice(6)).toEqual(["H", "H"]);
-    // (a molecule with other frames: they would have none - not added)
-    expect(withHydrogens({ ...m, frames: [[]] }, [3, 4], answer)).toBeNull();
+    expect(next.drawnFrom!.slice(6)).toEqual([null, null]);
+    // (of a file with no chain: its residue kept apart, the hydrogens in it too)
+    const { biopolymer: fileResidues, ...plain } = m;
+    const alone = withHydrogens({ ...plain, fileResidues }, [{ on: 3, x: -1, y: 9, z: 0 }, { on: 3, x: 0, y: 10, z: 0 }]);
+    expect([alone.biopolymer, alone.fileResidues!.residueOf, alone.fileResidues!.names.slice(6)]).toEqual([undefined, next.biopolymer!.residueOf, ["H", "H"]]);
   });
 
   it("is given its residues' orders and charges from the dictionary, where each residue is the component as drawn", () => {
@@ -260,6 +264,42 @@ describe("what a molecule's file leaves out", () => {
     expect(withComponents(m, new Map([["LIG", { ...lig, bonds: [{ a: "C1", b: "O1", order: null }] }]]))!.given).toEqual([]);
     // (no PDB entry: none)
     expect(withComponents(acetic(), new Map())).toBeNull();
+  });
+});
+
+describe("what is said of skeletons as they are written to a file of coordinates", () => {
+  /** An invented entry as Meno opens it, `added` of its waters and its chain given hydrogens. */
+  const entry = (chain: boolean, given: number) => {
+    const m = { ...inventedChain([{ name: "SER" }, { name: "GLY", end: true }], { waters: [[0, "OG", 2.8], [0, "N", 2.9]], water: true }), id: 1, at: { x: 0, y: 0 } } as Molecule3D;
+    const of = { atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer! };
+    const waters = watersSurvey(of).bare.slice(0, given);
+    const hydrogens = [...(chain ? chainHydrogens(of, chainsSurvey(of).sites.map((s) => s.start ?? "delta"))!.hydrogens : []), ...waterHydrogens(of, waters)];
+    return { ...m, atoms: [...m.atoms, ...hydrogens.map(({ x, y, z }) => ({ el: "H", x, y, z }))], bonds: [...m.bonds, ...hydrogens.map((h, k) => ({ a1: h.on, a2: m.atoms.length + k, order: 1 }))], biopolymer: withAdded(m.biopolymer!, hydrogens) };
+  };
+
+  it("says a molecule has none only where it has none; of one that has some, what of it has none", () => {
+    expect(skeletonsWritten([entry(false, 0)], false)).toBe("A molecule written has no hydrogens: it is written as it is.");
+    expect(skeletonsWritten([entry(true, 0)], false)).toBe("A molecule written has 3 waters without hydrogens: it is written as it is.");
+    expect(skeletonsWritten([entry(true, 2)], true)).toBe("A molecule written has 1 water without hydrogens: it is written as a skeleton, so that no reader adds any.");
+    expect(skeletonsWritten([entry(false, 2)], false)).toBe("A molecule written has 2 residues and 1 water without hydrogens: it is written as it is.");
+    expect(skeletonsWritten([entry(true, 3)], false)).toBeNull();
+  });
+
+  it("says how many molecules lack them, of several", () => {
+    expect(skeletonsWritten([acetic(), acetic(), entry(true, 3)], false)).toBe("2 molecules written have no hydrogens: they are written as they are.");
+    expect(skeletonsWritten([acetic(), entry(true, 0)], true)).toBe("2 molecules written have no hydrogens, or lack some: they are written as skeletons, so that no reader adds any.");
+  });
+
+  it("counts a residue that is in no chain once: as a residue where Meno knows its kind, else as a ligand", () => {
+    const beside = (name: string) => {
+      const m = { ...inventedChain([{ name: "SER" }, { name: "GLY", end: true }, { name: "DA", chain: "B", without: ["P", "OP1", "OP2"] }]), id: 1, at: { x: 0, y: 0 } } as Molecule3D;
+      const of = { atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer! };
+      const hydrogens = chainHydrogens(of, chainsSurvey(of).sites.map((s) => s.start ?? "delta"))!.hydrogens.filter((h) => of.biopolymer.residues[of.biopolymer.residueOf[h.on]].chain === "A");
+      const biopolymer = withAdded({ ...m.biopolymer!, residues: m.biopolymer!.residues.map((r) => (r.chain === "B" ? { ...r, name } : r)) }, hydrogens);
+      return { ...m, atoms: [...m.atoms, ...hydrogens.map(({ x, y, z }) => ({ el: "H", x, y, z }))], bonds: [...m.bonds, ...hydrogens.map((h, k) => ({ a1: h.on, a2: m.atoms.length + k, order: 1 }))], biopolymer };
+    };
+    expect(skeletonsWritten([beside("DA")], false)).toBe("A molecule written has 1 residue without hydrogens: it is written as it is.");
+    expect(skeletonsWritten([beside("XAA")], false)).toBe("A molecule written has 1 ligand without hydrogens: it is written as it is.");
   });
 });
 

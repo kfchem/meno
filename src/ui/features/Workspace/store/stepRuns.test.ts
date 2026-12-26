@@ -160,6 +160,7 @@ vi.mock("../../../../lib/calc/asks", async (actual) => {
   };
 });
 
+import type { Molecule3D } from "./types";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
@@ -1833,6 +1834,24 @@ describe("a step that runs a plugin's program", () => {
     expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[1, "refused", expect.stringMatching(/^This molecule has no hydrogens/)]]);
   });
 
+  it("refuses O2 among what came in while nobody gave its multiplicity, never setting one in silence; given one, it is sent with that", async () => {
+    const made = waters(3);
+    const { st, step } = made;
+    // (the second and third waters made oxygen, the third a triplet as a calculation gives it)
+    const oxygen = (m: Molecule3D) => ({ ...m, atoms: [0, 1.21].map((x) => ({ el: "O", x, y: 0, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 2 }] }) as Molecule3D;
+    made.doc.edit("oxygen", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m, i) => (i === 0 ? m : i === 1 ? oxygen(m) : { ...oxygen(m), calc: { readers: [], multiplicity: 3 } })) }));
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect((worker.prepare.mock.calls[0][1] as { multiplicity: number }[]).map((e) => e.multiplicity).sort()).toEqual([1, 3]);
+    end(1);
+    end(2);
+    await st().lookAtJobs();
+    await ran;
+    const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+    expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[2, "refused", expect.stringMatching(/^O2 has two unpaired electrons, .*Species step/)]]);
+  });
+
   it("sends an optimisation that did not converge out of its Failed exit - its path and the last geometry it reached, never passed on as done - kept so when saved", async () => {
     const { st, step } = waters(2);
     const base = worker.collect.getMockImplementation()!;
@@ -2592,5 +2611,43 @@ describe("a plugin's step with an option taken from a property, entry by entry (
       [2, null],
       [3, "It has no n to take its cycles from"],
     ]);
+  });
+});
+
+describe("a step made another kind once it has run", () => {
+  it("keeps what the run it was set aside: Filter made Tag, run, and Filter again", async () => {
+    // (two waters and a hydrogen sulfide, each with a mark typed: "mark < 2" keeps the waters and sets the sulfide aside)
+    const doc = createWorkspaceDocument();
+    for (const [x, el, mark] of [[0, "O", 1], [3, "O", 1], [6, "S", 2]] as const)
+      doc.edit("add", (d) =>
+        addMolecule3d(d, {
+          atoms: [{ el, x, y: 0, z: 0 }, { el: "H", x, y: 0.76, z: 0.59 }, { el: "H", x, y: -0.76, z: 0.59 }],
+          bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }],
+          at: { x, y: 0 },
+          properties: [{ mark: { value: mark, unit: "none" as const, status: "computed" as const } }],
+        }),
+      );
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const f = st().addStep("filter", "meno", 12, 0);
+    st().connect({ set: st().addSet({ x0: -3, y0: -3, x1: 9, y1: 3 }) }, f);
+    st().updateStep(f, { options: { conditions: "mark < 2" } });
+    const step = () => st().steps.find((s) => s.id === f)!;
+    await st().runStep(f);
+    expect(step().ran!.said).toMatch(/^2 of 3/);
+    const kept = () => step().runs!.map((r) => [r.kind, r.results?.molecules.length, r.results?.rest.map((m) => m.atoms[0].el)]);
+    st().keepRunOf(f, -1, true);
+    st().updateStep(f, { kind: "tag" });
+    st().updateStep(f, { options: { name: "seen" } });
+    await st().runStep(f);
+    expect(kept()).toEqual([["filter", 2, ["S"]]]);
+    st().updateStep(f, { kind: "filter" });
+    st().updateStep(f, { options: { conditions: "mark < 2" } });
+    await st().runStep(f);
+    await st().runStep(f);
+    // (every kept run of the Filter's still has its sulfide)
+    for (const run of kept().filter(([kind]) => kind === "filter")) expect(run).toEqual(["filter", 2, ["S"]]);
+    expect(kept().length).toBeGreaterThan(1);
   });
 });

@@ -11,20 +11,25 @@ import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../..
 import type { CalcInfo } from "../../../../lib/calc/output";
 import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
-import { pageIndex, signatureOf } from "../utils/drawnLink";
-import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
+import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
+import { structureInputOf } from "../chem/identityOf";
+import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { partOf } from "../chem/cleanUp";
+import { facesText, holdsMetal } from "../chem/facesDrawn";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
 import { isSkeleton, ordersUnknown } from "../utils/completeness";
-import { chainResidues } from "../../../../lib/chem/chainHydrogens";
+import { chainResidues } from "../../../../lib/chem/residueBonds";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
 import { readRef } from "../../../../lib/chem/reference";
 import { kindInfo, type SetHolds, type StepKind } from "./kinds";
+import { isOxygen } from "../../../../lib/chem/electrons";
+import { fragmentsOf } from "../../../../lib/chem/fragments";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { PATH_FRAME, REFINED_SAID, STARTED_SAID } from "../../../../lib/calc/paths";
 
@@ -110,17 +115,21 @@ export function middleOfAtoms(byId: ReadonlyMap<number, Pt>, ids: readonly numbe
 }
 
 /**
- * The structures drawn, each with its middle: worked out once for each
+ * The structures drawn, each with its middle - and, a record of a stack of
+ * drawings not laid out as a grid, its stack: worked out once for each
  * drawing - a drawing changed is a new one - as every set asks on every
  * edit, of pages of thousands of atoms (the atoms by id made once, not for
  * each structure).
  */
-const drawnAt = new WeakMap<Model, { ids: number[]; at: Pt }[]>();
-export function drawnIn(model: Model): { ids: number[]; at: Pt }[] {
+const drawnAt = new WeakMap<Model, { ids: number[]; at: Pt; stack?: number }[]>();
+export function drawnIn(model: Model): { ids: number[]; at: Pt; stack?: number }[] {
   let found = drawnAt.get(model);
   if (!found) {
     const byId = new Map(model.atoms.map((a) => [a.id, a]));
-    found = structuresOf(model).map((ids) => ({ ids, at: middleOfAtoms(byId, ids) }));
+    found = structuresOf(model).map((ids) => {
+      const stack = byId.get(ids[0])!.stack;
+      return { ids, at: middleOfAtoms(byId, ids), ...(stack && !stack.spread ? { stack: stack.id } : {}) };
+    });
     drawnAt.set(model, found);
   }
   return found;
@@ -249,13 +258,13 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
   // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres - or a search it could not finish: its configuration
   // not in the identity, so the drawing itself is, and any change to it - Clean-up's too - is taken for a change of structure)
   // (a hydrogen bond in it - an enol's own - no bond of the structure, nor of its identity: `structureInputOf`)
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
+  const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
   const found = identityKnown(input);
   if (identities.size >= IDENTITIES_KEPT) identities.clear();
   if (noneCame.size >= IDENTITIES_KEPT) noneCame.clear();
   if (found?.late) noneCame.add(drawn);
   if (!found || found.late) return undefined;
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
+  const key = hash((found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`) + units).toString(36);
   identities.set(drawn, key);
   return key;
 }
@@ -277,25 +286,29 @@ const knownAnother = (of: string, model: Model, ids: readonly number[]): boolean
  * drawing thread never works one out. Where none came, `go` all the same.
  */
 export function whenDrawnKnown(models: readonly Model[], go: () => void): void {
-  const inputs = models.map((m) => structureInputOf(m).input);
+  const inputs = models.map((m) => recordInputOf(m).input);
   if (inputs.every((input) => identityKnown(input))) return go();
   void identitiesAsked(inputs).then(go, go);
 }
 
 /** Each structure's identity (`drawnHash`) asked of the worker and answered: for a caller that may wait before it reads them. */
 export async function drawnHashesAsked(model: Model, structures: readonly (readonly number[])[]): Promise<void> {
-  await identitiesAsked(structures.map((ids) => structureInputOf(partOf(model, new Set(ids))).input));
+  await identitiesAsked(structures.map((ids) => recordInputOf(partOf(model, new Set(ids))).input));
 }
 
+// (each ask and each reading of a structure's identity (`drawnHash`) goes through it, so that what is asked is what is read)
+export { structureInputOf };
+
 /**
- * What a structure drawn, `part`, asks of identity (chem/identityOf `identityInputOf`, its labels drawn out, its AND and OR groups with
- * it: `withGroups`): a hydrogen bond in it - an enol's own - is no bond of the structure, nor of its identity, which identity's input
- * leaves out itself. Each ask and each reading of a structure's identity (`drawnHash`) goes through it, so that what is asked is what is read.
+ * What a record's key asks of identity (`drawnHash`): a structure's (`structureInputOf`) - or, where a repeat unit's count is not
+ * stated, which is the same as no other, that of the one unit drawn, with what its brackets say (`units`): so that the record stays
+ * its structure's through Clean-up and a saved file, and is another's once the brackets say otherwise.
  */
-export function structureInputOf(part: Model): ReturnType<typeof identityInputOf> {
-  const drawn = labelsDrawnOut(part);
-  const found = identityInputOf(drawn);
-  return { ...found, input: withGroups(found.input, drawn) };
+function recordInputOf(part: Model): ReturnType<typeof structureInputOf> & { units: string } {
+  const { input, unread } = structureInputOf(part);
+  if (!input.unstated) return { input, unread, units: "" };
+  const { unstated: _unstated, ...asked } = input;
+  return { input: asked, unread, units: `|units:${unitsSaid(part)}` };
 }
 const identities = new Map<string, string>();
 const IDENTITIES_KEPT = 4096;
@@ -303,10 +316,10 @@ const IDENTITIES_KEPT = 4096;
 const noneCame = new Set<string>();
 
 /** A structure's drawing as one key (`drawnKey`), with what each of its labels holds: what its identity is kept by (`drawnHash`), and worked out at a fraction of its cost. */
-export function drawingKey(model: Model, ids: readonly number[]): string {
+export function drawingKey(model: Model, ids: readonly number[], faces = true): string {
   const { byId } = pageIndex(model);
   const labels = ids.flatMap((id) => (byId.get(id)?.abbrev ? [byId.get(id)!] : [])).map((a) => `${a.id}:${JSON.stringify(a.abbrev)}`);
-  return `${drawnKey(model, ids)}|${labels.join(";")}`;
+  return `${drawnKey(model, ids, faces)}|${labels.join(";")}`;
 }
 
 /** What a record says once the structure it was given for has been edited: its properties and status taken away. */
@@ -437,7 +450,7 @@ export function recordWhy(r: DrawnRecord | undefined): string | undefined {
  * never do.
  */
 export function numberingKey(references: readonly Pick<SetEntry, "atoms" | "bonds">[]): string {
-  const graph = references.map((r) => `${r.atoms.map((a) => a.el).join(",")}|${r.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(",")}`).join(" + ");
+  const graph = references.map((r) => `${r.atoms.map((a) => a.el).join(",")}|${r.bonds.map((b) => `${b.a1}-${b.a2}:${orderSaid(b)}`).join(",")}`).join(" + ");
   return hash(graph).toString(36);
 }
 
@@ -459,15 +472,31 @@ export function hash(text: string, h = 0x811c9dc5): number {
 /**
  * What a drawn structure adds to a step's key, as text: what it is - its
  * atoms' elements, charges, masses and radicals, its bonds' orders, wedges
- * and dative bonds (`signatureOf`) - and what its drawing says by where
+ * and dative bonds (utils/drawnLink `structureText`) - and what its drawing says by where
  * things lie: on which side of each double bond each neighbour is, the
  * other end's taken together (cis or trans), and the order the neighbours
  * go round each atom a wedge starts from. Not where it is drawn: moved
  * whole, turned, or an atom nudged without crossing a line that matters, it
- * is the same; mirrored, its wedged centres are not.
+ * is the same; mirrored, its wedged centres are not, nor a ring of unlike groups with its metal on one face (chem/facesDrawn `facesText`).
+ * `faces` false: as Meno had it before it read those, for what an older file's keys were made with.
  */
+export function drawnKey(model: Model, ids: readonly number[], faces = true): string {
+  const key = drawnAs(model, ids);
+  if (!faces) return key;
+  const known = facesKeyed.get(model) ?? new Map<string, string>();
+  facesKeyed.set(model, known);
+  const name = ids.join(",");
+  let said = known.get(name);
+  if (said == null) {
+    const { byId } = pageIndex(model);
+    known.set(name, (said = holdsMetal(ids.flatMap((id) => byId.get(id) ?? [])) ? facesText(partOf(model, new Set(ids))).sort().join(",") : ""));
+  }
+  return said ? `${key},${said}` : key;
+}
+const facesKeyed = new WeakMap<Model, Map<string, string>>();
+
 const drawnKeyed = new WeakMap<Model, Map<string, string>>();
-export function drawnKey(model: Model, ids: readonly number[]): string {
+function drawnAs(model: Model, ids: readonly number[]): string {
   const known = drawnKeyed.get(model) ?? new Map<string, string>();
   drawnKeyed.set(model, known);
   const name = ids.join(",");
@@ -507,7 +536,7 @@ export function drawnKey(model: Model, ids: readonly number[]): string {
       said.push(`w${b.a}:${[...round.slice(first), ...round.slice(0, first)].join(">")}`);
     }
   }
-  const key = `${signatureOf(model, ids)}|${said.sort().join(",")}`;
+  const key = `${structureText(model, ids)}|${said.sort().join(",")}`;
   known.set(name, key);
   return key;
 }
@@ -597,8 +626,14 @@ export { before as readingOrder };
  */
 export function lyingIn(page: Page, set: Frame, apart?: Frame): { structures: number[][]; molecules: number[]; pictures: number[] } {
   const within = (p: Pt) => inside(set, p) && !(apart && inside(apart, p));
+  // (the records of one stack of drawings stand in one place - their middles all but one: where its first is, in the file's order)
+  const first = new Map<number, Pt>();
   const structures = drawnIn(page.model)
     .filter((s) => within(s.at))
+    .map((s) => {
+      if (s.stack != null && !first.has(s.stack)) first.set(s.stack, s.at);
+      return { ids: s.ids, at: s.stack != null ? first.get(s.stack)! : s.at };
+    })
     .sort((p, q) => before(p.at, q.at))
     .map((s) => s.ids);
   const molecules = (page.molecules3d ?? [])
@@ -879,6 +914,18 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
 }
 
 /**
+ * Why a step of `kind`, whose program is told a multiplicity (KindInfo `whole`), is not run on an entry none was given, or null: one with O2
+ * in it. Its atoms' electrons count as a singlet's, all paired, and oxygen in its ground state is a triplet: never set in silence. Conformers of O2 alone are looked for as they come: it has one shape in
+ * either state.
+ */
+export function spinUnsaidWhy(kind: StepKind, e: Pick<SetEntry, "atoms" | "bonds" | "charge" | "multiplicity" | "skeleton">): string | null {
+  if (!kindInfo(kind).whole || e.skeleton || (Number.isInteger(e.multiplicity) && e.multiplicity! > 0) || (kind === "conformers" && e.atoms.length === 2)) return null;
+  // (given a charge, two O alone are superoxide or another ion, not O2)
+  if (e.charge && e.atoms.length === 2) return null;
+  return fragmentsOf(e.atoms.length, e.bonds).some((of) => isOxygen(of.map((i) => e.atoms[i]))) ? "O2 has two unpaired electrons, which O=O does not say. Give its multiplicity with a Species step: 3 for its ground state, 1 for singlet oxygen" : null;
+}
+
+/**
  * Why a molecule's bond orders are not to be counted on, for values worked
  * out of every bond it has (kinds `givesValues`): they are not known, as its
  * own mark says it (utils/completeness `ordersUnknown`) - its file gave none
@@ -1078,7 +1125,11 @@ export function keptAlike(g: readonly SetEntry[]): Kept {
   };
   for (const k of ["drawnFrom", "drawnAs", "stereo", "made", "centres"] as const) {
     const first = g[0]?.keep?.[k];
-    if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
+    // (signed whole or as before Meno said more: utils/drawnLink)
+    if (k === "drawnAs") {
+      const signed = signedAlike(g.map((e) => e.keep?.drawnAs));
+      if (signed !== undefined) out[k] = signed;
+    } else if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
   }
   return out as Kept;
 }
@@ -1525,7 +1576,7 @@ export function recordOfSet(e: SetEntry): Pick<Entry, "structure" | "species"> {
   const written = { atoms: atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })), bonds: [], ...(e.skeleton ? { skeleton: true } : {}) };
   return {
     // (a coordination bond - the CTfile's type, as a molecule in 3D holds it - as the record marks one: single, so marked)
-    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })) },
+    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3, ...(b.quadruple ? { quadruple: true as const } : {}) })) },
     species: speciesOf(written, e),
   };
 }
@@ -1586,7 +1637,7 @@ export function setEntryOfEntry(e: Entry, place: { compound: number; number: num
     y: xyz[3 * i + 1],
     z: xyz[3 * i + 2],
   }));
-  const bonds: ParsedBond[] = e.structure.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.coordination ? COORDINATION_BOND : b.order }));
+  const bonds: ParsedBond[] = e.structure.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.coordination ? COORDINATION_BOND : b.order, ...(b.quadruple ? { quadruple: true as const } : {}) }));
   const own = Object.fromEntries(Object.entries(e.properties).filter(([k]) => !MENO_OWN.has(k)));
   // (its name where it stands - not one a step marked as of another structure)
   const name = e.properties.name?.status === "computed" ? e.properties.name.value : undefined;
@@ -1633,7 +1684,7 @@ function speciesNow(e: SetEntry): string {
 /** Whether two step's entries are one: the same atoms, in order, the same bonds, places, and charge and spin in use - one given that its atoms say already is the same. */
 function sameAs(a: SetEntry, b: SetEntry): boolean {
   const atom = (x: ParsedAtom) => `${x.el}|${x.isotope ?? ""}|${x.charge ?? 0}|${x.radical ?? ""}`;
-  const bond = (x: ParsedBond) => `${Math.min(x.a1, x.a2)}-${Math.max(x.a1, x.a2)}:${x.order}`;
+  const bond = (x: ParsedBond) => `${Math.min(x.a1, x.a2)}-${Math.max(x.a1, x.a2)}:${orderSaid(x)}`;
   return (
     a.atoms.length === b.atoms.length &&
     a.atoms.every((x, i) => atom(x) === atom(b.atoms[i])) &&
@@ -1659,13 +1710,13 @@ export function collectionHash(page: Page & { pictures?: readonly Pick<PictureIt
   for (const ids of structures) {
     const inIt = new Set(ids);
     const els = ids.map((id) => `${atoms.get(id)!.el}${atoms.get(id)!.charge ?? ""}`).join(",");
-    const bonds = page.model.bonds.filter((b) => inIt.has(b.a) && inIt.has(b.b)).map((b) => `${ids.indexOf(b.a)}-${ids.indexOf(b.b)}:${b.order}`).join(",");
+    const bonds = page.model.bonds.filter((b) => inIt.has(b.a) && inIt.has(b.b)).map((b) => `${ids.indexOf(b.a)}-${ids.indexOf(b.b)}:${orderSaid(b)}`).join(",");
     parts.push(`s|${els}|${bonds}`);
   }
   // (a large result set's, held off the page: each by its own atoms' order, as those on it are by theirs)
   for (const m of set.drawnCollection ?? []) {
     const at = new Map(m.atoms.map((a, i) => [a.id, i]));
-    parts.push(`s|${m.atoms.map((a) => `${a.el}${a.charge ?? ""}`).join(",")}|${m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${b.order}`).join(",")}`);
+    parts.push(`s|${m.atoms.map((a) => `${a.el}${a.charge ?? ""}`).join(",")}|${m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${orderSaid(b)}`).join(",")}`);
   }
   for (const m of setMolecules(page, set)) {
     const frames = Array.from({ length: framesOf(m) }, (_, f) => geometryKey(frameXyz(m, f))).join(",");

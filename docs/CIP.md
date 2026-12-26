@@ -256,25 +256,36 @@ group of each, and whether the two are on one side (`Cumulated`).
   drawing's - Meno's candidates (lib/chem/perception/stereo/candidates) of
   the molecule with its plain hydrogens counted on the atoms they are on -
   each read from where its atoms are: a centre of four groups and a double
-  bond by its places (lib/chem/perception/stereo/from3d `configuredFrom`), a
+  bond by its places (lib/chem/perception/stereo/from3d
+  `clearlyConfiguredFrom`: only where they show a sense clearly), a
   centre of three and a lone pair by its pyramid (lib/chem/lonePairsIn3d) -
   never the toolkit's list of centres, and the CIP's own ranking deciding
   which have a descriptor. So an amidine's C=N, whose H moves between its
   two N, has no E or Z in 3D, as on the drawing; an aluminate's Al, whose
-  four groups are not surely tetrahedral, no R or S; and an atom of four
+  four groups are not surely tetrahedral, no R or S; an atom of a ring or
+  a chain that lies flat on a metal is no centre, whatever the metal; a
+  carbon with four groups, one of them a metal, is one; and an atom of four
   groups is a unit whatever the orders of its bonds, as on the drawing (a
   carbon drawn with five bonds then says it is unsure). A double bond in a
   ring of seven atoms or fewer has none of
   its own, and a cumulated double bond none: an allene's axis is read from
   the turn between its ends' groups, an odd cumulene's E or Z from their
-  sides, each shown on the first double bond of its run. An allene whose
-  two ends' groups lie nearly in one plane has no hand there - its places
-  give it none, as a centre's lying flat - and its card says so; a run
+  sides, each shown on the first double bond of its run. A centre whose
+  groups lie nearly in one plane has no R or S there, a double bond or an
+  odd cumulene whose two ends are turned nearly a right angle no E or Z,
+  and an allene whose two ends' groups lie nearly in one plane no hand:
+  another shape of the same molecule would show the other, so its card
+  says that its places give none; a run
   goes on through a C or an N+ alone, as on the drawing and in SMILES (an
   N with no charge between two double bonds, or an S, is no allene's
   middle). A C=S or C=P whose S or P is no trigonal-planar end - a
   sulfonium ylide's S, a sulfoximine's, a phosphorus ylide's P - has no E
-  or Z in 3D either. A biaryl's axis
+  or Z in 3D either. A bond to an atom of a ring or chain bound to a
+  metal through all its atoms (lib/chem/heldIn3d `boundThrough`) is the
+  ring's, none of that atom's four: a ferrocene's ring carbons are no
+  centres. Hydrogens that are not in the molecule's file may be given as
+  each atom's count (`hs`): a CH's carbon is then a centre, read from
+  where its three other groups stand. A biaryl's axis
   is not read in 3D: every biaryl is twisted there, whether or not its
   turn is held. A stereoisomer made as its mirror image's reflection is
   read after it is reflected.
@@ -335,8 +346,18 @@ docs/EDITOR-2D.md).
   or charged, so a phosphate diester's P is no place (*Which structures are
   the same*, docs/WORKFLOWS-FOUNDATION.md).
 
-No stereoisomer is written to find it. It is checked against Meno's count
-of stereoisomers (lib/chem/isomers `decidingOf`): the open places are the
+No stereoisomer is written to find it, so the size of the structure is no
+limit: two groups that are chains with no ring and no configuration in
+them - an isopropyl's methyls, a branched ester's arms - are told alike by
+their classes, with no search, and the rest by a search that follows an
+atom alike one way only. The page's notice of what a pasted structure
+leaves open asks it (lib/chem/isomers `openDeciding`, a cage's tied
+bridgeheads as one place): a peptide of two hundred residues with every
+centre given leaves none open. Where the symmetry was not worked out in
+full, no number is told, and that is said.
+
+It is checked against Meno's count of stereoisomers (lib/chem/isomers
+`decidingOf`): the open places are the
 places whose two ways make two compounds, on every figure the figure
 reader's tests read, as read and with nothing read, wherever the count
 counts.

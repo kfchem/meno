@@ -11,6 +11,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { schemeOutlines } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import * as ownMath from "../../../../lib/ownMath";
+import { wordsAsLaid } from "../utils/arrowWords";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { EditorState, Model } from "../store/types";
 
@@ -43,7 +44,7 @@ export function reachesMore(part: Model, free: Model, held: Model, page: Beside,
 function besidesOf(page: Beside, style: DrawingStyle): Line[][] {
   const opts = editorLayoutOptions(style);
   const signs = [...page.arrows.map((a) => ({ arrows: [a] })), ...page.pluses.map((p) => ({ pluses: [p] }))];
-  const words = page.captions.filter((c) => !c.of).map((c) => {
+  const words = wordsAsLaid(page, opts).filter((c) => !c.of).map((c) => {
     const { halfW: w, halfH: h } = wordsSet(c, opts, labelSetOf(opts));
     return [[[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => ({ x: c.x + x, y: c.y + y }))];
   });

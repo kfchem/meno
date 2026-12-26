@@ -3,14 +3,16 @@ import type { Molecule, ParsedAtom, ParsedBond } from "../../../../lib/chem/mole
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { bondChanges, type ReactionMap } from "../../../../lib/chem/reactionMap";
 import { arrowEnds, arrowPoints, betweenStructures, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
+import { headArrows, headsInOrder, headsOf, reactionsOf, type HeadReaction } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
-import { signatureOf } from "../utils/drawnLink";
+import { signatureOf, signedAs } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { alike as sameAtoms, goesOn, heavyAtoms, LIKE, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
-import { partFormula } from "./cleanUp";
+import { partFormula, structuresIn } from "./cleanUp";
+import { notStatedIn } from "./make3d";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
@@ -39,6 +41,9 @@ export const NEARER_BONDS = 1;
 const FIRST_NEARER_BONDS = 2;
 /** How near both structures a "+" between them stands: in bonds (lib/chem/reactionScheme `stepSides`). */
 const PLUS_BONDS = 2.5;
+/** How far from both a "+" midway between two structures may stand - what two arrows gave above and below, that a third takes: in bonds; and how near midway. */
+const PLUS_MIDWAY_BONDS = 8;
+const MIDWAY_BONDS = 1;
 /** How far apart two arrows side by side may lie and have one structure over the other at an end between them, not each its own: in bonds. */
 const SIDE_BY_SIDE_BONDS = 2;
 /** How far from pointing one way, or straight against each other, two arrows side by side may be. */
@@ -198,7 +203,7 @@ function standsBetween(b: Arrow, p: Box, q: Box): boolean {
   return Math.min(i, j) < near && Math.max(i, j) > b.length - near;
 }
 
-/** Whether a "+" stands between two of the `structures`: on the line from the middle of one to the other's, near both, and none of the rest nearer it on either side. */
+/** Whether a "+" stands between two of the `structures`: on the line from the middle of one to the other's, near both or midway between them, and none of the rest nearer it on either side. */
 function plusJoins(p: Box, q: Box, pluses: readonly Plus[], structures: readonly { box: Box }[]): boolean {
   const [c, d] = [middleOf(p), middleOf(q)];
   const [dx, dy] = [d.x - c.x, d.y - c.y];
@@ -207,8 +212,8 @@ function plusJoins(p: Box, q: Box, pluses: readonly Plus[], structures: readonly
   return pluses.some((s) => {
     const t = ((s.x - c.x) * dx + (s.y - c.y) * dy) / len2;
     const off = Math.abs((s.x - c.x) * dy - (s.y - c.y) * dx) / Math.sqrt(len2);
-    const near = PLUS_BONDS * NOMINAL_BOND_LENGTH;
-    if (!(t > 0 && t < 1 && off < NOMINAL_BOND_LENGTH && pointGap(p, s) < near && pointGap(q, s) < near)) return false;
+    const [near, far] = [pointGap(p, s), pointGap(q, s)].sort((a, b) => a - b).map((d) => d / NOMINAL_BOND_LENGTH);
+    if (!(t > 0 && t < 1 && off < NOMINAL_BOND_LENGTH && (far < PLUS_BONDS || (far < PLUS_MIDWAY_BONDS && far - near <= MIDWAY_BONDS)))) return false;
     return !structures.some(({ box }) => {
       const m = middleOf(box);
       const past = (m.x - s.x) * dx + (m.y - s.y) * dy > 0;
@@ -247,6 +252,7 @@ class ArrowSides {
   private readonly sets = new Map<readonly Placed[], ReadonlySet<number>>();
   private readonly cut = new Map<Box, Map<Box, Arrow[]>>();
   private readonly neighbours = new Map<Placed, number[]>();
+  private readonly joinedFar = new Map<Placed, number[]>();
   private readonly before = new Map<Arrow, Arrow[]>();
   private readonly turned = new Map<Arrow, Arrow[]>();
   private readonly said = new Map<Arrow, Partial<Record<SideName, ReadonlyMap<number, Said>>>>();
@@ -551,7 +557,9 @@ class ArrowSides {
   /**
    * The structures of one side: the nearest to that end of the arrow, then those standing on from it one after another, with no other
    * arrow between - the nearest first in what is given. One that `elsewhere` says is another arrow's (told the nearest, or null of the
-   * nearest itself) is taken only where a "+" joins it. `begun`: the one to begin with, where that is not the nearest.
+   * nearest itself) is taken only where a "+" joins it. One farther off than one stands on from another is taken where a "+" midway joins
+   * it, the one over the other, and no other arrow starts from it, or points at it, itself; with none near the end, the side begins at a "+" there (`atPlus`).
+   * `begun`: the one to begin with, where that is not the nearest.
    */
   private grown(arrow: Arrow, side: SideName, elsewhere: (s: Placed, first: Placed | null) => boolean, begun?: Placed): Placed[] {
     const of = this.growing(arrow, side, elsewhere, begun);
@@ -566,7 +574,7 @@ class ArrowSides {
     const at: Box = { x0: end.x, y0: end.y, x1: end.x, y1: end.y };
     const apart = (p: Box, q: Box) => this.others(arrow).some((b) => standsBetween(b, p, q));
     const left = this.byDistance(arrow, side);
-    const first = begun ?? left.find(({ s, off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH && !apart(at, s.box) && !elsewhere(s, null))?.s;
+    const first = begun ?? left.find(({ s, off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH && !apart(at, s.box) && !elsewhere(s, null))?.s ?? this.atPlus(arrow, side, (s) => !apart(at, s.box) && !elsewhere(s, null));
     if (!first) return { taken: [], which: new Set(), on: () => false };
     const taken = [first];
     const which = new Set(first.of);
@@ -584,7 +592,8 @@ class ArrowSides {
     const on = () => {
       if (next === taken.length) return false;
       const t = taken[next++];
-      const near = [...this.besideOf(t).flatMap((i) => open.get(i) ?? []), ...salts.filter(({ s }) => beside(t.box, s.box))].sort((p, q) => p.rank - q.rank);
+      const far = this.joinedFarTo(t).flatMap((i) => open.get(i) ?? []).filter(({ s }) => this.oneOverOther(arrow, side, t.box, s.box) && !this.endsAt(arrow, side, s));
+      const near = [...this.besideOf(t).flatMap((i) => open.get(i) ?? []), ...far, ...salts.filter(({ s }) => beside(t.box, s.box))].sort((p, q) => p.rank - q.rank);
       for (const of of near) {
         const { s } = of;
         if (of.done || this.cutBy(t.box, s.box).some((b) => b.id !== arrow.id)) continue;
@@ -609,6 +618,35 @@ class ArrowSides {
     let held = this.neighbours.get(s);
     if (!held) this.neighbours.set(s, (held = this.page().all.flatMap((t, i) => (beside(s.box, t.box) ? [i] : []))));
     return held;
+  }
+
+  /** The page's structures that a "+" midway joins to one, farther from it than one stands on from another: found once for each. */
+  private joinedFarTo(s: Placed): number[] {
+    if (!this.pluses.length) return [];
+    let held = this.joinedFar.get(s);
+    if (!held) {
+      const { all } = this.page();
+      this.joinedFar.set(s, (held = all.flatMap((t, i) => (!s.of.includes(i) && !beside(s.box, t.box) && plusJoins(s.box, t.box, this.pluses, all) ? [i] : []))));
+    }
+    return held;
+  }
+
+  /** Whether another arrow starts from a structure (or points at it) itself, nearer it than this one: of the two products two arrows give, a "+" between them for the step after, each is its own arrow's. */
+  private endsAt(arrow: Arrow, side: SideName, s: Placed): boolean {
+    const own = this.fromLine(arrow, side, s.box);
+    return this.linesBy(s.box).some(({ b, name, off }) => b.id !== arrow.id && name === side && off < own && !headless(b) && sameStructure(this.allOf(b, side).taken[0], s) && !this.sideBySide(arrow, b));
+  }
+
+  /** Of two structures a "+" midway joins, too far above and below an arrow's end to be near it, the nearer: where the "+" stands at that end, in the arrow's line. */
+  private atPlus(arrow: Arrow, side: SideName, may: (s: Placed) => boolean): Placed | undefined {
+    if (!this.pluses.length) return undefined;
+    const { from, to } = arrowEnds(arrow);
+    const end = side === "reactants" ? from : to;
+    const { all } = this.page();
+    const pluses = this.pluses.filter((p) => Math.hypot(p.x - end.x, p.y - end.y) < NEAR_BONDS * NOMINAL_BOND_LENGTH && this.fromLine(arrow, side, { x0: p.x, x1: p.x, y0: p.y, y1: p.y }) < NOMINAL_BOND_LENGTH);
+    if (!pluses.length) return undefined;
+    const standing = this.byDistance(arrow, side).map(({ s }) => s).filter(may);
+    return standing.find((s) => standing.some((t) => t !== s && this.oneOverOther(arrow, side, s.box, t.box) && plusJoins(s.box, t.box, pluses, all)));
   }
 
   /** Two of the page's arrows, or fewer, that stand between two structures: as many as tell whether another than one of them does. */
@@ -1146,6 +1184,17 @@ class ArrowSides {
     return held;
   }
 
+  /** Whether a structure stands across an arrow's line from its `lead`, as near that end, and too far from it to be of one row: two that two arrows gave above and below, before a third. */
+  private levelWith(arrow: Arrow, side: SideName, s: Placed, lead: Placed): boolean {
+    if (this.inAll(arrow, side, s)) return false;
+    const end = arrowEnds(arrow)[side === "reactants" ? "from" : "to"];
+    const off = (t: Placed) => pointGap(t.box, end) / NOMINAL_BOND_LENGTH;
+    const across = (t: Placed) => (middleOf(t.box).x - end.x) * Math.sin(arrow.angle) - (middleOf(t.box).y - end.y) * Math.cos(arrow.angle);
+    if (!(off(s) < NEAR_BONDS && off(s) - off(lead) <= NEARER_BONDS && across(s) * across(lead) < 0)) return false;
+    if ([s, lead].some((t) => this.fromLine(arrow, side, t.box) === 0) || this.reagentOf(arrow, side, s) !== "no") return false;
+    return !this.others(arrow).some((b) => standsBetween(b, { x0: end.x, x1: end.x, y0: end.y, y1: end.y }, s.box));
+  }
+
   /** The arrow whose reverse this one is, that is read for both: the first drawn of them. */
   private readBack(arrow: Arrow): Arrow | undefined {
     return this.arrows.slice(0, this.arrows.indexOf(arrow)).find((b) => this.reverse(arrow, b));
@@ -1154,7 +1203,7 @@ class ArrowSides {
   /**
    * The structures an arrow leaves out that the drawing does not say are another's: `left`, for a "+" to join to its own - those as near
    * another arrow, that no arrow has, those in a column with its own that another arrow goes on from, and those in one row with its own
-   * that another arrow comes out of; and `either`, between this arrow and the next, which has them, made by this step or only used by
+   * that another arrow comes out of, and one drawn as near that end as its own on the other side of the arrow's line (`levelWith`); and `either`, between this arrow and the next, which has them, made by this step or only used by
    * that one.
    */
   private unsaid(arrow: Arrow): Record<"left" | "either", Placed[]> {
@@ -1168,6 +1217,7 @@ class ArrowSides {
       const own = new Set<Placed>();
       const left: Placed[] = [];
       for (const s of this.standing(arrow, name)) {
+        if (this.levelWith(arrow, name, s, lead) && !this.arrows.some((b) => among(this.setOf(this.sides(b)[name]), s))) left.push(s);
         if (!this.wants(arrow, name, s) || has(arrow, s)) continue;
         const [says, whose] = [this.says(arrow, name, s), this.whose(arrow, name, s, lead)];
         if (says === "either" && !this.inColumn(arrow, name, s, lead)) out.either.push(s);
@@ -1235,15 +1285,27 @@ const sidesRead = new WeakMap<Model, { arrows: readonly Arrow[]; sides: ArrowSid
  * - one as near another arrow's line as this one's, with no "+" to say whose it is: no arrow's, and given as `left`, to be said - as is
  *   the one of two products drawn one over the other that another arrow goes on from, this arrow level with the one that goes no farther.
  * An arrow and its reverse, an equilibrium drawn as two arrows, have the same two sides. A dipole arrow, drawn by one molecule, is passed
- * over as if it were not there (lib/chem/reactionScheme `betweenStructures`).
+ * over as if it were not there (lib/chem/reactionScheme `betweenStructures`). Another with several heads is an arrow to each of them
+ * (lib/chem/arrowBranches `headArrows`); one with several itself is read a head at a time, `reactionsRead`, here only by its own line.
  */
 export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): ArrowReaction {
+  const each = arrows.filter(betweenStructures);
+  if (headsOf(arrow) > 1) return new ArrowSides(model, each.flatMap((b) => (b.id === arrow.id ? [b] : headArrows(b))), pluses).of(arrow);
   let read = sidesRead.get(model);
   if (!read || read.arrows !== arrows || read.sides.pluses !== pluses) {
-    read = { arrows, sides: new ArrowSides(model, arrows.filter(betweenStructures), pluses) };
+    read = { arrows, sides: new ArrowSides(model, each.flatMap(headArrows), pluses) };
     sidesRead.set(model, read);
   }
   return read.sides.of(arrow);
+}
+
+/**
+ * An arrow's reactions, each with its two sides as `reactionOf` reads them beside the page's other arrows: its own - or, of one with several
+ * heads, one to each head, in the order the heads lie, in the drawing that head's is read in (lib/chem/arrowBranches `reactionsOf`).
+ */
+export function reactionsRead(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): (HeadReaction<Model, Arrow, Plus> & ArrowReaction)[] {
+  const each = reactionsOf(model, arrow, pluses, arrows);
+  return headsInOrder(arrow, NOMINAL_BOND_LENGTH / 2).map((head) => ({ ...each[head], ...reactionOf(each[head].model, each[head].arrow, each[head].pluses, each[head].arrows) }));
 }
 
 /** Atoms whose hydrogens are written before them where they stand alone: H2O, HCl. */
@@ -1378,7 +1440,7 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
     .slice(0, MAPS_KEPT);
   const plain = (m: Molecule): Omit<ArrowAtomMap["reactant"], "drawnFrom"> => ({
     atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })),
-    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   });
   return {
     drawnAs: signatureOf(model, ids),
@@ -1419,7 +1481,7 @@ function asDrawn(map: ArrowAtomMap, model: Model): boolean {
   let known = drawings.get(model);
   if (!known) drawings.set(model, (known = new WeakMap()));
   let is = known.get(map);
-  if (is == null) known.set(map, (is = signatureOf(model, mapAtoms(map)) === map.drawnAs));
+  if (is == null) known.set(map, (is = signedAs(map.drawnAs, model, mapAtoms(map))));
   return is;
 }
 
@@ -1686,8 +1748,8 @@ export function numberingWords(own: readonly number[] | null): string | null {
   return `IUPAC numbering, except ${listed(own)} (Meno's own order)`;
 }
 
-/** Numbers in words: "4", "4 and 6", "4, 5 and 6". */
-const listed = (ns: readonly number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+/** Numbers, or names, in words: "4", "4 and 6", "4, 5 and 6". */
+const listed = (ns: readonly (number | string)[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
 /**
  * What a map that brings a scheme back to a structure numbered already says, where its pairs set heavy atoms of it against other numbers
@@ -1710,6 +1772,24 @@ export function closingSaid(closing: readonly number[], ring: boolean): string |
 export function notNumberedSaid(notNumbered: { before: readonly string[]; after: readonly string[] }, sides: readonly [string, string]): string | null {
   const said = [notNumbered.before.length ? `${elementsSaid(notNumbered.before)} of ${sides[0]}` : null, notNumbered.after.length ? `${elementsSaid(notNumbered.after)} of ${sides[1]}` : null].filter(Boolean);
   return said.length ? `Not numbered: ${said.join("; ")}` : null;
+}
+
+/**
+ * The metals whose ligands are not stated (LnPd: ./make3d `notStatedIn`) that a map pairs with something drawn on them, each name once:
+ * of such a structure the metal alone is read (`reactionOf`), so what is bonded to it is in no pair, and in no file written of the map.
+ * In words: "Only LnPd is mapped, not what is bonded to it". None where the map pairs none.
+ */
+export function metalAloneSaid(map: ArrowAtomMap, model: Model): string | null {
+  const mapping = map.maps[map.chosen] ?? map.maps[0];
+  if (!mapping) return null;
+  const paired = new Set([
+    ...[...pairedOf(map, mapping)].map((i) => map.reactant.drawnFrom[i]),
+    ...map.product.drawnFrom.filter((_, j) => map.complete || pairs(map, mapping[j], j)),
+  ].filter((id): id is number => id != null));
+  const names = new Set(structuresIn(model, paired).flatMap((part) => (part.atoms.length > 1 ? notStatedIn(part).filter((a) => paired.has(a.id)).map((a) => a.el) : [])));
+  if (!names.size) return null;
+  const [are, them] = names.size === 1 ? ["is", "it"] : ["are", "them"];
+  return `Only ${listed([...names])} ${are} mapped, not what is bonded to ${them}`;
 }
 
 /** Before's numbers from its heavy atoms in `order`: each heavy atom its place there, then each H after them, by the number of the atom it is on. */
@@ -1767,15 +1847,15 @@ export function mappedPairSdf(map: ArrowAtomMap, title: string, numbers: readonl
       map.reactant.atoms.forEach((a, i) => (out[at(i)] = { ...a }));
       return out;
     })(),
-    bonds: map.reactant.bonds.map((b) => ({ a1: at(b.a1), a2: at(b.a2), order: b.order })),
+    bonds: map.reactant.bonds.map((b) => ({ ...b, a1: at(b.a1), a2: at(b.a2) })),
   };
   const atoms: ParsedAtom[] = new Array(map.reactant.atoms.length);
   mapping.forEach((r, j) => (atoms[at(r)] = { ...map.product.atoms[j] }));
-  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ a1: at(mapping[b.a1]), a2: at(mapping[b.a2]), order: b.order }));
+  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ ...b, a1: at(mapping[b.a1]), a2: at(mapping[b.a2]) }));
   const record = (name: string, as: readonly ParsedAtom[], bs: readonly ParsedBond[]) =>
     writeMolfile3d(
       as.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}) })),
-      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
       { title: `${title} ${name}` },
     ) + "$$$$\n";
   return record("reactant", reactant.atoms, reactant.bonds) + record("product", atoms, bonds);

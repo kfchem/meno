@@ -52,6 +52,27 @@ describe("marksOf", () => {
     expect(marksOf(butene).valence.size).toBe(0);
   });
 
+  it("leaves an atom unmarked whose dashed bonds alone are too many - a transition state's - and marks one its whole bonds overload", () => {
+    // (the transition state of chloride's attack on methyl bromide: C with three H's and two half bonds)
+    const h = [atom(1, 0, 1.8, "H"), atom(2, -0.9, -1.5, "H"), atom(3, 0.9, -1.5, "H")];
+    const half = (id: number, a: number, b: number) => ({ ...bond(id, a, b), display: "dashed" as const });
+    const state: Model = { atoms: [atom(9, 0, 0), ...h, atom(4, -2, 0, "Cl"), atom(5, 2, 0, "Br")], bonds: [bond(11, 9, 1), bond(12, 9, 2), bond(13, 9, 3), half(14, 4, 9), half(15, 9, 5)] };
+    expect(marksOf(state).valence.size).toBe(0);
+    // (what a file or a plugin has of it is a carbon of five bonds: Check structures is still told)
+    expect([...marksOf(state, { written: true }).valence.keys()]).toEqual([9]);
+    // (one of the two drawn whole, the other half: four and a half made, still a transition state's; both whole: five)
+    const drawn = (display: "dashed" | "plain") => marksOf({ ...state, bonds: state.bonds.map((b) => (b.id === 14 ? { ...b, display: "plain" as const } : b.id === 15 ? { ...b, display } : b)) }).valence.size;
+    expect(drawn("dashed")).toBe(0);
+    expect(drawn("plain")).toBe(1);
+    // (a hydrogen handed from one oxygen to another, and one with two whole bonds)
+    const shared = (display: "dashed" | "plain"): Model => ({ atoms: [atom(1, 0, 0, "H"), atom(2, -1.5, 0, "O"), atom(3, 1.5, 0, "O")], bonds: [{ ...bond(4, 1, 2), display }, { ...bond(5, 1, 3), display }] });
+    expect(marksOf(shared("dashed")).valence.size).toBe(0);
+    expect(marksOf(shared("plain")).valence.size).toBe(1);
+    // (a dashed bond elsewhere on an atom overloaded by its whole bonds takes no mark from it)
+    const five: Model = { atoms: [atom(9, 0, 0), ...[1, 2, 3, 4, 5].map((id) => atom(id, id, 2, "F")), atom(6, 0, -2, "F")], bonds: [...[1, 2, 3, 4, 5].map((id) => bond(10 + id, 9, id)), half(20, 9, 6)] };
+    expect([...marksOf(five).valence.keys()]).toEqual([9]);
+  });
+
   it("leaves a halogen bridging metals unmarked - μ-Cl in [Pd(allyl)Cl]2, Al2Cl6 - and marks a real overload", () => {
     // ([Pd(allyl)Cl]2: two Pd bridged by two Cl, each Pd with its allyl drawn by three plain bonds; a chloride lends a pair to the second Pd)
     const dimer: Model = {
@@ -119,10 +140,10 @@ describe("a label's valence mark", () => {
   const flagged = (model: Model) => marksOf(model).valence.get(2)!;
 
   it("names the element of the atom that carries the label's bonds, never the label", () => {
-    // MeCN by its N: a double bond and a single to it give N a valence of 6 where it takes 3 (C#N, and the three)
-    const mecn = flagged(labelled("MeCN", 2));
-    expect(mecn).toEqual({ valence: 6, most: 3, as: "N" });
-    expect(valenceMessage("MeCN", mecn)).toBe("Too many bonds: a valence of 6, where nitrogen takes at most 3.");
+    // NMe2 by its N: a double bond and a single to it give N a valence of 5 where it takes 3 (the two methyls, and the three)
+    const nme2 = flagged(labelled("NMe2", 2));
+    expect(nme2).toEqual({ valence: 5, most: 3, as: "N" });
+    expect(valenceMessage("NMe2", nme2)).toBe("Too many bonds: a valence of 5, where nitrogen takes at most 3.");
     // OMe by its O: a double bond and a single to it, a valence of 4 where O takes 2
     expect(valenceMessage("OMe", flagged(labelled("OMe", 2)))).toBe("Too many bonds: a valence of 4, where oxygen takes at most 2.");
   });
@@ -357,5 +378,41 @@ describe("R and S, E and Z at any zoom", () => {
     expect(markFontPx(14, 0.05)).toBeCloseTo(0.42, 9);
     expect(markFontPx(14, 4)).toBeCloseTo(33.6, 9);
     for (const zoom of [0.05, 0.1, 1, 4]) expect(markFontPx(14, zoom) / zoom).toBeCloseTo(14 * MARK_SCALE, 9);
+  });
+});
+
+describe("a label with fewer bonds than it takes", () => {
+  // (the label is atom 1; each bond's order and what is at its other end)
+  const on = (el: string, ways: readonly (readonly [1 | 2, string])[], more: Partial<Model["atoms"][number]> = {}): Model => ({
+    atoms: [{ ...atom(1, 0, 0, el), ...more }, ...ways.map(([, to], i) => atom(2 + i, 1.5 * Math.cos(2.1 * i), 1.5 * Math.sin(2.1 * i), to))],
+    bonds: ways.map(([order], i) => bond(20 + i, 1, 2 + i, order)),
+  });
+  const short = (m: Model) => marksOf(m, { short: true }).valence.get(1)?.short ?? null;
+
+  it.each(["CHPh", "CHCN", "CHMe", "CHCO2Me", "SiHMe", "NMe", "NBoc", "NPh", "NTs", "PPh"])("%s takes two bonds: one is marked, and said", (el) => {
+    const m = on(el, [[1, "C"]]);
+    expect(short(m)).toEqual({ takes: 2, has: 1 });
+    expect(valenceMessage(el, marksOf(m, { short: true }).valence.get(1)!)).toBe(`${el} takes two bonds, and has one.`);
+    expect(short(on(el, [[1, "C"], [1, "C"]]))).toBeNull();
+    expect(short(on(el, [[2, "C"]]))).toBeNull();
+  });
+
+  it("no fault of a structure that a file or a conversation stops at: said only where the page's rings are asked for", () => {
+    expect(marksOf(on("CHPh", [[1, "C"]])).valence.size).toBe(0);
+  });
+
+  it("a radical, an ion, a ligand and a group with one bond are not marked", () => {
+    for (const el of ["NHMe", "NHBoc", "CHPh2", "CH2Ph", "CHO", "OMe"]) expect(short(on(el, [[1, "C"]])), el).toBeNull();
+    expect(short(on("CHPh", [[1, "C"]], { radical: "doublet" }))).toBeNull();
+    for (const charge of [1, -1]) expect(short(on("CHPh", [[1, "C"]], { charge }))).toBeNull();
+    for (const metal of ["Pd", "M", "[M]", "[Pd]", "LnPd", "L2Pd", "PdL2", "MLn"]) expect(short(on("CHPh", [[1, metal]])), metal).toBeNull();
+    // (a bond to a place of attachment is a bond)
+    expect(short(on("CHPh", [[1, "C"], [1, "*"]]))).toBeNull();
+  });
+
+  it("a hydrogen bond is not its second bond, nor is a sign for a group a metal", () => {
+    const m = on("NMe", [[1, "C"], [1, "O"]]);
+    expect(short({ ...m, bonds: m.bonds.map((b, i) => (i ? { ...b, hydrogen: true as const } : b)) })).toEqual({ takes: 2, has: 1 });
+    for (const el of ["L", "Ln", "X", "Nu", "PG"]) expect(short(on("CHPh", [[1, el]])), el).toEqual({ takes: 2, has: 1 });
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hydrogenCounts } from "./perception/hydrogens";
 import { readSmiles } from "./smiles";
 import { v2000 } from "./testdata/v2000";
 import { configuredFrom, configurationKey, type IsomerConfiguration, cumulatedRuns, distinctIsomers, leftOver, movingCN, movingSaid, openCumulenes, stereoGraphOf, type StereoAtom, type StereoBond } from "./stereoOpen";
@@ -108,11 +109,13 @@ describe("what a structure leaves open, as Meno decides it", () => {
     // (the N's one unpaired electron takes the hydrogen its valence would leave it)
     expect(g.atoms[3].hs).toBe(0);
     expect(stereoGraphOf(["not a block"])).toBeNull();
-    // (an allyl bound through all its atoms - a bond to a star, ENDPTS its atoms: of no order, its atoms' hydrogens as their own bonds leave them)
+    // (an allyl bound through all its atoms - a bond to a star, ENDPTS its atoms: of no order; its CH2, CH and CH2 as the allyl ligand has them)
     const eta = ["", "  test", "", "  0  0  0  0  0  0  0  0  0  0999 V3000", "M  V30 BEGIN CTAB", "M  V30 COUNTS 5 3 0 0 0", "M  V30 BEGIN ATOM",
       "M  V30 1 Pd 0 0 0 0", "M  V30 2 C 1 0 0 0", "M  V30 3 C 2 0 0 0", "M  V30 4 C 3 0 0 0", "M  V30 5 * 2 1 0 0", "M  V30 END ATOM", "M  V30 BEGIN BOND",
       "M  V30 1 1 2 3", "M  V30 2 2 3 4", "M  V30 3 9 1 5 ENDPTS=(3 2 3 4) ATTACH=ALL", "M  V30 END BOND", "M  V30 END CTAB", "M  END"].join("\n");
-    expect(stereoGraphOf([eta])!.bonds[2]).toEqual({ a: 0, b: 4, order: 0 });
+    expect(stereoGraphOf([eta])!.bonds[2]).toEqual({ a: 0, b: 4, order: 0, endpoints: [1, 2, 3], attach: "all" });
+    const bound = stereoGraphOf([eta])!;
+    expect(hydrogenCounts(bound.atoms, bound.bonds).slice(1, 4)).toEqual([2, 1, 2]);
   });
 });
 

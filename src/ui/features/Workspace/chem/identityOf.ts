@@ -12,22 +12,28 @@ import { identity, identityText, type IdentityGroup, type IdentityInput } from "
 import { arrangedCentre, earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
 import { cagesCorner } from "../../../../lib/chem/perception/elements";
 import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layout/perceive";
-import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { implicitHydrogens, setAtLabel, valenceOrder } from "../../../../lib/chem/molecule";
 import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
 import { readStereo } from "../../../../lib/layout/drawn";
-import { bondsFromRight } from "../../../../lib/layout/names";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
-import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
+import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
-import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
+import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
+import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { heldAsItLies, placedAbbreviation, standingBeside } from "../../../../lib/chem/abbreviationPlace";
-import { reversedLabel } from "../../../../lib/chem/abbreviations";
+import { facesShown } from "./facesDrawn";
+import { shapesOfDrawing } from "./shapesOfDrawing";
+import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
+import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
+import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
+import { bondsFromRight } from "../../../../lib/layout/names";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { takesLabelPair } from "../../../../lib/chem/molWriter";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
 import * as ownMath from "../../../../lib/ownMath";
@@ -46,6 +52,7 @@ import { inLineOpen } from "../../../../lib/chem/openAtLabel";
  */
 export function identityInputOf(part: Model): { input: IdentityInput; unread: number[]; bondAt: number[]; perspective: ReadonlyMap<number, string> } {
   const drawing = drawingOf(part);
+  const el = readIn(part);
   // (each atom's charge and hydrogens with its lent bonds in their one form: Me3N->O's N 1+ and O 1-, as Me3N(+)-O(-) is drawn)
   const form = lentFormDrawn(part);
   const formHs = form === part ? null : undrawnHydrogens(form);
@@ -54,12 +61,15 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const read = readStereo(drawing.atoms, drawing.bonds);
   const stereo = keepsAny(part) ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, read)).said) : read;
   const pi = piSystems(part, drawing);
+  // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
+  const quadruple = new Set(part.bonds.filter(isQuadruple).map((b) => `${drawing.index.get(b.a)},${drawing.index.get(b.b)}`));
+  const shaped = shapesOfDrawing(part, drawing);
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
       const charge = form.atoms[i].charge;
       return {
-        el: readAs(a),
+        el: el(a),
         ...(charge ? { charge } : {}),
         ...(a.isotope ? { isotope: a.isotope } : {}),
         ...(a.radical ? { radical: a.radical } : {}),
@@ -74,10 +84,12 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     bonds: drawing.bonds.flatMap((b, k) => {
       if (!ofTheStructure(b)) return [];
       const ct = stereo.cisTrans.get(k);
-      return [{ a: b.a, b: b.b, order: b.order, ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) }];
+      return [{ a: b.a, b: b.b, order: b.order, ...(quadruple.has(`${b.a},${b.b}`) ? { quadruple: true as const } : {}), ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) }];
     }),
     ...(stereo.axes.length ? { axes: stereo.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(stereo.cumulated.length ? { cumulated: stereo.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
+    // (how the donors of a centre of five or six stand, where its wedges state it: ./shapesOfDrawing)
+    ...(shaped.length ? { shaped } : {}),
   };
   let kept = 0;
   const bondAt = drawing.bonds.map((b) => (ofTheStructure(b) ? kept++ : -1));
@@ -93,7 +105,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   let perspective: ReadonlyMap<number, string> | null = null;
   return {
     input: arrangements.length ? { ...input, arrangements } : input,
-    unread: unreadWedges(drawing, read).map((i) => part.atoms[i].id),
+    // (wedges that say how a centre of five or six has its donors are read, as that)
+    unread: unreadWedges(drawing, read).flatMap((i) => (shaped.some((x) => x.metal === i) ? [] : [part.atoms[i].id])),
     bondAt,
     get perspective() {
       // (a centre with a wedge of its own, as one of a cage on a ring that looks flat takes it, is read from that, not from the ring)
@@ -113,10 +126,12 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
   const lentHere = (b: Model["bonds"][number]) => (b.dative || b.coordination) && (!within || (within.has(b.a) && within.has(b.b)));
   if (!part.bonds.some(lentHere)) return part;
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const bonds = part.bonds.filter((b) => lentHere(b) && index.has(b.a) && index.has(b.b));
+  // (every bond, the lent ones told by their kind: which atoms of a ligand are bound to a metal face-on is asked of the whole structure)
+  const bonds = part.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => (lentHere(b) ? b : { ...b, dative: undefined, coordination: undefined }));
+  const el = readIn(part);
   const form = lentForm(
     // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
-    part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
+    part.atoms.map((a) => ({ el: el(a), charge: a.charge })),
     bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)! })),
   );
   const asWritten = new Map(bonds.map((b, k) => [b.id, form.bonds[k]]));
@@ -137,19 +152,48 @@ function withCharge<T extends { charge?: number }>(a: T, charge: number): T {
   return (charge ? { ...rest, charge } : rest) as T;
 }
 
-/** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`). */
+/**
+ * What a structure drawn, `part`, asks of identity as the compound it is (`identityInputOf`): its repeat units there as often as their
+ * counts say (./repeatUnits), its labels drawn out, its AND and OR groups with it (`withGroups`); a hydrogen bond in it - an enol's
+ * own - no bond of it, which identity's input leaves out itself. Where a unit's count is a letter, or it cannot be written out, the
+ * structure is the same as no other (`unstated`), its input that of the one unit drawn. Its unread atoms by the drawing's ids.
+ */
+export function structureInputOf(part: Model, faces = true): { input: IdentityInput; unread: number[] } {
+  const written = unitsWritten(part);
+  const drawn = labelsDrawnOut("why" in written ? part : written.model);
+  const { input, unread } = identityInputOf(drawn);
+  const asked = withGroups(input, drawn, faces);
+  if ("why" in written) return { input: { ...asked, unstated: repeatState(written.why) }, unread };
+  return { input: asked, unread: [...new Set(unread.map((id) => written.atomOf.get(id) ?? id))] };
+}
+
+/** `input`, identity's input of `part` as it is drawn, said to be of a structure whose repeat units cannot be counted where they cannot: then the same as no other. */
+export function statedInput(input: IdentityInput, part: Model): IdentityInput {
+  const why = repeatsWhy(part, WRITTEN_MOST);
+  return why ? { ...input, unstated: repeatState(why) } : input;
+}
+
+/** A structure drawn's identity as the compound it is (`structureInputOf`): for what says whether two structures drawn are the same one. */
+export function identityOfStructure(part: Model): { text: string; complete: boolean; unread: number[] } {
+  const { input, unread } = structureInputOf(part);
+  return { ...identity(input), unread };
+}
+
+/** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`): of the drawing as it is, a repeat unit once - for what redraws it and asks whether it still says the same. */
 export function identityOfDrawn(part: Model): { text: string; complete: boolean; unread: number[] } {
   const { input, unread } = identityInputOf(part);
   return { ...identity(withGroups(input, part)), unread };
 }
 
 /**
- * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the AND and OR groups `part`'s
- * centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
+ * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the face each ring bound to a metal has it on
+ * (`withFaces`) and the AND and OR groups `part`'s centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
  * (*Same as* in Enumerate and Substituents, a record's key, a search for the same compound). Not for what gives a structure one
  * configuration - a stereoisomer made, its mirror image - whose configuration is the whole of it. `input` itself where none is.
+ * `faces` false: as Meno had it before it read a ring's faces, for what an older file's keys were made with (utils/arrangementsSettled).
  */
-export function withGroups(input: IdentityInput, part: Model): IdentityInput {
+export function withGroups(given: IdentityInput, part: Model, faces = true): IdentityInput {
+  const input = faces ? withFaces(given, part) : given;
   const groups = new Map<string, IdentityGroup & { atoms: number[] }>();
   part.atoms.forEach((a, i) => {
     const g = a.stereoGroup;
@@ -160,6 +204,24 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
     groups.set(name, into);
   });
   return groups.size ? { ...input, groups: [...groups.values()] } : input;
+}
+
+/**
+ * `input` with the face each ring bound to a metal face-on has its metal on, where its groups make the two unlike and the drawing shows it
+ * (chem/facesDrawn): each of the ring's atoms marked by the two beside it, its metal and its own group or hydrogen, as its SMILES marks it.
+ */
+function withFaces(input: IdentityInput, part: Model): IdentityInput {
+  const faces = facesShown(part);
+  if (!faces.length) return input;
+  const place = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const marks = new Map<number, NonNullable<IdentityInput["atoms"][number]["tetra"]>>();
+  for (const { metal, ring, sense } of faces)
+    ring.forEach((id, k) => {
+      const [i, before, after, m] = [id, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length], metal].map((a) => place.get(a)!);
+      const others = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((o) => o !== before && o !== after && o !== m);
+      if (others.length <= 1) marks.set(i, { neighbours: [before, after, m, others[0] ?? -1], volume: sense === 1 ? -1 : 1 });
+    });
+  return { ...input, atoms: input.atoms.map((a, i) => (marks.has(i) ? { ...a, tetra: marks.get(i)! } : a)) };
 }
 
 /**
@@ -176,22 +238,27 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * arrangement it leaves unsaid (SF4Cl's S) is marked "not given", as there
  * (./arrangementsMarked `labelsMarked`), and a double bond into a label -
  * NBoc on a C=N - states no E or Z: the label shows no side, and the group
- * lies on one only because it has to lie somewhere; but a group the label
+ * lies on one only because it has to lie somewhere; but where the label has
+ * another bond drawn, that bond shows the side, and a group the label
  * holds as it was drawn (`abbrev`) keeps the side it was drawn on, turned
  * with its bond as *Expand abbreviation* turns it. `from`,
  * where given, is told each atom drawn out of a label, by its id, the
  * label's atom's id: the atom it is drawn in on the page. `before`: as Meno
  * read a label before it did any of this - for what an older file's keys
- * were made with (utils/arrangementsSettled).
+ * were made with (utils/arrangementsSettled), which had every bond of a
+ * label at one atom; or, "each bond its own", as its files and Copy as
+ * SMILES had it, each bond at the atom it leaves by (./labelsSince).
  */
-export function labelsDrawnOut(part: Model, from?: Map<number, number>, before = false): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
-  let next = -1;
+  // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
+  let next = -2;
+  const group = new Set<number>();
   const atoms: Model["atoms"] = [];
   // (a double bond a move left in line: neither E nor Z, whatever the group still carries - lib/chem/openAtLabel)
   const bonds: Model["bonds"] = [...inLineOpen(part).bonds];
   const untold = new Set<number>();
-  // (the atoms a label Meno has the group of was drawn out at)
+  // (the atoms a label Meno has the group of was drawn out at, bonded there by one bond)
   const laidOut = new Set<number>();
   const besideOf = standingBeside(part);
   for (const a of part.atoms) {
@@ -199,38 +266,51 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
-      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? b.order : 0), 0);
+      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? (before ? b.order : valenceOrder(b, one.el)) : 0), 0);
       if (implicitHydrogens(one.el, order, a.charge ?? 0, a.radical) === one.h) {
         atoms.push({ ...a, el: one.el });
         continue;
       }
     }
-    // (a group's label as read outward from a bond on its right - MeO, AcO, HO2C - the group written the other way: only there, its
-    //  bonded atom the symbol at the bond's end (IUPAC GR-2.1.6) - NCO right of its bond is no cyanate)
-    const placed = (text: string) => {
-      const q = placedAbbreviation(text, beside[0] ?? null, NOMINAL_BOND_LENGTH);
-      return q?.atoms.length ? q : null;
-    };
-    // (the one test of a label's side, the page's names' and the figure reader's: its bonds come in from the right)
-    const fromRight = bondsFromRight(beside);
-    const s = a.abbrev ? (before ? a.abbrev : heldAsItLies(a.abbrev, beside[0])) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
+    // (a label Meno knows by name, read on its bonds; `before`, by its name alone, as it was)
+    const s = a.abbrev
+      ? before
+        ? a.abbrev
+        : heldAsItLies(a.abbrev, beside[0])
+      : isElementSymbol(a.el)
+        ? null
+        : before
+          ? placedByName(a.el, beside)
+          : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
     }
     const head = s.attach[0] ?? 0;
-    if (!a.abbrev) laidOut.add(a.id);
+    if (!a.abbrev && beside.length === 1) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;
     for (const [i, b] of bonds.entries()) {
-      if (before || (b.a !== a.id && b.b !== a.id)) continue;
-      const to = ids[s.attach[way++] ?? head];
-      if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      if (before === true || (b.a !== a.id && b.b !== a.id)) continue;
+      const lends = !before && !a.abbrev && s.lends?.[way] && !b.dative;
+      const by = s.attach[way++] ?? head;
+      const to = ids[by];
+      const at = b.a === a.id ? b.b : b.a;
+      // (a donor that lends its pair to an atom that takes one keeps all its H - a water on a metal: as the file writer has it)
+      if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
+      else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
+      const pi = s.atoms[by].el === "*" ? undefined : s.haptic?.find((h) => h.star === by);
+      if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }
-    for (const id of ids) if (id !== a.id) from?.set(id, a.id);
+    for (const id of ids) {
+      group.add(id);
+      if (id !== a.id) from?.set(id, a.id);
+    }
+    // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
-      atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
+      atoms.push({ ...(k === head && !before ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
       if (!a.abbrev || arrangementOpen) untold.add(ids[k]);
     });
     for (const b of s.bonds) {
@@ -244,7 +324,19 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   const into = bonds.some((b) => b.order === 2 && b.id >= 0 && (laidOut.has(b.a) || laidOut.has(b.b)));
   const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
   const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
-  return labelsMarked({ atoms, bonds: opened }, untold);
+  return groupsKept(labelsMarked({ atoms, bonds: opened }, untold), group);
+}
+
+/**
+ * The group a label names as Meno read it before it read labels on their bonds: by its name, or by the same written the other way round,
+ * the one of a bond on its right (MeO, AcO, HO2C), laid off its first bond. For the keys of older files (`labelsDrawnOut`, `before`).
+ */
+function placedByName(label: string, beside: readonly WayOut[]) {
+  const placed = (text: string) => {
+    const s = (beside.length ? bondedAbbreviationStructure(text) : null) ?? (bondsWantedAlone(text) == null ? abbreviationStructure(text) : null);
+    return s?.atoms.length ? placedStructure(s, beside[0] ?? null, NOMINAL_BOND_LENGTH) : null;
+  };
+  return placed(label) ?? (bondsFromRight(beside) ? placed(reversedLabel(label)) : null);
 }
 
 /** A label of one element and its H, either way round - OH, HO, SH, NH2, H2N - as the element and the count; null for any other. */
@@ -257,8 +349,7 @@ function elementWithHydrogens(text: string): { el: string; h: number } | null {
 
 /**
  * How far, in degrees, each of a four-donor metal's bonds may lie from a diagonal of the page for the X to be read, and from
- * the page's axes for the upright cross (`arrangementsDrawn`): half of the 45 between them, so that every drawing nearer the
- * diagonals is the X and every one nearer the axes the cross - none falls between.
+ * its own two lines for a cross (`arrangementsDrawn`): half of the 45 between the page's diagonals and its axes.
  */
 const X_SLACK = 22.5;
 
@@ -271,9 +362,10 @@ const X_SLACK = 22.5;
  * wedge form, two bonds wedged and two hashed, each narrow at the metal -
  * or where it is surely square planar (lib/layout/perceive
  * `squarePlanarMetal`: Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and drawn as
- * the upright cross (ST-2.6's acceptable form) by the chemist: not still
+ * a cross (upright, ST-2.6's acceptable form, or turned any way: `crossDrawn`)
+ * by the chemist: not still
  * marked "Which donors are next to each other is not given", as Meno lays
- * one out where nothing gave its arrangement. Any other upright cross
+ * one out where nothing gave its arrangement. Any other metal's upright cross
  * states no geometry, and is read as none; so is any metal still carrying
  * that mark, of four donors or six. A main-group atom of six bonds
  * (lib/chem/perception/elements `arrangedCentre`: SF4Cl2's S) is read as a
@@ -319,17 +411,41 @@ function squarePlanarDrawn(drawing: ReturnType<typeof drawingOf>, m: number, ang
     const q = (((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) - Math.PI / 4;
     return (Math.abs(q) * 180) / Math.PI;
   };
-  if (angle.every((t) => offDiagonal(t) < X_SLACK)) return true;
+  return angle.every((t) => offDiagonal(t) < X_SLACK) || squareByWedges(drawing, m);
+}
+
+/** Whether a metal's four bonds are ST-2.6's wedge form: two wedges and two hashes, each narrow at it. */
+function squareByWedges(drawing: ReturnType<typeof drawingOf>, m: number): boolean {
   const wedges = drawing.bonds.filter((b) => (b.a === m || b.b === m) && b.wedge?.narrow === m).map((b) => b.wedge!.stereo);
   return wedges.length === 4 && wedges.filter((w) => w === "up").length === 2;
 }
 
-/** Whether a four-donor metal's bonds, at `angle`, are the upright cross: each within `X_SLACK` degrees of the page's axes. */
+/**
+ * Whether the four-donor metal `m` of `part`, by its place, is square planar beyond doubt: drawn so with wedges, or one that surely is
+ * (`surelySquare`). A plain X at any other - a dichromate's chromium, a zinc - is how a tetrahedral one is drawn too: identity compares
+ * which of its groups lie across, and a text that names a geometry (@SP) does not state it.
+ */
+export function squareStated(part: Model, m: number): boolean {
+  const drawing = drawingOf(part);
+  const around: number[][] = drawing.atoms.map(() => []);
+  for (const b of drawing.bonds) {
+    if (!ofTheStructure(b)) continue;
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  return squareByWedges(drawing, m) || surelySquare(drawing, m, around, true);
+}
+
+/**
+ * Whether a four-donor metal's bonds, at `angle`, are a cross whichever way it is turned: each within `X_SLACK` degrees of two lines at
+ * right angles, the drawing's own and not the page's - so that a complex turned on the page says what it said.
+ */
 function crossDrawn(angle: readonly number[]): boolean {
-  return angle.every((t) => {
-    const q = (((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2));
-    return (Math.min(q, Math.PI / 2 - q) * 180) / Math.PI <= X_SLACK;
-  });
+  const quarter = Math.PI / 2;
+  const off = angle.map((t) => ((t % quarter) + quarter) % quarter).sort((p, q) => p - q);
+  // (the widest space between them, round the quarter turn: what is left is where all four lie)
+  const space = Math.max(...off.map((t, i) => (i + 1 < off.length ? off[i + 1] : off[0] + quarter) - t));
+  return ((quarter - space) * 180) / Math.PI <= 2 * X_SLACK;
 }
 
 /**
@@ -342,17 +458,19 @@ function bridgedSquare(drawing: ReturnType<typeof drawingOf>, m: number, around:
   const donors = around[m];
   const isM = (j: number) => isMetal(drawing.atoms[j].el ?? "");
   // (from each donor, through any atom but this metal: reaching another donor only by way of another metal is a bridge; otherwise a chelate)
-  const joined = (through: boolean) => {
-    const reached = new Set([donors[0]]);
-    for (const todo = [donors[0]]; todo.length; ) {
-      for (const w of around[todo.pop()!]) {
-        if (w === m || reached.has(w) || (!through && isM(w))) continue;
-        reached.add(w);
-        todo.push(w);
+  // (from every donor: the first may be an end, the bridges two of the others)
+  const joined = (through: boolean) =>
+    donors.some((from) => {
+      const reached = new Set([from]);
+      for (const todo = [from]; todo.length; ) {
+        for (const w of around[todo.pop()!]) {
+          if (w === m || reached.has(w) || (!through && isM(w))) continue;
+          reached.add(w);
+          todo.push(w);
+        }
       }
-    }
-    return donors.slice(1).some((d) => reached.has(d));
-  };
+      return donors.some((d) => d !== from && reached.has(d));
+    });
   return joined(true) && !joined(false) && surelySquare(drawing, m, around, true);
 }
 

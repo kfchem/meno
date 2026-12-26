@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
-import { bentLinesOf, linesOf, WORLD_PER_ANGSTROM, type FrameBonds, type Look, type Solid } from "../utils/molecule3d";
+import { bentLinesOf, drawnLines, WORLD_PER_ANGSTROM, type FrameBonds, type Look, type Solid } from "../utils/molecule3d";
 import { occludedMaterial, type Occluded } from "../utils/occlusionMaterial";
 import { outlineMaterial } from "../utils/outlineMaterial";
 import { domeGeometry, paleRibbonMaterial, paleUniforms, withPale } from "../utils/paleMaterial";
-import { ribbonMesh } from "../utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { bentStickGeometry } from "../utils/stickBend";
 import { ALIKE, BENT_RINGS, cappedAt, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
 
@@ -314,7 +314,7 @@ export default class TogetherLayer {
   /** Its frames to be laid out anew. */
   private replan(o: Shown) {
     const { solid, drawn, look } = o;
-    const lineBond = drawn.bonds.flatMap((b, i) => Array.from({ length: linesOf(b.order) }, () => i));
+    const lineBond = drawnLines(drawn.bonds).map((l) => l.bond);
     const parts = partsOf(solid, drawn.bonds, lineBond, bentLinesOf(drawn, solid), look, this.sameAtoms(drawn) ? this.parts : null);
     this.ribbonTriangles = RESIDUE_TRIANGLES * solid.bands[look].runs.reduce((s, r) => s + r.residues.length, 0);
     const most = framesMost(parts, o.like.outlined, this.ribbonTriangles);
@@ -448,7 +448,7 @@ export default class TogetherLayer {
     if (known) this.dropRibbon(b.id, known);
     const { runs, through } = plan.solid.bands[plan.look];
     if (!runs.length || !plan.drawn.biopolymer) return;
-    const made = ribbonMesh(plan.solid.frames[b.frame], runs, plan.drawn.biopolymer, plan.style.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
+    const made = ribbonMesh(plan.solid.frames[b.frame], runs, plan.drawn.biopolymer, ribbonsBy(plan.style.ribbonColours, plan.drawn.chainsDrawn?.[plan.look]), 1, WORLD_PER_ANGSTROM, through);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));
@@ -507,7 +507,7 @@ export default class TogetherLayer {
   /** Every frame's balls and sticks in the colours the molecule's atoms are drawn in now. */
   private recolour(like: Alike) {
     const c = like.colours;
-    const { parts, lineBond, bonds } = this;
+    const { parts, bonds } = this;
     // (those of other atoms: until these are laid anew, as they are)
     if (!parts || c.length !== 3 * this.count) return;
     this.coloured = Float32Array.from(c);
@@ -518,6 +518,7 @@ export default class TogetherLayer {
       for (let j = 0; j < this.room; j++) (at.array as Float32Array).set(one, one.length * j);
       at.needsUpdate = true;
     };
+    const ends = drawnLines(bonds);
     const { balls, straight, bent } = this.kinds;
     if (balls.per) {
       fill(balls.colours[0], parts.atoms);
@@ -530,8 +531,8 @@ export default class TogetherLayer {
       [bent, parts.bent],
     ] as const) {
       if (!kind.per) continue;
-      fill(kind.colours[0], lines.map((l) => bonds[lineBond[l]].a1));
-      fill(kind.colours[1], lines.map((l) => bonds[lineBond[l]].a2));
+      fill(kind.colours[0], lines.map((l) => ends[l].a));
+      fill(kind.colours[1], lines.map((l) => ends[l].b));
     }
   }
 

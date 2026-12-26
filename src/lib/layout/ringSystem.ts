@@ -38,7 +38,8 @@ import { closedAgain, closedBetween, closedRound, closedWhole, FREE, type Bend }
 import { acrossOf, acrossOutlines, roundCosts } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
-import { anglesOwn, cornersHeld, heldOutlines, isTrigonal, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { anglesOwn, carbonylsOnRing, carbonylsOutOutlines, carbonylsTurnedIn, carbonylsWantOut, cornersHeld, groupsTurnedIn, heldOutlines, isTrigonal, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { askedWay, deepestDent, type Outlined } from "./carbonylsOut";
 import { insideRings } from "./bridgeInside";
 import { bondAngles, type OutlineCosts } from "./outline";
 import * as ownMath from "../ownMath";
@@ -373,8 +374,8 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
 /** The ways each macrocycle of a molecule is tried (`macrocycleVariants`), by the ring and the rings about it as they are asked for: worked out once, though every way placed asks again. */
 const waysKept = new WeakMap<Molecule, Map<string, Way[]>>();
 
-/** The ways `macrocycleVariants` tries, worked out. */
-function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+/** The ways `macrocycleVariants` tries where it is asked for none (`macrocycleWays`). */
+function waysAsGiven(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
@@ -411,6 +412,65 @@ function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[]
     if (holding.length || found.length) return given([...holding, ...found]);
   }
   return given(tried);
+}
+
+/** The ways `macrocycleVariants` tries, worked out: those it has, or the one outline it is asked in (`askedWay`). */
+function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+  const asked = askedWay.of(ring);
+  if (!asked) return waysAsGiven(mol, ring, rings);
+  const way: Way[] = [{ shape: asked, at: (i) => i }];
+  // (where it gives to the smaller rings on it, those regular on this way too)
+  const regular = mol.input.largeRingGives ? smallRegular(mol, ring, rings, way) : [];
+  return regular.length ? regular : way;
+}
+
+/**
+ * A ring system's large ring whose C=O are to point out, and the outlines found for it (`carbonylsOutOutlines`; `turned`: a double bond
+ * of it is drawn turned as it is), the best first: by the double bonds they turn, the corners held for a small ring they miss, the C=O
+ * they lay on a ring atom, the C=O they turn in, how deep they are dented (to a quarter of a bond), and what the other groups pointing
+ * in cost; each arrangement of corners once. Null where it has no such ring, or its drawing is settled otherwise.
+ */
+export function carbonylWaysOf(mol: Molecule, sys: RingSystem): { ring: number[]; ways: (turned: boolean) => Outlined[] } | null {
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  const all = rings.filter((r) => isMacrocycle(mol, r));
+  // (of several, the largest: the system is laid round it)
+  const macro = all.filter((r) => all.every((q) => q.length <= r.length));
+  if (macro.length !== 1 || !carbonylsWantOut(mol, macro[0]) || hubOf(mol, rings) || roundFromSmall(mol, sys) || acrossDrawn(mol, sys)) return null;
+  const ring = macro[0];
+  const fixed = fixedDoubles(mol, ring);
+  const ways = (turned: boolean) => {
+    const held = cornersHeld(ring, rings);
+    const seen = new Set<string>();
+    return carbonylsOutOutlines(mol, ring, rings, fixed, held, turned)
+      .map((shape) => {
+        const convex = cornersOut(shape);
+        const outlined: Outlined = {
+          shape,
+          convex,
+          turned: wrongDoubles(shape, fixed, 0, 1),
+          missed: held ? heldMisses(shape, (i) => i, held) : 0,
+          near: carbonylsOnRing(mol, ring, shape, convex),
+          carbonyls: carbonylsTurnedIn(mol, ring, convex),
+          dent: deepestDent(shape),
+          opened: ring.length % 2 === 0 && !onLattice(shape),
+        };
+        const { missed, near, carbonyls, dent } = outlined;
+        return { outlined, order: [outlined.turned, missed, near, carbonyls, Math.round(dent * 4), groupsTurnedIn(mol, ring, rings, convex)] };
+      })
+      .sort((p, q) => p.order.map((c, k) => c - q.order[k]).find((c) => c) ?? 0)
+      .map(({ outlined }) => outlined)
+      .filter(({ convex, opened }) => ((corners) => !seen.has(corners) && seen.add(corners))(`${convex.map(Number).join("")}${opened}`));
+  };
+  return { ring, ways };
+}
+
+/** Whether a closed shape's bonds all lie along the lattice's three directions. */
+function onLattice(shape: readonly Point[]): boolean {
+  const way = (i: number) => ownMath.atan2(shape[(i + 1) % shape.length].y - shape[i].y, shape[(i + 1) % shape.length].x - shape[i].x);
+  return shape.every((_, i) => {
+    const sixth = (way(i) - way(0)) / (Math.PI / 3);
+    return Math.abs(sixth - Math.round(sixth)) < 0.01;
+  });
 }
 
 /** How many outlines a macrocycle closed whole is tried in (`closedHolding`). */

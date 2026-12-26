@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { glidden, type Pose } from "./arrowGlide";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowLines } from "../../../../lib/chem/arrowBranches";
 
 const settle = (from: Pose, to: Pose) => {
   const seen: Pose[] = [];
@@ -38,5 +39,31 @@ describe("an arrow drawn going over to where its end is put", () => {
     const moved = glidden({ x: 0, y: 0, angle: 0, length: 4, corners: [{ along: 0.5, across: 0 }] }, { x: 0, y: 0, angle: 0, length: 4, corners: [{ along: 0.5, across: 2 }] }, 1 / 60);
     expect(moved!.corners![0].across).toBeGreaterThan(0);
     expect(moved!.corners![0].across).toBeLessThan(2);
+  });
+
+  it("with several heads: the one put elsewhere goes there, the other head, the tail and the fork still the whole way", () => {
+    // (a tail at (-6, 0), a head at (6, 0), and one at (6, -7) taken down to (6, -10))
+    const branch = (down: number) => [{ leaves: 1 / 3, corners: [{ along: 1 / 3, across: down }], to: { along: 1, across: down } }];
+    const was: Pose = { x: 0, y: 0, angle: 0, length: 12, branches: branch(-7) };
+    const to: Pose = { ...was, branches: branch(-10) };
+    const { seen, done } = settle(was, to);
+    expect(done).toBe(true);
+    expect(seen.length).toBeGreaterThan(5);
+    let last = -7;
+    for (const p of seen) {
+      const { line, branches } = arrowLines(p);
+      expect(line.map((q) => [q.x, q.y].map((v) => Math.round(v * 1e6) / 1e6 + 0))).toEqual([[-6, 0], [6, 0]]);
+      expect(branches[0][0].x).toBeCloseTo(-2, 6);
+      expect(branches[0][2].x).toBeCloseTo(6, 6);
+      expect(branches[0][2].y).toBeLessThanOrEqual(last + 1e-9);
+      last = branches[0][2].y;
+    }
+  });
+
+  it("with a head more, or fewer, than it is to have, goes over to nothing by itself", () => {
+    const one: Pose = { x: 0, y: 0, angle: 0, length: 12 };
+    const two: Pose = { ...one, branches: [{ leaves: 0.5, to: { along: 1, across: -5 } }] };
+    expect(glidden(one, two, 1 / 60)).toBeNull();
+    expect(glidden(two, one, 1 / 60)).toBeNull();
   });
 });

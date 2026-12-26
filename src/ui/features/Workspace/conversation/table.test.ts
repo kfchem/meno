@@ -23,6 +23,7 @@ vi.mock("../utils/pdfStructures", async (actual) => {
 // (the faces an SVG carries the letters of: none here - nothing fetched, so that a read is seen to send nothing anywhere)
 vi.mock("../../../fonts/embeddableFaces", async (actual) => ({ ...(await actual<object>()), embeddableFacesReady: async () => {} }));
 
+import { askingStep, BUTANOLS } from "./testAsking";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -358,6 +359,8 @@ const CASES: readonly Case[] = [
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
   },
+  // (a label bold: as its menu's Label weight makes it)
+  { entry: "change set", args: () => set({ id: "atom:3", bold: true }), outside: () => set({ id: "atom:33", bold: true }), person: (s) => s.setLabelWeight([3], "bold") },
   // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
   {
     entry: "change set",
@@ -496,6 +499,15 @@ const CASES: readonly Case[] = [
     touches: PYRIDINE,
   },
   {
+    entry: "change layer",
+    marked: true,
+    // (the words' menu's Send to back)
+    args: (p) => ({ command: "layer", ids: [`caption:${p.marks.words}`], to: "back" }),
+    outside: () => ({ command: "layer", ids: ["structure:31"], to: "back" }),
+    named: true,
+    person: (s, p) => s.orderThings({ captions: [p.marks.words] }, false),
+  },
+  {
     entry: "change rewrite",
     args: () => ({ command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" }),
     outside: () => ({ command: "rewrite", id: "structure:31", smiles: "[CH3:31][CH2:32][O:33]C(C)=O" }),
@@ -527,6 +539,19 @@ const CASES: readonly Case[] = [
     outside: () => ({ command: "grow", id: "atom:33", group: "Ph" }),
     // (Space twice with the O selected, Ph typed in the field, Enter: the field's own call)
     person: (_, p) => typedInField(p, { atom: 3 }, "Ph"),
+  },
+  {
+    entry: "change answer",
+    // (the person's step that asks about the ethanol, handed to the conversation)
+    setup: (p) => {
+      const { step } = askingStep(p.doc, () => p.store.getState(), { x0: 0, y0: 0, x1: 8, y1: 8 }, 25, 30);
+      p.store.getState().handQuestions(step, p.id);
+    },
+    args: (p) => {
+      const step = p.doc.getState().steps!.find((x) => x.handed)!;
+      return { command: "answer", id: `step:${step.id}`, answers: [{ question: step.ran!.asked![0].key, choice: BUTANOLS[0], why: "As its name says" }] };
+    },
+    outside: (p) => ({ command: "answer", id: `step:${p.ids.stepOut}`, answers: [{ question: "1-2", choice: "every" }] }),
   },
 ];
 
@@ -601,7 +626,7 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -659,7 +684,7 @@ describe("the one table of commands, swept", () => {
   it("says change's one \"options\" as each command that takes it reads it: a step's for set, one Clean-up's for clean_up - its names past the card's sentence", () => {
     const change = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "change")!;
     const options = change.takes.properties!.options;
-    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction", each as clean_up says');
+    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "wayRound", "skeleton", "hydrogens", "perspective", "chairs", "shape", "reaction", each as clean_up says');
     // (every command that takes it named in it, and each taking it as said)
     const taking = TABLE.filter((e) => e.tool === "change" && e.takes.properties?.options);
     expect(taking.map((e) => e.command)).toEqual(["set", "clean_up"]);
@@ -779,7 +804,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

@@ -1,3 +1,5 @@
+import { tiedOn } from "./tiedTo";
+import { withMapsTaken } from "../utils/mapsCopied";
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { readSDfile } from "../../../../lib/chem/ctfile";
@@ -143,6 +145,18 @@ describe("a kept map and what it shows", () => {
       expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
       expect(marked()).toBe(before);
     }
+    // (given a second head, each of the two a reaction of its own; and with one again)
+    store.edit("add a head", (x) => ops.addArrowHead(x, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("refused");
+    expect(store.getState().arrows[0].atomMap).toBeDefined();
+    expect(marked()).toBe(0);
+    // (kept, it holds nothing of the drawing: no atom is one of a map's, and a copy without its arrow has nothing of one to take off)
+    const { model, arrows } = store.getState();
+    expect(tiedOn({ model, arrows, relations: [] } as never).mapped.size).toBe(0);
+    expect(withMapsTaken({ atoms: model.atoms.slice(0, 1), bonds: [] }, { model, arrows }, []).mapsLeft).toBeUndefined();
+    store.edit("remove a head", (x) => ops.removeArrowHead(x, 1, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
+    expect(marked()).toBe(before);
     // (a line with no head - the form does not make one, a file or a cycle may: refused all the same, and its numbers off)
     const headless = { ...store.getState().arrows[0], heads: 0 as const };
     expect(mapStanding(headless, store.getState().model)).toBe("refused");

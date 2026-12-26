@@ -34,7 +34,7 @@ export const HELD_NAME = "\u2060";
 export const heldName = (label: string) => (ELEMENT_SYMBOLS.has(label) ? label + HELD_NAME : label);
 
 /** A bond within this of straight up or down (its sine) is read rightward, the usual way; within */
-const BAND = ownMath.sin((10 * Math.PI) / 180);
+export const BAND = ownMath.sin((10 * Math.PI) / 180);
 /** this, either way, as there is room. */
 const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
 

@@ -14,6 +14,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { KeptRole } from "../../../../lib/jobs";
 import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
+import { readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
 import { NAMED_KEPT, readRefused } from "./programs";
@@ -191,6 +192,11 @@ function readRan(v: unknown): StepRan | undefined {
     ...(Object.keys(options).length ? { options } : {}),
     // (a run the chemist keeps: never dropped while kept)
     ...(r.keep === true ? { keep: true as const } : {}),
+    // (the questions it left waiting: each whole, or left out)
+    ...(() => {
+      const asked = readAsked((r as { asked?: unknown }).asked);
+      return asked.length ? { asked } : {};
+    })(),
     // (every seed its line counts but does not name, and each SMILES it could not read)
     ...(typeof (r as { named?: unknown }).named === "string" && (r as { named: string }).named ? { named: (r as { named: string }).named.slice(0, NAMED_KEPT) } : {}),
     ...(() => {
@@ -420,6 +426,8 @@ function readStep(v: unknown): WorkflowStep | null {
   const ran = readRan(s.ran);
   const running = readRunning(s.running);
   const runs = readEach(s.runs, readKept, "run");
+  const answers = readAnswers(s.answers);
+  const proposed = readProposed(s.proposed);
   return {
     id: s.id,
     kind: s.kind as StepKind,
@@ -431,6 +439,9 @@ function readStep(v: unknown): WorkflowStep | null {
     ...(ran ? { ran } : {}),
     ...(runs.length ? { runs } : {}),
     ...(running ? { running } : {}),
+    ...(answers ? { answers } : {}),
+    ...(isId(s.handed) ? { handed: s.handed } : {}),
+    ...(proposed ? { proposed } : {}),
     ...(s.keepRaw === false ? { keepRaw: false as const } : {}),
     ...(frame ? { frame } : {}),
     ...(holds.length ? { holds } : {}),

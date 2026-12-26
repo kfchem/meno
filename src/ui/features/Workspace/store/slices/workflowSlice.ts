@@ -17,6 +17,7 @@ import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow
 import type { StepKind } from "../../workflow/kinds";
 import type { Bound } from "../../../../../lib/boundOptions";
 import * as wf from "../../workflow/model";
+import { answered, handedTo, proposed } from "../../workflow/asked";
 import { heldSets } from "../../workflow/onPage";
 import { flowLeaves } from "../../workflow/leaves";
 import { questionNow, type DeleteQuestion } from "../../workflow/deleteAsked";
@@ -148,8 +149,8 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       doc.edit("move set", (d) => wf.moveSet(d, id, dx, dy), coalesce("set-move", typeof id === "number" ? id : (id[0] ?? 0), gesture)),
     sizeSet: (id: number, side: Side, asked: Frame, gesture?: string) => doc.edit("resize set", (d) => setSized(d, id, side, asked, extentIn(d)), coalesce("set-size", id, gesture)),
     // (the one asked for shown in the column - a PDF read there before giving way, as a text asked for does)
-    readSetTable: (id: number) => set((prev: EditorState) => ({ ...prev, setsRead: prev.setsRead.includes(id) ? prev.setsRead : [...prev.setsRead, id], setTableShown: id, textsOpen: true, pdfShown: null, conversationShown: null })),
-    showSetTable: (id: number) => set({ setTableShown: id, textsOpen: true, pdfShown: null, conversationShown: null }),
+    readSetTable: (id: number) => set((prev: EditorState) => ({ ...prev, setsRead: prev.setsRead.includes(id) ? prev.setsRead : [...prev.setsRead, id], setTableShown: id, textsOpen: true, pdfShown: null, conversationShown: null, stepListShown: false })),
+    showSetTable: (id: number) => set({ setTableShown: id, textsOpen: true, pdfShown: null, conversationShown: null, stepListShown: false }),
     stopReadingSetTable: (id: number) =>
       set((prev: EditorState) => {
         const setsRead = prev.setsRead.filter((s) => s !== id);
@@ -217,6 +218,11 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       return doc.getState().steps?.some((s) => s.id === id && s.kind === "repeat") ? id : null;
     },
     moveStep: (id: number, x: number, y: number, gesture?: string) => doc.edit("move step", (d) => wf.moveStep(d, id, x, y), coalesce("step-move", id, gesture)),
+    answerQuestions: (step: number, answers: readonly { key: string; choice: string }[]) =>
+      doc.edit(answers.length === 1 ? "answer a question" : `answer ${answers.length} questions`, (d) => answered(d, step, answers, Date.now())),
+    // (whom its questions are handed to is what one may do, not a thing on the page: no step, so that no undo hands them over again)
+    handQuestions: (step: number, conversation: number | null) => doc.amend((d) => handedTo(d, step, conversation), { unsaved: true }),
+    proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => !!doc.edit("propose answers", (d) => proposed(d, step, conversation, said, Date.now())),
     updateStep: (id: number, patch: { options?: Record<string, string | number | boolean>; kind?: StepKind; bound?: Bound }) => {
       const step = doc.getState().steps?.find((s) => s.id === id);
       if (!step) return;

@@ -1,15 +1,24 @@
 import { layout2D, type Layout2D } from "../layout/engine";
-import type { LayoutInput } from "../layout/perceive";
-import { abbreviationStructure, bondedAbbreviationStructure } from "./abbreviations";
+import { key, perceive, type LayoutInput } from "../layout/perceive";
+import { placeStereo } from "../layout/stereo";
+import { bondsFromRight } from "../layout/names";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
+import { readAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { placedBetween } from "./labelBetween";
+import { turnedRound } from "./labelTurned";
+import { metal, takesPairGroup13 } from "./perception/elements";
+import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
+import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom } from "./smiles";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond } from "./structureBonds";
 import * as ownMath from "../ownMath";
 
 type P = { x: number; y: number };
+
+/** Where an atom a label is bonded to is, from the label's atom, the bond to it - a single one where none is said - and what it is. */
+export type WayOut = P & BondOut;
 
 /**
  * The atoms an abbreviation stands for, placed: laid out by Meno's own
@@ -25,18 +34,63 @@ type P = { x: number; y: number };
  * has them. A pi system's star is set at its centre; a stereocentre is
  * drawn as Clean-up draws it, by the same engine. Nothing, for a label Meno
  * does not know.
+ *
+ * What the bonds out are counts too: the CH of CHPh has its one H on a
+ * double bond, on a single one and between two (`drawnAsSaid`).
  */
 export function placedAbbreviation(
-  label: string,
-  neighbour: P | readonly P[] | null,
+  label: Labelled,
+  neighbour: WayOut | readonly WayOut[] | null,
   bondLength: number,
   goesOn = true,
 ): AbbreviationStructure | null {
-  // (bonded, a label that reads otherwise alone - NCS, an isothiocyanate bonded, N-chlorosuccinimide alone)
-  const bonded = neighbour != null && (!Array.isArray(neighbour) || neighbour.length > 0);
-  const s = (bonded ? bondedAbbreviationStructure(label) : null) ?? abbreviationStructure(label);
+  const s = labelRead(label, waysOf(neighbour));
   return s ? placedStructure(s, neighbour, bondLength, goesOn) : null;
 }
+
+/**
+ * The atoms and bonds an abbreviation stands for as `placedAbbreviation` gives them, but not laid out - every atom at the label's own -
+ * for what counts a drawing and draws nothing: a large complex's formula (Pd(PPh3)4) takes the engine long, its atoms no time. The H the
+ * engine would draw to carry a wedge is one of its atom's own here.
+ */
+export function unplacedAbbreviation(label: Labelled, neighbour: WayOut | readonly WayOut[] | null): AbbreviationStructure | null {
+  const ways = waysOf(neighbour);
+  const s = labelRead(label, ways);
+  if (!s) return null;
+  const said = drawnAsSaid(s, ways);
+  const nowhere = said.atoms.map(() => 0);
+  return placedFrom(s, said, { x: nowhere, y: [...nowhere], depth: [], solid: [], bold: [], hydrogens: [], wedges: [], dashed: [], toward: [] }, neighbour, 1);
+}
+
+/**
+ * The group a label drawn on these bonds stands for (./labelOnBonds): as it
+ * is written, or, read outward from a bond on its right - PhHC, BocN,
+ * MeO2C - the group written the other way round. Only there: its bonded atom
+ * is the symbol at the bond's end (IUPAC GR-2.1.6), and NCO right of its
+ * bond is no cyanate. Between two atoms, a piece of a chain by both its ends
+ * (OCH2O). On no bond, what the label stands for alone. Null for
+ * a label that says nothing there: a CHOH alone, whose two bonds are gone.
+ */
+export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStructure | null {
+  return ways.length ? (labelOnBonds(label, ways)?.s ?? null) : readAlone(label);
+}
+
+/** A label drawn on these bonds, with how many it takes (`labelRead`); null for one on none, or that says nothing on them. */
+export function labelOnBonds(label: Labelled, ways: readonly WayOut[]): OnBonds | null {
+  if (!ways.length) return null;
+  // (the one test of a label's side, the page's names' and the figure reader's)
+  const read = readOnBonds(label, ways) ?? readBetween(label, ways);
+  if (read || !bondsFromRight(ways)) return read;
+  // (turned round only into the same group: ./labelTurned)
+  for (const el of turnedRound(typeof label === "string" ? label : label.el)) {
+    const turned = readOnBonds(typeof label === "string" ? el : { ...label, el }, ways);
+    if (turned) return turned;
+  }
+  return null;
+}
+
+/** The ways out of a label, one, several or none. */
+const waysOf = (neighbour: WayOut | readonly WayOut[] | null): readonly WayOut[] => (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as WayOut] : []);
 
 /**
  * A structure laid out as `placedAbbreviation` lays out an abbreviation's: as the molecule it is part of, Clean-up's drawing of
@@ -45,11 +99,45 @@ export function placedAbbreviation(
  * molecule's upright cross). Given no neighbour at all - an empty list: a label bonded to nothing, drawn out as the molecule it
  * makes with an H where it would be attached - no room is kept for a bond out that is not there (a tert-butyl alone is
  * isobutane, three methyls 120 degrees apart). Given none said (`null`: a group pictured by itself), its bond out goes on.
+ *
+ * A stereocentre it is attached by has that carbon for its neighbour outside, and the H that stands there where it is bonded to
+ * nothing (*[C@H](C)CC alone is butane: no centre). Bonded to several atoms at that one, it states nothing there: which of them
+ * its SMILES's "*" was, nothing says.
  */
-export function placedStructure(given: GroupStructure, neighbour: P | readonly P[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
-  const s = drawnAsSaid(given);
+export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
+  const said = drawnAsSaid(given, waysOf(neighbour));
+  // (a piece of a chain, from the one of its two neighbours to the other: ./labelBetween)
+  const ways = waysOf(neighbour);
+  if (given.chain && ways.length === 2) {
+    const laid = placedBetween({ ...given, chain: given.chain }, ways[0], ways[1], bondLength);
+    return {
+      atoms: said.atoms.map(({ hs: _hs, tetra: _tetra, aromatic: _aromatic, cls: _cls, ...chem }, i) => ({ ...chem, ...laid[i] })),
+      bonds: said.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })),
+      attach: said.attach,
+    };
+  }
   const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
-  return placedFrom(given, s, layout2D(inputFor(s, out)), neighbour, bondLength);
+  // (the carbon `inputFor` puts after its atoms, an H, or no one atom)
+  const outside = Array.isArray(neighbour) && neighbour.length > 1 ? undefined : out === "none" ? -1 : said.atoms.length;
+  const s = { ...said, atoms: said.atoms.map((a) => movedAtom(a, (i) => i, outside)) };
+  const input = inputFor(s, out);
+  return placedFrom(given, s, markedWithin(input, layout2D(input), said.atoms.length), neighbour, bondLength);
+}
+
+/**
+ * A group's layout with every wedge on a bond of its own. The bond out is the drawing's, not the group's - it may hold a wedge of the
+ * atom at its other end - so a centre the engine marked on it, to `from`, is marked anew where it stands, on another of its bonds or on
+ * an H drawn for it: a wedge left there would be on no bond of the group, and the centre would say nothing.
+ */
+function markedWithin(input: LayoutInput, laid: Layout2D, from: number): Layout2D {
+  const at = laid.wedges.find((w) => w.to === from)?.from;
+  const tetra = at == null ? undefined : input.atoms[at].tetra;
+  if (at == null || !tetra) return laid;
+  const wedges = laid.wedges.filter((w) => w.from !== at);
+  const hydrogens = laid.hydrogens.filter((h) => h.on !== at);
+  const pos = new Map(laid.x.map((x, i) => [i, { x, y: laid.y[i] }]));
+  const anew = placeStereo(perceive(input), pos, new Map([[at, tetra]]), new Set([key(at, from)]), { stereo: { wedges, hydrogens } });
+  return { ...laid, wedges: [...wedges, ...anew.wedges], hydrogens: [...hydrogens, ...anew.hydrogens] };
 }
 
 /**
@@ -96,8 +184,7 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
   return {
     atoms: kept.map((i): SmilesAtom => {
       if (label.has(i)) return { el: label.get(i)!, hs: 0 };
-      const a = given.atoms[i];
-      return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : to(n))) } } : a;
+      return movedAtom(given.atoms[i], (n) => at.get(n));
     }),
     bonds: given.bonds
       .filter((b) => !(groupOf.has(b.a1) && groupOf.get(b.a1) === groupOf.get(b.a2)))
@@ -164,7 +251,7 @@ function placedFrom(
   neighbour: P | readonly P[] | null,
   bondLength: number,
 ): AbbreviationStructure {
-  const around = (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as P] : []).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
+  const around = waysOf(neighbour).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
   const from = s.atoms.length;
@@ -190,6 +277,7 @@ function placedFrom(
     a2: b.a2,
     order: (b.coordination ? 1 : b.order) as 1 | 2 | 3,
     ...(b.coordination ? { coordination: true } : {}),
+    ...(b.quadruple ? { quadruple: true as const } : {}),
     ...(b.endpoints ? { endpoints: b.endpoints, attach: "all" as const } : {}),
   }));
   // a ring seen in perspective: its near edges bold (a double bond's where
@@ -313,68 +401,97 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
  * short and bonded to nothing outside (TEMPO's oxygen, a neutral Cp*'s
  * ring), and else keeps the valence it has (a carbene's carbon). With each
  * atom's H as drawn.
+ *
+ * `ways`, the bonds out as they are drawn, in order - those past the atoms
+ * it is attached by at the first of them - each a single one where none is
+ * given: an atom says its H, and its bonds take their orders beside them
+ * (CHPh on a double bond, in a chain). Bonds that leave no place for the H
+ * it says - CHPh2 on a double bond, CHO between two - leave it them: the
+ * atom has too many, as it is drawn.
  */
-export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: number[] } {
+export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): GroupStructure & { atoms: Said[]; hs: number[] } {
   const atoms: Said[] = s.atoms.map((a) => ({ ...a }));
   const bonds: StructureBond[] = [...s.bonds];
+  // (and `set`, as a valence set on an atom counts them: ./molecule `setValenceOrder`)
   const sum = atoms.map(() => 0);
-  for (const b of bonds) {
-    sum[b.a1] += valenceOrder(b, atoms[b.a1].el);
-    sum[b.a2] += valenceOrder(b, atoms[b.a2].el);
-  }
+  const set = atoms.map(() => 0);
+  const count = (i: number, b: Parameters<typeof setValenceOrder>[0]) => {
+    sum[i] += valenceOrder(b, atoms[i].el);
+    set[i] += setValenceOrder(b, atoms[i].el);
+  };
+  for (const b of bonds) for (const i of [b.a1, b.a2]) count(i, b);
   // (a bond out: a coordination bond where the atom lends its pair)
+  const singly = [...sum];
   s.attach.forEach((at, k) => {
-    sum[at] += s.lends?.[k] ? valenceOrder({ order: 1, coordination: true }, atoms[at].el) : 1;
+    // (a pair it lends, with nothing there to take it, is its own still: IMes alone is the carbene, no CH2)
+    if (s.lends?.[k] && !ways.length) return;
+    const pair = { order: 1, coordination: true };
+    singly[at] += s.lends?.[k] ? valenceOrder(pair, atoms[at].el) : 1;
+    count(at, s.lends?.[k] ? pair : { order: 1, ...ways[k] });
   });
+  if (s.attach.length) for (const b of ways.slice(s.attach.length)) count(s.attach[0], { order: 1, ...b });
   const outside = new Set(s.attach);
   // (a pi system's atom, bound face-on: one short is the ring's unpaired
   // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
   const pi = new Set((s.haptic ?? []).flatMap((h) => h.atoms));
+  // (what the label's bonds to metals take of it: a P or an S is lifted to a higher valence by none of those)
+  const metals = ways.reduce((n, b) => n + (b.to && metal.has(b.to.el) && s.attach.length ? valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el) : 0), 0);
+  const usualOf = (i: number, bondsOf: number, radical?: Said["radical"]) => implicitHydrogens(atoms[i].el, bondsOf, atoms[i].charge ?? 0, radical, i === s.attach[0] && ways.length ? metals : undefined);
   const n = atoms.length;
   for (let i = 0; i < n; i++) {
     const a = atoms[i];
     if (a.hs == null || a.el === "*") continue;
-    const usual = implicitHydrogens(a.el, sum[i], a.charge ?? 0);
+    const usual = usualOf(i, sum[i]);
     if (a.hs > usual) {
-      for (let k = usual; k < a.hs; k++) {
+      // (more than it takes by single bonds, drawn; those its bonds out as drawn leave no place for - or a pair a boron's H leave
+      //  one for: BH3 on an amine; or that a higher valence of it holds: PH3 on a double bond - kept on it)
+      const holds = outside.has(i) && (takesPairGroup13.has(a.el) || (ways.length > 0 && !!LABEL_VALENCES[a.el]?.includes(sum[i] + a.hs)));
+      const own = holds ? a.hs : Math.min(a.hs, Math.max(usual, usualOf(i, singly[i])));
+      for (let k = own; k < a.hs; k++) {
         atoms.push({ el: "H", hs: 0 });
         bonds.push({ a1: i, a2: atoms.length - 1, order: 1 });
+        sum[i]++;
+        set[i]++;
       }
+      if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: set[i] + own };
     } else if (a.hs < usual) {
       if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
-      else atoms[i] = { ...a, valence: sum[i] + a.hs };
+      else atoms[i] = { ...a, valence: set[i] + a.hs };
     }
   }
-  const hs = atoms.map((a, i) =>
-    a.el === "*"
-      ? 0
-      : a.valence != null
-        ? Math.max(0, a.valence - (sum[i] ?? 0))
-        : implicitHydrogens(a.el, sum[i] ?? 0, a.charge ?? 0, a.radical),
-  );
+  const hs = atoms.map((a, i) => (a.el === "*" ? 0 : a.valence != null ? Math.max(0, a.valence - (set[i] ?? 0)) : usualOf(i, sum[i] ?? 0, a.radical)));
   return { ...s, atoms, bonds, hs };
 }
 
 /**
- * Where the atoms an atom of `page` is bonded to stand from it, in the order of its bonds, each by its id: which way a label's bonds go
- * out, by which a group it holds is turned (`heldAsItLies`). The one function that says so for all that draw labels out, one after the
+ * The ways out of an atom of `page`: where the atoms it is bonded to stand from it, in the order of its bonds, each by its id, what it
+ * is and the bond to it. Which way a label's bonds go out, by which a group it holds is turned (`heldAsItLies`), and what a label reads
+ * as on them (`labelRead`). The one function that says so for all that draw labels out, one after the
  * other - a structure's identity, *Expand abbreviation*, the files, a file's groups put under their labels. `page` is the drawing with
  * every label on it, and not the one being drawn out: a label drawn out already is left by another of its atoms, which may lie elsewhere
  * than the label stood. Its bonds are gone through once, when first asked.
  */
-export function standingBeside(page: { atoms: readonly (P & { id: number })[]; bonds: readonly { a: number; b: number }[] }): (id: number) => (P & { id: number })[] {
-  let read: { at: Map<number, P & { id: number }>; to: Map<number, number[]> } | null = null;
+export function standingBeside(page: {
+  atoms: readonly (P & { id: number } & NonNullable<BondOut["to"]>)[];
+  bonds: readonly (Partial<ValenceBond> & { a: number; b: number })[];
+}): (id: number) => (WayOut & { id: number })[] {
+  let read: { at: Map<number, (typeof page.atoms)[number]>; to: Map<number, { k: number; b: (typeof page.bonds)[number] }[]> } | null = null;
   return (id) => {
     if (!read) {
       read = { at: new Map(page.atoms.map((a) => [a.id, a])), to: new Map(page.atoms.map((a) => [a.id, []])) };
-      for (const { a, b } of page.bonds) {
-        read.to.get(a)?.push(b);
-        read.to.get(b)?.push(a);
+      for (const b of page.bonds) {
+        read.to.get(b.a)?.push({ k: b.b, b });
+        read.to.get(b.b)?.push({ k: b.a, b });
       }
     }
     const { at, to } = read;
     const from = at.get(id);
-    return from ? to.get(id)!.flatMap((k) => (at.has(k) ? [{ id: k, x: at.get(k)!.x - from.x, y: at.get(k)!.y - from.y }] : [])) : [];
+    if (!from) return [];
+    return to.get(id)!.flatMap(({ k, b }) => {
+      const o = at.get(k);
+      if (!o) return [];
+      return [{ id: k, x: o.x - from.x, y: o.y - from.y, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}), to: o }];
+    });
   };
 }
 
@@ -403,7 +520,7 @@ export function heldAsItLies(held: AbbreviationStructure, now: P | null | undefi
 export function drawnSmiles(
   smiles: string,
   bondLength: number,
-): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3 }[] } | null {
+): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3; quadruple?: true }[] } | null {
   let read: ReturnType<typeof readSmiles>;
   try {
     read = readSmiles(smiles);
@@ -428,6 +545,6 @@ export function drawnSmiles(
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
     })),
-    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3 })),
+    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   };
 }

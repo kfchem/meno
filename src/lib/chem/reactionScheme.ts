@@ -59,17 +59,20 @@ export function plusOutline(at: P, m: PlusMeasures): P[] {
  * way round; a line with no head does not say which way the reaction goes
  * (a connector, not a reaction); a two-headed one, not an equilibrium, joins
  * resonance forms of one species; a dipole arrow shows a direction by one
- * molecule. One rule for everything that reads a drawn
- * reaction: an atom map, an RXN file, a set's roles. `use` is what it is read
+ * molecule; and one with several heads by branches is as many reactions, one
+ * to each head from what stands at its tail (lib/chem/arrowBranches
+ * `reactionsOf`), where a map is of one. One rule for everything that reads
+ * a drawn reaction: an atom map, an RXN file, a set's roles. `use` is what it is read
  * for, said in the words of the reason ("map it", "export it").
  */
-export function reactionMeant(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }, use: "map" | "export" = "map"): true | { why: string } {
+export function reactionMeant(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2; branches?: readonly unknown[] }, use: "map" | "export" = "map"): true | { why: string } {
   if (arrow.kind === "noReaction") return { why: "a crossed-out arrow: no reaction" };
   if (arrow.kind === "retrosynthetic") return { why: `a retrosynthetic arrow: draw the reaction forward to ${use} it` };
   if (arrow.kind === "dipole") return { why: "a dipole arrow: no reaction" };
   if (arrow.kind === "equilibrium") return true;
   if (arrow.heads === 0) return { why: "a line with no head: draw its head to say which way the reaction goes" };
   if (arrow.heads === 2) return { why: "a two-headed arrow joins resonance forms, not a reaction" };
+  if (arrow.branches?.length) return { why: `each head of a branched arrow is a reaction of its own: draw an arrow to each product to ${use} it` };
   return true;
 }
 

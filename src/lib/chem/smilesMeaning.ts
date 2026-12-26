@@ -11,7 +11,10 @@ import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
-import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
+import type { Polyhedral } from "./perception/polyhedral";
+import { ringsFaceOn, ringsUnlike, senseMarked } from "./perception/faceHands";
+import { bondingPairs, isQuadruple } from "./perception/graph";
+import { mostRead, NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
 import { symmetryClasses } from "./perception/symmetry";
 import { lentForm } from "./perception/lentBond";
@@ -24,12 +27,12 @@ import {
   CLASS_NEIGHBOURS,
   alleneAxis,
   handMatters,
+  shapedBy,
   atomSaid,
   chelateAcross,
   configuration,
   neighboursSaid,
   pairsMarked,
-  trigonalOf,
   type StereoMark,
 } from "./smilesStereo";
 import { CHELATE_RING } from "./chelateRing";
@@ -52,6 +55,7 @@ export type Meaning = {
   axes: Axial[];
   cumulated: Cumulated[];
   arrangements: MarkedArrangement[];
+  shaped: Polyhedral[];
   hydrogens: number[];
   orders: number[];
   marks: StereoMark[];
@@ -113,10 +117,11 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   const sum = atoms.map(() => 0);
   const toMetals = atoms.map(() => 0);
   bonds.forEach((b, k) => {
-    sum[b.a1] += orders[k];
-    sum[b.a2] += orders[k];
-    if (metal.has(atoms[b.a2].el)) toMetals[b.a1] += orders[k];
-    if (metal.has(atoms[b.a1].el)) toMetals[b.a2] += orders[k];
+    const pairs = bondingPairs({ ...b, order: orders[k] });
+    sum[b.a1] += pairs;
+    sum[b.a2] += pairs;
+    if (metal.has(atoms[b.a2].el)) toMetals[b.a1] += pairs;
+    if (metal.has(atoms[b.a1].el)) toMetals[b.a2] += pairs;
   });
   const hydrogens = atoms.map((a, i) => a.hs ?? implicitHydrogens(a.el, sum[i], a.charge ?? 0, undefined, toMetals[i]));
   const stereo = stereoRead(g, hydrogens);
@@ -125,7 +130,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   if (overBondedRead === "refuse") faults.push(...tooManyBonds(g, hydrogens, orders).filter((e) => !carbonyls.has(e.atom!)));
   // (the first fault in the text; at one place, the first found)
   if (faults.length) throw faults.reduce((p, q) => (q.at < p.at ? q : p));
-  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, hydrogens, orders, marks: stereo.marks, notShown: stereo.notShown };
+  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, shaped: stereo.shaped, hydrogens, orders, marks: stereo.marks, notShown: stereo.notShown };
 }
 
 /**
@@ -188,7 +193,7 @@ function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBo
   const neighbours = atoms.map(() => 0);
   bonds.forEach((b, k) => {
     for (const p of [b.a1, b.a2]) {
-      sum[p] += orders[k];
+      sum[p] += bondingPairs({ ...b, order: orders[k] });
       neighbours[p]++;
     }
   });
@@ -271,7 +276,7 @@ function lentRead(atoms: SmilesAtom[], bonds: SmilesBond[]): void {
     if (!at.length) return;
     const sum = bonds.reduce((s, b, k) => {
       if (b.a1 !== i && b.a2 !== i) return s;
-      return s + (lent[k] ? valenceOrder({ order: 1, dative: true }, a.el, b.a2 === i ? atoms[b.a1].el : undefined) : b.order);
+      return s + (lent[k] ? valenceOrder({ order: 1, dative: true }, a.el, b.a2 === i ? atoms[b.a1].el : undefined) : bondingPairs(b));
     }, 0);
     a.hs = plainHydrogens(a.el, sum) ?? 0;
   });
@@ -304,7 +309,7 @@ export function carbonylLigands(atoms: SmilesAtom[], bonds: SmilesBond[]): Set<n
   const bare = (i: number, el: string) => atoms[i].el === el && !atoms[i].charge && !atoms[i].hs && !atoms[i].aromatic;
   atoms.forEach((_, c) => {
     if (!bare(c, "C") || at[c].length !== 2) return;
-    const triple = at[c].find((k) => bonds[k].order === 3 && bare(other(k, c), "O") && at[other(k, c)].length === 1);
+    const triple = at[c].find((k) => bonds[k].order === 3 && !isQuadruple(bonds[k]) && bare(other(k, c), "O") && at[other(k, c)].length === 1);
     const toMetal = at[c].find((k) => k !== triple && bonds[k].order === 1 && metal.has(atoms[other(k, c)].el) && (!bonds[k].coordination || bonds[k].a1 === c));
     if (triple == null || toMetal == null) return;
     bonds[toMetal] = { ...bonds[toMetal], a1: c, a2: other(toMetal, c), coordination: true };
@@ -336,9 +341,9 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
     const toO = ks.filter((k) => bonds[k].order === 2 && bare(other(k, i), "O"));
     const five = a.aromatic
       ? ks.every((k) => bonds[k].order === 4 || k === toO[0]) && toO.length === 1 && ks.filter((k) => bonds[k].order === 4).length >= 2
-      : ks.every((k) => bonds[k].order !== 4) && ks.reduce((s, k) => s + bonds[k].order, 0) === 5;
+      : ks.every((k) => bonds[k].order !== 4) && ks.reduce((s, k) => s + bondingPairs(bonds[k]), 0) === 5;
     if (!five) return;
-    const toN = ks.filter((k) => bonds[k].order === 3 && bare(other(k, i), "N"));
+    const toN = ks.filter((k) => bonds[k].order === 3 && !isQuadruple(bonds[k]) && bare(other(k, i), "N"));
     const k = toO.length ? toO[toO.length - 1] : toN[0];
     if (k == null) return;
     bonds[k] = { ...bonds[k], order: bonds[k].order - 1 };
@@ -350,13 +355,15 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
 /**
  * The atoms with more bonds than they take (SO-Q2, A): Meno's one rule (./perception/overBonded `overBonded`), each atom's bonds'
  * orders and its H summed against the most its element takes at its charge - a carbon of five bonds, an uncharged N of four. Each said
- * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". An atom with a charge past what any atom carries and no most
- * said is not judged here.
+ * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". One of an oxide written with its =O and its charges both, the P+
+ * of C[P+](=O)(C)(C)[O-], is read (./perception/hydrogens `mostRead`), and marked on the page. An atom with a charge past what any atom
+ * carries and no most said is not judged here.
  */
 export function tooManyBonds(g: Pick<Graph, "atoms" | "bonds" | "atomPlaces">, hydrogens: readonly number[], orders: readonly number[]): SmilesError[] {
   const over = overBonded(
     g.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: hydrogens[i] })),
-    g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}) })),
+    g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}), ...(isQuadruple(b) ? { quadruple: true } : {}) })),
+    mostRead,
   );
   return [...over].flatMap(([i, { valence, most }]) =>
     most == null ? [] : [new SmilesError("too-many-bonds", `its ${ordinal(i + 1)} atom, ${withCharge(g.atoms[i].el, g.atoms[i].charge ?? 0)}, has ${valence} bonds, more than it can take`, g.atomPlaces[i], i)],
@@ -370,16 +377,41 @@ export function notShownSaid(mark: Pick<StereoMark, "atom" | "class">, written: 
   return null;
 }
 
+/** The sentence said of an octahedron's mark where the drawing shows not even which groups are across: its donors could not be laid out so. */
+export const octahedronUnshownSaid = (atom: number, written: string) => `${atomSaid(atom, written)}, is marked with the arrangement of an octahedron, which the drawing does not show`;
+
 /**
- * Every stereo mark read (./smilesStereo): a centre's configuration, an allene's axis, which of a metal's neighbours are across, a
- * trigonal bipyramid's axis and turn; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
+ * The marks that contradict each other round a ring bound to a metal face-on, its atoms each bonded to it: each marked atom says which face
+ * of the ring the metal is on (./perception/faceHands), and there is one metal, on one face. Judged where the ring's groups make its two
+ * faces unlike, each ring's first mark against the next that says the other.
+ */
+function facesConflict(g: Graph, hydrogens: readonly number[]): SmilesError[] {
+  const { atoms } = g;
+  if (!atoms.some((a) => a.tetra) || !atoms.some((a) => metal.has(a.el))) return [];
+  const bonds = g.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}) }));
+  const rings = ringsFaceOn(atoms, bonds).filter(({ ring }) => ring.filter((a) => atoms[a].tetra).length > 1);
+  const graph = { atoms: atoms.map((a, i) => ({ el: a.el, hs: hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })), bonds };
+  return ringsUnlike(graph, rings).flatMap(({ metal: m, ring }) => {
+    const said = [...ring].sort((p, q) => p - q).flatMap((a) => {
+      const sense = atoms[a].tetra && senseMarked(ring, m, a, atoms[a].tetra);
+      return sense ? [{ a, sense }] : [];
+    });
+    const other = said.find((x) => x.sense !== said[0].sense);
+    return other ? [new SmilesError("faces-conflict", `the marks at its ${ordinal(said[0].a + 1)} and ${ordinal(other.a + 1)} atoms put ${atoms[m].el} on the two faces of one ring`, g.atomPlaces[other.a], other.a)] : [];
+  });
+}
+
+/**
+ * Every stereo mark read (./smilesStereo): a centre's configuration, an allene's axis, which of a metal's neighbours are across, an
+ * octahedron's or a trigonal bipyramid's by their corners; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
  * two at one end that put their groups on one side refused. Each fault kept with its place.
  */
-function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
+function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; shaped: Polyhedral[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
   const { atoms, bonds, around } = g;
   const faults: SmilesError[] = [];
   const axes: Axial[] = [];
   const arrangements: MarkedArrangement[] = [];
+  const shaped: Polyhedral[] = [];
   const marks: StereoMark[] = [];
   const notShown: NotShown[] = [];
   let classes: number[] | undefined;
@@ -425,7 +457,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
         //  octahedron's, are its atoms as written - an H of its own is written as one, [H])
         if (own) throw ownH();
         if (neighbours.length !== CLASS_NEIGHBOURS.TB) throw count(CLASS_NEIGHBOURS.TB);
-        trigonalOf(written.number, neighbours);
+        shaped.push(shapedBy({ atom: at, class: cls, number: written.number, neighbours })!);
         keep(neighbours);
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
         continue;
@@ -441,16 +473,19 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
       if (chelateAcross(at, pairs, around))
         throw new SmilesError("mark-count", `${said.written} puts two ends of one chelate across, which a ring of ${CHELATE_RING} atoms or fewer cannot span`, said.place, at);
       arrangements.push({ metal: at, pairs });
+      const whole = shapedBy({ atom: at, class: cls, number: written.number, neighbours });
+      if (whole) shaped.push(whole);
       keep(neighbours);
       // (an octahedron's hand, said only where its mirror image is another arrangement: not where its groups, alike by the molecule's
       //  symmetry and joined as its chelates join them, give it a mirror plane - cis-[Co(NH3)4Cl2] - but [Co(en)3]'s, and six unlike)
-      if (cls === "OH" && handMatters(written.number, neighbours, at, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
+      if (whole && handMatters(whole, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
     } catch (e) {
       if (!(e instanceof SmilesError)) throw e;
       faults.push(e);
     }
   }
+  faults.push(...facesConflict(g, hydrogens));
   // A double bond's cis or trans (OpenSMILES, *Cis/Trans Configuration of Double Bonds*): a directional bond on each end; a neighbour
   // written before its end with "/" lies below it, one written after it above, "\" the other way; the two the same side, cis (F/C=C/F
   // trans, F/C=C\F cis). Two at one end must put its two neighbours on opposite sides: C(/F)(/Cl)=C, F/C(\Cl)=C refused
@@ -484,5 +519,5 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
     const [p, q] = [side(t1, c1), side(t2, c2)];
     if (p && q) cumulated.push({ atoms: [t1, t2], refs: [p.n, q.n], cis: p.above === q.above });
   }
-  return { axes, cumulated, arrangements, marks, notShown, faults };
+  return { axes, cumulated, arrangements, shaped, marks, notShown, faults };
 }

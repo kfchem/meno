@@ -5,7 +5,7 @@
  * as one undo step.
  */
 import { contractGraph, hiddenIn, labelTrials, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
-import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -32,6 +32,8 @@ import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import type { Relayout } from "../document";
+import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
+import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
 import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
@@ -42,16 +44,20 @@ import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrangedCentre } from "../../../../lib/chem/arrangement";
+import { renumbered } from "../../../../lib/chem/perception/polyhedral";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { labelsDrawnOut } from "./identityOf";
+import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
-import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
+import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -256,8 +262,8 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: Readonl
  * put on part of it (docs/LAYOUT-2D.md, *What a group is left drawn for*), each with why. Atoms: each an arrow has an end on or an orbital
  * is on, a map that stands was made of, or a mark that stands is on. Bonds, no label taking in both atoms of one: each an arrow has an end
  * on or an orbital is on, each of a ring filled with a colour or given a circle, each with such a mark, each single one drawn bold, hashed
- * or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or not all
- * numbered, so that a group written is of one look, which its label takes. A label on the page with any of these goes into no larger one.
+ * or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or whose
+ * atoms are not all bold or numbered alike, so that a group written is of one look, which its label takes. A label on the page with any of these goes into no larger one.
  */
 function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): { atoms: Map<number, Stayed["why"]>; bonds: Map<number, Stayed["why"]> } {
   const atoms = new Map<number, Stayed["why"]>();
@@ -277,7 +283,7 @@ function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): 
   for (const b of m.bonds) {
     const [p, q] = [at.get(b.a)!, at.get(b.b)!];
     if (p.el === "H" || q.el === "H") continue;
-    const unlike = numbered(p) !== numbered(q) || (["color", "highlight"] as const).some((k) => p[k] !== q[k] || (!!b[k] && b[k] !== p[k]));
+    const unlike = numbered(p) !== numbered(q) || p.weight !== q.weight || (["color", "highlight"] as const).some((k) => p[k] !== q[k] || (!!b[k] && b[k] !== p[k]));
     // (a double bond's "bold" is only the line its second one lies beside, Clean-up's own)
     const line = b.order === 1 && (b.display === "hashed" || b.display === "dashed" || (b.display === "bold" && !(widens(b, b.a) && widens(b, b.b))));
     if (unlike || line) bonds.set(b.id, "mark");
@@ -368,7 +374,7 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
 
 /**
  * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
- * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it.
+ * (`part`: the selection's atoms and bonds, a bond counting by its two ends).
  */
 export type CleanUpAsked = {
   part?: { atoms: Iterable<number>; bonds: Iterable<number> };
@@ -480,23 +486,30 @@ export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">,
  * outside the part stays exactly where it is and every bond outside it keeps its look; a centre beside the part keeps its wedges on
  * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. None where every
  * atom of the part comes back to its place (`AT_STANDARD_LENGTH`): the part is left exactly as drawn. Throws, moving nothing, where
- * the part cannot be cleaned up alone, saying why.
+ * the part cannot be cleaned up alone, saying why. `chosen`, `{round}`: every group on the skeleton those atoms are, which stays where it
+ * is (./skeletonKept `groupsRound`; *Skeleton* *As it lies*).
  */
-async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle, referred: ReadonlySet<number>, signal?: AbortSignal): Promise<Relayout | null> {
-  const job = layoutJob(piece, undefined, false, false, referred);
-  const { input, ids } = job;
+async function partCleaned(model: Model, piece: Model, chosen: readonly number[] | { round: ReadonlySet<number> }, style: DrawingStyle, referred: ReadonlySet<number>, signal?: AbortSignal): Promise<Relayout | null> {
+  // (every group on a skeleton that stays as it lies: a centre there whose wedges say nothing stays as it is drawn too)
+  const round = "round" in chosen ? chosen.round : null;
+  const job = layoutJob(piece, undefined, false, !!round, referred);
+  const { ids } = job;
   const n = ids.length;
   const index = new Map(ids.map((id, i) => [id, i]));
   const byId = new Map(piece.atoms.map((a) => [a.id, a]));
   // (a ring system drawn in perspective - a chair, a cage's solid - is kept as it lies, as Clean-up of the whole keeps it: held with the rest)
   const deep = (i: number) => i < n && (byId.get(ids[i])?.z != null || !!job.recognised?.has(i));
-  const widened = partWidened(input, chosen.flatMap((id) => (index.has(id) ? [index.get(id)!] : [])));
+  const onSkeleton = round && groupsRound(job.input, new Set([...round].flatMap((id) => index.get(id) ?? [])), n);
+  if (onSkeleton && !onSkeleton.groups.length) return null;
+  const input = onSkeleton?.input ?? job.input;
+  const widened = onSkeleton?.groups ?? partWidened(input, (chosen as readonly number[]).flatMap((id) => (index.has(id) ? [index.get(id)!] : [])));
   const held = new Set(widened.filter(deep));
   if (held.size) {
     const systems = factsOf(input).ringSystems;
     for (const sys of systems) if (sys.atoms.some((a) => held.has(a))) for (const a of sys.atoms) held.add(a);
   }
   const part = widened.filter((a) => !held.has(a) && a < n);
+  if (!part.length && round) return null;
   if (!part.length) throw new PartRefused(PART_IN_PERSPECTIVE);
   // (where the drawing is, over the style's bond length: the part drawn at the standard length, never smaller)
   const k = NOMINAL_BOND_LENGTH;
@@ -525,7 +538,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   }
   const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true, deep: input.atoms.flatMap((_, i) => (deep(i) ? [i] : [])) };
   const r = await layOutAround(input, part, fixed, signal);
-  if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
+  if ("refused" in r) throw round ? new LayoutRefused(GROUPS_NOT_LAID, piece) : new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
   if (r.part.every((i) => !!at[i] && ownMath.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
   const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
@@ -657,7 +670,7 @@ export function loneLabel(part: Model): boolean {
   if (part.atoms.length !== 1 || part.bonds.length) return false;
   const a = part.atoms[0];
   if (!labelJudged(a)) return false;
-  return (a.abbrev ?? abbreviationStructure(a.el))?.bonds.length ? true : false;
+  return !!(a.abbrev ?? labelRead(a, standingBeside(part)(a.id)))?.bonds.length;
 }
 
 /** A structure whose layout was made and could not be taken - its stereochemistry not kept, an atom put on another, asked flat and not to be drawn so: why (`said`: a sentence of its own, said as it is), and the structure as it was laid out (`part`, its labels written). */
@@ -707,7 +720,10 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * drawing so made the way round Meno's rules lay it ("standard"), or turned as a whole about its middle (chem/wayRound) - by the step
  * of the lattice that leaves it nearest how it lay ("asItLies"), or until the bond named lies level or upright (`{bond, lies}`, the
  * bond's two atoms kept drawn, no label hiding them; a structure that does not hold the bond, the standard way round); a structure
- * that holds a ring system in perspective, which is never turned, refused, saying why.
+ * that holds a ring system in perspective, which is never turned, refused, saying why. `skeleton`: laid out whole ("auto"), or, of a
+ * drawing on the page, its rings, its longest chain and what joins them left as they lie, only its groups laid out round them
+ * ("asItLies", `groupsLaid`); a structure with none of these as ever. `shape`: that drawing as it comes ("asItComes"),
+ * or folded toward a width by a height, with the way round asked for its frame (chem/toShape); one that comes no nearer, refused.
  *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
  * rewrite of some atoms (conversation/rewriteDraft) is ruled to move no atom it keeps; a record read from a file without coordinates
@@ -716,7 +732,13 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   const was = configurationStated(part, from);
-  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done));
+  const faces = facesStated(part, from);
+  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
+  if (options.skeleton === "asItLies" && from.kind === "drawn" && style) {
+    const done = await groupsLaid(part, from, options, style);
+    if (done && !(sameAtomsHeld(part, drawnModel(done)) && kept(done))) throw new LayoutRefused(GROUPS_NOT_LAID, part);
+    if (done) return done;
+  }
   let done = await laidAfresh(part, from, options, style);
   // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
   if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
@@ -724,6 +746,40 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
   return done;
 }
+
+/**
+ * `part`, a drawing on the page, with its skeleton as it lies (*Skeleton*, ./skeletonKept `skeletonOf`): its groups written by name or
+ * drawn out as `options.labels` asks, as the door writes them, and then only its groups laid out, round the skeleton (`partCleaned`) - each
+ * ring, the longest chain and what joins them where they were, every bond of them with its look, a chair a chair. A bond named to lie
+ * level or upright: the whole then turned as one. Null, where `part` has no skeleton to keep: drawn as ever.
+ */
+async function groupsLaid(part: Model, from: From, options: CleanUpOptions, style: DrawingStyle): Promise<Cleaned | null> {
+  if (!skeletonOf(part).size) return null;
+  const done = await drawnAfresh(part, from, { ...CLEAN_UP_DEFAULTS, labels: options.labels }, style);
+  const there = new Set(part.atoms.map((a) => a.id));
+  const out = new Set(done.drawnOut.map((l) => l.at));
+  const labels = new Set(done.part.atoms.filter(labelJudged).map((a) => a.id));
+  const round = skeletonOf(done.part, (id) => !there.has(id) || out.has(id) || labels.has(id));
+  if (!round.size) return null;
+  const change = (await partCleaned(done.part, done.part, { round }, style, from.referred ?? new Set(), from.signal)) ?? { atoms: [], bonds: [] };
+  const laid = { ...done, change };
+  return typeof options.wayRound === "object" && laid.part.bonds.some((b) => b.id === (options.wayRound as BondLies).bond) ? wayRoundOf(part, laid, options.wayRound) : laid;
+}
+
+/** Why groups are not laid out round a skeleton that is to stay as it lies. */
+export const GROUPS_NOT_LAID = "its groups could not be laid out round its skeleton as it lies, so nothing was moved";
+
+/** What is said where something else was asked of a structure that a skeleton left as it lies does not take: a shape, fewer H's, a ring laid flat. */
+export const SKELETON_KEPT = "The skeleton stays as it lies: its shape, its H's and its rings are as they were drawn.";
+
+/** Whether a centre said (`said`) carries an H of its own. */
+const carriesH = (said: Said): boolean => [...said.centres.keys()].some((id) => (said.hydrogens.get(id) ?? 0) > 0);
+
+/** Whether `options` ask something of `part` that its skeleton, left as it lies, does not take (`SKELETON_KEPT`). */
+const skeletonAsked = (part: Model, o: CleanUpOptions): boolean =>
+  o.skeleton === "asItLies" &&
+  skeletonOf(part).size > 0 &&
+  (o.shape !== "asItComes" || (o.hydrogens !== "auto" && carriesH(stereoOf(part))) || ((o.chairs === "flat" || o.perspective === "flat") && inPerspective(part)));
 
 /** Why a drawing laid out afresh is not taken where it would not show the structure's configuration. */
 export const NOT_ITS_CONFIGURATION = "the structure could not be laid out keeping its stereochemistry, so nothing was moved";
@@ -740,6 +796,14 @@ function configurationStated(part: Model, from: From): Said {
   const said = job && givenFits(job, model) ? statedOf(withGiven(job, model, given), model) : stereoOf(model);
   if (!straight.size) return said;
   return { ...said, doubles: new Map([...said.doubles].filter(([key]) => !key.split(",").every((id) => straight.has(Number(id))))) };
+}
+
+/** Which face its metal is on of each ring bound face-on with unlike groups, by atom id: what the source gives, else what the drawing shows. */
+function facesStated(part: Model, from: From): FaceHand[] {
+  const job = from.given && layoutJob(part, givenAtoms(from.given), from.unplaced, from.unwedged, from.referred);
+  if (!job || !givenFits(job, part)) return facesShown(part);
+  const id = (k: number) => job.ids[k];
+  return (withGiven(job, part, from.given!).input.faces ?? []).map((f) => ({ ...f, metal: id(f.metal), ring: f.ring.map(id) }));
 }
 
 /**
@@ -799,7 +863,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     const why = from.tied?.mapped.has(a.id) ? "map" : from.tied?.atoms.has(a.id) && a.unsure ? "mark" : null;
     return why ? [{ atoms: [a.id], label: true, why }] : [];
   });
-  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)));
+  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)), options.labels === "drawnOut");
   const m = page.model;
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
@@ -851,10 +915,12 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
       ? groupsHeld(m, held, labelsOf(labelTrials(unheld(graph), others, options.labels, written).next().value || []), labelsOf(labelTrials(graph, keep, options.labels, written).next().value || []))
       : []),
   ];
-  const turned = (done: Cleaned): Cleaned => ({
-    ...wayRoundOf(m, done, options.wayRound === "asItLies" || named ? options.wayRound : "standard"),
-    ...(stayed.length ? { stayed } : {}),
-  });
+  const wayRound = options.wayRound === "asItLies" || named ? options.wayRound : "standard";
+  const ratio = ratioAsked(options.shape);
+  const turned = (done: Cleaned): Cleaned => ({ ...(ratio ? done : wayRoundOf(m, done, wayRound)), ...(stayed.length ? { stayed } : {}) });
+  // (and, a shape asked for, the drawing so made folded toward it, the way round asked for its frame: chem/toShape. One asked flat that has
+  //  no flat drawing is folded no further: `takenOn` says so)
+  const shaped = async (t: Trial): Promise<Trial> => (ratio && !t.laid.notFlat ? { ...t, laid: await laidToShape(m, t, ratio, wayRound, signal) } : t);
   let best: Trial | null = null;
   let bare: Trial | null = null;
   // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
@@ -874,7 +940,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   }
   await breathFor(signal);
   const placed = from.kind === "new";
-  const change = takenOn(best!, style, flat, placed);
+  const change = takenOn(await shaped(best!), style, flat, placed);
   const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
@@ -892,7 +958,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) });
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(await shaped(whole), style, flat, placed) });
 }
 
 /** `g` with no bond of it to stay drawn. */
@@ -919,9 +985,11 @@ function groupsHeld(m: Model, held: ReturnType<typeof heldDrawn>, free: readonly
 /**
  * `m` with each label on it that Clean-up judges (`labelJudged`) - but those `stays` names - drawn out where it stands, as *Expand
  * abbreviation* draws one out (document `expandAbbreviation`), its new atoms and bonds taking their ids on from `ids` - which it moves
- * on past them - and each label so drawn out. A label Meno cannot draw out stays.
+ * on past them - and each label so drawn out. A label Meno cannot draw out stays, and so does a salt's on a bond - CO2Na, SO3Na -,
+ * unless every label is asked drawn out (`salts`): no bond would join its Na+ to the structure, and what is made of that in 3D would be
+ * without it.
  */
-async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined, stays: ReadonlySet<number>): Promise<{ model: Model; out: LabelOut[] }> {
+async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined, stays: ReadonlySet<number>, salts: boolean): Promise<{ model: Model; out: LabelOut[] }> {
   let doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: m, nextId: ids.next };
   const out: LabelOut[] = [];
   for (const a of m.atoms) {
@@ -932,12 +1000,25 @@ async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined
     const before: WorkspaceDocument = { ...doc, nextId: from };
     const next = expandAbbreviation(before, a.id, undefined, style);
     if (next === before || !next.expanded) continue;
+    if (!salts && m.bonds.some((b) => b.a === a.id || b.b === a.id) && inPieces(next.model, next.expanded)) continue;
     ids.next = Math.max(ids.next, next.nextId);
     out.push({ atom: a, from, ids: new Set(next.expanded), bonds: m.bonds.filter((b) => b.a === a.id || b.b === a.id) });
     const { expanded: _drawnOut, ...rest } = next;
     doc = rest;
   }
-  return { model: out.length ? doc.model : m, out };
+  return { model: out.length ? groupsKept(doc.model, new Set(out.flatMap((l) => [...l.ids]))) : m, out };
+}
+
+/** Whether these atoms, a group drawn out, are more than one piece: some that no bond joins to the rest. */
+function inPieces(m: Model, atoms: readonly number[]): boolean {
+  const own = new Set(atoms);
+  const within = m.bonds.filter((b) => own.has(b.a) && own.has(b.b));
+  const seen = new Set([atoms[0]]);
+  for (let size = 0; size !== seen.size; ) {
+    size = seen.size;
+    for (const b of within) if (seen.has(b.a) || seen.has(b.b)) seen.add(b.a).add(b.b);
+  }
+  return seen.size < own.size;
 }
 
 /** The labels of `out` that `labels` writes again as they were: the same group - the atoms its label was drawn out as - in the same words, where it stood. By id. */
@@ -1182,6 +1263,7 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
     cumulated: given.cumulated.flatMap(pairOnto),
     ...(configuration ? { configuration } : {}),
     ...(given.own ? { own: given.own.flatMap(centreOnto) } : {}),
+    ...(given.shaped ? { shaped: given.shaped.flatMap((x) => renumbered(x, atom) ?? []) } : {}),
   };
 }
 
@@ -1436,7 +1518,7 @@ export async function cleanUp(
   options: CleanUpOptions = CLEAN_UP_DEFAULTS,
   asked: CleanUpAsked = {},
 ): Promise<void> {
-  const flat = options.chairs === "flat";
+  const flat = options.chairs === "flat" && options.skeleton !== "asItLies";
   // (each structure shown magnified laid out at its true size, and shown as large again: store relayout, utils/trueSize)
   const held = store.getState().model;
   const model = atTrueSize(held);
@@ -1506,7 +1588,7 @@ export async function cleanUp(
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
   const unlaid = [
-    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) ? [{ part: wholes[i], why: why(r.reason) }] : [])),
+    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
     ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
   ];
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
@@ -1527,13 +1609,18 @@ export async function cleanUp(
   const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
   // (and what was laid out, but not all as asked: structures not alike across the arrow, groups left drawn out for what is tied to them)
   const stayed = cleaned.flatMap((c) => c.stayed ?? []);
-  const also = [alike?.notAlike?.said, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
+  // (a shape asked for as well, and lost by the way round of the structure before the arrow: said, never dropped in silence)
+  const ratio = options.skeleton === "asItLies" ? null : ratioAsked(options.shape);
+  // (and what else was asked of a structure whose skeleton stays as it lies: said too)
+  const skeletons = wholes.flatMap((part, i) => (laid[i] && skeletonAsked(part, options) ? part.atoms.map((a) => a.id) : []));
+  const unshaped = ratio ? laid.flatMap((c, i) => (c && alike?.changes[i] && shapeLostBy(c.part, c.change, alike.changes[i]!, ratio) ? c.part.atoms.map((a) => a.id) : [])) : [];
+  const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, skeletons.length ? SKELETON_KEPT : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
   if (named.length) throw new CleanUpRefused(named, all.length, also || undefined);
   if (also) {
     // (about their atoms that are on the page: a smaller label written inside a group that stays - t-Bu on the Si of a silyl ether - has
     //  taken the others in, and a line about an atom that is gone is not shown: utils/tiedSaying)
     const there = new Set(store.getState().model.atoms.map((a) => a.id));
-    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
+    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...skeletons, ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
   }
 }
 
@@ -1676,8 +1763,8 @@ export function partFormula(part: Model): string {
   return formulaOf(atoms) + (charge ? `${Math.abs(charge) > 1 ? ` ${Math.abs(charge)}` : ""}${charge > 0 ? "+" : "-"}` : "");
 }
 
-/** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. */
-const givenFits = (job: LayoutJob, model: Model) => job.input.atoms.length === model.atoms.length;
+/** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. (The stars the engine is given for rings bound atom by atom come after them.) */
+const givenFits = (job: LayoutJob, model: Model) => job.ids.length === model.atoms.length;
 
 /**
  * `job` given what the structure's source says of its configuration (`Given`) in place of what its drawing says: the text's axes and odd
@@ -1687,10 +1774,14 @@ const givenFits = (job: LayoutJob, model: Model) => job.input.atoms.length === m
  * plugin's, or - where it sent none - over the drawing's own reading, whose other centres and double bonds stand. The drawing laid out is
  * then held to the whole of it (`LayoutJob.stated`).
  */
-function withGiven(job: LayoutJob, model: Model, given: Given, ungivenDoubles: "kept" | "dropped" = "kept"): LayoutJob {
-  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}) };
+function withGiven(read: LayoutJob, model: Model, given: Given, ungivenDoubles: "kept" | "dropped" = "kept"): LayoutJob {
+  // (and how the donors of a centre of five or six stand, where the text or the molecule in 3D says it whole: laid out in its form, ./shapesLaid)
+  const job = given.shaped?.length ? { ...read, shapes: [...given.shaped] } : read;
   const c = given.configuration;
   const own = given.own ?? [];
+  // (and which face of a ring bound face-on its metal is on, where a molecule in 3D says it, or the text's marks at the ring's atoms: chem/facesDrawn)
+  const faces = given.faces ?? facesGiven(job.input, [...(c?.centres ?? []), ...own]);
+  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
   if (!c && !own.length) return { ...job, given: true, stated: true, input };
   const n = job.ids.length;
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);

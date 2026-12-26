@@ -68,7 +68,8 @@ export function partsOf(doc: Flow, sets: ReadonlySet<number>, steps: ReadonlySet
     steps: (doc.steps ?? [])
       .filter((s) => steps.has(s.id))
       .map((step) => {
-        const { ran: _r, runs: _k, running: _g, ...s } = step;
+        // (nor whom its questions were handed to, and what was proposed: the copy's are its own)
+        const { ran: _r, runs: _k, running: _g, handed: _h, proposed: _p, ...s } = step;
         const runs = runsOf?.(step);
         return runs?.length ? { ...s, runs } : s;
       }),

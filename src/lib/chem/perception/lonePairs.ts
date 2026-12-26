@@ -10,7 +10,7 @@
  * not hold: a transition metal, an alkali or alkaline-earth metal, a label - a metal's d electrons are no lone pairs here. (A label on
  * the page is asked with its group drawn out, of the atom that carries its bonds: Workspace/utils/pushes `lonePairsOn`.)
  */
-import { lender, lentBond } from "./lentBond";
+import { lender, lentBond, lentFaceOn } from "./lentBond";
 import { VALENCE_ELECTRONS, valenceCounts, valenceOrder, type CountedAtom, type CountedBond, type Radical } from "./hydrogens";
 
 /**
@@ -34,15 +34,18 @@ export function unpairedOf(radical: Radical | undefined): number {
  * The valence each atom's bonds and hydrogens take, by index, as its lone pairs are counted (`lonePairsAt`): the one count's
  * (./hydrogens `valenceCounts`: a bond by its order, an aromatic one by its Kekulé order, the hydrogens given or counted) - but a lent
  * bond (./lentBond `lentBond`) by the electrons it takes of each end: its pair, two, of the atom that lends it (`lender`), none of the
- * atom it is lent to. Me3N->O's N has none left and its O three; H3N->BH3's N none; a phosphine's P on a metal none. A hydrogen bond
- * takes none of either.
+ * atom it is lent to. Me3N->O's N has none left and its O three; H3N->BH3's N none; a phosphine's P on a metal none. So does a plain line
+ * that holds such a pair (./plainPair): Me3N-BH3's N has none. A hydrogen bond takes none of either.
  */
-export function electronsBonded(atoms: readonly CountedAtom[], bonds: readonly (CountedBond & { endpoints?: readonly unknown[] })[]): number[] {
-  const { sum, hs } = valenceCounts(atoms, bonds);
+export function electronsBonded(atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): number[] {
+  const { sum, hs, pairs } = valenceCounts(atoms, bonds);
   const taken = atoms.map((_, i) => Math.round(sum[i]) + hs[i]);
-  for (const b of bonds) {
+  // (a plain line that holds its donor's pair: its two electrons, which the one count takes at a carbene carbon alone)
+  for (const { donor, told } of pairs) if (told && atoms[donor].el !== "C") taken[donor] += 2;
+  const faceOn = lentFaceOn(atoms, bonds);
+  for (const [k, b] of bonds.entries()) {
     if (!lentBond(b) || b.a === b.b || !atoms[b.a] || !atoms[b.b]) continue;
-    const donor = lender(b, atoms);
+    const donor = faceOn.get(k) ?? lender(b, atoms);
     for (const [end, other] of [
       [b.a, b.b],
       [b.b, b.a],
@@ -53,4 +56,28 @@ export function electronsBonded(atoms: readonly CountedAtom[], bonds: readonly (
     }
   }
   return taken;
+}
+
+/** The halogens whose lone pairs settle a carbene beside them: difluoro-, dichloro- and dibromocarbene are singlets. */
+const pairsACarbene: ReadonlySet<string> = new Set(["F", "Cl", "Br"]);
+
+/**
+ * Whether the two electrons a two-bonded carbon, silicon or germanium keeps to itself (a carbene's, a silylene's, a germylene's) are
+ * paired, a singlet, by what the drawing says; false where it does not say. A carbene is a singlet where an atom beside it has a lone pair
+ * for its empty orbital: an N, an O, a sulfide's S or a halogen - an N-heterocyclic carbene, methoxycarbene, carbon monoxide and an
+ * isocyanide written C=O and C=N, dichlorocarbene. An ammonium's N and a sulfone's S have none to give, and a sulfoxide's is no
+ * sulfide's. Any other - methylene, a dialkyl- or a diarylcarbene - may be either, and which it is has to be given. A silylene and a
+ * germylene are singlets whatever they carry.
+ */
+export function pairedAsDrawn(i: number, atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): boolean {
+  if (atoms[i].el === "Si" || atoms[i].el === "Ge") return true;
+  if (atoms[i].el !== "C") return false;
+  const taken = electronsBonded(atoms, bonds);
+  return bonds.some((b) => {
+    if (b.a !== i && b.b !== i) return false;
+    const j = b.a === i ? b.b : b.a;
+    const { el, charge = 0, radical } = atoms[j];
+    const pairs = lonePairsAt(el, charge, taken[j], unpairedOf(radical));
+    return el === "S" ? pairs >= 2 : (el === "N" || el === "O" || pairsACarbene.has(el)) && pairs >= 1;
+  });
 }

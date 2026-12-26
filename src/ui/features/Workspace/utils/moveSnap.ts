@@ -1,4 +1,6 @@
+import { isMetal, METAL_BOND } from "../../../../lib/layout/perceive";
 import type { Model } from "../store";
+import { readAs } from "../chem/drawing";
 import { bondLengthFrom } from "./magnified";
 import { DROP_REACH, SNAP_CLEAR } from "./dropMerge";
 
@@ -20,11 +22,23 @@ export function onAnotherAtom(model: Model, movingId: number, at: Point, L: numb
 }
 
 /**
- * The angle (a multiple of 30 degrees) an atom with one bond snaps to about
- * its neighbour `nb`: the one nearest the pointer's direction where no atom
- * stands, or that nearest one where every place is taken.
+ * How far from its one neighbour an atom dragged is kept: one bond length
+ * `L` - from a metal, as long as its bond is drawn, up to the length a
+ * ligand's is laid at (`METAL_BOND`): a ligand pulled goes round its metal,
+ * never drawn in toward it, onto the metal's own letters.
  */
-export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointer: Point, L: number): number {
+export function reachAbout(model: Model, movingId: number, nb: { x: number; y: number; el: string; abbrev?: unknown }, L: number): number {
+  const at = isMetal(readAs(nb)) && model.atoms.find((a) => a.id === movingId);
+  return at ? Math.min(Math.max(Math.hypot(at.x - nb.x, at.y - nb.y), L), METAL_BOND * L) : L;
+}
+
+/**
+ * The angle (a multiple of 30 degrees) an atom with one bond snaps to about
+ * its neighbour `nb`, `reach` from it: the one nearest the pointer's
+ * direction where no atom stands, or that nearest one where every place is
+ * taken.
+ */
+export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointer: Point, L: number, reach: number = L): number {
   const at = Math.atan2(pointer.y - nb.y, pointer.x - nb.x) / STEP;
   const near = Math.round(at);
   // (the nearest first, then outwards alternately: the side the pointer is on first)
@@ -34,7 +48,7 @@ export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointe
     for (let k = 0; k <= 12; k++) {
       const turn = k === 0 ? 0 : (k % 2 ? side : -side) * Math.ceil(k / 2);
       const ang = (near + turn) * STEP;
-      if (!onAnotherAtom(model, movingId, { x: nb.x + L * Math.cos(ang), y: nb.y + L * Math.sin(ang) }, L, clear)) return ang;
+      if (!onAnotherAtom(model, movingId, { x: nb.x + reach * Math.cos(ang), y: nb.y + reach * Math.sin(ang) }, L, clear)) return ang;
     }
   }
   return near * STEP;
@@ -106,10 +120,11 @@ export function computeMoveSnap(
   if (deg === 1) {
     const nb = model.atoms.find((a) => a.id === nbrIds[0]);
     if (!nb) return { px: pointer.x, py: pointer.y, center: null };
-    const snap = snapAngleAbout(model, movingId, nb, pointer, L);
+    const reach = reachAbout(model, movingId, nb, L);
+    const snap = snapAngleAbout(model, movingId, nb, pointer, L, reach);
     return {
-      px: nb.x + L * Math.cos(snap),
-      py: nb.y + L * Math.sin(snap),
+      px: nb.x + reach * Math.cos(snap),
+      py: nb.y + reach * Math.sin(snap),
       center: { x: nb.x, y: nb.y },
     };
   }

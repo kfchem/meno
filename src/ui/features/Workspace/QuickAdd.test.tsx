@@ -33,8 +33,8 @@ describe("Quick Add", () => {
     expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Catalytic cycle", "Slide", "Print frame"]);
     // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
     expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
-    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
-    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
+    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse, a line and brackets - and the pen)
+    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Brackets", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
     expect(projections).toEqual(["Chair", "Haworth ring", "Newman projection"]);
   });
@@ -184,6 +184,15 @@ describe("what the SMILES field's text will be drawn as", () => {
     }
   });
 
+  it("compounds whose entries differ on the configuration: said in words on the second line of each such row, and to assistive technology - on no other", () => {
+    const f = (id: string, more: object = {}) => ({ id, title: "mirror oil", smiles: "CC(N)O", structureOnly: true as const, ...more });
+    const found = [f("1", { configurationDiffers: true }), f("2", { configurationDiffers: true, centres: { defined: 1, undefined: 1 }, doubleBonds: { defined: 0, undefined: 0 } }), f("3")];
+    const html = renderToString(<FoundRows answers={[{ by: { id: "names", name: "Names dictionary" }, found: { found, more: 0, unasked: [] } }]} chosen={0} onChoose={none} onAgain={none} />).replace(/<!-- -->/g, "");
+    const rows = html.split("<button").slice(1);
+    expect(rows.map((r) => /<span class="block truncate text-gh-gray">([^<]*)</.exec(r)?.[1])).toEqual(["Entries differ on the configuration", "Entries differ on the configuration, 1 of 2 stereocentres not defined", undefined]);
+    expect(rows.map((r) => /aria-label="([^"]*)"/.exec(r)?.[1])).toEqual(["mirror oil \u00b7 1, Entries differ on the configuration", "mirror oil \u00b7 2, Entries differ on the configuration, 1 of 2 stereocentres not defined", "mirror oil \u00b7 3"]);
+  });
+
   it("a formula's counts set below the line at the drawing's size, never a font's subscript digits", () => {
     const html = drawAs("DMF");
     expect(html).toContain("N,N-dimethylformamide");
@@ -191,14 +200,17 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(html).not.toMatch(/[\u2080-\u2089]/);
   });
 
-  it("a ring's size: named with its formula on the dictionary's own chip, as DMF is - cyclooctane; joined to an atom, cyclooctyl", () => {
+  it("a ring's size: named with its formula on the dictionary's own chip, as DMF is - cyclooctane; on an atom, cyclooctyl, and beside it the ring with the atom in it, spiro where the atom is in one already", () => {
     const words = (html: string) => html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
-    const ring = (toAtom: boolean) => {
-      const { readings } = fieldReadings("8", true, { on: toAtom ? "atom" : "point", draw: none });
+    const ring = (toAtom: boolean, inRing = true) => {
+      const { readings } = fieldReadings("8", true, { on: toAtom ? "atom" : "point", draw: none, inRing: () => inRing });
       return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
     };
     expect(words(ring(false))).toBe("cyclooctane \u00b7 C8H16");
-    expect(words(ring(true))).toBe("cyclooctyl \u00b7 C8H15");
+    // (on an atom, a chip each for the ring joined to it and the ring it is itself in: the first the one chosen)
+    const chips = (inRing: boolean) => [...ring(true, inRing).matchAll(/<button ([^>]*)>(.*?)<\/button>/g)].map(([, tag, inside]) => [words(inside), /aria-checked="(\w+)"/.exec(tag)?.[1]]);
+    expect(chips(true)).toEqual([["cyclooctyl \u00b7 C8H15", "true"], ["Spiro ring of 8", "false"]]);
+    expect(chips(false)).toEqual([["cyclooctyl \u00b7 C8H15", "true"], ["Ring of 8 with this atom", "false"]]);
     expect(ring(false)).toContain('aria-label="cyclooctane \u00b7 C8H16"');
     // (the same row and chip as a molecule the dictionary has, chosen: only what it says differs)
     const chip = (html: string) => /^(<div [^>]*>)<button ([^>]*)>/.exec(html.replace(/ aria-label="[^"]*"/g, ""))?.slice(1);

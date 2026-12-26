@@ -45,13 +45,17 @@ import {
 } from "./marks";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../../../../lib/chem/orbitals";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
+import { LAYER_EXAMPLE, LAYERS, makeLayer, planLayer, type LayerPlan } from "./layer";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
 import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, planCleanUp, type CleanUpPlan } from "./cleanUp";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
+import { ANSWER_EXAMPLE, makeAnswer, planAnswer, QUESTIONS_MOST, questionsRead, questionsReady, questionsThing, type AnswerPlan } from "./questions";
+import { WHY_MOST } from "../workflow/asked";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
+import { withStepsGone } from "./changesSaid";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
@@ -173,11 +177,12 @@ export const TABLE: readonly Entry[] = [
     does: [
       `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}. Use it before changing a thing.`,
       "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
-      "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z,",
+      "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, how the groups at an atom of five or six stand (arrangement),",
       "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);",
       "and its mapped SMILES (mappedSmiles), each atom mapped by its name - [CH3:12] is atom:12, a drawn H [H:15], a label standing for a group [*:9] - ready to edit for rewrite.",
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
-      "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), and its measures with their values in that frame.",
+      "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), its measures with their values in that frame, and the pairs of atoms marked as joined by a forming bond (forming).",
+      'A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1; "every" one, or "aside", the row set aside. With more than read gives at once (moreQuestions), answer those, then read again.',
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere. An orbital (relation:6), lobes drawn on an atom or a bond, or on none, gives what it is on or where it lies (at), which orbital it is and the way its first lobe points: a drawing, nothing of the molecule.",
@@ -188,6 +193,7 @@ export const TABLE: readonly Entry[] = [
     examples: { as: '{"id": "structure:12", "as": "molfile"}' },
     plan: async (c, args) => {
       if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
+      await questionsReady(c.page(), c.scope(), c.conversation, args.id);
       let a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
       if (!a.ok) return { ok: false, why: a.why };
       // (a PDF in scope: its pages read for their numbers first, as the person's Compounds as a set reads them - for a while - and
@@ -200,7 +206,11 @@ export const TABLE: readonly Entry[] = [
         if (!a.ok) return { ok: false, why: a.why };
       }
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
-      return { ok: true, answer: a.value, gave: [{ id: String((a.value as { ref?: unknown }).ref ?? args.id), chars: JSON.stringify(a.value ?? null).length }] };
+      const name = String((a.value as { ref?: unknown }).ref ?? args.id);
+      // (a step whose questions the person handed to this conversation: them too - held back once they are taken back)
+      const questions = questionsRead(c.page(), c.scope(), c.conversation, name);
+      const value = questions ? { ...(a.value as object), ...questions } : a.value;
+      return { ok: true, answer: value, gave: [{ id: name, chars: JSON.stringify(value ?? null).length }], ...(questions ? { things: [name, questionsThing(Number(name.slice("step:".length)))] } : {}) };
     },
     said: SAID.read,
   },
@@ -515,6 +525,7 @@ export const TABLE: readonly Entry[] = [
         kind: { type: "string", enum: Object.keys(ARROW_KINDS) },
         heads: { type: "string", enum: HEADS_WORDS },
         head: { type: "string", enum: HEAD_WORDS },
+        bold: { type: "boolean" },
         line: { type: "string", enum: LINE_WORDS },
         lengths: { type: "string", enum: Object.keys(ARROW_LENGTHS) },
         dash: { type: "boolean" },
@@ -523,6 +534,8 @@ export const TABLE: readonly Entry[] = [
         show: { type: "integer", minimum: 1, description: "The frame to show, counted from 1 as its chip counts them, of the frames read gives" },
         measure: { type: "array", items: { type: "integer", minimum: 1 }, minItems: 2, maxItems: 4, description: "Its atoms by number from 1, in the order read lists them" },
         value: { type: "number", description: "With measure: a distance in angstroms, an angle or a torsion angle in degrees" },
+        forming: { type: "array", items: { type: "integer", minimum: 1 }, minItems: 2, maxItems: 2, description: "Its two atoms by number from 1, in the order read lists them" },
+        marked: { type: "boolean", description: "With forming: false takes the mark off" },
       },
       ["command", "id"],
     ),
@@ -537,6 +550,7 @@ export const TABLE: readonly Entry[] = [
       '"options" - a step\'s options, checked as its card checks them; some are left to the person;',
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
       `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
+      '"bold" - true sets an atom\'s label, or a structure\'s labels, bold, false regular: for emphasis, nothing of chemistry;',
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
       `"lengths" - an equilibrium's two lines, ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(" | ")};`,
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
@@ -544,7 +558,8 @@ export const TABLE: readonly Entry[] = [
       'Of a molecule in 3D, as the person\'s handle, frames chip and Measure do: "turn" - turned by degrees about the page\'s axes (x to the right, y up, z toward the person; a positive turn anticlockwise as seen from the axis\'s positive end), x then y then z, from how it is turned now, or from as first seen with "first": true;',
       '"show" - which of its frames is shown, counted from 1; "measure" - a distance, an angle or a torsion angle of its atoms, numbered from 1 as read lists them, measured in the frame shown;',
       'with "value", set to it as the person types one: the side of the last atom named moves, and a result - a conformer set, a calculation\'s - is never changed: the answer names the copy made beside it.',
-      'Read gives back its "turn" (a quaternion [x, y, z, w]), the "frame" it shows and its "measures".',
+      '"forming" - two of its atoms marked as joined by a forming or breaking bond, drawn as a dashed stick; with "marked": false, no longer: a mark of the picture, its bonds as they were.',
+      'Read gives back its "turn" (a quaternion [x, y, z, w]), the "frame" it shows, its "measures" and its "forming" bonds.',
       "The answer says what Meno now reads where it differs.",
     ].join(" "),
     example: '{"command": "set", "id": "bond:7", "order": "double"}',
@@ -552,6 +567,7 @@ export const TABLE: readonly Entry[] = [
       ...SET_EXAMPLES,
       narrow: SET_EXAMPLES.drawn,
       value: '{"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}',
+      marked: '{"command": "set", "id": "molecule:3", "forming": [1, 5], "marked": false}',
     },
     plan: (c, args) => planAnySet(c.page(), c.scope(), args, c.view?.()),
     make: (c, p) => makeAnySet(c.page, c.calls, c.scope(), p),
@@ -631,6 +647,21 @@ export const TABLE: readonly Entry[] = [
     make: (c, p) => makeTurn(c.page, c.calls, c.scope(), p),
     said: SAID["change turn"],
   }),
+  changing<LayerPlan>({
+    tool: "change",
+    command: "layer",
+    right: "propose",
+    takes: object({ command: one("layer"), ids: NAMES, to: { type: "string", enum: [...LAYERS] } }, ["command", "ids", "to"]),
+    does: [
+      `"layer": things brought over everything else on the page, or sent under it, "to" "front" | "back" - ${LAYER_EXAMPLE}:`,
+      'words over a filled box or a picture, a structure over a highlight. A structure (its marks, highlights and electron arrows with it), words, an arrow, a "+", a picture, a PDF, a text, a molecule in 3D.',
+      "Several keep their order among themselves, and nothing moves. A filled thing in front hides what is under it: look after.",
+    ].join(" "),
+    example: LAYER_EXAMPLE,
+    plan: (c, args) => planLayer(c.page(), c.scope(), args),
+    make: (c, p) => makeLayer(c.page, c.calls, p),
+    said: SAID["change layer"],
+  }),
   changing<RewritePlan>({
     tool: "change",
     command: "rewrite",
@@ -648,7 +679,7 @@ export const TABLE: readonly Entry[] = [
       `${REWRITE_EXAMPLE}.`,
       '"smiles" is the structure\'s "mappedSmiles" from read, edited: an atom mapped ([CH3:7] is atom:7) keeps its name and its place; one with no map is new, placed beside the atoms it is bonded to; one left out is deleted.',
       "No atom kept moves. A centre or double bond as it was keeps its marks; one changed or new is drawn anew. A drawn H left out stays where its atom still has that many H's.",
-      'What read lists in "notInSmiles" is kept where untouched: a rewrite that would touch it is refused. One atom or bond is cheaper with "set".',
+      'What read lists in "notInSmiles", and an arrangement at a metal, is kept where untouched: a rewrite that would touch it is refused. One atom or bond is cheaper with "set".',
       'The answer gives the structure by its name now with its mapped SMILES, the atoms "added" and "deleted", the centres whose marks were drawn anew ("marked"), what went with it ("removed"), and what reads otherwise.',
     ].join(" "),
     example: REWRITE_EXAMPLE,
@@ -694,7 +725,7 @@ export const TABLE: readonly Entry[] = [
     takes: object({ command: one("grow"), id: NAME, group: text(200, `What grows, as the person types it in the Space-twice field: ${GROUP_KINDS}`) }, ["command", "id", "group"]),
     does: [
       '"grow": a group or a ring added at one place, as the person\'s Space-twice field adds what is typed in it there, {"command": "grow", "id": "atom:12", "group": "Ph"} -',
-      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl;',
+      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl; "spiro 5" is the ring of 5 the atom itself is in, two new bonds of its own;',
       'on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less. Benzene on an atom is "Ph".',
       "Gives the structure as it is now, its mapped SMILES, and the new atoms' names.",
     ].join(" "),
@@ -702,6 +733,27 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planGrow(c.page(), c.scope(), args),
     make: (c, p) => makeGrow(c.page, c.calls, c.scope(), p),
     said: SAID["change grow"],
+  }),
+  changing<AnswerPlan>({
+    tool: "change",
+    command: "answer",
+    right: "propose",
+    takes: object(
+      { command: one("answer"), id: NAME, answers: { type: "array", items: { type: "object" }, minItems: 1, maxItems: QUESTIONS_MOST, description: 'Each a "question" as read gives it, a "choice" of its choices as written there, and "why", in a line' } },
+      ["command", "id", "answers"],
+    ),
+    does: [
+      `"answer": the questions of a step the person handed to you, as read of the step gives them - ${ANSWER_EXAMPLE}.`,
+      `"answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most ${WHY_MOST} characters. Answer only what the page or the person tells you, never a guess.`,
+      'Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.',
+      'One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.',
+      "Each is proposed: the person keeps or discards it, and nothing runs on it before. One the person has answered is theirs. Refused, nothing put down, where any of them is not asked now, or its choice is none of its own.",
+      'Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".',
+    ].join(" "),
+    example: ANSWER_EXAMPLE,
+    plan: (c, args) => planAnswer(c.page(), c.scope(), c.conversation, args),
+    make: (c, p) => makeAnswer(c.page, c.calls, p),
+    said: SAID["change answer"],
   }),
 ];
 
@@ -808,5 +860,8 @@ export function changeTool(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const c: Context = { page: d, scope: () => scope, conversation: 0, calls };
   const planned = e.plan(c, args);
   if (planned instanceof Promise) throw new Error("A plan that waits is made through a turn");
-  return planned.ok ? e.make(c, planned.plan) : planned;
+  if (!planned.ok) return planned;
+  const before = d();
+  const made = e.make(c, planned.plan);
+  return made.ok ? { ...made, value: withStepsGone(before, d(), made.value) } : made;
 }

@@ -102,8 +102,8 @@ function SeenBeforeShown(told: ResizeObserverCallback): ResizeObserver {
 export const PAGE_RESIZE = { ...CANVAS_RESIZE, polyfill: SeenBeforeShown as unknown as typeof ResizeObserver };
 
 /** How much of a canvas `width` wide the column covers once it is where it is going: as it slides open or shut, or fills the workspace. */
-export function columnAhead(st: Pick<EditorState, "textsOpen" | "conversationShown" | "pdfShown" | "textShown" | "setTableShown" | "columnFilled" | "columnWidth">, width: number): number {
-  const open = st.textsOpen && (st.conversationShown != null || st.pdfShown != null || st.textShown != null || st.setTableShown != null);
+export function columnAhead(st: Pick<EditorState, "textsOpen" | "stepListShown" | "conversationShown" | "pdfShown" | "textShown" | "setTableShown" | "columnFilled" | "columnWidth">, width: number): number {
+  const open = st.textsOpen && (st.stepListShown || st.conversationShown != null || st.pdfShown != null || st.textShown != null || st.setTableShown != null);
   return open ? (st.columnFilled ? width : st.columnWidth) : 0;
 }
 

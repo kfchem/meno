@@ -95,9 +95,10 @@ export function valueChipDrawn(c: ValueChip): { boxes: Box[]; text: PageText } {
  * down: its point `o`; its own atoms where they are seen (`own`); its chip,
  * saying `text`, `page` of the screen's units to a page pixel; the way off its
  * point it goes where it must - square to a distance's line, out from an
- * angle's atoms - and where it stood last about its point, `was`.
+ * angle's atoms - and where it stood last about its point, `was`; and the
+ * half width of a stick its point is on, which it stands beside (`stick`).
  */
-export function valueAt(o: { x: number; y: number }, own: readonly { x: number; y: number }[], text: string, page: number, was?: SpotAbout): ValueAt {
+export function valueAt(o: { x: number; y: number }, own: readonly { x: number; y: number }[], text: string, page: number, was?: SpotAbout, stick = 0): ValueAt {
   const { w, h } = valueChipSize(text);
   const way =
     own.length === 2
@@ -105,7 +106,7 @@ export function valueAt(o: { x: number; y: number }, own: readonly { x: number; 
       : own.length
         ? { x: o.x - own.reduce((t, q) => t + q.x, 0) / own.length, y: o.y - own.reduce((t, q) => t + q.y, 0) / own.length }
         : { x: 0, y: 0 };
-  return { o, half: { x: (w / 2) * page, y: (h / 2) * page }, way: Math.hypot(way.x, way.y) > 1e-9 ? way : { x: 0, y: -1 }, ...(was ? { was } : {}) };
+  return { o, half: { x: (w / 2) * page, y: (h / 2) * page }, way: Math.hypot(way.x, way.y) > 1e-9 ? way : { x: 0, y: -1 }, ...(was ? { was } : {}), ...(stick > 0 ? { stick } : {}) };
 }
 
 /** Where each of `values` is put: its point and its spot about it (`valueSpots`), its middle. */

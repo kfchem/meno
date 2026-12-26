@@ -14,9 +14,10 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 
 /**
  * Save, in the title bar between Undo and Settings: a click saves the tab in front, as Ctrl/Cmd+S does - faint where it is no
- * workspace; held, or right-clicked, it opens a small menu under it, as Undo's history opens: Save, Save As… and Open….
+ * workspace; held, or right-clicked, it opens a small menu under it, as Undo's history opens: Save, Save As…, the workspace's slides
+ * as a PDF where it holds any as the menu opens (`slidesPdf`), and Open….
  */
-export default function SaveButton({ save, saveAs, open }: { save?: () => void; saveAs?: () => void; open: () => void }) {
+export default function SaveButton({ save, saveAs, slidesPdf, open }: { save?: () => void; saveAs?: () => void; slidesPdf?: () => (() => void) | undefined; open: () => void }) {
   const [shown, setShown] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const press = useRef(pressHold({ wait: longPressMs, open: () => setShown(true) })).current;
@@ -56,7 +57,7 @@ export default function SaveButton({ save, saveAs, open }: { save?: () => void; 
       </button>
       {typeof document !== "undefined" &&
         createPortal(
-          <AnimatePresence>{shown && <SaveMenu key="save" rows={saveMenuRows({ save, saveAs, open })} under={button.current} onClose={() => setShown(false)} />}</AnimatePresence>,
+          <AnimatePresence>{shown && <SaveMenu key="save" rows={saveMenuRows({ save, saveAs, slidesPdf: slidesPdf?.(), open })} under={button.current} onClose={() => setShown(false)} />}</AnimatePresence>,
           document.body,
         )}
     </>

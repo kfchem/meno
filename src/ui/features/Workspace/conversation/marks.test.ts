@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { arrowLines, headsOf } from "../../../../lib/chem/arrowBranches";
+import { addArrowHead, addCaption, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "../utils/extent";
@@ -505,15 +506,23 @@ describe("a scheme by a PDF", () => {
     value(q.change("change", { command: "number", id: `arrow:${q.arrow}` }));
   });
 
-  it("takes no words over its arrow that would lengthen the arrow onto the PDF", () => {
+  it("takes words over its arrow in lines beside a PDF, the arrow as long as it was - and none where they would lie on the PDF", () => {
     const p = page();
     const words = { what: "words", text: "NaH, THF, 0 C", over: `arrow:${p.arrow}` };
     value(p.change("put", words));
-    // (the same words, a PDF just past their end: clear of them, not of the arrow, which reaches past its words)
-    const end = captionBox(p.doc.getState().captions!.find((x) => x.text === words.text)!, editorLayoutOptions(styleOf(p.doc.getState().style))).x1;
-    const q = withPdf({ left: end + 0.05 });
-    expect(refusalSaid(why(q.change("put", words)))).toBe("There is no room by that arrow for those words");
-    value(q.change("put", { ...words, text: "H" }));
+    const opts = editorLayoutOptions(styleOf(p.doc.getState().style));
+    const kept = p.doc.getState().captions!.find((x) => x.text === words.text)!;
+    // (a PDF just past where they end on one line: nearer than words keep from what stands beside them)
+    const left = captionBox(kept, opts).x1 + 0.05;
+    const q = withPdf({ left });
+    const length = q.doc.getState().arrows.find((a) => a.id === q.arrow)!.length;
+    value(q.change("put", words));
+    const now = q.doc.getState();
+    expect(now.arrows.find((a) => a.id === q.arrow)!.length).toBe(length);
+    expect(now.captions!.find((x) => x.text === words.text)).toBeDefined();
+    // (one that covers half the arrow: they would lie on it, however they are laid)
+    const over = withPdf({ left: kept.x + 0.1 });
+    expect(refusalSaid(why(over.change("put", words)))).toBe("There is no room by that arrow for those words");
   });
 });
 
@@ -596,6 +605,41 @@ describe("a reaction arrow's form, set by a conversation", () => {
     expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toBe("A dipole arrow has no heads to choose");
   });
 
+  it("reads an arrow with several heads as a reaction to each: its tail's structures once, each head's product and words apart", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    const plain = value(p.read(name)) as { atTail: string[]; pastPoint: string[] };
+    expect(plain.pastPoint).toHaveLength(1);
+    const doc = p.doc;
+    doc.edit("add a head", (d) => addArrowHead(d, p.arrow));
+    const said = value(p.read(name)) as { atTail: string[]; words: unknown[]; branches: { point: { x: number; y: number }; words: { text: string }[]; pastPoint: string[] }[]; meaning: string };
+    expect(said).not.toHaveProperty("point");
+    expect(said.atTail).toEqual(plain.atTail);
+    expect(said.branches.map((b) => b.pastPoint)).toContainEqual(plain.pastPoint);
+    expect(said.branches).toHaveLength(2);
+    expect(said.branches.filter((b) => b.pastPoint.length)).toHaveLength(1);
+    expect(said.meaning).toMatch(/each a reaction of its own/);
+    // (words by one head's line are that head's)
+    const own = doc.getState().arrows.find((x) => x.id === p.arrow)!;
+    const [, corner, to] = arrowLines(own).branches[0];
+    doc.edit("add text", (d) => addCaption(d, { text: "NaBH4", x: (corner.x + to.x) / 2, y: corner.y + 1, arrow: p.arrow }));
+    const withWords = value(p.read(name)) as typeof said;
+    expect(withWords.branches.map((b) => b.words.map((w) => w.text)).sort()).toEqual([[], ["NaBH4"]]);
+    expect(withWords.words).toEqual([]);
+  });
+
+  it("changes an arrow with several heads by its line and colour, and refuses its kind, its heads and words over it, saying why", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    p.doc.edit("add a head", (d) => addArrowHead(d, p.arrow));
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, kind: "equilibrium" })))).toMatch(/^An arrow with several heads on branches keeps its kind/);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toMatch(/^An arrow with several heads on branches keeps its heads/);
+    expect(value(p.change("change", { command: "set", id: name, line: "thick" }))).toMatchObject({ line: "thick" });
+    const words = p.change("put", { what: "words", text: "NaBH4", over: name });
+    expect(refusalSaid(why(words))).toMatch(/several heads/);
+    expect(headsOf(p.doc.getState().arrows.find((x) => x.id === p.arrow)!)).toBe(2);
+  });
+
   it("refuses heads an arrow of its kind does not have, and a kind not offered", () => {
     const p = page();
     const name = `arrow:${p.arrow}`;
@@ -637,7 +681,7 @@ describe("colours, set by a conversation", () => {
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("The C-O bond is so already: nothing was changed");
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure"');
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "bold", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure", "forming"');
   });
 });
 
@@ -743,6 +787,41 @@ describe("what the person has selected, as list gives it", () => {
   });
 });
 
+describe("a label bold, set by a conversation", () => {
+  type Read = { smiles: string; atoms: { ref: string; bold?: boolean }[] };
+  const set = (p: ReturnType<typeof page>, id: string, bold: boolean) => p.change("change", { command: "set", id, bold });
+  const read = (p: ReturnType<typeof page>) => value(p.read("structure:1")) as unknown as Read;
+
+  it("sets an atom's label or a structure's labels bold, as the menu's Label weight does; reads them back; and makes them regular again", () => {
+    const p = page();
+    const d = () => p.doc.getState();
+    const plain = read(p);
+    expect(plain.atoms.some((a) => "bold" in a)).toBe(false);
+    expect(value(set(p, "atom:3", true))).toEqual({ id: "atom:3", bold: true });
+    expect(d().model.atoms.filter((a) => a.weight).map((a) => a.id)).toEqual([3]);
+    expect(read(p).atoms.filter((a) => a.bold).map((a) => a.ref)).toEqual(["atom:3"]);
+    // (a look alone: the SMILES as it was)
+    expect(read(p).smiles).toBe(plain.smiles);
+    expect(value(set(p, "atom:3", false))).toEqual({ id: "atom:3", bold: false });
+    expect(d().model).toEqual(page().doc.getState().model);
+    expect(value(set(p, "structure:1", true))).toEqual({ id: "structure:1", bold: true });
+    // (said of the atoms whose label is drawn, and no other structure's)
+    expect(read(p).atoms.filter((a) => a.bold).map((a) => a.ref)).toEqual(["atom:3"]);
+    expect(d().model.atoms.find((a) => a.id === 31)!.weight).toBeUndefined();
+    value(set(p, "structure:1", false));
+    expect(d().model).toEqual(page().doc.getState().model);
+  });
+
+  it("refuses what the menu does not offer: a corner with no label, a bond, an arrow, and what is so already", () => {
+    const p = page();
+    const refused = (id: string, bold: boolean) => refusalSaid(why(set(p, id, bold)));
+    expect(refused("atom:1", true)).toBe("atom:1 has no label to make bold");
+    expect(refused("atom:3", false)).toBe("The O is so already: nothing was changed");
+    expect(refused("bond:4", true)).toBe('"bold" is set on an atom or a structure, not on a bond');
+    expect(refused(`arrow:${p.arrow}`, true)).toBe('"bold" is set on an atom or a structure, not on a reaction arrow');
+  });
+});
+
 describe("the card's count of what a turn changed", () => {
   it("says colours, highlights and arrows' forms as what they are", () => {
     const p = page();
@@ -750,5 +829,12 @@ describe("the card's count of what a turn changed", () => {
     value(p.change("change", { command: "set", id: `arrow:${p.arrow}`, kind: "equilibrium" }));
     value(p.change("change", { command: "set", id: "bond:11", highlight: "#ffe082" }));
     expect(changesCounted(was, p.doc.getState())).toBe("Changed an arrow and highlighted a bond, as one undo step.");
+  });
+
+  it("counts an atom whose label was set bold as changed", () => {
+    const p = page();
+    const was = p.doc.getState();
+    value(p.change("change", { command: "set", id: "atom:3", bold: true }));
+    expect(changesCounted(was, p.doc.getState())).toBe("Changed an atom, as one undo step.");
   });
 });

@@ -7,10 +7,14 @@
  * chemist says it was checked. Where it came from is kept with its atoms,
  * and said in its menu too.
  */
-import { structuresOf } from "../../../../lib/chem/magnified2d";
-import { drawnBox } from "../../../../utils/importers";
+import { labelBox, pxToWorld } from "../../../../lib/chem/layout2d";
+import { magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
+import { layoutOf } from "../../../../utils/importers";
 import type { Model } from "../store/types";
+import { SET_PAD } from "../workflow/look";
 import { atomAs, readMarks } from "./figures";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
+import { PAGE_PX } from "./pageScale";
 import { bondMark } from "./readMarks";
 
 /** A structure read from a figure: its atoms, where it was read from, how many parts of what is not said to be checked of it are still marked unsure, and whether all of it is said to be checked. */
@@ -64,8 +68,48 @@ export function figureNotesKey(model: Model): string {
   return parts.join(",");
 }
 
-/** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it. */
+/** Where a note stands: level with the top of its structure's ink, its labels and all (y up), at the right end of the ink there (`noteCorner`) - its mark beside it. */
 export type NotePlace = { x: number; y: number };
+
+/**
+ * Where the note of a structure of these atoms and bonds stands: at the top of its ink, by the furthest right the ink reaches beside the
+ * mark, down to a little under it. At the corner of the ink's box, a mark by a structure whose top right corner is empty - a label at its
+ * top left, another at its lower right - stood by itself in the gap, and read as under the drawing above. One drawn magnified keeps
+ * its box's corner, where its magnification is said in one row with it (components/MagnifiedMarks2D).
+ */
+export function noteCorner(part: Pick<Model, "atoms" | "bonds">): NotePlace {
+  const { layout, fontSize, set } = layoutOf(part);
+  const { max } = layout.bounds;
+  if (part.atoms.some((a) => magnifiedOfAtom(a) !== 1)) return { x: max.x, y: max.y };
+  const foot = max.y - (NOTES_MARK_PX + NOTES_MARK_GAP_PX) * PAGE_PX;
+  let x = -Infinity;
+  const line = (p: NotePlace, q: NotePlace, half: number) => {
+    const [low, high] = p.y < q.y ? [p, q] : [q, p];
+    if (high.y + half < foot) return;
+    // (of one going on down past the mark, the part beside it)
+    const t = low.y - half < foot && high.y > low.y ? Math.min(1, Math.max(0, (foot - half - low.y) / (high.y - low.y))) : 0;
+    x = Math.max(x, high.x + half, low.x + t * (high.x - low.x) + half);
+  };
+  for (const l of layout.lines) line({ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }, pxToWorld(l.widthPx, layout.zoom) / 2);
+  for (const { points } of layout.polys) points.forEach((p, i) => line(p, points[(i + 1) % points.length], 0));
+  for (const { c, r } of [...layout.circles, ...layout.fills]) if (c.y + r >= foot) x = Math.max(x, c.x + r);
+  for (const t of layout.texts) {
+    const { right, top } = labelBox(t, fontSize, set);
+    if (t.y + top >= foot) x = Math.max(x, t.x + right);
+  }
+  return { x: Number.isFinite(x) ? Math.min(x, max.x) : max.x, y: max.y };
+}
+
+/**
+ * How much further than a set's padding (look `SET_PAD`) its frame stands
+ * off a structure's ink on the right, for the structure's mark to end a
+ * quarter of a bond short of it, clear of a port on it: else the two lay on
+ * each other wherever a port was at the mark's height. A structure with an
+ * atom read from a figure has its mark for good - the sign, then the ring -
+ * so its frame is the same once it is checked; any other has none.
+ */
+export const noteRoom = (atoms: readonly Pick<Model["atoms"][number], "seen">[]): { note?: number } =>
+  atoms.some((a) => a.seen) ? { note: (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PAGE_PX - SET_PAD / 2 } : {};
 
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
 export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: NotePlace }>;
@@ -105,8 +149,7 @@ export function figureNotePlaces(model: Model, notes: readonly Pick<FigureNote, 
       held.set(key, { ...was, atoms: atoms[i], bonds: bonds[i] });
       return void out.set(key, was.at);
     }
-    const box = drawnBox({ atoms: atoms[i], bonds: bonds[i] });
-    const at = { x: box.maxX, y: box.maxY };
+    const at = noteCorner({ atoms: atoms[i], bonds: bonds[i] });
     held.set(key, { atoms: atoms[i], bonds: bonds[i], from, at });
     out.set(key, at);
   });

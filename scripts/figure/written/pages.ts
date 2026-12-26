@@ -318,6 +318,23 @@ export const PAGES: PageSpec[] = [
     },
   },
   {
+    id: "front-and-back",
+    name: "Things brought over others: a box over a ring, words over the box, orbitals over bonds, an arrow over another, a box over a molecule in 3D",
+    build: async () => {
+      const phenol = await mol("c1ccccc1O", -9, 0);
+      const benzene = await mol("c1ccccc1", 0, 0);
+      const box = (x0: number, x1: number, fill: string, level: number) => ({ id: next++, kind: "rect", x0, y0: -1.2, x1, y1: 1.2, fill, level });
+      const lobes = (i: number, more: object = {}) => ({ id: next++, kind: "orbital", ends: [{ atom: benzene.atoms[i].id }], shape: { form: "p", way: 90 }, ...more });
+      return join(phenol, benzene, only({
+        shapes: [box(-9, -5, "#b2d9e4", 1), box(8, 10, "#ebb3be", 2)],
+        captions: [words(-7, 0, "over it", { level: 2 })],
+        relations: [lobes(0, { level: 1 }), lobes(1, { level: 1 }), lobes(3), lobes(4)],
+        arrows: [arrow(0, -6, 6, { color: "#317689", level: 1 }), arrow(0, -6, 6, { angle: Math.PI / 5 })],
+        molecules3d: [ethanol(8, 0)],
+      }));
+    },
+  },
+  {
     id: "ink",
     name: "Writing by hand: pen and marker",
     build: async () => {

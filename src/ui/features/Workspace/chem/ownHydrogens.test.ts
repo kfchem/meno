@@ -91,7 +91,7 @@ describe("an entry that has its hydrogens is whole", () => {
 });
 
 describe("an entry is refused with a way on", () => {
-  it("its card, while its chains have none; else it can be said to be whole, and its mark is gone with that", () => {
+  it("its card, while its chains have none; else it can be said to be whole, and its mark is gone with that", async () => {
     const m = placed(inventedChain(CHAIN, { water: true }));
     expect(said(m)).toEqual(["skeleton", null, true, false]);
     const doc = createWorkspaceDocument();
@@ -99,13 +99,13 @@ describe("an entry is refused with a way on", () => {
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);
     const p = chainsAsked(store.getState().molecules3d[0])!;
-    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    await addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
     const given = store.getState().molecules3d[0];
     expect(said(given)).toEqual(["skeleton", "1 water without hydrogens", false, true]);
     expect(stillBare(given)).toEqual({ residues: 0, ends: 0, waters: 1, others: 0 });
     expect(said({ ...given, wholeWithoutH: true })).toEqual(WHOLE);
   });
-  it("and an ion among the chain's records is none of its residues: not named, and the chain's orders known once it is given; its waters keep the hydrogens they came with, listed last", () => {
+  it("and an ion among the chain's records is none of its residues: not named, and the chain's orders known once it is given; its waters keep the hydrogens they came with, listed last", async () => {
     const [a, b] = [water(90, -20), water(91, -30)];
     const doc = createWorkspaceDocument();
     doc.edit("add", (d) => addMolecule3d(d, opened([...chain.heavy, alone("NA", "Na", 101), alone("CL", "Cl", 102), a[0], b[0], ...a.slice(1), ...b.slice(1)])));
@@ -113,7 +113,7 @@ describe("an entry is refused with a way on", () => {
     connectStoreToDocument(store, doc);
     const p = chainsAsked(store.getState().molecules3d[0])!;
     expect(saidOfChains(p).flatMap((s) => s.residues.map((r) => r.name))).toEqual(["GLY 1 (A)"]);
-    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    await addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
     const m = store.getState().molecules3d[0];
     expect([said(m), m.chainOrders, bondsOf(m, "HOH").length]).toEqual([WHOLE, "chosen", 4]);
   });

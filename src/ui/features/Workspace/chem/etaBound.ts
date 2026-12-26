@@ -11,17 +11,25 @@
  *   is any label that names a ligand only in a complex (CO, NH3, =CHPh),
  *   which is otherwise written as no element;
  * - a ring drawn with a bond from the metal to each of its atoms (ferrocene
- *   by hand), or a chain of three or more so (an allyl): those bonds become
+ *   by hand), a chain of three or more so (an allyl), or an alkene's two
+ *   carbons (lib/chem/perception/faceOn `faceOnSystems`): those bonds become
  *   one such bond, so that its atoms are not taken for carbons with a bond
- *   too many.
+ *   too many. Its atoms drawn with no double bond among them - a ring of
+ *   single bonds, a line to each corner - are written with a Kekule
+ *   structure's: the metal's lines gone, nothing else says they are not CH2.
  *
  * The drawing's own atoms keep their places in the block, the stars made
  * for it come after them, so that the 3D structure's atoms stay tied to the
  * drawing's by their place (make3d `moleculeOf`).
  */
 import { boundLigandStructure } from "../../../../lib/chem/boundLigand";
-import { etaBondedAtomByAtom, isMetal, type LayoutInput } from "../../../../lib/layout/perceive";
+import { boundAt, faceOnSystems, type FaceOnBond } from "../../../../lib/chem/perception/faceOn";
+import { AROMATIC_BOND, valenceOrders } from "../../../../lib/chem/perception/kekule";
+import { setValenceOrder } from "../../../../lib/chem/molecule";
+import { isMetal } from "../../../../lib/layout/perceive";
+import { statedHydrogens } from "../../../../lib/layout/drawingOf";
 import { readAs } from "./drawing";
+import { valencesKept } from "./eta";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 
@@ -29,8 +37,8 @@ type Atom = Model["atoms"][number];
 type Bond = Model["bonds"][number];
 
 /** A label bonded to one metal that names a ligand only in a complex: written out as bound (lib/chem/boundLigand). */
-function boundLigand(a: Atom, metal: Atom): Atom["abbrev"] | null {
-  return boundLigandStructure(a.el, { x: metal.x - a.x, y: metal.y - a.y });
+function boundLigand(a: Atom, metal: Atom, { order, dative, coordination }: Bond): Atom["abbrev"] | null {
+  return boundLigandStructure(a, { x: metal.x - a.x, y: metal.y - a.y, order, ...(dative ? { dative } : {}), ...(coordination ? { coordination } : {}) });
 }
 
 /**
@@ -68,6 +76,24 @@ function withoutStaleValence(m: Model): Model {
   return { ...m, atoms: m.atoms.map((a) => (bound.has(a.id) ? (({ valence: _valence, ...rest }) => rest)(a) : a)) };
 }
 
+/**
+ * The bonds' orders with a Kekule structure's double bonds between the atoms of each ligand bound face-on (`ligands`, by index) that have
+ * none of their own: a cyclopentadienyl of single bonds given its two, an allyl its one. An atom with a charge, an unpaired electron or a
+ * valence it states keeps its bonds as they are drawn.
+ */
+function withKekule(part: Model, bonds: readonly FaceOnBond[], ligands: readonly number[][]): Bond["order"][] {
+  const open = new Set(ligands.flat().filter((i) => !part.atoms[i].charge && !part.atoms[i].radical && part.atoms[i].valence == null));
+  const own = (b: FaceOnBond) => b.order !== 1 && !b.dative && !b.coordination && !b.hydrogen;
+  for (const b of bonds) if (own(b)) [b.a, b.b].forEach((i) => open.delete(i));
+  if (!open.size) return part.bonds.map((b) => b.order);
+  const among = (b: FaceOnBond) => b.order === 1 && !b.dative && !b.coordination && !b.hydrogen && !b.endpoints?.length && open.has(b.a) && open.has(b.b);
+  const orders = valenceOrders(
+    part.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}) })),
+    bonds.map((b) => ({ a: b.a, b: b.b, order: among(b) ? AROMATIC_BOND : b.order })),
+  );
+  return part.bonds.map((b, k) => (among(bonds[k]) ? (orders[k] as Bond["order"]) : b.order));
+}
+
 function etaBoundAsDrawn(part: Model): Model {
   const byId = new Map(part.atoms.map((a) => [a.id, a]));
   const bondsAt = new Map<number, Bond[]>(part.atoms.map((a) => [a.id, []]));
@@ -80,27 +106,37 @@ function etaBoundAsDrawn(part: Model): Model {
     if (touching.length !== 1) return a;
     const other = byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a);
     if (!other || !isMetal(readAs(other))) return a;
-    const abbrev = boundLigand(a, other);
+    const abbrev = boundLigand(a, other, touching[0]);
     if (abbrev?.lends?.[0]) fromDonor.set(touching[0].id, a.id);
-    return abbrev ? { ...a, abbrev } : a;
+    // (a charge set at the label is in the ligand written out, on the atom it is of)
+    return abbrev ? { ...a, charge: undefined, abbrev } : a;
   });
   const flipped = (b: Bond): Bond => (fromDonor.get(b.id) === b.b ? { ...b, a: b.b, b: b.a } : b);
-  // (rings drawn bond by bond to a metal)
+  // (rings, chains and alkenes bound face-on, drawn bond by bond to a metal or already by one bond)
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const input: LayoutInput = {
-    atoms: part.atoms.map((a) => ({ el: readAs(a) })),
-    bonds: part.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })),
-  };
-  // (a chain of three or more so bonded - an allyl - as well, as Clean-up makes it: chem/eta)
-  const rings = etaBondedAtomByAtom(input);
-  if (!rings.length) return { ...part, atoms, bonds: part.bonds.map(flipped) };
-  const gone = new Set(rings.flatMap((r) => r.bonds));
-  const bonds: Bond[] = part.bonds.filter((_, i) => !gone.has(i)).map(flipped);
+  const input = part.bonds.map((b): FaceOnBond => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
+  const stated = statedHydrogens(part);
+  const systems = faceOnSystems(part.atoms.map((a) => ({ el: readAs(a), x: a.x, y: a.y, ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })), input);
+  if (!systems.length) return { ...part, atoms, bonds: part.bonds.map(flipped) };
+  const orders = withKekule(part, input, systems.map((s) => s.atoms));
+  const rings = systems.filter((s) => s.lines.length);
+  const gone = new Set(rings.flatMap((r) => r.lines));
+  // (a valence an atom states counts its bonds as drawn: less the lines gone from it)
+  const less = new Map<number, number>();
+  for (const k of gone) {
+    const { a, b } = part.bonds[k];
+    for (const id of [a, b]) less.set(id, (less.get(id) ?? 0) + setValenceOrder(part.bonds[k], readAs(byId.get(id)!)));
+  }
+  atoms = atoms.map((a) => (a.valence != null && less.has(a.id) && !isMetal(readAs(a)) ? { ...a, valence: Math.max(0, a.valence - less.get(a.id)!) } : a));
+  const bonds: Bond[] = part.bonds.flatMap((b, k) => (gone.has(k) ? [] : [flipped(orders[k] === b.order ? b : { ...b, order: orders[k] })]));
+  // (and one that would gain an H by its line going, a pyrrolyl's N or a phosphole's P, states the valence it has: the page's H are the block's)
+  const kept = rings.length ? valencesKept(part, bonds, rings.map((r) => ({ metal: part.atoms[r.metal].id, atoms: r.atoms.map((i) => part.atoms[i].id) }))) : null;
+  if (kept?.size) atoms = atoms.map((a) => (kept.has(a.id) ? { ...a, valence: kept.get(a.id)! } : a));
   let nextAtom = Math.max(...part.atoms.map((a) => a.id)) + 1;
   let nextBond = Math.max(0, ...part.bonds.map((b) => b.id)) + 1;
   const stars: Atom[] = [];
   for (const r of rings) {
-    const ring = r.ring.map((i) => part.atoms[i]);
+    const ring = r.atoms.map((i) => part.atoms[i]);
     const star = {
       id: nextAtom++,
       el: "*",

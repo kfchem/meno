@@ -1,7 +1,8 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { writeRxnfile, type WriterModel } from "../../../../lib/chem/molWriter";
 import { arrowEnds, betweenStructures, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
-import type { Drawn } from "../store/types";
+import { headsOf, reactionsOf } from "../../../../lib/chem/arrowBranches";
+import type { Arrow, Drawn } from "../store/types";
 import { mapMarks, mapStanding } from "./atomMap";
 import { forFlatReaders } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
@@ -19,26 +20,46 @@ const NEAR_BONDS = 5;
 export function reactionArrows(drawn: Drawn): NonNullable<Drawn["arrows"]> {
   const arrows = (drawn.arrows ?? []).filter(betweenStructures);
   if (!arrows.length || !drawn.atoms.length) return [];
+  return arrows.filter((a) => reactionsOf(drawn, a).some((r) => sidesBy(r.model.atoms, r.arrow).some(Boolean)));
+}
+
+/** Whether something is drawn before an arrow's tail, near it, and past its point. */
+function sidesBy(atoms: Drawn["atoms"], a: Arrow): [boolean, boolean] {
   const near = NEAR_BONDS * NOMINAL_BOND_LENGTH;
-  return arrows.filter((a) => {
-    const { from, to } = arrowEnds(a);
-    const u = { x: Math.cos(a.angle), y: Math.sin(a.angle) };
-    return drawn.atoms.some((p) => {
-      const along = (p.x - from.x) * u.x + (p.y - from.y) * u.y;
-      if (along <= 0) return Math.hypot(p.x - from.x, p.y - from.y) < near;
-      if (along >= a.length) return Math.hypot(p.x - to.x, p.y - to.y) < near;
-      return false;
-    });
+  const { from, to } = arrowEnds(a);
+  const u = { x: Math.cos(a.angle), y: Math.sin(a.angle) };
+  const along = (p: { x: number; y: number }) => (p.x - from.x) * u.x + (p.y - from.y) * u.y;
+  return [atoms.some((p) => along(p) <= 0 && Math.hypot(p.x - from.x, p.y - from.y) < near), atoms.some((p) => along(p) >= a.length && Math.hypot(p.x - to.x, p.y - to.y) < near)];
+}
+
+/**
+ * The reactions the drawing's arrows show, each as it is read
+ * (lib/chem/arrowBranches `reactionsOf`): an arrow's own, or - each head of a
+ * branched arrow a reaction of its own - one to each of its heads that has a
+ * product past it; to one of them, where none has.
+ */
+function reactionsDrawn(drawn: Drawn): { made: Arrow; head: number; arrow: Arrow }[] {
+  return reactionArrows(drawn).flatMap((made) => {
+    const each = reactionsOf(drawn, made);
+    const given = each.filter((r) => sidesBy(r.model.atoms, r.arrow)[1]);
+    return (each.length > 1 && given.length ? given : each.slice(0, 1)).map(({ head, arrow }) => ({ made, head, arrow }));
   });
 }
 
+/** Whether the drawing's one arrow gives several products by its heads: as many reactions. */
+const forked = (drawn: Drawn) => {
+  const arrows = reactionArrows(drawn);
+  return arrows.length === 1 && headsOf(arrows[0]) > 1 && reactionsDrawn(drawn).length > 1;
+};
+
 /** Why the drawing cannot be written as an RXN file - it holds one reaction - or null if it can. */
 export function notOneReaction(drawn: Drawn): string | null {
-  const found = reactionArrows(drawn);
-  const arrows = found.length;
+  const found = reactionsDrawn(drawn);
+  const arrows = reactionArrows(drawn).length;
+  if (forked(drawn)) return "An RXN file holds one reaction, and each head of this arrow is one of its own: select one product, with the arrow and what it is made from.";
   if (arrows === 1) {
     // (an arrow that means no reaction - crossed out, retrosynthetic, headless, two-headed - is no reaction's: lib/chem/reactionScheme `reactionMeant`)
-    const meant = reactionMeant(found[0], "export");
+    const meant = reactionMeant(found[0].arrow, "export");
     return meant === true ? null : `No RXN file for this arrow: ${meant.why}.`;
   }
   return arrows === 0
@@ -59,9 +80,9 @@ export function notOneReaction(drawn: Drawn): string | null {
 export function reactionFileText(drawn: Drawn, title?: string, version: "V3000" | "auto" = "auto"): string {
   const why = notOneReaction(drawn);
   if (why) throw new Error(why);
-  const arrow = reactionArrows(drawn)[0];
+  const { arrow } = reactionsDrawn(drawn)[0];
   const flat = forFlatReaders(withMapMarks(drawn, arrow));
-  const roles = reactionRoles(flat, arrow, drawn.pluses ?? [], NOMINAL_BOND_LENGTH);
+  const roles = rolesDrawn(drawn, flat);
   const molecule = (ids: number[]): WriterModel => {
     const inside = new Set(ids);
     return {
@@ -77,6 +98,13 @@ export function reactionFileText(drawn: Drawn, title?: string, version: "V3000" 
     },
     { title, version },
   );
+}
+
+/** The molecules of the drawing's one reaction by role (`reactionRoles`), by the atoms of `flat`, the drawing as a file is written from it. */
+function rolesDrawn(drawn: Drawn, flat: WriterModel) {
+  const { made, head } = reactionsDrawn(drawn)[0];
+  const { model, arrow, pluses } = reactionsOf(flat, made, drawn.pluses ?? [])[head];
+  return reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH);
 }
 
 /**
@@ -115,12 +143,14 @@ export function reactionForSmiles(drawn: Drawn): { smiles: string; left?: number
   const arrows = reactionArrows(drawn);
   if (!arrows.length) return null;
   if (arrows.length > 1) return { why: `a reaction SMILES holds one reaction, and the selection has ${arrows.length} arrows: copy its steps one at a time` };
-  const meant = reactionMeant(arrows[0], "export");
+  if (forked(drawn)) return { why: "a reaction SMILES holds one reaction, and each head of this arrow is one of its own: copy one product at a time, with the arrow and what it is made from" };
+  const { arrow } = reactionsDrawn(drawn)[0];
+  const meant = reactionMeant(arrow, "export");
   if (meant !== true) return { why: meant.why };
-  const roles = reactionRoles(forFlatReaders(drawn), arrows[0], drawn.pluses ?? [], NOMINAL_BOND_LENGTH);
+  const roles = rolesDrawn(drawn, forFlatReaders(drawn));
   if (!roles.reactants.length || !roles.products.length)
     return { why: `the arrow has nothing ${roles.reactants.length ? "after it - no product" : "before it - no reactant"} to write as a reaction` };
-  const marked = withMapMarks(drawn, arrows[0]);
+  const marked = withMapMarks(drawn, arrow);
   const written = (molecules: number[][]) =>
     molecules.map((ids) => {
       const inside = new Set(ids);

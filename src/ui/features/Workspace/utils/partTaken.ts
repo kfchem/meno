@@ -1,5 +1,5 @@
 import { modelWithout } from "../document";
-import type { Caption, Carried3D, Drawn, EditorState, Model, Sel } from "../store/types";
+import type { Caption, Carried3D, Drawn, EditorState, Model, Sel, Thing, ThingAt } from "../store/types";
 import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
@@ -10,7 +10,7 @@ import { anySelected } from "../store/slices/selectionSlice";
 import { pointedAt } from "./pointedAt";
 import { tiedGone, tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
-import { setMembers } from "../workflow/entries";
+import { setMembers, structuresOf } from "../workflow/entries";
 import { namesCarried } from "../workflow/atomsNamed";
 import { partsOf } from "../workflow/parts";
 import { runsCarried } from "../workflow/run";
@@ -18,6 +18,10 @@ import { pageOf } from "./pageOf";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { freeSelected } from "./orbitals";
 import { refPageOf } from "./relations";
+import { slideCarried, stepsWithout, thingAt } from "../presenting/slideSteps";
+import { entryPartSelected } from "./menuOn3d";
+import { partCopied } from "./partOf3d";
+import { style3dOf } from "../style3dOf";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -37,8 +41,9 @@ function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>):
  *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*; and so an
  *  electron-pushing arrow or an arrow between atoms selected for itself, with the atoms it is drawn on and the bonds among them. A
  *  structure of which that leaves nothing, two carbons and their bond, takes its number and its other words along, as deleted)
+ * (`at`: where in the part a thing of the page is, where the part has a slide)
  */
-export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null {
+export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn; at?: (t: Thing) => ThingAt | null } | null {
   const { model, hovered, hovered3d, molecules3d, selFlow } = state;
   // (a set selected takes what it holds along, selected or not - as it does when dragged)
   const held = only != null ? [] : state.sets.filter((b) => selFlow.sets.has(b.id)).map((b) => setMembers(state, b));
@@ -97,6 +102,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const copied3d = state.molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id);
   words.push(...state.captions.filter((c) => c.of && "molecule" in c.of && copied3d.includes(c.of.molecule) && !words.some((w) => w.id === c.id)));
   const amongWords = drawn?.captions ?? [];
+  // (and brackets round the atoms copied, all of them, with those selected - from the back, as they lie)
+  const atomsCopied = new Set(drawn?.atoms.map((a) => a.id) ?? []);
+  const allShapes = only != null ? [] : state.shapes.filter((s) => state.selShapes.has(s.id) || (s.around?.length && s.around.every((id) => atomsCopied.has(id))));
   const allWords = [...amongWords, ...words.filter((c) => !amongWords.some((a) => a.id === c.id))].map((c) => tieRenumbered(c, (id) => id, (id) => { const at = copied3d.indexOf(id); return at < 0 ? undefined : at; }));
   // (each arrow and "+" once: among the atoms, or selected for itself)
   const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
@@ -111,14 +119,22 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(pictures.length ? { pictures } : {}),
     ...(pdfs.length ? { pdfs } : {}),
     ...(sheets.length ? { sheets } : {}),
-    ...(slides.length ? { slides } : {}),
-    ...(shapes.length ? { shapes } : {}),
+    ...(allShapes.length ? { shapes: allShapes } : {}),
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
     ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
   // (the atom maps that go whole with it, and what the others put on it: utils/mapsCopied)
   const part = withMapsTaken(all, { ...state, model: state.fullModel ?? model }, ids3d);
+  // (a slide's steps go with it, on what goes with it; and where they show more, the copy says which taking of them it is, and of which
+  //  page: cut by it, and pasted there, it has them all again)
+  let at: ((t: Thing) => ThingAt | null) | undefined;
+  if (slides.length) {
+    const on = (at = placesIn(part, copied3d, state));
+    part.slides = slides.map((s) => slideCarried(s, on));
+    const apart = slides.map((s) => ({ slide: s.id, steps: stepsWithout(s, (t) => !!on(t)) })).filter((x) => x.steps);
+    if (apart.length) part.apart = { taken: crypto.randomUUID(), page: state.pageKey, slides: apart };
+  }
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on; and of the reaction arrows, "+" signs and words, those selected
   //  themselves and those among the atoms that go, as Delete takes them - not a compound's number, or an arrow, that only lies by such
@@ -138,12 +154,45 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
         (part.relations ?? []).filter((r) => state.selPushes?.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => !ends.has(id))),
       )
     : undefined;
-  return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
+  return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}), ...(at ? { at } : {}) };
+}
+
+/** How a copy `part` of the page - with the molecules in 3D `ids3d` - names a thing of it: by its place among those copied, a structure by an atom of it that is; null, of one it does not take. */
+export function placesIn(part: Drawn, ids3d: readonly number[], state: Pick<EditorState, "fullModel" | "molecules3d">): (t: Thing) => ThingAt | null {
+  const has = new Set(part.atoms.map((a) => a.id));
+  let structures: number[][] | null = null;
+  const other = (id: number) => (structures ??= structuresOf(state.fullModel)).find((s) => s.includes(id))?.find((x) => has.has(x));
+  return thingAt((id) => (has.has(id) ? id : has.size ? other(id) : undefined), {
+    molecule: state.molecules3d.filter((m) => ids3d.includes(m.id)),
+    picture: part.pictures,
+    pdf: part.pdfs,
+    text: part.sheets,
+    arrow: part.arrows,
+    plus: part.pluses,
+    caption: part.captions,
+    shape: part.shapes,
+    ink: part.inks,
+    cycle: part.cycles,
+    relation: part.relations,
+  });
 }
 
 /** The words among `captions` tied to a structure of which nothing is left with `sel` deleted: a carbon left with no bond goes too. */
 function tiedToNothing(model: Model, sel: Pick<Sel, "atoms" | "bonds">, captions: readonly Caption[]): Caption[] {
   return captions.some((c) => c.of) ? tiedGone({ model, captions: captions as Caption[] }, modelWithout(model, sel.atoms, sel.bonds)) : [];
+}
+
+/**
+ * What a copy takes where atoms or bonds are selected in a PDB entry: those atoms, a bond's two with it, as a molecule of their own
+ * (utils/partOf3d `partCopied`) - and what of the entry a cut takes away, a bond selected alone going alone. Null, where none are.
+ */
+export function entryPartTaken(state: EditorState): { part: Drawn; ids3d: number[]; parts3d: { id: number; atoms: number[]; bonds: number[] } } | null {
+  const of = entryPartSelected(state);
+  if (!of) return null;
+  const style = style3dOf(state);
+  const { id } = of.m;
+  const carried = partCopied(of.m, of.copied, (look) => style[look].biopolymers === "ribbons", state.turns3d[id], state.frames3d[id] ?? 0);
+  return carried && { part: { atoms: [], bonds: [], molecules3d: [carried] }, ids3d: [], parts3d: { id, atoms: of.atoms, bonds: of.bonds } };
 }
 
 /**

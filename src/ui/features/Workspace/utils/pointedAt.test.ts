@@ -126,4 +126,18 @@ describe("Delete takes the thing in front under the pointer", () => {
     // (a sheet of text that is only in the column is not on the page)
     expect(pointedAt({ ...under, hoveredText: 7, texts: [{ id: 7 }] } as never)).toEqual({ kind: "pdf", id: 7 });
   });
+
+  it("on the line to one head of an arrow with several: that head, and with one head left the arrow", () => {
+    const p = page();
+    const id = p.st().addArrow(1000, 1000)!;
+    p.st().addArrowHead(id);
+    expect(p.st().arrows[0].branches).toHaveLength(1);
+    p.st().clearSel();
+    p.st().setHoveredArrow(id, 1);
+    expect(p.press()).toEqual({ kind: "arrow", id });
+    expect(p.st().arrows.map((a) => a.branches)).toEqual([undefined]);
+    p.st().setHoveredArrow(id, null);
+    p.press();
+    expect(p.st().arrows).toEqual([]);
+  });
 });

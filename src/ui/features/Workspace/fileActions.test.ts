@@ -13,6 +13,7 @@ import {
   suggestedExportPath,
   suggestedSavePath,
   writtenWhere,
+  type PictureState,
   keepsOld,
 } from "./fileActions";
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
@@ -22,10 +23,13 @@ import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth, SolidsNotDr
 import { MARK_HALF_HEIGHT, MARK_SCALE, MARKS_APART, STEREO_GAP, stereoPlaces, stereoTextEms } from "./chem/marks";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, RSC, styleOf } from "../../../lib/chem/style";
 import { labelFont } from "../../../lib/chem/labelFonts";
-import type { Model } from "./store/types";
+import type { Drawn, Model } from "./store/types";
+import { editorLayoutOptions } from "./layoutOptions";
+import { wordsAsLaid } from "./utils/arrowWords";
 import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
+import { inventedPdb } from "../../../testing/inventedChain";
 import { readMolfile } from "../../../lib/chem/ctfile";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: an image of them where they are, or, `drawn` false, none)
@@ -245,6 +249,29 @@ describe("drawingSvg", () => {
     expect(rsc).toContain('stroke="#336699"');
     const w = Number(/stroke-width="([\d.e]+)"/.exec(rsc)![1]);
     expect(w).toBeCloseTo((0.45 / 12.2) * L, 9);
+  });
+
+  it("has words over an arrow in the lines the page has them in, over the arrow and under it, and in a picture of the arrow and its words alone", () => {
+    const long = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const arrows = [{ id: 20, x: 0, y: 0, angle: 0, length: 4 * L }];
+    const em = editorLayoutOptions(ACS_1996).fontPx;
+    const captions = [{ id: 21, text: long, x: 0, y: em, arrow: 20 }];
+    const pluses = [{ id: 22, x: -3 * L, y: 0 }, { id: 23, x: 3 * L, y: 0 }];
+    const whole = { atoms: [], bonds: [], arrows, captions, pluses };
+    const page = { ...aromatic, model: { atoms: [], bonds: [] }, arrows, captions, pluses } as unknown as PictureState;
+    const words = (drawn: object, on: PictureState) => drawingLayout(drawn as Drawn, on, ACS_1996).layout.texts.filter((t) => t.text !== "+").map((t) => [t.text, Math.round((t.y / em) * 100) / 100]);
+    const lines = words(whole, page);
+    const laid = wordsAsLaid(page as never, editorLayoutOptions(ACS_1996))[0];
+    expect(laid.apart?.over).toBe(Math.ceil((laid.breaks!.length + 1) / 2));
+    expect(lines.map(([t]) => t).join(" ")).toBe(long);
+    expect(lines.map(([, y]) => (y as number) > 0)).toEqual(lines.map((_, i) => i < laid.apart!.over));
+    // (clear of the arrow's line, on either side of it)
+    expect(Math.min(...lines.map(([, y]) => Math.abs(y as number)))).toBeGreaterThanOrEqual(1);
+    // (what stands beside them is on the page, not in the picture)
+    expect(words({ atoms: [], bonds: [], arrows, captions }, page)).toEqual(lines);
+    // (a drawing with no page round it: by what it holds itself)
+    expect(words(whole, aromatic)).toEqual(lines);
+    expect(words({ atoms: [], bonds: [], arrows, captions }, aromatic).map(([t]) => t)).toEqual([long]);
   });
 
   it("draws what XML cannot hold in words on the page as the replacement character, as words pasted from elsewhere bring it", () => {
@@ -705,6 +732,28 @@ describe("an SD file of a canvas with molecules in 3D", () => {
     const back = await processFileContent("d2o.pdb", text);
     expect(back.molecules3d![0].atoms.map((a) => [a.el, a.isotope])).toEqual([["O", undefined], ["H", 2], ["H", 2]]);
     expect(back.molecules3d![0].bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 2]]);
+  });
+
+  it("writes a PDB entry as an entry, beside a molecule of one's own or not, its crystal said where it stands as its file has it", async () => {
+    const { processFileContent } = await import("./utils/io");
+    // (a bond to the next cell's water, too: said only with the crystal)
+    const head = ["TITLE     AN INVENTED ENTRY", "LINK         OG  SER A   1                 O   HOH A 990     1555   2655  2.70", "CRYST1   52.000   58.600   61.900  90.00  90.00  90.00 P 21 21 21    4"];
+    const file = inventedPdb([{ name: "SER" }, { name: "GLY" }], { water: true, head });
+    const placed = async (name: string, of: string) => ({ ...(await processFileContent(name, of)).molecules3d![0], at: { x: 0, y: 0, z: 0 } });
+    const entry = await placed("entry.pdb", file);
+    const ligand = await placed("ligand.pdb", file.replace(/^ATOM.*\n/gm, "").replace(/HOH A 990/g, "LIG L 301"));
+    const text = (...molecules3d: (typeof entry)[]) => structureFileText({ atoms: [], bonds: [], molecules3d }, "/tmp/entry.pdb");
+    // (their serial numbers aside: its chain's end, which the file does not give, is numbered with them)
+    const atoms = (of: string) => of.split("\n").filter((l) => /^(ATOM|HETATM)/.test(l)).map((l) => l.slice(0, 6) + l.slice(11).padEnd(69));
+    const alone = text(entry);
+    expect(atoms(alone)).toEqual(atoms(file));
+    expect(alone.split("\n").filter((l) => /^(TITLE|LINK|CRYST1)/.test(l)).map((l) => l.trimEnd())).toEqual(head);
+    // (a file with no chain keeps its residue too; a molecule of one's own is UNL, in a chain of its own)
+    expect(atoms(text(ligand)).map((l) => l.slice(7, 21))).toEqual([" O   LIG L 301"]);
+    const own = { ...entry, at: { x: 40, y: 0, z: 0 }, atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], biopolymer: undefined };
+    const both = text(entry, own);
+    expect(atoms(both).slice(-2).map((l) => l.slice(7, 21))).toEqual([" O   HOH A 990", " O1  UNL B   1"]);
+    expect(both).not.toMatch(/^(LINK|CRYST1)/m);
   });
 });
 

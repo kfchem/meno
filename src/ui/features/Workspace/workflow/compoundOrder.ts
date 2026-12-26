@@ -20,9 +20,9 @@ export type CompoundOrder = { by: CompoundColumn; down: boolean };
 /** The order the table opens in: by number, up - the rows as the PDF numbers them. One place to change it. */
 export const COMPOUND_ORDER: CompoundOrder = { by: "number", down: false };
 
-/** `rows` (each with its sources and its SMILES) in `order`: their places in `rows`. */
-export function compoundOrder(rows: readonly { sources: readonly CompoundSource[]; smiles: string }[], order: CompoundOrder): number[] {
-  const cells = rows.map((r) => [rowNumberKey(r.sources), r.smiles || null, rowPlaceKey(r.sources)]);
+/** `rows` (each with its sources and its SMILES) in `order`: their places in `rows` - by source, of several PDFs (`pdfs`, in their order), the first PDF's first. */
+export function compoundOrder(rows: readonly { sources: readonly CompoundSource[]; smiles: string }[], order: CompoundOrder, pdfs: readonly string[] = []): number[] {
+  const cells = rows.map((r) => [rowNumberKey(r.sources), r.smiles || null, rowPlaceKey(r.sources, pdfs)]);
   const at = sortedRows({ rows: cells }, COMPOUND_COLUMNS.indexOf(order.by), order.down);
   if (order.by !== "number") return at;
   // (the rows with no number - a structure the PDF draws without one - after the numbered, in the PDF's order: by page, then down and across it)

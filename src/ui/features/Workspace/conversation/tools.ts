@@ -34,7 +34,9 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
+import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
+import { arrowLines, headsInOrder, wordsHead } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
@@ -46,12 +48,15 @@ import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnWritten } from "../chem/drawnSmiles";
-import { reactionOf } from "../chem/atomMap";
+import { shapeOfAtom } from "../chem/shapeOfAtom";
+import { reactionsRead } from "../chem/atomMap";
+import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { anyLevel, atomLevels, thingsOrdered } from "../utils/pageOrder";
 import { refPageOf } from "../utils/relations";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
@@ -89,15 +94,25 @@ function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
   return { atoms: d.model.atoms.filter((a) => mine.has(a.id)), bonds: d.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) };
 }
 
+/** A structure in a line: its SMILES, or why it has none - and whether the drawing states stereo it does not write (`left`). */
+function structureSaid(drawn: Model): { said: string; left: boolean } {
+  const { smiles, why, left } = drawnWritten(drawn);
+  return { said: smiles || (why ? `no SMILES: ${why}` : "no atoms"), left };
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Each thing in scope, as a line. */
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
-  const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
+  const over = anyLevel(d) ? new Map(thingsOrdered(d).map((t) => [`${t.kind}:${t.id}`, t.level])) : null;
+  // (brought to the front or sent to the back, said after what it is: docs/EDITOR-2D.md, *Front and back*)
+  const lying = (line: string, level: number | undefined) => (level ? `${line} · ${level > 0 ? "brought to the front" : "sent to the back"}` : line);
+  const add = (kind: SeenKind, id: number, line: string) =>
+    out.push({ id: seenId(kind, id), kind, line: lying(line, over ? (kind === "structure" ? atomLevels(d.model).get(id) : over.get(`${kind}:${id}`)) : 0) });
   for (const id of s.structure) {
-    const { smiles, left } = drawnWritten(structureModel(d, s.structureAtoms.get(id)!));
-    add("structure", id, [`a structure drawn: ${smiles || "no atoms"}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
+    const { said, left } = structureSaid(structureModel(d, s.structureAtoms.get(id)!));
+    add("structure", id, [`a structure drawn: ${said}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
   }
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
@@ -123,7 +138,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
     add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
   }
   // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
-  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: `an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond` });
+  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: lying(`an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond`, over?.get(`orbital:${id}`)) });
   return out;
 }
 
@@ -138,6 +153,7 @@ function drawnAs(b: Model["bonds"][number]): string | null {
   if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
   if (b.hydrogen) return "hydrogen bond";
   if (b.coordination) return "coordination";
+  if (isQuadruple(b)) return "quadruple bond";
   if (b.stereo === "up") return "wedge";
   if (b.stereo === "down") return "hashed wedge";
   if (b.stereo === "wavy") return "wavy";
@@ -150,8 +166,10 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * A structure in full, named `structure:<id>`: each atom and bond by its lasting name; what is drawn - each atom's label, the H's it
  * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
  * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
- * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
- * in the order it writes them and what of the drawing it does not write.
+ * the page's words where a drawn unit has none, and how the donors of an atom of five or six stand, in the line its menu has
+ * (chem/shapeOfAtom); and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
+ * in the order it writes them and what of the drawing it does not write - or why it has none - and its repeat units, each with its
+ * atoms and the count its brackets have; `mappedSmiles` writes each once, as it is drawn.
  */
 export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[], s?: InScope) {
   const drawn = structureModel(d, ids);
@@ -171,10 +189,14 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
     return said && !NONE_DRAWN.has(said) ? { note: said } : {};
   };
   const atom = (n: number) => refText({ atom: n });
+  const units = unitsDrawn(drawn);
   const notInSmiles = [...written.unwritten.atoms.map(atom), ...written.unwritten.bonds.map((n) => refText({ bond: n }))];
   return {
     ref: refText({ structure: id }),
     smiles: written.smiles,
+    // (none, where a repeat unit's count is a letter, or it cannot be written out: why)
+    ...(written.why ? { noSmiles: written.why } : {}),
+    ...(units.length ? { repeatUnits: units.map((u) => ({ atoms: u.atoms.map(atom), count: u.count })) } : {}),
     mappedSmiles: mappedSmiles(drawn),
     smilesOrder: written.order.map(atom),
     atoms: drawn.atoms.map((a) => {
@@ -187,6 +209,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       const label = !labelled ? "" : labelTextOf(element ? { ...a, el: `${a.el}${hWritten ? `H${hWritten > 1 ? hWritten : ""}` : ""}` } : a);
       const rs = cip.centres.get(a.id);
       const g = a.stereoGroup;
+      // (how the donors of an atom of five or six stand, in its menu's words)
+      const arrangement = shapeOfAtom(drawn, a.id);
       return {
         ref: atom(a.id),
         el: a.el,
@@ -199,7 +223,9 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
+        ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
+        ...(arrangement ? { arrangement } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
       };
@@ -211,7 +237,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       return {
         ref: refText({ bond: b.id }),
         atoms: [atom(b.a), atom(b.b)],
-        order: b.order,
+        // (a quadruple bond's four pairs, as it reads outside: inside it is a bond of order 3 that is said to be one)
+        order: bondingPairs(b),
         ...(way ? { drawn: way } : {}),
         ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
@@ -403,25 +430,51 @@ function wordsRead(s: InScope, c: Caption) {
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
  * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
  * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - none for a
- * dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * dipole arrow, which stands by a molecule - nothing kept on the arrow. One with several heads,
+ * by branches: for each head, in the order they lie, its point, its words and those of its own reaction (chem/atomMap `reactionsRead`).
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? reactionOf(d.model, a, d.pluses, d.arrows) : { reactants: [], products: [], left: [], either: [] };
+  const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows) : [];
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
+  // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there; and the next arrow's, before whose
+  //  tail they stand, this one's product perhaps)
+  const unsaid = (of: typeof each) => {
+    const [left, either] = [of.flatMap((r) => r.left), of.flatMap((r) => r.either)];
+    return { ...(left.length ? { thisArrowsOrAnothers: named(left) } : {}), ...(either.length ? { nextArrowsPerhapsMadeHere: named(either) } : {}) };
+  };
+  const { line, branches } = arrowLines(a);
+  const points = [line, ...branches].map((l) => l[l.length - 1]);
+  const words = (d.captions ?? []).filter((c) => c.arrow === id);
+  const wordsRead = (by: typeof words) => by.map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text }));
+  if (points.length > 1)
+    return {
+      ref: refText({ thing: "arrow", id }),
+      ...arrowFormSaid(a),
+      tail: { x: placed(from.x), y: placed(from.y) },
+      words: wordsRead(words.filter((c) => wordsHead(a, c) == null)),
+      atTail: named(each.flatMap((r) => r.reactants)),
+      branches: headsInOrder(a, NOMINAL_BOND_LENGTH / 2).map((head) => {
+        const its = each.filter((r) => r.head === head);
+        return {
+          point: { x: placed(points[head].x), y: placed(points[head].y) },
+          words: wordsRead(words.filter((c) => wordsHead(a, c) === head)),
+          pastPoint: named(its.flatMap((r) => r.products)),
+          ...unsaid(its),
+        };
+      }),
+      meaning: "Several heads: each a reaction of its own, from what is at the tail to what is past that head",
+    };
   return {
     ref: refText({ thing: "arrow", id }),
     ...arrowFormSaid(a),
     tail: { x: placed(from.x), y: placed(from.y) },
     point: { x: placed(to.x), y: placed(to.y) },
-    words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
-    atTail: named(sides.reactants),
-    pastPoint: named(sides.products),
-    // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
-    ...(sides.left.length ? { thisArrowsOrAnothers: named(sides.left) } : {}),
-    // (the next arrow's, before whose tail they stand; this one's product perhaps)
-    ...(sides.either.length ? { nextArrowsPerhapsMadeHere: named(sides.either) } : {}),
+    words: wordsRead(words),
+    atTail: named(each.flatMap((r) => r.reactants)),
+    pastPoint: named(each.flatMap((r) => r.products)),
+    ...unsaid(each),
   };
 }
 
@@ -465,6 +518,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
         frame: frameShownOf(m, view) + 1,
         frames: framesIn(m),
         ...(m.measures?.length ? { measures: m.measures.map((x) => ({ atoms: x.atoms.map((a) => a + 1), ...measureRead(placesOf(m, frameShownOf(m, view)), x.atoms) })) } : {}),
+        ...(m.forming?.length ? { forming: m.forming.map((pair) => pair.map((a) => a + 1)) } : {}),
         ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree" } } : {}),
         ...(m.calc
           ? {

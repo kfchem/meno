@@ -5,7 +5,7 @@
  * rasters each onto the screen's own pixels, and measures where it and the
  * page part.
  */
-import { seenDrawingSvg } from "../../../src/ui/features/Workspace/fileActions";
+import { seenDrawingSvg, seenDrawingSvgs } from "../../../src/ui/features/Workspace/fileActions";
 import { pictureItems, rasterFrame } from "../../../src/ui/features/Workspace/picture";
 import { frameContents, paperSvg } from "../../../src/ui/features/Workspace/presenting/printPage";
 import { partTaken } from "../../../src/ui/features/Workspace/utils/partTaken";
@@ -187,10 +187,10 @@ export async function written(v: View) {
   // the print frame's document: a frame as large as what the screen shows, round all of it
   const f = { x: v.x0 + v.W / v.z / 2, y: -(v.y0 + v.H / v.z / 2), w: v.W / v.z, h: v.H / v.z };
   const contents = frameContents(st, f, style);
-  const drawing = contents.part ? await seenDrawingSvg(contents.part, st, style, true, 300) : null;
+  const drawing = contents.part ? await seenDrawingSvgs(contents.part, st, style, true, 300) : [];
   const ptPerUnit = style.bondLengthPt / NOMINAL_BOND_LENGTH;
   const paper = { width: f.w * ptPerUnit, height: f.h * ptPerUnit };
-  const print = paperSvg(f, [], drawing).replace(/ width="[^"]+pt"/, ` width="${paper.width}pt"`).replace(/ height="[^"]+pt"/, ` height="${paper.height}pt"`);
+  const print = paperSvg(f, drawing.map((d) => d.svg)).replace(/ width="[^"]+pt"/, ` width="${paper.width}pt"`).replace(/ height="[^"]+pt"/, ` height="${paper.height}pt"`);
   return { out, notes, print, paper, svg };
 }
 

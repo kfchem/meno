@@ -7,7 +7,7 @@ import { drawnFoot, freeRoomFor } from "./freePlace";
 import { onceFree } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
-import { grownBy, putGrown, RING_STEP } from "./grow";
+import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
 import { orbitalEnds } from "./orbitals";
@@ -252,6 +252,7 @@ export function groupTyped(store: { getState(): EditorState }, asked: NonNullabl
   return {
     on: "atom" in aim ? "atom" : "bond" in aim ? "bond" : "point",
     draw: (r) => void putDownGroup(store, asked, r),
+    inRing: () => inRingAlready(store.getState().model, aim),
     refused: (r) => groupRefused(store.getState(), asked, r),
   };
 }

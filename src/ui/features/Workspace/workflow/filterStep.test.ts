@@ -171,7 +171,7 @@ describe("a Filter step", () => {
 
   it("says each choice by its name and what is chosen - and several choices with one value once, the options after it", () => {
     const four = acceptOptions(
-      ["Radicals", "More than one part (a salt, a mixture)", "An atom with more bonds than it can have", "SMILES left open"].map((label, i) => ({
+      ["Radicals", "More than one part (a salt, an adduct, a mixture)", "An atom with more bonds than it can have", "SMILES left open"].map((label, i) => ({
         id: `o${i}`,
         label,
         ...(i === 2 ? { brief: "Too many bonds" } : {}),

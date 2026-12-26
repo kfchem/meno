@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
+import { canAddToChains } from "../chem/chainProtonation";
 import { partOf } from "./completeness";
 import { chosenPath } from "./molecule3d";
-import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
+import { atomsSelected, completedFrom, completesChains, menuOn3d, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
 
 // A right-click on a molecule in 3D, as the page makes it: in 3D the thing under the pointer is the atom or the bond
@@ -46,6 +47,8 @@ describe("a right-click on a molecule in 3D", () => {
     for (const atom of [3, 1, 2, 0]) st().chooseAtom3d(id, atom);
     const { menu, line } = rightClick({ atom: 2 });
     expect(menu).toMatchObject({ kind: "molecule3d", id, parts3d: true, atom: 2 });
+    // (the atoms it opened on, whatever is selected from it since)
+    expect(menu.atoms3d).toEqual([3, 1, 2, 0]);
     expect(line).toBe("4 atoms");
     expect(st().chosen3d).toEqual({ id, atoms: [3, 1, 2, 0], bonds: [] });
     expect(st().sel3d.size).toBe(0);
@@ -72,6 +75,7 @@ describe("a right-click on a molecule in 3D", () => {
     st().chooseAtom3d(id, 3);
     const { menu, line } = rightClick({ bond: 1 });
     expect(menu).toMatchObject({ parts3d: true, bond: 1 });
+    expect(menu.atoms3d).toEqual([1, 2]);
     expect(menu.atom).toBeUndefined();
     expect(line).toBe("This bond");
     expect(st().chosen3d).toEqual({ id, atoms: [], bonds: [1] });
@@ -212,6 +216,30 @@ describe("what a molecule's menu completes: its bond orders, its hydrogens", () 
     expect(completes({ atom: 5 })).toEqual({ atom: 5, part: [4, 5] });
     const one = { ...twoLigands, atoms: twoLigands.atoms.slice(0, 4), bonds: twoLigands.bonds.slice(0, 1), biopolymer: { ...twoLigands.biopolymer, names: twoLigands.biopolymer.names.slice(0, 4), residueOf: [0, 1, 2, 2], residues: twoLigands.biopolymer.residues.slice(0, 3), structure: [null, null, null] } };
     expect(entry({ ...one, at: { x: 0, y: 0 } }).completes(null).part).toEqual([2, 3]);
+  });
+
+  it("an entry's chains, their hydrogens: from the entry's own menu and a chain's atom, with one ligand as with none or several; not from a ligand's atom", () => {
+    const upTo = (atoms: number, bonds: number, residues: number) => {
+      const bp = twoLigands.biopolymer;
+      return { ...twoLigands, atoms: twoLigands.atoms.slice(0, atoms), bonds: twoLigands.bonds.slice(0, bonds), biopolymer: { ...bp, names: bp.names.slice(0, atoms), residueOf: bp.residueOf.slice(0, atoms), residues: bp.residues.slice(0, residues), structure: bp.structure.slice(0, residues) } };
+    };
+    for (const [m, ligands] of [[upTo(2, 0, 2), 0], [upTo(4, 1, 3), 1], [twoLigands, 2]] as const) {
+      const chains = (part: { atom: number } | { bond: number } | null, whole = false) => {
+        const { store, st, id, completes } = entry({ ...m, at: { x: 0, y: 0 } });
+        expect(canAddToChains(st().molecules3d[0])).toBe(true);
+        if (whole) st().selectAlone("molecule3d", id);
+        const { part: ligand } = completes(part);
+        return { chains: completesChains(menuOn3d(store, id), ligand), ligand };
+      };
+      // (off its atoms: the entry's, its one ligand's rows with them)
+      expect(chains(null)).toEqual({ chains: true, ligand: ligands === 1 ? [2, 3] : null });
+      expect(chains({ atom: 1 }).chains).toBe(true);
+      if (!ligands) continue;
+      expect(chains({ atom: 2 })).toEqual({ chains: false, ligand: [2, 3] });
+      expect(chains({ bond: 0 }).chains).toBe(false);
+      // (the entry selected whole, pressed at its ligand: the menu is the entry's)
+      expect(chains({ atom: 2 }, true)).toEqual({ chains: true, ligand: [2, 3] });
+    }
   });
 
   it("of a molecule that is no PDB entry: all of it on its own menu, and nothing on its atoms'", () => {

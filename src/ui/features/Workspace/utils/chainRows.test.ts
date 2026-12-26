@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChainsChange } from "../../../../lib/chem/biopolymer";
 import type { Molecule3D } from "../store/types";
-import { chainRows } from "./chainRows";
+import { chainRows, ribbonToColour } from "./chainRows";
 
 /** Residues of an alpha carbon and a side chain's one atom each, 3.8 Å apart, on the chains named; and, where asked for, an ion 3 Å off the first. */
 const entry = (chains: string, ion: boolean, more: Partial<Molecule3D> = {}): Molecule3D => {
@@ -52,6 +52,20 @@ describe("the menu's rows of what is seen of an entry's chains", () => {
     expect(rowsOf({ ...m, biopolymer: undefined })).toEqual([]);
     // (one residue alone is no chain to draw a ribbon along)
     expect(rowsOf(entry("A", true))).toEqual([]);
+  });
+
+  it("have, on atoms selected, the colour of the ribbon of their chains - where one is drawn", () => {
+    const m = entry("AAABBB", true);
+    const of = (x: Molecule3D, among: number[]) => ribbonToColour(x, RIBBONS, among);
+    expect(of(m, [3])).toEqual({ name: "Ribbon colour of chain A…", chains: ["A"] });
+    expect(of(m, [3, 7])).toEqual({ name: "Ribbon colour of 2 chains…", chains: ["A", "B"] });
+    // (an entry of one chain too: nowhere else is it coloured by itself)
+    expect(of(entry("AAA", false), [0])).toEqual({ name: "Ribbon colour of chain A…", chains: ["A"] });
+    // none: a ligand's atoms; a look, or a chain, with no ribbon drawn; no chain at all
+    expect(of(m, [12])).toBeNull();
+    expect(of({ ...m, look: "secondary" }, [3])).toBeNull();
+    expect(of({ ...m, chainsDrawn: { primary: { chains: [{ chain: "A", ribbon: false }] } } }, [3])).toBeNull();
+    expect(of({ ...m, biopolymer: undefined }, [3])).toBeNull();
   });
 
   it("each choose what they say", () => {

@@ -80,6 +80,7 @@
  */
 import { lonePairCentres, pyramidal } from "./lonePairs";
 import { AROMATIC_BOND, valenceOrders } from "../kekule";
+import { ELEMENTS } from "../../elements";
 import { drawnAxisSense, drawnVolume, freeCorners } from "./senses";
 import type { Axial, CisTrans, Cumulated, Tetrahedral } from "./types";
 import { parity } from "./geometry";
@@ -110,8 +111,11 @@ function candidateGraph(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
     if (plainH(b.b) && !plainH(b.a)) return hs[b.a]++, false;
     return true;
   });
+  const groups = atoms.map(() => 0);
+  for (const b of kept) [b.a, b.b].forEach((i) => groups[i]++);
   return {
-    atoms: atoms.map((a, i) => ({ el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), hs: hs[i] })),
+    // (an atom bound face-on: three groups at most - `DrawnAtom.faceOn`)
+    atoms: atoms.map((a, i) => ({ el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), hs: a.faceOn ? Math.max(0, Math.min(hs[i], 3 - groups[i])) : hs[i] })),
     bonds: kept.map((b) => ({ a: b.a, b: b.b, order: b.order })),
   };
 }
@@ -225,6 +229,12 @@ export type DrawnAtom = {
    * wedge says it.
    */
   centre?: boolean;
+  /**
+   * An atom of a ring or chain bound to a metal through all its atoms, by one bond to its middle (../faceOn): it has three groups at
+   * most, whatever valence a file states for it, and is no tetrahedral centre. Two unlike groups on such a ring give the ring's face a
+   * hand (../faceHands), its atoms none.
+   */
+  faceOn?: true;
 };
 
 export type DrawnBond = {
@@ -762,11 +772,14 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     return kekule.get(b) ?? 1;
   };
   const axes: Axial[] = [];
+  const ofWords = (el = "C") => el !== "*" && !ELEMENTS.some((e) => e.symbol === el);
   // (whether a mark at end `i` of the bond to `j` can be read as the bond's axis's)
   const axisEnd = (i: number, j: number) => {
     const near = neighbours[i].filter((n) => n !== j);
     const far = neighbours[j].filter((n) => n !== i);
     if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) return false;
+    // (an atom of words - CF, R - is no end of one: what it is, is not known, and its wedge is the group's in it)
+    if (ofWords(atoms[i].el) || ofWords(atoms[j].el)) return false;
     // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
     // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
     // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)

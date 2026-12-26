@@ -1,27 +1,30 @@
 /**
  * What a conversation puts and sets of the marks on a drawing (docs/CONVERSATIONS.md, *Arrows, words, numbers and colours*): an arrow
- * between atoms and an electron arrow put between things named; an orbital put on an atom or a bond, or at a place; words put on the page, over or under a reaction arrow, or under a
- * structure as its own; a scheme's compounds numbered; and, set where it is, a colour, a highlight, a reaction arrow's form, an
- * arrow's heads and line, words written anew. Each ends in the call a person's own gesture, menu or card ends in - `addLink`,
- * `addPush`, `putOrbital`, `addCaption`, `numberCompounds`, `colourTogether`, `colourParts`, `setArrowForm`, `updateLink`, `updatePush`,
- * `updateCaption` - so that it holds no drawing rule of its own.
+ * between atoms and an electron arrow put between things named; an orbital put on an atom or a bond, or at a place; words put on the
+ * page, over or under a reaction arrow, or under a structure as its own; a scheme's compounds numbered; and, set where it is, a
+ * colour, a highlight, a label bold, a reaction arrow's form, an arrow's heads and line, words written anew. Each ends in the call a
+ * person's own gesture, menu or card ends in - `addLink`, `addPush`, `putOrbital`, `addCaption`, `numberCompounds`,
+ * `colourTogether`, `colourParts`, `setLabelWeight`, `setArrowForm`, `updateLink`, `updatePush`, `updateCaption` - so that it holds
+ * no drawing rule of its own.
  *
  * An arrow between atoms holds no meaning, and none is given or taken: what it says is in the chemist's words, if anywhere. Words
  * stay apart from the arrow they stand by: deleting or moving the arrow alone leaves them, as on the page. The workspace's style is
  * never changed: only single atoms, bonds, arrows and words in the frame are coloured.
  */
+import { wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { setArrowForm as arrowFormSet, type WorkspaceDocument } from "../document";
 import type { ArrowFormPatch, Caption } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { captionPlace, captionSet, stylesOf, withWordsNeed, wordsNeed, wordsSet } from "../../../../lib/chem/captions";
+import { captionPlace, captionSet, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach, headsOf } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
 import { readRef, refAtoms, refText, type Ref } from "../../../../lib/chem/reference";
 import { endsTaken, isFree, type Relation } from "../../../../lib/chem/relation";
 import { onBond, turnable, type OrbitalForm } from "../../../../lib/chem/orbitals";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
+import { labelWeightOf } from "../utils/labelWeight";
 import { compoundsNumbered, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
@@ -195,13 +198,6 @@ export function makeOrbital(d: () => WorkspaceDocument, calls: PageCalls, p: Orb
 /** Words put down, planned: what they say, where their middle goes, and the arrow they are over, or the structure they belong to. */
 export type WordsPlan = { text: string; x: number; y: number; arrow?: number; of?: number };
 
-/** The reaction arrows as they are drawn: each as long as its words need (lib/chem/captions `wordsNeed`), as the canvas draws them. */
-function arrowsDrawn(d: WorkspaceDocument) {
-  const { opts, set } = sizesOf(d);
-  const words = (d.captions ?? []).filter((c) => c.arrow != null).map((c) => ({ arrow: c.arrow, x: c.x, y: c.y, ...halves(wordsSet(c, opts, set)) }));
-  return withWordsNeed(d.arrows, wordsNeed(d.arrows, words, opts.fontPx));
-}
-
 const halves = (r: { halfW: number; halfH: number }) => ({ halfW: r.halfW, halfH: r.halfH });
 
 /** What words are kept clear of where they are put at a place: each bond's line, each label, each arrow, "+" and words, and what else lies there. */
@@ -223,13 +219,13 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   }
   for (const a of d.model.atoms) out.push({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
   out.push(...labelBoxes(labelledPart(d.model), style));
-  for (const a of arrowsDrawn(d)) {
-    const pts = arrowPoints(a);
+  for (const a of d.arrows) {
+    const pts = arrowReach(a);
     out.push({ x0: Math.min(...pts.map((q) => q.x)) - pad, y0: Math.min(...pts.map((q) => q.y)) - pad, x1: Math.max(...pts.map((q) => q.x)) + pad, y1: Math.max(...pts.map((q) => q.y)) + pad });
   }
   const r = opts.fontPx / 2;
   for (const p of d.pluses) out.push({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
-  for (const c of d.captions ?? []) out.push(captionBox(c, opts));
+  for (const c of wordsAsLaid(d, opts)) out.push(captionBox(c, opts));
   // (the arrows between atoms and electron arrows, along their curves)
   for (const pts of laidRelations(d).values()) for (const q of pts) out.push({ x0: q.x - pad, y0: q.y - pad, x1: q.x + pad, y1: q.y + pad });
   // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it; a PDF by all it covers)
@@ -270,7 +266,9 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const id = "problem" in read || !("thing" in read.ref) || read.ref.thing !== "arrow" ? null : read.ref.id;
     if (id == null) return no("Words go over or under a reaction arrow", `Name one, as arrow:2 - not ${name.slice(0, 40)}`, '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
     if (!s.arrow.includes(id)) return notThere(name.slice(0, 60), '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
-    const a = arrowsDrawn(page).find((x) => x.id === id)!;
+    const a = page.arrows.find((x) => x.id === id)!;
+    // (which of its heads they are for is not said by the arrow's name)
+    if (headsOf(a) > 1) return no("That arrow has several heads, and words go by one of them", "Put them at a place, over the line to the head they are for", WORDS_EXAMPLE);
     // (on the side asked: over it, the side up the page - an upright arrow's left - under it the other)
     const nx = -Math.sin(a.angle);
     const ny = Math.cos(a.angle);
@@ -278,11 +276,10 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const side = place === "over" ? up : -up;
     const others = (page.captions ?? []).map((c) => ({ ...c, ...halves(wordsSet(c, opts, set)) }));
     const at = captionPlace({ x: a.x + nx * side * 1e-3, y: a.y + ny * side * 1e-3 }, half, [a], opts.fontPx, others);
-    // (nor on a PDF, the words or the arrow, drawn as long as they need)
-    const drawn = arrowPoints(arrowsDrawn({ ...page, captions: [...(page.captions ?? []), { id: -1, text, x: at.x, y: at.y, arrow: id }] }).find((x) => x.id === id)!);
-    const line = { x0: Math.min(...drawn.map((q) => q.x)), x1: Math.max(...drawn.map((q) => q.x)), y0: Math.min(...drawn.map((q) => q.y)), y1: Math.max(...drawn.map((q) => q.y)) };
-    if (at.arrow !== id || onPdf(page, box(at.x, at.y)) || onPdf(page, line)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
-    if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
+    // (nor on a PDF, laid as they will be: in lines, where they are too long for the room there)
+    const lies = captionBox(wordsLaidAmong(page, { id: -1, text, x: at.x, y: at.y, arrow: id }, opts), opts);
+    if (at.arrow !== id || onPdf(page, lies)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
+    if (frame && !within(lies, frame)) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: at.x, y: at.y, arrow: id } };
   }
   if (place === "of") {
@@ -409,12 +406,13 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 /**
  * What `set` sets of a mark, besides what it sets of an atom, bond or step (conversation/change `SET_WHAT`), and on what: a colour on
  * an atom, a bond, a whole structure, an arrow of any kind and words; a highlight on an atom, a bond or a structure; a reaction
- * arrow's kind and line; an equilibrium's lengths; an arrow's heads and how they are drawn, and whether its line is dashed; words
- * written anew.
+ * arrow's kind and line; an equilibrium's lengths; whether an atom's label is bold, or a structure's labels; an arrow's heads and how
+ * they are drawn, and whether its line is dashed; words written anew.
  */
 export const MARK_ON = {
   colour: "an atom, a bond, a structure, an arrow, an orbital or words",
   highlight: "an atom, a bond or a structure",
+  bold: "an atom or a structure",
   kind: "a reaction arrow",
   heads: "a reaction arrow or an arrow between atoms",
   head: "an arrow between atoms or an electron arrow",
@@ -453,6 +451,7 @@ const COLOUR = /^#[0-9a-f]{6}$/;
 export type MarkPlan =
   | { key: "colour"; name: string; color: string | null; parts: { atoms: number[]; bonds: number[]; pushes: number[]; words: number[]; arrows: number[] } }
   | { key: "highlight"; name: string; color: string | null; atoms: number[]; bonds: number[] }
+  | { key: "bold"; name: string; bold: boolean; atoms: number[] }
   | { key: "arrow"; name: string; id: number; patch: ArrowFormPatch }
   | { key: "link"; name: string; id: number; patch: LinkPatch }
   | { key: "push"; name: string; id: number; half: boolean }
@@ -514,6 +513,7 @@ export const MARK_EXAMPLES: Readonly<Record<MarkKey, string>> = {
   kind: '{"command": "set", "id": "arrow:2", "kind": "equilibrium"}',
   heads: '{"command": "set", "id": "relation:5", "heads": "at the second end"}',
   head: '{"command": "set", "id": "relation:5", "head": "filled"}',
+  bold: '{"command": "set", "id": "atom:12", "bold": true}',
   line: '{"command": "set", "id": "arrow:2", "line": "thick"}',
   lengths: '{"command": "set", "id": "arrow:2", "lengths": "forward longer"}',
   dash: '{"command": "set", "id": "arrow:2", "dash": true}',
@@ -557,6 +557,16 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
     if (had.every((h) => h === color)) return already;
     return { ok: true, plan: { key, name, color, parts } };
   }
+  if (key === "bold") {
+    if (n.kind !== "atom" && n.kind !== "structure") return wrong();
+    const atoms = n.kind === "atom" ? [n.id] : n.atoms;
+    // (as its menu's Label weight offers it: utils/labelWeight)
+    const now = labelWeightOf(page.model, new Set(atoms), editorLayoutOptions(styleOf(page.style)));
+    if (!now) return no(`${name.slice(0, 40)} has no label to make bold`, "Name an atom whose label is drawn, as read gives it", example);
+    const bold = args.bold === true;
+    if (now.bold === bold) return already;
+    return { ok: true, plan: { key, name, bold, atoms } };
+  }
   if (key === "text") {
     if (n.kind !== "caption") return wrong();
     const text = str(args.text).replace(/\r\n?/g, "\n").trim();
@@ -569,6 +579,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   if (n.kind === "arrow") {
     const a = page.arrows.find((x) => x.id === n.id)!;
     let patch: ArrowFormPatch;
+    if ((key === "kind" || key === "heads") && headsOf(a) > 1) return no(`An arrow with several heads on branches keeps its ${key}`, "Its colour, line and dashes can be set", '{"command": "set", "id": "arrow:2", "line": "thick"}');
     if (key === "kind") {
       if (!Object.prototype.hasOwnProperty.call(ARROW_KINDS, str(v))) return no("No such kind of arrow", `A reaction arrow is one of ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(", ")}`, example);
       patch = { kind: ARROW_KINDS[str(v)] };
@@ -632,6 +643,11 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
       if (d() === before) return { ok: false, why: "It could not be highlighted" };
       return { ok: true, value: { id: p.name, highlight: p.color ?? "none" }, lit: { atoms: p.atoms, bonds: p.bonds } };
     }
+    case "bold": {
+      calls.setLabelWeight(p.atoms, p.bold ? "bold" : null);
+      if (d() === before) return { ok: false, why: "It could not be changed" };
+      return { ok: true, value: { id: p.name, bold: p.bold }, lit: { ...none, atoms: p.atoms } };
+    }
     case "arrow": {
       calls.setArrowForm([p.id], p.patch);
       const a = d().arrows.find((x) => x.id === p.id);
@@ -668,13 +684,14 @@ export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3
 
 /**
  * `set` planned: one key, of an atom, bond or step, of a mark, or of a molecule in 3D as the page shows it now (`view`) - refused where
- * none is set, or more than one, or a value with no measurement.
+ * none is set, or more than one, or a value with no measurement, or a mark with no atoms.
  */
 export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
   if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLES[keys[0] ?? "order"]);
   if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
+  if (args.marked !== undefined && args.forming === undefined) return { ok: false, why: 'Only a forming bond is marked or not: give its two atoms with it, {"command": "set", "id": "molecule:3", "forming": [1, 5], "marked": false}' };
   if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: ${SET_EXAMPLE.order}` };
   const key = keys[0];
   if ((VIEW_KEYS as readonly string[]).includes(key)) {

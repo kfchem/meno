@@ -6,6 +6,8 @@
  */
 import { wedgeNarrowAtom } from "../chem/layout2d";
 import { setValenceOrder, type AtomChem, type BondChem } from "../chem/molecule";
+import { boundAt } from "../chem/perception/faceOn";
+import { groupSymbols, type SymbolAtom, type SymbolBond } from "../chem/symbolOnBonds";
 import { hydrogenCounts } from "../chem/perception/hydrogens";
 import { isElementSymbol } from "../roles/molblock";
 import { linesOpen, readStereo, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -35,6 +37,15 @@ export function readAs(a: { el: string; abbrev?: unknown }): string {
   return a.abbrev ? heldName(a.el) : a.el;
 }
 
+/**
+ * `readAs` for each atom of `model`, whose bonds and charge say what a symbol stands for too: an Ar on a bond, an aryl group's, or a Y in
+ * a substituent's place is given as that group's name, never as argon or yttrium (../chem/symbolOnBonds).
+ */
+export function readIn(model: { atoms: readonly SymbolAtom[]; bonds: readonly SymbolBond[] }): (a: { id: number; el: string; abbrev?: unknown }) => string {
+  const groups = groupSymbols(model);
+  return groups.size ? (a) => (groups.has(a.id) ? heldName(a.el) : readAs(a)) : readAs;
+}
+
 /** How many bonds each atom has, as the drawing counts them to say which end of a wedge is narrow. */
 export function degrees(bonds: readonly { a: number; b: number }[]): Map<number, number> {
   const degree = new Map<number, number>();
@@ -51,37 +62,36 @@ export function narrowEnd(b: { a: number; b: number; narrow?: number }, degree: 
 }
 
 /**
- * The H an atom carries and the drawing does not show: a valence a file sets, first - what its bonds leave of it, a metal's coordination
- * bonds counted as the file counts them (lib/chem/molecule `setValenceOrder`); else by the core's one count (lib/chem/perception/hydrogens
+ * The H of each atom a file sets the valence of, by its id: what its bonds leave of it, a metal's coordination bonds counted as the file
+ * counts them (lib/chem/molecule `setValenceOrder`).
+ */
+export function statedHydrogens(model: { atoms: readonly { id: number; el?: string; valence?: number }[]; bonds: readonly (Omit<DrawingBond, "order" | "id"> & { order?: number })[] }): Map<number, number> {
+  const stated = model.atoms.filter((a) => a.valence != null);
+  if (!stated.length) return new Map();
+  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+  const setSum = new Map<number, number>();
+  for (const b of model.bonds) for (const i of [b.a, b.b]) setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder({ ...b, order: b.order ?? 1 }, el.get(i)));
+  return new Map(stated.map((a) => [a.id, Math.max(0, a.valence! - (setSum.get(a.id) ?? 0))]));
+}
+
+/**
+ * The H an atom carries and the drawing does not show: a valence a file sets, first (`statedHydrogens`); else by the core's one count (lib/chem/perception/hydrogens
  * `hydrogenCounts`: a dative, coordination or hydrogen bond as a drawing counts it, a P's or an S's valence chosen by its bonds to
  * non-metals); none for a label.
  */
 export function undrawnHydrogens(model: DrawingModel): Map<number, number> {
   const at = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
-  const setSum = new Map<number, number>();
-  for (const b of model.bonds) {
-    setSum.set(b.a, (setSum.get(b.a) ?? 0) + setValenceOrder(b, el.get(b.a)));
-    setSum.set(b.b, (setSum.get(b.b) ?? 0) + setValenceOrder(b, el.get(b.b)));
-  }
+  const stated = statedHydrogens(model);
+  const el = readIn(model);
+  // (those stated told to the count, which counts a BH3's with its boron's bonds)
   const counted = hydrogenCounts(
-    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    model.atoms.map((a) => ({ el: a.abbrev ? a.el : el(a), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
     model.bonds.flatMap((b) => {
       const [p, q] = [at.get(b.a), at.get(b.b)];
-      return p == null || q == null ? [] : [{ ...b, a: p, b: q }];
+      return p == null || q == null ? [] : [{ ...b, a: p, b: q, ...boundAt(b, at) }];
     }),
   );
-  return new Map(
-    model.atoms.map((a, i) => [
-      a.id,
-      !isElementSymbol(a.el) || a.abbrev
-        ? 0
-        : a.valence != null
-          ? // (a valence a file sets: what the bonds leave of it)
-            Math.max(0, a.valence - (setSum.get(a.id) ?? 0))
-          : counted[i],
-    ]),
-  );
+  return new Map(model.atoms.map((a, i) => [a.id, !isElementSymbol(el(a)) ? 0 : counted[i]]));
 }
 
 /** The structure as ./drawn reads it, atoms in the model's order. */
@@ -89,16 +99,19 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const hs = undrawnHydrogens(model);
   const degree = degrees(model.bonds);
+  const el = readIn(model);
+  const faceOn = new Set(model.bonds.flatMap((b) => (b.attach === "all" ? (b.endpoints ?? []) : [])));
   const atoms: DrawnAtom[] = model.atoms.map((a) => ({
     x: a.x,
     y: a.y,
-    el: readAs(a),
+    el: el(a),
     hs: hs.get(a.id) ?? 0,
     ...(a.charge ? { charge: a.charge } : {}),
     ...(a.isotope ? { isotope: a.isotope } : {}),
     ...(a.radical ? { radical: a.radical } : {}),
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.stereoCentre != null ? { centre: a.stereoCentre } : {}),
+    ...(faceOn.has(a.id) ? { faceOn: true as const } : {}),
   }));
   const bonds: DrawnBond[] = model.bonds.flatMap((b) => {
     const a = index.get(b.a);

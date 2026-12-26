@@ -66,7 +66,8 @@ describe("the readers Meno knows of", () => {
     expect(PLUGINS.map((p) => p.id)).toEqual(["confsweep", "densitool", "fragswap", "lumen", "manyread", "molgen", "ncigrid", "orbitron", "picread", "picread2", "quanta", "sketchkit", "tightbind", "wavecalc"]);
     const sketchkit = PLUGINS.find((p) => p.id === "sketchkit")!;
     expect(sketchkit).toMatchObject({ reads: [], profile: "plugin-sketchkit", lock: expect.stringMatching(/^plugins\/sketchkit\/[^/]+\/requirements\.lock$/), worker: expect.stringMatching(/^plugins\/sketchkit\/[^/]+\/worker\.py$/) });
-    expect(sketchkit.roles).toEqual(["smiles", "checks", "stereoisomers", "configurations", "conformers", "drawing"]);
+    // (its manifest names a role an earlier Meno asked, `checks`: passed over)
+    expect(sketchkit.roles).toEqual(["smiles", "stereoisomers", "configurations", "conformers", "drawing"]);
     expect(READER_PLUGINS.map((p) => p.id)).toEqual(["manyread", "orbitron", "quanta", "tightbind", "wavecalc"]);
     // (a program's own output read by the plugin whose program writes it: its own kind, by its manifest's writtenBy)
     expect(READER_PLUGINS.find((p) => p.id === "quanta")).toMatchObject({ reads: ["quanta"], ownKinds: ["quanta"] });

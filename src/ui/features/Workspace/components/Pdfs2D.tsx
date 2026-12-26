@@ -91,6 +91,8 @@ import { NOT_HAD_SAID } from "./notHadCross";
 import { NoticeAt } from "./NotesMark3D";
 import { greatest } from "../../../../lib/chem/lists";
 import { keyedClick, selectsOnPdf } from "./pdfPress";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { atLevel, OVER_ALL } from "../pageGl/levels";
 
 /** Eased in and out, cubic: what is lifted rises and settles. */
 export const ease = (u: number) => {
@@ -853,8 +855,8 @@ export default function Pdfs2D() {
   return (
     <group position={[0, 0, Z]}>
       {pdfs.map((p) => (
+        <ThingGroup key={p.id} thing={`pdf:${p.id}`}>
         <PdfStack
-          key={p.id}
           p={p}
           now={now}
           px={px}
@@ -885,6 +887,7 @@ export default function Pdfs2D() {
           size={size}
           type={{ size: opts.fontPx, font: nameFont, family }}
         />
+        </ThingGroup>
       ))}
     </group>
   );
@@ -1009,7 +1012,7 @@ function PdfStack(props: {
       return is && was ? 1 : is ? gt : was ? 1 - gt : 0;
     };
     return (
-      <group position={[shift.dx, shift.dy, 0]} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
+      <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
         {/* (selected: the selection's frame round each page - a page selected alone, round it only) */}
         {sheets.map(({ s }, i) =>
           props.selected || props.selectedPage === i ? <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2 - pad, x1: s.x + s.w / 2 + pad, y0: s.y - s.h / 2 - pad, y1: s.y + s.h / 2 + pad }} w={2 * pg} z={0.02 * p.pages.length + 0.22} /> : null,
@@ -1059,7 +1062,7 @@ function PdfStack(props: {
   // (what is drawn made smaller is drawn with a screen's pixel the larger)
   const inPx = px / k;
   return (
-    <group position={[shift.dx, shift.dy, 0]} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
+    <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
       {props.selected && <SelectedFrame b={{ x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }} w={2 * pg} z={0.45} />}
       {atSize(
         <>
@@ -1134,7 +1137,7 @@ function SelectedFrame({ b, w, z }: { b: { x0: number; x1: number; y0: number; y
   return (
     <>
       {sides.map(([x, y, sw, sh], i) => (
-        <mesh key={i} position={[x, y, z]} scale={[sw, sh, 1]}>
+        <mesh key={i} position={[x, y, z]} scale={[sw, sh, 1]} userData={OVER_ALL}>
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial color={COLORS.highlight} toneMapped={false} />
         </mesh>

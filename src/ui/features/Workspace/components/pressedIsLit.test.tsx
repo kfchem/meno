@@ -2,14 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, events, extend } from "@react-three/fiber";
-import { EditorProvider, storeOf } from "../store";
+import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
+import type { Model } from "../store/types";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
-import { editorLayoutOptions } from "../layoutOptions";
+import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import { layoutMolecule } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { longPressMs } from "../longPress";
 import { partTaken } from "../utils/partTaken";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { labelReachOf } from "../utils/labelHits";
 import { Atoms2D } from "./Atoms2D";
 import BondsPick2D from "./BondsPick2D";
 
@@ -59,8 +63,8 @@ const ZOOM = 60;
 type Pt = { x: number; y: number };
 type Store = ReturnType<typeof storeOf>;
 
-/** A page with what `draw` draws on it, its atoms and bonds under the renderer's own events. */
-async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T) {
+/** A page with what `draw` draws on it, its atoms and bonds under the renderer's own events - on `on`, a structure there already, laid out with its labels. */
+async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T, on?: Model) {
   (globalThis as { window?: unknown }).window = {
     addEventListener: (t: string, f: Listener) => void (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
     removeEventListener: (t: string, f: Listener) => void listeners.get(t)?.delete(f),
@@ -71,10 +75,13 @@ async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T) {
     cancelAnimationFrame: () => undefined,
   };
   const doc = createWorkspaceDocument();
+  if (on) doc.edit("drawn", (d) => ({ ...d, model: on }));
   const store = storeOf(doc);
+  if (on) connectStoreToDocument(store, doc);
   const st = () => store.getState();
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
-  const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
+  const laid = on && layoutMolecule(on.atoms, layoutBonds(on.bonds, new Map(on.atoms.map((a, i) => [a.id, i]))), opts, (styleOf(DEFAULT_STYLE_CHOICE).bondLengthPt * 96) / 72 / L);
+  const layout = { atoms: on?.atoms ?? [], bonds: on?.bonds ?? [], opts, layout: laid ?? { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   await act(async () => {
@@ -140,6 +147,38 @@ const pasted = (st: () => ReturnType<Store["getState"]>) => {
   return { of, copy };
 };
 const MIDDLE = { x: -0.5 * L, y: 0 };
+
+describe("an atom of a complex", () => {
+  it("is dragged wherever its letters are pressed, a ligand round its metal at the length its bond is drawn", async () => {
+    // (cis-[Co(en)2Cl2]+: each Cl drawn 1.4 bond lengths from the Co, as Clean-up lays a ligand)
+    const complex = drawnFromSmiles("[NH2]1CC[NH2][Co@OH1+]12(Cl)(Cl)[NH2]CC[NH2]2");
+    const w = await page(() => undefined, complex);
+    const co = complex.atoms.find((a) => a.el === "Co")!;
+    const cls = complex.atoms.filter((a) => a.el === "Cl");
+    expect(cls).toHaveLength(2);
+    for (const cl of cls) {
+      const f = labelReachOf(storeOf(w.doc))!.get(cl.id)!;
+      const middle = (f.y0 + f.y1) / 2;
+      for (const p of [cl, { x: f.x0 + 0.05, y: middle }, { x: f.x1 - 0.05, y: middle }, { x: f.x1 - 0.05, y: f.y1 - 0.05 }]) {
+        const depth = w.doc.history().undoDepth;
+        await w.hover(p);
+        expect(w.st().hovered.atomId).toBe(cl.id);
+        // (led a quarter turn round the Co, clockwise on the screen)
+        const at = { x: (co.x + (cl.y - co.y) - p.x) * ZOOM, y: (p.y - (co.y - (cl.x - co.x))) * ZOOM };
+        await w.event("Down", p);
+        await w.event("Move", p, { x: at.x / 2, y: at.y / 2 });
+        await w.event("Move", p, at);
+        await w.event("Up", p, at);
+        await w.wait(1000);
+        const to = w.placed().get(cl.id)!;
+        expect(Math.hypot(to.x - cl.x, to.y - cl.y)).toBeGreaterThan(L);
+        expect(Math.hypot(to.x - co.x, to.y - co.y)).toBeCloseTo(1.4 * L);
+        expect(w.doc.history().undoDepth).toBe(depth + 1);
+        await act(async () => void w.doc.undo());
+      }
+    }
+  });
+});
 
 describe("a copy just pasted, lying over what it is of", () => {
   for (const [on, p] of [["a bond", MIDDLE], ["an atom", { x: -L, y: 0 }]] as const) {

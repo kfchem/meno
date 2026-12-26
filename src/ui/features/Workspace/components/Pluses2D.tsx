@@ -19,6 +19,8 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { inkOnce } from "./drawnInk";
 import { devicePx, thinLine } from "../pageGl/units";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
 /**
  * The "+" signs of a reaction scheme, as the drawing style draws them, in
@@ -71,9 +73,10 @@ export default function Pluses2D() {
   return (
     <group>
       {pluses.map((p) => (
+        <ThingGroup key={p.id} thing={`plus:${p.id}`}>
         <group
-          key={p.id}
           position={[p.x, p.y, 0.02]}
+          userData={atLevel(p.level)}
           onPointerOver={() => setHoveredPlus(p.id)}
           onPointerOut={() => setHoveredPlus(null)}
           onPointerDown={(e) => {
@@ -207,9 +210,9 @@ export default function Pluses2D() {
           </mesh>
           {/* (selected: lit round, as a shape is) */}
           {selPluses.has(p.id) && (
-            <mesh position={[0, 0, -0.006]}>
+            <mesh position={[0, 0, -0.006]} userData={OVER_ALL}>
               <circleGeometry args={[0.55, 32]} />
-              <meshBasicMaterial color={COLORS.highlight} transparent opacity={0.38} depthTest={false} depthWrite={false} toneMapped={false} />
+              <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={0.38} depthTest={false} depthWrite={false} toneMapped={false} />
             </mesh>
           )}
           {/* an invisible square round it, easier to take hold of */}
@@ -218,6 +221,7 @@ export default function Pluses2D() {
             <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
           </mesh>
         </group>
+        </ThingGroup>
       ))}
     </group>
   );

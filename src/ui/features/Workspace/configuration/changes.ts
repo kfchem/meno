@@ -24,19 +24,23 @@ import { drawingOf } from "../chem/drawing";
 import { stereoOf, unreadWedges } from "../chem/engineLayout";
 import { fragmentsHolding } from "../chem/cleanUp";
 import { candidatesDrawn } from "../chem/candidatesDrawn";
+import { identityText } from "../../../../lib/chem/identity";
+import { comparedTo, type Shape } from "../../../../lib/chem/perception/polyhedral";
+import { identityInputOf } from "../chem/identityOf";
+import { shapesOfDrawing } from "../chem/shapesOfDrawing";
 import { keepsAny, keptFrom, keptReading, type KeptOf } from "./kept";
 import type { Bond, Model } from "../store/types";
 import { placeNames } from "./names";
 import { ringsReadOnlyIn, ringsTurnedWords, type RingsTurned } from "./ringsTurned";
 
 /** How a unit's configuration changed, as it is said. */
-export type ChangeHow = "inverted" | "opened" | "unknown" | "unread" | "read" | "mirror" | "ringsRead" | "ringsUnread";
+export type ChangeHow = "inverted" | "opened" | "unknown" | "unread" | "read" | "rearranged" | "mirror" | "ringsRead" | "ringsUnread";
 
 /** A change said at a unit: how, for `unread` the reader's words why its marks say nothing, and for rings read by a turn, or no longer, what is said of them - at the first of their centres. */
 export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why?: string; rings?: RingsTurned };
 
-/** A drawing's reading of configuration, by atom id: what it states, and each atom whose marks it cannot read, with why. */
-export type Reading = { said: Said; unread: Map<number, string>; open: Set<number> };
+/** A drawing's reading of configuration, by atom id: what it states, each atom whose marks it cannot read, with why, and how the donors of each centre of five or six stand, where it states that (chem/shapesOfDrawing). */
+export type Reading = { said: Said; unread: Map<number, string>; open: Set<number>; about: Map<number, { shape: Shape; sites: number[] }> };
 
 /** What `part` states (`stereoOf`), the atoms whose wedges say nothing readable (`unreadWedges`, with `unreadWhy`'s words), and those a wavy bond or an "either" double bond leaves not known. */
 export function readingOf(part: Model): Reading {
@@ -50,7 +54,10 @@ export function readingOf(part: Model): Reading {
     open.add(b.a);
     open.add(b.b);
   }
-  return { said, unread, open };
+  const ids = part.atoms.map((a) => a.id);
+  const about = new Map(shapesOfDrawing(part, drawing, true).map((x) => [ids[x.metal], { shape: x.shape, sites: x.sites.map((d) => ids[d]) }]));
+  for (const at of about.keys()) unread.delete(at);
+  return { said, unread, open, about };
 }
 
 /** The atoms whose own fields, or whose bonds, differ between `before` and `after` - and those only in one of them. */
@@ -121,7 +128,7 @@ export function changedCentres(before: Model, after: Model): Set<number> {
 }
 
 /** What an atom or a bond carries that says how it is shown or what is kept of it, not what it is or where: set aside by `turnedByHand`. */
-const SHOWN_OR_KEPT = ["config", "stereoAt", "stereoShown", "color", "highlight"] as const;
+const SHOWN_OR_KEPT = ["config", "stereoAt", "stereoShown", "color", "highlight", "weight"] as const;
 
 /** `x` without `keys` and what is shown or kept (`SHOWN_OR_KEPT`), as one string to compare - a field set to undefined as one not there. */
 function rest<T extends object>(x: T, keys: readonly string[] = []): string {
@@ -185,7 +192,9 @@ export function changesAgainstKept(
   const now = readingOf(parts.now);
   // (against what was kept before the edit - the drawing's before, not its after, which the keep made at once may already have rewritten)
   const read = readingOf(parts.was);
-  const was = keepsAny(parts.was) ? keptReading(parts.was, read.said) : read;
+  const kept = keepsAny(parts.was) ? keptReading(parts.was, read.said) : read;
+  // (a metal that keeps nothing of its donors, in a drawing that keeps other centres - a file's from before they were kept - by its wedges)
+  const was = { ...kept, about: new Map([...read.about, ...kept.about]) };
   const answered = byHand ? (unit: ConfigurationUnit) => turnedByHand(before, after, unit) : undefined;
   return { changes: changesBetween(was, now, parts, answered), ids: new Set(parts.now.atoms.map((a) => a.id)), kept: keptFrom(parts.now, now) };
 }
@@ -271,6 +280,7 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     //  states nothing to change: its marks or its depth said what is no configuration)
     if (change && before(unit) && after(unit)) out.push(change);
   }
+  out.push(...shapesChanged(was, now, parts, answered));
   const byTurn = [...ofRingsTurned(parts.now, parts.was, come, after, "ringsRead"), ...ofRingsTurned(parts.was, parts.now, gone, before, "ringsUnread")];
   if (byTurn.length) {
     const said = new Set(byTurn.flatMap((t) => t.centres));
@@ -281,6 +291,31 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
   const turned = out.filter((c) => c.how === "inverted");
   if (turned.length >= 2 && turned.length === out.length && turned.length === units) return [{ unit: turned[0].unit, how: "mirror" }];
   return out;
+}
+
+/**
+ * What an edit did to how the donors of a centre of five or six stand, where it was stated and they are all still bonded to it: turned into
+ * the mirror image, arranged otherwise, or stated no longer. Said only where it is another structure by identity for it (a hand that sets
+ * nothing, trans-[Co(en)2Cl2]+'s, says nothing), and not of what `answered` gives.
+ */
+function shapesChanged(was: Reading, now: Reading, parts: { was: Model; now: Model }, answered?: (unit: ConfigurationUnit) => boolean): ConfigurationChange[] {
+  return [...was.about].flatMap(([at, x]): ConfigurationChange[] => {
+    const donors = new Set(parts.now.bonds.flatMap((b) => (b.a === at ? [b.b] : b.b === at ? [b.a] : [])));
+    if (donors.size !== x.sites.length || !x.sites.every((d) => donors.has(d))) return [];
+    const y = now.about.get(at);
+    const how = y ? comparedTo(x, y) : "none";
+    const unit: ConfigurationUnit = { kind: "centre", at };
+    if (how === "same" || answered?.(unit)) return [];
+    // (the structure as it is, with its donors here as they stood and as they stand)
+    const [ids] = fragmentsHolding(parts.now, [at]);
+    const { input } = identityInputOf(partOf(parts.now, ids ?? new Set()));
+    const place = new Map(parts.now.atoms.filter((a) => ids?.has(a.id)).map((a, i) => [a.id, i]));
+    const others = (input.shaped ?? []).filter((s) => s.metal !== place.get(at));
+    const text = (z: { shape: Shape; sites: number[] } | undefined) =>
+      identityText({ ...input, shaped: z ? [...others, { metal: place.get(at)!, shape: z.shape, sites: z.sites.map((d) => place.get(d)!) }] : others });
+    if (text(x) === text(y)) return [];
+    return [{ unit, how: how === "mirror image" ? "inverted" : how === "another" ? "rearranged" : "opened" }];
+  });
 }
 
 /**
@@ -325,6 +360,7 @@ export function unitName(model: Model, unit: ConfigurationUnit, names?: Readonly
  * - "C3: S, now R" - "C3: inverted" where either descriptor is not known;
  * - "C3: S, now unspecified" (a plain bond), "C3: S, now marked unknown" (a wavy bond, an "either" double bond), "C3: S, now unclear: "
  *   and the reader's words - each without its "S, " where it had none;
+ * - "Fe1: the atoms round it arranged otherwise", of a centre of five or six whose donors changed places but for a mirror image's;
  * - "C3: now R" where it is stated again, "C3: stated again" without one;
  * - "Every stereocentre inverted: the mirror image";
  * - "This ring is now read as drawn in perspective: 3 stereocentres are given by it." (./ringsTurned `ringsTurnedWords`), and no longer.
@@ -350,6 +386,8 @@ export function changeWords(
         return `${name}: ${had}now marked unknown`;
       case "unread":
         return `${name}: ${had}now unclear: ${change.why}`;
+      case "rearranged":
+        return `${name}: the atoms round it arranged otherwise`;
       case "read":
         return label.now ? `${name}: now ${label.now}` : `${name}: stated again`;
       case "mirror":

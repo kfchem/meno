@@ -1,7 +1,7 @@
 import RoleOffer from "./RoleOffer";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { CalculationsGlyph } from "./workflow/icons";
@@ -20,7 +20,7 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type TemplateTyped } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped } from "./quickAddSmiles";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/chem/orbitals";
@@ -29,12 +29,11 @@ import { ORBITAL_ICONS, ORBITALS_ICON } from "./orbitalIcons";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { fitting, foundIn, foundNotes, listSaid, lookupHosts, lookupPurpose, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
-import { lookUpNames, notAddedSaid, offlineSaid, readyToLookUp } from "./chem/nameLookupRun";
+import { fitting, foundIn, foundNotes, listSaid, lookUpAsked, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { lookUpNames, lookUpRow, nameFinders, readyToLookUp } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
-import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -44,12 +43,15 @@ const SIZE = 36;
 const GAP = 2;
 /** How high the card is with its field alone (`typed`), in px: the field, 32, the room under it, 2, the card's padding and its border (the field's clip reaches over that padding, taking no room of its own). */
 const TYPED_HIGH = 32 + 2 + 8 + 2;
+/** How long words it was opened with are being drawn before it is seen, in ms, with its Stop: one seen sooner would come and go at once. */
+const WORDS_SEEN_AFTER_MS = 600;
 
 /** Each shape's icon, drawn as Quick Add's are, on a 20-unit square (lib/chem/shapes). An arrow is not one: the row's own *Arrow* draws it. */
 const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
   rect: <rect x="3" y="5" width="14" height="10" />,
   ellipse: <ellipse cx="10" cy="10" rx="7.5" ry="5.2" />,
   line: <path d="M3.5 15.5 L16.5 4.5" />,
+  brackets: <path d="M6.5 3.5 H3.5 V16.5 H6.5 M13.5 3.5 H16.5 V16.5 H13.5" />,
 };
 
 /**
@@ -292,15 +294,21 @@ export default function QuickAdd({
   onClose,
   anchor,
   typed = false,
+  given,
   onGroup,
   onTemplate,
+  onPart,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
+  /** Words its field opens with, entered once as the chemist's Enter would - but where they read more than one way, or only a look-up reads them: those wait for the choice and for Enter. */
+  given?: string;
   /** A group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - offered by its name, and drawn on Enter where the field is aimed (utils/quickAddSmiles `groupTyped`). */
   onGroup?: GroupTyped;
   /** A template of the chemist's own by its name typed in its field, offered with its formula, and put down on Enter exactly as it was laid (utils/quickAddSmiles `templateTyped`). */
   onTemplate?: TemplateTyped;
+  /** A part of a PDB entry on the page named in its field - a residue by its number, a chain - offered by its name, and selected on Enter (utils/entryTyped `partTyped`). */
+  onPart?: PartTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -345,7 +353,7 @@ export default function QuickAdd({
 }) {
   const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : typed ? "smiles" : "none");
   // (the SMILES icon named for names too, once a plugin looks them up)
-  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && pluginsFilling(NAMES_ROLE).length ? "SMILES or name" : c.name);
+  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && nameFinders().length ? "SMILES or name" : c.name);
   const calcOpen = open === "calculations";
   // (the Calculations rows made the first time they are opened - not as Quick Add opens, where they are shut and would
   //  only add to its first frame - and kept from then on, so that they ease shut whole)
@@ -355,6 +363,15 @@ export default function QuickAdd({
   const ref = useRef<HTMLDivElement>(null);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
+  // (opened with words, it is seen only once it has something to say of them or to choose from, or once drawing them has taken more
+  //  than a moment: words drawn at once show the drawing alone)
+  const [seen, setSeen] = useState(!given);
+  const show = useCallback(() => setSeen(true), []);
+  useEffect(() => {
+    if (seen || leaving) return;
+    const timer = setTimeout(show, WORDS_SEEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [seen, leaving, show]);
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
   useEffect(() => {
@@ -384,7 +401,7 @@ export default function QuickAdd({
   }, [onClose, leaving, ask, onGoesOn]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
-  const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
+  const [seed, setSeed] = useState<{ text: string; n: number; enter?: true } | null>(given ? { text: given, n: 0, enter: true } : null);
   useEffect(() => {
     if (leaving || wired) return;
     const onType = (e: KeyboardEvent) => {
@@ -413,19 +430,21 @@ export default function QuickAdd({
   // (a wire's: as wide as its rows, or the words saying there are none)
   const width = wired ? (steps.length ? calcWidth + 8 : 200) : calcOpen ? Math.max(rowWidth, calcWidth + 8) : rowWidth;
   // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt) -
-  // its field alone about its point, the point given as that up and to the right of which it would stand
-  const from = typed ? { x: x - width / 2 - MENU_OFF, y: y - TYPED_HIGH / 2 + MENU_OFF } : { x, y };
-  useMenuAt(ref, from, anchor);
+  // its field alone about its point, the point given as that up and to the right of which it would stand; opened with words, beside
+  // them, the point at their right edge, so that it covers none of them; and nothing eases along for one not seen
+  const from = typed ? { x: given ? x : x - width / 2 - MENU_OFF, y: y - TYPED_HIGH / 2 + MENU_OFF } : { x, y };
+  useMenuAt(ref, from, seen ? anchor : undefined);
   return (
     <motion.div
       ref={ref}
       {...RISE}
+      animate={seen ? RISE.animate : RISE.initial}
       {...held}
       role="toolbar"
       aria-label="Add"
       data-guide="quick-add"
       className="absolute z-50 rounded-lg border border-gh-line bg-white p-1 shadow-lg"
-      style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto" }}
+      style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto", ...(seen ? {} : { pointerEvents: "none" }) }}
     >
       {!wired && !typed && (
         <div className="flex items-center gap-0.5">
@@ -472,7 +491,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onGroup={onGroup} onTemplate={onTemplate} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -568,6 +587,7 @@ function SmilesField({
   open,
   alone = false,
   seed,
+  onWaits,
   onSmiles,
   onNamed,
   onFound,
@@ -577,13 +597,16 @@ function SmilesField({
   onOutput,
   onGroup,
   onTemplate,
+  onPart,
 }: {
   width: number;
   open: boolean;
   /** The card's field alone, no row over it: no rule above it. */
   alone?: boolean;
-  /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`). */
-  seed?: { text: string; n: number } | null;
+  /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`) - or words it was opened with, entered once too (`enter`). */
+  seed?: { text: string; n: number; enter?: true } | null;
+  /** The words it was opened with not drawn as they were entered: something of them is said, or there is a choice to make. */
+  onWaits?: () => void;
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   onNamed?: (label: string) => void;
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
@@ -594,6 +617,7 @@ function SmilesField({
   onOutput?: (text: string) => void;
   onGroup?: GroupTyped;
   onTemplate?: TemplateTyped;
+  onPart?: PartTyped;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -615,16 +639,16 @@ function SmilesField({
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
-  const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate), [text, named, onGroup, onTemplate]);
+  const { readings, group, refused, beside } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart), [text, named, onGroup, onTemplate, onPart]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
-  const finders = onFound ? pluginsFilling(NAMES_ROLE) : [];
+  const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
   const offline = useNetwork((n) => n.offline);
   // (those known not to be added - taken away, or their set-up not done - left out; none else, and the lookup is offered as such: nothing asked of the network for it)
   const readers = useReaders((r) => r.state);
   const away = (id: string) => readers[id] === "absent" || readers[id] === "removing";
-  const reach = fit.filter((p) => !away(p.id));
-  const finderAway = fit.length > 0 && !reach.length;
+  // (what the row says, and who can answer now - offline, a dictionary on this computer all the same: chem/nameLookupRun)
+  const row = lookUpRow(text.trim(), fit, away, offline);
   // (a group typed is no name to look up)
   const lookable = fit.length > 0 && text.trim().length > 0 && !group && !refused;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
@@ -639,10 +663,10 @@ function SmilesField({
   const [pick, setPick] = useState(0);
   const answers = looked && "answers" in looked ? looked.answers : null;
   // (a name typed that only a look-up reads: what looks it up started now, before it is sent - nothing goes out: chem/nameLookupRun)
-  const early = lookupChosen && !offered.length && !offline ? reach : null;
+  const early = lookupChosen && !offered.length ? row.now : null;
   const earlyIds = early?.map((p) => p.id).join(" ") ?? "";
   useEffect(() => {
-    if (earlyIds) readyToLookUp(pluginsFilling(NAMES_ROLE).filter((p) => earlyIds.split(" ").includes(p.id)));
+    if (earlyIds) readyToLookUp(nameFinders().filter((p) => earlyIds.split(" ").includes(p.id)));
   }, [earlyIds]);
   const all = useMemo(() => (answers ? foundIn(answers) : []), [answers]);
   // (offered to choose from: several - or one, where another could not be looked up now: chem/nameLookup `onlyFound`)
@@ -718,10 +742,10 @@ function SmilesField({
         setBusy(false);
       });
   };
-  /** The text looked up at every plugin that takes it, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
+  /** The text looked up at the plugins that take it, in turn, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
   const lookUp = (name: string) => {
-    const asking = fitting(name, finders).filter((p) => !away(p.id));
-    if (!asking.length || offline) return;
+    const { asking, now } = lookUpRow(name, fitting(name, finders), away, offline);
+    if (!now.length) return;
     const mine = ++asked.current;
     setError(null);
     setNeeds(null);
@@ -729,7 +753,8 @@ function SmilesField({
     setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
       name,
-      asking.map((p) => ({ name: p.name, purpose: lookupPurpose(p.id, lookupHosts(p)) })),
+      // (offline, a service is asked too, after a dictionary that has nothing: its answer says that it needs the network)
+      lookUpAsked(now),
       (signal) => lookUpNames(asking, name, undefined, signal),
       ask,
       () => asked.current === mine,
@@ -753,6 +778,36 @@ function SmilesField({
   const going = !!looked && "going" in looked;
   // (the lines under the field, each said once here: the services with none by this name, together; each error)
   const said = answers ? answersSaid(answers) : null;
+  /** What Enter does: what the text reads as, drawn or put down, or looked up. */
+  const enter = () => {
+    const smiles = text.trim();
+    // (a group refused: nothing drawn - its chip says why)
+    if (!smiles || busy || going || reading.current || refused) return;
+    const does = enterDoes(shown, choice, !!several, group);
+    if (does === "group" && group) onGroup!.draw(group);
+    else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
+    else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
+    else if (does === "spiro" && chosen?.as === "ring") onGroup!.draw(chosen);
+    else if (does === "beside" && chosen?.as === "label") onGroup!.draw(chosen);
+    else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
+    else if (does === "look up") lookUp(smiles);
+    else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
+    else read(smiles);
+  };
+  // (words it was opened with, entered once they stand in the field: read as typed ones are - but nothing goes out on its own, and of
+  //  several readings none is taken for the chemist: those wait there for a choice and for Enter)
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!seed?.enter || entered.current || text !== seed.text) return;
+    entered.current = true;
+    if (offered.length < 2 && !lookupChosen) enter();
+    // (nothing entered: there is a choice to make, or what cannot be put there to say)
+    if (offered.length >= 2 || lookupChosen || refused) onWaits?.();
+  });
+  // (and what could not be drawn is said)
+  useEffect(() => {
+    if (error || needs) onWaits?.();
+  }, [error, needs, onWaits]);
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
   const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
@@ -764,16 +819,7 @@ function SmilesField({
       style={{ width }}
       onSubmit={(e) => {
         e.preventDefault();
-        const smiles = text.trim();
-        // (a group refused: nothing drawn - its chip says why)
-        if (!smiles || busy || going || reading.current || refused) return;
-        const does = enterDoes(shown, choice, !!several, group);
-        if (does === "group" && group) onGroup!.draw(group);
-        else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
-        else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
-        else if (does === "look up") lookUp(smiles);
-        else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
-        else read(smiles);
+        enter();
       }}
     >
       <input
@@ -824,10 +870,10 @@ function SmilesField({
           lookup={
             lookable
               ? {
-                  text: going ? "Looking up…" : offline ? offlineSaid(reach.length ? reach : fit) : finderAway ? notAddedSaid(fit) : `Look up “${text.trim()}” at ${listSaid(reach.map((p) => p.name))}`,
-                  typed: going || offline || finderAway ? undefined : text.trim(),
+                  text: going ? "Looking up…" : row.says,
+                  typed: going || !row.now.length ? undefined : text.trim(),
                   chosen: lookupChosen,
-                  dim: (offline || finderAway) && !going,
+                  dim: !row.now.length && !going,
                   since: looked && "going" in looked ? looked.since : undefined,
                   onStop: letGo,
                   onChoose: () => {
@@ -839,8 +885,9 @@ function SmilesField({
           }
         />
       </Under>
-      {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing) */}
-      <Under shown={!!refused && !several}>{refused && <RefusedChip refused={refused} />}</Under>
+      {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing; and why a
+          ring with the atom in it is not offered beside the one joined to it, which Enter draws) */}
+      <Under shown={!!(refused ?? beside) && !several}>{(refused || beside) && <RefusedChip refused={(refused ?? beside)!} />}</Under>
       <Under shown={!!several && !!answers}>
         {several && answers && (
           <FoundRows
@@ -1025,9 +1072,16 @@ export function DrawAs({
   // (the typed text inside the lookup's words, where they hold it: shortened first, the words about it kept whole)
   const quoted = lookup?.typed ? lookup.text.indexOf(`“${lookup.typed}”`) : -1;
   const at = quoted < 0 ? -1 : quoted + 1;
+  const line = useRef<HTMLDivElement>(null);
+  const place = chosen ? offered.indexOf(chosen) : offered.length;
+  useEffect(() => {
+    const on = line.current?.children[place];
+    if (on instanceof HTMLElement) line.current!.scrollTo?.({ left: on.offsetLeft - line.current!.offsetLeft - (line.current!.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [place]);
   return (
     // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
-    <div role="radiogroup" aria-label="Draw as" className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
+    // (and the one the keys choose brought along into it, where the readings are more than fit: the residues of one number)
+    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part") ? "Select or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
       {offered.map((r, i) => (
         <button
           key={i}
@@ -1039,7 +1093,8 @@ export function DrawAs({
           // (the field keeps the keys: Enter still draws)
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoose(i)}
-          className={`h-6 max-w-full truncate rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${r === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+          // (a residue's name kept whole: one shortened is another's too)
+          className={`h-6 max-w-full truncate rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${r.as === "part" ? "shrink-0" : ""} ${r === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
         >
           {/* (what it shows and what it is named by, from one place: ./quickAddSmiles `readingParts`; a label that is its formula, PdCl2, said once) */}
           <ReadingShown r={r} />

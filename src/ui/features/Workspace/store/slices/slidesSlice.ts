@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { EditorState, Slide } from "../types";
+import type { Drawn, EditorState, Presenting, Slide, SlideChange, SlideStep, StepMotion, Thing } from "../types";
 import { arrowsIn, cyclesIn, inBox, molecules3dIn } from "../../utils/selection";
 import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
@@ -12,6 +12,15 @@ import { conversationsIn } from "../../conversation/selected";
 import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
+import { besideItsCopy, besideSlide, endsWith, morphOffered, paired, pairingOf, turnedRound, unpaired } from "../../presenting/pairs";
+import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingLists, thingOpened } from "../../presenting/slideSteps";
+import { oneSeenFor, seenFor } from "../../presenting/stepsOnStacks";
+import { groupOfThings, stepTargets } from "../../presenting/stepThings";
+import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
+import { centredAt, middleOf as middleOfPart } from "../../utils/copyPaste";
+import { partTaken } from "../../utils/partTaken";
+import { groupSelection } from "../../utils/smartSelect";
+import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
 import { freeOrbitals } from "../../../../../lib/chem/relation";
@@ -25,6 +34,13 @@ type GetState = StoreApi<EditorState>["getState"];
  * under the pointer and the talk being given from them, the view's.
  */
 export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+  const gone = (to: (p: Presenting, slides: readonly Slide[]) => Presenting) =>
+    set((prev: EditorState) => {
+      const presenting = prev.presenting && to(prev.presenting, prev.slides);
+      if (!presenting || presenting === prev.presenting) return prev;
+      // (a pen's writing over the slide goes as the slide does)
+      return { ...prev, presenting, ...(presenting.at !== prev.presenting!.at ? { talkInk: [] } : {}) };
+    });
   return {
     setHoveredSlide: (id: number | null) => set((prev: EditorState) => (prev.hoveredSlide === id ? prev : { ...prev, hoveredSlide: id })),
     // (only those on the page, as pictures)
@@ -99,6 +115,73 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       if (doc.edit(get().slides.find((x) => x.id === id)?.paper ? "delete print frame" : "delete slide", (d) => ops.removeSlides(d, [id])))
         set((prev: EditorState) => ({ ...prev, hoveredSlide: prev.hoveredSlide === id ? null : prev.hoveredSlide }));
     },
+    setSlideSeen: (id: number | null) => set((prev: EditorState) => (prev.slideSeen === id ? prev : { ...prev, slideSeen: id })),
+    // (over what the column showed, as a conversation is; back to it as the list is closed)
+    showStepList: (shown: boolean) =>
+      set((prev: EditorState) => {
+        if (shown) return { ...prev, stepListShown: true, textsOpen: true, conversationShown: null, setTableShown: null, pdfShown: null };
+        const nothing = prev.pdfShown == null && prev.setTableShown == null && !prev.texts.some((t) => t.id === prev.textShown && t.reading !== false) && !prev.textsLost.some((t) => t.id === prev.textShown);
+        return { ...prev, stepListShown: false, ...(nothing ? { textsOpen: false } : {}) };
+      }),
+    addStepsForSelection: (motion: StepMotion, view: ShowBox | null) => {
+      const on = stepTargets(get(), view);
+      return on.length > 0 && doc.edit(on.length > 1 ? "add steps" : "add step", (d) => on.reduce((next, { slide, things }) => addSlideStep(next, slide, { motion, things }), d));
+    },
+    changeSlideStep: (id: number, patch: Partial<Pick<SlideStep, "start" | "seconds" | "motion">>) =>
+      doc.edit(patch.seconds !== undefined ? "length of step" : patch.start !== undefined ? "start of step" : "motion of step", (d) => changeSlideStep(d, id, patch)),
+    orderSlideStep: (id: number, to: number) => doc.edit("reorder steps", (d) => orderSlideStep(d, id, to)),
+    removeSlideStep: (id: number) => doc.edit("delete step", (d) => removeSlideStep(d, id)),
+    changeToSlide: (id: number, change: SlideChange | null) => doc.edit("change of slide", (d) => changeToSlide(d, id, change)),
+    noteSlide: (id: number, notes: string) => doc.edit("edit notes", (d) => ops.noteSlide(d, id, notes), { coalesceKey: `slide-notes:${id}` }),
+    selectThings: (things: readonly Thing[]) => set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, things.flatMap(seenFor(prev))), null) })),
+    morphSelected: (view: ShowBox | null) => {
+      const on = morphOffered(get(), view, true);
+      if (on && "from" in on) set((prev: EditorState) => ({ ...prev, morphFrom: on.from }));
+      else if (on) doc.edit("add morph", (d) => paired(d, on.pairs, oneSeenFor(get())));
+    },
+    morphInto: (into: Thing, view: ShowBox | null) => {
+      const st = get();
+      const pair = st.morphFrom && pairingOf(st, st.morphFrom, into, view, true);
+      st.dropMorph();
+      if (pair) doc.edit("add morph", (d) => paired(d, [pair], oneSeenFor(st)));
+    },
+    dropMorph: () => set((prev: EditorState) => (prev.morphFrom ? { ...prev, morphFrom: null } : prev)),
+    swapMorph: (step: number) => doc.edit("swap morph", (d) => turnedRound(d, step)),
+    removeSlidePair: (slide: number, at: number) => doc.edit("delete morph", (d) => unpaired(d, slide, at)),
+    duplicateSlide: (id: number) => {
+      const st = get();
+      const slide = st.slides.find((s) => s.id === id && !s.paper);
+      if (!slide) return null;
+      // (what is seen on it once its steps are done, and a workflow's parts, as a copy takes them - the selection left as it is until then)
+      const things = endsWith(st, slide);
+      const b = boxOf(slide);
+      const flow = flowIn(st, "box", [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]);
+      const taken = partTaken({ ...st, ...groupSelection({ ...groupOfThings(st, things), ...flow, slides: [id] }, null) });
+      const part = taken?.part;
+      const middle = part && middleOfPart(part);
+      if (!middle) return null;
+      const { steps: _steps, change: _change, ...bare } = slide;
+      const to = besideSlide(st, slide);
+      const put: Drawn = centredAt({ ...part, slides: [bare] }, { x: middle.x + to.x - slide.x, y: middle.y + to.y - slide.y });
+      const before = doc.getState();
+      const [start, copy] = [before.nextId, before.nextSlideId ?? 1];
+      st.pasteModel(put, "duplicate slide");
+      if (!get().slides.some((s) => s.id === copy)) return null;
+      // (its atoms are numbered on from `start`, in the part's order, and each other thing put down in its place among its kind - of a
+      //  kind of which any could not be, none is known: store/slices/modelSlice)
+      const atoms = new Map(part.atoms.map((a, i) => [a.id, start + i]));
+      const lists = thingLists(doc.getState(), before);
+      const all = lists.picture.length === (part.pictures?.length ?? 0) && lists.text.length === (part.sheets?.length ?? 0);
+      const opened = thingOpened((atom) => atoms.get(atom), all ? lists : { ...lists, picture: [], text: [] });
+      const copied = things.flatMap((from) => {
+        const at = taken.at?.(from);
+        const into = at && opened(at);
+        return into ? [{ from, into }] : [];
+      });
+      doc.edit("duplicate slide", (d) => besideItsCopy(d, id, copy, copied, oneSeenFor(st)), { joinTop: true, onto: doc.getState() });
+      get().requestShow(boxOf({ ...slide, ...to }));
+      return copy;
+    },
     // (a talk: begun at a slide, gone on to another, ended - the view's, never a step to undo)
     present: (from: number) => {
       const st = get();
@@ -112,12 +195,10 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       // (and no pen's card over the talk: a pen writes over the slide as it is)
       set((prev: EditorState) => ({ ...prev, presenting: { at: Math.max(0, Math.min(n - 1, from)) }, talkInk: [], inkMode: null }));
     },
-    presentAt: (at: number) =>
-      set((prev: EditorState) => {
-        if (!prev.presenting || at < 0 || at >= talkOf(prev.slides).length || at === prev.presenting.at) return prev;
-        // (a pen's writing over the slide goes as the slide does)
-        return { ...prev, presenting: { at }, talkInk: [] };
-      }),
+    presentAt: (at: number) => gone((p, slides) => goneTo(p, slides, at)),
+    presentOn: () => gone(goneOn),
+    presentBack: () => gone(goneBack),
+    presentCome: () => gone(hasCome),
     endPresenting: () => set((prev: EditorState) => (prev.presenting ? { ...prev, presenting: null, talkInk: [] } : prev)),
   };
 }

@@ -19,6 +19,8 @@ const SAID: Readonly<Record<string, string>> = {
   "turn selection": "turn",
   "size text": "change text size",
   "label side": "change label side",
+  "label weight": "change label weight",
+  "put brackets": "add brackets",
   "paper of print frame": "change paper",
 };
 

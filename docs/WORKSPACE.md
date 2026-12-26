@@ -444,14 +444,20 @@ Taken while stage 1 was built, on 2026-10-03:
     the version after 0.1.26. A file from before has none: what it
     states is kept with the first change made to it, and nothing is said
     for that. One that does not read whole, or names an atom the drawing
-    has not, is left out and read again.
+    has not, is left out and read again. How the donors of a centre of five
+    or six stand (`about`) is such a field, with no new version: a file
+    without it is read by its wedges, and a step's record of a structure
+    that states it, given before Meno read it, is made that structure's as
+    the file opens (`utils/handsSettled.ts`).
   - Save is the icon in the title bar, between Undo and Settings, and
     Ctrl/Cmd+S. Held, or right-clicked, it opens a small menu under it,
     eased in and out as the app's menus are: *Save*, *Save As…*
     (Ctrl/Cmd+Shift+S) and *Open…* (Ctrl/Cmd+O), each with its keys - Save
     and Save As… shown but not to be chosen where the tab in front is no
     workspace (the maintainer: they had been on the menu on empty space,
-    among the page's own; `layouts/SaveButton`).
+    among the page's own; `layouts/SaveButton`). Where the workspace has
+    slides, *Slides as PDF…* stands above *Open…* (docs/PRESENTING.md,
+    *Slides as a PDF*).
   - Save and Save As write `.meno`, and nothing else (since 2026-10-06,
     #151; before, with 3D molecules on the canvas, Save offered a
     workspace or an SD file). Other kinds are written by *Export…*, on
@@ -459,7 +465,9 @@ Taken while stage 1 was built, on 2026-10-03:
     (`lib/io/writers.ts`), and, for molecules in 3D, what the plugins
     added write. An SD file holds each 3D molecule as a record in 3D
     beside the drawing, in the frame shown or every frame a record; a PDB
-    file holds the molecules in 3D alone.
+    file holds the molecules in 3D alone, an entry's atoms in their
+    residues and chains as its own file has them (docs/FILE-IO.md, *What is
+    written*).
 - **Calculation readers** (the maintainer): reading what calculation
   programs write is to be plugins, added and removed online. Meno itself
   reads geometry. The one reader so far, energies on an XYZ file's comment
@@ -533,7 +541,8 @@ Taken on 2026-10-07:
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
     moving with it and what was seen whole kept whole, and the PDFs read
-    there are named among its texts (docs/PDF.md, step 2).
+    there are named among its texts (docs/PDF.md, step 2); the steps of the
+    talk's slides are listed there too (docs/PRESENTING.md, *Steps*).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as
@@ -665,7 +674,13 @@ Taken on 2026-10-13:
   - **each once**, by Meno's one definition (WORKFLOWS.md, *The same
     conformer*), each against those kept before it, how many set aside and
     within what said with how they were made (*The same*, *The same
-    within*);
+    within*). Where rings were held over a metal (PLUGINS.md), the model has
+    nothing between the pieces the metal holds: how a free ring is turned
+    about it is no result of the method, and tells no two apart. Each piece,
+    with its metal, is compared by itself, on the same 0.01 Å
+    (`chem/heldPieces`), and *The same within* says so:
+    2-methylferrocenecarbaldehyde has the four conformers its CHO and its
+    methyl give it, and its search ends at the round that brings no other;
   - **laid over the first** by their heavy atoms, turned and moved, never
     reflected - of a search that goes on, over what it first showed
     (*As its search goes on*);
@@ -847,9 +862,14 @@ Taken on 2026-10-13:
   star at the ring's centre, ENDPTS its atoms, ATTACH=ALL - however it is
   drawn: a haptic bond; a label on the metal that names a ligand bound so
   in a complex (Cp, allyl - and CO, NH3 and the rest of the ligands named
-  only in a complex, as those ligands); or a ring with a bond from the metal
-  to each of its atoms (ferrocene by hand). The plugin holds each of its
-  atoms at the covalent length plus 0.15 Å from the metal, counts a ring of
+  only in a complex, as those ligands); or a ring, a chain or an alkene with
+  a bond from the metal to each of its atoms (ferrocene by hand;
+  lib/chem/perception/faceOn), its double bonds given it where it is drawn
+  with single bonds alone. Each of its
+  atoms is held at the covalent length plus 0.15 Å from the metal - plus
+  0.5 Å from a metal of the p block, Tl, In, Sn or Pb, which binds a ring in
+  its low oxidation state, further out - a main-group metal's ring as a
+  transition metal's (magnesocene's Mg-C 2.29 Å). The plugin counts a ring of
   five or a chain of three drawn neutral as the cyclopentadienide or allyl
   anion it is bound as (not a CH2, nor radical carbons), and gives no
   energies; the star is no atom of the molecule in 3D. Two rings of one
@@ -875,6 +895,25 @@ Taken on 2026-10-13:
     and what it was made from takes in the labels bonded to its atoms
     (utils/drawnLink `signatureOf`), on making and since. Before, Cp2Fe
     and PtCl2(cod) drawn with labels said *Its drawing has changed* at once.
+  - What its drawing says of itself, for *Its drawing has changed*
+    (`signatureOf`): its atoms with their charges and masses, its bonds,
+    each configuration it states - and what makes it another compound with
+    all those the same (`moreSaid`): an atom's unpaired electrons, a
+    valence it is given, a pair lent (an arrow and a coordination line are
+    one), which centres are an AND or an OR group together (not the
+    group's number), and the face of a ring of unlike groups its metal is
+    on, so that such a ferrocene mirrored is a change. An atom map holds
+    the same of its reaction. A workspace saved before told the first part
+    only. Its ties are compared by that (`signedAs`), so none is lost, and
+    are said whole as it is opened (`signedAnew`): a radical drawn from
+    then on is a change. That they are said whole stands in each of them,
+    also where there is nothing more to say, or the two could not be told
+    apart. A step's key keeps the first part as it was (`structureText`).
+- **The isotopes drawn are its isotopes** (chem/make3d `moleculeOf`): a 13C, a
+  D or a T of the drawing, and those of a label drawn out for it (CD3, OD),
+  as the block that was asked with names them (MASS=), since the program that
+  makes the places answers with elements alone; a file written of the 3D
+  structure says them. Known answers: made3d.test.ts, make3d.test.ts.
 - **A 3D structure made from a drawing is a starting geometry**
   (the maintainer, 2026-10-18): embedded and tidied by a force field, with
   only what that force field cannot say held - a metal's bonds at their
@@ -1028,8 +1067,10 @@ Taken on 2026-10-13:
   Where R and S are shown on a molecule, a unit it shows none on though
   it is one is said in its card, under *Stereo*, in the drawing's words:
   "No R or S: its groups lie nearly in a plane here." where its places
-  give it no sense (its volume under the flat bound, never a sign
-  guessed), "No R or S: this N does not keep a configuration." for an N
+  do not show a sense clearly (its groups' directions span a quarter of an
+  ideal centre's volume or less, never a sign guessed; a double bond whose
+  two ends are turned within 30 degrees of a right angle has no E or Z in
+  the same way, for turned on a little its places would show the other), "No R or S: this N does not keep a configuration." for an N
   that exchanges its H (as the drawing's tip says it), "No Ra or Sa: the
   groups at its two ends lie nearly in one plane here." for an allene
   whose places give it no hand, and the drawing's
@@ -1065,7 +1106,8 @@ Taken on 2026-10-13:
   Pasted with its drawing, it is tied to the pasted drawing.
 - **And back.** *Draw as formula*: a molecule in 3D with no drawing is
   drawn by Meno's engine, wedged as it is in 3D, its bonds' orders found
-  where a file of coordinates gave none, and tied to it.
+  where a file of coordinates gave none, and tied to it - with no plugin
+  set up (*A drawing of a molecule in 3D*, below).
 - **Conformer sets.** Each conformer's share at room temperature
   (Boltzmann) stands beside its energy; *Show all conformers* draws the
   others with the one shown (`utils/together3d.ts`,
@@ -1619,7 +1661,7 @@ what it converts, the style's place and its card, and the molecules in
   |---|---|---|
   | A structure in 2D: atoms joined by bonds, a stack's records as one | atoms' x, y | its middle (of its box) times k; its atoms keep their offsets from it, so it keeps its size in units and its bonds print at the new length. Bonds, abbreviations, brackets, ring circles and electron arrows go with its atoms |
   | A molecule in 3D | `at`, `turn` | bodies - molecules whose spheres (each its look's reach, about its place and height) touch or overlap, turned together or not - move by their middle times k, keeping their offsets, heights and turns; a molecule keeps its size in units (1.5 Å is a drawn bond in every style) |
-  | A reaction arrow | x, y, length, corners' `across` | times k; its heads, weight and stroke are the style's as it is drawn |
+  | A reaction arrow | x, y, length, the `across` of its corners and of its branches' corners and points | times k; its heads, weight and stroke are the style's as it is drawn |
   | A "+" | x, y | times k; its size is the style's |
   | Words | x, y, `width` | times k; their size in pt is kept - words given none, at the old style's labels' size, keep that as their own where the new style's labels differ |
   | A slide, a picture | x, y, w, h | times k; a picture's turn is kept |
@@ -1978,6 +2020,11 @@ it, in `features/Workspace/pageGl/`:
   (`workflowMarks`): an Enumerate step's positions, a structure's number
   with how it was made in the tip. Frames under cards
   under chips under ports, all over the molecules, as their HTML lay.
+- **What a step asks** (`questionCard`, drawn by components/QuestionCard2D):
+  a card under the step's (WORKFLOWS.md, *A step that asks*), over the steps'
+  cards and under the molecules' chips. Its rows' structures are drawn by the
+  drawing's own layers, before every molecule in 3D (components/
+  CardDrawing2D); an open row's choices are HTML over it.
 - **Measurements' values** (`valueChip`, `valueChips`, components/ValueChips3D):
   each a chip as its HTML was - white at 90 %, the page's hairline round
   it, its number in Plex at 11 page pixels on an 18 px line, 6 px either
@@ -2393,6 +2440,39 @@ slowing it - and in the pictures made of it.
   costing nothing, the shadows, which would cost 22 to 44 ms more, faded
   there. Panning casts no shadow again.
 
+## A forming bond
+
+A bond forming or breaking in a transition state is marked by the chemist
+(`Molecule3D.forming`): nothing is guessed from a distance, and no distance
+is too long or too short for one.
+
+- **Putting it on.** Two atoms of one molecule in 3D selected, *Forming
+  bond* in the right-click menu, after *Measure distance* and *Set
+  distance…*; on two atoms marked so already, *Remove forming bond* stands in
+  its place. Two atoms that are bonded, or a bond selected, take it alike - a
+  breaking bond is the same mark - and the bond is then drawn so instead
+  of by its own lines. Each is one step to undo.
+- **How it looks.** A stick as thick as the style's bonds, coloured as
+  they are - by its atoms, half and half, where the style colours them so -
+  cut into four dashes with a gap at its middle, from the one ball to the
+  other (`utils/molecule3d` `drawnBonds`, `bondLines`). It is made of the
+  bonds' own sticks, so that balls hide it, and the style's line, shade,
+  shadow and depth fade are on it, as on a bond. The four dashes grow and
+  shrink with the distance: along a path none comes or goes.
+- **What it is not.** A mark of the picture alone. The molecule's own
+  bonds and their orders, its formula, its SMILES, its identity, its
+  hydrogens, what a file of another format is written with and what a step
+  or a calculation is given are as they are without it.
+- **What it goes with.** Its two atoms: numbered anew as others are deleted
+  or a part is taken, gone with either of them; with a copy, in the file
+  (an optional list of pairs of atoms, one that does not read left out and
+  said), in every conformer or frame alike, on a slide, on its way to another
+  molecule in a talk, and in a picture, a film and what a render is given.
+  What a step makes of the molecule is another molecule, without it.
+- **Its distance** is measured as any other. Measured along a forming bond
+  it has no thin line of its own - the stick is that - and its value stands
+  beside the stick, not on it.
+
 ## Editing in 3D
 
 Built on 2026-10-10, as proposed to the maintainer and agreed:
@@ -2611,7 +2691,14 @@ reading in Meno is.
   C-terminal end; a 0.5 Å tube elsewhere, and all along a nucleic acid.
 - **Colour.** By helix and strand (muted rose and yellow, the rest grey),
   by chain, or along the sequence from blue to red: Settings, Molecules in
-  3D, *Every style*, *Ribbons*.
+  3D, *Every style*, *Ribbons*. A chain can be given a colour of its own:
+  *Ribbon colour of chain A…*, on the menu of atoms selected in it, opens
+  the card of colours a drawing's parts have, with one row, *Ribbon*; no
+  colour gives it back to the style. The colour is the ribbon's alone, not
+  the atoms', and is kept with what else is chosen of that chain in that
+  look (`ribbonsBy`): hiding the ribbon and showing it again keeps it. In a
+  superposition it is drawn in place of the structure's own colour, since
+  it was given to that chain.
 - **With the styles.** Each style says how it draws a PDB entry's chains:
   as ribbons - what is bound to them (ligands, ions) as atoms, with the
   side chains of the residues within 4.5 Å of them, drawn from their alpha
@@ -2666,10 +2753,11 @@ reading in Meno is.
   its `share/top/residuetypes.dat`); WAT, Amber's, as tleap writes it (its
   tutorial *Adding Water and Ions with tleap*:
   https://ambermd.org/tutorials/advanced/tutorial8/loop4.php;
-  `residuetypes.dat`); and TIP, CHARMM's TIP3 as a PDB file's residue
-  name (columns 18-20) reads it, and its TIP4 and TIP5 (CHARMM's *io*
+  `residuetypes.dat`); and CHARMM's TIP3, TIP4 and TIP5 (CHARMM's *io*
   documentation: https://academiccharmm.org/documentation/version/c48b2/io;
-  `residuetypes.dat`). The atoms are asked as well because SOL is also a
+  `residuetypes.dat`), their fourth letter read with the format's three
+  (docs/FILE-IO.md, *What is read*) - or TIP, of a file that has three, and
+  of a workspace saved before the fourth was read. The atoms are asked as well because SOL is also a
   dictionary component, L-sorbose. Names that are components and no
   program documents as water are never water: T3P (thymidine
   3'-phosphate), SPC, T4P, T5P, OHH and T3H (all in
@@ -2691,6 +2779,84 @@ reading in Meno is.
   (the bitmap), with the atoms shown with them; where there is no WebGL, as
   sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
+
+## Selecting in an entry
+
+A residue, a ligand or a chain of a PDB entry is selected by name instead of
+atom by atom, and what is selected is taken by itself. Atoms are the
+selection in 3D, here too: a residue selected is its atoms, and everything
+that is done to atoms selected - their numbers, their ribbon and their atoms
+shown or hidden - is done to them.
+
+- **Pointing.** An atom of an entry says beside it what it is, once pointed
+  at a moment: *HIS 87 (A) NE2* - its residue, its chain and its own name in
+  the file. A bond says its residue, or both. Where a calculation gave the
+  atom values, the card has those, as on any molecule. Of a molecule that is
+  no entry nothing is said.
+- **From the menu.** The menu of atoms selected in an entry has a row,
+  *Select*, whose choices open in place (utils/selectRow): what the atoms
+  are of (*HIS 87*, or *3 residues*), the *Whole ligand* where they are part
+  of one of several residues, what is *Near HIS 87*, and *Chain A* - or, of
+  water, *All water*. The menu stays open on the new selection, so that the
+  rows below it then act on that. The choices are those of the atoms the
+  menu was opened on, so another can be taken instead.
+  - *Near* is every residue, ligand and ion with an atom within 4.5 Å of
+    one of theirs in the frame shown, water and the residue itself left out:
+    the reach by which an entry opens with its side chains near what is
+    bound (`POCKET_REACH`).
+  - *A chain* is every residue the file gives its letter: the polymer, and
+    the ligands, ions and water numbered with it.
+  - *A residue's hydrogens* are its own wherever the file lists them, after
+    all its other atoms too (`ownResidues`, lib/chem/biopolymer): each is of
+    the residue of its name, number and chain with the atom nearest to it,
+    within 2.5 Å. One that fits none so - of another name, or far from every
+    atom of its residue - stays as the file lists it, a residue of hydrogens
+    alone.
+- **By name.** Typed in Quick Add's field, opened by Space pressed twice or
+  by a double-click (`partsNamed`, utils/entryTyped): a residue's number
+  (57), with its name (HIS 57, or H57), its chain (A 57) or both, in any
+  order, an insertion code after the number (100A); a residue's or a
+  ligand's name alone (HEM), every one of them or each; *chain B*; *water*;
+  *ligand*. What was found is named under the field, the likeliest first,
+  six at the most, and Enter selects it and brings it into view where it is
+  not seen whole; the entry is not turned.
+  - *Which entry.* The one with atoms selected, the one selected, or the one
+    under the pointer as Space is pressed: its parts then come before
+    anything else the text may be, those of the chain selected or pointed
+    at first. Otherwise the only entry on the page, its parts after the
+    rest, so that a structure's name still draws it. With an atom or a bond
+    of the drawing selected or under the pointer, the field is the
+    drawing's.
+  - *One letter* is an element's before it is a chain's: C draws methane,
+    and *chain C* is the chain.
+- **Copied, cut, deleted.** On atoms selected in an entry the menu's
+  icons, the keys and the Edit menu act on those alone (utils/partOf3d). A
+  copy is a molecule of its own, named by what it is of (*HEM 142 (A)*),
+  turned and drawn as it was in the entry; one without a chain's backbone
+  atoms is an ordinary molecule. Bond orders not known in the entry are not
+  known in it, and those of a residue taken from its chain with no other
+  beside it, or left so by a deletion, are its chain's: known only where
+  the chain's were given, whatever its ligands' are. Where a chain is cut,
+  what is left of it neither begins nor ends there: the card of its
+  hydrogens names the residue as beside a gap or an end not in the entry,
+  and puts nothing on the atom the next one was bonded to (`goingOn`).
+  After a deletion what is left stands where it stood, a
+  ligand's pocket still drawn with the ligand gone, and measurements of
+  atoms deleted go with them. All of it deleted, the molecule goes. Each is
+  one step to undo. A cut takes nothing from an entry that was changed
+  while the copy was made, and says so: other atoms may have those places.
+  - *A result is never edited* (*Editing in 3D*, above): from an entry with
+    several models, or a trajectory, what is deleted is deleted from a copy
+    of the frame shown, set beside it.
+  - *Only of an entry.* In any other molecule Delete takes the molecule
+    under the pointer, as before, and the menu of its atoms has no icons:
+    what it is made of is its drawing's business.
+- **In a superposition** (below) what is picked is picked in the one
+  structure pointed at, and moves none of them. Its atoms are shown or
+  hidden, its chain's ribbon is coloured, and its atoms are deleted, in that
+  structure alone. After a deletion all of them stand where they stood, and
+  what is said of the fit follows (*Changed after*, below). What is copied
+  is laid on nothing.
 
 ## Superposition
 
@@ -3050,6 +3216,10 @@ same way.
   store's `model` back, which would drop the records out of sight. Save,
   Export and a document's link carry the whole drawing, the record each
   stack shows marked (`carriedDrawing`).
+- **As a step's input.** A set round a stack holds every record of it, in the
+  file's order: its count, its table and its step's state are read off the
+  whole drawing (`workflow/wholeFlow`), as a run reads it. Showing another
+  record changes nothing of what comes in.
 - **Edits keep it whole** (the document's `settle`, `settledRecords`). An
   atom drawn onto a record - bonded to it, however far along - is of that
   record; records bonded together become one. A stack left with one record
@@ -3077,20 +3247,19 @@ same way.
   symmetric core lies, the one that lies best, with what is outside it
   nearest what is outside the other's, then the one that moves its atoms
   least, so a ring turns the least it can.
-- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of
-  and the next share a core, each atom of it goes from where it stood to
-  where it stands in the next, the drawing turned as one the shorter way
-  round and what that leaves of each atom's way taken in a straight line;
-  what either has outside the core rides with it, turned as one with it.
-  The next comes in over the first half while the one let go of stays, and
-  that one fades over the second, so what the two share stays solid all the
-  way, and what differs grows in or fades where it rides. Records sharing
-  too little - or past 300 atoms, or 120 for a core - cross where they
-  stand, never growing or shrinking. Steps through a stack faster than one
-  can follow fade alone. Each record is drawn on a layer of its own in the
-  drawing's style, and the drawing draws the next once it is there. The
-  record shown is kept ready on that layer, out of sight, so its labels are
-  set when it goes.
+- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of and
+  the next share a core, the one is drawn becoming the other, as a talk draws
+  it (`utils/becoming`; docs/PRESENTING.md, *One thing becoming another*): what
+  the two share is one drawing all the way, each atom of it going from where it
+  stood to where it stands in the next, turned as one the shorter way round;
+  what only the first has goes first, and what only the next has comes last, so
+  no moment shows an atom with more bonds than it has in either. Records
+  sharing too little - or, where what they share does not lie in one place in
+  both, past 300 atoms, or 120 for a core - cross where they stand, never
+  growing or shrinking. Steps through a stack faster than one can follow fade
+  alone. Each record is drawn on a layer of its own in the drawing's style, and
+  the drawing draws the next once it is there. The record shown is kept ready
+  on that layer, out of sight, so its labels are set when it goes.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room
@@ -3146,6 +3315,11 @@ in a band, a pill or a line of words under or over it (the maintainer,
     while the structure is as the edit left it (EDITOR-2D.md, *When an
     edit changes a configuration*); and what the layout left marked
     (LAYOUT-2D.md, *When the layout cannot draw it right*).
+  - Brackets: a charge written at them that is not the charge of what is
+    inside, *2+ is written, but what is inside has the charge +*
+    (PRESENTING.md, *Brackets*).
+  - A structure in 2D something covers, a part of it or all: in grey, while
+    it does, and not in a talk (EDITOR-2D.md, *Front and back*).
   - A picture or a PDF that could not be had: *Could not be read from the
     workspace*, its cross kept (FILE-IO.md); a picture had whose image or
     film could not be opened: *Its image could not be opened*.
@@ -3206,19 +3380,276 @@ that draws a molecule in 3D as a formula). Pure logic in
   figure*). None where there is nothing to say. Every
   picture made of it (SVG, PNG, EMF) says them over it in words, centred
   over its highest atom, moved up or sideways only as far as it must to
-  stand clear of a measurement's value (*Measurements*, above).
+  stand clear of a measurement's value (*Measurements*, above) - but not
+  the slides' PDF (docs/PRESENTING.md, *Slides as a PDF*).
+- **A drawing of a molecule in 3D** (*Draw as formula*) is read by Meno
+  itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
+  out as a SMILES of the same compound is, by the same call, so the two
+  are one drawing.
+  - Its bonds' orders and charges are the molecule's own; where every bond
+    is single and its atoms have room for more, they are estimated from
+    its shape (`lib/chem/ordersFromGeometry`) and taken only where every
+    atom then has the hydrogens the molecule shows. Where they are not, a
+    plugin that draws one is asked if it is at hand; else the bonds are
+    drawn single, no charge is guessed, and Meno says the orders are
+    unknown. A molecule of oxygen is O=O, and it is said that it has two
+    unpaired electrons, which that does not say. A molecule of more than
+    750 atoms, hydrogens counted, is refused and the number said
+    (`chem/formulaReadOff` `MOST_DRAWN`): as many are read in 30 ms, or in
+    half a second where every carbon might be a stereocentre, and the time
+    grows by far more than the atoms. One of more than 150 is read in a
+    worker, while the page draws on. Each molecule of a file is read by
+    itself: one with no hydrogen beside one that has some, carbon monoxide
+    in water, is held to that it has none.
+  - **Its charge.** A neutral molecule before an ion: a reading of no net
+    charge is taken before any that has one - a nitro group's, an N-oxide's
+    or a zwitterion's charges make none. Where only one with a net charge
+    fits, and the file or its calculation gives none, that is always said,
+    of a common ion too: *Read with charge -1: the file gives none.* Where
+    the molecule without it has an odd number of electrons, *With none,
+    this is a radical.* is said after it: coordinates do not tell an
+    acetate from an acetyloxyl radical. A charge the file or its
+    calculation gives is used, and said where the reading has another. With
+    a metal, the metal's is what is said (below).
+  - **A salt's anion** beside its cation is read as what it is
+    (`lib/chem/loneIons`): a chloride, bromide or iodide, one atom with no
+    bond; a tetrafluoroborate, a hexafluorophosphate, a perchlorate. Its
+    charge is counted as if the file gave it, so that a hydrochloride has no
+    net charge and nothing is said; where the rest does not balance it, the
+    net charge is said as above. The other molecule is read as ever, but of
+    two readings with a charge the one that goes with the anion is taken:
+    methylene blue's cation, not the anion of the same atoms. A halogen
+    nearer to another atom than 0.7 A over a bond's length is leaving it or
+    coming to it, and is no ion; a hydrogen between a cation and a halide,
+    closer to the halide than 1.9 to 2.2 A, may be either's, and is told.
+    Where the other molecule cannot be read, neither is given a charge.
+    Other anions of no hydrogens - a sulfate, a phosphate, a cyanide - are
+    not told by their atoms alone, but by their valences, as any molecule
+    is: beside their cations they are read with their charges.
+  - **A metal held by two atoms of one group.** Sodium 2.3 A from both
+    oxygens of an acetate is 2.6 A from its carbon, as near as a bonded
+    atom may be to so large a metal, and a file's distances bond them. The
+    metal is held by the two, in the plane of the three: the line to the
+    atom between them is no bond (`heldBetween` in
+    `lib/chem/drawingFrom3d`), and goes as the orders are learnt. A ring's
+    atom between two nitrogens, with the metal on the ring's face, keeps
+    its own. An alkali or alkaline earth metal or a lanthanide has no line
+    to the middle atom of an anion however it stands to it, folded out of
+    that plane or held by one of its atoms or three: a carboxylate, a
+    nitrate, a sulfate, a phosphate, a perchlorate, a tetrafluoroborate, a
+    hexafluorophosphate, whose middle atom has every bond it can. Nor has
+    an alkali metal one to another such metal, each held by an atom that is
+    no metal: two sodiums across an alkoxide's oxygens. A bond of a metal
+    to an alkyl's, an aryl's or a carbonyl's carbon is none of these.
+  - An estimate is no answer where the lengths do not settle it
+    (`lib/chem/orderSettled`): where the same hydrogens fit a compound two
+    electrons away - a hydroquinone's dianion and its quinone, squarate,
+    croconate or rhodizonate and the ketone of as many C=O. It is said to be
+    unknown. A ring's lengths are placed between the two compounds' usual
+    ones: up to 0.4 of the way to the dianion's it is the ketone; a
+    diketone or quinone from 0.4 to 0.7 is drawn and told as not certain,
+    past 0.7 unknown; a ring of nothing but C=O is unknown past 0.4. Two
+    charges the same atoms do without - an amide written C(-O-)=N+ - go
+    together.
+  - A molecule with its polar hydrogens alone - a crystal structure's
+    ligand - is read with its carbons' hydrogens counted by their valence,
+    which leaves other compounds of the same atoms: a double bond more or
+    fewer, or elsewhere, or a proton away (succinic and fumaric acid, NADH
+    and NAD+, a ketone and its enolate). The reading is held against each of
+    them (`lib/chem/orderRivals`): every bond's length to the usual range
+    of its kind, a carbon's angle or its height off its neighbours' plane, a
+    double bond's twist, a charge, a ring's aromaticity - each weighed by
+    how poor the molecule's own places are, as its bonds show it. The one
+    that fits best is drawn; where another fits about as well, or a bond is
+    outside the range of the order it is drawn with (`lib/chem/lengthsOff`),
+    the atoms are told: *Bond orders not certain at 3 atoms: O1, C4 and C5*,
+    and they are selected on the formula. A double bond as long as a single
+    one is never taken, however flat its carbons lie: told. Told too is an
+    oxygen with no hydrogen on a carbon with no double bond, unless a metal
+    is on it: its ion is in no crystal by itself, and a C=O placed too far
+    from its carbon looks so.
+    The ranges are the usual ones of organic molecules; the weights and the
+    margin were set by measuring: over 79 neutral molecules with polar
+    hydrogens alone, their bonds taken by distance as an XYZ file's are,
+    each read four times with every atom moved at random by a standard
+    deviation of 0.02 A along each axis, 84.5% are right and nothing said,
+    12.3% right and told, and 3.2% said to be unknown; at 0.05 A 40.5%, 45.9%
+    and 7.6%, and 6.0% wrong and told. None is wrong and not told.
+  - With all its hydrogens each atom's valence is known - but a file may
+    lack one, or hold a carbene, a radical or an ion, which valences alone
+    make another compound of. So its places are asked as well.
+    An atom of two double bonds, or of a triple one, has its neighbours at
+    150 degrees or more (180, 163 in cyclonona-1,2-diene, 156 in
+    cyclooctyne; a carbene's 100 to 115): else the orders are unknown, as
+    benzyne's are. A bond outside the range of its order's length is told
+    (`lib/chem/lengthsOff`), as without them; so is a sulfur's or a
+    phosphorus's single bond to oxygen longer than 1.8 A (1.57 to 1.75), but
+    a sulfurane's: sulfur trioxide with a water beside it. A hydrogen on no atom, one
+    between two atoms bonded to both, and a hydrogen bond of 1.5 A or less
+    from a cation to an anion, whose proton either may have, are told at
+    those atoms.
+  - The compound two electrons away, or one: a ring system keeps its
+    hydrogens as it takes up electrons or gives them, and its lengths alone
+    change - cyclooctatetraene and its dianion, naphthalene and its radical
+    anion, a tetrathiafulvalene and its cations. For each conjugated part
+    of 5 to 48 atoms (`lib/chem/electronsNear`) the lengths a simple
+    molecular orbital calculation gives for the electrons read, and for one
+    and two more and fewer, are held against those of the molecule: where
+    another number fits clearly better, every atom of the part is told. A
+    force field's rings, their six bonds evened out, are not taken for an
+    ion's: the evened lengths are one more thing they are held against. A
+    metal's porphyrin is told so too, and is drawn as its oxidised ring with
+    four pairs lent, its two charges not given: a limit.
+  - Over 208 neutral molecules with all their hydrogens, their bonds taken
+    by distance as an XYZ file's are, each read four times with every atom
+    moved at random by a standard deviation of 0.02 A along each axis,
+    98.2% are right and nothing said, 0.8% right and told, 1.0% unknown; at
+    0.05 A 67.9%, 27.5% and 3.7%, and 0.8% wrong and told. None is wrong
+    and not told, up to 0.1 A; nor is one with any one of its hydrogens
+    taken away.
+  - A sheet of many fused rings is given up on early, as unknown: the
+    search for one conjugated part takes 30,000 steps at most (54 carbons
+    take 27,000; phthalocyanine 11,000).
+  - One with no hydrogens at all is still refused, as a skeleton, where an
+    atom of it would bear some (`lib/chem/skeleton`). One whose atoms would
+    bear none - carbon dioxide, a triiodide, a metal's carbonyls and
+    cyanides - has all it has, and its valences and electrons are held to
+    that as any other's: a triiodide is unknown, no chain of three
+    iodines, and a dicyanidocuprate's charge is said not to be given. So
+    is one held together by halides on two metals each unknown, with no
+    hydrogen in it: Rh2Cl2(CO)4, Al2Cl6.
+  - A ring or chain bound to a metal through all its atoms - ferrocene's
+    rings, benzene's on chromium, an allyl - is drawn bound at its middle.
+    Its atoms' bonds to the metal take none of their valence; an odd number
+    of them leaves one with no double bond, its hydrogens as they are, and
+    no charge is given. A carbonyl on a metal is written [C-]#[O+], as in a
+    complex's formula.
+  - Its centres, double bonds and allenes are read from where its atoms
+    are, and a flat square's or an octahedron's opposite donors; a donor
+    whole without its metal keeps a coordination bond. A configuration the
+    places do not show clearly - the bounds a SMILES laid on a molecule in
+    3D is held to, and its labels - is not drawn, whichever way they lean
+    (here and in the labels one three of a centre's four groups may be
+    flat, as beside a ring of three or four, where the other three agree,
+    but not the three without its hydrogen, which is most often put there
+    by a program, nor the three without a metal, which stands over a flat
+    ring or a double bond that it binds; a SMILES is refused by all four
+    threes only: `plainSenseAt`):
+    the bond or the centre is left open, as a drawing leaves one, and one
+    sentence says which: *C1 is nearly flat in 3D, and is drawn without a
+    configuration*; *C1=C2 is twisted nearly a right angle in 3D ...*; an
+    allene whose two ends' groups lie nearly in one plane. A cage's corners
+    that could be no other way are given no wedge (cubane, quinuclidine).
+    A C=N that moves with a hydrogen beside it, an amidoxime's, is drawn
+    with its groups on the sides they are on.
+  - What the drawing does not say of the molecule is said once, in words:
+    two rings held turned about the bond between them, where the other
+    turn is another molecule (three or more of the four places beside the
+    bond bear a group other than H and F; a ring's N with no double bond of
+    its own is an end as a carbon is, as in methaqualone; no barrier is
+    reckoned: a limit); a
+    metal's donors arranged in no flat square or octahedron; the way three
+    chelates turn round a metal; which face of a chain a metal is on, where
+    the other would be another molecule (a ring's is drawn, by its front
+    edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
+    where the drawing has none); a metal's charge (below); a charge
+    or multiplicity it was calculated with that the formula does not have.
+  - **Which face of a ring in 3D.** A structure drawn with its metal on one
+    of a ring's two unlike faces is made in 3D with it there. The toolkit
+    that makes conformers has no word for it and gives both, so each that
+    comes back is read (`chem/facesMade`), round by round, before any is
+    counted, ranked or shown. One with the other face at each such ring is
+    the mirror image, and is reflected, where nothing else in the structure
+    has a hand; where a centre or an axis has one, it is a diastereomer, and
+    set aside. *How it was made* says how many came as drawn, reflected and
+    set aside (*Ring face*). None with the face drawn: no 3D structure is
+    made, and it says so. So on the page, in a conversation and in a
+    workflow's step. A ring drawn flat asks for neither face, and keeps both.
+  - **A metal's charge** is not given by a file of coordinates (one metal,
+    in a calculation's output, is given what is left of the charge it was
+    run at). It is said not to be there where the metal has no bond, or
+    only pairs lent it, or its anions are beside it, or the electrons are
+    odd in number, or its bonds are not a neutral compound's
+    (`lib/chem/metalStates`): by its state, as many as a neutral compound
+    of it has (a tetrachloridozincate has four, a hexacyanidoferrate six;
+    two on an iron, a cobalt or a chromium that no carbon holds, or one on
+    a manganese, are as well a cation's of the next state); and, bound to
+    carbon, by its count of electrons, which is eighteen for a neutral
+    compound of groups 6 to 9, or sixteen with four donors in group 9 and
+    with five in group 8, one of them a carbonyl at most. With no carbon on
+    it but a nitrosyl in a line with it, it is an ion's where it would have
+    more than eighteen. The count is not asked of a metal bonded to
+    another or sharing a donor with one, nor of one in a state of four or
+    more with no carbonyl or cyanide on it.
+    A few neutral compounds of another count or state are said to lack a
+    charge too, their drawing right as it is: chromocene, RhMeCl2(PMe3)2,
+    the dihydride of an iridium's PCP pincer, CpRuCl(PMe3), FePh2(PMe3)2,
+    BiF5, and decacarbonyldimanganese, whose long bond between the two
+    metals is not found by distance.
+    What the atoms do not tell stays unsaid, and the ion is drawn as the
+    neutral compound: a sandwich of one electron more or fewer (ferrocenium
+    as ferrocene, bis(benzene)chromium's cation); a metal with as many
+    halides as a neutral compound of a higher state has (WCl6 and its
+    dianion, MoF6 and its anion, UCl6 and its dianion); a copper(II) of one
+    halide and three neutral donors in no flat square, as a copper(I)'s; a
+    zirconocene's dication with two waters; two metals bonded to each other
+    (octachloridodirhenate, octachloridodimolybdate); a tellurium's or
+    another main-group atom's ion with as many bonds as a neutral compound
+    (hexachloridotellurate). A charge from its calculation settles each.
+  - **What no file of coordinates tells.** A radical ion or a triplet with a
+    neutral molecule's atoms may be read as that molecule, where its
+    lengths do not say otherwise, unless its calculation's charge or
+    multiplicity is there. And a file may hold one half of a molecule that
+    lies on a centre of symmetry: half of an oxalic acid is read as formic
+    acid, half of an oxamide as formamide, half of a bitetrazole as
+    tetrazole.
 - **Found from its shape.** As a molecule comes in, opened or pasted,
-  with its orders unknown, they are sought once - with the request its
-  formula is drawn by (`drawing_of`, `perceive`: RDKit's
-  `DetermineBondOrders`) - where the plugin is set up already: nothing is
-  set up because a file was opened. What is found is learnt of the
-  molecule, with no undo step of its own; the 3D view draws it. A PDB
-  entry's ligands are each sought alone; its chains are not.
-- **Only with its hydrogens.** Meno asks for a molecule's orders, or a
-  ligand's, from its shape only where it has its full set of atoms,
-  hydrogens included, and no more than 400 of them; otherwise it says
-  they are unknown. Such a molecule's orders can be estimated from its
-  distances, asked for (below).
+  with its orders unknown, they are sought once: with the plugin's
+  request that draws one (`drawing_of`, `perceive`: RDKit's
+  `DetermineBondOrders`) where the plugin is set up already, and by Meno
+  where it is not, or where the plugin does not find them - its own
+  reading, the one a drawing of the molecule is
+  made from (above; `chem/bondOrders.ts` `ordersRead`). Nothing is set up
+  because a file was opened. What is found is learnt of the molecule, with
+  no undo step of its own: the 3D view draws it, and what is copied,
+  exported or calculated from the molecule has it. A PDB entry's ligands
+  are each sought alone; its chains are not.
+- **Only what is settled.** By the plugin, a molecule's orders, or a
+  ligand's, are sought only where it has hydrogens. By Meno, they are
+  given only where its reading is certain at every atom, with the charge
+  the file or its calculation gives (none, where they give none) - and,
+  where the
+  molecule has its polar hydrogens alone, fits its places twice as clearly
+  better than any compound beside it as a drawing asks (`CLEAR`), since they
+  go on into its files and calculations; else they stay
+  unknown, every bond single and no charge given, and the molecule is
+  marked so. What no reader can tell is a molecule whose places are
+  another's: a double bond modelled with a single one's length and angles
+  is given as single. Left unknown too are a molecule whose charge or multiplicity,
+  as its calculation has them, is not the one read; one with a metal whose
+  charge the file should give and does not (above, what a drawing says of
+  it); a ligand bonded to a chain, which is not whole
+  without it; and a ring or chain of an odd number of atoms on a metal,
+  ferrocene's, whose atom without a double bond a file has no word for. A
+  metal's bond to a donor that is whole without it is a coordination bond,
+  from the donor. A plugin's answer with another charge than the file's or
+  its calculation's is not taken either: Meno's own reading is, or none.
+  Neither way seeks them for more than 400 atoms, nor of a file whose
+  frames have not all the same bonds - a reaction's path, a scan that
+  breaks one: no one set of orders is all of its frames'. The
+  orders of a molecule left unknown can be given from a SMILES, or
+  estimated from its distances, asked for (below).
+- **With a charge the file does not give.** Orders Meno reads only with a
+  net charge, an acetate's as well as a radical's, are not given by
+  themselves (`chem/ordersOffered.ts`). The mark stays, and says them under
+  *Bond orders unknown*: *Read with charge -1: the file gives none. With
+  none, this is a radical.* and *Click to set its bond orders with this
+  charge.* A click on the mark, its pointer a hand then, gives them with
+  their charges, as one undo step (*set bond orders*). Of a PDB entry's
+  ligands each is said by its name, three of them, then how many more; the
+  click gives them all. What was read is kept beside the document, not in
+  it: an edit of the atoms or bonds drops it, and the molecule is read
+  again as it then is, as it is when the file is opened again.
 - **Estimated from distances** (asked for by the maintainer, 2026-10-11:
   from the menu, worded as an estimate, and no mark once made). *Estimate
   bond orders from distances* on a ligand, or a molecule, works without
@@ -3380,9 +3811,11 @@ that draws a molecule in 3D as a formula). Pure logic in
   - *Unpaired electrons.* A radical's is written by a hydrogen fewer than
     the atom has room for: the O of `CC1(C)CCCC(C)(C)N1[O]`, TEMPO. The atom
     is given it, as one drawn from the SMILES is (`radicalWritten`), and so
-    no hydrogen is added there. A carbene's or a nitrene's two are taken as
-    a triplet, and the card says that the SMILES does not say whether they
-    are paired. An unpaired electron the SMILES does not write is taken
+    no hydrogen is added there. A carbene's two are a pair, a singlet, where
+    an atom beside the carbon has a lone pair to give it, as an
+    N-heterocyclic carbene's are and as they are drawn (`pairedAsDrawn`);
+    any other's, and a nitrene's, are taken as a triplet, and the card says
+    that the SMILES does not say whether they are paired. An unpaired electron the SMILES does not write is taken
     away, as a charge is. On an atom bonded to a metal, a carbene's two are
     the pair it lends, and one is shared with the metal, the nearest where
     it holds several, in a single bond, as the card says
@@ -3507,15 +3940,25 @@ that draws a molecule in 3D as a formula). Pure logic in
     or, in a structure drawn, as a drawing counts them. A single bond to a
     metal from an atom that cannot give it a pair of its own - a carbon's
     on tin or lithium, a chlorine's on mercury - counts in that atom's
-    valence. One from an atom that can (a nitrogen, phosphorus, arsenic,
+    valence. Single lines from a metal to the atoms of a ring, a chain or a
+    C=C it binds face-on do not: each carbon of ferrocene's two rings keeps
+    its hydrogen, with ten lines drawn to the iron, and the ring's odd
+    electron is the one its metal takes (`lib/chem/perception/faceOn.ts`).
+    One from an atom that can (a nitrogen, phosphorus, arsenic,
     oxygen, sulfur, selenium or tellurium) may be in place of a hydrogen
     or not: where the two leave it different hydrogens, it is a site of
     its own, *Bond to Zn*, its forms *Covalent bond* (as a single bond
     draws it: an amido, a thiolate, a sodium carboxylate, a pyrrolide) and
     *Dative bond* (as a pair lent draws it: an amine, a thiol, the acid),
     and no other site moves its hydrogens. *Covalent bond* chosen for a
-    pair lent makes it a single bond. A pyridine's nitrogen on a metal has
-    no hydrogen either way.
+    pair lent makes it a single bond. Between two metals or more it has a
+    form for each number of hydrogens its bonds may leave it: a hydroxide's
+    oxygen between two coppers none (an oxide), one (*1 covalent and 1
+    dative bond to Cu*) or two (a water), a thiolate's sulfur between two
+    zincs none or one. A bond to a metal never lifts a phosphorus or a
+    sulfur to a higher valence, as in a drawing: a thioether's sulfur and a
+    phosphine's phosphorus on a metal have no hydrogen, and nothing is
+    asked. A pyridine's nitrogen on a metal has no hydrogen either way.
   - **A pair lent to an atom that is no metal** (a file's own coordination
     bond, N->O) takes nothing of the atom that lends it, and of the atom it
     is lent to what a drawing counts (the core's `valenceOrder`): two of an
@@ -3558,11 +4001,12 @@ that draws a molecule in 3D as a formula). Pure logic in
     of the bound ligand.
   - **The hydrogens.** The forms chosen are drawn together - every site's
     bonds found again at once, the card saying so where they cannot all be
-    drawn - and the hydrogens they leave room for are added by RDKit's
-    `AddHs`, as many on each atom as its form gives (`add_hydrogens`'s
-    `hydrogens`), where the atoms' geometry puts them - the atoms it is
-    bonded to outside it sent with it, so that none is put where one of
-    those stands - bonded to their atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
+    drawn - and the hydrogens they leave room for are added by Meno
+    itself, as many on each atom as its form gives, where the atoms'
+    geometry puts them (*Where its hydrogens stand*, below) - the atoms it
+    is bonded to outside it taken with it, so that none is put where one of
+    those stands - bonded to their atoms and in their residue. No plugin is
+    asked, and nothing is waited for. A PDB entry's ligand kept as the CCD defines it is
     given the CCD's own hydrogens instead, by their names, each where the
     component's ideal shape puts it beside its atom: the component's atom
     and its neighbours - and theirs, until three not in a line - fitted
@@ -3575,6 +4019,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     that of an atom that left (a peptide's carbon, its OXT gone). Where an atom of the
     component that does not leave is missing from the entry, it is not
     made whole: the card says which, and nothing is added.
+    Either way the atoms there were are seen where they were: a molecule
+    is drawn and turned about the middle of its atoms, which more atoms
+    move, and its place on the page makes up for it (`heldAt`,
+    `utils/molecule3d.ts`), as for a protein's chains.
   - **Checked before anything is written.** Each atom must then have the
     hydrogens its form gives it - its valence met by its bonds and its
     hydrogens, a donor's bond to a metal in place of a hydrogen or not
@@ -3593,8 +4041,59 @@ that draws a molecule in 3D as a formula). Pure logic in
     as the chemist chose them and sees them (the maintainer, 2026-11-25). One undo step. Not for a molecule with other frames (an NMR
     entry's models, a trajectory), which would be left without them; nor,
     yet, for a set of many in a workflow, which waits for the pH model.
+  - **Where its hydrogens stand** (`lib/chem/hydrogensByShape.ts`; the
+    lengths and the places round one atom are those a protein's are given
+    by too, `lib/chem/placeHydrogens.ts`: *Where a hydrogen stands*,
+    below). No atom that is there is moved. Each atom is flat, a
+    tetrahedron or in a line by its bonds and what it is bonded to: flat
+    where it has a double bond, or where a nitrogen's or a carbanion's lone
+    pair stands beside one - an amide's nitrogen, an aniline's, a
+    guanidinium's three alike - but in a ring of three, whose nitrogen
+    stays a pyramid; a boron's three bonds and a cationic carbon's are flat
+    too. Its hydrogens are put opposite its other neighbours, at one angle
+    to each, so that a CH keeps the hand its three others give it, or a
+    tetrahedron's angle apart across two of them. A nitrogen, a phosphorus
+    or a sulfur whose hydrogen could stand on either side has it on the
+    side with more room.
+    - *What turns about a single bond* is staggered on what is at its other
+      end: a methyl, an ammonium, a hydroxyl. On a flat carbon a methyl has
+      one hydrogen over the double bond, as propene; an acid's hydroxyl
+      lies over its C=O, an enol's and a phenol's in the plane, an oxime's
+      away from its C=N; a peroxide's hydrogen is turned 115° from the bond
+      beyond, a disulfide's 90°. An alkyne and an allene are looked
+      through: the two ends of an allene stand at right angles. Where a
+      hydroxyl's or an amine's could stand in several of these places, it
+      has the one with the most room; it is not turned towards what it
+      could hydrogen-bond to, as a protein's is not.
+    - *Room.* What the molecule is among - the rest of its entry within
+      5 Å - counts, but is not changed. Where every staggered place has a
+      hydrogen nearer than 1.6 Å to an atom it is not bonded to, the group
+      is turned 15° at a time to the place that is clear, or the clearest.
+      Where the atoms' own places leave none - two groups pressed together
+      in the file - the hydrogens stand that near: an optimisation moves
+      them.
+    - *On a metal.* A metal bonded to an atom takes a corner of it, so that
+      a water's and an ammine's hydrogens point away from it. A metal over
+      a bond - bonded to two carbons that are bonded to each other, as a
+      cyclopentadienyl ring's or an ethene's - takes none: the hydrogens
+      stand in the plane of the ring.
+    - *The lengths* are those of *Where a hydrogen stands*, and an alkyne's
+      C-H 1.06 Å; for the other elements those measured in their simplest
+      hydrides: B-H 1.19 Å, Si-H 1.48, P-H 1.42, Ge-H 1.52, As-H 1.52,
+      Se-H 1.46, Sb-H 1.71, Te-H 1.65, and the hydrogen halides' 0.92,
+      1.27, 1.41 and 1.61. An atom by itself has the shape measured too:
+      water 0.96 Å and 104.5°, ammonia 106.7°, phosphine and hydrogen
+      sulfide near 92°. A hydrogen on any other element is not guessed at:
+      the card says that no length is known, and nothing is added.
+    - *Time.* A drug's are placed in one or two milliseconds, 500 atoms'
+      in 5 to 17, 4,000 atoms' in 90 to 130, and 1,000 waters', each
+      looked at every way it could be turned, in 70 to 95. So up to 500
+      atoms, those round it counted, they are placed at once, and more in a
+      worker of their own (`chem/hydrogensOff.ts`), while the page draws on.
 - **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
-  menu and on that of an atom of its chains, where the chains have none
+  menu - its ligand's rows beside it, where it has one ligand
+  (utils/menuOn3d `completesChains`) - and on that of an atom of its
+  chains, where the chains have none
   (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
   `lib/chem/chainHydrogens.ts`). Meno works out no protonation: it does not
   know the pH, and does not guess what a residue's surroundings make of it.
@@ -3661,9 +4160,64 @@ that draws a molecule in 3D as a formula). Pure logic in
     not in the entry, are given nothing where the next residue would be.
     Whatever is odd about one residue, the others are given theirs: one
     whose hydrogens cannot be worked out is left and named like these.
-    Water, ligands and ions are not touched: a ligand has its own card
-    (above). Atoms in two places are read in the first, as the whole entry
-    is.
+    Ligands and ions are not touched: a ligand has its own card (above).
+    Atoms in two places are read in the first, as the whole entry is.
+  - **A protein's waters.** Where the entry has waters, the card's last row
+    is theirs, with how many there are (`lib/chem/waterHydrogens.ts`), and
+    opens in place like the others: *As in the entry*, as it stands at
+    first; *With hydrogens*; *Taken off*. It is done with the chains'
+    hydrogens, in the same undo step. Where the chains have hydrogens
+    already and a water has none, the entry's menu has *Add hydrogens to
+    waters…* instead, and the card that row alone.
+    - The hydrogens are worked out in turns that let the page go on
+      (`utils/inTurns.ts`), and nothing is changed before all of them are
+      there. Meanwhile the card says what is being done (*Adding 17,800
+      hydrogens…*), its choices still. *Cancel*, Escape or an undo leaves the
+      molecule as it was: the first two shut the card, and an undo, which
+      takes nothing else back, leaves it open with what was chosen. A
+      molecule moved meanwhile is given them where it is now; one whose atoms
+      changed is given none, and the card says so.
+    - *With hydrogens* gives each water that has none its two. The entry
+      says where a water's oxygen is and not how the molecule is turned:
+      its hydrogens are placed, not measured, a start for an optimisation.
+      Each water has the free molecule's bond length and angle (0.958 Å,
+      104.48°; NIST CCCBDB, after Hoy and Bunker 1979). A hydrogen points
+      at an atom with a lone pair for it - an oxygen, a nitrogen whose
+      neighbours and hydrogens leave it one, a halide ion - within the
+      limits a hydrogen bond of water is commonly told by: 3.5 Å from
+      oxygen to that atom, and at most 30° off the line between them
+      (Luzar and Chandler 1996). Both point at one where two stand at such
+      an angle, the nearest two of several; else one points straight at the
+      nearest it has room to, or bent past it where straight there is none;
+      with none in reach they point away from what is near. No hydrogen is
+      put nearer to another atom than the chains' own are (`surroundings`),
+      if there is any way to turn the water so; the atom it points at is not
+      in its way. A water on a metal keeps a lone pair to it: each hydrogen
+      is at least 105° from the metal, seen from the oxygen. The waters are
+      turned one after another, in the entry's order, after the chains have
+      their hydrogens, and once all have theirs, one whose hydrogen is still
+      in some atom's way is turned anew where that leaves it more room; the
+      copies of the entry beside it in the crystal are not looked at. A
+      heavy water's (DOD) are deuterium.
+    - A water less than 2.2 Å from another atom that is neither a hydrogen
+      nor a metal cannot be there with it - one of the two is there at a
+      time, in the crystal's different molecules - and is given none: the
+      card names it. Of a water listed in two places itself, the first is
+      read, as for every atom, and it is one water.
+    - *Taken off* takes all but two kinds, and the card says how many stay,
+      why, and which: one on a metal, which is part of how the metal is
+      held; and one that a LINK record names - to a residue, or to a copy of
+      the entry beside it, which is not on the page. Of an entry in a
+      workspace saved before Meno kept what LINK records say of its waters,
+      they are not known (`linksRead`): one as near a metal as a bond is
+      stays, as in its file opened now, and the card says that a water the
+      entry's own links name goes with the others unless its file is opened
+      again. These stay as they are,
+      without hydrogens; the card opened again gives them theirs. What is
+      said of the other atoms - measures, names, orders, stereo labels - is
+      said of them still (`utils/withoutAtoms.ts`), and they are seen where
+      they were; a measure to a water taken off goes, and so does a
+      selection of atoms that are no longer the same.
   - **What still has none.** While anything that should carry hydrogens has
     none, the entry's mark says what (*3 residues, 2 cut chain ends, 58
     waters without hydrogens*, `stillBareMark`), and it is still a skeleton
@@ -3673,21 +4227,22 @@ that draws a molecule in 3D as a formula). Pure logic in
     nothing in its place; a chain's end with neither a hydrogen nor a
     neighbour, and no residue within 2.5 Å that its link, too long to be
     found, would be to; an atom by itself that is no ion. An ion is not
-    counted, in whichever record a program writes it. A file may list its
-    hydrogens after all its other atoms: each is then the residue's whose
-    atom it is bonded to, or else the residue's that has its name and
+    counted, in whichever record a program writes it. Of hydrogens a file
+    lists after all its other atoms, one that is not found to be its
+    residue's (*Selecting in an entry*, above) is counted as the residue's
+    whose atom it is bonded to, or else the residue's that has its name and
     number - and where one is bonded to nothing, nothing else is said of
     that residue. An entry so refused that the card can do no more for can
     be said to be whole by the chemist (*Complete without hydrogens*,
     below).
-  - **Bonds.** An entry gives no bonds for its standard residues, and they
-    are found from distances. Where two atoms of a residue that are bonded
-    stand too far apart to be found so - in an old entry - the bond is
-    known all the same, as is one residue's to the next, up to 2.5 Å; it is
-    given with the hydrogens. With them too go the bonds' orders and the
-    atoms' charges, so that the chains no longer say their orders are
-    unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
-    leaves a residue so given as it was chosen.
+  - **Bonds.** A residue's bonds, and its link to the next, are known by its
+    kind as the entry is opened, up to 3.0 and 2.5 Å (docs/FILE-IO.md, *A
+    PDB entry's bonds*). A molecule saved before they were, its bonds found from
+    distances alone, may lack one between two atoms too far apart to be
+    found so: it is given with the hydrogens. With them too go the bonds'
+    orders and the atoms' charges, so that the chains no longer say their
+    orders are unknown (`chainOrders` *chosen*); the dictionary, asked
+    afterwards, leaves a residue so given as it was chosen.
   - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
     length between the nuclei, by its atom's element and shape: C-H 1.09 Å,
     on a flat carbon 1.08; N-H 1.01, on a flat nitrogen of a charged group
@@ -3791,7 +4346,7 @@ that draws a molecule in 3D as a formula). Pure logic in
   (`skeletonsRefused`). Meno's own steps on its shape and energies, and
   *Render*, take it; *Group* by constitution groups skeletons by their
   heavy atoms alone, however each would be protonated, and says how many.
-  It is not drawn as a formula or in a large set's sample (`drawnOf`
+  It is not drawn as a formula or in a large set's sample (`formulaOf`
   refuses it), which would say how every atom is protonated. A plugin's
   writer, given the molecule with its charge and spin, is not given it;
   Export says so before a file is asked for. An SD file or a copy writes
@@ -3800,7 +4355,9 @@ that draws a molecule in 3D as a formula). Pure logic in
   without its H is written 2, never 3 as one and a half each would say;
   the atom block's vvv, 15 for none; V3000's VAL, -1 for none, "CTfile
   Formats"), so that no reader adds hydrogens - and an XYZ or PDB file as
-  it is, Export saying it has none. Estimated orders on a skeleton say so
+  it is, Export saying that it has none, or, of an entry that has some, what
+  has none: *3 residues and 58 waters without hydrogens*
+  (`skeletonsWritten`). Estimated orders on a skeleton say so
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it

@@ -148,7 +148,7 @@ function het(
   x: number,
   y: number,
   z: number,
-  more: { altLoc?: string; resSeq?: number; name?: string; resName?: string; element?: string } = {},
+  more: { altLoc?: string; resSeq?: number; name?: string; resName?: string; element?: string; chainID?: string; iCode?: string } = {},
 ): string {
   const line = Array(80).fill(" ");
   const put = (from: number, s: string) => [...s].forEach((c, i) => (line[from - 1 + i] = c));
@@ -157,8 +157,9 @@ function het(
   put(14, more.name ?? el);
   put(17, more.altLoc ?? " ");
   put(18, more.resName ?? "LIG");
-  put(22, "A");
+  put(22, more.chainID ?? "A");
   put(23, String(more.resSeq ?? 1).padStart(4));
+  put(27, more.iCode ?? " ");
   put(31, x.toFixed(3).padStart(8));
   put(39, y.toFixed(3).padStart(8));
   put(47, z.toFixed(3).padStart(8));
@@ -166,6 +167,9 @@ function het(
   return line.join("");
 }
 const conect = (from: number, ...to: number[]) => "CONECT" + [from, ...to].map((n) => String(n).padStart(5)).join("");
+
+/** Water in 3D, as an SD file. */
+const readable = ["", "  Meno            3D", "", "  2  1  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0", "    0.7600    0.5900    0.5000 H   0  0  0  0  0  0  0  0  0  0  0  0", "  1  2  1  0", "M  END", "$$$$", ""].join("\n");
 
 describe("an SD file of records in 3D, as Meno's own reader gives it", () => {
   // (two records, each three atoms spread in depth, titled on their first lines - one not)
@@ -289,6 +293,23 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     expect(readStructures("pdb", "x.pdb", het(1, "C", 0, 0, 0)).molecules3d![0].biopolymer).toBeUndefined();
   });
 
+  it("keeps the names and residues of a file with no chain, apart from what a chain is drawn by", () => {
+    const text = [het(1, "C", 0, 0, 0, { name: "C7", resSeq: 301 }), het(2, "O", 1.4, 0, 0, { name: "O7", resSeq: 301 })].join("\n");
+    const m = readStructures("pdb", "x.pdb", text).molecules3d![0];
+    expect(m.fileResidues).toMatchObject({ names: ["C7", "O7"], residueOf: [0, 0], residues: [{ name: "LIG", chain: "A", seq: 301, standard: false }] });
+    // (an SD file's molecule has none)
+    expect("fileResidues" in readStructures("sdf", "w.sdf", readable).molecules3d![0]).toBe(false);
+  });
+
+  it("ends a chain after the atom shown last before its TER record, atoms in another place before it or not", () => {
+    const ca = (serial: number, resSeq: number, alt: string, x: number) => `ATOM  ${String(serial).padStart(5)}  CA ${alt}GLY A${String(resSeq).padStart(4)}    ${x.toFixed(3).padStart(8)}   0.000   0.000  0.50 10.00           C`;
+    const text = [ca(1, 1, "A", 0), ca(2, 1, "B", 0.4), ca(3, 2, "A", 3.8), ca(4, 2, "B", 4.2), "TER       5      GLY A   2", ca(6, 3, " ", 7.6), het(7, "O", 9, 9, 9, { resName: "HOH", resSeq: 9 })].join("\n");
+    const { biopolymer: bp, atoms } = readStructures("pdb", "x.pdb", text).molecules3d![0];
+    expect(atoms.map((a) => a.x)).toEqual([0, 3.8, 7.6, 9]);
+    expect(bp!.residues.map((r) => r.ends ?? false)).toEqual([false, true, false, false]);
+    expect([bp!.altLocs, bp!.occupancies, bp!.tempFactors]).toEqual([["A", "A", "", ""], [0.5, 0.5, 0.5, 1], [10, 10, 10, 0]]);
+  });
+
   it("shows each atom in one place: its residue's first alternate location", () => {
     const text = [het(1, "C", 0, 0, 0, { altLoc: "A" }), het(2, "C", 0.3, 0, 0, { altLoc: "B" }), het(3, "O", 1.4, 0, 0, { altLoc: "A" }), het(4, "O", 1.5, 0.3, 0, { altLoc: "B" }), het(5, "N", 9, 9, 9)].join("\n");
     const m = readStructures("pdb", "x.pdb", text).molecules3d![0];
@@ -316,6 +337,13 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     const unlike = [...model(1, [het(1, "C", 0, 0, 0)]), ...model(2, [het(1, "N", 0, 0, 0), het(2, "O", 1.2, 0, 0)])].join("\n");
     const two = readStructures("pdb", "x.pdb", unlike).molecules3d!;
     expect(two.map((m) => m.atoms.map((a) => a.el))).toEqual([["C"], ["N", "O"]]);
+    // (the same elements at the same places in the list, by another name or in another residue: another molecule, under its own)
+    for (const other of [{ name: "CX" }, { resSeq: 11 }, { resName: "ALA" }, { chainID: "B" }, { iCode: "A" }]) {
+      const each = readStructures("pdb", "x.pdb", [...model(1, [het(1, "C", 0, 0, 0)]), ...model(2, [het(1, "C", 0, 0, 0.5, other)])].join("\n")).molecules3d!;
+      expect(each.map((m) => m.frames)).toEqual([undefined, undefined]);
+      const was = { name: "C", resSeq: 1, resName: "LIG", chainID: "A", iCode: "" };
+      expect(each.map(({ fileResidues: bp }) => ({ name: bp!.names[0], resSeq: bp!.residues[0].seq, resName: bp!.residues[0].name, chainID: bp!.residues[0].chain, iCode: bp!.residues[0].iCode }))).toEqual([was, { ...was, ...other }]);
+    }
   });
 
   it("says so where it holds no atoms", () => {

@@ -15,6 +15,8 @@ import { NORMAL_VALENCES, valenceOrder } from "../chem/perception/hydrogens";
 import { halogens, metal } from "../chem/perception/elements";
 import { overBonded, valenceTaken } from "../chem/perception/overBonded";
 import { AROMATIC_BOND } from "../chem/perception/kekule";
+import { ringSystemsOf, sharesThreeAtoms, smallestRings } from "../chem/perception/rings";
+import { classesIn } from "../chem/wholeMatch";
 
 /** Where the picture's pixels lie: a pixel is `scale` of the place's units, its top left at `x`, `y` there. */
 export type PictureAt = { scale: number; x: number; y: number };
@@ -118,6 +120,8 @@ function readOnce(
   for (const i of besidePieces(read)) if (!read.atoms[i].unsure?.includes(APART_SAID)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), APART_SAID];
   for (const i of alkaliOnCarbon(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ALKALI_SAID];
   for (const i of atOnePlace(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), ONE_PLACE_SAID];
+  // (a corner of a cage with no wedge, where others have theirs: the drawing leaves its arrangement to how the cage lies, which is not read)
+  for (const i of bareInCage(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), CAGE_SAID];
   // (an atom written as its element alone, no charge read, whose bonds the element cannot hold uncharged - too few: an O with one bond,
   //  a Cl with none; too many: an N with four - a charge's sign, a bond or an H not read: said wherever it stands, never filled with H in
   //  silence; and a lone ion's word standing apart where the structure by it is not whole without it - said once, with the atom it
@@ -300,18 +304,27 @@ export const IN_LINE_BONDS = (10 * Math.PI) / 180;
 export const IN_LINE_SAID = "Its two bonds lie in line: one bond may have been read as two.";
 
 /**
+ * Two single bonds at a carbon this near a line are said too where they are, together, no longer than one bond is drawn (`IN_ONE`, in the
+ * read's bonds): a wedge whose wide end was traced out of its corner bends more than a line does.
+ */
+const BENT_BONDS = (30 * Math.PI) / 180;
+const IN_ONE = 1.3;
+
+/**
  * The carbons of a read - no label - with exactly two bonds, both single, lying in line within `IN_LINE_BONDS`: a skeletal drawing sets
  * carbons in line only on a triple bond or cumulated double bonds (ethyne, a nitrile, an allene, a cumulene), so such a carbon is a bond
- * traced as two.
+ * traced as two. Or lying in line within `BENT_BONDS` and together as long as one bond (`IN_ONE`).
  */
 export function inLineCarbons(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
   const at = read.atoms.map((): FigureRead["bonds"] => []);
   for (const b of read.bonds) for (const e of [b.a, b.b]) at[e].push(b);
+  const one = IN_ONE * bondAsRead(read);
   return read.atoms.flatMap((a, i) => {
     if (a.label || (a.el && a.el !== "C") || at[i].length !== 2 || at[i].some((b) => b.order !== 1)) return [];
     const [p, q] = at[i].map((b) => read.atoms[b.a === i ? b.b : b.a]);
     const turn = Math.abs(Math.atan2((p.x - a.x) * (q.y - a.y) - (p.y - a.y) * (q.x - a.x), (p.x - a.x) * (q.x - a.x) + (p.y - a.y) * (q.y - a.y)));
-    return Math.PI - turn <= IN_LINE_BONDS ? [i] : [];
+    const within = Math.hypot(p.x - a.x, p.y - a.y) + Math.hypot(q.x - a.x, q.y - a.y) <= one ? BENT_BONDS : IN_LINE_BONDS;
+    return Math.PI - turn <= within ? [i] : [];
   });
 }
 
@@ -428,6 +441,38 @@ export function atOnePlace(read: Pick<FigureRead, "atoms" | "bonds" | "bond">): 
     }),
   );
   return [...out].sort((p, q) => p - q);
+}
+
+export const CAGE_SAID = "No wedge or hash is drawn at this corner of a cage: how its bonds point was not read.";
+/** How many atoms of a cage have a wedge or a hash of their own, at the least, for one without to be said (`bareInCage`). */
+const CAGE_STATED = 2;
+
+/**
+ * The carbons of a read that a cage's drawing gives no wedge or hash, though it gives `CAGE_STATED` others of the cage theirs: each with
+ * no label and three single bonds, all in the cage's rings, two of those rings bridged at it (sharing three atoms or more), and three
+ * neighbours that differ. Drawn in perspective such a corner is told by how the cage lies, which a picture's reading does not take.
+ */
+export function bareInCage(read: Pick<FigureRead, "atoms" | "bonds">): number[] {
+  const { atoms, bonds } = read;
+  const states = (i: number) => bonds.some((b) => b.stereo && b.a === i);
+  const rings = smallestRings(atoms.length, bonds.map((b) => [b.a, b.b] as const));
+  let classes: number[] | null = null;
+  return ringSystemsOf(atoms.length, rings).flatMap((system) => {
+    if (system.atoms.filter(states).length < CAGE_STATED) return [];
+    const own = new Set(system.atoms);
+    return system.atoms.filter((i) => {
+      const at = bonds.filter((b) => b.a === i || b.b === i);
+      const near = at.map((b) => (b.a === i ? b.b : b.a));
+      if (atoms[i].label || (atoms[i].el && atoms[i].el !== "C") || at.length !== 3 || at.some((b) => b.order !== 1) || states(i) || !near.every((n) => own.has(n))) return false;
+      const mine = system.rings.map((k) => rings[k]).filter((r) => r.includes(i));
+      if (!mine.some((r, j) => mine.some((q, k) => k > j && sharesThreeAtoms(r, q)))) return false;
+      classes ??= classesIn({
+        kinds: atoms.map((a, k) => `${a.label ?? a.el ?? "C"} ${bonds.reduce((t, b) => (b.a === k || b.b === k ? t + b.order : t), 0)}`),
+        bonds: bonds.map((b) => ({ a1: b.a, a2: b.b })),
+      });
+      return new Set(near.map((n) => classes![n])).size === 3;
+    });
+  });
 }
 
 /**

@@ -50,9 +50,9 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
       const open = get().textsOpen && get().pdfShown === id;
       // (and no PDF hovered on the canvas: the column now lies over where it was double-clicked open, and the pointer never
       //  leaves it there as the canvas knows - so that Delete, the page keys or a drop out of it do not act on it unasked)
-      set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, hoveredPdf: null, ...(open ? {} : { pdfFlight: { id, page: pdf.page, to: "column", start: performance.now() } }) });
+      set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, stepListShown: false, hoveredPdf: null, ...(open ? {} : { pdfFlight: { id, page: pdf.page, to: "column", start: performance.now() } }) });
     },
-    showPdf: (id: number) => set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, hoveredPdf: null }),
+    showPdf: (id: number) => set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, stepListShown: false, hoveredPdf: null }),
     stopReadingPdf: (id: number) => {
       const st = get();
       const pdf = st.pdfs.find((p) => p.id === id);
@@ -72,6 +72,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     askExport: (ask: EditorState["exportAsk"]) => set({ exportAsk: ask }),
     setFigureChecked: (atoms: readonly number[], checked: boolean) =>
       doc.edit(checked ? "mark as checked" : "mark as not checked", (d) => ops.setFigureChecked(d, atoms, checked)),
+    setLabelsChecked: (atoms: readonly number[]) => doc.edit("mark as checked", (d) => ops.setLabelsChecked(d, atoms)),
     setPdfFlash: (flash: EditorState["pdfFlash"]) => set({ pdfFlash: flash }),
     setPdfWords: (words: EditorState["pdfWords"]) => set({ pdfWords: words }),
     // (words selected let the drawing's selection go: one selection, what is copied)

@@ -106,7 +106,7 @@ describe("a group typed in Quick Add's field, one atom selected: joined to that 
     const { store, st } = editor();
     const [c1] = ethanolDrawn(st);
     expect(fieldReadings("CN", true, groupTyped(store, opened(st, { atom: c1 }))).readings.map(readingSaid)).toEqual(["cyano · CN", "SMILES · CH5N"]);
-    expect(fieldReadings("C", true, groupTyped(store, opened(st, { atom: c1 }))).readings.map(readingSaid)).toEqual(["C · CH3", "SMILES · CH4"]);
+    expect(fieldReadings("C", true, groupTyped(store, opened(st, { atom: c1 }))).readings.map(readingSaid)).toEqual(["C · CH3", "SMILES · CH4", "cytidine · C9H13N3O5"]);
     const { does } = typedAndEntered(store, opened(st, { atom: c1 }), "C");
     expect(does).toBe("group");
     expect(isStructure(st().model, "CCCO")).toBe(true);

@@ -17,12 +17,15 @@ import { besideColumn, setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
+import { wordsAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { atomsTaken, cornersOf } from "../utils/selection";
 import { sheetRoom } from "../utils/textSheets";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
+import { bondLinePtOf } from "../../../../lib/chem/shapes";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "../utils/bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
@@ -119,7 +122,7 @@ export default function FitToContent2D({
       bounds.max = { x: Math.max(bounds.max.x, scheme.x1), y: Math.max(bounds.max.y, scheme.y1) };
     }
     // and the words on the page, as they are set
-    for (const c of captions) {
+    for (const c of wordsAsLaid({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts }, opts)) {
       const set = wordsSet(c, opts, labelSetOf(opts));
       bounds.min = { x: Math.min(bounds.min.x, c.x - set.halfW), y: Math.min(bounds.min.y, c.y - set.halfH) };
       bounds.max = { x: Math.max(bounds.max.x, c.x + set.halfW), y: Math.max(bounds.max.y, c.y + set.halfH) };
@@ -141,8 +144,8 @@ export default function FitToContent2D({
       bounds.max = { x: Math.max(bounds.max.x, sl.x + sl.w / 2), y: Math.max(bounds.max.y, sl.y + sl.h / 2) };
     }
     // and the shapes, all they draw (docs/PRESENTING.md, *Shapes*)
-    for (const sh of shapes) {
-      const b = shapeBounds(asBonds(sh, bondLinePtOf(opts)), opts.pointPx ?? 0);
+    for (const sh of withTheirWords(shapes, bracketsSaid(shapes, model))) {
+      const b = shapeExtent(sh, opts);
       bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
       bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
     }

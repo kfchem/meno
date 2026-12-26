@@ -108,6 +108,13 @@ describe("a label read", () => {
     expect(before.bonds.find((b) => b.id === 19)!.stereo).toBe("none");
   });
 
+  it("a label of one element at the tail of an arrow is read for an older file's keys by the bond's order, as it was read then", () => {
+    for (const [label, el] of [["OH", "O"], ["NH2", "N"]]) {
+      const m = { atoms: [{ id: 1, el: label, x: 0, y: 0, r: 0.9 }, { id: 2, el: "Pd", x: 1.5, y: 0, r: 0.9 }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none", dative: true }] } as Model;
+      expect([true, false].map((before) => labelsDrawnOut(m, undefined, before).atoms[0].el)).toEqual([el, label]);
+    }
+  });
+
   it("is marked on every structure read together, and one drawn beside them is not", () => {
     // (three structures: SF4Cl on a carbon, SeF4Cl on another, and a cis one drawn by the chemist)
     const moved = (m: Model, by: number, y: number): Model => ({ atoms: m.atoms.map((x) => ({ ...x, id: x.id + by, y: x.y + y })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + by, a: b.a + by, b: b.b + by })) });

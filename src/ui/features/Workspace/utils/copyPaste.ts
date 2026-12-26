@@ -5,8 +5,10 @@
  */
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
+import { groupsSettled } from "../chem/groupsSince";
 import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
-import { readBiopolymer, readChainsDrawn, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import { readBiopolymer, readChainsDrawn, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import { recordsIn, withEach, withFramesLeft } from "../../../../lib/chem/entryRecords";
 import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
 import { MARK_REACH } from "../document";
@@ -16,23 +18,24 @@ import { freeOrbitalBox } from "./orbitals";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { handsSettled } from "./handsSettled";
 import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
 import { atomsTaken } from "./selection";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
 import { isMatte } from "../../../../lib/picture/matte";
 import { withRingStars, writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
-import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, WEIGHT_SHARE, type ArrowLook } from "../../../../lib/chem/reactionArrow";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
+import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, branchable, WEIGHT_SHARE, type ArrowBranch, type ArrowCorner, type ArrowLook } from "../../../../lib/chem/reactionArrow";
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
-import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
+import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
 import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
@@ -40,7 +43,9 @@ import { asSeen, bondsAt } from "./molecule3d";
 import { imaginaryOf, readCalc, UNMARKED, type Unmarked } from "../../../../lib/calc/output";
 import { readWorkflow } from "../workflow/saved";
 import { partsBounds } from "../workflow/parts";
-import { readPdfs } from "./pdfItems";
+import { readPdfsAt } from "./pdfItems";
+import { placedAgain, slideReplaced, slideStepsRead } from "../presenting/slideSteps";
+import { entryMarkOf } from "./entryMarks";
 import { pdfBounds, POINT, pointFor } from "../../../../lib/pdf/layout";
 import { drawnSheetBox } from "./textSheets";
 import { greatest, least } from "../../../../lib/chem/lists";
@@ -52,12 +57,16 @@ import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { superposedRead, superpositionsRead } from "./superposedRead";
 import { writtenTogether } from "./superposition3d";
+import { levelRead, type Levelled } from "../../../../lib/doc/level";
 import { tiedAmong } from "./tiedCaptions";
+import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { withoutMapsLeft } from "./mapsCopied";
 import { readMap, readStructureMaps } from "../chem/structureMaps";
 import { mapAtoms } from "../chem/atomMap";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
+import { arrowsAsDrawn } from "./arrowsOpened";
+import { withWholeUnits } from "../chem/repeatUnits";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
 
@@ -87,7 +96,8 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
   const fills = fillsAmong(drawn.ringFills, atoms);
   const circles = fillsAmong(drawn.aromaticRings, atoms);
   const part = {
-    ...partOf(model, atoms),
+    // (a part of a repeat unit is none: its brackets stay with the unit it was taken from)
+    ...withWholeUnits(partOf(model, atoms), model),
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(fills).length ? { ringFills: fills } : {}),
     ...(Object.keys(circles).length ? { aromaticRings: circles } : {}),
@@ -157,7 +167,7 @@ export function schemeAmong(drawn: Drawn, ids: Set<number>): { arrows: Arrow[]; 
   const reach = NOMINAL_BOND_LENGTH / 2;
   const within = (p: Pt) => p.x >= x0 - reach && p.x <= x1 + reach && p.y >= y0 - reach && p.y <= y1 + reach;
   // (its ends and the corners it turns at, all of them)
-  const arrows = (drawn.arrows ?? []).filter((a) => arrowPoints(a).every(within));
+  const arrows = (drawn.arrows ?? []).filter((a) => arrowReach(a).every(within));
   // (and words that belong to a structure taken whole, however far - free words, and words over an arrow, only by where they are)
   const tied = new Set(tiedAmong({ model: drawn, captions: drawn.captions }, ids).map((c) => c.id));
   return {
@@ -254,14 +264,14 @@ export function recordText(given: Drawn): string {
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
-    ...(part.slides?.length ? { slides: part.slides } : {}),
+    ...(part.slides?.length ? { slides: part.slides, ...(part.apart ? { apart: part.apart } : {}) } : {}),
     ...(part.shapes?.length ? { shapes: part.shapes } : {}),
     ...(part.inks?.length ? { inks: part.inks } : {}),
     ...(part.cycles?.length ? { cycles: part.cycles } : {}),
     ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
     // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
     ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
-    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}) })) } : {}),
+    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
   });
 }
 
@@ -270,7 +280,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart">,
   0
 >;
 
@@ -283,8 +293,23 @@ const isEntry = (v: unknown): boolean => typeof v === "object" && v !== null && 
 /** A colour as Meno keeps one: #rrggbb. */
 export const isColour = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
-/** The most corners an arrow is read with. */
+/** The most corners an arrow is read with - its line, and each branch of it - and the most branches. */
 const CORNERS_MOST = 64;
+const BRANCHES_MOST = 32;
+
+/** The corners of an arrow's line, or of a branch of it, as a file gives them: those that read. */
+const cornersRead = (corners: unknown): ArrowCorner[] =>
+  Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
+
+/** An arrow's branches as a file gives them: those that leave its line somewhere along it and go to a point. */
+const branchesRead = (branches: unknown): ArrowBranch[] =>
+  (Array.isArray(branches) ? branches : [])
+    .filter((b) => b && isNum(b.leaves) && b.leaves >= 0 && b.leaves <= 1 && cornersRead([b.to]).length > 0)
+    .slice(0, BRANCHES_MOST)
+    .map((b) => {
+      const corners = cornersRead(b.corners);
+      return { leaves: b.leaves, ...(corners.length ? { corners } : {}), to: cornersRead([b.to])[0] };
+    });
 
 /**
  * What an arrow sets for itself, as a file gives it: only the arrow's own
@@ -306,14 +331,16 @@ function arrowLookOf(look: unknown): ArrowLook | null {
   return Object.keys(out).length ? (out as ArrowLook) : null;
 }
 
-/** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, colour and what it sets for itself kept only where each is one Meno knows. */
+/** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, branches, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, longer, dash, weight, corners, color, look, atomMap, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, atomMap, ...rest } = a;
   const own = arrowLookOf(look);
   // (its atom map read whole as one between structures is, or left out and said: chem/structureMaps)
   const map = atomMap == null ? null : readMap(atomMap);
   if (atomMap != null && !map) leftOut("arrowMap");
-  const turns = Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
+  const turns = cornersRead(corners);
+  // (none on an arrow of a kind that has none: lib/chem/reactionArrow `branchable`)
+  const more = branchable({ kind: ARROW_KINDS.includes(kind as never) ? kind : undefined, heads }) ? branchesRead(branches) : [];
   return {
     ...rest,
     ...(ARROW_KINDS.includes(kind as never) ? { kind } : {}),
@@ -323,6 +350,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(dash === true ? { dash: true as const } : {}),
     ...(weight && weight in WEIGHT_SHARE ? { weight } : {}),
     ...(turns.length ? { corners: turns } : {}),
+    ...(more.length ? { branches: more } : {}),
     ...(isColour(color) ? { color } : {}),
     ...(own ? { look: own } : {}),
     ...(map ? { atomMap: map } : {}),
@@ -353,24 +381,31 @@ function readRecordNoting(text: string): Drawn | null {
   // (one written in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, RECORD);
   if ("problem" in current) return null;
+  leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
-  const data = arrangementsSettled(current.data, readDrawn);
+  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
+  const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
   const given = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
   if (!given) return null;
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
-  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  // (and of one: its arrows as long as their words drew them - utils/arrowsOpened)
+  const long = data.arrowsDrawnOut === true ? arrowsAsDrawn(given, { bondPt, labelPt }) : given;
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(long) : long;
   // (a copy's PDFs and texts' sheets: a workspace's file keeps its own, apart)
-  const pdfs = readPdfs(r.pdfs).map((p, i) => ({ ...p, id: i + 1 }));
+  const pdfsAt = readPdfsAt(r.pdfs);
+  const pdfs = pdfsAt.map(({ pdf }, i) => ({ ...pdf, id: i + 1 }));
+  const sheetsAt: number[] = [];
   const sheets = readEach(r.sheets, (v) => {
     const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown } | null;
     return typeof t?.name === "string" && typeof t.text === "string" && isNum(t.at?.x) && isNum(t.at?.y)
-      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}) }
+      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
       : null;
-  }, "text").map((t, i) => ({ id: i + 1, ...t }));
-  const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
+  }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
+  // (what a slide's steps name of them, by the places of those that read)
+  const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: sheetsAt })));
   // (its atom maps, an arrow's and those between structures: one of structures the record has not is a map of nothing it holds, left out and said)
   const held = new Set(drawn.atoms.map((a) => a.id));
   const whole = (map: ArrowAtomMap) => [...mapAtoms(map)].every((id) => held.has(id));
@@ -383,7 +418,7 @@ function readRecordNoting(text: string): Drawn | null {
     const { atomMap: _map, ...rest } = a;
     return rest;
   });
-  return { ...drawn, ...(arrows ? { arrows } : {}), ...(between.length ? { structureMaps: between } : {}), ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
+  return { ...drawn, ...(slides ? { slides } : {}), ...(arrows ? { arrows } : {}), ...(between.length ? { structureMaps: between } : {}), ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
 }
 
 /**
@@ -396,6 +431,16 @@ export function placesRead(data: unknown): { molecules3d: number[]; pictures: nu
   const places = (list: unknown, reads: (v: unknown) => unknown) => (Array.isArray(list) ? list.flatMap((v, i) => (reads(v) ? [i] : [])) : []);
   // (read again only to be placed: what they leave out is said where they are read for the page)
   return noting(() => ({ molecules3d: places(r?.molecules3d, readCarried3D), pictures: places(r?.pictures, readPicture) })).value;
+}
+
+/** A list as `readEach` reads it, each item on the level it says (lib/doc/level), where that reads. */
+function readOnLevels<T extends object>(list: unknown, read: (v: unknown) => (T & Levelled) | null | undefined, kind: Parameters<typeof readEach>[2], at?: number[]): T[] {
+  return readEach<T>(list, (v) => {
+    const r = read(v);
+    if (!r) return r;
+    const { level: _raw, ...rest } = r;
+    return { ...rest, ...levelRead(v) } as T;
+  }, kind, at);
 }
 
 /**
@@ -419,6 +464,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     flow?: unknown;
     pictures?: unknown;
     slides?: unknown;
+    apart?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -432,20 +478,23 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   if (!bonds.every((b) => isEntry(b) && isNum(b.id) && ids.has(b.a) && ids.has(b.b) && [1, 2, 3].includes(b.order as number))) {
     return null;
   }
+  // (each kind's places in the file's list, of those that read: what a slide's steps name them by)
+  const at = { arrow: [], plus: [], shape: [], caption: [], molecule: [], cycle: [], picture: [], relation: [], ink: [] } as Record<Exclude<ThingKind, "pdf" | "text">, number[]>;
   // (arrows and pluses that do not read are left out, not the structure)
-  const arrows = readEach(r.arrows, (v) => {
+  const arrows = readOnLevels(r.arrows, (v) => {
     const a = v as Partial<Arrow>;
     return isEntry(a) && isNum(a.id) && isNum(a.x) && isNum(a.y) && isNum(a.angle) && isNum(a.length) ? withArrowForm(a as Arrow) : null;
-  }, "arrow");
-  const pluses = readEach(r.pluses, (v) => {
+  }, "arrow", at.arrow);
+  const pluses = readOnLevels(r.pluses, (v) => {
     const p = v as Partial<Plus>;
     return isEntry(p) && isNum(p.id) && isNum(p.x) && isNum(p.y) ? (p as Plus) : null;
-  }, "plus");
+  }, "plus", at.plus);
   // (words over an arrow that is not there are over none)
   const arrowIds = new Set(arrows.map((a) => a.id));
-  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape");
+  // (brackets round atoms that are not all there: where they are, round none)
+  const shapes = readOnLevels(r.shapes, (x) => readShape(x, pointPx), "shape", at.shape).map((s) => aroundRenumbered(s, (id) => (ids.has(id) ? id : undefined)));
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
-  const captions = readEach(r.captions, (v): Caption | null => {
+  const captions = readOnLevels(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
     if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string" || !c.text.trim()) return null;
     const from = wordsFromOf(c.from);
@@ -476,11 +525,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         })(),
       }
     );
-  }, "caption");
+  }, "caption", at.caption);
   // (and the superpositions among them, each whole or none: utils/superposedRead)
-  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d"));
+  const molecules3d = superpositionsRead(r.molecules3d, readOnLevels(r.molecules3d, readCarried3D, "molecule3d", at.molecule));
   // (the words of a cycle's arrow not there are free)
-  const cycles = readEach(r.cycles, readCycle, "cycle");
+  const cycles = readOnLevels(r.cycles, readCycle, "cycle", at.cycle);
   for (const [i, c] of captions.entries()) {
     if (c.branch && !cycles.some((cy) => cy.id === c.branch!.cycle && cy.branches?.some((b) => sameBranch(b, c.branch!)))) {
       const { branch: _b, ...free } = c;
@@ -496,16 +545,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   }
   // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
-  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, ...s }) => s) } : undefined;
-  const pictures = readEach(r.pictures, readPicture, "picture");
-  // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
-  //  the paper's, as it was written)
-  const slides = readEach(r.slides, (v): Slide | null => {
-    const s = v as Partial<Slide> | null;
-    if (!(isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0)) return null;
-    const paper = readPaper(s.paper);
-    return { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, ...(paper ? { paper } : s.around === true ? { around: true as const } : {}) };
-  }, "slide");
+  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, handed: _h, proposed: _p, ...s }) => s) } : undefined;
+  const pictures = readOnLevels(r.pictures, readPicture, "picture", at.picture);
+  const inks = readOnLevels(r.inks, readInk, "ink", at.ink);
   // (a mark put by hand where it reads as a place, else where the drawing puts it)
   const markAt = (p: unknown) => {
     const q = p as { x?: unknown; y?: unknown } | undefined;
@@ -528,11 +570,29 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const relations = readEach(r.relations, (v) => {
     const read = relationRead(v);
     return read && relationAtoms(read, page) ? read : null;
-  }, "push");
+  }, "push", at.relation);
+  const apart = apartOf(r.apart);
+  // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
+  //  the paper's, as it was written; and a slide's steps, on the things that read - those on a PDF or a text by its place in the
+  //  file's list yet, which is read apart)
+  const slides = readEach(r.slides, (v): SlideCarried | null => {
+    const s = v as Partial<Slide> | null;
+    if (!(isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0)) return null;
+    const paper = readPaper(s.paper);
+    const place = { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h };
+    if (paper) return { ...place, paper };
+    return slideReplaced({ ...place, ...(s.around === true ? { around: true as const } : {}), ...slideStepsRead(s, ids), ...(typeof s.notes === "string" && s.notes ? { notes: s.notes } : {}) }, placedAgain(at));
+  }, "slide");
   // (colours only as colours: what is not one is left out - it would go into a picture's markup)
   const withColours = <T extends { color?: unknown; highlight?: unknown }>(x: T): T => {
     const out = { ...x };
     for (const k of ["color", "highlight"] as const) if (!isColour(x[k])) delete out[k];
+    return out;
+  };
+  // (an atom's label bold, only where it reads as such: docs/EDITOR-2D.md, *Label weight*)
+  const withWeight = <T extends { weight?: unknown }>(x: T): T => {
+    const out = { ...x };
+    if (x.weight !== "bold") delete out.weight;
     return out;
   };
   // (where it was read from a figure, and what was unsure of it then, only where they read as such)
@@ -569,6 +629,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     const out = { ...x };
     if (!LABEL_SIDES.includes(x.labelSide as LabelSide)) delete out.labelSide;
     return out;
+  };
+  // (the level of the page its structure lies on: utils/pageOrder)
+  const withLevel = <T extends { level?: unknown }>(x: T): T => {
+    const { level: _raw, ...rest } = x;
+    return { ...rest, ...levelRead(x) } as T;
   };
   // (the kind of atom number it shows, where it reads as one; what it shows is written again from it, never read: utils/drawnNumbers)
   const withNumber = <T extends { numberShown?: unknown; numberText?: unknown }>(x: T): T => {
@@ -611,9 +676,10 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const ringFills = Object.fromEntries(byRing(r.ringFills).filter(([, color]) => isColour(color))) as Record<string, string>;
   // (and which rings have a circle, those said to: a workspace's file says of others that they have none)
   const aromaticRings = circlesOn(Object.fromEntries(byRing(r.aromaticRings).filter(([, on]) => on === true)) as Record<string, boolean>);
-  return {
+  // (what a file of an earlier form leaves unsaid of the groups its labels hold, settled as it is read: chem/groupsSince)
+  return groupsSettled({
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
-    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
+    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withLevel(withMagnified(withStack(withRead(withWeight(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))))), "atom") as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
@@ -624,14 +690,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
-    ...(slides.length ? { slides } : {}),
+    ...(slides.length ? { slides, ...(apart ? { apart } : {}) } : {}),
     ...(shapes.length ? { shapes } : {}),
     ...(cycles.length ? { cycles } : {}),
-    ...(() => {
-      const inks = readEach(r.inks, readInk, "ink");
-      return inks.length ? { inks } : {};
-    })(),
-  };
+    ...(inks.length ? { inks } : {}),
+  }, () => leftOut("earlier"));
 }
 
 /** A piece of writing as a copy or a workspace carries it, where it reads: its pen, width and colour, and the strokes whose points read - three numbers to a point. */
@@ -666,6 +729,8 @@ function readCycle(raw: unknown): Cycle | null {
 
 /** The widest a shape's line reads as, in points. */
 const WIDTH_MOST_PT = 72;
+/** The longest word that reads at brackets, in letters. */
+const WORD_MOST = 200;
 
 /**
  * A shape as saved - one saved before 2026-10-19 as a rounded rectangle, or
@@ -695,7 +760,15 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
     })(),
     ...(s.dash === true ? { dash: true as const } : {}),
     ...(typeof s.stroke === "string" && (s.stroke === "none" || COLOUR.test(s.stroke)) ? { stroke: s.stroke.toLowerCase() } : {}),
-    ...(typeof s.fill === "string" && COLOUR.test(s.fill) && isBox(kind) ? { fill: s.fill.toLowerCase() } : {}),
+    ...(typeof s.fill === "string" && COLOUR.test(s.fill) && isFilled(kind) ? { fill: s.fill.toLowerCase() } : {}),
+    // (brackets: round ones, the word at their upper right, the atoms they are round)
+    ...(kind === "brackets"
+      ? {
+          ...(s.round === true ? { round: true as const } : {}),
+          ...(typeof s.word === "string" ? { word: s.word.trim().slice(0, WORD_MOST) } : {}),
+          ...(Array.isArray(s.around) && s.around.length && s.around.every(isNum) ? { around: [...new Set(s.around as number[])] } : {}),
+        }
+      : {}),
   };
 }
 
@@ -716,6 +789,17 @@ function marksRead(v: unknown, length: number): WordsMark[] {
   return marksOf(stylesOf(length, read));
 }
 
+/** Which taking of a page's slides a copy is, where their steps show things it does not carry (`Drawn.apart`), as far as it reads. */
+function apartOf(v: unknown): Drawn["apart"] | null {
+  const a = v as { taken?: unknown; page?: unknown; slides?: unknown } | null | undefined;
+  if (!a || typeof a.taken !== "string" || typeof a.page !== "string" || !Array.isArray(a.slides)) return null;
+  const slides = a.slides.flatMap((x) => {
+    const s = x as { slide?: unknown; steps?: unknown } | null;
+    return Number.isInteger(s?.slide) && Number.isInteger(s?.steps) && (s!.steps as number) > 0 ? [{ slide: s!.slide as number, steps: s!.steps as number }] : [];
+  });
+  return slides.length ? { taken: a.taken, page: a.page, slides } : null;
+}
+
 /** A picture as a record or a workspace carries it, as far as it reads: what it is known by, what it is, its size in pixels, where it lies, how large and how turned. */
 export function readPicture(v: unknown): PictureItem | null {
   const p = v as Partial<PictureItem> | null;
@@ -724,6 +808,7 @@ export function readPicture(v: unknown): PictureItem | null {
   if (!Array.isArray(p.px) || p.px.length !== 2 || !p.px.every((n) => isNum(n) && n > 0)) return null;
   if (!isNum(p.x) || !isNum(p.y) || !isNum(p.w) || !isNum(p.h) || p.w <= 0 || p.h <= 0) return null;
   const from = pictureFromOf(p.from);
+  const entry = entryMarkOf(p.entry);
   return {
     id: p.id,
     name: p.name.slice(0, 260),
@@ -736,6 +821,7 @@ export function readPicture(v: unknown): PictureItem | null {
     h: p.h,
     ...(isNum(p.turn) && p.turn ? { turn: p.turn } : {}),
     ...(from ? { from } : {}),
+    ...(entry ? { entry } : {}),
     // (a film on a transparent background: where its alpha lies, and its film with transparency)
     ...(p.media === "video/mp4" && isMatte(p.matte) ? { matte: p.matte } : {}),
     ...(p.media === "video/mp4" && typeof p.forSlides === "string" && /^[0-9a-f]{64}$/.test(p.forSlides) ? { forSlides: p.forSlides } : {}),
@@ -896,6 +982,15 @@ export function readCarried3D(given: unknown): Carried3D | null {
     const x = v as Partial<Measure3D>;
     return isEntry(x) && isNum(x.id) && Array.isArray(x.atoms) && x.atoms.length >= 2 && x.atoms.length <= 4 && x.atoms.every(index) ? (x as Measure3D) : null;
   }, "measure");
+  // (the forming bonds marked on it, each of two of its atoms, the lower first, once)
+  const formingKeys = new Set<string>();
+  const forming = readEach(m.forming, (v): [number, number] | null => {
+    if (!Array.isArray(v) || v.length !== 2 || !v.every(index) || v[0] === v[1]) return null;
+    const pair: [number, number] = v[0] < v[1] ? [v[0], v[1]] : [v[1], v[0]];
+    if (formingKeys.has(pair.join())) return null;
+    formingKeys.add(pair.join());
+    return pair;
+  }, "forming");
   const turn = Array.isArray(m.turn) && m.turn.length === 4 && m.turn.every(isNum) ? (m.turn as Turn3D) : undefined;
   // what ties it to the drawing it was made from: the drawing's atom each
   // of its atoms is (a paste ties it to the pasted drawing: pasteModel)
@@ -905,9 +1000,17 @@ export function readCarried3D(given: unknown): Carried3D | null {
       : undefined;
   const stereo = readStereo(m.stereo, n, bonds.length);
   const numbers = readAtomNumbers(m.atomNumbers, n);
-  const biopolymer = readBiopolymer(m.biopolymer, n);
+  // (what its file says of the atoms in each frame, of the frames that read; not for as many as it has, it is what the first says of all)
+  const inFrames = (bp: Biopolymer | undefined) => {
+    const kept = bp && withFramesLeft(bp, keep);
+    if (!bp || kept) return kept;
+    leftOut("frameValues");
+    return withEach(bp, [recordsIn(bp, 0)]);
+  };
+  const biopolymer = inFrames(readBiopolymer(m.biopolymer, n));
+  const fileResidues = inFrames(readBiopolymer(m.fileResidues, n));
+  if ((m.biopolymer !== undefined && !biopolymer) || (m.fileResidues !== undefined && !fileResidues)) leftOut("biopolymer");
   const superposed = superposedRead(m.superposed, n);
-  if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
   // (what is chosen to be seen of its chains, in each look: one that does not read is as the look has it, and said)
   const chainsDrawn: Partial<Record<Look3D, ChainsDrawn>> = {};
   if (m.chainsDrawn !== undefined && biopolymer) {
@@ -952,6 +1055,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     // (shown larger or smaller than it is: docs/WORKSPACE.md, *Magnified display*)
     ...(isNum(m.magnified) && magnificationWithin(m.magnified) !== 1 ? { magnified: magnificationWithin(m.magnified) } : {}),
     ...(measures.length ? { measures } : {}),
+    ...(forming.length ? { forming } : {}),
     ...(typeof m.name === "string" ? { name: m.name } : {}),
     ...(typeof m.title === "string" && m.title ? { title: m.title } : {}),
     ...(stackOf(m.stack) ? { stack: stackOf(m.stack) } : {}),
@@ -967,6 +1071,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(m.partsAlone === true ? { partsAlone: true as const } : {}),
     ...(centresOf(m.centres, n) ? { centres: centresOf(m.centres, n) } : {}),
     ...(biopolymer ? { biopolymer } : {}),
+    ...(fileResidues ? { fileResidues } : {}),
     ...(Object.keys(chainsDrawn).length ? { chainsDrawn } : {}),
     ...(bondOrders ? { bondOrders } : {}),
     ...(m.chainOrders === "dictionary" || m.chainOrders === "chosen" ? { chainOrders: m.chainOrders } : {}),
@@ -1197,7 +1302,7 @@ function boundingPoints(drawn: Drawn): Pt[] {
   const flow = drawn.flow ? partsBounds(drawn.flow) : null;
   return [
     ...drawn.atoms,
-    ...(drawn.arrows ?? []).flatMap((a) => arrowPoints(a)),
+    ...(drawn.arrows ?? []).flatMap((a) => arrowReach(a)),
     ...(drawn.pluses ?? []),
     ...freeOrbitals(drawn.relations ?? []).flatMap((r) => {
       const b = freeOrbitalBox(r);
@@ -1218,7 +1323,7 @@ function boundingPoints(drawn: Drawn): Pt[] {
 }
 
 /** The middle of what a copy carries (of the box round it), or null where it carries nothing. */
-function middleOf(drawn: Drawn): Pt | null {
+export function middleOf(drawn: Drawn): Pt | null {
   const points = boundingPoints(drawn);
   if (!points.length) return null;
   const xs = points.map((a) => a.x);
@@ -1247,7 +1352,8 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
       ...(drawn.pictures ? { pictures: drawn.pictures } : {}),
       ...(drawn.pdfs ? { pdfs: drawn.pdfs } : {}),
       ...(drawn.sheets ? { texts: drawn.sheets } : {}),
-      ...(drawn.slides ? { slides: drawn.slides } : {}),
+      // (their places alone: what their steps name goes along as it is)
+      ...(drawn.slides ? { slides: drawn.slides as unknown as Slide[] } : {}),
       ...(drawn.shapes ? { shapes: drawn.shapes } : {}),
       ...(drawn.inks ? { inks: drawn.inks } : {}),
       ...(drawn.cycles ? { cycles: drawn.cycles } : {}),
@@ -1269,7 +1375,7 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
     ...(parts.pictures ? { pictures: parts.pictures } : {}),
     ...(parts.pdfs ? { pdfs: parts.pdfs } : {}),
     ...(parts.texts ? { sheets: parts.texts } : {}),
-    ...(parts.slides ? { slides: parts.slides } : {}),
+    ...(parts.slides ? { slides: parts.slides as unknown as SlideCarried[] } : {}),
     ...(parts.shapes ? { shapes: parts.shapes } : {}),
     ...(parts.inks ? { inks: parts.inks } : {}),
     ...(parts.cycles ? { cycles: parts.cycles } : {}),

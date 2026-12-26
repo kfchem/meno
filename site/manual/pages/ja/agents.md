@@ -91,11 +91,14 @@ a structure by any of its atoms.
 Kinds: structure, molecule, picture, text, pdf, arrow, plus, caption, set, step.
 Use it before changing a thing.
 A structure gives each atom and bond by its lasting name (atom:12, bond:7;
-the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);
+the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, how the groups at an atom of five or six stand (arrangement), its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);
 and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` is atom:12, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for rewrite.
 A set gives its rows by name;
 a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`).
-A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), and its measures with their values in that frame.
+A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), its measures with their values in that frame, and the pairs of atoms marked as joined by a forming bond (forming).
+A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1;
+"every" one, or "aside", the row set aside.
+With more than read gives at once (moreQuestions), answer those, then read again.
 An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies;
 a reaction arrow its form, its words, and the structures at its tail and past its point;
 words what they say, where they lie, and the arrow or structure they go with.
@@ -228,7 +231,7 @@ To alter a thing that is there, where it is - never to add one: use put.
 "command" says how: "set": one thing of one atom, bond, step, arrow, words or molecule in 3D you can name, set where it is: `{"command": "set", "id": "bond:7", "order": "double"}`.
 The cheapest change: nothing else moves, and every name stays.
 One of: "drawn" - a single bond drawn anew, "plain" | "wedge" | "hashed wedge" | "wavy" | "bold" | "hashed" | "dashed", a wedge narrow at the atom "narrow" names;
-"order" - a bond's order, "single" | "double" | "triple", the H's of its atoms following;
+"order" - a bond's order, "single" | "double" | "triple" | "quadruple", the H's of its atoms following;
 "label" - an atom's label, as the person types one: "OH", "NH2", "OMe", "N+";
 "charge" - an atom's charge, a whole number from -15 to 15;
 "radical" - true gives an atom an unpaired electron, false takes it away;
@@ -238,6 +241,7 @@ some are left to the person;
 "highlight" likewise, of an atom, a bond or a structure;
 "kind" - a reaction arrow's, "reaction arrow" | "equilibrium" | "retrosynthetic" | "no reaction" | "dipole";
 "line" - a reaction arrow's, "thin" | "regular" | "thick";
+"bold" - true sets an atom's label, or a structure's labels, bold, false regular: for emphasis, nothing of chemistry;
 "heads" - a reaction arrow's "at the end" | "at both ends", an equilibrium's "half" | "full";
 an arrow between atoms' "at both ends" | "at the first end" | "at the second end" | "none";
 "lengths" - an equilibrium's two lines, "even" | "forward longer" | "backward longer";
@@ -249,7 +253,9 @@ a positive turn anticlockwise as seen from the axis's positive end), x then y th
 "show" - which of its frames is shown, counted from 1;
 "measure" - a distance, an angle or a torsion angle of its atoms, numbered from 1 as read lists them, measured in the frame shown;
 with "value", set to it as the person types one: the side of the last atom named moves, and a result - a conformer set, a calculation's - is never changed: the answer names the copy made beside it.
-Read gives back its "turn" (a quaternion `[x, y, z, w]`), the "frame" it shows and its "measures".
+"forming" - two of its atoms marked as joined by a forming or breaking bond, drawn as a dashed stick;
+with "marked": false, no longer: a mark of the picture, its bonds as they were.
+Read gives back its "turn" (a quaternion `[x, y, z, w]`), the "frame" it shows, its "measures" and its "forming" bonds.
 The answer says what Meno now reads where it differs.
 "delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms, electron arrows or orbitals (relation:5, as read gives them) - `{"command": "delete", "ids": ["atom:3", "bond:7"]}`;
 a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.
@@ -281,6 +287,10 @@ Every configuration is kept, R and S, E and Z, which H a drawn H is;
 its words, number and arrows go along.
 Never out of the frame, nor under its card - nor anything that goes along.
 Refused, nothing changed, where anything that would go along lies outside the frame.
+"layer": things brought over everything else on the page, or sent under it, "to" "front" | "back" - `{"command": "layer", "ids": ["caption:4"], "to": "front"}`: words over a filled box or a picture, a structure over a highlight.
+A structure (its marks, highlights and electron arrows with it), words, an arrow, a "+", a picture, a PDF, a text, a molecule in 3D.
+Several keep their order among themselves, and nothing moves.
+A filled thing in front hides what is under it: look after.
 "rewrite": one structure made as it should be, in one step - a group swapped, a ring added, a centre inverted: `{"command": "rewrite", "id": "structure:1", "smiles": "[CH3:1][CH2:2][O:3]C(C)=O"}`.
 "smiles" is the structure's "mappedSmiles" from read, edited: an atom mapped (`[CH3:7]` is atom:7) keeps its name and its place;
 one with no map is new, placed beside the atoms it is bonded to;
@@ -289,7 +299,7 @@ No atom kept moves.
 A centre or double bond as it was keeps its marks;
 one changed or new is drawn anew.
 A drawn H left out stays where its atom still has that many H's.
-What read lists in "notInSmiles" is kept where untouched: a rewrite that would touch it is refused.
+What read lists in "notInSmiles", and an arrangement at a metal, is kept where untouched: a rewrite that would touch it is refused.
 One atom or bond is cheaper with "set".
 The answer gives the structure by its name now with its mapped SMILES, the atoms "added" and "deleted", the centres whose marks were drawn anew ("marked"), what went with it ("removed"), and what reads otherwise.
 "clean_up": structures drawn anew by Meno's rules, as the person's Clean-up draws them - `{"command": "clean_up", "ids": ["structure:12"]}` - "ids" a structure whole, or atoms and bonds of one: two or more of a structure, less than all of it, clean up that part alone, between the rest of it kept where it is, its ring systems whole, as Clean up this part does;
@@ -311,6 +321,12 @@ anisole's ring drawn, its OMe written;
 "asItLies" (As it lies): the standard drawing turned by steps of 30 degrees to lie nearest to how it lay - its largest ring system, else its longest chain, moved least;
 for a whole structure; `{"bond": "bond:7", "lies": "level"}` (This bond level): the standard drawing turned until the bond named lies level, by the smaller of the two turns that do it;
 with a part named, its structure turned as one and then the part cleaned up; `{"bond": "bond:7", "lies": "upright"}` (This bond upright): the same, the bond named upright.
+"skeleton" - Skeleton: a structure's rings, its longest chain and what joins them;
+beside a ring, a chain shorter than the largest ring is a group on it.
+"auto" (Auto): laid out as Meno's rules draw it, with all the rest;
+"asItLies" (As it lies): left as it is drawn, and only the groups on it laid out round it, written by name or drawn out as asked;
+a shape, fewer H's or a ring drawn flat asked for as well is not done, which is said;
+for a whole structure.
 "hydrogens" - Hydrogens: stereocentres that carry an H of their own.
 "auto" (Auto): an H drawn, to carry the wedge, at a ring atom whose every bond is in a ring, and at any other centre where it states the configuration more surely than a wedge on one of its bonds;
 "fewer" (Fewer): an H drawn only at a ring atom whose every bond is in a ring;
@@ -328,6 +344,12 @@ a structure that cannot be drawn so - bonds of its rings would cross, parts of i
 "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges;
 a chair or Haworth ring drawn by hand kept;
 "flat" (Flat): every sugar ring flat with wedges, and a chair or Haworth ring drawn by hand laid flat too.
+"shape" - Shape: the outline of the drawing, its width to its height.
+"asItComes" (As it comes): the outline Meno's rules give it;
+"square" (Square): folded toward as wide as high: chains bent and rings hung the other way at single bonds, as few as bring it there, and the whole turned a quarter where that serves and no other way round is asked for - no bond length, ring, double bond or configuration changed, and never drawn smaller;
+a structure that does not come nearer is left as drawn, which is said;
+"wide" (Wide): the same, twice as wide as high;
+"tall" (Tall): the same, twice as high as wide; `{"w": 3, "h": 2}`: the same, toward any other width to height.
 "reaction" - Reaction: the structures of a reaction drawn with an arrow whose atom map is made (Atom map).
 "own" (Each on its own): each structure drawn on its own, as the other options draw it;
 "alike" (Alike across the arrow): every structure of the step cleaned up, then each after the arrow turned by steps of 30 degrees - or turned over, its wedges and hashes exchanged so that the compound is the same - to lie as the structure before the arrow it shares most mapped atoms with lies, each where it stands;
@@ -342,24 +364,35 @@ The answer names the structures cleaned up by their names now ("cleaned"), those
 Each number is words under its structure that belong to it;
 numbers there already are written anew.
 "grow": a group or a ring added at one place, as the person's Space-twice field adds what is typed in it there, `{"command": "grow", "id": "atom:12", "group": "Ph"}` - on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring's size a cycloalkyl;
+"spiro 5" is the ring of 5 the atom itself is in, two new bonds of its own;
 on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less.
 Benzene on an atom is "Ph".
 Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
+"answer": the questions of a step the person handed to you, as read of the step gives them - `{"command": "answer", "id": "step:4", "answers": [{"question": "1k2j3-9x8y7", "choice": "C[C@H](O)CO", "why": "The name on the page says so"}]}`.
+"answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most 160 characters.
+Answer only what the page or the person tells you, never a guess.
+Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.
+One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.
+Each is proposed: the person keeps or discards it, and nothing runs on it before.
+One the person has answered is theirs.
+Refused, nothing put down, where any of them is not asked now, or its choice is none of its own.
+Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".
 
-- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"]}`
+- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"]}`
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"drawn": {"type": "string", "enum": ["plain", "wedge", "hashed wedge", "wavy", "bold", "hashed", "dashed"]}`
 - `"narrow": {"type": "string", "maxLength": 40}`
-- `"order": {"type": "string", "enum": ["single", "double", "triple"]}` - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so
+- `"order": {"type": "string", "enum": ["single", "double", "triple", "quadruple"]}` - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so
 - `"label": {"type": "string", "maxLength": 40}`
 - `"charge": {"type": "integer", "minimum": -15, "maximum": 15}`
 - `"radical": {"type": "boolean"}`
-- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction", each as clean_up says
+- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "skeleton", "hydrogens", "perspective", "chairs", "shape", "reaction", each as clean_up says
 - `"colour": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"highlight": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`
 - `"heads": {"type": "string", "enum": ["at the end", "at both ends", "half", "full", "at the first end", "at the second end", "none"]}`
 - `"head": {"type": "string", "enum": ["open", "filled", "full", "fishhook"]}`
+- `"bold": {"type": "boolean"}`
 - `"line": {"type": "string", "enum": ["thin", "regular", "thick"]}`
 - `"lengths": {"type": "string", "enum": ["even", "forward longer", "backward longer"]}`
 - `"dash": {"type": "boolean"}`
@@ -368,14 +401,18 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"show": {"type": "integer", "minimum": 1}` - The frame to show, counted from 1 as its chip counts them, of the frames read gives
 - `"measure": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 4}` - Its atoms by number from 1, in the order read lists them
 - `"value": {"type": "number"}` - With measure: a distance in angstroms, an angle or a torsion angle in degrees
+- `"forming": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2}` - Its two atoms by number from 1, in the order read lists them
+- `"marked": {"type": "boolean"}` - With forming: false takes the mark off
 - `"ids": {"type": "array", "items": {"type": "string", "maxLength": 200}, "minItems": 1, "maxItems": 200}` - Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14
 - `"by": {"type": "object"}` - How far, along the page and up it, in its units (a bond is drawn 1.8 long): `{"x": 4, "y": 0}`
 - `"places": {"type": "object"}` - Each atom's place by its name, as read gives places: `{"atom:3": {"x": 12.5, "y": 8}}`
 - `"angle": {"type": "number", "minimum": -360, "maximum": 360}` - Degrees, anticlockwise as the page is seen
 - `"over": {"type": "string", "enum": ["left to right", "top to bottom"]}`
+- `"to": {"type": "string", "enum": ["front", "back"]}`
 - `"smiles": {"type": "string", "maxLength": 4000}` - The structure's mapped SMILES as read gives it (mappedSmiles), edited: each atom kept by its map, a new one with none
 - `"from": {"type": "integer", "minimum": 1, "maximum": 9999}`
-- `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6), or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`
+- `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6) or "spiro 6" for a ring the atom itself is in, or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`
+- `"answers": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 40}` - Each a "question" as read gives it, a "choice" of its choices as written there, and "why", in a line
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["command", "key"], "additionalProperties": false`
 

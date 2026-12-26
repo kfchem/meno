@@ -3,6 +3,7 @@ import { FREE_MS } from "../constants";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { holdsGuidesOff, type Held } from "./guiding";
 import { bondMoveSnap } from "./moveSnap";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 
 type Pt = { x: number; y: number };
 
@@ -88,10 +89,10 @@ export function dragBond(
         // (one step: the two put where they go, and what the move leaves apart settled with it)
         const gesture = `bond-${bondId}-${performance.now()}`;
         now.moveAtoms(
-          [
+          withDoubleHydrogens(now.model, [
             { id: a.id, x: a.x + shift.x, y: a.y + shift.y },
             { id: b.id, x: b.x + shift.x, y: b.y + shift.y },
-          ],
+          ]),
           gesture,
         );
         store.getState().settleMove(gesture, [a.id, b.id]);

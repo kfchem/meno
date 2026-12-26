@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
 import { notStatedIn } from "./chem/make3d";
+import { structuresIn } from "./chem/cleanUp";
+import { repeatsWhy } from "./chem/repeatUnits";
 import { clipboardFiles, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
@@ -8,8 +10,10 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
-import { smilesToCopy } from "./chem/drawnSmiles";
+import { smilesToCopy, wholeRingLeft } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
+import { quadrupleCopied } from "./chem/quadrupleWritten";
+import { useNotices } from "../../notices";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { OPEN_NOT_TOLD, openCentresAmong, smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
 import type { useLayingOut } from "./layingOut";
@@ -26,7 +30,7 @@ import { buttonHeld } from "./components/buttonHeld";
 import { cutLands, takesNothing } from "./utils/cutLands";
 import { selectionMoving } from "./utils/dragSelection";
 import { markOfKey } from "./utils/markPlaces";
-import { partTaken } from "./utils/partTaken";
+import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -38,6 +42,8 @@ type Pt = { x: number; y: number };
 export const NOTHING_TO_COPY = "Nothing to copy: select something, or point at a structure.";
 /** What a cut says likewise. */
 export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a structure.";
+/** What a cut of a part of a PDB entry says where the entry was changed while the copy was made. */
+export const ENTRY_CHANGED = "The entry changed while a part of it was being copied, and was left as it is.";
 /** What a cut says of the things it left, changed while its copy was being made: the clipboard does not hold them as they are. */
 export const changedNotCut = (things: number) =>
   things === 1 ? "One thing changed while it was being copied, and was left on the page." : `${things} things changed while they were being copied, and were left on the page.`;
@@ -136,17 +142,17 @@ export function useClipboardActions(
   // selected, or with nothing selected the one under the pointer - as they
   // are shown; and those molecules' ids, for a cut.
   // (`only`: one molecule in 3D, alone - what its own menu was opened on)
-  const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null => {
-    return partTaken(store.getState(), only);
+  // (and with atoms or bonds selected in a PDB entry, those atoms, as a molecule of their own; `parts3d`, what of the entry a cut takes away)
+  const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn; parts3d?: { id: number; atoms: number[]; bonds: number[] } } | null => {
+    return (only == null ? entryPartTaken(store.getState()) : null) ?? partTaken(store.getState(), only);
   }, [store]);
 
   // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it - and whether that
   //  last one came onto the clipboard)
   const begun = useRef(0);
   const last = useRef<Promise<boolean>>(Promise.resolve(false));
-  const copyNow = useCallback(async (only?: number) => {
+  const copyNow = useCallback(async (only?: number, taken = part(only)) => {
     if (busy()) return false;
-    const taken = part(only);
     // (nothing selected and no structure under the pointer: said, rather than the clipboard left as it was without a word)
     if (!taken) {
       onError(nothingTaken(store.getState(), false));
@@ -200,6 +206,9 @@ export function useClipboardActions(
         await writeClipboard(clipItems(p));
         onError(PICTURE_NOT_COPIED);
       }
+      // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
+      const quadruple = quadrupleCopied(p);
+      if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
       return true;
     } catch (e) {
       onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -208,10 +217,10 @@ export function useClipboardActions(
   }, [part, busy, onError, store]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
-    (only?: number) =>
+    (only?: number, taken?: ReturnType<typeof part>) =>
       copying(() => {
         const before = begun.current;
-        const made = copyNow(only);
+        const made = copyNow(only, taken);
         if (begun.current !== before) last.current = made;
         return made;
       }),
@@ -231,7 +240,8 @@ export function useClipboardActions(
     const { landings } = cuts.current;
     const done = landings.length;
     cuts.current.waiting++;
-    const copied = await copy(only);
+    // (what is cut is what the clipboard has, one taking of it: a slide cut alone knows its own copy by it - utils/partTaken `apart`)
+    const copied = await copy(only, taken);
     if (!--cuts.current.waiting) cuts.current.landings = [];
     if (!copied) return;
     // what was copied is what goes: the selection, or the structure, and
@@ -239,8 +249,19 @@ export function useClipboardActions(
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
     // (only as the clipboard was given it: what changed meanwhile stays, and is said to; what is gone already is not asked after)
     const before = store.getState();
-    const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand: buttonHeld() || selectionMoving.active });
-    const left = goes ? before.deleteDrawn(goes, ids3d) : 0;
+    const inHand = buttonHeld() || selectionMoving.active;
+    // (atoms of a PDB entry by their places in it: one changed meanwhile has others there, by another cut too - and one in hand is let be)
+    if (taken.parts3d) {
+      const { id } = taken.parts3d;
+      const [had, has] = [was, before].map((s) => s.molecules3d.find((m) => m.id === id));
+      if (!has) return;
+      if (has.atoms !== had?.atoms || has.bonds !== had.bonds || (inHand && (has.at.x !== had.at.x || has.at.y !== had.at.y))) return onError(ENTRY_CHANGED);
+      before.removeParts3d(id, taken.parts3d);
+      landings.push([before, store.getState()]);
+      return;
+    }
+    const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand });
+    const left = goes ? before.deleteDrawn(goes, ids3d, { ...taken, page: was }) : 0;
     const now = store.getState();
     landings.push([before, now]);
     // (what a cut leaves where it was, said where it is on the page still: a set that holds its molecules itself, on no page, and a
@@ -253,7 +274,7 @@ export function useClipboardActions(
       conversationsLeft(only == null ? now.conversations.filter((c) => was.selConversations.has(c.id)).length : 0),
       stepsLeft(now.steps.filter((s) => running.has(s.id)).length),
       wiresLeft(apart.wires.filter((id) => now.wires.some((w) => w.id === id)).length),
-      marksLeft(apart.marks.filter((of) => ("bond" in of ? now.model.bonds.some((b) => b.id === of.bond) : now.model.atoms.some((a) => a.id === of.atom))).length),
+      marksLeft(apart.marks.filter((of) => ("bond" in of ? now.model.bonds.some((b) => b.id === of.bond) : now.model.atoms.some((a) => ("atom" in of ? a.id === of.atom : a.sgroups?.some((g) => g.id === of.unit))))).length),
     ].filter(Boolean);
     if (said.length) onError(said.join(" "));
   }, [busy, part, copy, store, onError]);
@@ -371,8 +392,15 @@ export function useClipboardActions(
             onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
             return;
           }
-          // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds)
-          if (p.bonds.some((b) => b.endpoints?.length)) {
+          // (nor has a structure whose repeat unit has a letter for its count, or cannot be written out: chem/repeatUnits)
+          const why = structuresIn(p, p.atoms.map((a) => a.id)).map((s) => repeatsWhy(s)).find((w) => w);
+          if (why) {
+            onError(`Copy as SMILES: ${why}.`);
+            return;
+          }
+          // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds; one whose
+          //  drawing shows which of two unlike faces its metal is on is written as bonds to its atoms, which say it: chem/drawnSmiles)
+          if (wholeRingLeft(p)) {
             onError("Copy as SMILES: a bond to a whole ring has no SMILES.");
             return;
           }
@@ -430,7 +458,7 @@ function selectedApart(st: EditorState, taken: NonNullable<ReturnType<typeof par
   const cut = taken.cut ?? taken.part;
   const has = (xs: readonly { id: number }[] | undefined, id: number) => !!xs?.some((x) => x.id === id);
   const wires = st.wires.filter((w) => st.selFlow.wires?.has(w.id) && !has(cut.flow?.sets, w.from.set) && !has(cut.flow?.steps, w.to.step));
-  const marks = [...st.selMarks].flatMap((key) => markOfKey(key) ?? []).filter((of) => !("bond" in of ? has(cut.bonds, of.bond) : has(cut.atoms, of.atom)));
+  const marks = [...st.selMarks].flatMap((key) => markOfKey(key) ?? []).filter((of) => !("bond" in of ? has(cut.bonds, of.bond) : "atom" in of ? has(cut.atoms, of.atom) : cut.atoms.some((a) => a.sgroups?.some((g) => g.id === of.unit))));
   return { wires: wires.map((w) => w.id), marks };
 }
 

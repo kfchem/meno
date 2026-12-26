@@ -2,16 +2,17 @@
  * A SMILES's stereo marks read whole (OpenSMILES, *Stereochemistry*): each mark kept as written - its class, its number and its
  * atom's neighbours in the order the specification reads them - and what each states put as Meno's drawing takes it: a tetrahedral
  * centre's configuration (`Configuration`), an allene's axis, which of a metal's neighbours are across (`pairsMarked`); and a
- * trigonal bipyramid's axis and the turn of its three, an octahedron's hand, which the drawing does not show yet. The classes'
+ * trigonal bipyramid's or an octahedron's donors by their corners (`shapedBy`), which the drawing does not show whole yet. The classes'
  * tables are the specification's, entered here from its text. Nothing here is any program's.
  */
 import { torsionSense, type Axial } from "../layout/stereo";
 import { CHELATE_RING } from "./chelateRing";
 import { implicitHydrogens } from "./molecule";
+import { comparedTo, mirrored, rotationsOf, type Polyhedral } from "./perception/polyhedral";
 import type { Runs } from "./perception/stereo/runs";
 import type { Configuration, SmilesAtom } from "./smiles";
 import { SmilesError, type Place } from "./smilesError";
-import type { StereoClass } from "./smilesText";
+import { CLASS_NUMBERS, type StereoClass } from "./smilesText";
 import { ordinal } from "./smilesWhy";
 
 /** A stereo mark as read: its atom, its class and number (a bare @ is TH1, or AL1 on an allene's middle atom, or OH1 at a metal of six), and its neighbours in the specification's order, -1 for the atom's own H. */
@@ -100,6 +101,36 @@ export function trigonalOf(number: number, neighbours: readonly number[]): { axi
   const [from, to, turn] = row;
   const three = neighbours.filter((_, k) => k !== from && k !== to);
   return { axis: [neighbours[from], neighbours[to]], around: turn === "@" ? three : [three[0], three[2], three[1]] };
+}
+
+/** What an octahedral or a trigonal-bipyramidal mark states, as Meno holds it: the centre's neighbours by the shape's corners. Null for any other mark. */
+export function shapedBy(mark: Pick<StereoMark, "atom" | "class" | "number" | "neighbours">): Polyhedral | null {
+  const read = mark.class === "OH" ? octahedralOf(mark.number, mark.neighbours) : mark.class === "TB" ? trigonalOf(mark.number, mark.neighbours) : null;
+  return read && { metal: mark.atom, shape: mark.class === "OH" ? "OC-6" : "TBPY-5", sites: [...read.axis, ...read.around] };
+}
+
+/** How a centre's donors stand, as a SMILES's mark can say it: four by which of them lie across from each other, five or six by the corners of their shape. */
+export type Standing = Polyhedral | { metal: number; pairs: readonly (readonly [number, number])[] };
+
+/** Whether the donors of one centre stand alike in `p` and `q`. */
+export function standsAlike(p: Standing, q: Standing): boolean {
+  if (!("pairs" in p) && !("pairs" in q)) return comparedTo(p, q) === "same";
+  return "pairs" in p && "pairs" in q && p.pairs.length === q.pairs.length && p.pairs.every((pair) => q.pairs.some((other) => pair.every((d) => other.includes(d))));
+}
+
+/**
+ * The mark that says how a centre's donors stand, for its neighbours in the order the text gives them: the one number of its class that
+ * reads as that (`pairsMarked`, `shapedBy`). Null where none does: a square pyramid, which the specification has no class for, or
+ * neighbours that are not those donors.
+ */
+export function markStating(stands: Standing, neighbours: readonly number[]): string | null {
+  const donors = "pairs" in stands ? stands.pairs.flat() : stands.sites;
+  if (donors.length !== neighbours.length || new Set(neighbours).size !== neighbours.length || !donors.every((d) => neighbours.includes(d))) return null;
+  const cls = "pairs" in stands ? "SP" : stands.shape === "OC-6" ? "OH" : stands.shape === "TBPY-5" ? "TB" : null;
+  const metal = stands.metal;
+  const read = (number: number): Standing => (cls === "SP" ? { metal, pairs: pairsMarked(`SP${number}`, neighbours)! } : shapedBy({ atom: metal, class: cls!, number, neighbours: [...neighbours] })!);
+  const number = cls && Array.from({ length: CLASS_NUMBERS[cls] }, (_, k) => k + 1).find((n) => standsAlike(stands, read(n)));
+  return number ? `@${cls}${number}` : null;
 }
 
 /** How an atom is named in a sentence: "its 2nd atom, [C@H]". */
@@ -225,42 +256,30 @@ export function configuration(
 }
 
 /**
- * Whether an octahedral mark's hand says anything: whether its arrangement's mirror image is another one - no reflection of the
- * octahedron takes each place to one whose group is alike (`classes`, the molecule's symmetry classes) and keeps the groups joined
- * as they are (two neighbours joined other than through the metal, as a chelate's two ends are). cis-[Co(NH3)4Cl2] has a mirror
- * plane, and its hand says nothing; [Co(en)3]'s and six unlike groups' does. Each of the octahedron's 24 reflections and
- * rotary reflections tried: three axes, permuted, each kept or turned.
+ * Whether an octahedron's hand says anything to a reader of its SMILES: whether its mirror image is another arrangement - no rotation
+ * takes the mirror image to it with each neighbour on one whose group is alike (`classes`, the molecule's symmetry classes) and the
+ * groups joined as they are (two neighbours joined other than through the metal, as a chelate's two ends are). cis-[Co(NH3)4Cl2] has a
+ * mirror plane, and its hand says nothing; [Co(en)3]'s and six unlike groups' does.
  */
-export function handMatters(number: number, neighbours: readonly number[], metal: number, classes: readonly number[], around: readonly number[][]): boolean {
-  const oh = octahedralOf(number, neighbours);
-  if (!oh) return true;
-  const who = [oh.axis[0], oh.axis[1], ...oh.around];
-  const place: [number, number, number][] = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
-  // (the part of the molecule each neighbour lies in with the metal taken out: two in one part are joined)
-  const part = new Map<number, number>([[metal, -1]]);
-  for (const start of who) {
-    if (part.has(start)) continue;
-    const stack = [start];
-    part.set(start, start);
-    while (stack.length)
-      for (const y of around[stack.pop()!] ?? [])
-        if (y >= 0 && !part.has(y)) {
-          part.set(y, start);
-          stack.push(y);
-        }
-  }
-  const joined = (p: number, q: number) => part.get(who[p]) === part.get(who[q]);
-  const key = (v: readonly number[]) => v.join(",");
-  const index = new Map(place.map((v, k) => [key(v), k]));
-  const perms = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [1, 0, 2], [0, 2, 1], [2, 1, 0]];
-  for (const [n, perm] of perms.entries())
-    for (let signs = 0; signs < 8; signs++) {
-      const s = [0, 1, 2].map((d) => ((signs >> d) & 1 ? -1 : 1));
-      // (a reflection or a rotary reflection: an odd number of turns with an even permutation, or an even number with an odd one)
-      if ((n < 3 ? 1 : -1) * s[0] * s[1] * s[2] !== -1) continue;
-      const to = place.map((v) => index.get(key([0, 1, 2].map((d) => s[d] * v[perm[d]])))!);
-      const alike = to.every((t, k) => classes[who[t]] === classes[who[k]]);
-      if (alike && to.every((t, p) => to.every((u, q) => joined(p, q) === joined(t, u)))) return false;
-    }
-  return true;
+export function handMatters(p: Polyhedral, classes: readonly number[], around: readonly number[][]): boolean {
+  // (the neighbours joined to each other neither through the metal nor through a third of them: an ethane-1,2-diamine's two N, and of
+  //  an EDTA's six donors each N with the other and with its own two O - all six lie in one ligand, and that says nothing of its hand)
+  const joins = new Map(p.sites.map((d) => {
+    const seen = new Set([p.metal, d]);
+    const met = new Set([d]);
+    for (const todo = [d]; todo.length; )
+      for (const y of around[todo.pop()!] ?? []) {
+        if (y < 0 || seen.has(y)) continue;
+        seen.add(y);
+        if (p.sites.includes(y)) met.add(y);
+        else todo.push(y);
+      }
+    return [d, met] as const;
+  }));
+  const joined = (a: number, b: number) => joins.get(a)!.has(b);
+  const over = mirrored(p).sites;
+  return !rotationsOf(p.shape).some((turn) => {
+    const to = turn.map((k) => over[k]);
+    return p.sites.every((d, k) => classes[d] === classes[to[k]]) && p.sites.every((d, k) => p.sites.every((e, l) => joined(d, e) === joined(to[k], to[l])));
+  });
 }

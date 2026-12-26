@@ -11,8 +11,9 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, betweenStructures, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
+import { headsOf } from "../../../../lib/chem/arrowBranches";
 import type { Property } from "../../../../lib/entry";
-import { boxFromLine, type HowTaken, NEARER_BONDS, REAGENT_BONDS, reactionOf } from "../chem/atomMap";
+import { boxFromLine, type HowTaken, NEARER_BONDS, REAGENT_BONDS, reactionsRead } from "../chem/atomMap";
 import type { Arrow, DrawnRecord, Model, Plus, WorkflowSet } from "../store/types";
 import { inside, readingOrder, setMembers, type Frame } from "./entries";
 
@@ -53,8 +54,12 @@ function madeBefore(how: readonly (HowTaken | null)[]): string {
  *   that are on no arrow's side and stand no nearer another arrow's words;
  * - a structure that could be one arrow's or another's, which neither has, is said; and one between two steps that the next has and the
  *   first may have made;
+ * - a reaction whose products are read and no starting material, none standing near its arrow's tail, is said;
  * - arrows are numbered from 1 in the order they lie: top to bottom, left to
  *   right;
+ * - an arrow with several heads is as many reactions, one to each head, each
+ *   with its number, in the order the heads lie, and what stands at its tail
+ *   in every one of them (chem/atomMap `reactionsRead`);
  * - a structure of two arrows has no role, nor one of none: said;
  * - a salt drawn as its ions is one molecule: each ion has its role, and the
  *   count line counts one.
@@ -66,21 +71,22 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   // (the set's structures alone: a structure outside the frame is no part of its reaction)
   const model = { ...page.model, atoms: page.model.atoms.filter((a) => mine.has(a.id)), bonds: page.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) } as Model;
   const pluses = (page.pluses ?? []).filter((p) => inside(frame, p));
+  // (each reaction of theirs, with its sides, in the drawing it is read in: an arrow's own, or one for each head of a branched one)
+  const drawn = arrows.flatMap((a) => reactionsRead(model, a, pluses, page.arrows ?? []));
   type Claim = { arrow: number; role: SchemeRole["role"]; group: string };
   const claims = structures.map(() => [] as Claim[]);
-  const fromWords = (arrow: Arrow, ids: readonly number[]) => {
+  const fromWords = (model: Model, arrow: Arrow, ids: readonly number[]) => {
     const atoms = model.atoms.filter((a) => ids.includes(a.id));
     const box = { x0: Math.min(...atoms.map((a) => a.x)), x1: Math.max(...atoms.map((a) => a.x)), y0: Math.min(...atoms.map((a) => a.y)), y1: Math.max(...atoms.map((a) => a.y)) };
     const { from, to } = arrowEnds(wordsLine(arrow));
     return boxFromLine(box, from, to) / NOMINAL_BOND_LENGTH;
   };
-  const sides = arrows.map((arrow) => reactionOf(model, arrow, pluses, page.arrows ?? []));
-  const onASide = new Set(sides.flatMap((s) => [...s.reactants, ...s.products]).flat());
+  const onASide = new Set(drawn.flatMap((s) => [...s.reactants, ...s.products]).flat());
   // (what is written over or under each arrow; of two rows near each other, what stands between them is the nearer arrow's)
-  const alongside = arrows.map((arrow) =>
+  const alongside = drawn.map(({ arrow, model, pluses }) =>
     reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH)
       .reagents.filter((ids) => !ids.some((id) => onASide.has(id)))
-      .map((ids) => ({ ids, off: fromWords(arrow, ids) }))
+      .map((ids) => ({ ids, off: fromWords(model, arrow, ids) }))
       .filter((r) => r.off < REAGENT_BONDS),
   );
   const nearerElsewhere = (k: number, r: { ids: number[]; off: number }) => alongside.some((of, j) => j !== k && of.some((q) => q.off < r.off - NEARER_BONDS && q.ids.some((id) => r.ids.includes(id))));
@@ -90,9 +96,8 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   // (a structure near an arrow that means no reaction has said so: it is not also "on no arrow")
   const onRefused = new Set<number>();
   const reactionOfArrow = new Map<number, number>();
-  arrows.forEach((arrow, k) => {
+  drawn.forEach(({ arrow, reactants, products }, k) => {
     const meant = reactionMeant(arrow);
-    const { reactants, products } = sides[k];
     const group = (ids: readonly number[]) => structures.findIndex((s) => s.some((id) => ids.includes(id)));
     if (meant !== true) {
       for (const ids of [...reactants, ...products]) {
@@ -125,8 +130,12 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
     if (c.length !== 1) return null;
     return { role: c[0].role, reaction: reactionOfArrow.get(c[0].arrow)! };
   });
-  const twice = claims.filter((c) => new Set(c.map((x) => x.arrow)).size > 1).length;
-  const left = new Set(sides.flatMap((s) => s.left).flat());
+  // (of the heads of one branched arrow alone, or of two arrows: neither has one role in one reaction)
+  const several = claims.filter((c) => new Set(c.map((x) => x.arrow)).size > 1);
+  const forked = several.filter((c) => new Set(c.map((x) => drawn[x.arrow].arrow.id)).size === 1).length;
+  const twice = several.length - forked;
+  const branched = arrows.filter((a) => headsOf(a) > 1).length;
+  const left = new Set(drawn.flatMap((s) => s.left).flat());
   const isLeft = structures.map((s) => s.some((id) => left.has(id)));
   const between = claims.filter((c, i) => !c.length && isLeft[i]).length;
   const none = claims.filter((c, i) => !c.length && !isLeft[i] && !onRefused.has(i)).length;
@@ -148,10 +157,16 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   if (reactions) said.push(`${plural(reactions, "reaction")}${parts.length ? `: ${parts.join(", ")}` : ""}`);
   if (equilibria) said.push(equilibria === 1 ? "an equilibrium, read as drawn" : `${equilibria} equilibria, read as drawn`);
   for (const { arrow, n } of refused.values()) said.push(refusedSaid(arrow, n));
+  if (branched) said.push(`${plural(branched, "branched arrow")}: each head a reaction of its own`);
+  if (forked) said.push(`${plural(forked, "structure")} before several heads: draw ${forked === 1 ? "it" : "each"} once for each, with an arrow of its own`);
   if (twice) said.push(`${plural(twice, "structure")} on two arrows: draw ${twice === 1 ? "it" : "each"} once for each`);
-  const perhapsMade = sides.flatMap((s) => (s.either.length ? s.how().map((how, k) => ({ ids: s.either[k], how })) : []));
+  const perhapsMade = drawn.flatMap((s) => (s.either.length ? s.how().map((how, k) => ({ ids: s.either[k], how })) : []));
   const doubted = structures.flatMap((s, i) => (claims[i].length ? perhapsMade.filter(({ ids }) => ids.some((id) => s.includes(id))).slice(0, 1) : []));
   if (doubted.length) said.push(`${plural(doubted.length, "structure")} read as the next arrow's that the one before may have made${madeBefore(doubted.map(({ how }) => how))}`);
+  // (what it gives stands past its point, and nothing on the page near enough its tail: a reaction all the same, its starting material not read)
+  const startsOnPage = (a: Arrow) => reactionsRead(page.model, a, page.pluses ?? [], page.arrows ?? []).some((s) => s.reactants.length > 0);
+  const startless = drawn.filter((s) => reactionMeant(s.arrow) === true && !s.reactants.length && s.products.length && !startsOnPage(s.arrow)).length;
+  if (startless) said.push(`${plural(startless, "reaction")} with no starting material near ${startless === 1 ? "its arrow's tail" : "their arrows' tails"}`);
   if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);
   if (none) said.push(`${plural(none, "structure")} on no arrow`);
   return { roles, said };

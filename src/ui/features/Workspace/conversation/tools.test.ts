@@ -3,7 +3,9 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { pdfBounds } from "../../../../lib/pdf/layout";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
+import { MENO } from "../../../../lib/chem/style";
 import { cleanUp } from "../chem/cleanUp";
+import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIndex, indexPdf, labelsRead } from "../utils/compoundIndex";
 import type { Frame } from "../workflow/entries";
 import { CARD_H, CARD_W } from "../workflow/look";
@@ -336,6 +338,19 @@ const meaning = (a: ReturnType<typeof callTool>) => {
 describe("a structure read: what is drawn and how Meno reads it, each part by its lasting name", () => {
   afterEach(() => forgetIndex("b".repeat(64)));
 
+  it("gives a repeat unit in brackets with its atoms and count: no SMILES and why for a letter, the whole chain's for a number, each atom mapped once", () => {
+    const { store, read } = pentenol();
+    type Unit = { smiles: string; noSmiles?: string; mappedSmiles: string; repeatUnits?: { atoms: string[]; count: string }[] };
+    const said = () => (read("structure:1") as unknown as { value: Unit }).value;
+    const plain = said();
+    expect([plain.noSmiles, plain.repeatUnits]).toEqual([undefined, undefined]);
+    const unit = store.getState().bracketUnit([4, 5])!;
+    expect(said()).toMatchObject({ smiles: "", noSmiles: "how many times its repeat unit comes is not stated", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "n" }], mappedSmiles: plain.mappedSmiles });
+    store.getState().updateUnit(unit, { count: "2" });
+    expect(said()).toMatchObject({ smiles: "C[C@@H](O)/C=C/C=C/C", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "2" }], mappedSmiles: plain.mappedSmiles });
+    expect(said().noSmiles).toBeUndefined();
+  });
+
   it("gives R at the wedge's centre, E at the double bond, the wedge's narrow end, and the SMILES with its atoms in the order written", () => {
     const { read } = pentenol();
     // (named by any of its atoms: answered by its own name, its lowest atom's)
@@ -363,6 +378,21 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
         ],
       },
     });
+  });
+
+  it("says how the groups at a metal of six stand, in its menu's line, and at no other atom", async () => {
+    const said = async (plain: boolean) => {
+      const m = await smilesDrawing("[Co@OH1+3]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6", MENO);
+      // (as put down, one hand by its wedges; and with them taken off, neither)
+      const model = plain ? { atoms: m.atoms.map(({ config: _c, ...x }) => x), bonds: m.bonds.map(({ config: _c, narrow: _n, ...x }) => ({ ...x, stereo: "none" as const })) } : { atoms: m.atoms, bonds: m.bonds };
+      const doc = createWorkspaceDocument();
+      doc.reset({ ...doc.getState(), model, nextId: 1000 });
+      const { x, y } = model.atoms[0];
+      const { value } = callTool(doc.getState(), { frame: about({ x, y }, 40) }, { tool: "read", args: { id: `structure:${model.atoms[0].id}` } }) as unknown as { value: { smiles: string; atoms: { arrangement?: string }[] } };
+      return [value.smiles.match(/^\[[^\]]*\]/)![0], value.atoms.map((x) => x.arrangement).filter(Boolean)];
+    };
+    expect(await said(false)).toEqual(["[Co@OH27+3]", ["Octahedron"]]);
+    expect(await said(true)).toEqual(["[Co+3]", ["Octahedron; mirror image not stated"]]);
   });
 
   it("says what the SMILES does not write, by name: a centre drawn in an AND group", () => {

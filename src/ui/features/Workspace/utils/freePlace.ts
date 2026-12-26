@@ -1,9 +1,10 @@
 import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
+import { labelBoxes, labelledPart } from "./labelBoxes";
+import { wordsAsLaid } from "./arrowWords";
+export { labelBoxes, labelledPart };
 import type { Drawn, EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { buildTextLabels, labelHulls, labelSetOf } from "../../../../lib/chem/layout2d";
-import { chemistry } from "../../../../lib/chem/molecule";
-import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import { editorLayoutOptions } from "../layoutOptions";
 import { CARD_W } from "../workflow/look";
 import { cardHighOf } from "../workflow/kinds";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -13,6 +14,7 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, poseOf, rowAbout, rowAfter, seenBounds, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { firstTurn } from "./firstTurn";
 import { chipsUnder } from "../workflow/selectionSet";
 import { PX } from "../workflow/look";
@@ -128,51 +130,10 @@ export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readon
     const seen = seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]);
     return [seen, ...shownBeside(m, seen, style3d, st.molecules3d, st.frames3d)];
   });
-  const rest = pageBoxes({ ...st, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
+  // (words over an arrow in the lines they lie in by it, the arrows counted already)
+  const captions = wordsAsLaid(st, editorLayoutOptions(style));
+  const rest = pageBoxes({ ...st, captions, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
   return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...drawings.map((d) => boxOf(d.part)), ...rest];
-}
-
-/**
- * How far a drawing's labels reach: about each atom that has one, as far as
- * the layout sets its letters - a reagent written over a reaction's arrow,
- * Pd(PPh3)4, reaches well past its atom.
- */
-export function labelBoxes(model: Model, style: DrawingStyle): Box[] {
-  const opts = editorLayoutOptions(style);
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const atoms = model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}), ...(a.numberText ? { numberText: a.numberText } : {}) }));
-  const set = labelSetOf(opts);
-  return buildTextLabels(atoms, opts, layoutBonds(model.bonds, index)).flatMap((t) => {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const hull of labelHulls(t, opts.fontPx, set, false)) {
-      for (const q of hull) {
-        x0 = Math.min(x0, t.x + q.x);
-        y0 = Math.min(y0, t.y + q.y);
-        x1 = Math.max(x1, t.x + q.x);
-        y1 = Math.max(y1, t.y + q.y);
-      }
-    }
-    return x0 <= x1 ? [{ x0, y0, x1, y1 }] : [];
-  });
-}
-
-/**
- * The part of a drawing whose labels can reach past half a bond: its atoms
- * that may carry one - all but plain carbons - and those bonded to them,
- * which decide where its letters go. A carbon written bare is no further
- * than half a bond round its atom, which every atom is given anyway; so a
- * thousand records of a stack are not all set out in letters to be
- * measured, only their labels' atoms.
- */
-export function labelledPart(model: Model): Model {
-  const labelled = new Set(model.atoms.filter((a) => a.el !== "C" || a.charge || a.isotope || a.radical || a.hCount != null).map((a) => a.id));
-  if (!labelled.size) return { atoms: [], bonds: [] };
-  const near = new Set(labelled);
-  for (const b of model.bonds) {
-    if (labelled.has(b.a)) near.add(b.b);
-    if (labelled.has(b.b)) near.add(b.a);
-  }
-  return { atoms: model.atoms.filter((a) => near.has(a.id)), bonds: model.bonds.filter((b) => near.has(b.a) && near.has(b.b)) };
 }
 
 /**
@@ -213,9 +174,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const a of scheme.arrows ?? []) {
-    const hx = (a.length / 2) * Math.abs(Math.cos(a.angle));
-    const hy = (a.length / 2) * Math.abs(Math.sin(a.angle));
-    take(a.x - hx - pad, a.y - hy - pad, a.x + hx + pad, a.y + hy + pad);
+    for (const p of arrowReach(a)) take(p.x - pad, p.y - pad, p.x + pad, p.y + pad);
   }
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }

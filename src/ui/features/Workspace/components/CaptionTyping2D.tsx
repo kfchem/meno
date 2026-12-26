@@ -53,7 +53,8 @@ import type { Caption, EditorState } from "../store/types";
 import { pageAt } from "../utils/page";
 import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { arrowsBeside, useWordsWriting } from "./drawnArrows";
+import { useArrowWordsPage, useWordsWriting } from "./drawnArrows";
+import { pressedIn, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
@@ -78,6 +79,8 @@ export default function CaptionTyping2D() {
   if (edit?.n != null) out.push(<Writing key={edit.n} edit={edit} caption={edit.id != null ? captions.find((c) => c.id === edit.id) : undefined} />);
   return <>{out}</>;
 }
+
+const halfOf = ({ halfW, halfH }: { halfW: number; halfH: number }) => ({ halfW, halfH });
 
 /**
  * Words being written - or, `left`, kept or let go: then drawn alone, as
@@ -128,7 +131,24 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const marks = left ? caption?.marks : marksOf(ed.styles);
   const shownMarks = c ? marksOf(stylesThrough(ed.styles, { from: c.from, to: c.to, insert: c.text }, ed.pending)) : marks;
   // (set about their middle, drawn there: moved, nothing of them set again)
-  const laid = captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
+  const typed = captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
+  // (over an arrow, or going over one as they are kept: in lines in the room there, as they will lie - docs/EDITOR-2D.md, *Text*)
+  const page = useArrowWordsPage();
+  const others = useMemo(() => (page.captions ?? []).filter((o) => o.id !== edit.id).map((o) => ({ ...o, ...halfOf(wordsSet(o, opts, set)) })), [page.captions, edit.id, opts, set]);
+  const goes = (() => {
+    if (left || !text.trim() || edit.beyond || (caption ? caption.arrow == null : edit.of)) return null;
+    // (written on, where they will be kept: clear of the arrow as they grow, `finish`)
+    const own = caption && page.arrows.filter((a) => a.id === caption.arrow);
+    if (caption && (!own?.length || (text === caption.text && fs === wordsFontPx(caption, opts)))) return { arrow: caption.arrow, x: opened.x, y: opened.y };
+    return captionPlace(opened, { w: typed.halfW, h: typed.halfH }, own ?? page.arrows, opts.fontPx, others);
+  })();
+  const over = (t: string, m: Caption["marks"]): Caption | null => (goes?.arrow != null ? { ...(caption ?? {}), id: edit.id ?? -1, text: t, x: goes.x, y: goes.y, arrow: goes.arrow, size: own, marks: m } : null);
+  const there = over(shownText, shownMarks);
+  useWordsWriting(there, n);
+  const lies = (t: string, m: Caption["marks"]) => (goes?.arrow != null ? wordsLaidAmong(page, over(t, m)!, opts) : left ? wordsAsLaid(page, opts).find((o) => o.id === edit.id) : undefined);
+  const lying = lies(shownText, shownMarks);
+  const [breaks, apart] = [lying?.breaks, lying?.apart];
+  const laid = breaks ? captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : typed;
   const halfW = Math.max(laid.halfW, fs / 2);
   const halfH = Math.max(laid.halfH, fs / 2);
   // (words that belong to a structure keep their side of its box and the gap to it as they are written - the edge nearest it where it was: utils/tiedCaptions)
@@ -137,15 +157,12 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const beyond = !caption ? edit.beyond : undefined;
   // (the words of a cycle's arrow, written again: their side facing its end kept the gap clear of it as they grow or shrink, any move by hand kept)
   const [byArrow] = useState(() => (caption?.branch ? branchOpened(store.getState().cycles, caption, styleOf(store.getState().docStyle)) : null));
-  const at = left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : opened;
-  const places = captionPlaces(text, at.x, at.y, fs, ownSet, width, align, marks, lineEms);
-  const shown = c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms) : places;
-  // (over an arrow, or going over one as they are kept: the arrow as long as they need, as they are written)
-  const arrows = useEditor((s) => s.arrows);
-  const captions = useEditor((s) => s.captions);
-  const beside = useMemo(() => arrowsBeside({ arrows, captions }, opts, set, edit.id), [arrows, captions, opts, set, edit.id]);
-  const goes = left || !text.trim() || beyond ? null : caption ? (caption.arrow != null ? { arrow: caption.arrow, ...at } : null) : captionPlace(edit.at, { w: laid.halfW, h: laid.halfH }, beside, fs);
-  useWordsWriting(goes?.arrow != null ? { arrow: goes.arrow, x: goes.x, y: goes.y, halfW: laid.halfW, halfH: laid.halfH } : null, n);
+  const at = lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : opened;
+  // (without what the IME has so far: in lines of their own, where those stand)
+  const before = c ? lies(text, marks) : lying;
+  const stood = before?.breaks ? before : at;
+  const places = captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
+  const shown = c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
   // what is drawn: the caret, what is selected and the light round them as the words drawn have them - those last given, until they are drawn
   const latest = useRef<WritingDrawn | null>(null);
   const drawnNow = useRef<WritingDrawn | null>(null);
@@ -206,7 +223,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
           // (text that belongs to a structure is over no arrow: where it was opened)
           const placed = edit.beyond
             ? { ...wordsBeyond(edit.beyond, half(text), edit.beyond.clear), arrow: undefined }
-            : captionPlace(edit.at, half(text), edit.of ? [] : arrowsBeside(s, opts, set, edit.id), opts.fontPx, others);
+            : captionPlace(edit.at, half(text), edit.of ? [] : s.arrows, opts.fontPx, others);
           // (typed at a new arrow, its words; typed where an arrow with none sets its words, that arrow's: `branchTyped`)
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
           still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
@@ -216,7 +233,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         still = null;
       } else if (caption && (text !== caption.text || !sameMarks || own !== caption.size || (face !== undefined && face !== (caption.font ?? null)))) {
         // (over an arrow: kept clear of it as it grows or shrinks; a box, its top where it was)
-        const arrow = caption.arrow != null ? arrowsBeside(s, opts, set, edit.id).find((a) => a.id === caption.arrow) : undefined;
+        const arrow = caption.arrow != null ? s.arrows.find((a) => a.id === caption.arrow) : undefined;
         const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others) : null;
         const y = tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
@@ -269,8 +286,11 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     return true;
   };
   /** Where on the page a point of the screen is; and whether a point of the page is among the words, theirs to take. */
-  const among = useRef((q: Pt) => Math.abs(q.x - at.x) <= halfW + margin && Math.abs(q.y - at.y) <= halfH + margin);
-  among.current = (q: Pt) => Math.abs(q.x - at.x) <= halfW + margin && Math.abs(q.y - at.y) <= halfH + margin;
+  // (over an arrow and under it: among either part, the arrow's line between them the arrow's)
+  const pressed = lying ? pressedIn(lying, { halfW, halfH }, margin) : [{ x0: -halfW - margin, y0: -halfH - margin, x1: halfW + margin, y1: halfH + margin }];
+  const isAmong = (q: Pt) => pressed.some((b) => q.x >= at.x + b.x0 && q.x <= at.x + b.x1 && q.y >= at.y + b.y0 && q.y <= at.y + b.y1);
+  const among = useRef(isAmong);
+  among.current = isAmong;
   const world = useRef((cx: number, cy: number): Pt => {
     const r = gl.domElement.getBoundingClientRect();
     const p = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);

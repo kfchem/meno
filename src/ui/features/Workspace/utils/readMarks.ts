@@ -4,17 +4,19 @@
  * only that part. Pure, of the drawing alone, so that the workflow's flow
  * can ask it as the canvas does (utils/figures re-exports both).
  */
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import type { Bond, Model } from "../store/types";
 import { atomAs } from "./atomAs";
 import { ARRANGED, arrangementAs } from "./arrangement";
-import { besideInLine, ON_ANOTHER, UNWEDGED } from "./layoutMarks";
+import { LABEL, labelsAs } from "./labelMarks";
+import { besideInLine, ON_ANOTHER, ON_ANOTHER_SAID, UNWEDGED, UNWEDGED_SAID } from "./layoutMarks";
 import { lyingOnAnother } from "./onEachOther";
 
 /** A bond's order, wedge, narrow end and look: what its mark stays while. */
-export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
+export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "quadruple" | "stereo" | "narrow" | "display">): string {
   // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
   const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
-  return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
+  return `${orderSaid(b)}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
 }
 
 /** The mark of a bond, where it still stands: read from a figure, and still as it was read. That of a line a move left it in is none of these (./layoutMarks `inLineMark`). */
@@ -30,14 +32,23 @@ export function readMarks(model: Pick<Model, "atoms" | "bonds">): { atoms: Map<n
   // (an arrangement's mark - a square-planar centre's, "which donors are next to each other is not given" - while its neighbours lie as they did)
   // (an atom put down on another's - utils/layoutMarks - while it still lies on one: worked out once, only where there is such a mark)
   let lying: Set<number> | null = null;
+  // (and what each label marked is now, the same)
+  let label: ReturnType<typeof labelsAs> | null = null;
   for (const a of model.atoms) {
     if (!a.unsure) continue;
-    const on = a.unsure.as.startsWith(ON_ANOTHER);
-    const layout = on ? ON_ANOTHER : a.unsure.as.startsWith(UNWEDGED) ? UNWEDGED : "";
-    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : layout + atomAs(a, model.bonds);
+    const layout = a.unsure.as.startsWith(ON_ANOTHER) ? ON_ANOTHER : a.unsure.as.startsWith(UNWEDGED) ? UNWEDGED : "";
+    const now = a.unsure.as.startsWith(ARRANGED)
+      ? arrangementAs(a, model.atoms, model.bonds)
+      : a.unsure.as.startsWith(LABEL)
+        ? (label ??= labelsAs(model))(a)
+        : layout + atomAs(a, model.bonds);
     if (a.unsure.as !== now) continue;
-    if (on && !(lying ??= lyingOnAnother(model)).has(a.id)) continue;
-    atoms.set(a.id, a.unsure.said.join(" "));
+    // (moved clear, it lies on another no more; and a label's mark, which may say either after what it is asked to check, says no more of
+    //  wedges taken off once one is drawn at it)
+    const settled = (said: string) =>
+      said === ON_ANOTHER_SAID ? !(lying ??= lyingOnAnother(model)).has(a.id) : said.startsWith(UNWEDGED_SAID) && !layout && model.bonds.some((b) => (b.a === a.id || b.b === a.id) && (b.stereo === "up" || b.stereo === "down"));
+    const said = a.unsure.said.filter((x) => !settled(x));
+    if (said.length) atoms.set(a.id, said.join(" "));
   }
   for (const b of model.bonds) {
     const mark = b.unsure && bondMark(b);

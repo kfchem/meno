@@ -111,6 +111,8 @@ holds whole: the file is read (before, either failed as it was read).
 | A hydrogen bond (type 10) | Dotted: round dots a line and a half wide, three line widths apart, at least three. | GR-1.8: partial bonds dotted, at least three dots; GR-1.3: gaps of 2 to 4 line widths. |
 | A coordination bond (type 9; V3000's DISP=COORD, or no DISP) | A plain line, its first atom kept as the donor: written back as type 9, read back plain. A type 9 with no DISP was drawn as a dative arrow before. | GR-1.7.1: a coordination bond to a single atom is a plain single bond; a dative arrow for it is not acceptable, nor (GR-1.7) a dashed bond. |
 | A coordination bond the file shows as DATIVE (V3000) | A dative arrow, from the first atom to the second - the file's own choice; an arrow drawn in Meno is written so (DISP=DATIVE), and comes back an arrow. | |
+| A quadruple bond | Written as a triple bond (type 3) with a data Sgroup over its two atoms, its field `MENO_BOND` and its data `quadruple`; read back as quadruple where the group's two atoms are metals with a triple bond between them, and otherwise kept as data (`lib/chem/quadrupleSgroup`). The data goes once the bond is made another in Meno. A molecule in 3D's file is written and read the same. An atom's stated valence counts the bond three, as the file does. | The format has no type for it: 1 to 10 are all something else. |
+| The front edge of a ring bound to a metal face-on (bold, with a wedge to it at each end) | The atoms in front written as a data Sgroup over them, its field `MENO_RING` and its data `front`, with `+` or `-`: which way the ring runs seen from its metal, against the clock or with it, from its first atom in the file toward the earlier of the two beside it; read back as the edge where they are atoms of one ring bound to a metal through all its atoms, and otherwise kept as data (`lib/chem/frontEdgeSgroup`). Where the atoms lie so that the edge would show the metal on the other face, or on none - another program flipped the drawing, or laid it out anew - no edge is read, and the ring is flat: the hand that was written, or none. Written, V2000 or V3000, for a structure with a ring whose groups make its two faces unlike and whose drawing shows which face the metal is on - for each ring of that structure bound so - and for no other: a ferrocene's file is as it was. A drawing kept in depth with no edge drawn is written so too. | The format has no field for a bond drawn bold, and the edge says which of two enantiomers is drawn (LAYOUT-2D.md, section 7, *Which face the metal is on*). Without the word the ring is drawn flat, and says neither. |
 | An aromatic bond (type 4) | Written out as a Kekulé structure: every carbon of the ring with one double bond, a pyridine-type N where the ring needs it, a pyrrole-type N-H or a furan O with none. A ring N bound to a metal is read as its ring has it (2026-11-13): it takes a double bond, lending its lone pair to the metal as a pyridine's N does, or none, the bond to the metal its own as a pyrrolide's or a porphyrin's N's is - and then it carries no H, the metal being where the H would be. Of the ways the ring's double bonds can go, the fewest atoms left without one come first, as for an N-H (below); of those, the fewest N given an H the input does not state. So a pyridine, a pyrazine or a phenanthroline bound by its N keeps every double bond, an imidazole bound by its N3 is an imidazole, and a zinc porphyrin has two N on the zinc as their own bonds and two lending (before, every such bond was counted as the N's own: a pyridine on a platinum was read as a dihydropyridine with a CH2; the same for a SMILES). Where the molecule as a whole has no Kekulé structure, each ring system - its aromatic bonds joined at their atoms - is written out on its own, so that a ring with none leaves the others theirs. A query atom in the ring - A, Q, *, an atom list - takes one where the ring needs it, as such an N does (until 2026-10-13 it took none, and a ring with a query atom between every two carbons came out with no double bond at all). Where the file does not say which nitrogen carries a ring's H - an imidazole's, a tetrazole's, a purine's, a porphine's - and another could have, the atom it is drawn on says so, dashed, on hover: "The file does not say which atom carries this H: it is drawn on this one." Until that atom is changed (2026-10-22, the maintainer: to be tried in use). A file's aromatic bonds are read so, leniently; a SMILES typed with a ring that cannot be given its double bonds as written is refused instead (EDITOR-2D.md, *Quick Add*). | The editor draws single, double and triple bonds. IUPAC defines aromatic compounds by a cyclic, delocalized (4n+2) π-electron system, after Hückel (Moss, Smith and Tavernier, Pure Appl. Chem. 67, 1307, 1995, p. 1319), and states Hückel's rule of monocyclic systems, generally n = 0 to 5 (Müller, Pure Appl. Chem. 66, 1077, 1994, p. 1122; E. Hückel, Z. Phys. 70, 204, 1931). Applying it to fused rings is Meno's extension: to choose how many nitrogens carry an H, Meno applies the 4n + 2 count to each aromatic ring system as a whole, fused rings included, with no upper bound on n - porphine's 26, n = 6 - each atom counted as Meno's rule on aromatic rings counts it (`lib/chem/aromaticity.ts`), a completion of what the file leaves out, not a statement of which rings are aromatic. |
 | A query bond (types 5 to 8) | The first kind it stands for - single, or double for "double or aromatic" - labelled small beside its middle on the side with more room: S/D, S/A, D/A, Any. | GR-11.2: a bond's annotation by its middle, smaller than an atom's label. Meno's own labels. |
 
@@ -157,11 +159,11 @@ leaves it its drawing's.
 | An alias (A line) | The atom is drawn as - and taken to be - its alias, its letters' case as written: CO is carbon monoxide, Co cobalt, HO a hydroxy. One in small letters only is read as an element's symbol where it is one (co is Co), as a label typed so is. | |
 | A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it, each by the atom of the group the file's own bond is at - not by the order the group lists its bonds or its attachment points in. A group bonded twice to one atom is drawn out, and so is a metal's ring whose bond to the metal names a ring atom that is bonded out itself. *Expand abbreviation*, in its menu, draws them out, turned with its bond (docs/EDITOR-2D.md, *A group held under its label*). | |
 | An expanded abbreviation | Its atoms. | |
-| Any other label - an abbreviation, a class (Nu, Alk), a reserved type (A, Q, X, M, R, *) | Its counts subscript (CO2Me) - one after a closing bracket set as near to it as the same count stands to an h, P(OMe)3's 3 as PPh3's (`lib/chem/countGap.ts`): the bracket bends away from it - and a sign at its end its charge; read outward from its bond when that comes in from the right - or from its bonds, all of them from the right and none to the left, as a ring's atom on its left side has them: TBSO, MeO2C, BocHN, F3C - a symbol for a kind of group (PG, LG, EWG, EDG, Nu, E, Hal, Het: docs/EDITOR-2D.md) as the name it is, PGO, and a word read as nothing else whole, a capital and its small letters, AlkO. A label that reads as nothing at all (CH2CH2, xyz) is never turned round: drawn in the order typed on either side. No hydrogens of its own. | GR-2.3.3; reversed when bonded on its right, GR-2.1.6. |
+| Any other label - an abbreviation, a class (Nu, Alk), a reserved type (A, Q, X, M, R, *) | Its counts subscript (CO2Me) - one after a closing bracket set as near to it as the same count stands to an h, P(OMe)3's 3 as PPh3's (`lib/chem/countGap.ts`): the bracket bends away from it - and a sign at its end its charge; read outward from its bond when that comes in from the right - or from its bonds, all of them from the right and none to the left, as a ring's atom on its left side has them: TBSO, MeO2C, BocHN, F3C - a symbol for a kind of group (PG, LG, EWG, EDG, Nu, E, Hal, Het: docs/EDITOR-2D.md) as the name it is, PGO, and a word read as nothing else whole, a capital and its small letters, AlkO. A salt, an onium with its halide and an atom with what it carries are read outward too where their bonds let them be read (AgO2C, BrPh3P, Me2Si between two), so that the bond ends at the C, the P, the Si. A label that reads as nothing at all (CH2CH2, xyz) is never turned round: drawn in the order typed on either side. No hydrogens of its own. | GR-2.3.3; reversed when bonded on its right, GR-2.1.6. |
 | The prefixes n-, s-, t-, sec-, tert-, i- (hyphenated) and o-, m-, p- | In italics: *t*-Bu, *s*-Bu, *p*-Ts; iPr and iBu upright, unhyphenated. The typeface's own italic, on the canvas and in an SVG or EMF; the canvas leans the upright letters of one that has none. | Table II sets them so, and prefers it (upright is acceptable); the names have them so (isopropyl, *tert*-butyl). |
 | A substituted aryl group named ring last (2,6-diMeBz, 4-MeOC6H4) | As written on either side of its bond - it is not read outward - the ring's group, or a formula's C6, at the bond when that comes in from the right. Positions are no counts: not subscript. | Meno's own: such labels name the ring last. |
 | An atom with no valence set and no H count | The hydrogens its element's bonding number leaves (docs/EDITOR-2D.md, *The hydrogens an atom carries that are not drawn*): B, C, Si, Ge, N, P, As, Sb, O, S, Se, Te, the halogens; Sn, Pb, Al, Ga, In, Tl, Bi none. Written back with them, so a file of an arsine written "As" with three bonds to carbon is trimethylarsine, and "As" alone AsH3. | P-14.1.2's standard bonding numbers. |
-| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). | |
+| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). At the atom that lends the pair they count nothing: a carbene's CH(OMe), written VAL=2, has its H. | |
 | A query hydrogen count | Kept, and written back; not drawn. | |
 
 ### What is said about atoms, bonds and structures
@@ -207,12 +209,13 @@ format says the flag applies; one without the flag, as drawn (ST-6.2).
 A file's Sgroups - all but a contracted abbreviation - are kept as marks
 on their atoms (`SgroupMark`), the same on each, so that they go where the
 atoms go; their brackets are worked out from where the atoms are, not
-taken from the file's coordinates.
+taken from the file's coordinates. A repeat unit put in brackets in Meno
+(docs/EDITOR-2D.md, *Brackets round a repeat unit*) is the same mark.
 
 | What | How | Why |
 |---|---|---|
-| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
-| What the group is | Small, at the last bracket's lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
+| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it: of two, both square to the way the chain runs, or, where the chain leaves the group at more than 45 degrees to it, each square to its bond; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
+| What the group is | Small, at the last bracket's lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. An SRU without a subscript is drawn with n. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
 | A data Sgroup (DAT) | Its data, and units, small beneath its atoms. Where the file places it is not followed. | |
 | A multiple group (MUL) | Its atoms, expanded, as the file holds them; no bracket. | Drawn contracted, the repeats would have to be hidden and their bonds redrawn; expanded, the drawing is the structure. |
 | An abbreviation shown expanded | Its atoms; written back as the expanded abbreviation it was. | |
@@ -249,7 +252,8 @@ What is put together from them is read by rule, not listed:
   any label is. Every bond to such a label is the atom's;
 - an atom written with its H, if it has any, and then the groups it
   carries, each one Meno names - its own, the user's, or one behind O, S
-  or NH - its other bonds the drawing's, as a ring's atom has two: SiHCOOH
+  or NH - its other bonds the drawing's, as a ring's atom has two, or one
+  double bond (CH3CH=CHPh: the H written is kept): SiHCOOH
   (or SiH(COOH)) an Si with an H and a carboxy group, SiMeOMe an Si with a
   methyl and a methoxy, CHCO2Me a CH with a methoxycarbonyl, NCO2Me an N
   with one (the maintainer, 2026-10-18: a ring's SiHCOOH was read as
@@ -259,7 +263,19 @@ What is put together from them is read by rule, not listed:
   valence but two bonds: an Si's or a C's two, an N's or a P's one; BH2Ph
   and CH2CO2Me are read as they were, whole. It is read the same on a
   chain's atom, comes after every other reading - what reads otherwise is
-  read so - and is no part of a formula: BPh4 is still an anion;
+  read so - and is no part of a formula: BPh4 is still an anion. (On an
+  atom that has bonds it comes before a whole molecule's: below, *A label
+  on its bonds*.) A group that begins with a prefix is one here too: NiPr
+  is N and iPr, PtBu P and tBu, BiPr B and iPr, for an atom written with a
+  group has one group and a metal with one alkyl on it is written by
+  nobody - NiMe, PtPh and PtMe2 stay the metals', and NiPr2 is N(iPr)2. An
+  O or an S right after a P or an As is its =O or =S in brackets, P(O)Ph,
+  before a group in brackets, PO(Me), and in no brackets before an N or an
+  O, PONMe2, POOMe; and so is an O between a P and an aryl, POPh. Before an
+  alkyl it is the ester's, POMe, POEt, POBn, PSMe, as it has been read all
+  along, the alkyl named or written out, POCH3; and so it is in PSPh and
+  AsOPh, and before a name written with its O, a protecting group's or an
+  acyl's: POTBS, POAc;
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -288,14 +304,84 @@ What is put together from them is read by rule, not listed:
   may be (C(O)NMe2, C(O)OMe, C(O)NiPr2), a group alone in them as it is
   unbracketed (N(iPr)2), a group with a hyphen in its own name too
   (N(t-Bu)2, N(i-Pr)2: a hyphen between a letter and the rest of a name
-  is no charge). O's with H's written after them are an acid's:
+  is no charge). SiPr and SiBu that end the label, or what parentheses
+  hold, are an S and iPr or iBu, as SiPr alone is: COSiPr is a
+  thioester; SiPr3 is the silicon's. O's with H's written after them are
+  an acid's:
   each H on an O of its own, the rest =O (CO2H, SO3H, SO2H S(=O)OH, PO3H2
   P(=O)(OH)2), never on the atom they hang on (the maintainer,
   2026-10-17). D is deuterium wherever an H could stand, an atom of its
   own written as hydrogen of mass 2 (CD3, OD, ND2, OCD3; a file gives it
-  `M  ISO`). CO and CH2 are none, nor anything with a charge; Cp is
-  in none. A reagent this reads as the same molecule leaves the
+  `M  ISO`). O to O and S to S are bonded only where the label says so:
+  written out, OO is a peroxide's and SS a disulfide's (OOH, OOtBu, SSMe;
+  an S=S only in brackets, S(S)Me), and a count of them is one only behind
+  a carbon that takes no more of them otherwise (CO3H, a peracid; CH2O2H).
+  A label that begins with a count of them - O2Me, O3H, S2Me - is none,
+  but for the group a label turned round letter by letter names, its O's
+  before the atom they are on: O2SPh is SO2Ph, the sulfone, O3SMe and
+  OO2SMe OSO2Me, the sulfonate, O2NO the nitrate, O2PPh2 OP(O)Ph2. (OSPh,
+  with one O, is what it says, O bonded, a sulfenate; the sulfoxide is
+  SOPh.) Two O written one after the other on an S are its =O and the
+  chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe. An =O
+  is read so on C, N, P, As, S and Se, on no Si, Sn or B; an S or an Se
+  takes it right after itself (SO2Me, no SMeO2), and has more bonds than
+  two only for it, or all to halogens (SF5). CO and CH2 are
+  none, nor anything with a charge; Cp is in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
+
+**A label on its bonds** (`src/lib/chem/labelOnBonds.ts`). The rules above
+say what letters stand for alone. On an atom that has bonds the label is
+the part of the structure that is bonded there, and the bonds it takes
+are the bonds drawn. It is written to a file so, and read so in every
+place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
+
+| Label | Alone | On its bonds |
+|---|---|---|
+| A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
+| An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | words, its two bonds not drawn: CHOH is no formaldehyde, which is HCHO | the atom and what hangs on it, between two bonds or on a double one |
+| A piece of a chain, both ends open: OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CO2, CONH, SO2NH, O(CH2)3O | a formula, or words | between two atoms, by a single bond to each: its first atom on the bond at the label's left, its last on the one at its right. One not the same from both ends, with no bond on one of its sides, is words; so is any on one bond, and OCO, which can be read two ways |
+| A P or an As with an O or an S after it: PO2H, POOH, PO2Me, POPh, POCl, PONH2, PS2H, AsO2H | a formula, or words | its =O or =S, and an OH, an SH or the group on it: P(=O)OH, P(=O)OMe, P(=O)Ph, P(=O)Cl |
+| A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2, CO2Ag, OAg | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| A phosphonium's or an arsonium's halide: PPh3Br, CH2PPh3Cl, PBu3I | words | the P+ or As+ with its three groups, the halide beside it as its ion; PCl4, PPh2Cl2 and PPh3F keep five bonds |
+| A P's two O and two H: PO2H2, OPO2H2 | the group, an H where its bond would be | a phosphinic acid's, P(=O)(H)OH; P(OH)2 is as it is written |
+| 9-BBN | the reagent | on a carbon, the group, its B in the place of its H |
+| A whole molecule: MeOH, THF, NH3, PPh3, BF3 | the molecule | on a metal, by an arrow, or between boron and a donor: the molecule, all its H kept, bound by its one donor atom; on a double bond PPh3, PH3 and SMe2 are an ylide's; elsewhere words |
+| CO on one bond to a metal | - | carbon monoxide |
+
+An O or an S written before a metal is what is bonded: OAg is an alkoxide's
+silver, OCu is words, never the metal on the carbon with the O doubly
+bonded to it; and ONp, named whole, is 4-nitrophenoxy. And a label typed as on a bond's left is never a name
+it spells backwards: DOC is no COD.
+
+A charge set at a label is on the atom bonded there, and changes the bonds
+it takes as it does an element's: NMe3, PPh3 and py with a + take one,
+SMe2 one, NMe2 two or a double one, BF3 with a - one. On a metal the label
+is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
+written with a plain bond, and the - of Cp is on one of its carbons. The
+- of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
+- is on its O. A group with a charge of its own (NO2) takes no other.
+N2 with a + - N2+ typed - is the diazonium, its one charge on the N bonded;
+N2 without it, and either bonded to nothing, are words.
+
+A label bonded to nothing is the molecule its name is, or its group with an
+H where it would be attached. NO and NO2 are nitric oxide and nitrogen
+dioxide there, each with one electron unpaired and no H; NO2 with a charge,
+and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
+its pair its own and no H on that carbon.
+
+What does not fit is not written as something else. A label with fewer
+bonds than it takes (CHOH at an end), a molecule on a carbon, and a
+molecule with more than one donor on a metal (DMSO, DMF) are words: a star
+in the file, with the label as its alias. A label with more bonds than it
+takes is written as drawn, its H's kept, and is marked on the page.
+A label of one element and its H (NH, CH2, OH) is that element, its H's
+from its bonds. A group the dictionary reads that takes two bonds and has
+one (NMe, NBoc, CHPh at an end) is written as it is read, and marked on the
+page.
+
+No row of O's or S's is read that the chemist did not write as one: OOH,
+OOtBu and SSMe are, and CHO2H, CHO3H, BO2H, PO3H and PO2Cl between two
+bonds are words, never a peroxide.
 
 **Ligands and complexes** (`src/lib/chem/ligands.ts`). The ligands of
 transition-metal chemistry are known by their labels, each the molecule it
@@ -461,8 +547,10 @@ Read by rule, besides, as whole molecules:
   one of these readers would read as two O bonded, where the label does
   not write them together (OO, or O2 as a peroxo ligand in brackets), is
   not read: MoO2NO3 is no compound, and read across it would be three
-  O-O-N=O. A peroxide or a peracid from the tables (H2O2, mCPBA, TBHP) is
-  never such a reading. An oxo formula that would take its metal past its
+  O-O-N=O. Nor is a metal of oxo groups with an O2 or O3 and then an S, an
+  Se or a P in no brackets: MoO2SPh is as well the dioxido's thiolate as
+  the sulfinate's, and MoO2(O2SPh)2 says which. A peroxide or a peracid
+  from the tables (H2O2, mCPBA, TBHP) is never such a reading. An oxo formula that would take its metal past its
   highest oxidation state, two for each oxo and one for each other group
   by a single bond (Ti, Zr, Hf +4; V, Nb, Ta +5; Cr, Mo, W +6; Mn, Tc, Re
   +7; Ru, Os +8: MoO3Cl2 would be Mo +8), is not read either. CrO5 is a
@@ -539,7 +627,8 @@ as the projection left them (epibatidine's C2, its pyridyl straight on
 from a bridgehead) - on an explicit H atom added to the file for it, in
 the widest gap round the centre, after every atom there is
 (`chem/drawing.ts#forFlatReaders`, lib/layout/drawn `wedgesForFlat`;
-docs/EDITOR-2D.md). Each such wedge is checked by Meno's own reader to say
+docs/EDITOR-2D.md). A label whose group Meno draws so - a sugar's chair, a
+cage - is written with that group's wedges too, none on its bond out. Each such wedge is checked by Meno's own reader to say
 the configuration the drawing shows; a ring atom's two groups take a wedge
 and hashes only where the pair reads so, else the one wedge
 (lib/layout/stereo `placeStereo`). The depth itself is
@@ -568,17 +657,28 @@ that already means something - Meno's, one put together by rule, or
 another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
 name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
-ester as a group does.
+ester as a group does, wherever its "*" is written: CC[C@H](*)C is read
+there from its "*". One whose configuration no SMILES from there says (an
+allene's) stands only by itself.
+In a formula - of a metal, or of one element with its groups - an alkenyl's cis or trans is
+to the metal or the atom it is on.
 
 A label known any of these ways can be expanded, is counted and written out
 whole, and is what RDKit is asked about; one not known is text. Ar is
 argon's symbol as well as aryl's (GR-9.2): typed alone, it is argon; drawn
 with a bond, which argon never has, it is aryl's - written as a label, a
 star atom with its alias, as is any element that forms no bonds (He, Ne)
-drawn with one. Y is yttrium's symbol and a variable's: with one bond and no
+drawn with one. With a charge it is the element's ion, drawn with a bond
+or not: HeH+. Y is yttrium's symbol and a variable's: with one bond and no
 charge, in a substituent's place, it stands for a group as X and Z do, and a
 file is written with it as a label, a star atom with its alias; alone, with
-several bonds, or with a charge (a variable carries none), it is yttrium. The groups
+one bond lent to it by a donor or to a whole ring, with
+several bonds, or with a charge (a variable carries none), it is yttrium. A hydrogen bond
+counts for none of this. One rule says so (`src/lib/chem/symbolOnBonds.ts`),
+and all that reads a drawing's atoms asks it - the file, *Copy as SMILES*, a
+formula, R and S, a set's columns, what a plugin is sent, a conversation -
+so that such an Ar or Y is read everywhere as an R or X is: "*" in a SMILES,
+no formula, and no rank of argon's or yttrium's. The groups
 named as an element is - Ac (acetyl), Pr (propyl), Ts (tosyl), Fm
 (fluorenylmethyl), At (HOAt's) - are the groups (the maintainer,
 2026-10-10): typed, or written by Clean-up, the atom holds the group
@@ -612,7 +712,7 @@ journals:
 
 An arrow and a "+" can also be added - from Quick Add - moved and
 deleted, and an arrow drawn out by either end, given a kind, heads,
-dashes, a weight, corners and a colour (docs/EDITOR-2D.md, *Arrows*). The arrows and pluses drawn
+dashes, a weight, corners, more heads and a colour (docs/EDITOR-2D.md, *Arrows*). The arrows and pluses drawn
 among a selection go with it: they are copied, cut, deleted and moved with
 it (but not turned). Pictures - SVG, and the EMF and PNG a copy puts on the
 clipboard - show them, and Meno's own record of a copied drawing keeps
@@ -623,6 +723,13 @@ written as a structure above the arrow is the file's reagent.
 
 ## Writing
 
+A repeat unit made in Meno is written as the format's own: an SRU group
+with its atoms, its two bonds out, its count (SMT, LABEL), the places of
+its two brackets as they are drawn (SDI, BRKXYZ) and their form where they
+are round (SBT, BRKTYP); its connectivity is written only where a file gave
+one. Read back, it is the same. The file holds the one unit drawn, as the
+format has it.
+
 Every Sgroup goes back with its type, atoms, bonds out, label or
 multiplier, subtype, connectivity, bracket style, parent, component number,
 expansion state and data, and its brackets where Meno draws them; a data
@@ -631,6 +738,15 @@ as <type><units/format>, or another program's FIELDINFO as it was), query
 and display (M  SDD, FIELDDISP) as its file gave them -
 the display as the file wrote it, its place not followed; a haptic bond
 with its endpoints (V3000).
+
+A label's group is written out as atoms, placed on from its bond. Where
+that bond is a double one - NBoc or NTs on a C=N - the group lies on one
+side of it only because it has to lie somewhere, and the label says no E or
+Z: the bond is written as either (V2000's stereo 3, V3000's CFG=2), so that
+no reader takes a side from the places of the atoms (`lib/chem/molWriter`
+`withSidesOpen`). Not one that has no cis or trans - two groups alike on
+the carbon, an S=N - and not one whose side the drawing says: a group held
+under its label as it was drawn, or another bond drawn on the label's atom.
 
 Mapping numbers, inversion and retention, exact change and reacting
 centres go in their fields. A V2000 atom's charge, doublet radical and
@@ -641,6 +757,14 @@ to 4 from the table's), beside M  CHG, M  RAD and M  ISO: *CTfile Formats*
 reader of the atom block alone sees them (2026-10-22; before, the atom
 block's were 0). Enhanced stereo is written as V3000 collections
 - V2000 says only the chiral flag, set where every group is absolute.
+
+V2000 has no bond to the centre of a ring, a chain or an alkene (V3000's
+ENDPTS). Where V2000 is asked for all the same, each such bond is written as
+a plain line to each of the ligand's atoms, with no star, every atom stating
+the valence that leaves it its hydrogens (lib/chem/molWriter
+`withLinesForCentres`): read again, a ferrocene cleaned up is ferrocene drawn
+by its ten lines, and Clean-up gives it its two bonds back. A structure with
+such a bond is written V3000 unless V2000 is asked for.
 
 Each stereocentre's atom stereo parity goes in its atom line - V2000's
 sss (*CTfile Formats*, Chemistry 2026, the V2000 atom block, pp. 64-65),
@@ -715,7 +839,11 @@ so that it finds the hydrogens Meno counts and no more:
   it no further than its bonds, a reader on to a higher valence with an H;
 - a P, an S or an Se bonded to a metal: Meno chooses its valence by its
   bonds to non-metals alone (a phosphine on Pd is P(III), no H), a reader
-  by all of them (P(V), with an H).
+  by all of them (P(V), with an H);
+- an atom of a ring, a chain or an alkene bound to a metal face-on, and an
+  atom whose pair a plain line holds (a ring carbene's carbon on a metal,
+  the P of Me3P-BH3), where a reader's count of the lines gives another
+  number (docs/EDITOR-2D.md).
 
 The valence stated is the atom's bonds' orders as a reader sums them, and
 the hydrogens Meno counts: a single, double or triple bond its order; a
@@ -745,7 +873,7 @@ a carbon of valence three), and an atom drawn alone (a carbon, an H, an
 Na). Their hydrogens are read as Meno counts them.
 
 A drawing with one arrow showing a reaction - a structure drawn near its
-tail or its point - is saved as an RXN file (*Save* to a name ending
+tail or its point, and past one head alone of an arrow with several - is saved as an RXN file (*Save* to a name ending
 `.rxn`, offered first for a drawing with such an arrow), whatever the
 arrow's kind: the file holds none, and is a plain reaction; and a copy of a
 reaction puts one on the clipboard beside the MOL file - as

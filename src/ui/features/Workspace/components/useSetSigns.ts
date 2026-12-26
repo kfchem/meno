@@ -16,7 +16,7 @@ export function useSetSigns(): ReadonlyMap<number, SetSign> {
   const [pressed, setPressed] = useState<Page | null>(null);
   useEffect(() => {
     const press = () => {
-      const { sets, model, molecules3d, pictures } = store.getState();
+      const { sets, fullModel: model, molecules3d, pictures } = store.getState();
       setPressed({ sets, model, molecules3d, pictures });
     };
     const release = () => setPressed(null);
@@ -30,7 +30,8 @@ export function useSetSigns(): ReadonlyMap<number, SetSign> {
     };
   }, [store]);
   const sets = useEditor((s) => s.sets);
-  const model = useEditor((s) => s.model);
+  // (as its count has them: every record of a stack of drawings)
+  const model = useEditor((s) => s.fullModel);
   const molecules3d = useEditor((s) => s.molecules3d);
   const pictures = useEditor((s) => s.pictures);
   return useMemo(() => setSigns(pressed, { sets, model, molecules3d, pictures }), [pressed, sets, model, molecules3d, pictures]);

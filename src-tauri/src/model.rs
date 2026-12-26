@@ -909,6 +909,10 @@ mod tests {
         ] {
             assert_eq!(with(more.clone()), None, "{more}");
         }
+        // (a dictionary of names on this computer: no way out - nor where it names hosts, or fills the role that has one beside it)
+        for roles in [json!([{"role": "names-here"}]), json!([{"role": "names-here", "hosts": ["names.example.org"]}]), json!([{"role": "names-here"}, names.clone()])] {
+            assert_eq!(hosted_of(&json!({"roles": roles.clone()})), None, "{roles}");
+        }
         assert!(goes_out_for_a_role(&Hosted::Names.purpose("finder", &["names.example.org".into()])));
         assert!(goes_out_for_a_role(&Hosted::Model.purpose("talker", &["api.example.com".into()])));
         assert!(!goes_out_for_a_role("python-env:plugin-x"));

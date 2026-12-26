@@ -9,8 +9,9 @@ import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
-import type { Paper } from "./store/types";
+import type { Paper, StepMotion } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
+import { MORPH_INTO, MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
 import type { LineUpWay } from "./utils/lineUp";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
@@ -26,6 +27,8 @@ const ROUND = (v: number) => String(Math.round(v * 100) / 100);
 
 /** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic or a dipole arrow - which of an equilibrium's lines is the longer, and how heavy its line is. */
 export function arrowChoices(arrow: {
+  /** Several heads, by branches: of a reaction arrow's kind, with a head at each point - neither chosen. */
+  branched?: boolean;
   kind: ArrowKind | null;
   setKind: (kind: ArrowKind | null) => void;
   heads: 1 | 2;
@@ -76,8 +79,8 @@ export function arrowChoices(arrow: {
     ] as const
   ).map(([w, name]) => ({ name, on: arrow.weight === w, pick: () => arrow.setWeight(w) }));
   return [
-    { name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds },
-    ...(heads.length ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
+    ...(arrow.branched ? [] : [{ name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds }]),
+    ...(heads.length && !arrow.branched ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
     ...(lengths.length ? [{ name: "Lengths", now: nowOf(lengths, "Even"), options: lengths }] : []),
     { name: "Line", now: nowOf(weights, "Regular"), options: weights },
   ];
@@ -158,6 +161,33 @@ export function shapeLineChoice(shape: { width: number | null; onWidth: (width: 
   return { name: "Line", now: nowOf(options, shape.width == null ? "As bonds" : `${shape.width} pt`), options };
 }
 
+/** The two forms of brackets, a shape's and a repeat unit's alike. */
+export function bracketFormChoice(brackets: { round: boolean; onRound: (round: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Square", on: !brackets.round, pick: () => brackets.onRound(false) },
+    { name: "Round", on: brackets.round, pick: () => brackets.onRound(true) },
+  ];
+  return { name: "Form", now: nowOf(options, ""), options };
+}
+
+/**
+ * What stands at the upper right of brackets (docs/PRESENTING.md, *Brackets*): the charge of what is inside where it has one, as it
+ * comes by itself; a double dagger; nothing; the word written there; or another, written in place (`onWrite`).
+ */
+export function bracketWordChoice(corner: { word: string | null; own: string; set: (word: string | null) => void; onWrite: () => void }): ChoiceSet {
+  const { word, own, set } = corner;
+  const now = word ?? own;
+  const nothing = own ? "" : null;
+  const options = [
+    ...(own ? [{ name: own, on: now === own, pick: () => set(null) }] : []),
+    { name: "\u2021", on: now === "\u2021", pick: () => set("\u2021") },
+    { name: "Nothing", on: now === "", pick: () => set(nothing) },
+    ...(now !== "" && now !== own && now !== "\u2021" ? [{ name: now, on: true, pick: () => {} }] : []),
+    { name: "Write\u2026", on: false, pick: corner.onWrite },
+  ];
+  return { name: "At the corner", now: nowOf(options, ""), options };
+}
+
 /** The gaps a cycle's arrows can keep from what is on it, in bonds, as its menu offers them. */
 export const CYCLE_GAPS: readonly (readonly [number, string])[] = [
   [0.25, "Close"],
@@ -197,6 +227,15 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
     pick: () => labelSide.set(side),
   }));
   return { name: "Label side", now: nowOf(options, "Automatic"), options };
+}
+
+/** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Label weight*): regular or bold, as their typeface is made. */
+export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
+    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+  ];
+  return { name: "Label weight", now: nowOf(options, "Mixed"), options };
 }
 
 /**
@@ -261,6 +300,12 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
     { name: "4:3", on: slide.standard, pick: slide.onShape },
   ];
   return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
+}
+
+/** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): what it does, one of those a talk can do - and, where it can (`onMorph`), becoming something else. None is on: each pressed makes one more. */
+export function stepChoice(onStep: (motion: StepMotion) => void, onMorph?: () => void): ChoiceSet {
+  const options = MOTIONS_OFFERED.map((m) => ({ name: MOTION_SAID[m], on: false, pick: () => onStep(m) }));
+  return { name: "Add a step", now: "", options: [...options, ...(onMorph ? [{ name: MORPH_INTO, on: false, pick: onMorph }] : [])] };
 }
 
 /**

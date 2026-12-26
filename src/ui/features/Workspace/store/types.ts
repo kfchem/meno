@@ -1,3 +1,5 @@
+import type { ChosenThings } from "../utils/pageOrder";
+import type { Levelled } from "../../../../lib/doc/level";
 import type { Appeared, Left } from "../utils/appear";
 import type { DeleteQuestion } from "../workflow/deleteAsked";
 import type { Conversation } from "../conversation/types";
@@ -5,12 +7,14 @@ import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
+import type { Numbered } from "../utils/compoundNumbers";
 import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
 import type { Converged } from "../workflow/converged";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
+import type { EntryAim } from "../utils/entryTyped";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
@@ -25,7 +29,7 @@ import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
-import type { ArrowWords, WordsMark } from "../../../../lib/chem/captions";
+import type { WordsMark } from "../../../../lib/chem/captions";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
 export type { Cycle } from "../../../../lib/chem/cycle";
@@ -56,6 +60,7 @@ import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
 import type { LabelSide } from "../../../../lib/layout/names";
+import type { LabelWeight } from "../../../../lib/chem/layout2d";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
@@ -81,6 +86,8 @@ export type Atom = EditorAtom & {
    * ring's labels; unset, Meno decides.
    */
   labelSide?: LabelSide;
+  /** The level of the page its structure lies on, one for all of its atoms (utils/pageOrder). */
+  level?: number;
   /**
    * How near the viewer the atom is, where its structure is drawn in
    * perspective - a cage, as Clean-up draws one: a bond passing behind
@@ -112,6 +119,8 @@ export type Atom = EditorAtom & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb; drawn as a light tint). */
   highlight?: string;
+  /** Its label - its charge with it - set bold, for emphasis (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, regular. */
+  weight?: LabelWeight;
   /** Where it was drawn in the figure it was read from - a PDF's, or a picture (docs/PDF.md, *Stage 5*): lit there while it is under the pointer, and it while that place is. */
   seen?: FigureSpot;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
@@ -277,7 +286,7 @@ export type RingCircles = Record<string, true>;
  * turns at (lib/chem/reactionArrow `ArrowForm`); its colour (#rrggbb; none
  * of its own, the bonds' ink).
  */
-export type Arrow = ArrowForm & {
+export type Arrow = ArrowForm & Levelled & {
   id: number;
   x: number;
   y: number;
@@ -301,8 +310,8 @@ export type Arrow = ArrowForm & {
  */
 export type ArrowAtomMap = {
   drawnAs: string;
-  reactant: { atoms: { el: string; x: number; y: number; z: number; charge?: number; isotope?: number }[]; bonds: { a1: number; a2: number; order: number }[]; drawnFrom: (number | null)[] };
-  product: { atoms: { el: string; x: number; y: number; z: number; charge?: number; isotope?: number }[]; bonds: { a1: number; a2: number; order: number }[]; drawnFrom: (number | null)[] };
+  reactant: { atoms: { el: string; x: number; y: number; z: number; charge?: number; isotope?: number }[]; bonds: { a1: number; a2: number; order: number; quadruple?: true }[]; drawnFrom: (number | null)[] };
+  product: { atoms: { el: string; x: number; y: number; z: number; charge?: number; isotope?: number }[]; bonds: { a1: number; a2: number; order: number; quadruple?: true }[]; drawnFrom: (number | null)[] };
   maps: number[][];
   complete: boolean;
   chosen: number;
@@ -338,7 +347,7 @@ export type ArrowFormPatch = {
   color?: string | null;
 };
 /** A "+" between two structures of a reaction scheme: where its middle is. */
-export type Plus = { id: number; x: number; y: number };
+export type Plus = Levelled & { id: number; x: number; y: number };
 /**
  * A relation on the page - an electron-pushing arrow, its ends references to the drawing (lib/chem/relation, docs/REFERENCES.md):
  * where it leaves, an atom - from its lone pair, where one is drawn there - or a bond; where it goes, an atom, a bond or the gap
@@ -354,7 +363,7 @@ export type CaptionPress = { at: { x: number; y: number }; client: { x: number; 
  * `arrow`, going where it goes.
  */
 /** Words on the page: where their middle is, what they say, the arrow they are over, - made as wide as something - how wide they are, broken into lines at it, how their lines lie in it, centred unless said (lib/chem/captions), and - taken out of a PDF - where they came from. */
-export type Caption = {
+export type Caption = Levelled & {
   id: number;
   x: number;
   y: number;
@@ -427,7 +436,7 @@ export type WordsFrom = { sha256: string; from: WordPlace; to: WordPlace };
  * width and height in points, where the middle of its top page lies, which
  * page is on top, and whether its pages are spread out (lib/pdf/layout).
  */
-export type PdfItem = {
+export type PdfItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -465,7 +474,7 @@ export type PdfItem = {
  * how wide and tall it is drawn, in the page's units; and how far it is
  * turned, anticlockwise, in radians.
  */
-export type PictureItem = {
+export type PictureItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -478,11 +487,19 @@ export type PictureItem = {
   turn?: number;
   /** Where it was cut out of a PDF, if it was (docs/PDF.md, *Taking things out*). */
   from?: PictureFrom;
+  /** A Render step's: the entry it is of, as its run knew it (workflow/sameEntry), so that the slides' steps on it are on the picture of the same entry when it is rendered again. */
+  entry?: EntryMark;
   /** A film on a transparent background (docs/RENDER.md): where its alpha lies in each frame of its video (lib/picture/matte). */
   matte?: Matte;
   /** A film on a transparent background: its film with transparency, by its SHA-256 - a QuickTime file, its alpha kept - held and kept beside it. */
   forSlides?: string;
 };
+
+/**
+ * What tells one entry of a step from another (workflow/sameEntry), each a short key: where its atoms are; what it was made from, and
+ * is; what it is, by its name and which stereoisomer - and, while the page is open, which frame of which of its molecules (`from`).
+ */
+export type EntryMark = { at: string; from?: string; made?: string; is?: string };
 
 /** Where a picture was cut out of a PDF: the PDF, by its SHA-256, the page, and the box, in points from the page's top left. */
 export type PictureFrom = { sha256: string; page: number; box: [number, number, number, number] };
@@ -494,12 +511,49 @@ export type PictureFrom = { sha256: string; page: number; box: [number, number, 
  * what is shown. The slides' order is the talk's. `around`: while it is
  * shown, the page about it is seen too, not veiled.
  *
+ * `steps`: what fades in or out on it, or goes over into something else, in
+ * order, as the talk is clicked on (docs/PRESENTING.md, *Steps*); `change`:
+ * how the talk comes to it. None of either, what lies in it is all there.
+ *
+ * `notes`: what whoever gives the talk wants to read while it is shown (docs/PRESENTING.md, *Notes*): theirs alone, never on the
+ * page or on the slide.
+ *
  * With a `paper`, it is a print frame (docs/PRESENTING.md, *Print frames*):
  * a frame as large as that paper at its true size - 1 pt on the page is 1 pt
  * on paper - its width and height always the paper's in the page's units;
  * never in the talk, numbered or shown in it.
  */
-export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper };
+export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper; steps?: readonly SlideStep[]; change?: SlideChange; notes?: string };
+
+/** What a slide's step can name besides a structure (presenting/slideSteps): any of these, by its kind and its id. A `relation` is an arrow between atoms, or an electron-pushing arrow. */
+export type ThingKind = "molecule" | "picture" | "pdf" | "text" | "arrow" | "plus" | "caption" | "shape" | "ink" | "cycle" | "relation";
+/** A thing a slide's step shows, takes away or turns into another, named as references name things (lib/chem/reference): a structure by one of its atoms, any other by its kind and id. */
+export type Thing = { structure: number } | { thing: ThingKind; id: number };
+/** The same as a file or a copy has it: a structure by its atom, any other by its place in its list, from 0 - only atoms keep their ids as a file is opened or a copy pasted. */
+export type ThingAt = { structure: number } | { thing: ThingKind; at: number };
+/** What a step does: its things fade in, or out, or the one it names goes over into another. */
+export type StepMotion = "in" | "out" | "morph";
+/** What a step waits for: a click, or the step before it - beside it, or after it; or, of a slide's first, nothing but the slide coming into view. */
+export type StepStart = "click" | "with" | "after" | "come";
+/**
+ * One thing that happens on a slide while it is shown (docs/PRESENTING.md, *Steps*): what fades in or out together, or - a morph,
+ * of one thing alone - goes over into another (`into`); what it waits for; and how long it takes, in seconds.
+ */
+export type StepOf<T> = { motion: StepMotion; things: readonly T[]; into?: T; start: StepStart; seconds: number };
+/** A slide's step, by an id of its own among all the slides' steps: the page's own, not saved. */
+export type SlideStep = StepOf<Thing> & { id: number };
+/**
+ * How a talk comes to a slide from the one before it, where that is not the view's move as ever: a fade, and how long it takes, in
+ * seconds; and the things of an earlier slide that go over into things of this one as it does.
+ */
+export type ChangeOf<T> = { fade?: number; pairs?: readonly PairOf<T>[] };
+/** Two things, the one of which goes over into the other. */
+export type PairOf<T> = { from: T; into: T };
+export type SlideChange = ChangeOf<Thing>;
+/** A slide as a file or a copy has it: its steps' things by their places. */
+export type SlideCarried = SlideNaming<ThingAt>;
+/** A slide whose steps name their things as `T` does. */
+export type SlideNaming<T> = Omit<Slide, "steps" | "change"> & { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> };
 
 /** The papers a print frame can be: ISO A4, or US Letter. */
 export type PaperSize = "a4" | "letter";
@@ -511,22 +565,38 @@ export type Paper = { size: PaperSize; landscape?: true };
  * corners square or rounded - an ellipse or a line, where and how
  * lib/chem/shapes says - and its line's colour (none of its own, the
  * drawing's ink; "none", no line) and its fill (none of its own, none).
- * A shape is a shape: no words in it. Each lies over those before it.
+ * A shape is a shape: no words in it, but for the word at the upper right
+ * of brackets (`word`: a double dagger, a charge; none said, the charge of
+ * what is inside where it has one, and "" for nothing written). Brackets
+ * round atoms (`around`, by id) lie round them wherever they go, until
+ * moved or sized by hand (utils/bracketsRound). Each lies over those before it.
  */
-export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string };
+export type Shape = ShapeGeometry & Levelled & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its
- * line's colour and its fill (null, none of its own).
+ * line's colour and its fill (null, none of its own); brackets round or
+ * square, and the word at their upper right (null, as they say by themselves).
  */
 export type ShapePatch = Partial<Pick<ShapeGeometry, "x0" | "y0" | "x1" | "y1" | "radius">> & {
   width?: number | null;
   dash?: boolean;
   stroke?: string | null;
   fill?: string | null;
+  round?: boolean;
+  word?: string | null;
 };
-/** A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. */
-export type ShapeDraft = { kind: ShapeKind; from: { x: number; y: number }; to: { x: number; y: number }; even: boolean };
+/**
+ * A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. A
+ * pair of brackets coming along under the pointer, its two lines as they would stand (`pair`), and what they are at (`key`).
+ */
+export type ShapeDraft = {
+  kind: ShapeKind;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  even: boolean;
+  pair?: { lines: { x: number; y: number }[][]; key: string };
+};
 
 /**
  * A piece of writing by hand on the page (docs/PRESENTING.md,
@@ -537,7 +607,7 @@ export type ShapeDraft = { kind: ShapeKind; from: { x: number; y: number }; to: 
  * none, a pen's is the drawing's ink and a marker's the first of the colour
  * set in use (lib/chem/ink `markerColour`).
  */
-export type Ink = { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
+export type Ink = Levelled & { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
 /** A piece of writing by hand on a PDF's page: as one on the page (`Ink`, but numbered by its place among its PDF's), on page `page`, its strokes' points in that page's points from its top left. */
 export type PdfInk = Omit<Ink, "id"> & { page: number };
 /** What a stroke is written in: the pen, its width, its colour. */
@@ -545,8 +615,11 @@ export type InkLook = Pick<Ink, "pen" | "width" | "color">;
 /** Writing with a mouse or a trackpad, its card open: what writes - a pen, a marker or the eraser - in what colour and width. */
 export type InkMode = { tool: InkPen | "eraser"; color: string | null; width: 0 | 1 | 2 };
 
-/** A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print frames not among them). */
-export type Presenting = { at: number };
+/**
+ * A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print
+ * frames not among them); and how many clicks of its steps are done on each slide, by its id, that is not as it comes (presenting/talk).
+ */
+export type Presenting = { at: number; done?: Readonly<Record<number, number>> };
 
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
 export type PdfBox = { id: number; page: number; box: [number, number, number, number] };
@@ -643,7 +716,7 @@ export type SuperposedFit = {
  * which frame is shown, are the view's (`turns3d`, `frames3d`), not the
  * document's: they change nothing about it.
  */
-export type Molecule3D = {
+export type Molecule3D = Levelled & {
   id: number;
   atoms: ParsedAtom[];
   bonds: ParsedBond[];
@@ -708,6 +781,8 @@ export type Molecule3D = {
   magnified?: number;
   /** Its atoms' names and residues and its secondary structure, where it is a PDB entry's chains: drawn as ribbons (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
+  /** The same of a PDB file that holds no chain (lib/io/structures `FileMolecule3D`): what a PDB file written of it is written by, and nothing else. */
+  fileResidues?: Biopolymer;
   /**
    * What the chemist has chosen to see of its chains - their ribbon, their
    * atoms - in each of the 3D style's two looks (docs/WORKSPACE.md,
@@ -719,7 +794,7 @@ export type Molecule3D = {
    * Its bonds' orders, where its file gives none - coordinates alone: an
    * XYZ file, a calculation's output, a PDB entry (its ligands; its chains'
    * own are not known): "unknown" until they are found from its shape by
-   * the RDKit plugin ("perceived"), given from a SMILES by Meno ("assigned") or
+   * the RDKit plugin or by Meno ("perceived"), given from a SMILES ("assigned") or
    * from the wwPDB's Chemical Component Dictionary ("dictionary"), or
    * estimated from its atoms' distances ("estimated"). Unset, its file gave
    * them (utils/completeness).
@@ -750,6 +825,12 @@ export type Molecule3D = {
    */
   edited?: { from: string };
   measures?: Measure3D[];
+  /**
+   * The pairs of its atoms, by index, the lower first, the chemist has marked as joined by a forming bond, or a breaking one: each
+   * drawn as a dashed stick, in every frame alike (docs/WORKSPACE.md, *A forming bond*). A mark of the picture alone: its bonds,
+   * their orders, its formula and what a step is given of it are as they are without.
+   */
+  forming?: [number, number][];
   /** The file it came from. */
   name?: string;
   /** Its record's title, where its file gives one: an SD file's record's first line (a stack's chip says it). */
@@ -987,7 +1068,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept
@@ -1209,6 +1290,8 @@ export type StepRan = {
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
   keep?: true;
+  /** The questions it left waiting for the person (workflow/asked): rows it neither kept nor set aside. */
+  asked?: AskedQuestion[];
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`): shown where the line is pointed at. */
   named?: string;
 };
@@ -1301,6 +1384,18 @@ export type StepRunning = {
   /** The lone atoms it passed through as they came, its plugin's program taking none (workflow/programs `passesAsLone`): each by its place among those that came in - out of its Done exit when it ends, never sent. */
   passed?: number[];
 };
+/**
+ * A question a step's run left waiting (workflow/asked): its key, all an
+ * answer to it hangs on; the kind of question; the row it is about, by its
+ * lasting id; what is open in it, in plain words, with its atoms and bonds by
+ * their places in the structure; each answer that is drawn, by its SMILES;
+ * and how many structures *Every* makes of it.
+ */
+export type AskedQuestion = { key: string; kind: "stereo" | "half" | "isomer"; row: string; said: string; atoms: number[]; bonds: [number, number][]; choices: string[]; every: number };
+/** An answer to one: the choice - a SMILES the question draws, "every" or "aside" - and when. `by`: a conversation's, kept by the person; none, the person's own. `missed`: no question of the last run was the one it answers. */
+export type AskedAnswer = { choice: string; at: number; by?: "conversation"; missed?: true };
+/** What a conversation (`by`, its id) says of one, waiting for the person to keep or discard: the choice it proposes, or none - it leaves the question open - and why, in a line. No answer: nothing runs on it. */
+export type ProposedAnswer = { choice?: string; why?: string; by: number; at: number };
 /** A step on the page: its kind, where its card's top left stands, who does it - Meno, or a plugin, by id - its options, what it last did - and its run, while its jobs wait or run. */
 export type WorkflowStep = {
   id: number;
@@ -1315,6 +1410,12 @@ export type WorkflowStep = {
   /** Its earlier runs, newest first. */
   runs?: StepRunKept[];
   running?: StepRunning;
+  /** What the person answered of what it asked (workflow/asked), by the question's key. */
+  answers?: Record<string, AskedAnswer>;
+  /** The conversation the person handed its questions to, by its id: that one alone reads them and proposes answers. A permission, no step of the history. */
+  handed?: number;
+  /** What that conversation proposes for them, by the question's key, till the person keeps or discards it. */
+  proposed?: Record<string, ProposedAnswer>;
   /** *Don't keep raw outputs*: its jobs' files kept in the workspace's file are only what they were given, what was read back of them, and their logs. */
   keepRaw?: false;
   /** A Repeat's frame (workflow/repeat): how wide and how high from its card's top left, in the page's units. */
@@ -1383,8 +1484,14 @@ export type Drawn = Model & {
   pdfs?: PdfItem[];
   /** Texts' sheets carried: each text whole, where its sheet lies. */
   sheets?: WorkspaceText[];
-  /** Slides carried, in their order (docs/PRESENTING.md). */
-  slides?: Slide[];
+  /** Slides carried, in their order (docs/PRESENTING.md), their steps' things by their places among those carried. */
+  slides?: SlideCarried[];
+  /**
+   * Where their steps show things that are not carried: what this one taking of them is known by, the page they are of
+   * (`EditorState.pageKey`), and of each such slide how many of its steps do. The slides cut by it, and pasted there again, have their
+   * steps on those too; pasted where they are not, the steps left without are said (store/slices/modelSlice `pasteModel`).
+   */
+  apart?: { taken: string; page: string; slides: { slide: number; steps: number }[] };
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */
@@ -1407,6 +1514,9 @@ export type Drawn = Model & {
   /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
   pdfNames?: Record<string, string>;
 };
+
+/** What a copy took of the page: the part, the molecules in 3D that went with it, and the page as it was then (utils/partTaken `partTaken`). */
+export type CopyTaken = { part: Drawn; ids3d: readonly number[]; page: Pick<EditorState, "fullModel" | "molecules3d"> };
 
 export type EditorState = {
   /** The drawing as it is shown: of each stack of drawings, the record it shows, and the rest (utils/stacks `shownModel`). What the canvas draws and works on. */
@@ -1517,6 +1627,8 @@ export type EditorState = {
   askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
+  /** The labels among these atoms that an earlier Meno's file left in doubt (utils/labelMarks) said to have been checked: one step to undo. */
+  setLabelsChecked: (atoms: readonly number[]) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
   pdfWords: WordsFlight | null;
   setPdfWords: (words: WordsFlight | null) => void;
@@ -1801,6 +1913,8 @@ export type EditorState = {
    * another molecule, or a fifth, starts the selection afresh.
    */
   chooseAtom3d: (id: number, atom: number) => void;
+  /** Some atoms of a molecule in 3D selected, however many, in the place of what was: a residue's, a chain's (utils/selectRow). None it has: the selection as it is. */
+  chooseAtoms3d: (id: number, atoms: Iterable<number>) => void;
   /** A bond of a molecule in 3D selected, or let go if it was; likewise (a fourth). */
   chooseBond3d: (id: number, bond: number) => void;
   /**
@@ -1829,12 +1943,17 @@ export type EditorState = {
   /** Moves molecules in 3D on the page together; moves sharing `gesture` are one undo step. */
   moveMolecules3d: (moves: { id: number; at: { x: number; y: number; z?: number } }[], gesture?: string) => void;
   removeMolecule3d: (id: number) => void;
+  /**
+   * Some of a molecule in 3D's atoms and bonds deleted, one undo step, the rest standing where it is seen (utils/partOf3d
+   * `withoutParts`); the molecule itself, where no atom is left. A result is never edited: a copy of it without them, beside it.
+   */
+  removeParts3d: (id: number, gone: { atoms: readonly number[]; bonds?: readonly number[] }) => void;
   /** Molecules in 3D drawn in the primary look or the secondary, in one step. */
   setLook3d: (ids: number[], look: Look3D) => void;
   /** Molecules in 3D shown `k` times as large as they are, each about its own place (docs/WORKSPACE.md, *Magnified display*): one step - a drag's run of them in one `gesture`. */
   setMagnified3d: (ids: number[], k: number, gesture?: string) => void;
-  /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step. */
-  setChainsDrawn: (ids: number[], change: ChainsChange) => void;
+  /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step - a colour's run of them in one `gesture`. */
+  setChainsDrawn: (ids: number[], change: ChainsChange, gesture?: string) => void;
   /**
    * Structures in 2D - each holding one of `atoms` - and molecules in 3D shown
    * `k` times as large as they are, each about its own centre, in one step - a
@@ -1869,6 +1988,10 @@ export type EditorState = {
   switchLook3d: (id: number) => void;
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
+  /** The two atoms selected in a molecule in 3D marked as joined by a forming bond (`Molecule3D.forming`) - or, marked so already, no longer. */
+  formingChosen3d: () => void;
+  /** Two atoms of a molecule in 3D, by index, marked so, or no longer. */
+  setForming3d: (id: number, atoms: readonly [number, number], on: boolean) => void;
   /**
    * A measurement of a molecule in 3D's atoms, by index, in the order given,
    * as one undo step: a new one - or, `ordered`, one of the same atoms
@@ -1935,6 +2058,8 @@ export type EditorState = {
   togglePushSel: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;
+  /** Which of a branched arrow's heads is under the pointer, by the line to it alone: none on what its heads share, or on an arrow with one (lib/chem/arrowBranches). */
+  hoveredHead: number | null;
   /** The "+" under the pointer, likewise. */
   hoveredPlus: number | null;
   /** The words under the pointer, likewise. */
@@ -2016,6 +2141,35 @@ export type EditorState = {
   /** A slide put at `to` in the talk's order (from 0, among the slides in it), the others moving up or down one. */
   orderSlide: (id: number, to: number) => void;
   removeSlide: (id: number) => void;
+  /** The steps of the talk's slides (presenting/slideSteps), listed in the column over what it showed: whether it shows them - and the slide most nearly in view meanwhile, which the list holds open. The view's. */
+  stepListShown: boolean;
+  slideSeen: number | null;
+  setSlideSeen: (id: number | null) => void;
+  /** The column showing the steps' list, or back to what it showed before - shut, where that was nothing. */
+  showStepList: (shown: boolean) => void;
+  /** A step added for what is selected, on each slide it lies on (presenting/stepThings `stepTargets`, `view` what is seen of the page), as one step to undo; whether there was any. */
+  addStepsForSelection: (motion: StepMotion, view: ShowBox | null) => boolean;
+  /** A step's start, length or motion changed; put at `to` among its slide's, from 0; taken away. */
+  changeSlideStep: (id: number, patch: Partial<Pick<SlideStep, "start" | "seconds" | "motion">>) => void;
+  orderSlideStep: (id: number, to: number) => void;
+  removeSlideStep: (id: number) => void;
+  /** How the talk comes to a slide from the one before it: null, by the view's move. */
+  changeToSlide: (id: number, change: SlideChange | null) => void;
+  /** A slide's notes as they are typed: a run of typing is one step to undo. None, where there are no words. */
+  noteSlide: (id: number, notes: string) => void;
+  /** What a step names, or a pair, selected on the page: it alone; of one out of sight in its stack, what the stack shows. */
+  selectThings: (things: readonly Thing[]) => void;
+  /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two things, or several each with its own kind, paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */
+  morphSelected: (view: ShowBox | null) => void;
+  morphFrom: Thing | null;
+  /** The structure waiting paired with `into`, where the two can be; and let go of, with nothing done. */
+  morphInto: (into: Thing, view: ShowBox | null) => void;
+  dropMorph: () => void;
+  /** A step's two things the other way round; and a pair of the talk's coming to a slide taken away, by its place among them. */
+  swapMorph: (step: number) => void;
+  removeSlidePair: (slide: number, at: number) => void;
+  /** A copy of a slide, with what its steps leave on it, put beside it and next in the talk, each structure on it becoming its copy (presenting/pairs), as one step to undo; its id. */
+  duplicateSlide: (id: number) => number | null;
   /** What is on a slide selected, the slide with it: all of it whose middle lies in it, as a box selects. */
   selectOnSlide: (id: number) => void;
   /** The shapes on the page, from the back (docs/PRESENTING.md, *Shapes*); which are selected, which is under the pointer, and one being drawn - the view's. */
@@ -2023,6 +2177,8 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
+  /** The brackets whose word is being typed where it stands: a shape's, or a repeat unit's count, by its id. */
+  bracketTyping: { shape: number } | { unit: number } | null;
   /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
   orbitalDraft: OrbitalDraft | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
@@ -2096,11 +2252,16 @@ export type EditorState = {
   dropShapeChange: (id: number, gesture: string) => void;
   updateShape: (id: number, patch: ShapePatch, gesture?: string) => void;
   /** The shapes `ids` given the same look - their lines' width, dashed or not - as one step. */
-  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash">) => void;
+  setBracketTyping: (at: { shape: number } | { unit: number } | null) => void;
+  /** Brackets put round a repeat unit, the atoms `ids`: the unit's id, or null where they have brackets already. */
+  bracketUnit: (ids: Iterable<number>) => number | null;
+  /** A repeat unit's count (nothing written, n), or its brackets round or square. */
+  updateUnit: (id: number, patch: { count?: string; round?: boolean }) => void;
+  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash" | "round">) => void;
   /** The shapes `ids` given a colour for their line or their fill - or none of their own - as one step; one for all a chooser gives (`gesture`). */
   colourShapes: (ids: readonly number[], which: "stroke" | "fill", color: string | null, gesture?: string) => void;
-  /** The shapes `ids` brought over all the others, or put under them. */
-  orderShapes: (ids: readonly number[], front: boolean) => void;
+  /** The things chosen, of any kind, brought over everything else on the page, or put under it (utils/pageOrder). */
+  orderThings: (things: ChosenThings, front: boolean) => void;
   removeShape: (id: number) => void;
   /** Writing by hand on the page (docs/PRESENTING.md, *Handwriting*): its pieces, which are selected and which is under the pointer; the pen's card, open or not; and a stroke being written - the view's. */
   inks: Ink[];
@@ -2128,13 +2289,19 @@ export type EditorState = {
   talkInk: { look: InkLook; stroke: InkStroke }[];
   writeTalkStroke: (look: InkLook, stroke: InkStroke) => void;
   eraseTalkStrokes: (indices: readonly number[]) => void;
-  /** A talk being given from the slides, or none; begun at a slide, gone on to another, ended. */
+  /** A talk being given from the slides, or none; begun at a slide, gone on and back by its steps, to a slide as it comes, ended. */
   presenting: Presenting | null;
+  /** The page this is, in this window: told from every other, and another once a file is opened in its place. Never saved. */
+  pageKey: string;
   /** What a move or a resize under way lines up with, shown as guides (presenting/guides) - the view's. */
   guides: GuideMarks | null;
   setGuides: (guides: GuideMarks | null) => void;
   present: (from: number) => void;
   presentAt: (at: number) => void;
+  presentOn: () => void;
+  presentBack: () => void;
+  /** The slide shown has come: what comes by itself after it does. */
+  presentCome: () => void;
   endPresenting: () => void;
   setHoveredCaption: (id: number | null) => void;
   /** Words on the page selected, each as one thing (a long press on them): deleted, copied and moved with the rest of the selection. */
@@ -2186,14 +2353,9 @@ export type EditorState = {
    */
   leaveCaptionEdit: (n: number, id: number | null) => void;
   captionLeft: { id: number; n: number; at: { x: number; y: number } } | null;
-  /**
-   * Words being written over an arrow, or to go over one as they are kept -
-   * where they stand and how far they reach, the writing's `n` - so that the
-   * arrow is drawn as long as they need as they are written.
-   */
-  wordsWriting: (ArrowWords & { arrow: number; n: number }) | null;
-  /** The words being written over an arrow, or (null) none - those of writing `n` gone. */
-  setWordsWriting: (words: EditorState["wordsWriting"], n?: number) => void;
+  /** Words being written over an arrow, or to go over one as they are kept (`captionEdit` of the same `n`), as they would be kept - a new one's id none's -, for the arrow's others to be laid among: utils/arrowWords. */
+  wordsWriting: { n: number; words: Caption } | null;
+  setWordsWriting: (words: EditorState["wordsWriting"]) => void;
   /** The caption's own words drawn again: what was written no longer drawn over them. */
   captionShown: (id: number) => void;
   /** Words added, as one step - taken out of a PDF, where they came from, as wide as their lines were and lying as they did; their id. */
@@ -2214,12 +2376,12 @@ export type EditorState = {
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
   /**
-   * The compounds of the scheme of the arrows `arrows` numbered in reading
-   * order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
+   * The compounds of a scheme, by its arrows' ids, or those on a catalytic
+   * cycle, by its id, numbered in reading order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
    * words under its structure belonging to it (utils/compoundNumbers) - one
    * step; nothing where there is none.
    */
-  numberCompounds: (arrows: readonly number[], from?: number) => void;
+  numberCompounds: (of: Numbered, from?: number) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */
@@ -2238,10 +2400,20 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
+    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords): it stands beside them, (`x`, `y`) the middle of their right edge. */
+    given?: string;
+    /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
+    had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
+    /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
+    entry?: EntryAim;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
+  /** The atoms and bonds a click on nothing let go last, and when (`letSelGo`). */
+  selLetGo: { sel: Pick<Sel, "atoms" | "bonds">; at: number } | null;
+  /** A click on nothing: the selection let go (`clearSel`), its atoms and bonds kept in mind for the double-click it may be the first of. */
+  letSelGo: () => void;
   /**
    * A double-click on empty space: Quick Add there - or, with the column
    * open beside the canvas, the column shut, the work coming back to the
@@ -2365,6 +2537,15 @@ export type EditorState = {
   /** A Repeat made round steps (*Repeat these steps*: workflow/model `repeatAround`), the wires that crossed their edge routed through it - one undo step; its id, why it could not be made (`workflow/model` `repeatMade`), or none where there is nothing to make it round. */
   repeatSteps: (ids: readonly number[]) => number | { why: string } | null;
   updateStep: (id: number, patch: { options?: OptionValues; kind?: StepKind; bound?: Bound }) => void;
+  /** The person's answers to questions a step's run left waiting (workflow/asked), each a question's key and the choice: one step of the history, however many. */
+  answerQuestions: (step: number, answers: readonly { key: string; choice: string }[]) => void;
+  /** A step's questions handed to a conversation, by its id, or taken back (null): what one may do, so no step of the history. */
+  handQuestions: (step: number, conversation: number | null) => void;
+  /** What a conversation says of a step's questions put down as proposed: whether any was. */
+  proposeAnswers: (step: number, conversation: number, said: readonly { key: string; choice?: string; why?: string }[]) => boolean;
+  /** Proposed answers of a step kept - they are its answers then - or discarded: those of `keys`, one step of the history. */
+  keepProposed: (step: number, keys: readonly string[]) => void;
+  discardProposed: (step: number, keys: readonly string[]) => void;
   chooseAtom: (atom: number) => void;
   /** A step deleted, its jobs stopped; one running, or with a run the chemist keeps, only once asked about (`askDelete`), `asked`. */
   removeStep: (id: number, asked?: boolean) => void;
@@ -2603,6 +2784,8 @@ export type EditorState = {
   setRadicals: (ids: Iterable<number>, on: boolean) => void;
   /** The side the label of every atom of `ids` runs to, set by the chemist (`Atom.labelSide`), one step; null, Meno decides again. */
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => void;
+  /** The labels of the atoms `ids` set bold (`Atom.weight`), one step; null, regular again. */
+  setLabelWeight: (ids: Iterable<number>, weight: LabelWeight | null) => void;
   deleteAtom: (id: number) => void;
   deleteBond: (id: number) => void;
   /**
@@ -2758,7 +2941,7 @@ export type EditorState = {
   putHaworth: (at: { x: number; y: number }) => void;
   setHoveredFromId: (id: number) => void;
   clearHovered: () => void;
-  setHoveredArrow: (id: number | null) => void;
+  setHoveredArrow: (id: number | null, head?: number | null) => void;
   setHoveredPlus: (id: number | null) => void;
   clearAtomHover: () => void;
   clearBondHover: () => void;
@@ -2926,7 +3109,11 @@ export type EditorState = {
   /** An arrow drawn from a point to its point, as one step; its id. */
   addArrowBetween: (from: { x: number; y: number }, to: { x: number; y: number }) => number;
   /** An arrow moved or reshaped; a run of changes in one gesture - a drag - is one step. */
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string) => void;
+  /** An arrow changed in place - an end, a head or a corner of it dragged: `wordsBy`, which of its heads each of its words goes with (document `updateArrow`). */
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => void;
+  /** One more head on an arrow, on a branch of its line; and one of them taken away (document `addArrowHead`, `removeArrowHead`). */
+  addArrowHead: (id: number) => void;
+  removeArrowHead: (id: number, head: number) => void;
   /**
    * An arrow dragged by itself: moved to `at`, its words left where they stand - over it (`links`, by word, the arrow's id) or let go
    * of it (null) - a run of them in one gesture one step (document `arrowMovedAlone`).
@@ -2936,8 +3123,8 @@ export type EditorState = {
   setArrowForm: (ids: readonly number[], patch: ArrowFormPatch, gesture?: string) => void;
   /** An arrow given its reaction's atom map, or its map taken away (null), what it shows on the drawing with it - one step (chem/atomMap). */
   setAtomMap: (arrowId: number, map: ArrowAtomMap | null) => void;
-  /** Maps between structures on the page added (chem/structureMaps), what they show put on the drawing and its molecules in 3D: one undo step. */
-  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing?: readonly number[]) => void;
+  /** Maps between structures on the page added (chem/structureMaps), what they show put on the drawing and its molecules in 3D: one undo step. `cycles`: by their place, the catalytic cycle each is made on, where it is. */
+  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing?: readonly number[], cycles?: readonly (number | undefined)[]) => void;
   /** The structures holding these atoms made one structure of several parts (utils/joinedParts): one undo step, nothing moved. */
   joinStructures: (ids: Iterable<number>) => void;
   /** The structures of several parts holding these atoms taken apart: one undo step. */
@@ -2964,8 +3151,8 @@ export type EditorState = {
   removePlus: (id: number) => void;
   /** What a cut takes, gone as one undo step: atoms, bonds, arrows and pluses. */
   /** What a cut took, gone: the drawn part, and the molecules in 3D by id, in one step. */
-  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. */
-  deleteDrawn: (part: Drawn, molecules3d?: number[]) => number;
+  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. (`copied`: all that was copied, where a cut deletes less of it, and the page it was copied from.) */
+  deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: CopyTaken) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */

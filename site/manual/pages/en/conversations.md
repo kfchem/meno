@@ -41,13 +41,13 @@ A procedure it puts down is one you saved with *Save as procedure…*, by its na
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
-It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why; a label it cannot draw out stays written, and the answer says which. What it tidied is highlighted until you choose *Keep* or *Discard*.
+It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. *Shape* takes any width to height besides the menu's three, such as three to two. A structure it cannot tidy is left as drawn, and the answer says why; a label it cannot draw out stays written, and the answer says which. What it tidied is highlighted until you choose *Keep* or *Discard*.
 
-It may also add a group or a ring at one atom or bond in the frame, as the field that opens when you press Space twice adds one typed there: a label such as Ph or OMe, an element's symbol, a SMILES with one `*` where the group is attached, or a ring's size from 3 to 20. On an atom, the group is joined by a new bond; on a bond, only a ring, fused on it, on the side its neighbouring bonds crowd less. The same text on the same atom or bond draws what you would draw by typing it, and where the field would refuse it, it is refused in the same words. What it added is highlighted until you choose *Keep* or *Discard*.
+It may also add a group or a ring at one atom or bond in the frame, as the field that opens when you press Space twice adds one typed there: a label such as Ph or OMe, an element's symbol, a SMILES with one `*` where the group is attached, or a ring's size from 3 to 20. On an atom, the group is joined by a new bond, or a ring is drawn with that atom in it - a spiro ring, where the atom is in a ring already; on a bond, only a ring, fused on it, on the side its neighbouring bonds crowd less. The same text on the same atom or bond draws what you would draw by typing it, and where the field would refuse it, it is refused in the same words. What it added is highlighted until you choose *Keep* or *Discard*.
 
 It may also put compounds of a PDF in the frame in a set, by their numbers: each structure as Meno read it from the PDF's figures, with where it was read. They go in the set of that PDF's compounds where you have one in the frame, else in a new set beside the PDF, as *Compounds as a set* in the PDF's right-click menu makes one. It first reads the PDF's pages for their numbers, as *Compounds as a set* does, and says which numbers Meno has not found; for a long PDF still being read, it says so, and you can ask again in a moment. The set is not opened in the column, and does not fill on as the PDF is read: choose *Compounds as a set* on the PDF for that. What it put is highlighted until you choose *Keep* or *Discard*.
 
-It may also turn a molecule in 3D in the frame, show another of its conformers or frames, measure a distance, an angle or a torsion angle of it, and set one to a value, as you do by turning it, with its chip and with *Measure distance* and *Set distance…*. A conformer set or a calculation's result is never changed: a value set on one is set on a copy of the conformer shown, put beside it. A molecule it measured or changed is highlighted until you choose *Keep* or *Discard*. *Discard* also turns the molecule back and shows the conformer it showed.
+It may also turn a molecule in 3D in the frame, show another of its conformers or frames, measure a distance, an angle or a torsion angle of it, set one to a value, and mark two atoms as joined by a forming bond, as you do by turning it, with its chip and with *Measure distance*, *Set distance…* and *Forming bond*. A conformer set or a calculation's result is never changed: a value set on one is set on a copy of the conformer shown, put beside it. A molecule it measured or changed is highlighted until you choose *Keep* or *Discard*. *Discard* also turns the molecule back and shows the conformer it showed.
 
 All that one turn changed is one step to undo. The card, and the column, say *It changed the page, as one undo step.*, with *Keep* and *Discard*.
 
@@ -56,6 +56,16 @@ All that one turn changed is one step to undo. The card, and the column, say *It
 - Where it changed the options of a step that is done, it says which steps run again the next time you run them.
 
 Until you choose *Keep* or *Discard*, what it put or changed is drawn at full strength, highlighted behind as a selection is, a molecule in 3D as well. What it deleted stays drawn, faint, where it stood.
+
+## Answering what a step asks {#questions}
+
+A workflow step that [asks which stereoisomer you mean](steps#asks) can have its answers proposed in a conversation.
+
+1. Make sure that the frame holds the step's card, and that *May read* and *May propose changes there* are on.
+2. On the card *Which stereoisomer?*, click *Hand to a conversation* and choose the conversation.
+3. Ask, for example: *Answer the step's questions from the names beside the structures.*
+
+The assistant sees the questions, their choices and what lies in its frame. It can choose only among the choices on the card, and it can leave a question open and say why. Its answers are proposals: no step runs on them until you choose *Keep*, on the conversation's card for all of them or on the step's card one by one. An answer you gave yourself is never replaced. Check each proposal against your source before you keep it.
 
 ## What leaves the computer {#sending}
 

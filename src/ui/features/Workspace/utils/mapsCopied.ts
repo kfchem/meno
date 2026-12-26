@@ -29,7 +29,7 @@ export function withMapsTaken(part: Drawn, page: Page, ids3d: readonly number[])
   const whole = maps.filter(goes);
   const structureMaps = whole.flatMap(({ map, key }) => ("structureMap" in key ? [{ id: key.structureMap, map }] : []));
   // (only a map shown, of the drawing as it is, has put anything on it: document `mapsWritten`)
-  const shows = (m: PageMapAt) => m.map.shown && mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, page.model));
+  const shows = (m: PageMapAt) => m.map.shown && mapShows(mapStanding({ ...m, atomMap: m.map }, page.model));
   const staying = maps.filter((m) => !whole.includes(m) && shows(m));
   const going = whole.filter(shows);
   const kept = new Set(going.flatMap((m) => [...mapAtoms(m.map)]));

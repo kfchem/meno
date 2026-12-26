@@ -7,6 +7,7 @@
  * all ask it, so that a lent bond is one thing wherever it is written or compared.
  */
 import { coordinatedByDonors, metal, notMetal, takesLentPair } from "./elements";
+import { faceOnSystems, type FaceOnBond } from "./faceOn";
 
 /** An atom as `lentForm` takes it: its element's symbol - anything else (a star, a label) is no element - and its charge. */
 export type LentAtom = { el: string; charge?: number };
@@ -38,23 +39,40 @@ export function lender(b: LentBondIn, atoms: readonly LentAtom[]): number {
 }
 
 /**
+ * The lent bonds that are lines from a metal to the atoms of a ligand it binds face-on (./faceOn), by index, each with the ligand's atom, its
+ * donor: a stannocene's ten dashed lines are its rings bound to the tin, as a ferrocene's to its iron, not ten pairs given to an atom - so no
+ * charge is written for them, whatever the metal, and the pair is the ligand's whichever end a coordination line was drawn from (an arrow's
+ * is the atom it starts at).
+ */
+export function lentFaceOn(atoms: readonly LentAtom[], bonds: readonly LentBondIn[]): Map<number, number> {
+  if (!bonds.some(lentBond)) return new Map();
+  return new Map(
+    faceOnSystems(atoms, bonds as readonly FaceOnBond[]).flatMap((s) =>
+      s.lines.flatMap((k, n) => (lentBond(bonds[k]) ? [[k, bonds[k].dative ? bonds[k].a : s.atoms[n]] as const] : [])),
+    ),
+  );
+}
+
+/**
  * Each lent bond (`lentBond`) as it is written, and the charges that come of it. To a metal donors coordinate (./elements
  * `coordinatedByDonors` - the transition metals, and those of groups 1, 2 and 13: R3N->AlCl3, a carbonyl on a nickel) at either end, or with
  * an end that is no element (a star, a label not drawn out), it stays lent, and no charge is added. Between two other atoms it is written
  * with its charges: the donor's charge one more and the taker's one less for each such bond (Me2S with two arrows to O is S 2+ and two O-),
  * the electrons and the whole structure's charge as drawn - unless the donor is drawn with a plus already and its taker with a minus, where
  * the arrow and the charges say one thing twice and none is added again. B, Si, Sn, Pb and Bi take their pairs so, as charges: their bonds
- * to O, N and a halogen are drawn covalent (a ruling of 2026-11-20).
+ * to O, N and a halogen are drawn covalent (a ruling of 2026-11-20) - but a ligand bound to the metal among them face-on, every bond of the
+ * structure given, lends as to any metal, with no charge (`lentFaceOn`).
  */
 export function lentForm(atoms: readonly LentAtom[], bonds: readonly LentBondIn[]): LentForm {
   const drawn = atoms.map((a) => a.charge ?? 0);
   const charges = [...drawn];
-  const out = bonds.map((b): Lent | null => {
+  const faceOn = lentFaceOn(atoms, bonds);
+  const out = bonds.map((b, k): Lent | null => {
     if (!lentBond(b)) return null;
-    const donor = lender(b, atoms);
+    const donor = faceOn.get(k) ?? lender(b, atoms);
     const taker = donor === b.a ? b.b : b.a;
     const [d, t] = [atoms[donor]?.el ?? "", atoms[taker]?.el ?? ""];
-    if (!isElement(d) || !isElement(t) || coordinatedByDonors.has(d) || coordinatedByDonors.has(t)) return { donor, taker, as: "lent" };
+    if (faceOn.has(k) || !isElement(d) || !isElement(t) || coordinatedByDonors.has(d) || coordinatedByDonors.has(t)) return { donor, taker, as: "lent" };
     if (!(drawn[donor] > 0 && drawn[taker] < 0)) {
       charges[donor] += 1;
       charges[taker] -= 1;

@@ -1,11 +1,13 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { castersNow, castersOn, fitShadow, lightBoxOf, SHADOW_SOFT, type LightBox } from "../utils/shadows3d";
 import { LARGE_ATOMS, largeOn, lighterText } from "../utils/largeDrawing";
+import { pageShadow } from "../utils/pageRenderer";
 import { useNotices } from "../../../notices";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { withSharedSetting } from "../../../../lib/chem/style3d";
+import { moleculesAway, useAway } from "../presenting/talkAway";
 
 /** The shadow map's size, in texels a side. */
 const SHADOW_MAP = 2048;
@@ -63,10 +65,28 @@ export default function KeyLight3D({
     gl.shadowMap.needsUpdate = true;
     invalidate();
   }, [gl, invalidate]);
-  useEffect(() => () => light.dispose(), [light]);
+  // (before it first casts: on a page, in the one map of every page)
+  useLayoutEffect(() => {
+    const leave = pageShadow(gl, light);
+    return () => {
+      leave();
+      light.dispose();
+    };
+  }, [gl, light]);
   useEffect(() => invalidate(), [strength, invalidate]);
   const level = useRef(strength);
   const last = useRef<{ sign: number; box: string } | null>(null);
+  // (the shadow cast by what casts it now, where it is not as it was)
+  const cast = (spheres: readonly THREE.Sphere[], sign: number, by: THREE.Camera) => {
+    const all = lightBoxOf(spheres);
+    if (!all) return;
+    const box = fitted(all, spheres, by, gl);
+    const key = [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z].map((x) => x.toFixed(3)).join(",");
+    if (last.current && last.current.sign === sign && last.current.box === key) return;
+    last.current = { sign, box: key };
+    fitShadow(light, box);
+    gl.shadowMap.needsUpdate = true;
+  };
 
   useFrame((_, dt) => {
     const step = Math.min(dt, 1 / 30);
@@ -105,15 +125,23 @@ export default function KeyLight3D({
       light.castShadow = on;
       last.current = null;
     }
-    if (!on) return;
-    const all = lightBoxOf(spheres);
-    if (!all) return;
-    const box = fitted(all, spheres, camera, gl);
-    const key = [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z].map((x) => x.toFixed(3)).join(",");
-    if (last.current && last.current.sign === sign && last.current.box === key) return;
-    last.current = { sign, box: key };
-    fitShadow(light, box);
+    if (on) cast(spheres, sign, camera);
+  });
+
+  // (cast by the molecules there: again as one is not in a talk, or is there again, or where it is on its way - fitted round them there
+  //  too -, or as the slide left is drawn on, as it was seen)
+  const gone = useRef("");
+  const elsewhere = useRef(false);
+  useAway((now) => {
+    const molecules = moleculesAway(now);
+    if (now.resting || molecules === gone.current) return;
+    gone.current = molecules;
     gl.shadowMap.needsUpdate = true;
+    const was = elsewhere.current;
+    elsewhere.current = now.placed.size > 0 || now.by !== null;
+    if (!light.castShadow || (!was && !elsewhere.current)) return;
+    const { spheres, sign } = castersNow(castersOn(gl));
+    cast(spheres, sign, now.by ?? camera);
   });
 
   return (

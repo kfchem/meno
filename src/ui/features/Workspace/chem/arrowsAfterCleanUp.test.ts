@@ -25,7 +25,7 @@ import type { Bond, Model } from "../store/types";
 import { linkShapes } from "../utils/links";
 import { pushShapes } from "../utils/pushes";
 import { ringsOf } from "../utils/rings";
-import { cleanUp } from "./cleanUp";
+import { cleanUp, CleanUpRefused } from "./cleanUp";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 
@@ -337,12 +337,20 @@ describe("arrows after a Clean-up: the same on every path", () => {
     expect(asks.length).toBeGreaterThanOrEqual(10);
     for (const [path, around, options] of asks) {
       const { doc, store } = canvas({ m, relations });
-      await cleanUp(store, around, options);
+      const left = await cleanUp(store, around, options).then(
+        () => [] as string[],
+        (e: unknown) => {
+          if (e instanceof CleanUpRefused) return e.refused.map((l) => l.formula);
+          throw e;
+        },
+      );
       const now = doc.getState().model;
       expect(now, path).not.toEqual(m);
       expect(doc.getState().relations, path).toEqual(expected(relations, m, now));
-      // (both arrows have an end on the ring, which every path draws anew)
-      expect(doc.getState().relations!.map((r) => [r.shape?.bend, r.shape?.side]), path).toEqual([
+      // (what comes no nearer a shape is left as it lay: the ring with its one group square; the methoxide, wide already, is as asked)
+      expect(left, path).toEqual({ "shape: square": ["C6H12O"] }[path] ?? []);
+      // (both arrows have an end on the ring, which every other path draws anew but the one that leaves the skeleton as it lies)
+      if (!left.includes("C6H12O") && path !== "skeleton: asItLies") expect(doc.getState().relations!.map((r) => [r.shape?.bend, r.shape?.side]), path).toEqual([
         [undefined, undefined],
         [undefined, undefined],
       ]);

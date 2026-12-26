@@ -114,13 +114,36 @@ export const WEIGHT_SHARE: Record<ArrowWeight, number> = { thin: 0.6, thick: 2 }
 export type ArrowCorner = { along: number; across: number };
 
 /**
+ * A branch of an arrow's line, to a head of its own: where it leaves the
+ * line, as a share of the line's length from the tail; the corners it turns
+ * at; and its point - each kept as a corner of the line is, so that a branch
+ * moves, turns and grows with the arrow.
+ */
+export type ArrowBranch = { leaves: number; corners?: readonly ArrowCorner[]; to: ArrowCorner };
+
+/**
  * What an arrow is besides where it lies and its measures: its kind, its
  * heads - a head at either end (`heads` 2), an equilibrium's full rather
  * than half (`full`) - which of an equilibrium's lines is the longer (none
- * said: neither), whether its line is dashed, how heavy it is, and the
- * corners its line turns at, from its tail.
+ * said: neither), whether its line is dashed, how heavy it is, the
+ * corners its line turns at, from its tail, and the branches that leave it,
+ * each to one more head (`branchable` says which arrows have them).
  */
-export type ArrowForm = { kind?: ArrowKind; heads?: 0 | 2; full?: true; longer?: ArrowLonger; dash?: true; weight?: ArrowWeight; corners?: readonly ArrowCorner[] };
+export type ArrowForm = {
+  kind?: ArrowKind;
+  heads?: 0 | 2;
+  full?: true;
+  longer?: ArrowLonger;
+  dash?: true;
+  weight?: ArrowWeight;
+  corners?: readonly ArrowCorner[];
+  branches?: readonly ArrowBranch[];
+};
+
+/** Whether an arrow can have more heads by branches: a reaction's, with one head at its point - none of the other kinds, nor one with a head at both ends or none. */
+export function branchable(form: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }): boolean {
+  return !form.kind && form.heads !== 0 && form.heads !== 2;
+}
 
 /** The points an arrow's line runs through: its tail, its corners, its point. */
 export function arrowPath(from: P, to: P, corners: readonly ArrowCorner[] = []): P[] {
@@ -129,6 +152,19 @@ export function arrowPath(from: P, to: P, corners: readonly ArrowCorner[] = []):
   const u = { x: (to.x - from.x) / len, y: (to.y - from.y) / len };
   const n = { x: -u.y, y: u.x };
   return [from, ...corners.map((c) => ({ x: from.x + u.x * c.along * len + n.x * c.across, y: from.y + u.y * c.along * len + n.y * c.across })), to];
+}
+
+/**
+ * The points each of an arrow's branches runs through: where it leaves the
+ * arrow's line, its corners, its point. None for an arrow that has none, or
+ * can have none (`branchable`).
+ */
+export function branchPaths(from: P, to: P, form: Pick<ArrowForm, "kind" | "heads" | "corners" | "branches">): P[][] {
+  if (!form.branches?.length || !branchable(form)) return [];
+  const line = arrowPath(from, to, form.corners);
+  const total = pathLength(line);
+  if (!(total > 0)) return [];
+  return form.branches.map((b) => [pointAlong(line, b.leaves * total).at, ...arrowPath(from, to, [...(b.corners ?? []), b.to]).slice(1, -1)]);
 }
 
 /** The corner a point of the page makes, for an arrow from `from` to `to`. */
@@ -273,12 +309,26 @@ function dashesOf(points: readonly P[], width: number): P[][] {
 }
 
 /**
+ * The dashes of a line through `points` that branches leave, each as far
+ * along it as `leaves` says: a dash runs up to the first of them and one on
+ * from each, so that no branch leaves the line in a gap.
+ */
+function dashesByBranches(points: readonly P[], width: number, leaves: readonly number[]): P[][] {
+  const total = pathLength(points);
+  const at = [...new Set(leaves.filter((s) => s > 0 && s < total))].sort((p, q) => p - q);
+  if (!at.length) return dashesOf(points, width);
+  const upTo = dashesOf(trimmed(points, 0, total - at[0]).reverse(), width).map((d) => d.reverse()).reverse();
+  return [...upTo, ...at.flatMap((s, i) => dashesOf(trimmed(points, s, i + 1 < at.length ? total - at[i + 1] : 0), width))];
+}
+
+/**
  * What an arrow from `from` to its point at `to` fills, as `form` makes it,
  * with the measures `m`: each piece a closed outline - its lines, or their
  * dashes, each apart; its heads; its cross - in the order they are drawn.
  * A reaction arrow straight, single and solid is the one outline
- * `arrowOutline` gives. `halves` is how long an equilibrium's lines are
- * drawn, while they go over to what its form says.
+ * `arrowOutline` gives, and each branch's line and head besides. `halves` is
+ * how long an equilibrium's lines are drawn, while they go over to what its
+ * form says.
  */
 export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, halves: ArrowHalves = halvesOf(form)): P[][] {
   const path = arrowPath(from, to, form.corners);
@@ -295,8 +345,10 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
   const d = Math.min(Math.max(0, m.inset), MAX_INSET) * h;
   // (no head at all: a line alone - a catalytic cycle's arrow coming in, merging into its arc - lib/chem/cycle)
   const none = form.heads === 0 && !kind;
-  if (!kind && !two && !none && !form.dash && path.length === 2 && share === 1) return [arrowOutline(from, to, m)];
-  const out: P[][] = [];
+  const branches = branchPaths(from, to, form);
+  const plain = !kind && !two && !none && !form.dash && path.length === 2 && share === 1;
+  if (plain && !branches.length) return [arrowOutline(from, to, m)];
+  const out: P[][] = plain ? [arrowOutline(from, to, m)] : [];
   /**
    * The line through `points`, or its dashes. An end of it that runs into a
    * head (`start`, `end`) has each edge - left and right of the way the line
@@ -329,8 +381,9 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
       out.push(o);
     }
   };
-  /** A head with its point at `s` along `points`, pointing along them (or back, `back`), whole or half - `side` 1 its left half, -1 its right. */
-  const head = (points: readonly P[], s: number, back: boolean, side: 0 | 1 | -1 = 0) => {
+  /** A head with its point at `s` along `points`, pointing along them (or back, `back`), whole or half - `side` 1 its left half, -1 its right - as large as `size` says. */
+  const head = (points: readonly P[], s: number, back: boolean, side: 0 | 1 | -1 = 0, size = { h, w, d }) => {
+    const { h, w, d } = size;
     const { at: tip, u: along } = pointAlong(points, s);
     const u = back ? { x: -along.x, y: -along.y } : along;
     const n = { x: -u.y, y: u.x };
@@ -374,7 +427,8 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
    * edge. A head reaching back past the line's last corner takes the line's
    * end at that corner, inside it.
    */
-  const cutFor = (points: readonly P[], atEnd: boolean, half: boolean): { cut: number; edges?: Edges } => {
+  const cutFor = (points: readonly P[], atEnd: boolean, half: boolean, size = { h, w, d }): { cut: number; edges?: Edges } => {
+    const { h, w, d } = size;
     const { leg, straight } = lastLeg(points, atEnd);
     // (a corner within a half head: its line goes on round it, where the head covers all its width there)
     const middle = !half ? d : straight ? under : Math.max(d, Math.min(Math.max(under, h - leg + 3 * t), covers(t)));
@@ -449,9 +503,23 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     head(path, total, false);
     return out;
   }
-  line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges);
-  if (!two && m.round && !form.dash && t > 0) out.push(disc(path[0], t));
-  head(path, total, false);
+  if (!plain) {
+    const leaves = (form.branches ?? []).slice(0, branches.length).map((b) => b.leaves * total);
+    line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges, leaves.length ? (p) => dashesByBranches(p, 2 * t, leaves) : undefined);
+    if (!two && m.round && !form.dash && t > 0) out.push(disc(path[0], t));
+    head(path, total, false);
+  }
+  // each branch's line from the middle of the arrow's, and its head, as large as the arrow's own - smaller, on a branch shorter
+  // than that
+  for (const b of branches) {
+    const long = pathLength(b);
+    if (!(long > 0)) continue;
+    const k = h > 0 ? Math.min(1, long / h) : 1;
+    const size = { h: h * k, w: Math.max(w * k, t), d: d * k };
+    const end = cutFor(b, true, false, size);
+    line(trimmed(b, 0, end.cut), undefined, end.edges);
+    head(b, long, false, 0, size);
+  }
   if (two) head(path, 0, true);
   if (kind === "noReaction") {
     // crossed out at its middle, as a "no reaction" is

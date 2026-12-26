@@ -107,6 +107,23 @@ describe("a set's frame", () => {
     expect(frame.x1).toBeGreaterThan(11.3 + SET_PAD - 1e-9);
   });
 
+  it("stands off a structure read from a figure on the right, for its mark, in a chemist's set; a step's results as its run framed them", () => {
+    const at = (seen: boolean, made: boolean) => {
+      let d = workspace().getState();
+      const atom = (id: number, x: number) => ({ id, x, y: 0, r: 0.9, el: "C", ...(seen ? { seen: { sha256: "00", page: 0, x, y: 0, bond: 14 } } : {}) });
+      d = { ...d, model: { atoms: Array.from({ length: 12 }, (_, i) => atom(i + 1, 1.3 * i)), bonds: Array.from({ length: 11 }, (_, i) => ({ id: i + 1, a: i + 1, b: i + 2, order: 1 as const })) }, nextId: 13 };
+      d = addSet(d, { x0: -3, y0: -3, x1: 18, y1: 5 });
+      if (made) d = { ...d, sets: d.sets!.map((b) => ({ ...b, made: { step: 9, exit: "out" }, members: [{ structure: d.model.atoms.map((a) => a.id) }] })) };
+      expect(setMembers(d, d.sets![0]).structures).toHaveLength(1);
+      return frameAround(memberBoxes(d, d.sets![0], reach)!);
+    };
+    const plain = at(false, false);
+    // (known answer: the mark 6 out and 15 wide, 12 more to the frame, against the 24 any ink has)
+    expect(at(true, false).x1 - plain.x1).toBeCloseTo(9 * PX, 9);
+    expect({ ...at(true, false), x1: 0 }).toEqual({ ...plain, x1: 0 });
+    close(at(true, true), plain);
+  });
+
   it("is left as it is where it holds nothing a frame fits: no member, a table, a number, a large set's own molecules", () => {
     const empty = { id: 1, x0: 0, y0: 0, x1: 3, y1: 3, members: [] };
     expect(holdsToFit(empty)).toBe(false);

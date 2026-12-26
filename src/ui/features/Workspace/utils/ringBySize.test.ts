@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import type { Model } from "../store/types";
-import { ringAtPoint, ringOnAtom, ringOnBond, ringRadius, joinRefused, waysOut, type RingJoined } from "./ringBySize";
+import { ringAtPoint, ringOnAtom, ringOnBond, ringRadius, ringThroughAtom, joinRefused, waysOut, type RingJoined } from "./ringBySize";
 import { ringSizeTyped } from "../chem/resolve";
 
 type Pt = { x: number; y: number };
@@ -311,6 +312,115 @@ describe("a ring joined to an atom", () => {
   });
 });
 
+describe("a ring with the atom in it", () => {
+  /** Whether each new bond joins new atoms or the atom itself, and never an atom drawn already. */
+  const closesOnNothing = (made: RingJoined, atom: number) => made.bonds.every((b) => [b.a, b.b].every((e) => !("id" in e) || e.id === atom));
+  /** The new atom nearest any atom drawn but the one the ring goes through, in bond lengths. */
+  const nearest = (drawing: Model, made: RingJoined, atom: number) => Math.min(...made.atoms.flatMap((p) => drawing.atoms.filter((a) => a.id !== atom).map((a) => dist(p, a) / L)));
+  /** The angles between the bonds round `atom`, in degrees, in order round it from the first drawn. */
+  const anglesRound = (m: Model, atom: number) => {
+    const x = m.atoms.find((a) => a.id === atom)!;
+    const ways = m.bonds
+      .filter((b) => b.a === atom || b.b === atom)
+      .map((b) => m.atoms.find((a) => a.id === (b.a === atom ? b.b : b.a))!)
+      .map((p) => Math.atan2(p.y - x.y, p.x - x.x))
+      .sort((p, q) => p - q);
+    return ways.map((t, i) => (((i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - t) * 180) / Math.PI).sort((p, q) => p - q);
+  };
+  /** Butane's zigzag, its four carbons 1 to 4 from the left, the second up. */
+  const chain = (): Model => ({
+    atoms: [0, 1, 2, 3].map((i) => ({ id: i + 1, x: i * L * Math.cos(Math.PI / 6), y: i % 2 ? L / 2 : 0, r: 0.9, el: "C" })),
+    bonds: [0, 1, 2].map((i) => ({ id: 101 + i, a: i + 1, b: i + 2, order: 1 as const, stereo: "none" as const })),
+  });
+
+  it("a five on a six's atom stands straight out of the six: 120 in the six, 108 in the five, 66 on either side", () => {
+    const six = ring(6);
+    const made = ringThroughAtom(six, 1, 5)!;
+    expect(made.atoms).toHaveLength(4);
+    expect(made.bonds).toHaveLength(5);
+    expect(closesOnNothing(made, 1)).toBe(true);
+    // (the six's first corner is straight up from its middle, L away: the five's middle on past it, the five's radius further)
+    const five = cornersOf(six, made);
+    expectRegular(five, L);
+    const middle = middleOf(five);
+    expect(Math.abs(middle.x)).toBeLessThan(1e-6);
+    expect(Math.abs(middle.y - (L + ringRadius(5, L)))).toBeLessThan(1e-6);
+    anglesRound(joinedModel(six, made), 1).forEach((t, i) => expect(Math.abs(t - [66, 66, 108, 120][i])).toBeLessThan(1e-6));
+  });
+
+  it("on a chain's CH2, on the side the chain leaves open: a three there has its two carbons above an upper one, below a lower one", () => {
+    const up = ringThroughAtom(chain(), 2, 3)!;
+    expect(up.atoms).toHaveLength(2);
+    expect(up.bonds).toHaveLength(3);
+    // (hand-derived: each half a bond to the side, sqrt(3)/2 of a bond up)
+    const at = chain().atoms[1];
+    for (const p of up.atoms) {
+      expect(Math.abs(Math.abs(p.x - at.x) - L / 2)).toBeLessThan(1e-6);
+      expect(Math.abs(p.y - at.y - (Math.sqrt(3) / 2) * L)).toBeLessThan(1e-6);
+    }
+    expect(ringThroughAtom(chain(), 3, 3)!.atoms.every((p) => p.y < chain().atoms[2].y)).toBe(true);
+  });
+
+  it("every size, 3 to 20, on a six and on a chain: regular, one atom fewer than its size, nothing within half a bond of what is drawn", () => {
+    for (const [name, drawing, atom] of [["a six", ring(6), 1], ["a chain", chain(), 2], ["a chain's end", chain(), 1]] as const)
+      for (let n = 3; n <= 20; n++) {
+        const made = ringThroughAtom(drawing, atom, n)!;
+        expect(made.atoms, `${n} on ${name}`).toHaveLength(n - 1);
+        expect(made.bonds, `${n} on ${name}`).toHaveLength(n);
+        expectRegular(cornersOf(drawing, made), L);
+        expect(closesOnNothing(made, atom), `${n} on ${name}`).toBe(true);
+        expect(nearest(drawing, made, atom), `${n} on ${name}`).toBeGreaterThanOrEqual(0.5);
+      }
+  });
+
+  it("beside a five already there, turns aside just enough to keep half a bond from it, and is never closed on it", () => {
+    const six = ring(6);
+    const one = joinedModel(six, ringThroughAtom(six, 1, 5)!);
+    // (straight out of the next atom, the two fives' nearest atoms would lie 0.19 of a bond apart: one on the other, as a fused ring closes)
+    const two = ringThroughAtom(one, 2, 5)!;
+    expect(closesOnNothing(two, 2)).toBe(true);
+    expect(two.atoms).toHaveLength(4);
+    expect(two.bonds).toHaveLength(5);
+    expectRegular(cornersOf(one, two), L);
+    expect(nearest(one, two, 2)).toBeGreaterThanOrEqual(0.5);
+    // (one step less, and it would not be: 20 degrees from straight out, which is 30 up from the right)
+    const middle = middleOf(cornersOf(one, two));
+    const x = one.atoms.find((a) => a.id === 2)!;
+    expect((Math.atan2(middle.y - x.y, middle.x - x.x) * 180) / Math.PI).toBeCloseTo(10, 6);
+  });
+
+  it("where a bond drawn crosses the room, or an atom lies in it, goes into the other room", () => {
+    // (a carbon of two bonds straight across, a long bond drawn just over it: the ring goes under)
+    const across: Model = {
+      atoms: [[-L, 0], [0, 0], [L, 0], [-3 * L, 0.8 * L], [3 * L, 0.8 * L]].map(([x, y], i) => ({ id: i + 1, x, y, r: 0.9, el: "C" })),
+      bonds: [[1, 2], [2, 3], [4, 5]].map(([a, b], i) => ({ id: 101 + i, a, b, order: 1 as const, stereo: "none" as const })),
+    };
+    expect(ringThroughAtom(across, 2, 6)!.atoms.every((p) => p.y < 0)).toBe(true);
+    expect(ringThroughAtom({ ...across, bonds: across.bonds.slice(0, 2), atoms: across.atoms.slice(0, 3) }, 2, 6)!.atoms.every((p) => p.y > 0)).toBe(true);
+    // (an atom alone where the ring would lie round it)
+    const inside: Model = { ...across, atoms: [...across.atoms.slice(0, 3), { id: 9, x: 0, y: ringRadius(8, L), r: 0.9, el: "O" }], bonds: across.bonds.slice(0, 2) };
+    expect(ringThroughAtom(inside, 2, 8)!.atoms.every((p) => p.y < 0)).toBe(true);
+    // (an atom shut in between two long bonds, nearer each other than an eight is wide: no corner comes on them, but the ring would cross them)
+    const at = (id: number, x: number, y: number) => ({ id, el: "C", x: x * L, y: y * L, r: 0.9 });
+    const shut: Model = { atoms: [at(1, 0, 0), at(2, -2.3, 1.2), at(3, 2.3, 1.2), at(4, 2.3, -1.2), at(5, -2.3, -1.2)], bonds: [[2, 3], [3, 4], [4, 5], [5, 2]].map(([a, b], k) => ({ id: 10 + k, a, b, order: 1 as const })) };
+    expect(ringThroughAtom(shut, 1, 8)).toBeNull();
+  });
+
+  it("from an atom alone, up and to the right, as a bond from one is drawn; none where there is no such atom, nor where there is no free place", () => {
+    const alone: Model = { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] };
+    const middle = middleOf(cornersOf(alone, ringThroughAtom(alone, 1, 6)!));
+    expect(Math.abs(middle.x - L * Math.cos(Math.PI / 6))).toBeLessThan(1e-6);
+    expect(Math.abs(middle.y - L / 2)).toBeLessThan(1e-6);
+    expect(ringThroughAtom(alone, 2, 6)).toBeNull();
+    // (atoms all round it, a third of a bond apart)
+    const shut: Model = {
+      atoms: [alone.atoms[0], ...Array.from({ length: 24 }, (_, k) => ({ id: 10 + k, x: L * Math.cos((k * Math.PI) / 12), y: L * Math.sin((k * Math.PI) / 12), r: 0.9, el: "C" }))],
+      bonds: [],
+    };
+    expect(ringThroughAtom(shut, 1, 6)).toBeNull();
+  });
+});
+
 describe("a ring joined to an atom, other atoms round it", () => {
   /** Cyclohexane, its atom 1 at the top, and atoms at `places` beside it, bonded to nothing. */
   const with6 = (places: readonly Pt[]): Model => {
@@ -447,7 +557,44 @@ describe("joinRefused", () => {
 
   it("counts each new bond: a carbon of three bonds takes one, not two", () => {
     const two = { atoms: [{ x: 5, y: 5 }, { x: 6, y: 5 }], bonds: [{ a: { id: 1 }, b: { new: 0 } }, { a: { id: 1 }, b: { new: 1 } }] };
-    expect(joinRefused(withBonds("C", 3), two)).toBe("C has no room for another bond");
+    expect(joinRefused(withBonds("C", 3), two)).toBe("C has no room for two more bonds");
     expect(joinRefused(withBonds("C", 2), two)).toBeNull();
+  });
+
+  it("two new bonds on one atom: taken where it carries two H, by the element and its charge; refused where it carries one or none", () => {
+    const two = { atoms: [{ x: 5, y: 5 }, { x: 6, y: 5 }], bonds: [{ a: { id: 1 }, b: { new: 0 } }, { a: { id: 1 }, b: { new: 1 } }] };
+    /** [element, single bonds it has, charge, the H it carries (counted by hand: valence less bonds), whether two more go on it]. */
+    const cases: [string, number, number, number, boolean][] = [
+      ["C", 0, 0, 4, true],
+      ["C", 1, 0, 3, true],
+      ["C", 2, 0, 2, true],
+      ["C", 3, 0, 1, false],
+      ["C", 4, 0, 0, false],
+      ["Si", 2, 0, 2, true],
+      ["Si", 3, 0, 1, false],
+      ["N", 1, 0, 2, true],
+      ["N", 2, 0, 1, false],
+      ["N", 3, 0, 0, false],
+      ["N", 2, 1, 2, true],
+      ["N", 3, 1, 1, false],
+      ["P", 1, 0, 2, true],
+      ["P", 2, 0, 1, false],
+      ["P", 3, 0, 0, false],
+      ["P", 2, 1, 2, true],
+      ["B", 2, 0, 1, false],
+      ["B", 2, -1, 2, true],
+      ["O", 0, 0, 2, true],
+      ["O", 1, 0, 1, false],
+      ["S", 2, 0, 0, false],
+      ["Cl", 0, 0, 1, false],
+      ["Pt", 2, 0, 0, true],
+    ];
+    for (const [el, bonds, charge, h, takes] of cases) {
+      const drawing = withBonds(el, bonds, { charge });
+      expect(hydrogenCounts(drawing.atoms, drawing.bonds.map((b) => ({ ...b, a: b.a - 1, b: b.b - 1 })))[0], `${el} ${bonds} ${charge}`).toBe(h);
+      expect(joinRefused(drawing, two), `${el} ${bonds} ${charge}`).toBe(takes ? null : `${el} has no room for two more bonds`);
+    }
+    // (a group's label takes one bond and no more: one on its own no two)
+    expect(joinRefused(withBonds("Ph", 0), two)).toBe("Ph has no room for two more bonds");
   });
 });

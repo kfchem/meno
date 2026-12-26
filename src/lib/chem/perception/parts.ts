@@ -24,6 +24,7 @@ export function partsOf<I extends SymmetryInput>(input: I): Part<I>[] {
   input.atoms.forEach((a, i) => a.pi && join([i, ...a.pi]));
   for (const x of [...(input.axes ?? []), ...(input.cumulated ?? [])]) join([...x.atoms, ...x.refs]);
   for (const x of input.arrangements ?? []) join([x.metal, ...x.pairs.flat()]);
+  for (const x of input.shaped ?? []) join([x.metal, ...x.sites]);
   const parts = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
     const part = parts.get(find(i));
@@ -50,6 +51,7 @@ export function partsOf<I extends SymmetryInput>(input: I): Part<I>[] {
   const axes = shared(input.axes ?? [], (x) => x.atoms[0]);
   const cumulated = shared(input.cumulated ?? [], (x) => x.atoms[0]);
   const arrangements = shared(input.arrangements ?? [], (x) => x.metal);
+  const shaped = shared(input.shaped ?? [], (x) => x.metal);
   return [...parts].map(([k, atoms]) => ({
     atoms,
     own: {
@@ -62,6 +64,7 @@ export function partsOf<I extends SymmetryInput>(input: I): Part<I>[] {
       axes: (axes.get(k) ?? []).map((x) => ({ ...x, atoms: two(x.atoms), refs: two(x.refs) })),
       cumulated: (cumulated.get(k) ?? []).map((x) => ({ ...x, atoms: two(x.atoms), refs: two(x.refs) })),
       arrangements: (arrangements.get(k) ?? []).map((x) => ({ ...x, metal: at(x.metal), pairs: x.pairs.map(two) })),
+      ...(input.shaped ? { shaped: (shaped.get(k) ?? []).map((x) => ({ ...x, metal: at(x.metal), sites: x.sites.map(at) })) } : {}),
     },
   }));
 }

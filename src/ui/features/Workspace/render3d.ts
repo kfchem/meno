@@ -3,11 +3,11 @@ import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_
 import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
 import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
-import { withCentres, bondLines, bondsAt, frameOf, heightOf, linesOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
+import { drawnBonds, drawnLines, bondLines, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
 import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
-import { ribbonMesh } from "./utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "./utils/ribbon";
 import { memberStyle } from "./utils/memberLook";
 import { laidWith } from "./utils/superposition3d";
 import { ALIKE } from "./utils/together3d";
@@ -312,9 +312,9 @@ function* renderSteps(
         // its atoms, one ball each (none, for one its look leaves out), and
         // its bonds - those the frame shown has, where they go frame by frame -
         // their hollows shaded as the canvas shades them
-        // (and its sticks to ring centres: withCentres)
-        const bonds = drawn.atoms !== "space" ? withCentres(molecule, bondsAt(molecule, frameOf(solid, m.frame))).filter((b) => !left[b.a1] && !left[b.a2]) : [];
-        const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one");
+        // (and its sticks to ring centres, and its forming bonds' dashes: drawnBonds)
+        const bonds = drawn.atoms !== "space" ? drawnBonds(molecule, bondsAt(molecule, frameOf(solid, m.frame))).filter((b) => !left[b.a1] && !left[b.a2]) : [];
+        const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one", { balls: (i) => (left[i] ? 0 : radii[i]) });
         const occlusion = drawn.occlusion > 0 ? occlusionNow(places, radii, packLines(lines)) : null;
         const finish = { roughness: drawn.roughness, metalness: drawn.metalness };
         const ball = new THREE.SphereGeometry(1, segments, segments / 2);
@@ -402,8 +402,8 @@ function* renderSteps(
           const bo = occludedMaterial(bondsMat, "bonds");
           made.push(bondsMat);
           fades.push(bo.fade);
-          // (each line's bond, for its ends' colours)
-          const lineBond = bonds.flatMap((b) => Array<typeof b>(linesOf(b.order)).fill(b));
+          // (the atoms whose colours each line's ends take)
+          const lineEnds = drawnLines(bonds);
           // the straight sticks, and apart from them those that curve in to a lone atom (utils/stickBend) - drawn with the rings a curve needs
           const bent = lines.flatMap((l, k) => (l.bend ? [k] : []));
           const straight = bent.length ? lines.flatMap((l, k) => (l.bend ? [] : [k])) : lines.map((_, k) => k);
@@ -426,8 +426,8 @@ function* renderSteps(
             if (drawn.bondColouring === "byAtom") {
               const ends = [new Float32Array(3 * which.length), new Float32Array(3 * which.length)];
               which.forEach((k, j) => {
-                colour.set(atomColour(m.atoms[lineBond[k].a1].el, drawn)).toArray(ends[0], 3 * j);
-                colour.set(atomColour(m.atoms[lineBond[k].a2].el, drawn)).toArray(ends[1], 3 * j);
+                colour.set(atomColour(m.atoms[lineEnds[k].a].el, drawn)).toArray(ends[0], 3 * j);
+                colour.set(atomColour(m.atoms[lineEnds[k].b].el, drawn)).toArray(ends[1], 3 * j);
               });
               stick.setAttribute("bondEndA", new THREE.InstancedBufferAttribute(ends[0], 3));
               stick.setAttribute("bondEndB", new THREE.InstancedBufferAttribute(ends[1], 3));
@@ -472,7 +472,7 @@ function* renderSteps(
         // its chains as ribbons, where its look draws them so
         if (solid.ribbons[look] && m.biopolymer) {
           const { runs, through } = solid.bands[look];
-          const made = ribbonMesh(places, runs, m.biopolymer, own.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
+          const made = ribbonMesh(places, runs, m.biopolymer, ribbonsBy(own.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, through);
           const geometry = new THREE.BufferGeometry();
           geometry.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
           geometry.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));
@@ -500,7 +500,7 @@ function* renderSteps(
         // a line running behind a ball is hidden by it
         for (const x of m.measures ?? []) {
           if (x.atoms.length < 2 || !x.atoms.every((i) => i >= 0 && i < m.atoms.length)) continue;
-          const marks = measureMarks(places, x.atoms);
+          const marks = measureMarks(places, x.atoms, m.forming);
           const r = MEASURE_RADIUS * WORLD_PER_ANGSTROM;
           for (const [a, b] of piecesOf(marks)) {
             const along = b.clone().sub(a);

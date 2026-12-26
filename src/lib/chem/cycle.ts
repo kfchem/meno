@@ -12,6 +12,7 @@
  * the canvas and in every picture - as reaction arrows are
  * (lib/chem/reactionArrow), their corners points along the curve.
  */
+import type { Levelled } from "../doc/level";
 import { cornerAt, type ArrowForm } from "./reactionArrow";
 
 type P = { x: number; y: number };
@@ -30,7 +31,7 @@ export const sameBranch = (a: CycleBranch, b: CycleBranch) => a.at === b.at && a
  * on it, in bonds (`gap`; none, `MARGIN`), and, set by hand, how far each
  * end does (`ends`, by what it is of and which side: `endKey`).
  */
-export type Cycle = { id: number; x: number; y: number; r: number; ccw?: true; branches?: CycleBranch[]; color?: string; gap?: number; ends?: Record<string, number> };
+export type Cycle = Levelled & { id: number; x: number; y: number; r: number; ccw?: true; branches?: CycleBranch[]; color?: string; gap?: number; ends?: Record<string, number> };
 
 /** Which end of an arrow a gap set by hand is kept for: what is on the cycle (a name of its own, kept as it is moved) and the side of it - clockwise (`lo`) or anticlockwise (`hi`). */
 export const endKey = (thing: string, side: "lo" | "hi") => `${thing}:${side}`;
@@ -151,6 +152,29 @@ export function cycleMembers(c: Pick<Cycle, "x" | "y" | "r" | "gap">, boxes: rea
     out.push({ index, angle, lo: side(-1), hi: side(1) });
   });
   return out;
+}
+
+/**
+ * A stretch of a cycle's circle from one thing on it to the next: which, by their `index`; the angle it leaves the first at, and how
+ * far round it runs, the way the cycle goes; and whether an arrow is drawn along it - none where the two stand so near each other that
+ * nothing is left of it.
+ */
+export type CycleStretch = { from: number; to: number; start: number; sweep: number; drawn: boolean; passing?: true };
+
+/** The stretches of a cycle's circle between what is on it (`members`), in the order it goes round: each to the next, one alone on it to itself. */
+export function cycleStretches(c: Pick<Cycle, "ccw">, members: readonly CycleMember[]): CycleStretch[] {
+  if (!members.length) return [];
+  const way = wayOf(c);
+  const ranked = members.map((m) => ({ m, s: round((m.angle - members[0].angle) * way) })).sort((p, q) => p.s - q.s);
+  return ranked.map(({ m }, k) => {
+    const next = ranked[(k + 1) % ranked.length].m;
+    // (from the side of it the cycle leaves by, to the side of the next it comes in by)
+    const leaving = way > 0 ? m.hi : m.lo;
+    const coming = way > 0 ? next.lo : next.hi;
+    const gap = ranked.length === 1 ? 2 * Math.PI : round((next.angle - m.angle) * way);
+    const sweep = gap - leaving - coming;
+    return { from: m.index, to: next.index, start: m.angle + way * leaving, sweep, drawn: sweep > STEP / 2, ...(next.passing ? { passing: true as const } : {}) };
+  });
 }
 
 /** Points along the circle from angle `a` round to `b` the way `way` goes (b reached after a, going so), every few degrees, both ends among them. */
@@ -342,19 +366,10 @@ export function cycleArrows(c: Cycle, boxes: readonly CycleBox[], bond: number, 
     for (const start of [0, Math.PI]) push(arrowThrough(arcPoints(c, start, Math.PI * way), { heads: 0 }, c.color));
   } else {
     // (in the order the cycle goes round, each to the next)
-    const ranked = members.map((m) => ({ m, s: round((m.angle - members[0].angle) * way) })).sort((p, q) => p.s - q.s);
-    ranked.forEach(({ m }, k) => {
-      const next = ranked[(k + 1) % ranked.length].m;
-      // (from the side of it the cycle leaves by, to the side of the next it comes in by)
-      const leaving = way > 0 ? m.hi : m.lo;
-      const coming = way > 0 ? next.lo : next.hi;
-      const start = m.angle + way * leaving;
-      let gap = round((next.angle - m.angle) * way);
-      if (ranked.length === 1) gap = 2 * Math.PI;
-      const sweep = gap - leaving - coming;
-      if (sweep <= STEP / 2) return;
+    cycleStretches(c, members).forEach(({ start, sweep, drawn, passing }) => {
+      if (!drawn) return;
       const points = arcPoints(c, start, sweep * way);
-      if (next.passing || turn >= 1) return push(arrowThrough(points, next.passing ? { heads: 0 } : {}, c.color));
+      if (passing || turn >= 1) return push(arrowThrough(points, passing ? { heads: 0 } : {}, c.color));
       // (turning round: its head part of the way along, pointing the way it went until half way, then the way it goes)
       const [before, after] = cutAt(points, turn);
       if (turn >= 0.5) {

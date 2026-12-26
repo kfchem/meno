@@ -8,8 +8,9 @@ import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
-import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
-import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
+import { branchable, type ArrowKind, type ArrowLonger, type ArrowWeight } from "../../../lib/chem/reactionArrow";
+import { headBy, headsOf } from "../../../lib/chem/arrowBranches";
+import { canTakeBond } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
 import { Canvas } from "@react-three/fiber";
@@ -23,6 +24,7 @@ import { anySelected, selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
+import PageLevels from "./pageGl/PageLevels";
 import PagePlaced from "./pageGl/PagePlaced";
 import ConversationFrames from "./conversation/ConversationFrames";
 import {
@@ -77,15 +79,14 @@ import { chainFrom } from "./components/chainFrom";
 import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
 import { opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
-import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
-import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
-import { isSkeleton } from "./utils/completeness";
+import { isSkeleton, skeletonsWritten } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/markdown";
@@ -114,6 +115,7 @@ import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
 import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
+import { wholeFlow } from "./workflow/wholeFlow";
 import { stepEnterOpens } from "./workflow/clickAgain";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
@@ -123,7 +125,7 @@ import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } fr
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
-import { readAs } from "./chem/drawing";
+import { readAs, valenceTakenAt } from "./chem/drawing";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
@@ -143,19 +145,21 @@ import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
+import { bondsAt, byShareOffered, chosenPath, frameOf, isForming, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
-import { movingAtoms, movingFor } from "./utils/edit3d";
-import { abbreviationOf } from "../../../lib/chem/abbreviations";
+import { movingAtoms, movingFor, placesOf } from "./utils/edit3d";
+import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import { numbersItemsFor } from "./utils/atomNumbersShown";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 
 /** No atoms or bonds: the same array each time, so that nothing redraws for it. */
 const NO_IDS: number[] = [];
 
-/** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows. */
-function expandable(a: { el: string; abbrev?: unknown } | undefined): boolean {
-  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!abbreviationOf(a.el)));
+/** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows, on its bonds as they are drawn (BocN on the left of its bond). */
+function expandable(m: Model, id: number): boolean {
+  const a = m.atoms.find((x) => x.id === id);
+  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a, standingBeside(m)(id))));
 }
 import { nothingDeleted, useClipboardActions, useCopyingShown } from "./clipboardActions";
 import { layingLines, useLayingOut } from "./layingOut";
@@ -173,24 +177,26 @@ import {
   presentIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
-import { chemWorker, useChem } from "../../../lib/roles/worker";
+import { chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
-import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
+import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
 import { labelSidesOf } from "./utils/labelSide";
+import { labelWeightOf } from "./utils/labelWeight";
 import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
@@ -266,7 +272,7 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figures";
 import { useNotices } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -277,6 +283,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
+import { partTyped } from "./utils/entryTyped";
 import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
@@ -290,9 +297,12 @@ import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
 import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
-import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
-import { chainRows } from "./utils/chainRows";
-import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
+import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
+import { chainRows, ribbonToColour } from "./utils/chainRows";
+import { selectRow } from "./utils/selectRow";
+import { atomsSelected, completedFrom, completesChains, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
+import { ownWord } from "./utils/bracketsRound";
+import { bracketsAround } from "./bracketsAround";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { watchPressSteps } from "./store/pressStep";
@@ -301,9 +311,10 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, metalAloneSaid, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
+import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
@@ -323,37 +334,48 @@ import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
+import { layoutNotesOf } from "./utils/layoutNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
+import UnitBrackets2D from "./components/UnitBrackets2D";
+import BracketWord2D from "./components/BracketWord2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
 import { orbitalFrom } from "./components/orbitalFrom";
 import { shapeFrom } from "./components/shapeFrom";
+import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
-import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
+import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
+import { drawWordsOffered } from "./utils/drawWords";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
+import TalkPage from "./presenting/TalkPage";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
 import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
+import { morphOffered } from "./presenting/pairs";
+import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
+import { useSlidesPdf } from "./presenting/useSlidesPdf";
 import { selectedBox } from "./utils/extent";
+import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
+import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
+import { cycleCompounds, numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
@@ -536,7 +558,7 @@ function WorkspaceContent({
   // (*Print…* on a print frame's menu: what was left out of the print, or why it failed, said as a PDF's print says it)
   const printFrame = usePrintFrame(store, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
   const sayPutDown = useCallback(
@@ -668,7 +690,7 @@ function WorkspaceContent({
   }, [store, viewBox]);
   const runShown = useCallback(
     async (targets: readonly number[], run: () => Promise<void>) => {
-      const ran = ranBy(store.getState(), targets);
+      const ran = ranBy(wholeFlow(store.getState()), targets);
       const began = pageNow();
       await run();
       if (!untouchedSince(began, pageNow())) return;
@@ -677,7 +699,7 @@ function WorkspaceContent({
     },
     [store, pageNow],
   );
-  const runAllShown = () => runShown(allToRun(store.getState()), () => store.getState().runAll());
+  const runAllShown = () => runShown(allToRun(wholeFlow(store.getState())), () => store.getState().runAll());
   // a talk given from the slide that is most nearly what is seen (docs/PRESENTING.md)
   const presentHere = useCallback(() => {
     const st = store.getState();
@@ -693,6 +715,9 @@ function WorkspaceContent({
   const [ask3d, setAsk3d] = useState<{ blocks: Block[]; open: Open[]; replacing?: Molecule3D } | null>(null);
   // (what the plugin is doing for it, said meanwhile)
   const [working3d, setWorking3d] = useState<string | null>(null);
+  // (*Slides as PDF…*, on a slide's menu and on the save icon's: what was left out, or why there is none, said likewise)
+  const writeSlides = useSlidesPdf(store, setChemError, setWorking3d);
+  useEffect(() => (ownTab ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [ownTab, tabId, store, writeSlides]);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
   // (structures being made in 3D: since when, and how to stop it - what the plugin was asked for it let go of, nothing added)
@@ -726,8 +751,12 @@ function WorkspaceContent({
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
-  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
-  const shutChains = useCallback(() => setAskingChains(null), []);
+  // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
+  const landingChains = useRef<(() => void) | null>(null);
+  const letChainsGo = useCallback(() => {
+    landingChains.current?.();
+    setAskingChains(null);
+  }, []);
   const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
@@ -823,7 +852,7 @@ function WorkspaceContent({
         const rows = replacing
           ? { at: fromDrawings.map((d) => rowFrom(d.turned, replacing.at)), inView: true, box: null }
           : placeBeside(
-              fromDrawings.map((d) => ({ drawing: boxOf(d.block.part), items: d.turned })),
+              fromDrawings.map((d) => ({ drawing: boxOf(d.block.drawn ?? d.block.part), items: d.turned })),
               viewBox(),
               {
                 eyeHeight: camRef.current ? eyeOf(camRef.current)?.z : undefined,
@@ -855,7 +884,7 @@ function WorkspaceContent({
         if (builds3d.current === mine) landing3d.current = null;
         // (with no room for them in view, the view eases to take them in with the drawing they were made from - along, or
         //  out as little as needed; where they are seen whole, it stays: utils/viewShow)
-        if (!allInView && made3d) store.getState().requestShow(shownWith(blocks.map((b) => boxOf(b.part)), made3d));
+        if (!allInView && made3d) store.getState().requestShow(shownWith(blocks.map((b) => boxOf(b.drawn ?? b.part)), made3d));
         if (!growths.length) return;
         // (each stereoisomer's search goes on, in turn: what it brings shown as it lands, over what the page holds - the view's
         //  until it ends, then written into the document once - docs/WORKSPACE.md, *As its search goes on*)
@@ -909,6 +938,8 @@ function WorkspaceContent({
     },
     [store, viewBox, camRef],
   );
+  // (a structure given its molecule in 3D beside it, one conformer: before a map between structures is made of it, chem/useAtomMaps)
+  const place3d = useCallback((atoms: number[], signal: AbortSignal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), [build3d, store]);
   const make3d = useCallback(
     async (around: Iterable<number>, replacing?: Molecule3D) => {
       // (said from the press, before any of the work for it: what the plugin is asked about the structure's stereo can take long, and
@@ -994,21 +1025,30 @@ function WorkspaceContent({
       try {
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
-        const { model: formula, link, ordersUnknown } = await formulaOf(await chemWorker("drawing"), mol, st.frames3d[id] ?? 0, style);
+        const { model: formula, link, ordersUnknown, unsaid, doubtful } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
         const placed = centredAt(formula, formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
-        // (its bonds drawn single where their orders could not be had: said)
-        if (ordersUnknown) setChemError("Bond orders unknown: the formula is drawn with every bond single.");
+        // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
+        const drawnFrom = store.getState().molecules3d.find((x) => x.id === id)?.drawnFrom;
+        const uncertain = new Set(doubtful.flatMap((i) => drawnFrom?.[i] ?? []));
+        if (uncertain.size) {
+          store.getState().clearSel();
+          store.getState().setSel({ atoms: uncertain, bonds: new Set(store.getState().model.bonds.filter((b) => uncertain.has(b.a) && uncertain.has(b.b)).map((b) => b.id)) });
+        }
+        // (said of the drawing, so gone with it as it is undone: utils/tiedSaying)
+        const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });
+        if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));
         // (shown: the view moved to take it in, where it is not seen whole - utils/viewShow)
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);
       } catch (e: unknown) {
-        setChemError(`The formula could not be drawn: ${e instanceof Error ? e.message : String(e)}`);
+        // (said of the molecule, so gone with it as an undo takes it away)
+        sayAboutMolecule(`The formula could not be drawn: ${e instanceof Error ? e.message : String(e)}`, id);
       } finally {
         setWorking3d(null);
       }
     },
-    [store],
+    [store, sayAbout, sayAboutMolecule],
   );
   // A molecule in 3D turned to lie as its drawing does, as it did as it rose
   const turnLikeDrawing = useCallback(
@@ -1325,9 +1365,13 @@ function WorkspaceContent({
       } else if (isDeleteKey(e) && selected) {
         e.preventDefault();
         if (!busy) st.deleteSelection();
+      } else if (isDeleteKey(e) && entryPartSelected(st)) {
+        // atoms or bonds selected in a PDB entry: those, wherever the pointer is
+        e.preventDefault();
+        if (!busy) st.removeParts3d(st.chosen3d!.id, st.chosen3d!);
       } else if (isDeleteKey(e) && !busy && (pointedAt(st) || anySelected(st))) {
-        // the thing in front under the pointer, and nothing else - atoms selected in a molecule in 3D, or words in a PDF, as well: no
-        // part of either can go. Nothing there, that is said
+        // the thing in front under the pointer, and nothing else - atoms selected in a molecule in 3D that is no PDB entry, or words in a
+        // PDF, as well: no part of either can go. Nothing there, that is said
         e.preventDefault();
         const pointed = pointedAt(st);
         if (pointed) deletePointed(st, pointed);
@@ -1416,10 +1460,10 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
-    setAskingChains(null);
+    letChainsGo();
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
-  }, [talking]);
+  }, [talking, letChainsGo]);
   // (a label begun - a letter typed over the atom right-clicked - shuts the menu: the label is
   // being written, and the menu would stay open over it, its keys and the label's at odds)
   const labelBegun = useEditor((s) => s.labelEdit.active);
@@ -1464,7 +1508,7 @@ function WorkspaceContent({
       // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
       if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
-      if (undoEndsMaking(n, landing3d.current)) return true;
+      if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
       return s.holdUndo(n);
@@ -1588,8 +1632,15 @@ function WorkspaceContent({
       : undefined;
   // (what of it the menu completes - its bond orders, its hydrogens: utils/menuOn3d)
   const { atom: menuAtom3d, part: menuPart } = menuMolecule && menu ? completedFrom(menuMolecule, menu, chosen3d) : { atom: null, part: null };
+  const menuChains = !!menu && completesChains(menu, menuPart);
   // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
+  // (of a PDB entry, the residue, the ligand, the chain its atoms selected are of, each to be selected: found again only as the menu, the entry or its selection changes, not at every render)
+  const menuFrom3d = menu?.parts3d ? menu.atoms3d : undefined;
+  const selectIn3d = useMemo(
+    () => (menuMolecule?.biopolymer && menuFrom3d ? selectRow(menuMolecule, menuFrom3d, atomsSelected(menuMolecule, chosen3d), placesOf(menuMolecule, store.getState().frames3d[menuMolecule.id] ?? 0), (atoms) => store.getState().chooseAtoms3d(menuMolecule.id, atoms)) : null),
+    [menuMolecule, menuFrom3d, chosen3d, store],
+  );
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
   const chosenSettable =
     !!menuMolecule && !!chosenPathOf && !!movingAtoms({ atoms: menuMolecule.atoms, bonds: bondsAt(menuMolecule, frameShown(menuMolecule.id)) }, chosenPathOf);
@@ -1649,6 +1700,8 @@ function WorkspaceContent({
       if (!liningUp() && LINED_UP_BY.some((k) => s[k] !== was[k])) setLinedUp((n) => n + 1);
     });
   }, [menuLines, store]);
+  // (over everything else on the page, or under it, where what the menu is of overlaps anything: asked once, as the menu opens)
+  const menuFrontBack = useMemo(() => (menu ? frontBackOf(store, documentOf(store)?.getState(), menu) : undefined), [menu, store]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -1700,8 +1753,18 @@ function WorkspaceContent({
           );
           return chains.length ? { chains } : {};
         })(),
+        ...(selectIn3d ? { select: selectIn3d } : {}),
+        // (the colour of the ribbon of the chains the atoms selected are of: the card of colours where the menu was)
+        ...(() => {
+          const of = menu?.parts3d ? ribbonToColour(menuMolecule, (look) => style3d[look].biopolymers === "ribbons", atomsSelected(menuMolecule, chosen3d)) : null;
+          if (!of || !menu) return {};
+          const { x, y, within } = menu;
+          const target: ColourTarget = { atoms: [], bonds: [], rings: [], ribbons: { molecule: menuMolecule.id, chains: of.chains } };
+          return { ribbonColour: { name: of.name, run: () => setColourCard({ target, x, y, within }) } };
+        })(),
         chosen: chosen3d?.id === menuMolecule.id ? (chosenPath(menuMolecule, chosen3d)?.length ?? 0) : 0,
         onMeasure: () => store.getState().measureChosen3d(),
+        ...(chosenPathOf?.length === 2 ? { forming: { on: isForming(menuMolecule, chosenPathOf[0], chosenPathOf[1]), run: () => store.getState().formingChosen3d() } } : {}),
         ...(chosenSettable ? { onSetChosen: () => store.getState().setChosen3d() } : {}),
         onResetTurn: () => {
           const { sel3d } = store.getState();
@@ -1724,8 +1787,10 @@ function WorkspaceContent({
               },
             }
           : {}),
-        onCut: () => void clip.cut(menuMolecule.id),
-        onCopy: () => void clip.copy(menuMolecule.id),
+        // (on the menu of the atoms selected in it - a PDB entry's - those atoms: utils/menuOn3d `partsTaken`)
+        onCut: () => void clip.cut(menu?.parts3d ? undefined : menuMolecule.id),
+        onCopy: () => void clip.copy(menu?.parts3d ? undefined : menuMolecule.id),
+        ...(menu?.parts3d && partsTaken(menuMolecule) ? { taken: true } : {}),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
@@ -1755,17 +1820,17 @@ function WorkspaceContent({
               },
             }
           : {}),
-        // (its chains' own, on any atom of it but a ligand's)
-        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+        // (its chains' own, with its waters', on the entry's own menu and on any atom of it but a ligand's; its waters' alone, its chains having theirs)
+        ...(menuChains && !addingHydrogens && (canAddToChains(menuMolecule) || canAddToWaters(menuMolecule))
           ? {
-              onAddToChains: () => {
+              [canAddToChains(menuMolecule) ? "onAddToChains" : "onAddToWaters"]: () => {
                 setProtonating(null);
                 setAskingChains(chainsAsked(menuMolecule));
               },
             }
           : {}),
         // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
-        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
+        ...((!menuMolecule.biopolymer || menuChains) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length
@@ -1912,7 +1977,7 @@ function WorkspaceContent({
     const { hoveredMark } = store.getState();
     if (hoveredMark) {
       const key = markKey(hoveredMark);
-      const of = "bond" in hoveredMark ? { kind: "bond" as const, id: hoveredMark.bond } : { kind: "atom" as const, id: hoveredMark.atom };
+      const of = "unit" in hoveredMark ? { kind: "unit" as const, id: hoveredMark.unit } : "bond" in hoveredMark ? { kind: "bond" as const, id: hoveredMark.bond } : { kind: "atom" as const, id: hoveredMark.atom };
       open(() => {
         if (!store.getState().selMarks.has(key)) store.getState().selectMarkAlone(key);
         return { ...of, selection: "none", ...place };
@@ -2082,6 +2147,19 @@ function WorkspaceContent({
   // (the sides the right-clicked atom's label can be set to: worked out once as the menu opens, again only as its drawing changes)
   const menuSidesAtom = menu?.kind === "atom" && menu.id != null ? menu.id : null;
   const menuLabelSides = useMemo(() => (menuSidesAtom != null ? labelSidesOf(model, menuSidesAtom, layoutOpts) : null), [menuSidesAtom, model, layoutOpts]);
+  // (whether the labels right-clicked are bold, and all of them set so or regular: a selection's atoms, a ring's, or the one atom -
+  //  docs/EDITOR-2D.md, *Label weight*; worked out again only as the drawing changes)
+  const menuLabelWeight = useMemo(() => {
+    if (!menu || menu.parts3d) return undefined;
+    const ids =
+      menu.kind === "ring"
+        ? new Set(ringsOf(model).find((r) => r.key === menu.ring)?.ids ?? [])
+        : menu.selection === "here"
+          ? store.getState().sel.atoms
+          : new Set(menu.kind === "atom" && menu.id != null ? [menu.id] : []);
+    const now = labelWeightOf(model, ids, layoutOpts);
+    return now ? { ...now, set: (bold: boolean) => store.getState().setLabelWeight(ids, bold ? "bold" : null) } : undefined;
+  }, [menu, model, layoutOpts, store]);
   const keepTop = (c: Caption, next: Partial<Pick<Caption, "text" | "size" | "font" | "lines" | "marks">>): { y?: number } => {
     if (!c.width || c.arrow != null) return {};
     const set = labelSetOf(layoutOpts);
@@ -2203,7 +2281,7 @@ function WorkspaceContent({
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
-    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }] : []),
+    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", keys: "", run: () => store.getState().showStepList(true) }] : []),
     { name: "Fit to content", keys: shortcutLabel("1"), run: requestFit, divider: true },
     ...(texts.length || lostTexts || reading
       ? [
@@ -2227,7 +2305,7 @@ function WorkspaceContent({
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(store.getState()) },
+          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
           ...(steps.some((x) => x.running) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
@@ -2487,11 +2565,22 @@ function WorkspaceContent({
           <ChainHydrogensCard
             key={`chains-${askingChains.id}`}
             asked={askingChains}
-            onCancel={shutChains}
+            onCancel={letChainsGo}
             onMark={markChains}
-            onAdd={(chosen) => {
-              addChainHydrogens(store, askingChains, chosen);
-              setAskingChains(null);
+            onAdd={async (chosen, waters) => {
+              setAddingHydrogens(true);
+              const sign = beforeLanding(() => {
+                landingChains.current = null;
+                setAddingHydrogens(false);
+              });
+              landingChains.current = sign.end;
+              try {
+                // (what is being done said first)
+                await afterPaint();
+                if (await addChainHydrogens(store, askingChains, chosen, waters, { stopped: sign.cancelled })) setAskingChains(null);
+              } finally {
+                sign.clear();
+              }
             }}
           />
         )}
@@ -2541,7 +2630,11 @@ function WorkspaceContent({
               const state = store.getState();
               return carriedOf(state).filter((m, i) => ids.includes(state.molecules3d[i].id) && isSkeleton(m)).length;
             }}
-            said={(id) => (id === "pdb" ? pdbLeavesOut((exporting.part.part.molecules3d ?? []).flatMap((m) => m.atoms)) : id === "xyz" ? xyzLeavesOut(exporting.part.part.molecules3d ?? []) : null)}
+            bare={(ids, marked) => {
+              const state = store.getState();
+              return skeletonsWritten(carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id)), marked);
+            }}
+            said={(id) => (id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : [])}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
@@ -2564,11 +2657,14 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
+            given={quickAdd.given}
             // (a group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - however Quick Add opened:
             //  named as it goes where the field is aimed, and drawn there on Enter, one step - utils/quickAddSmiles `groupTyped`)
             onGroup={groupTyped(store, quickAdd)}
             // (a template of the chemist's own by its name: put down as it was laid - utils/quickAddSmiles `templateTyped`)
             onTemplate={templateTyped(store, quickAdd)}
+            // (a residue, a chain or a ligand of a PDB entry by its name or its number: selected - utils/entryTyped `partTyped`)
+            onPart={partTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -2602,9 +2698,10 @@ function WorkspaceContent({
               arrowFrom(store, press, at, clientToWorld);
             }}
             onShape={(kind, press) => {
-              const { at } = quickAdd;
+              const { at, had } = quickAdd;
               store.getState().setQuickAdd(null);
-              shapeFrom(store, press, at, kind, clientToWorld);
+              if (kind === "brackets") bracketsFrom(store, press, clientToWorld, had);
+              else shapeFrom(store, press, at, kind, clientToWorld);
             }}
             onOrbital={(form, press) => {
               store.getState().setQuickAdd(null);
@@ -2799,6 +2896,7 @@ function WorkspaceContent({
             const st = store.getState();
             // (a conversation's, on its frame: it, never selected)
             if (menu.kind === "conversation") return unselectedScope("conversation");
+            if (menu.kind === "unit") return unitScope();
             // (an atom's or a bond's of a molecule in 3D: the atoms and bonds selected in it)
             if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
@@ -2812,6 +2910,7 @@ function WorkspaceContent({
           measure3d={measure3dMenu}
           magnify={menuMagnify}
           lineUp={menuLineUp}
+          onFrontBack={menuFrontBack}
           onArrowStyle={() => {
             if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
           }}
@@ -2842,7 +2941,7 @@ function WorkspaceContent({
             const jobs = !!(s.running?.jobs.length || (s.ran?.jobs?.length && st.jobsKept(s)));
             return {
               // (its jobs under way, or Meno's own working in turns: Stop)
-              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(st, s.id) }),
+              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
@@ -3041,6 +3140,15 @@ function WorkspaceContent({
             return c?.of ? () => store.getState().freeCaption(c.id) : undefined;
           })()}
           asLabel={menu.kind === "caption" && menu.id != null ? atomLabelOffered(store, menu.id) : undefined}
+          // (the field Space pressed twice opens, beside the words, with them in it)
+          onDrawWords={
+            menu.kind === "caption" && menu.id != null
+              ? drawWordsOffered(store, menu.id, (at) => {
+                  const [on, r] = [menuAnchor.project(at), domRef.current?.getBoundingClientRect()];
+                  return on && r ? { ...on, within: { width: r.width, height: r.height } } : null;
+                })
+              : undefined
+          }
           picture={(() => {
             const p = menu.kind === "picture" ? store.getState().pictures.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;
@@ -3063,6 +3171,7 @@ function WorkspaceContent({
               onPresent: () => st.present(i),
               ...(i > 0 ? { onEarlier: () => st.orderSlide(s.id, i - 1) } : {}),
               ...(i < talk.length - 1 ? { onLater: () => st.orderSlide(s.id, i + 1) } : {}),
+              onDuplicate: () => void st.duplicateSlide(s.id),
               around: !!s.around,
               onAround: () => st.updateSlide(s.id, { around: !s.around }),
               standard: isStandard(s),
@@ -3071,6 +3180,8 @@ function WorkspaceContent({
                 st.updateSlide(s.id, { w: r.w, h: r.h });
               },
               onSelectOn: () => st.selectOnSlide(s.id),
+              onSteps: () => st.showStepList(true),
+              onPdf: () => void writeSlides(),
             };
           })()}
           printFrame={(() => {
@@ -3115,6 +3226,41 @@ function WorkspaceContent({
               onTurn: () => turnCycle(store, cy.id),
               gap: cy.gap ?? CYCLE_MARGIN,
               setGap: (gap: number) => st.updateCycles(ofKind(menu, st.selCycles, cy.id), { gap }),
+              // (the arrow right-clicked, between two structures on the circle: its atom map, as a reaction arrow's - chem/cycleMaps)
+              ...(() => {
+                const of = cyclePointed.id === cy.id ? stepMapAt(st, cy.id, at) : null;
+                if (!of) return {};
+                const { map, standing, replacing } = of;
+                const scheme = map ? schemeOfMap(pageSchemes(st), { structureMap: map.id }) : null;
+                const numbering = scheme ? numberingWords(scheme.own) : null;
+                const sideWords = ["the reactants", "the products"] as const;
+                const closing = scheme ? closingSaid(scheme.closing, scheme.ring) : null;
+                const notNumbered = scheme ? notNumberedSaid(scheme.notNumbered, sideWords) : null;
+                const ids = map ? [map.id] : replacing;
+                return {
+                  atomMap: {
+                    standing,
+                    shown: scheme ? scheme.shown : map ? map.map.shown : standing === "changed",
+                    maps: map?.map.maps.length ?? 0,
+                    chosen: map?.map.chosen ?? 0,
+                    onMake: () => void atomMaps.makeStructureMaps([{ ...of.step, cycle: cy.id }], place3d, replacing),
+                    onShow: (shown: boolean) => store.getState().showStructureMaps(ids, shown),
+                    onOther: () => store.getState().otherStructureMaps(ids),
+                    onRenumber: () => store.getState().renumberStructureMaps(ids),
+                    ...(numbering ? { numbering } : {}),
+                    onExport: () => map && void files.exportReaction3d({ structureMap: map.id }),
+                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined, metalAlone: metalAloneSaid(map.map, st.model) ?? undefined } : {}),
+                    ...(closing ? { closing } : {}),
+                    ...(notNumbered ? { notNumbered } : {}),
+                  },
+                };
+              })(),
+              // (the structures on it numbered, from the top round - utils/compoundNumbers)
+              ...(() => {
+                const page = { ...st, style: st.docStyle };
+                if (!cycleCompounds(page, cy.id).length) return {};
+                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => store.getState().numberCompounds({ cycle: cy.id }, from) } };
+              })(),
               // (ends set by hand: those of the arrow right-clicked, and all)
               ...(() => {
                 const set = Object.keys(cy.ends ?? {});
@@ -3137,9 +3283,35 @@ function WorkspaceContent({
               onWidth: (width) => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { width }),
               dash: !!sh.dash,
               onDash: () => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { dash: !sh.dash }),
-              onFront: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), true),
-              onBack: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), false),
+              ...(sh.kind === "brackets"
+                ? {
+                    brackets: {
+                      round: !!sh.round,
+                      onRound: (round) => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { round }),
+                      ...(ofKind(menu, st.selShapes, sh.id).length === 1
+                        ? {
+                            corner: {
+                              word: sh.word ?? null,
+                              own: ownWord(sh, st.model),
+                              set: (word) => st.updateShape(sh.id, { word }),
+                              onWrite: () => {
+                                setMenu(null);
+                                window.setTimeout(() => store.getState().setBracketTyping({ shape: sh.id }), 0);
+                              },
+                            },
+                          }
+                        : {}),
+                    },
+                  }
+                : {}),
             };
+          })()}
+          onPdfsCompounds={(() => {
+            // (two or more PDFs selected, as below: one set of all their compounds)
+            const st = store.getState();
+            const chosen = st.pdfs.filter((p) => st.selPdfs.has(p.id));
+            if (chosen.length < 2 || (menu.kind === "pdf" ? !st.selPdfs.has(menu.id ?? -1) : menu.selection !== "here")) return undefined;
+            return () => void compoundsAsSet(store, chosen.map((p) => p.id));
           })()}
           onCombinePdfs={(() => {
             // (two or more PDFs selected - right-clicked on one of them, or on the selection)
@@ -3151,12 +3323,33 @@ function WorkspaceContent({
                 .then(({ held, name, first }) => putBeside(store.getState(), held, name, first))
                 .catch((e: unknown) => setChemError(`Combine failed: ${e instanceof Error ? e.message : String(e)}`));
           })()}
+          unit={(() => {
+            const id = menu.kind === "unit" ? menu.id : null;
+            const at = store.getState().model.atoms.filter((a) => id != null && a.sgroups?.some((g) => g.id === id));
+            const mark = at[0]?.sgroups?.find((g) => g.id === id);
+            if (id == null || !mark) return undefined;
+            return {
+              ...(mark.type === "SRU" ? { onCount: () => window.setTimeout(() => store.getState().setBracketTyping({ unit: id }), 0) } : {}),
+              round: mark.bracketStyle === "paren",
+              onRound: (round) => store.getState().updateUnit(id, { round }),
+              onSelect: () => {
+                const st = store.getState();
+                const ids = new Set(at.map((a) => a.id));
+                st.clearSel();
+                st.setSel({ atoms: ids, bonds: new Set(st.model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)).map((b) => b.id)) });
+              },
+            };
+          })()}
+          onBracketsAround={bracketsAround(store, menu, () => {
+            const cam = camRef.current;
+            return selectedBox(store.getState(), style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+          })}
           onBoxAround={
             menu.selection === "here"
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   // (a rectangle a third of a bond clear of it, its corners rounded)
                   const box = b && { kind: "rect" as const, x0: b.x0 - SHAPE_PAD, y0: b.y0 - SHAPE_PAD, x1: b.x1 + SHAPE_PAD, y1: b.y1 + SHAPE_PAD };
                   if (box) st.addShape({ ...box, radius: roundedPt(box.x1 - box.x0, box.y1 - box.y0, pointOfStyle(st.docStyle)) });
@@ -3168,8 +3361,29 @@ function WorkspaceContent({
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   if (b) st.addSlide(slideAround(b));
+                }
+              : undefined
+          }
+          onStep={
+            menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+              ? (motion) => {
+                  // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
+                  const st = store.getState();
+                  closeMenu();
+                  if (st.addStepsForSelection(motion, viewBox())) st.showStepList(true);
+                }
+              : undefined
+          }
+          onMorph={
+            menu.selection === "here" && morphOffered(store.getState(), viewBox())
+              ? () => {
+                  // (a single thing waits for the one it becomes: the list, shown, says what to press)
+                  const st = store.getState();
+                  closeMenu();
+                  st.showStepList(true);
+                  st.morphSelected(viewBox());
                 }
               : undefined
           }
@@ -3178,7 +3392,7 @@ function WorkspaceContent({
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
                   if (b) st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle)));
                 }
@@ -3237,7 +3451,7 @@ function WorkspaceContent({
               ...(!p.spread && !p.icon && p.page < p.pages.length - 1 ? { onNext: () => st.turnPdf(p.id, p.page + 1) } : {}),
               ...(!p.spread && !p.icon && p.page > 0 ? { onPrevious: () => st.turnPdf(p.id, p.page - 1) } : {}),
               onRead: () => st.readPdf(p.id),
-              onCompounds: () => void compoundsAsSet(store, p.id),
+              onCompounds: () => void compoundsAsSet(store, ofKind(menu, st.selPdfs, p.id)),
               onNumbers: () => setPdfCard({ kind: "numbers", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onPages: () => setPdfCard({ kind: "pages", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onSave: () => void savePdfFile(p).catch((e: unknown) => setChemError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)),
@@ -3375,6 +3589,7 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          donorsSaid={menu.kind === "atom" && menu.id != null ? shapeOfAtom(store.getState().model, menu.id) : undefined}
           figure={(() => {
             // (its structure read from a figure: where it came from - and, not yet said to be checked, saying so, one step)
             const at = structureOfMenu(menu);
@@ -3385,6 +3600,16 @@ function WorkspaceContent({
             if (!note) return undefined;
             const from = st.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? st.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure";
             return { from: figureNoteSource(from, note.page), ...(note.checked ? {} : { run: () => st.setFigureChecked([...atoms], true) }) };
+          })()}
+          labels={(() => {
+            // (its structure's labels an earlier Meno's file left in doubt: said to have been checked, one step)
+            const at = structureOfMenu(menu);
+            if (at == null) return undefined;
+            const st = store.getState();
+            const note = layoutNotesOf(st.model).find((n) => n.atoms.has(at));
+            if (!note?.labels.size) return undefined;
+            const here = menu.kind === "atom" && note.labels.has(at) ? () => st.setLabelsChecked([at]) : undefined;
+            return { n: note.labels.size, run: () => st.setLabelsChecked([...note.labels.keys()]), here };
           })()}
           stereo={stereoAtMenu ? { name: stereoAtMenu.name, run: () => showStereo(stereoAtMenu) } : undefined}
           fischer={(() => {
@@ -3432,13 +3657,12 @@ function WorkspaceContent({
           onChain={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
             if (!a) return undefined;
-            const sum = model.bonds.reduce((n, b) => (b.a === a.id || b.b === a.id ? n + valenceOrder(b, a.el) : n), 0);
-            return canTakeBond(readAs(a), sum, a.charge ?? 0, a.radical)
+            return canTakeBond(readAs(a), valenceTakenAt(a.id, model), a.charge ?? 0, a.radical)
               ? () => store.getState().startExtend(a.id, "chain", true)
               : undefined;
           })()}
           onExpand={
-            menu.kind === "atom" && menu.id != null && expandable(model.atoms.find((a) => a.id === menu.id))
+            menu.kind === "atom" && menu.id != null && expandable(model, menu.id)
               ? () => store.getState().expandAbbreviation(menu.id!)
               : undefined
           }
@@ -3452,6 +3676,7 @@ function WorkspaceContent({
             const bare = labelTextOf(a) === "";
             return () => store.getState().beginLabelEdit(a.id, bare ? "C" : "", { select: bare, ...(atoms ? { atoms } : {}) });
           })()}
+          labelWeight={menuLabelWeight}
           labelSide={(() => {
             // (the side its label runs to - on every atom selected with it whose label can be set so: one step)
             // (the store sets it only where it can be drawn so, in one pass: store setLabelSides)
@@ -3471,7 +3696,8 @@ function WorkspaceContent({
           })()}
           asTyped={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
-            return a?.typed && a.typed !== a.el ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
+            // (not an NH3 typed alone, drawn as it was typed)
+            return a?.typed && a.typed !== a.el && !ligandTyped(a, { el: "Pd" }) ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
           })()}
           // (a bond's kind: the bonds selected, where the one right-clicked is among them - one step for all)
           bondKind={(() => {
@@ -3524,7 +3750,12 @@ function WorkspaceContent({
             const a = menu.kind === "arrow" && menu.id != null ? st.arrows.find((x) => x.id === menu.id) : undefined;
             if (!a) return undefined;
             const set = (patch: ArrowFormPatch) => store.getState().setArrowForm(ofKind(menu, st.selArrows, a.id), patch);
+            // (the head whose own line was right-clicked, where it has several, as it is drawn with its words: lib/chem/arrowBranches)
+            const head = headsOf(a) > 1 ? headBy(a, menu.at) : null;
             return {
+              branched: headsOf(a) > 1,
+              ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
+              ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),
               heads: a.heads === 2 ? 2 : 1,
@@ -3537,7 +3768,7 @@ function WorkspaceContent({
               setDash: (dash: boolean) => set({ dash }),
               weight: a.weight ?? "regular",
               setWeight: (weight: ArrowWeight | "regular") => set({ weight }),
-              ...(a.corners?.length ? { onStraighten: () => set({ corners: null }) } : {}),
+              ...(a.corners?.length || a.branches?.some((b) => b.corners?.length) ? { onStraighten: () => set({ corners: null }) } : {}),
               // (its scheme's compounds numbered: the arrows selected with it, or those joined to it by a compound - utils/compoundNumbers)
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
@@ -3567,7 +3798,7 @@ function WorkspaceContent({
                     onRenumber: () => store.getState().renumberAtomMap(a.id),
                     ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
-                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
+                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined, metalAlone: metalAloneSaid(a.atomMap, st.model) ?? undefined } : {}),
                     ...(scheme && closingSaid(scheme.closing, scheme.ring) ? { closing: closingSaid(scheme.closing, scheme.ring)! } : {}),
                     ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
@@ -3629,9 +3860,7 @@ function WorkspaceContent({
                       reaction != null
                         ? () => void atomMaps.makeAtomMap(reaction)
                         : () =>
-                            void atomMaps.makeStructureMaps([...before], afters, (atoms, signal) =>
-                              build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal),
-                            ),
+                            void atomMaps.makeStructureMaps(afters.map((after) => ({ before: [[...before]], after: [after] })), place3d),
                   }
                 : {}),
               ...(!first && scheme
@@ -3658,6 +3887,7 @@ function WorkspaceContent({
                       ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
                       unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
+                      metalAlone: metalAloneSaid(first.map, st.model) ?? undefined,
                       ...(closing ? { closing } : {}),
                       ...(notNumbered ? { notNumbered } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),
@@ -3683,8 +3913,18 @@ function WorkspaceContent({
                           const id = (inBefore ? m.map.product : m.map.reactant).drawnFrom.find((x) => x != null && present.has(x));
                           return id == null ? null : [...fragmentOf(now, id)];
                         };
-                        const afters = maps.map(otherSide).filter((s): s is number[] => !!s && !s.some((id) => before.has(id)));
-                        void atomMaps.makeStructureMaps([...fragmentOf(now, at)], afters, (atoms, signal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), ids);
+                        const here = [...fragmentOf(now, at)];
+                        void atomMaps.makeStructureMaps(
+                          maps.flatMap((m) => {
+                            // (one made on a cycle's arrow: its step again, the way the cycle goes)
+                            const step = stepOfMap(store.getState(), m);
+                            if (step) return [{ ...step, cycle: m.cycle }];
+                            const other = otherSide(m);
+                            return other && !other.some((id) => before.has(id)) ? [{ before: [here], after: [other] }] : [];
+                          }),
+                          place3d,
+                          ids,
+                        );
                       },
                     },
                   }
@@ -3774,6 +4014,7 @@ function WorkspaceContent({
         <color attach="background" args={["#ffffff"]} />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
         <PageHits>
+        <PageLevels />
         {/* ... and what is placed on it by what moves - the molecules' and stacks' frames chips - drawn with it at once (pageGl/PagePlaced) */}
         <PagePlaced>
         <FitToContent2D trigger={fitNonce} />
@@ -3792,6 +4033,8 @@ function WorkspaceContent({
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
           <Shapes2D />
+          <UnitBrackets2D />
+          <BracketWord2D />
           {/* Orbitals' lobes, over the shapes and under the drawing they are on (docs/EDITOR-2D.md, *Orbital lobes*) */}
           <Lobes2D />
           {/* Writing by hand: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*) */}
@@ -3879,6 +4122,9 @@ function WorkspaceContent({
           <StackChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
+          {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
+              becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
+          <TalkPage />
         </DrawnLayoutProvider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />

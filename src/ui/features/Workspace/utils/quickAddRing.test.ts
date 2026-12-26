@@ -6,7 +6,7 @@ import { groupRefused, groupTyped, layRing, putDownGroup, ringLaid } from "./qui
 import { cleanUp } from "../chem/cleanUp";
 import { ringAtPoint, ringRadius } from "./ringBySize";
 import type { FieldAim } from "./fieldAim";
-import { enterDoes, fieldReadings, fieldRows, readingSaid } from "../quickAddSmiles";
+import { enterDoes, fieldReadings, fieldRows, readingSaid, type GroupReading } from "../quickAddSmiles";
 import { resolve, ringReading } from "../chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 
@@ -159,9 +159,97 @@ describe("a ring's size typed in Quick Add however it opened: the same row, noth
     const { store, st } = editor();
     const ids = sixDrawn(st);
     const said = (asked: NonNullable<EditorState["quickAdd"]>) => fieldReadings("8", true, groupTyped(store, asked)).readings.map(readingSaid);
-    expect(said(opened(st, { atom: ids[0] }))).toEqual(["cyclooctyl \u00b7 C8H15"]);
+    expect(said(opened(st, { atom: ids[0] }))).toEqual(["cyclooctyl \u00b7 C8H15", "Spiro ring of 8"]);
     const bond = st().model.bonds[0];
     expect(said(opened(st, { bond: bond.id }))).toEqual(["cyclooctane \u00b7 C8H16"]);
+  });
+});
+
+describe("a ring's size typed on an atom: the ring joined to it by a bond, or the ring it is itself in", () => {
+  /** What the field offers for `text` typed on `atom`, and what Enter does with the row `choice` chosen - as Quick Add draws it. */
+  const typedOn = (store: { getState(): EditorState }, st: () => EditorState, atom: number, text: string, choice: number) => {
+    const onGroup = groupTyped(store, opened(st, { atom }));
+    const read = fieldReadings(text, true, onGroup);
+    const rows = fieldRows(read.readings, false, read.group);
+    return { ...read, does: enterDoes(rows, choice, false, read.group), draw: () => onGroup.draw(rows.offered[choice] as GroupReading) };
+  };
+
+  it("5 on a six's atom: cyclopentyl first, which Enter draws as before; Spiro ring of 5 second, the atom in it, one undo step", () => {
+    const first = editor();
+    const joined = typedOn(first.store, first.st, sixDrawn(first.st)[0], "5", 0);
+    expect(joined.readings.map(readingSaid)).toEqual(["cyclopentyl \u00b7 C5H9", "Spiro ring of 5"]);
+    expect([joined.does, joined.refused, joined.beside]).toEqual(["group", null, undefined]);
+    joined.draw();
+    expect([first.st().model.atoms.length, first.st().model.bonds.length]).toEqual([11, 12]);
+
+    const { doc, store, st } = editor();
+    const ids = sixDrawn(st);
+    st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() });
+    const before = { model: st().model, undo: doc.history().undoDepth };
+    const spiro = typedOn(store, st, ids[0], "5", 1);
+    expect(spiro.does).toBe("spiro");
+    // (nothing shown or drawn before Enter)
+    expect(st().model).toBe(before.model);
+    spiro.draw();
+    expect(st().quickAdd).toBeNull();
+    expect([st().model.atoms.length, st().model.bonds.length]).toEqual([10, 11]);
+    expect(st().model.bonds.filter((b) => b.a === ids[0] || b.b === ids[0])).toHaveLength(4);
+    expect(doc.history().undoDepth).toBe(before.undo + 1);
+    // (what was selected stays so, as with the ring joined by a bond)
+    expect([...st().sel.atoms]).toEqual([ids[0]]);
+    doc.undo();
+    expect(st().model).toEqual(before.model);
+    doc.redo();
+    expect(st().model.atoms).toHaveLength(10);
+  });
+
+  it("where the atom has room for one bond alone, only the first is offered, and why not the second is said beside it; Enter draws the first", () => {
+    const { store, st } = editor();
+    const ids = sixDrawn(st);
+    const x = st().model.atoms.find((a) => a.id === ids[0])!;
+    st().addAtomBonded(ids[0], x.x, x.y + L);
+    const read = typedOn(store, st, ids[0], "5", 0);
+    expect(read.readings.map(readingSaid)).toEqual(["cyclopentyl \u00b7 C5H9"]);
+    expect(read.refused).toBeNull();
+    expect(read.beside).toEqual({ head: "Spiro ring of 5", headIsFormula: false, why: "C has no room for two more bonds" });
+    expect(read.does).toBe("group");
+    read.draw();
+    expect(st().model.atoms).toHaveLength(12);
+  });
+
+  it("the second is a spiro ring only where the atom is in a ring already; on a chain, or a ring's own methyl, a ring of 5 with this atom", () => {
+    const { store, st } = editor();
+    const ids = sixDrawn(st);
+    const x = st().model.atoms.find((a) => a.id === ids[0])!;
+    const methyl = st().addAtomBonded(ids[0], x.x, x.y + L);
+    // (butane, apart from the ring; then a macrocycle of 24, larger than any ring by its size)
+    const chain = [st().addAtom(20 * L, 0, "C")];
+    for (let k = 1; k < 4; k++) chain.push(st().addAtomBonded(chain[k - 1], (20 + k) * L, 0));
+    const big = [st().addAtom(0, 40 * L, "C")];
+    for (let k = 1; k < 24; k++) big.push(st().addAtomBonded(big[k - 1], 4 * L * Math.sin((k * Math.PI) / 12), 36 * L + 4 * L * Math.cos((k * Math.PI) / 12)));
+    st().connectAtoms(big[23], big[0], 1);
+    const second = (atom: number, text: string) => {
+      const read = typedOn(store, st, atom, text, 0);
+      return [read.beside ? read.beside.head : readingSaid(read.readings[read.readings.length - 1]), read.does];
+    };
+    for (const [atom, said] of [[ids[1], "Spiro ring of 5"], [ids[0], "Spiro ring of 5"], [big[5], "Spiro ring of 5"], [methyl, "Ring of 5 with this atom"], [chain[0], "Ring of 5 with this atom"], [chain[1], "Ring of 5 with this atom"]] as const)
+      expect(second(atom, "5")).toEqual([said, "group"]);
+    // (typed in so many words, it is the one thing offered, and is said by what it makes all the same)
+    expect(second(ids[1], "spiro 5")).toEqual(["Spiro ring of 5", "group"]);
+    expect(second(chain[1], "spiro 5")).toEqual(["Ring of 5 with this atom", "group"]);
+    // (two ends of the chain joined: its atoms are in a ring now)
+    st().connectAtoms(chain[3], chain[0], 1);
+    expect(second(chain[1], "5")).toEqual(["Spiro ring of 5", "group"]);
+  });
+
+  it("on a bond, at a point, and for any other text, nothing more is offered than before", () => {
+    const { store, st } = editor();
+    sixDrawn(st);
+    const on = (aim: FieldAim, text: string) => fieldReadings(text, true, groupTyped(store, opened(st, aim)));
+    expect(on({ bond: st().model.bonds[0].id }, "5").readings.map(readingSaid)).toEqual(["cyclopentane \u00b7 C5H10"]);
+    expect(on({ at: { x: -20, y: 7 } }, "5").readings.map(readingSaid)).toEqual(["cyclopentane \u00b7 C5H10"]);
+    expect(on({ atom: st().model.atoms[0].id }, "Ph").readings.map(readingSaid)).toEqual(["phenyl \u00b7 C6H5"]);
+    expect(on({ at: { x: -20, y: 7 } }, "spiro 5").group).toBeNull();
   });
 });
 

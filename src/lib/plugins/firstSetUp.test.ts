@@ -15,7 +15,7 @@ const entry = (id: string, over: Partial<CatalogueEntry> = {}): CatalogueEntry =
   licence: "BSD-3-Clause",
   contract: 1,
   systems: [],
-  roles: ["smiles", "checks", "conformers"],
+  roles: ["smiles", "conformers"],
   kinds: [],
   reads: [],
   fileKinds: [],

@@ -4,17 +4,18 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { styleOf } from "../../../../lib/chem/style";
 import { writeClipboard } from "../../../../lib/clipboard";
 import type { Box } from "../../../../lib/pdf/figures";
+import { lettersTall, textHad, textOf, type PageText } from "../../../../lib/pdf/text";
 import { documentOf, useEditor, useEditorStore } from "../store";
 import type { CompoundSource, DrawnRecord, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
 import { partOf } from "../chem/cleanUp";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
-import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillPictures, fillReading, useCompoundFills } from "../utils/compoundFills";
+import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
+import { fillOf, fillParts, fillPictures, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
-import { lensDpi, lensPictureOf } from "../utils/lensPicture";
+import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
@@ -30,11 +31,8 @@ const HEAD_PX = 24;
 const BUTTON = "h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray";
 /** How many rows are drawn beyond those in view, each way: none blank as it scrolls. */
 const BEYOND = 4;
-/** How large a caption's picture is shown at most, in px. */
-const CAPTION_MOST = { width: 88, height: 40 };
-
-/** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as - and whether the drawing states stereo that this does not write (`left`) -, and why it is to be checked, where it is. */
-type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; check: string | null };
+/** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as - and whether the drawing states stereo that this does not write (`left`) - or why it is written as none (`noSmiles`: a repeat unit whose count is a letter), and why it is to be checked, where it is. */
+type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; noSmiles?: string; check: string | null };
 
 /** The structures drawn as small pictures, by their drawing and look: drawn once, as each comes into view. */
 const drawn = new Map<string, string>();
@@ -48,12 +46,18 @@ function structurePicture(key: string, part: Model, look: Parameters<typeof draw
   return svg;
 }
 
-/** The size a caption's region is shown at: its own, a point a pixel, made smaller to fit `CAPTION_MOST`. */
-function captionSize(box: Box): { width: number; height: number } {
-  const w = Math.max(box[2] - box[0], 1);
-  const h = Math.max(box[3] - box[1], 1);
-  const k = Math.min(1.5, CAPTION_MOST.width / w, CAPTION_MOST.height / h);
-  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+/** A page's letters: undefined while they are on their way, null where they cannot be had. */
+function useLetters(pdf: string, page: number): PageText | null | undefined {
+  const [looked, look] = useState(0);
+  useEffect(() => {
+    let on = true;
+    const done = () => on && look((n) => n + 1);
+    textOf(pdf, page).then(done, done);
+    return () => {
+      on = false;
+    };
+  }, [pdf, page]);
+  return textHad(pdf, page, () => look((n) => n + 1)) ?? (looked ? null : undefined);
 }
 
 /**
@@ -63,14 +67,20 @@ function captionSize(box: Box): { width: number; height: number } {
  */
 function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (page: number, box: Box) => void }) {
   const region = regionOf(source.named ?? source.caption ?? source.at);
+  return region && <PlacePicture region={region} named={!!source.named} onShow={onShow} />;
+}
+
+/** The picture of a number's place in a PDF, at the size its letters give it: nothing until they are known, so that it never changes its size. */
+function PlacePicture({ region, named, onShow }: { region: NonNullable<ReturnType<typeof regionOf>>; named: boolean; onShow: (page: number, box: Box) => void }) {
   const [, again] = useState(0);
-  if (!region) return null;
+  const letters = useLetters(region.pdf, region.page);
+  if (letters === undefined) return null;
   const box = region.box as Box;
-  const size = captionSize(box);
+  const size = captionSize(box, letters && lettersTall(letters, box));
   const url = lensPictureOf(region.pdf, region.page, box, lensDpi(box, size, window.devicePixelRatio), () => again((n) => n + 1));
   return (
     <button
-      title={source.named ? "Where the PDF names it - show it there" : "Its number in the PDF - show it there"}
+      title={named ? "Where the PDF names it - show it there" : "Its number in the PDF - show it there"}
       onClick={(e) => {
         e.stopPropagation();
         onShow(region.page, box);
@@ -81,6 +91,28 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
       {url ? <img src={url} alt="" draggable={false} className="h-full w-full" /> : <span className="block h-full w-full rounded-sm bg-gh-base/60" />}
     </button>
   );
+}
+
+/** The pages of a PDF that draw a row's structure, or name its number: each pressed shows its place there - of one PDF among several, by its name. */
+function Pages({ of, name, onShow }: { of: ReturnType<typeof rowPdfs>[number]; name?: string; onShow: (sha256: string, page: number, box: Box) => void }) {
+  return of.pages.map((page, k) => {
+    const r = regionOf(of.sources.find((s) => regionOf(s.at)?.page === page - 1)!.at)!;
+    return (
+      <span key={page}>
+        {k === 1 ? "· also " : k > 1 ? ", " : ""}
+        <button
+          title={`Show it on p. ${page} of ${name ?? "the PDF"}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onShow(r.pdf, r.page, r.box as Box);
+          }}
+          className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
+        >
+          {`p. ${page}`}
+        </button>
+      </span>
+    );
+  });
 }
 
 /**
@@ -97,7 +129,8 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
  * beside this one, *Export...* writes those chosen - or all - as a file, and
  * *Copy* puts them on the clipboard as text: number, SMILES and page. Where
  * a drawing states stereo that its SMILES does not write, the SMILES's tip
- * and the text copied say so.
+ * and the text copied say so. Of rows from several PDFs - a paper and its
+ * supporting information - each place says which, by its name.
  */
 export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
@@ -115,13 +148,22 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       const part = partOf(model, new Set(ids));
       const sources = held.records[k]?.sources ?? [];
       // (to check by the rule the set's To check exit goes by: the sign marks the rows it gives)
-      const { smiles, left } = drawnWritten(part);
-      return { at: ids[0], ids, record: held.records[k], part, key: drawingKey(model, ids), sources, smiles, left, check: rowCheck(model, ids, sources) };
+      const { smiles, left, why } = drawnWritten(part);
+      return { at: ids[0], ids, record: held.records[k], part, key: drawingKey(model, ids), sources, smiles, left, noSmiles: why, check: rowCheck(model, ids, sources) };
     });
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)
   const [order, setOrder] = useState<CompoundOrder>(COMPOUND_ORDER);
-  const sorted = useMemo(() => compoundOrder(rows, order).map((k) => rows[k]), [rows, order]);
+  // (the PDFs its rows come from, in the set's order; more than one, each place says which)
+  const from = useMemo(() => {
+    const drawn = new Set(rows.flatMap((r) => rowPdfs(r.sources).map((p) => p.pdf)));
+    const said = (set.compounds?.pdfs ?? []).filter((p) => drawn.has(p));
+    return [...said, ...[...drawn].filter((p) => !said.includes(p))];
+  }, [rows, set]);
+  const several = from.length > 1;
+  const pdfName = (sha256: string) => pdfs.find((p) => p.sha256 === sha256)?.name ?? PDF_GONE;
+  const placesOf = (sources: readonly CompoundSource[]) => rowPdfs(sources).sort((a, b) => from.indexOf(a.pdf) - from.indexOf(b.pdf));
+  const sorted = useMemo(() => compoundOrder(rows, order, from).map((k) => rows[k]), [rows, order, from]);
   const height = sorted.length * COMPOUND_ROW_PX;
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const anchor = useRef<number | null>(null);
@@ -175,7 +217,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const exportRows = (e: React.MouseEvent<HTMLElement>) =>
     store.getState().askExport({ part: chosenDrawn(store.getState(), set, sent), as: "sdf", by: e.currentTarget.getBoundingClientRect() });
   const copy = () => {
-    const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, left: r.left, pages: rowPages(r.sources) })));
+    const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, left: r.left, pages: rowPages(r.sources), ...(several ? { in: placesOf(r.sources).map((p) => ({ pdf: pdfName(p.pdf), pages: p.pages })) } : {}) })));
     void writeClipboard([{ flavor: "text", text }]).then(
       () => setCopied(`${sent.length.toLocaleString("en-US")} copied`),
       (e: unknown) => setCopied(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -188,11 +230,14 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   }, [copied]);
 
   const n = rows.length;
-  const reading = fillReading(fill);
-  const unread = fill?.unread.length ? `${fill.unread.length} not read` : null;
-  const pictures = fillPictures(fill);
+  const filledFrom = set.compounds?.pdfs;
+  const parts = fillParts(fill, filledFrom);
+  const reading = fillReading(fill, filledFrom);
+  const notRead = parts.filter((p) => p.unread.length);
+  const unread = notRead.length ? `${notRead.reduce((k, p) => k + p.unread.length, 0)} not read` : null;
+  const pictures = fillPictures(fill, filledFrom);
   const picturesTitle = pictures ? `Figures that are pictures, their structures not taken: ${pictures.pages}. Draw a box round one in the PDF to read it as a structure.` : undefined;
-  const unreadTitle = fill?.unread.length ? `Numbered structures that could not be read: ${pagesSaid([...new Set(fill.unread.map((u) => u.page + 1))])}. Point at each in the PDF to read it again.` : undefined;
+  const unreadTitle = notRead.length ? `Numbered structures that could not be read: ${notRead.map((p) => inPdf(p, pagesSaid([...new Set(p.unread.map((u) => u.page + 1))]), parts)).join("; ")}. Point at each in the PDF to read it again.` : undefined;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-white text-xs text-gh-black">
@@ -267,30 +312,26 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
                 </div>
                 <div role="gridcell" className="min-w-0 p-1 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: structurePicture(`${row.key}|${JSON.stringify(docStyle)}|${aromaticEnabled}`, row.part, { aromaticEnabled, aromaticRings }, style) }} />
                 <div role="gridcell" className="min-w-0 px-2 flex items-center">
-                  <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.left ? `${row.smiles}\n${STEREO_NOT_WRITTEN}` : row.smiles}>
-                    {row.smiles}
-                  </span>
+                  {/* (none, where a repeat unit's count is a letter: why, in its place) */}
+                  {row.noSmiles ? (
+                    <span className="line-clamp-3 text-[11px] leading-[14px] text-gh-gray" title={`No SMILES: ${row.noSmiles}`}>{`No SMILES: ${row.noSmiles}`}</span>
+                  ) : (
+                    <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.left ? `${row.smiles}\n${STEREO_NOT_WRITTEN}` : row.smiles}>
+                      {row.smiles}
+                    </span>
+                  )}
                 </div>
-                <div role="gridcell" className="min-w-0 px-2 flex items-center flex-wrap gap-x-1 whitespace-nowrap">
-                  {rowPages(row.sources).map((page, k) => {
-                    const s = row.sources.find((x) => regionOf(x.at)?.page === page - 1)!;
-                    const r = regionOf(s.at)!;
-                    return (
-                      <span key={page}>
-                        {k === 1 ? "· also " : k > 1 ? ", " : ""}
-                        <button
-                          title={`Show it on p. ${page} of the PDF`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            show(r.pdf, r.page, r.box as Box);
-                          }}
-                          className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
-                        >
-                          {`p. ${page}`}
-                        </button>
-                      </span>
-                    );
-                  })}
+                <div role="gridcell" className={clsx("min-w-0 px-2 flex whitespace-nowrap", several ? "flex-col justify-center overflow-hidden" : "items-center flex-wrap gap-x-1")}>
+                  {several
+                    ? placesOf(row.sources).map((p) => (
+                        <div key={p.pdf} className="flex min-w-0 items-center gap-x-1">
+                          <span className="max-w-[9rem] truncate text-gh-gray" title={pdfName(p.pdf)}>
+                            {pdfName(p.pdf)}
+                          </span>
+                          <Pages of={p} name={pdfName(p.pdf)} onShow={show} />
+                        </div>
+                      ))
+                    : placesOf(row.sources).map((p) => <Pages key={p.pdf} of={p} onShow={show} />)}
                 </div>
               </div>
             ))}

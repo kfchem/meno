@@ -262,6 +262,22 @@ describe("an arrow's end far from any atom", () => {
   });
 });
 
+describe("an arrow's head on a bond's middle", () => {
+  it("leaves the bond a press on its line while the arrow is unlit, and takes it once lit; its own tip it takes either way", async () => {
+    const d = await drawn();
+    // (the point of the C-C bond's line nearest the tip: within the handle, nearer the bond)
+    const [a, u] = [{ x: B, y: 0 }, { x: 0.5, y: Math.sqrt(3) / 2 }];
+    const t = (d.to.x - a.x) * u.x + (d.to.y - a.y) * u.y;
+    const onLine = { x: a.x + t * u.x, y: a.y + t * u.y };
+    expect(Math.hypot(d.to.x - onLine.x, d.to.y - onLine.y)).toBeLessThan(12 / PX);
+    expect(await d.press(onLine)).not.toBe("end");
+    expect(d.st().hoveredPush).toBeNull();
+    expect(await d.press(d.to)).toBe("end");
+    await d.light(true);
+    expect(await d.press(onLine)).toBe("end");
+  });
+});
+
 describe("Escape during a drag on an arrow's handles", () => {
   const escape = () => onWindow("keydown", { key: "Escape", preventDefault: () => undefined, stopPropagation: () => undefined });
 

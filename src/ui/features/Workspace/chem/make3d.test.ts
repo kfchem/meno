@@ -18,7 +18,7 @@ import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
 import { blocksRead } from "./menoIsomers";
 import { biarylWedged } from "./testdata/axesDrawn";
-import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -85,6 +85,9 @@ describe("a lone atom made in 3D", () => {
     // (one that stands for a molecule as before - HCl - and a label of nothing known, none)
     expect(drawnBlocksOf(lone("Cl"), [1])[0].molblock).not.toContain("VAL=");
     expect(drawnBlocksOf(lone("R"), [1])).toEqual([]);
+    // (a water and a methane beside an iron(II) and its chlorides, as a text gives them: H2O and CH4, the ions with none)
+    const beside: Model = { atoms: (["O", "C", "Fe", "Cl"] as const).map((el, i) => ({ id: i + 1, x: 4 * i, y: 0, r: 0.9, el, ...(el === "Fe" ? { charge: 2 } : el === "Cl" ? { charge: -1 } : {}) })), bonds: [] };
+    expect(blockOf(beside).molblock.split("\n").filter((l) => /^M {2}V30 [1-4] (O|C|Fe|Cl) /.test(l)).map((l) => /VAL=(-?\d+)/.exec(l)?.[1] ?? "")).toEqual(["", "", "-1", "-1"]);
     // (a salt drawn as its ions: each a part, the cation's and the anion's)
     const salt: Model = {
       atoms: [
@@ -354,42 +357,75 @@ describe("a molecule in 3D drawn as a formula", () => {
     wholeWithoutH: true as const,
   });
 
+  /** An atom with four oxygens round it, each `d` along the three axes, by single bonds and with no charge. */
+  const oxides = (el: string, d: number) => ({
+    ...chain(1),
+    atoms: [{ el, x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: d * x, y: d * y, z: d * z }))],
+    bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
+  });
+  /** A periodate's five atoms, whose orders and charges its shape does not settle. */
+  const unsettled = oxides("I", 1.03);
+
   it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
     const asked = worker(true);
     const { wholeWithoutH: _said, ...skeleton } = chain(2);
-    await expect(formulaOf(asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, or lacks some, so its charge and spin are not known/);
+    await expect(formulaOf(async () => asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, or lacks some, so its charge and spin are not known/);
     expect(asked.asked).toEqual([]);
   });
 
-  it("has its bond orders sought where its file gave none - and says where they are still unknown", async () => {
+  it("asks a plugin at hand for bond orders its shape does not settle - and says where they are still unknown", async () => {
     const found = worker(true);
-    expect((await formulaOf(found.chem, chain(4), 0)).ordersUnknown).toBe(false);
+    const drawn = await formulaOf(async () => found.chem, unsettled, 0);
+    expect([drawn.ordersUnknown, drawn.model.atoms.length]).toEqual([false, 2]);
     expect(found.asked[0].perceive).toBe(true);
-    // (sought, and not found)
-    expect((await formulaOf(worker(false).chem, chain(4), 0)).ordersUnknown).toBe(true);
+    // (asked, and not found; no plugin at hand; one that fails: Meno's own drawing, its bonds single, its charge not guessed)
+    for (const plugin of [async () => worker(false).chem, async () => null, () => Promise.reject(new Error("not set up"))]) {
+      const own = await formulaOf(plugin, unsettled, 0);
+      expect([own.ordersUnknown, own.model.atoms.length]).toEqual([true, 5]);
+      expect(own.model.bonds.map((b) => b.order)).toEqual([1, 1, 1, 1]);
+      expect(own.model.atoms.some((a) => a.charge)).toBe(false);
+    }
     // (its file gave them: nothing to seek, nothing unknown)
-    const given = { ...chain(2), bonds: [{ a1: 0, a2: 1, order: 2 }] };
-    const known = worker(false);
-    expect((await formulaOf(known.chem, given, 0)).ordersUnknown).toBe(false);
-    expect(known.asked[0].perceive).toBe(false);
+    const known = worker(true);
+    const given = { ...unsettled, atoms: unsettled.atoms.map((a, i) => (i === 4 ? { ...a, charge: -1 } : a)), bonds: unsettled.bonds.map((b, k) => (k < 3 ? { ...b, order: 2 } : b)) };
+    expect((await formulaOf(async () => known.chem, given, 0)).ordersUnknown).toBe(false);
+    expect(known.asked).toEqual([]);
+  });
+
+  it("asks nothing for a lone perchlorate, which is read as the ion it is", async () => {
+    const asked = worker(true);
+    const drawn = await formulaOf(async () => asked.chem, oxides("Cl", 0.83), 0);
+    expect([drawn.ordersUnknown, drawn.model.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0)]).toEqual([false, -1]);
+    expect(asked.asked).toEqual([]);
   });
 
   it("is drawn with the bonds the frame drawn has, where they go frame by frame", async () => {
-    // (two carbons bonded, then 3 Å apart: an XYZ file's frames, bonds by distance)
-    const parting = { ...chain(2), frames: [[0, 0, 0, 3, 0, 0]], bondsFrom: "distance" as const };
-    const asked = worker(true);
-    await formulaOf(asked.chem, parting, 0);
-    await formulaOf(asked.chem, parting, 1);
-    expect(asked.asked.map((a) => a.molblock!.split("\n")[3].slice(0, 6))).toEqual(["  2  1", "  2  0"]);
-    // (no bonds in it: none whose orders to seek)
-    expect(asked.asked[1].perceive).toBe(false);
+    // (two fluorines bonded, then 3 Å apart: an XYZ file's frames, bonds by distance)
+    const parting = { ...chain(2), atoms: chain(2).atoms.map((a) => ({ ...a, el: "F" })), frames: [[0, 0, 0, 3, 0, 0]], bondsFrom: "distance" as const };
+    const bonds = async (frame: number) => (await formulaOf(async () => null, parting, frame)).model.bonds.length;
+    expect([await bonds(0), await bonds(1)]).toEqual([1, 0]);
   });
 
   it("is drawn with its radicals", async () => {
-    const asked = worker(true);
-    const radical = { ...chain(2), atoms: chain(2).atoms.map((a, i) => (i === 0 ? { ...a, radical: "doublet" as const } : a)) };
-    await formulaOf(asked.chem, radical, 0);
-    expect(asked.asked[0].molblock).toContain("M  RAD  1   1   2\n");
+    const methyl = {
+      ...chain(1),
+      atoms: [{ el: "C", x: 0, y: 0, z: 0, radical: "doublet" as const }, ...[0, 1, 2].map((k) => ({ el: "H", x: 1.08 * Math.cos((2 * Math.PI * k) / 3), y: 1.08 * Math.sin((2 * Math.PI * k) / 3), z: 0 }))],
+      bonds: [1, 2, 3].map((a2) => ({ a1: 0, a2, order: 1 })),
+    };
+    const { model, ordersUnknown } = await formulaOf(async () => null, methyl, 0);
+    expect(model.atoms.map((a) => [a.el, a.radical])).toEqual([["C", "doublet"]]);
+    expect(ordersUnknown).toBe(false);
+  });
+});
+
+describe("the isotopes of a drawing", () => {
+  it("are its 3D structure's, a label's too: CD3-CH2-OH typed as CD3 on a carbon has three deuteriums, no other atom one", () => {
+    const block = blockOf({ ...ethanol, atoms: ethanol.atoms.map((a) => (a.id === 11 ? { ...a, el: "CD3" } : a)) });
+    const written = readMolfile(block.molblock)!.atoms;
+    // (the plugin's answer: the block's atoms in the block's order and the H's it made, each an element alone)
+    const atoms = [...written.map((a) => a.symbol), "H", "H", "H"].map((el) => ({ el, charge: 0 }));
+    const made = moleculeOf({ ...answer, atoms, bonds: [], frames: [atoms.flatMap((_, i) => [i, 0, 0])] }, block);
+    expect(made.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort()).toEqual(["2H", "2H", "2H", "C", "C", "H", "H", "H", "O"]);
   });
 });
 

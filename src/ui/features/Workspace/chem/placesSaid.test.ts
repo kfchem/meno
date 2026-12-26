@@ -61,8 +61,8 @@ describe("a label bound to a metal through its ring or pi system is no atom of t
   });
 
   it.each(["Cp", "Cp*", "cod", "allyl", "Bn", "CO", "PPh3", "Me", "Ph", "OAc", "NH3"])("%s on a metal, and on carbon: numbered as the block it is made in 3D from holds it", (label) => {
-    // (CO on carbon: no group, and nothing made in 3D)
-    for (const at of label === "CO" ? ["Rh"] : ["Rh", "C"]) {
+    // (CO, and a whole molecule, on carbon: no group, and nothing made in 3D)
+    for (const at of ["CO", "PPh3", "NH3"].includes(label) ? ["Rh"] : ["Rh", "C"]) {
       const part = drawn([label, at, "Cl", label], [[0, 1], [1, 2], [1, 3]]);
       const known = inBlock(part);
       expect(part.atoms.map((a) => ownOrder(part).get(a.id) ?? 0), at).toEqual(known);

@@ -13,13 +13,13 @@ import type { Molecule3D, Turn3D } from "../store/types";
 import { firstTurn } from "../utils/firstTurn";
 import { movingAtoms, placesOf, settable, SET_LIMITS, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
-import { bondsAt } from "../utils/molecule3d";
+import { bondsAt, isForming } from "../utils/molecule3d";
 import { no, type Changed, type PageCalls, type Planned } from "./change";
 import { inScope, type Scope } from "./scope";
 import { frameShownOf, framesIn, measureRead, NO_SUCH, turnRead, type View3D } from "./tools";
 
-/** What `set` sets of a molecule in 3D, one at a time - `value` goes with `measure`: its turn, the frame it shows (`show`, never named "frame": a conversation's frame is the person's), a measurement. */
-export const VIEW_KEYS = ["turn", "show", "measure"] as const;
+/** What `set` sets of a molecule in 3D, one at a time - `value` goes with `measure`: its turn, the frame it shows (`show`, never named "frame": a conversation's frame is the person's), a measurement, a forming bond marked (`forming`, with which `marked` goes). */
+export const VIEW_KEYS = ["turn", "show", "measure", "forming"] as const;
 export type ViewKey = (typeof VIEW_KEYS)[number];
 
 /** The page's axes a turn is about: x to the right, y up, z toward the person. */
@@ -31,12 +31,14 @@ export type View3DPlan =
   | { what: "turn"; id: number; was?: Turn3D; turn: Turn3D }
   | { what: "frame"; id: number; was?: number; frame: number; count: number }
   | { what: "measure"; id: number; atoms: number[]; frame: number }
-  | { what: "value"; id: number; atoms: number[]; kind: MeasureKind; value: number };
+  | { what: "value"; id: number; atoms: number[]; kind: MeasureKind; value: number }
+  | { what: "forming"; id: number; atoms: [number, number]; on: boolean };
 
 export const VIEW_EXAMPLES: Readonly<Record<ViewKey, string>> = {
   turn: '{"command": "set", "id": "molecule:3", "turn": {"y": 90}}',
   show: '{"command": "set", "id": "molecule:3", "show": 2}',
   measure: '{"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
+  forming: '{"command": "set", "id": "molecule:3", "forming": [1, 5]}',
 };
 
 /** Its kind's name, as the answer and the refusals say it. */
@@ -57,6 +59,7 @@ export function planView3d(page: WorkspaceDocument, scope: Scope, ref: Ref, args
   const m = page.molecules3d!.find((x) => x.id === id)!;
   if (key === "turn") return planTurn(m, args.turn, view);
   if (key === "show") return planFrame(m, args.show as number, view);
+  if (key === "forming") return planForming(m, args.forming as number[], args.marked !== false);
   return planMeasure(m, args.measure as number[], args.value as number | undefined, view);
 }
 
@@ -91,6 +94,16 @@ function planFrame(m: Molecule3D, frame: number, view: View3D | undefined): Plan
   if (shown === frame - 1) return { ok: false, why: `The molecule shows frame ${frame} already: nothing was changed` };
   const was = view?.frames3d[m.id];
   return { ok: true, plan: { what: "frame", id: m.id, ...(was != null ? { was } : {}), frame: frame - 1, count } };
+}
+
+/** Two atoms, by number from 1, marked as joined by a forming bond - or, not `on`, no longer. */
+function planForming(m: Molecule3D, numbers: readonly number[], on: boolean): Planned<View3DPlan> {
+  const n = m.atoms.length;
+  const [a, b] = numbers.map((x) => x - 1);
+  if (a === b) return { ok: false, why: `Name each atom once: ${VIEW_EXAMPLES.forming}` };
+  if (numbers.some((x) => x > n)) return no(`The molecule has ${n} atoms`, `Number them from 1 to ${n}, as read lists them`, VIEW_EXAMPLES.forming);
+  if (isForming(m, a, b) === on) return { ok: false, why: `Those two atoms are ${on ? "marked so already" : "not marked so"}: nothing was changed` };
+  return { ok: true, plan: { what: "forming", id: m.id, atoms: [a, b], on } };
 }
 
 /** A measurement of two, three or four atoms, by number from 1 - and, with `value`, set to it, in the frame shown. */
@@ -143,6 +156,9 @@ export function makeView3d(d: () => WorkspaceDocument, calls: PageCalls, p: View
       const m = d().molecules3d!.find((x) => x.id === p.id)!;
       return { ok: true, value: { id: name, measure: p.atoms.map((a) => a + 1), ...measureRead(placesOf(m, p.frame), p.atoms) }, lit: { ...none, molecules3d: [p.id] } };
     }
+    case "forming":
+      calls.setForming3d(p.id, p.atoms, p.on);
+      return { ok: true, value: { id: name, forming: p.atoms.map((a) => a + 1), marked: p.on }, lit: { ...none, molecules3d: [p.id] } };
     case "value": {
       // (as *Set distance…* puts the measurement in the order named - the side moved is the last atom's - and the value typed sets it)
       const measure = calls.measure3d(p.id, p.atoms, true);

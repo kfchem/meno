@@ -2,7 +2,7 @@ import { anionOf, partsOf, VALENCE, type Part } from "./formula";
 import { structureFormula, type GroupStructure, type StructureBond } from "./ligands";
 import type { SmilesAtom } from "./smiles";
 import { alwaysIonic } from "./perception/elements";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 
 /**
  * Simple formulas, read by rule as the molecules they are: Et3N, i-Pr2NEt,
@@ -74,9 +74,19 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
       return atoms.length - 1;
     }
     const at = atoms.length;
-    atoms.push(...p.s.atoms.map((a) => ({ ...a })));
-    bonds.push(...p.s.bonds.map((b) => movedBond(b, (i) => i + at)));
+    // (which atom is outside it, said once it is bonded: `on`)
+    atoms.push(...p.s.atoms.map((a) => movedAtom(a, (i) => i + at, OUTSIDE)));
+    bonds.push(...p.s.bonds.map((b) => movedBond(b, (i) => i + at, OUTSIDE)));
     return p.s.attach[0] + at;
+  };
+  /** The part bound by its atom `head`, on the atom `outside`: an H (-1), or none where it is an ion's - its centre there then states nothing. */
+  const on = (head: number, outside?: number) => {
+    atoms[head] = movedAtom(atoms[head], (i) => i, outside);
+    // (and its double bond's cis or trans to that atom: none to an H, nor in an ion)
+    const there = outside === -1 ? undefined : outside;
+    bonds.forEach((b, k) => {
+      if (b.a1 === head || b.a2 === head) bonds[k] = movedBond(b, (i) => (i === OUTSIDE ? there : i));
+    });
   };
   const isH = (p: Part) => p.kind === "element" && p.el === "H";
   // (a metal bound as an ion: one of `alwaysIonic` to anything, lithium to anything but carbon)
@@ -85,16 +95,22 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const [hub, ...rest] =
     centres.length === 1 ? [centres[0], ...others] : isH(others[0]) && !isMetal(others[1]) ? [others[1], others[0]] : others;
   const at = add(hub);
+  // (a hub that is a hydrogen itself, HD's D, carries none: the H beside it is an atom)
+  const carries = atoms[at].el !== "H";
   for (const p of rest) {
-    if (isH(p) && !isMetal(hub) && !(isH(hub) && rest.length === 1)) {
+    if (isH(p) && !isMetal(hub) && carries) {
       // its hydrogens: the hub's own
       if (hub.kind === "element") atoms[at].hs = (atoms[at].hs ?? 0) + 1;
+      else on(at, -1);
       continue;
     }
     const to = add(p);
     // an ion pair: the metal's charge and its partner's
     const [metal, other] = isMetal(p) ? [to, at] : isMetal(hub) ? [at, to] : [-1, -1];
-    if (metal >= 0 && (alwaysIonic.has(atoms[metal].el) || atoms[other].el !== "C")) {
+    const ions = metal >= 0 && (alwaysIonic.has(atoms[metal].el) || atoms[other].el !== "C");
+    on(at, ions ? undefined : to);
+    on(to, ions ? undefined : at);
+    if (ions) {
       atoms[metal].charge = (atoms[metal].charge ?? 0) + 1;
       atoms[other].charge = (atoms[other].charge ?? 0) - 1;
     } else bonds.push({ a1: at, a2: to, order: 1 });
@@ -139,7 +155,7 @@ export function metalSaltStructure(label: string, groupOf: (label: string) => Gr
     if (m[1] === "Hg" && metals === 2 && q === 1) bonds.push({ a1: 0, a2: 1, order: 1 });
     for (let k = 0; k < anions; k++) {
       const at = atoms.length;
-      atoms.push(...ion.atoms.map((a) => ({ ...a })));
+      atoms.push(...ion.atoms.map((a) => movedAtom(a, (i) => i + at)));
       bonds.push(...ion.bonds.map((b) => movedBond(b, (i) => i + at)));
     }
     const s: GroupStructure = { atoms, bonds, attach: [] };
@@ -154,7 +170,7 @@ function saltOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const metals = parts.filter(isMetal);
   const ion = metals.length ? anionOf(parts.filter((p) => !isMetal(p)), metals.length) : null;
   if (!ion) return null;
-  const atoms: SmilesAtom[] = [...metals.map((p) => ({ el: p.el, hs: 0, charge: 1 })), ...ion.atoms];
+  const atoms: SmilesAtom[] = [...metals.map((p) => ({ el: p.el, hs: 0, charge: 1 })), ...ion.atoms.map((a) => movedAtom(a, (i) => i + metals.length))];
   const bonds = ion.bonds.map((b) => movedBond(b, (i) => i + metals.length));
   const s: GroupStructure = { atoms, bonds, attach: [] };
   return { ...s, name: structureFormula(s) };

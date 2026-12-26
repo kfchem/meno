@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { emptyWorkspaceDocument, setFigureChecked, type WorkspaceDocument } from "../document";
 import type { CompoundSource, Model, WorkflowSet } from "../store/types";
 import { readDrawnRecord, setMembers } from "../workflow/entries";
 import { canWire, findSet, inputOf } from "../workflow/flow";
@@ -7,13 +7,16 @@ import { addStep, connect } from "../workflow/model";
 import { readWorkflow } from "../workflow/saved";
 import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
-import { compoundsAnew, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsThere, holdsCompounds } from "./compoundSetPage";
+import { chosenAsSet, compoundsAnew, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsThere, holdsCompounds } from "./compoundSetPage";
 import { partOf } from "../chem/cleanUp";
+import { drawnSmiles } from "../chem/drawnSmiles";
+import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
 import { drawnBox } from "../../../../utils/importers";
-import { SET_TOP } from "../workflow/look";
+import { checkGives, PORT_PAGE_PX, SET_TOP } from "../workflow/look";
 import { figureNoteShown, figureNotesOf } from "./figureNotes";
+import { filledSaid } from "./filledMarks";
 import { atomAs } from "./figures";
-import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX } from "./molecule3d";
 import { pageLength } from "./pageScale";
 
 const sha = "c".repeat(64);
@@ -175,10 +178,11 @@ describe("the set of a PDF's compounds, on the page", () => {
     const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
     const filled = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, read(), [source(k, n)])));
     const plain = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, ethanol(), [source(k, n)])));
-    // (laid out just as rows with no notes are: none made room for)
+    // (laid out just as rows with no notes are; only the frame's right side stands further out)
     expect(figureNotesOf(filled.model).filter(figureNoteShown)).toHaveLength(numbers.length);
     expect(filled.model.atoms.map((a) => [a.x, a.y])).toEqual(plain.model.atoms.map((a) => [a.x, a.y]));
-    expect(setOf(filled, id)).toMatchObject({ x0: setOf(plain, id).x0, x1: setOf(plain, id).x1, y0: setOf(plain, id).y0, y1: setOf(plain, id).y1 });
+    expect(setOf(filled, id)).toMatchObject({ x0: setOf(plain, id).x0, y0: setOf(plain, id).y0, y1: setOf(plain, id).y1 });
+    expect(setOf(filled, id).x1 - setOf(plain, id).x1).toBeCloseTo(pageLength(9), 9);
     // (each mark beside its ink's top right corner, its labels and all: its gap out, as wide as it is, its top level with the ink's)
     const inks = held(filled, id).structures.map((ids) => drawnBox(partOf(filled.model, new Set(ids))));
     const marks = inks.map((b) => ({ x0: b.maxX + pageLength(NOTES_MARK_GAP_PX), x1: b.maxX + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX), y0: b.maxY - pageLength(NOTES_MARK_PX), y1: b.maxY }));
@@ -187,9 +191,8 @@ describe("the set of a PDF's compounds, on the page", () => {
     // (more than one row, and more than one in a row: a mark with rows beside it and above it)
     expect(new Set(inks.map((b) => b.maxY.toFixed(6))).size).toBeGreaterThan(1);
     expect(new Set(inks.map((b) => b.maxX.toFixed(6))).size).toBeGreaterThan(1);
-    // (known answer: the frame half a bond, 24 page pixels, past the rightmost ink; the mark 6 out and 15 wide, so 3 inside the edge)
-    expect(set.x1 - Math.max(...marks.map((m) => m.x1))).toBeCloseTo(pageLength(48 / 2 - NOTES_MARK_GAP_PX - NOTES_MARK_PX), 9);
-    expect(pageLength(48 / 2 - NOTES_MARK_GAP_PX - NOTES_MARK_PX)).toBeCloseTo(pageLength(3), 9);
+    // (known answer: the frame a quarter of a bond, 12 page pixels, past the rightmost mark, which ends 6 + 15 past its ink)
+    expect(set.x1 - Math.max(...marks.map((m) => m.x1))).toBeCloseTo(pageLength(12), 9);
     for (const [i, m] of marks.entries()) {
       // (inside the frame: under the band its name stands in, and short of its right edge)
       expect(m.y1).toBeLessThanOrEqual(set.y1 - SET_TOP + 1e-9);
@@ -197,6 +200,27 @@ describe("the set of a PDF's compounds, on the page", () => {
       // (clear of every other row's ink, and of every other mark)
       for (const [j, b] of inks.entries()) if (j !== i) expect(apart(m, { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY })).toBe(true);
       for (const [j, o] of marks.entries()) if (j !== i) expect(apart(m, o)).toBe(true);
+    }
+  });
+
+  it("two rows as tall as each other: the lower one's mark lies at the height of the set's *To check* port, and clear of it - in the PDF's set, in one of rows chosen, and once they are checked", () => {
+    // (a wide one read from a figure: 24 carbons in a zigzag, too wide for two in a row)
+    const wide = (): Model => {
+      const atoms = Array.from({ length: 24 }, (_, i) => ({ id: i + 1, el: "C", x: i * 0.866, y: i % 2 ? 0.5 : 0, r: 0.3, seen: { sha256: sha, page: 0, x: i, y: 0, bond: 14.4 } }));
+      return { atoms, bonds: atoms.slice(1).map((a, i) => ({ id: i + 1, a: i + 1, b: a.id, order: 1 as const })) };
+    };
+    const { doc, id } = made();
+    const filled = compoundsFilled(doc, id, [row("a", wide(), [source(0, "1")]), row("b", wide(), [source(1, "2")])]);
+    const chosen = chosenAsSet(filled, filled.model, held(filled, id).structures.map((ids) => ({ ids })), "Chosen", () => ({ x: 100, y: 0 }));
+    const checked = setFigureChecked(chosen, chosen.model.atoms.map((a) => a.id), true);
+    for (const [at, d] of [[id, filled], [id + 1, chosen], [id + 1, checked]] as const) {
+      const set = setOf(d, at);
+      const lower = held(d, at).structures.map((ids) => drawnBox(partOf(d.model, new Set(ids)))).sort((a, b) => a.maxY - b.maxY)[0];
+      // (the sign's drawing about its mark's middle; a port's round about its place on the frame)
+      const sign = { x: lower.maxX + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX / 2), y: lower.maxY - pageLength(NOTES_MARK_PX / 2) };
+      const port = checkGives(set);
+      expect(Math.abs(sign.y - port.y)).toBeLessThan(pageLength(NOTES_SIGN_PX / 2));
+      expect(port.x - sign.x).toBeGreaterThan(pageLength(NOTES_SIGN_PX / 2 + PORT_PAGE_PX / 2 + 4));
     }
   });
 
@@ -210,6 +234,29 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect(value).toEqual({ sources: [{ at: regionText(sha, 0, [1, 2, 3, 4]), label: "3" }] });
   });
 
+  it("a row drawn with labels is the compound they write, in the table's SMILES as in its atoms", () => {
+    const labelled = (...els: string[]): Model => ({
+      atoms: els.map((el, k) => ({ id: k + 1, el, x: k, y: k % 2 ? 0.5 : 0, r: 0.3 })),
+      bonds: els.slice(1).map((_, k) => ({ id: k + 1, a: k + 1, b: k + 2, order: 1 as const })),
+    });
+    // (each compound by hand: sodium lactate, methyl(phenyl)phosphinic acid, 1-(methyldisulfanyl)ethylbenzene, sodium methyl phosphate)
+    const rows = [
+      [labelled("C", "CHOH", "CO2Na"), "CC(O)C(=O)[O-].[Na+]"],
+      [labelled("C", "PO2H", "Ph"), "CP(=O)(O)c1ccccc1"],
+      [labelled("C", "CHSSMe", "Ph"), "CC(SSC)c1ccccc1"],
+      [labelled("C", "OPO3Na2"), "COP(=O)([O-])[O-].[Na+].[Na+]"],
+    ] as const;
+    const { doc, id } = made();
+    const filled = compoundsFilled(doc, id, rows.map(([m], k) => row(`row ${k}`, m, [source(k, `${k + 1}`)])));
+    const parts = held(filled, id).structures.map((ids) => partOf(filled.model, new Set(ids)));
+    expect(parts).toHaveLength(rows.length);
+    for (const [k, [, smiles]] of rows.entries()) {
+      const key = keyOf(drawnOut(smiles));
+      expect(keyOf(parts[k]), smiles).toBe(key);
+      expect(keyOf(drawnOut(drawnSmiles(parts[k]))), smiles).toBe(key);
+    }
+  });
+
   it("is wired into Conformers as any set of structures is: its rows the step's input, each with its sources", () => {
     const { doc, id } = made();
     let filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(1, "2")])]);
@@ -221,5 +268,32 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect(input.holds).toBe("structures");
     expect(input.structures).toHaveLength(2);
     expect(input.records.map((r) => r?.sources?.[0].label)).toEqual(["1", "2"]);
+  });
+});
+
+describe("a row whose group was filled in, as another PDF is read for its set", () => {
+  /** Methylamine with its N as filled in, the words said of it `said`. */
+  const filled = (said: string): Model => {
+    const m = methylamine();
+    return { ...m, atoms: m.atoms.map((a, k) => (k ? a : { ...a, unsure: { said: [said], as: atomAs(a, m.bonds) } })) };
+  };
+  const mine = [source(2, "4a")];
+  const theirs = { at: regionText(other, 0, [10, 20, 60, 70]), label: "4a" };
+  const alone = compoundsFilled(compoundSetAdded(emptyWorkspaceDocument(), { x: 0, y: 0 }, { name: "paper.pdf", sha256: sha }), 1, [row("amine", filled(filledSaid("R", "NH2", 3)), mine)]);
+  const marks = (doc: WorkspaceDocument) => doc.model.atoms.flatMap((a) => a.unsure?.said ?? []);
+
+  it("is no longer said to be, once the other PDF draws the compound whole: its drawing stays, on its own atoms", () => {
+    expect(marks(alone)).toEqual(["Filled in: R = NH2 (p. 3)"]);
+    const both = compoundsFilled(alone, 1, [row("amine", methylamine(), [...mine, theirs])]);
+    expect(marks(both)).toEqual([]);
+    expect(both.model.atoms.map((a) => [a.id, a.el, a.x, a.y])).toEqual(alone.model.atoms.map((a) => [a.id, a.el, a.x, a.y]));
+    expect(setOf(both, 1).members).toHaveLength(1);
+  });
+
+  it("says which PDF's page it was filled in from, once there are two", () => {
+    const both = compoundsFilled(alone, 1, [row("amine", filled("Filled in: R = NH2 (paper.pdf, p. 3)"), [...mine, theirs])]);
+    expect(marks(both)).toEqual(["Filled in: R = NH2 (paper.pdf, p. 3)"]);
+    // (given again, nothing changes)
+    expect(compoundsFilled(both, 1, [row("amine", filled("Filled in: R = NH2 (paper.pdf, p. 3)"), [...mine, theirs])])).toBe(both);
   });
 });

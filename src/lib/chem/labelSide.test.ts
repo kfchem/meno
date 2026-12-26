@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildTextLabels, labelSidesFree, type Atom, type Bond } from "./layout2d";
 import { acsWorldOptions } from "./acs";
 import { hydrogenSpot, namesLaid } from "../layout/names";
+import { labelRead } from "./abbreviationPlace";
 
 const L = 1.5;
 const opts = () => acsWorldOptions([], [], { units: "world" });
@@ -59,6 +60,51 @@ const onBondDown = (el: string, labelSide?: Atom["labelSide"], more: Partial<Ato
     ],
     [{ a1: 0, a2: 1, order: 1 }],
   );
+
+describe("a label's bond ends at the atom it is of, on either side of it", () => {
+  /** A label on a ring's bond, the ring on its right (`way` 1) or its left. */
+  const onRing = (el: string, way: 1 | -1) =>
+    label(
+      [
+        { id: 1, x: 0, y: 0, el },
+        { id: 2, x: way * L * 0.866, y: -L / 2, el: "C" },
+      ],
+      [{ a1: 0, a2: 1, order: 1 }],
+    );
+
+  it.each([
+    ["CO2Ag", "AgO2C", "C"],
+    ["PPh3Br", "BrPh3P", "P"],
+    ["CH2PPh3Br", "BrPh3PH2C", "C"],
+    ["CO2H", "HO2C", "C"],
+    ["SO3Na", "NaO3S", "S"],
+    ["OPO3H2", "H2O3PO", "O"],
+  ])("%s right of its bond is %s left of it, the bond at its %s", (el, turned, atom) => {
+    expect(onRing(el, -1)).toMatchObject({ text: el, atom });
+    expect(onRing(el, 1)).toMatchObject({ text: turned, atom });
+    // (one compound, as it is typed and as it is drawn there)
+    const right = [{ x: 0.866, y: -0.5 }];
+    expect(labelRead(turned, right)).toEqual(labelRead(el, right));
+  });
+
+  it("an atom with what it carries, SiMe2, both its bonds on its right, has them at its Si; on one, or words, it is drawn as typed", () => {
+    const both = (el: string) =>
+      label(
+        [
+          { id: 1, x: 0, y: 0, el },
+          { id: 2, x: L * 0.866, y: -L / 2, el: "C" },
+          { id: 3, x: L * 0.866, y: L / 2, el: "C" },
+        ],
+        [
+          { a1: 0, a2: 1, order: 1 },
+          { a1: 0, a2: 2, order: 1 },
+        ],
+      );
+    expect(both("SiMe2")).toMatchObject({ text: "Me2Si", atom: "Si" });
+    expect(onRing("SiMe2", 1).text).toBe("SiMe2");
+    expect(onRing("xyz", 1).text).toBe("xyz");
+  });
+});
 
 describe("an element's label set to a side", () => {
   it("methanol's O, its bond going right: HO by its bonds, and set left; set right - on its bond - drawn as its bonds give it", () => {

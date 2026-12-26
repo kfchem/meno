@@ -47,18 +47,21 @@ const NONE: readonly string[] = [];
  * above it, nor its atoms. `inRow`: the thing is shown magnified, its mark
  * of that ("150 %") at the same corner - the sign stands in that mark's
  * row, before it (utils/cornerMarks), eased there and back. `onMenu`: its
- * menu, where it has one, the mark right-clicked.
+ * menu, where it has one, the mark right-clicked. `onPress`: what a click on
+ * the mark does, where its words say so.
  */
 export default function NotesMark3D({
   notes,
   info = NONE,
   inRow = false,
   onMenu,
+  onPress,
 }: {
   notes: readonly string[];
   info?: readonly string[];
   inRow?: boolean;
   onMenu?: (e: MouseEvent) => void;
+  onPress?: () => void;
 }) {
   const notice = noticeOf(notes, info);
   const words = notice?.words ?? null;
@@ -100,19 +103,21 @@ export default function NotesMark3D({
   //  pointer asks - it rides beside a molecule in 3D frame by frame - so that the page's order of what takes the pointer holds: a
   //  set's port beside it before the mark, the mark before the set's frame - and the drawing under it, an atom, before it)
   const key = `notes:${useId()}`;
+  const pressed = !!onPress;
   const regions = useCallback((): readonly Region[] => {
     const g = group.current;
     if (!g || !words) return [];
     g.updateWorldMatrix(true, false);
     const p = g.localToWorld(new THREE.Vector3(ax, at, 0));
-    return [{ key, part: "notes", circle: { x: p.x, y: p.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * NOTES_HIT_PX } }, z: HIT_Z, cursor: "default" }];
-  }, [words, ax, at, key]);
+    return [{ key, part: "notes", circle: { x: p.x, y: p.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * NOTES_HIT_PX } }, z: HIT_Z, cursor: pressed ? "pointer" : "default" }];
+  }, [words, ax, at, key, pressed]);
   const on = useMemo<HitHandlers>(
     () => ({
       hover: (_key, _part, over) => setPointed(over),
       ...(onMenu ? { menu: (_key: string, _part: string, e: PagePointer) => onMenu(e.event) } : {}),
+      ...(onPress ? { down: () => onPress() } : {}),
     }),
-    [onMenu],
+    [onMenu, onPress],
   );
   usePageHits(regions, on, true);
   if (!shown.length) return null;

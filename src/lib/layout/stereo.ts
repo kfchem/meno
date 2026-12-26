@@ -129,6 +129,7 @@ function apart(input: LayoutInput, pieces: readonly (readonly number[])[]): Apar
           ...(input.arrangements
             ? { arrangements: input.arrangements.filter((x) => of(x.metal)).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(pair) })) }
             : {}),
+          ...(input.faces ? { faces: input.faces.filter((f) => of(f.metal)).map((f) => ({ ...f, metal: to(f.metal), ring: f.ring.map(to) })) } : {}),
         });
       };
       found = { pieces, pieceOf, place, inputOf };

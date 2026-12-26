@@ -25,6 +25,12 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/utils/arrangement.ts": 1,
   // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keysOf)
   "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
+  // (a layout's input, made by layoutJob through readAs: groupsRound)
+  "ui/features/Workspace/chem/skeletonKept.ts": 1,
+  // (the drawing read, `drawingOf`, made through readAs: which centres of five or six state their shape - shapesOfDrawing)
+  "ui/features/Workspace/chem/shapesOfDrawing.ts": 1,
+  // (the layout's own input, its atoms made through readAs: a metal of six whose chelates are given their room - chelatesRoom)
+  "ui/features/Workspace/chem/chelatesRoom.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked
@@ -36,12 +42,12 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/chem/cleanUp.ts": 1,
   // (the element read out of a label of one element and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 1,
-  // (a carbon, by its symbol)
-  "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
   // (a carbon, by its symbol, in a structure whose labels are drawn out first: a ring's group's kind for Draw as chair)
   "ui/features/Workspace/projections/fromFlat.ts": 1,
+  // (a label typed that is an element's symbol and its H - CuH, SnH3 -, asked whether the drawing gives that element any)
+  "ui/features/Workspace/utils/labelTyping.ts": 1,
 };
 
 // In the files that give their readers `readAs(...)`, a drawing atom's `el` put into a reader's input as it is (`el: a.el`) is listed with
@@ -57,6 +63,8 @@ const LABEL_AS_TEXT: Record<string, number> = {
   "ui/features/Workspace/chem/cleanUp.ts": 2,
   // (the element read out of a label of one element and its H - OH as O - in place of the label: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 1,
+  // (the drawing read, `drawingOf`, made through readAs: what a ring's groups are, for its two faces - facesDrawn)
+  "ui/features/Workspace/chem/facesDrawn.ts": 1,
   // (a SMILES's own atom's element, given to the atom it makes; the drawing read, `drawingOf`, made through readAs - its centres placed anew: rewritten)
   "ui/features/Workspace/conversation/rewriteDraft.ts": 2,
 };

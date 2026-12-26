@@ -18,7 +18,7 @@ import type { SavedData } from "./index";
  * - a record of a structure a step gave that holds a main-group atom of six bonds, a metal, or a label for either or for a group it holds,
  *   carries `ofUntold`: its key of what the structure is (`of`) was made without that atom's arrangement, with the two donors of a
  *   delocalised ligand - an acetylacetonate's oxygens - told apart by how their bonds were drawn, with an arrangement read of a label
- *   that says none (PtCl2(NH3)2), and with a group held read as it lay before its label's bond was turned.
+ *   that says none (PtCl2(NH3)2), and with a group held read as it lay before its label's bond was turned, all its bonds at one atom.
  *
  * Any other main-group atom of six bonds with no mark is as the chemist drew it. The data says that it holds one of these
  * (`arrangementsUntold`); data that holds none is given back as it is.
@@ -102,10 +102,10 @@ function heldUntold(held: Saved): Saved {
   return held.atoms.some(open) ? { ...held, atoms: held.atoms.map((a: unknown, k) => (open(a, k) ? { ...a, arrangementOpen: true } : a)) } : held;
 }
 
-/** Whether what a group shown as its label is depends on where its atoms lie: a metal in it, or a wedge. */
+/** Whether what a group shown as its label is depends on where its atoms lie - a metal in it, or a wedge - or on which of its atoms each of its bonds leaves, that Meno's keys having them all at one. */
 function heldRead(held: Saved): boolean {
   const some = (list: unknown, test: (v: Saved) => boolean) => Array.isArray(list) && list.some((v: unknown) => isObject(v) && test(v));
-  return some(held.atoms, (a) => typeof a.el === "string" && METALS.has(a.el)) || some(held.bonds, (b) => b.stereo !== undefined && b.stereo !== "none");
+  return new Set(Array.isArray(held.attach) ? held.attach : []).size > 1 || some(held.atoms, (a) => typeof a.el === "string" && METALS.has(a.el)) || some(held.bonds, (b) => b.stereo !== undefined && b.stereo !== "none");
 }
 
 /** Data saved before Meno marked an arrangement it drew at a main-group atom of six bonds with none given, said so (`arrangementsUntold` reads it). */

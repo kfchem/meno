@@ -3,6 +3,7 @@ import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf, MOST_EMF_
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
 import { ACS_1996, MENO } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
+import { levelParts } from "./levelledPicture";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
 import type { Drawn, Model } from "../../ui/features/Workspace/store/types";
@@ -416,6 +417,31 @@ describe("measurements in a picture", () => {
     expect(svg).not.toMatch(/<line [^>]*stroke="#1e90ff"/);
     expect(svg).not.toContain(text);
     expect(svg).not.toContain('fill="white" fill-opacity="0.9"');
+  });
+});
+
+describe("molecules in 3D on several levels of a picture, whatever number of pens it has beside", () => {
+  it("are each drawn from its own image and with the images' attributes, also where every slot is taken", () => {
+    const o = (level: number, x: number) => ({ atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x, y: 0 }, level });
+    const bounds = { min: { x: 0, y: -1 }, max: { x: 1, y: 1 } };
+    const images = [1, 2, 3].map((n) => drawnAs(bounds, new Uint8Array([137, 80, 78, 71, n, n, n, n])));
+    for (let pens = 52; pens < 68; pens++) {
+      // (so many frames, each in a colour of its own, under all three)
+      const shapes = Array.from({ length: pens }, (_, k) => ({ id: k + 1, kind: "rect" as const, x0: k, y0: 0, x1: k + 0.5, y1: 1, fill: "none" as const, stroke: `#0000${(k + 16).toString(16)}` }));
+      const { layout, opts } = drawingLayout({ atoms: [], bonds: [], shapes, molecules3d: [o(1, 2), o(2, 4), o(3, 6)] } as unknown as Drawn, aromatic, ACS_1996);
+      const held = levelParts(layout).map((p) => p.level);
+      expect(held.filter((l) => l > 0)).toEqual([1, 2, 3]);
+      const { emf } = layoutEmf(layout, opts, undefined, held.map((l) => images[l - 1]));
+      // what lies in each slot as each picture is drawn from it: EmfPlusObject 0x4008, its slot the low byte of its flags and its type the next seven bits
+      // (5 an image, 8 its attributes); EmfPlusDrawImage 0x401a, the image's slot in its flags and the attributes' in its first word
+      const slots = new Map<number, { type: number; last: number }>();
+      const drawnOf: unknown[] = [];
+      for (const r of emfPlusRecords(emf)) {
+        if (r.type === 0x4008) slots.set(r.flags & 0xff, { type: (r.flags >> 8) & 0x7f, last: r.data.getUint8(r.data.byteLength - 1) });
+        if (r.type === 0x401a) drawnOf.push([slots.get(r.flags & 0xff), slots.get(r.data.getUint32(0, true))?.type]);
+      }
+      expect([pens, drawnOf]).toEqual([pens, [1, 2, 3].map((last) => [{ type: 5, last }, 8])]);
+    }
   });
 });
 

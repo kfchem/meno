@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { aboutDrawing, colourTargetGone, menuTargetGone, pushFromMenu } from "./menuTarget";
 import { ringKeyOf } from "./rings";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
@@ -121,6 +121,13 @@ describe("a colour card over what an undo took away (it closes; a ring is filled
     doc.undo();
     expect(colourTargetGone({ atoms: [again[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
     expect(colourTargetGone({ atoms: [], bonds: [bond], rings: [] }, store.getState())).toBe(true);
+    // and the PDB entry of a card for its chains
+    doc.edit("add", (d) => addMolecule3d(d, { atoms: [{ el: "C", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 0, y: 0 } }));
+    const entry = state().molecules3d[0].id;
+    const ribbons = { atoms: [], bonds: [], rings: [], ribbons: { molecule: entry, chains: ["A"] } };
+    expect(colourTargetGone(ribbons, store.getState())).toBe(false);
+    state().removeMolecule3d(entry);
+    expect(colourTargetGone(ribbons, store.getState())).toBe(true);
   });
 });
 
@@ -153,5 +160,18 @@ describe("an electron-pushing arrow begun from a right-click menu", () => {
   it("is begun from no other menu", () => {
     for (const kind of ["ring", "push", "arrow", "caption", "molecule3d", null] as const) expect(pushFromMenu(rightClicked(kind, 1))).toBeNull();
     expect(pushFromMenu(rightClicked("atom", null))).toBeNull();
+  });
+});
+
+describe("a repeat unit's brackets right-clicked", () => {
+  it("are gone from the menu with the brackets, the atoms still there", () => {
+    const { doc, state } = editor();
+    const ids = [0, 1, 2, 3].map((i) => state().addAtom(i, 0, "C"));
+    for (let i = 1; i < 4; i++) state().addBond(ids[i - 1], ids[i]);
+    const unit = state().bracketUnit(ids.slice(1, 3))!;
+    expect(menuTargetGone(on("unit", unit), state())).toBe(false);
+    doc.undo();
+    expect(menuTargetGone(on("unit", unit), state())).toBe(true);
+    expect(state().model.atoms).toHaveLength(4);
   });
 });

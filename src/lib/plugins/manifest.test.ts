@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acceptManifest, CONTRACTS, folded, holdsMark, markAt, newerOf, xyzStepsFile } from "./manifest";
 import { MANIFESTS } from "./known";
-import { ROLES } from "./roles";
+import { isRole, ROLES } from "./roles";
 import { pluginOf, runs } from "../calc/catalog";
 
 const good = {
@@ -156,7 +156,7 @@ describe("a plugin's manifest", () => {
 
   it("fills roles, each Meno's, once - with options only where the role takes them", () => {
     const opts = [{ id: "count", label: "Conformers sought", type: "number", default: 30, min: 1 }];
-    const roles = [{ role: "conformers", options: opts }, { role: "smiles", options: [{ id: "x", label: "X", type: "switch", default: true }] }, { role: "smiles" }, { role: "Not A Role" }, "checks"];
+    const roles = [{ role: "conformers", options: opts }, { role: "smiles", options: [{ id: "x", label: "X", type: "switch", default: true }] }, { role: "smiles" }, { role: "Not A Role" }, "drawing"];
     expect(acceptManifest({ ...good, reads: [], kinds: [], roles })?.roles).toEqual([
       { role: "conformers", programs: [], options: [{ id: "count", label: "Conformers sought", type: "number", default: 30, min: 1 }] },
       { role: "smiles", programs: [], options: [] },
@@ -247,7 +247,7 @@ describe("a plugin's manifest", () => {
     for (const h of ["names.example.org", "data.lookup.example-host.net", "x1.example.io", "xn--bcher-kva.example"]) expect(talks([h], "names")?.hosts, h).toEqual([h]);
     // (Sketchkit's, as it carries them)
     const sketchkit = MANIFESTS.find((m) => m.id === "sketchkit")!;
-    expect(sketchkit.roles.map((r) => r.role)).toEqual(["smiles", "checks", "stereoisomers", "configurations", "conformers", "drawing"]);
+    expect(sketchkit.roles.map((r) => r.role)).toEqual(["smiles", "stereoisomers", "configurations", "conformers", "drawing"]);
     // (how many to try is Meno's - the role says its search takes a number, and Meno sends it - the rest the plugin's)
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.options.map((o) => o.id)).toEqual(["field", "iters", "seed"]);
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.tries).toBe(true);
@@ -260,6 +260,18 @@ describe("a plugin's manifest", () => {
     expect(said({ id: "several" })).toBeUndefined();
   });
 
+
+  it("takes a plugin that names a role an earlier Meno asked and this one does itself for the rest it does, and never as a newer Meno's", () => {
+    const old = { ...good, reads: [], kinds: [], roles: [{ role: "smiles" }, { role: "checks" }, { role: "conformers", tries: true }] };
+    expect(newerOf(old)).toBeNull();
+    expect(acceptManifest(old)?.roles.map((r) => r.role)).toEqual(["smiles", "conformers"]);
+    // (beside a role this Meno does not know, that one is what is said)
+    expect(newerOf({ ...old, roles: [...old.roles, { role: "anything" }] })).toBe("It says a role this Meno does not know");
+    // (that role alone: a plugin with nothing left to do is none, as ever)
+    expect(newerOf({ ...old, roles: [{ role: "checks" }] })).toBeNull();
+    expect(acceptManifest({ ...old, roles: [{ role: "checks" }] })).toBeNull();
+    expect(isRole("checks")).toBe(false);
+  });
 
   it("takes the outside entrance only as all a plugin does, naming no hosts - otherwise the plugin is none, never taken for the rest", () => {
     const entrance = { ...good, reads: [], kinds: [], roles: [{ role: "outside-entrance" }] };
@@ -283,6 +295,19 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...entrance, writes: [{ kind: "bondorb-47" }], kinds: good.kinds })).toBeNull();
     // (an empty list of each is nothing more)
     expect(acceptManifest({ ...entrance, steps: [], reads: [], writes: [] })?.roles.map((r) => r.role)).toEqual(["outside-entrance"]);
+  });
+
+  it("takes a dictionary of names on this computer only as all a plugin does, naming no hosts - with what names it takes, and a worker of its own", () => {
+    const here = { ...good, reads: [], kinds: [], roles: [{ role: "names-here", accepts: { characters: ["kana", "kanji", "latin"] } }] };
+    expect(acceptManifest(here)?.roles).toEqual([{ role: "names-here", programs: [], options: [], accepts: { characters: ["kana", "kanji", "latin"] } }]);
+    expect(newerOf(here)).toBeNull();
+    // (hosts named: it would be a service, and is none here)
+    for (const hosts of [["names.example.org"], []]) expect(acceptManifest({ ...here, roles: [{ ...here.roles[0], hosts }] }), JSON.stringify(hosts)).toBeNull();
+    // (another role beside it - the service's too, which goes out)
+    for (const more of [{ role: "names", hosts: ["names.example.org"] }, { role: "smiles" }]) expect(acceptManifest({ ...here, roles: [...here.roles, more] }), more.role).toBeNull();
+    expect(acceptManifest({ ...here, steps: [{ kinds: ["optimise"] }] })).toBeNull();
+    const plugin = pluginOf(acceptManifest(here)!);
+    expect(runs(plugin) && { roles: plugin.roles, hosts: plugin.roleHosts, accepts: plugin.roleAccepts }).toEqual({ roles: ["names-here"], hosts: undefined, accepts: { "names-here": { characters: ["kana", "kanji", "latin"] } } });
   });
 
   it("takes the outside entrance's plugin with no worker: it brings a bridge, started in the Python of its own environment", () => {

@@ -98,7 +98,8 @@ function sheetMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
       void main() {
         vUv = uv;
-        gl_Position = vec4( position.xy, 0.0, 1.0 );
+        // (as far back as anything is: where it is tested against what is drawn, on that only - pageGl/levels)
+        gl_Position = vec4( position.xy, 0.999999, 1.0 );
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D tShade;
@@ -142,6 +143,8 @@ export class ScreenShade {
     this.sheet.renderOrder = renderOrder;
     this.sheet.visible = false;
     this.sheet.raycast = () => {};
+    // (drawn with the molecules, on whichever level of the page they lie: pageGl/levels)
+    this.sheet.userData.overSolids = true;
   }
 
   /**

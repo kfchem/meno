@@ -50,6 +50,7 @@ import { measureText } from "../../TextEditor/markdownType";
 import { spotMoving } from "./figureTie";
 import { inkOnPage } from "../utils/pdfInk";
 import { useLocked } from "../../../../lib/doc/locked";
+import { drawPage } from "../pageGl/drawPage";
 
 /** How long a page takes between the page and the column, in ms; and a text's lines, once settled, to hand over to the column's own. */
 export const FLIGHT_MS = 420;
@@ -73,7 +74,8 @@ export default function PdfColumn() {
   const words = useEditor((s) => s.pdfWords);
   const picture = useEditor((s) => s.pdfPicture);
   const texts = useEditor((s) => s.texts);
-  const textShown = useEditor((s) => s.textShown);
+  // (none under the slides' steps, listed over it)
+  const textShown = useEditor((s) => (s.stepListShown ? null : s.textShown));
   // (what the column's chosen tab names; shutting, what it showed, as it slides away - columnDrawn)
   const last = useRef<ColumnLast>({ pdf: null, text: null });
   const reading = pdfs.some((p) => p.id === shown && p.reading);
@@ -331,7 +333,7 @@ function ColumnPass({
       r.setScissorTest(true);
       r.setScissor(0, 0, Math.max(0, W - covered), H);
     }
-    r.render(page, camera);
+    if (drawPage(store, r, page, camera)) invalidate();
     r.setScissorTest(false);
     if ((pdf || text) && covered > 0.5) {
       cam.left = 0;

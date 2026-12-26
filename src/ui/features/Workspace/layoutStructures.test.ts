@@ -410,3 +410,41 @@ describe("a wedge laid out with its structure, narrow where the drawing has it",
     expect(drawnNarrow(m)).toBe(C2);
   });
 });
+
+describe("structures on different levels of the page", () => {
+  const laid = (m: M, levels: ReadonlyMap<number, number>) => {
+    const atoms = m.atoms.map((a) => layoutAtomOf(a));
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    return layoutByStructure(atoms, layoutBonds(m.bonds, index), editorLayoutOptions(ACS_1996), 1, structureLayouts(), [], false, levels);
+  };
+  // (two of them, side by side, too near to be laid out apart; and the second's atoms)
+  const two = row([cholesterol, cholesterol], 0.2);
+  const half = two.atoms.length / 2;
+  const second = new Map(two.atoms.slice(half).map((a) => [a.id, 2]));
+  const ALL = ["lines", "polys", "texts", "circles", "fills"] as const;
+
+  it("are laid out apart, neither making room for the other, and the layout says what is on each", () => {
+    const l = laid(two, second);
+    expect([...l.byLevel!.keys()].sort()).toEqual([0, 2]);
+    for (const k of ALL) expect(l.byLevel!.get(0)![k].length + l.byLevel!.get(2)![k].length).toBe(l[k].length);
+    // (each as it is alone)
+    const alone = laid({ atoms: two.atoms.slice(0, half), bonds: two.bonds.slice(0, two.bonds.length / 2) }, new Map());
+    expect(l.byLevel!.get(0)!.lines).toEqual(alone.lines);
+    // (its letters by their atoms' places in the whole)
+    expect(l.byLevel!.get(2)!.texts.map((t) => t.atom).filter((i) => i != null).every((i) => i! >= half)).toBe(true);
+    expect(l.byLevel!.get(2)!.texts.length).toBeGreaterThan(0);
+  });
+
+  it("say nothing of levels where there are none, and have level 0 where nothing is left on it", () => {
+    expect(laid(two, new Map()).byLevel).toBeUndefined();
+    const up = laid(two, new Map(two.atoms.map((a) => [a.id, 1])));
+    expect(up.byLevel!.get(0)!.lines).toEqual([]);
+    expect(up.byLevel!.get(1)!.lines).toEqual(up.lines);
+  });
+
+  it("are whole: a bond being drawn out, its new atom not said, is on its structure's", () => {
+    const last = two.atoms[two.atoms.length - 1].id;
+    const l = laid(two, new Map([...second].filter(([id]) => id !== last)));
+    expect(l.byLevel!.get(2)!.lines).toEqual(laid(two, second).byLevel!.get(2)!.lines);
+  });
+});

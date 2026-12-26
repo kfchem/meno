@@ -19,7 +19,8 @@ export type Role = {
   hosts?: true;
   /**
    * Whether a plugin that fills it may declare, as data, what text it takes (`RoleDecl.accepts`: lib/plugins/accepts) - and then
-   * is asked only that, and every plugin that fills it and takes a text is asked it, not one chosen: A structure found by its name's.
+   * is asked only that, and every plugin that fills it and takes a text is asked it, not one chosen: the two of a structure found by
+   * its name.
    */
   accepts?: true;
   /**
@@ -37,7 +38,6 @@ export type Role = {
 
 export const ROLES = {
   smiles: { name: "Structures from SMILES Meno cannot lay out", where: "chemistry" },
-  checks: { name: "Hydrogens, valence, aromatic rings, R and S, E and Z", where: "chemistry" },
   pictures: { name: "Structures read from pictures", where: "chemistry", unsure: true },
   stereoisomers: { name: "Stereoisomers of what is drawn without a configuration", where: "molecules3d" },
   configurations: { name: "Which stereoisomer each molecule in 3D is", where: "molecules3d" },
@@ -46,6 +46,8 @@ export const ROLES = {
   render: { name: "Pictures and films of molecules in 3D, rendered", where: "molecules3d", options: true },
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
   names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true, accepts: true },
+  /** The same asked of a dictionary its plugin holds on this computer: no host named, so its worker is given no way out (docs/PLUGINS.md, *A name is looked up at every plugin that takes it*). */
+  "names-here": { name: "A structure found by its name, in a dictionary on this computer", where: "chemistry", accepts: true, alone: true },
   /**
    * The outside entrance (docs/CONVERSATIONS.md, *The outside entrance, as built*): Meno's backend listens, while a conversation
    * waits with a code or holds a pair, and hands each call a program outside Meno makes on to core, which answers it as it answers a
@@ -58,6 +60,16 @@ export type RoleId = keyof typeof ROLES;
 
 /** Whether an id is a role Meno defines. */
 export const isRole = (id: string): id is RoleId => Object.prototype.hasOwnProperty.call(ROLES, id);
+
+/**
+ * Roles an earlier Meno asked of a plugin and this one does itself: `checks`, what a structure drawn is made of (now
+ * workflow/checkStructures, lib/chem/perception, lib/chem/cip). A plugin that still names one is as any other for the rest it does -
+ * here and in the list online - and is not a newer Meno's.
+ */
+const DONE_BY_MENO: ReadonlySet<string> = new Set(["checks"]);
+
+/** Whether an id is a role this Meno or an earlier one defines: what a plugin may name and be taken for. */
+export const isRoleOrWas = (id: string): boolean => isRole(id) || DONE_BY_MENO.has(id);
 
 /** The role a role's options are remembered under (lib/settings/appSettings `options`): the plugin's that fills it, as Settings draws them. */
 export const roleOptionsRole = (role: RoleId) => `role:${role}`;

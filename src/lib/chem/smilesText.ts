@@ -16,17 +16,14 @@ export type StereoClass = "TH" | "AL" | "SP" | "TB" | "OH";
 /** The numbers each class has (*Formal Grammar*, `chiral`): TH and AL 1-2, SP 1-3, TB 1-20, OH 1-30. */
 export const CLASS_NUMBERS: Record<StereoClass, number> = { TH: 2, AL: 2, SP: 3, TB: 20, OH: 30 };
 
-/** A bond's symbol: OpenSMILES's (`$` is refused before it is one) and Meno's lent bond, `->` lent by the atom before it, `<-` by the one after. */
-export type BondSymbol = "-" | "=" | "#" | ":" | "/" | "\\" | "->" | "<-";
+/** A bond's symbol: OpenSMILES's (`$` a quadruple bond) and Meno's lent bond, `->` lent by the atom before it, `<-` by the one after. */
+export type BondSymbol = "-" | "=" | "#" | "$" | ":" | "/" | "\\" | "->" | "<-";
 
 export type TextMark =
   | (Place & { kind: "atom"; atom: SmilesAtom; bracket: boolean; text: string; mark?: WrittenMark })
   | (Place & { kind: "bond"; symbol: BondSymbol })
   | (Place & { kind: "ring"; number: number; label: string })
   | (Place & { kind: "(" | ")" | "." });
-
-/** Why a quadruple bond ("$", OpenSMILES's bond symbols) is refused: Meno has no bond of that order, and never reads one as another. */
-export const QUADRUPLE_REFUSED = "a quadruple bond, which Meno does not draw";
 
 /** What follows a space in the text: refused, as typed text is (SO-Q4, A), or ignored, as the specification's *Parsing Termination* says. */
 export type AfterSpace = "refuse" | "ignore";
@@ -39,7 +36,7 @@ const AROMATIC = new Set(["b", "c", "n", "o", "p", "s"]);
  * addition beyond it, a tellurophene's or a telluropyrylium's `te`, given its double bonds as `se` is (./perception/kekule).
  */
 const AROMATIC_IN_BRACKETS = new Set(["b", "c", "n", "o", "p", "s", "se", "as", "te"]);
-const BONDS = new Set(["-", "=", "#", ":", "/", "\\"]);
+const BONDS = new Set(["-", "=", "#", "$", ":", "/", "\\"]);
 
 const isDigit = (c: string | undefined): boolean => c != null && c >= "0" && c <= "9";
 const isUpper = (c: string | undefined): boolean => c != null && c >= "A" && c <= "Z";
@@ -84,7 +81,6 @@ export function smilesText(text: string, after: AfterSpace): { marks: TextMark[]
       i++;
       continue;
     }
-    if (c === "$") return stop(new SmilesError("quadruple", `the $ at ${character(i)} is ${QUADRUPLE_REFUSED}`, { at: i, length: 1 }));
     if (isDigit(c)) {
       marks.push({ kind: "ring", number: Number(c), label: c, at: i, length: 1 });
       i++;

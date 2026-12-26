@@ -11,8 +11,24 @@ import { readingOf } from "./changes";
 
 type Drawing = Pick<Model, "atoms" | "bonds">;
 
-/** What was read of a drawing, by its list of atoms: each atom of the structures asked about, and whether it is a stereocentre. */
-const readOf = new WeakMap<Drawing["atoms"], { bonds: Drawing["bonds"]; centre: Map<number, boolean> }>();
+/** What was read of a drawing, by its list of atoms: each atom of the structures asked about, and whether it is a stereocentre, and an end of a double bond drawn cis or trans. */
+const readOf = new WeakMap<Drawing["atoms"], { bonds: Drawing["bonds"]; centre: Map<number, boolean>; ends: Set<number> }>();
+
+/** What is read of `model`, the structures holding the atoms `ids` among it: each structure read once for a drawing. */
+function readHolding(model: Drawing, ids: readonly number[]) {
+  let read = readOf.get(model.atoms);
+  if (read?.bonds !== model.bonds) readOf.set(model.atoms, (read = { bonds: model.bonds, centre: new Map(), ends: new Set() }));
+  const { centre, ends } = read;
+  for (const held of fragmentsHolding(model, ids.filter((id) => !centre.has(id)))) {
+    const part = { atoms: model.atoms.filter((a) => held.has(a.id)), bonds: model.bonds.filter((b) => held.has(b.a) && held.has(b.b)) };
+    const { said, unread } = readingOf(part);
+    const degree = degrees(part.bonds);
+    const open = new Set(part.bonds.flatMap((b) => (b.stereo === "wavy" ? [narrowEnd(b, degree)] : [])));
+    for (const id of held) centre.set(id, said.centres.has(id) || unread.has(id) || open.has(id));
+    for (const pair of said.doubles.keys()) for (const id of pair.split(",")) ends.add(Number(id));
+  }
+  return read;
+}
 
 /**
  * Those of the atoms `asked` that are stereocentres of `model`. Where an atom keeps its configuration it is asked of the atom alone; else
@@ -27,16 +43,13 @@ export function stereocentresAmong(model: Drawing, asked: ReadonlySet<number>): 
     else toRead.push(a.id);
   }
   if (!toRead.length) return out;
-  let read = readOf.get(model.atoms);
-  if (read?.bonds !== model.bonds) readOf.set(model.atoms, (read = { bonds: model.bonds, centre: new Map() }));
-  const { centre } = read;
-  for (const ids of fragmentsHolding(model, toRead.filter((id) => !centre.has(id)))) {
-    const part = { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
-    const { said, unread } = readingOf(part);
-    const degree = degrees(part.bonds);
-    const open = new Set(part.bonds.flatMap((b) => (b.stereo === "wavy" ? [narrowEnd(b, degree)] : [])));
-    for (const id of ids) centre.set(id, said.centres.has(id) || unread.has(id) || open.has(id));
-  }
+  const { centre } = readHolding(model, toRead);
   for (const id of toRead) if (centre.get(id)) out.add(id);
   return out;
+}
+
+/** Those of the atoms `asked` that are an end of a double bond of `model` drawn cis or trans, as it is read: none of one in a small ring, of one ending in CH2, nor of one drawn "either". */
+export function doubleEndsAmong(model: Drawing, asked: readonly number[]): Set<number> {
+  const { ends } = readHolding(model, asked);
+  return new Set(asked.filter((id) => ends.has(id)));
 }

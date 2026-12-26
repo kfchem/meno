@@ -19,6 +19,7 @@ import type { Model } from "../store/types";
 import { endpointsHeld } from "../document";
 import { fragmentsHolding } from "./cleanUp";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
+import { unitsWritten } from "./repeatUnits";
 import { runsOf } from "../../../../lib/chem/perception/stereo/runs";
 
 /**
@@ -67,11 +68,17 @@ export function cipJobsOf(model: Model, asked?: { atoms: readonly number[]; bond
   }
   return parts.map((gathered) => {
     // (a haptic bond whose ring is not all in the part binds none in it: document endpointsHeld, as cleanUp `partOf`)
-    const part = labelsDrawnOut(endpointsHeld(gathered));
+    const once = labelsDrawnOut(endpointsHeld(gathered));
+    // (a repeat unit there a number of times, that many times: each of its centres is asked of every copy, under the one drawn. One there
+    //  n times is read as it is drawn)
+    const units = unitsWritten(once);
+    const part = "why" in units ? once : units.model;
+    const drawnAtom = (id: number) => ("why" in units ? id : (units.atomOf.get(id) ?? id));
+    const drawnBond = (id: number) => ("why" in units ? id : (units.bondOf.get(id) ?? id));
     const { input, bondAt, perspective } = identityInputOf(part);
-    const centres = part.atoms.flatMap((a, at) => (askedAtoms.has(a.id) ? [{ at, id: a.id, ...(perspective.has(at) ? { perspective: perspective.get(at)! } : {}) }] : []));
+    const centres = part.atoms.flatMap((a, at) => (askedAtoms.has(drawnAtom(a.id)) ? [{ at, id: drawnAtom(a.id), ...(perspective.has(at) ? { perspective: perspective.get(at)! } : {}) }] : []));
     // (by its place among the input's bonds, which a hydrogen bond is not among)
-    const asked = part.bonds.flatMap((b, k) => (askedBonds.has(b.id) && bondAt[k] >= 0 ? [{ at: bondAt[k], id: b.id }] : []));
+    const asked = part.bonds.flatMap((b, k) => (askedBonds.has(drawnBond(b.id)) && bondAt[k] >= 0 ? [{ at: bondAt[k], id: drawnBond(b.id) }] : []));
     return { input, centres, bonds: oneForEachRun(input, asked) };
   });
 }
@@ -156,14 +163,31 @@ export function cipAnswersOf(job: CipJob): CipAnswer[] {
 /** An axis's descriptor as the page shows it (docs/CIP.md, *Axes*). */
 const AXIS_SHOWN: Record<string, "Ra" | "Sa" | "ra" | "sa" | undefined> = { M: "Ra", P: "Sa", m: "ra", p: "sa" };
 
+/** The units drawn, by id, whose copies in a repeat unit written out have not all the one answer. */
+function copiesApart(units: readonly { id: number }[], answers: readonly CipAnswer[]): Set<number> {
+  const first = new Map<number, string>();
+  const apart = new Set<number>();
+  units.forEach(({ id }, k) => {
+    const r = answers[k];
+    if (!r) return;
+    const said = "label" in r ? r.label : `no: ${r.why}`;
+    if ((first.get(id) ?? said) !== said) apart.add(id);
+    else first.set(id, said);
+  });
+  return apart;
+}
+
 /** The drawing's marks from its jobs and their answers (`cipAnswersOf`, each job's in its order). */
 export function cipMarksFrom(jobs: readonly CipJob[], answers: readonly (readonly CipAnswer[])[]): CipMarks {
   const out: CipMarks = { centres: new Map(), doubleBonds: new Map(), said: new Map() };
   jobs.forEach((job, j) => {
     const a = answers[j] ?? [];
+    const [centresApart, bondsApart] = [copiesApart(job.centres, a), copiesApart(job.bonds, a.slice(job.centres.length))];
+    for (const id of centresApart) out.said.set(`centre-${id}`, "No R or S: it is not the same in every copy of the repeat unit.");
+    for (const id of bondsApart) out.said.set(`bond-${id}`, "No E or Z: it is not the same in every copy of the repeat unit.");
     job.centres.forEach((c, k) => {
       const r = a[k];
-      if (!r) return;
+      if (!r || centresApart.has(c.id)) return;
       if ("label" in r) {
         if (r.label === "R" || r.label === "S" || r.label === "r" || r.label === "s") out.centres.set(c.id, r.label);
         // (read from a ring drawn in perspective with no depth: said, as the reading is not drawn)
@@ -173,7 +197,7 @@ export function cipMarksFrom(jobs: readonly CipJob[], answers: readonly (readonl
     });
     job.bonds.forEach((b, k) => {
       const r = a[job.centres.length + k];
-      if (!r) return;
+      if (!r || bondsApart.has(b.id)) return;
       if ("label" in r) {
         // (an axis's M or P shown as its labels have it, (R)-BINAP: M is Ra and P is Sa - m and p, pseudoasymmetric, ra and sa)
         const shown = AXIS_SHOWN[r.label];

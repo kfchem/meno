@@ -1,7 +1,22 @@
 import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
+import { stepsLess, type StepPage } from "../presenting/slideSteps";
 import { rowsChanged } from "./setRows";
+import { proposedBetween } from "../workflow/asked";
 import { kindInfo } from "../workflow/kinds";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
+
+/**
+ * What a change answers (`value`), with what it took of the slides' steps besides (docs/PRESENTING.md, *Steps*): they go with what they
+ * are on, and nothing else of the answer says so. As it is, where it took none.
+ */
+export function withStepsGone(before: WorkspaceDocument, after: WorkspaceDocument, value: unknown): unknown {
+  const { gone, less } = stepsLess(before, after);
+  if ((!gone && !less) || typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const steps = (n: number) => (n === 1 ? "1 step of the talk's slides" : `${n} steps of the talk's slides`);
+  const said = [...(gone ? [`${steps(gone)} went with what ${gone === 1 ? "it" : "they"} showed`] : []), ...(less ? [`${steps(less)} ${less === 1 ? "shows" : "show"} less than before`] : [])];
+  return { ...value, slideSteps: said.join("; ") };
+}
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
 export type RunsAgainOf = { id: number | string; kind: string };
@@ -21,7 +36,7 @@ export function discardedSaid(result: "dropped" | "running" | "since" | "none"):
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */
-type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & Partial<Pick<WorkspaceDocument, "molecules3d" | "pictures">>;
+type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & StepPage & Partial<Pick<WorkspaceDocument, "slides" | "pictures">>;
 
 /**
  * What a turn deleted, as it stood before: drawn faint where it was till its changes are kept or discarded (components/ConversationGone2D).
@@ -159,10 +174,10 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   const newStructures = structuresOf(now.model).filter((s) => s.every((id) => !atWas.has(id)));
   const newAtoms = now.model.atoms.filter((a) => !atWas.has(a.id)).length - newStructures.reduce((n, s) => n + s.length, 0);
   const newBonds = now.model.bonds.filter((b) => !bondsWas.has(b.id) && atWas.has(b.a) && atWas.has(b.b)).length;
-  // (what reads otherwise in place: an atom's label, charge or radical; a bond's order or how it is drawn - a structure turned over aside)
-  const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null]);
+  // (what reads otherwise in place: an atom's label - bold or not - charge or radical; a bond's order or how it is drawn - a structure turned over aside)
+  const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null, a.weight ?? null]);
   const changedAtoms = now.model.atoms.filter((a) => atWas.has(a.id) && !overAtoms.has(a.id) && chem(atWas.get(a.id)!) !== chem(a)).length;
-  const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([b.order, b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
+  const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([orderSaid(b), b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
   const changedBonds = now.model.bonds.filter((b) => bondsWas.has(b.id) && !overAtoms.has(b.a) && bondChem(bondsWas.get(b.id)!) !== bondChem(b)).length;
   // (the rest of the page, by kind: gone, come, changed)
   const relationsBy = (rs: readonly { kind: string }[]) => Object.entries(RELATION_NOUN).flatMap(([k, [one, many]]) => (rs.filter((r) => r.kind === k).length ? [counted(rs.filter((r) => r.kind === k).length, one, many)] : []));
@@ -178,6 +193,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   };
   const gone = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => (a ?? []).filter((x) => !idsOf(b).has(x.id));
   const some = (n: number, one: string, many: string) => (n ? [counted(n, one, many)] : []);
+  const slideSteps = stepsLess(was, now);
   const removed = [
     ...some(goneWhole.length, "structure", "structures"),
     ...some(goneAtoms, "atom", "atoms"),
@@ -189,6 +205,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(gone(was.texts, now.texts).length, "text", "texts"),
     ...some(gone(was.steps, now.steps).length, "step", "steps"),
     ...some(gone(was.sets, now.sets).length, "set", "sets"),
+    // (what a talk showed step by step, gone with what it was on: nothing on the page says it)
+    ...some(slideSteps.gone, "slide's step", "slides' steps"),
   ];
   const put = [
     ...some(newStructures.length, "structure", "structures"),
@@ -202,6 +220,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   // (a molecule in 3D's measurements, each new one - and its atoms put elsewhere, a value set in place)
   const molecules = kept(was.molecules3d, now.molecules3d);
   const measured = molecules.reduce((n, [p, q]) => n + (q.measures ?? []).filter((x) => !(p.measures ?? []).some((y) => y.id === x.id)).length, 0);
+  const forming = (of: (typeof molecules)[number][0]) => new Set((of.forming ?? []).map((pair) => pair.join()));
+  const [marked, unmarked] = [[0, 1], [1, 0]].map(([i, j]) => molecules.reduce((n, pair) => n + [...forming(pair[j])].filter((k) => !forming(pair[i]).has(k)).length, 0));
   const reshaped = molecules.filter(([p, q]) => p.atoms !== q.atoms || p.frames !== q.frames).length;
   const added = [
     ...some(newAtoms, "atom", "atoms"),
@@ -209,7 +229,9 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(gone(now.steps, was.steps).length, "step", "steps"),
     ...some(gone(now.sets, was.sets).length, "set", "sets"),
     ...some(measured, "measurement", "measurements"),
+    ...some(marked, "forming bond", "forming bonds"),
   ];
+  const stepOfNow = new Map((now.steps ?? []).map((s) => [s.id, s]));
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
   // (what is drawn in another colour, or highlighted otherwise - an atom, a bond, an arrow of any kind, words: a colour alone, never
   //  counted as changed besides)
@@ -239,7 +261,9 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
       ? ["words"]
       : []),
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
+    ...some(unmarked, "forming bond", "forming bonds"),
     ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
+    ...some(slideSteps.less, "slide's step", "slides' steps"),
   ];
   // (rows a set there was gained and lost - a structure, a molecule or a picture; a structure it held, though its atoms changed, is
   //  none: one moved whole said as moved out of the set, or into it; any other gained said with the set, as a set added is said, and any
@@ -307,7 +331,12 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     return (Math.abs(x) > 1e-6 || Math.abs(y) > 1e-6) && (Math.abs(x) <= 1e-6 || (p.x0 !== q.x0 && p.x1 !== q.x1)) && (Math.abs(y) <= 1e-6 || (p.y0 !== q.y0 && p.y1 !== q.y1));
   };
   const movedSets = kept(was.sets, now.sets).filter(([p, q]) => ((p.x0 !== q.x0 || p.y0 !== q.y0) && sameSize(p, q)) || wentWhole(p, q)).length;
+  // (what it says of a step's questions: answers that wait to be kept, and questions it left open with why)
+  const saidOf = proposedBetween(was, now).flatMap(({ step, keys }) => keys.map((key) => stepOfNow.get(step)!.proposed![key].choice != null));
+  const [answersProposed, leftOpen] = [saidOf.filter(Boolean).length, saidOf.filter((x) => !x).length];
   const clauses = [
+    ...(answersProposed ? [`proposed ${counted(answersProposed, "answer", "answers")}`] : []),
+    ...(leftOpen ? [`left ${counted(leftOpen, "question", "questions")} open`] : []),
     ...(changed.length ? [`changed ${listed(changed)}`] : []),
     ...(coloured.length ? [`coloured ${listed(coloured)}`] : []),
     ...(highlighted.length ? [`highlighted ${listed(highlighted)}`] : []),

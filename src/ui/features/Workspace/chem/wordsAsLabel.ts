@@ -6,10 +6,12 @@
  * Words that read as nothing - "cat.", "rt", a sentence - make none, and why is said.
  */
 import { abbreviationOf, labelRefused, readsAsNothing } from "../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { addAtom, groupHeldAt, removeCaption, setAtomChemistry, type WorkspaceDocument } from "../document";
+import { putInPlace } from "../presenting/slideSteps";
 import { documentOf, type EditorStore } from "../store";
 import { labelBoxes } from "../utils/freePlace";
 import { readLabel } from "../utils/labelTyping";
@@ -39,6 +41,8 @@ export function labelOfWords(text: string): { label: string } | { why: string } 
  */
 function chemistryOf(d: WorkspaceDocument, id: number, label: string): AtomChem {
   const read = readLabel(label, isElementSymbol);
+  // (NaH: the hydride, its letters kept)
+  if (hydrogensKept(label, false)) return { el: label };
   if (read.kind === "element" && isElementSymbol(label) && abbreviationOf(label)) return { el: label, abbrev: groupHeldAt(d, id, label) };
   if (read.kind === "element") return { el: read.el, charge: read.charge, isotope: read.isotope, ...(read.el === "C" ? { shown: true as const } : {}) };
   if (/^R\d+$/.test(label)) return { el: "R#", rgroups: [Number.parseInt(label.slice(1), 10)] };
@@ -61,7 +65,9 @@ export function wordsMadeLabel(doc: WorkspaceDocument, id: number): WorkspaceDoc
   // (every label read so has letters: an element's symbol, a carbon written out, R1, a group's name)
   const [ink] = labelBoxes({ atoms: made.model.atoms.filter((a) => a.id === atom), bonds: [] }, styleOf(made.style));
   const at = { x: words.x - (ink.x0 + ink.x1) / 2, y: words.y - (ink.y0 + ink.y1) / 2 };
-  return { ...made, model: { ...made.model, atoms: made.model.atoms.map((a) => (a.id === atom ? { ...a, ...at } : a)) } };
+  const placed = { ...made, model: { ...made.model, atoms: made.model.atoms.map((a) => (a.id === atom ? { ...a, ...at } : a)) } };
+  // (a slide's steps on the words: on the atom)
+  return putInPlace(placed, () => [{ was: [{ thing: "caption", id }], now: [{ structure: atom }] }]);
 }
 
 /** What *Make atom label*, on the menu of words `id`, does - or why it does nothing there; none where there are no such words. */

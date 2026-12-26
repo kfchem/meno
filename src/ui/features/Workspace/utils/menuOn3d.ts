@@ -10,7 +10,7 @@ import type { MenuTarget } from "../PartMenu";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ligandOf, partOf } from "./completeness";
 
-type Opened = Pick<MenuTarget, "kind" | "id" | "selection" | "drawing" | "atom" | "bond" | "parts3d">;
+type Opened = Pick<MenuTarget, "kind" | "id" | "selection" | "drawing" | "atom" | "bond" | "parts3d" | "atoms3d">;
 
 export function menuOn3d(store: { getState: () => EditorState }, id: number): Opened {
   const st = store.getState();
@@ -24,7 +24,8 @@ export function menuOn3d(store: { getState: () => EditorState }, id: number): Op
   store.getState().selectAlone3d(id, atom != null ? { atom } : { bond: bond! });
   // (an atom or a bond it does not have - gone with an undo - is none: the molecule's menu)
   if (store.getState().chosen3d?.id !== id) return whole();
-  return { kind: "molecule3d", id, parts3d: true, selection: "none", ...(atom != null ? { atom } : { bond: bond! }) };
+  const m = store.getState().molecules3d.find((x) => x.id === id)!;
+  return { kind: "molecule3d", id, parts3d: true, atoms3d: atomsSelected(m, store.getState().chosen3d), selection: "none", ...(atom != null ? { atom } : { bond: bond! }) };
 }
 
 /** The molecule's own menu, it selected - alone, where it was not: as a right-click off its atoms and bonds opens it, or on its mark (NotesMark3D). */
@@ -37,6 +38,16 @@ export function wholeOn3d(store: { getState: () => EditorState }, id: number): O
 export function atomsSelected(m: Molecule3D, chosen: EditorState["chosen3d"]): number[] {
   const of = chosen?.id === m.id ? chosen : null;
   return of ? [...of.atoms, ...of.bonds.flatMap((b) => (m.bonds[b] ? [m.bonds[b].a1, m.bonds[b].a2] : []))] : [];
+}
+
+/** Whether a molecule is one whose atoms are copied, cut and deleted by themselves: a PDB entry. What any other is made of is its drawing's business (docs/WORKSPACE.md, *Editing in 3D*). */
+export const partsTaken = (m: Pick<Molecule3D, "biopolymer"> | undefined): boolean => !!m?.biopolymer;
+
+/** What a copy, a cut or a deletion of the atoms and bonds selected in a PDB entry is of: the entry, those atoms and bonds, and all the atoms a copy takes - a bond's two with it; null, where none is selected in one. */
+export function entryPartSelected(st: Pick<EditorState, "chosen3d" | "molecules3d">): { m: Molecule3D; atoms: number[]; bonds: number[]; copied: number[] } | null {
+  const c = st.chosen3d;
+  const m = c ? st.molecules3d.find((x) => x.id === c.id) : undefined;
+  return c && m && partsTaken(m) ? { m, atoms: c.atoms, bonds: c.bonds, copied: [...new Set(atomsSelected(m, c))] } : null;
 }
 
 /**
@@ -57,3 +68,10 @@ export function completedFrom(
   // (a metal of the ligand's residue that no bond joins to it: an atom of the ligand says which it is, for what is done to it - `partOf`)
   return { atom: part && atom != null && !part.includes(atom) ? part[0] : atom, part };
 }
+
+/**
+ * Whether a menu on a PDB entry completes what is none of its ligands' - its chains' hydrogens, its waters': the entry's own menu
+ * always, as on its ribbon, beside the ligand it may complete too (`part`, of `completedFrom`); that of the atoms selected in it, where
+ * they are not a ligand's.
+ */
+export const completesChains = (menu: Pick<MenuTarget, "parts3d">, part: number[] | null): boolean => !menu.parts3d || !part;

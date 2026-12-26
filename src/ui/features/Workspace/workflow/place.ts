@@ -7,6 +7,8 @@
  * (`placeCard`) - where a wire was let go, kept clear (`placeNearest`), for a
  * card a wire from an exit or a set brought.
  */
+import { unanswered } from "./asked";
+import { ASKED_GAP, ASKED_W, askedHigh, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
@@ -91,6 +93,16 @@ type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
 
+/** Where the questions a step's run left waiting stand (workflow/askedCard): under the step's card, as tall as they are closed; none where none waits. */
+function askedFrame(s: WorkflowStep): Frame[] {
+  const n = unanswered(s).length;
+  if (!n) return [];
+  // (and what is proposed in the rows it shows, at its tallest, and its foot)
+  const proposed = Object.values(s.proposed ?? {}).map(proposedHigh).sort((a, b) => b - a).slice(0, ROWS_SHOWN);
+  const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0);
+  return [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n, more))];
+}
+
 /**
  * What a frame keeps clear of on the page: its sets and steps' cards, as
  * frames; its structures' atoms, its molecules in 3D, and its wires - each
@@ -118,7 +130,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
   const round: Frame[] = [...shown, ...(doc.steps ?? []).map(cardFrameOf)];
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does

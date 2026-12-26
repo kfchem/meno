@@ -24,9 +24,14 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
 import { withLetters } from "./utils/withLetters";
-import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
+import { levelParts, pictureByLevel, pictureSvg, svgOfLevels, type PictureLayout } from "../../../lib/chem/levelledPicture";
+import { levelOf } from "../../../lib/doc/level";
+import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
+import { wordsAsLaid } from "./utils/arrowWords";
+import { wordsSet } from "../../../lib/chem/captions";
+import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
@@ -46,15 +51,17 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, ty
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
+import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
-import { picturedValues } from "./utils/measure3d";
+import { measurePictureMarks, picturedValues } from "./utils/measure3d";
 import { valueChipReach } from "./pageGl/valueChip";
 import { MARK_SCALE, STEREO_GAP, atomNameItems, stereoPictureItems, stereoTextItem } from "./chem/marks";
 import { stereoShownOf } from "./document";
 import { COLORS } from "../../theme/colors";
 import { style3dOf } from "./style3dOf";
-import { solidReach, solidsDrawnInSteps, solidsImageOn } from "./render3d";
+import { solidReach, solidsImageOn } from "./render3d";
+import { solidsOnLevels } from "./solidsOnLevels";
 import { plexReady } from "./pageGl/valueChips";
 import { pictureSurface } from "./utils/surfaceMesh";
 import { schemePieces } from "../../../lib/chem/reactionScheme";
@@ -64,7 +71,9 @@ import { pluginById } from "../../../lib/calc/catalog";
 import { readerClient } from "../../../lib/calc/workers";
 import { writtenAtoms, writtenOf } from "./utils/written";
 import { writtenTogether } from "./utils/superposition3d";
-import { writePdb } from "../../../lib/chem/pdb";
+import { recordsIn, withEach } from "../../../lib/chem/entryRecords";
+import { pdbSaid } from "../../../lib/chem/pdbSaid";
+import { writePdb } from "../../../lib/chem/pdbWriter";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
 import { lobeFill, orbitalShapes } from "./utils/orbitals";
@@ -73,9 +82,16 @@ import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStr
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
+import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
+import { cornersOf } from "./utils/selection";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
+import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
+import { sheetRoom } from "./utils/textSheets";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
+
+/** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
+export { exists, saveDialog };
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -438,6 +454,11 @@ export function heldNotWritten(drawn: Drawn): string | null {
     : `${structures} the sets hold off the page ${n === 1 ? "was" : "were"} not written; export the sets as SD to write them all.`;
 }
 
+/** What the file at `path` says of its quadruple bonds (chem/quadrupleWritten), shown; nothing where it says none. */
+function quadrupleNoticed(path: string, text: string | null): void {
+  if (text) useNotices.getState().show({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text });
+}
+
 /** A data item's name as an SD file can hold it: on one line, no angle brackets (CTfile Formats, the SDfile's data header). */
 const itemName = (name: string) => name.replace(/[<>\r\n]+/g, " ").trim() || "value";
 
@@ -616,10 +637,12 @@ export function xyzFileText(molecules: readonly Carried3D[], title: string, opti
 }
 
 /**
- * Molecules in 3D as a PDB file holds them (lib/chem/pdb): each a residue of
- * its own, in the frame it shows - or, every frame, a model for each frame
+ * Molecules in 3D as a PDB file holds them (lib/chem/pdbWriter): what a PDB
+ * file gave, in its own residues and chains; any other, a residue of its
+ * own - each in the frame it shows, or, every frame, a model for each frame
  * there is, each molecule in its frame of that number, or in the frame it
- * shows where it has none of that number - with the bonds that frame has.
+ * shows where it has none of that number - with the bonds that frame has,
+ * and what the file says of its atoms in it.
  * One where its file had it; several, one system, as they stand on the
  * page, each turned and placed as it is seen, as a writer is given them
  * (utils/written `writtenAtoms`). The file's CONECT records serve every
@@ -633,10 +656,17 @@ export function pdbFileText(molecules: readonly Carried3D[], options: OptionValu
   const models = Array.from({ length: count }, (_, i) => {
     const frames = molecules.map((m) => (options.frames === "all" && i < framesOf(m) ? i : m.frame));
     // (superposed structures on each other in each model, as the page has them in each frame)
-    return writtenTogether(molecules, frames).map((m, k) => ({ atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]) }));
+    return writtenTogether(molecules, frames).map((m, k) => {
+      const bp = m.biopolymer ?? m.fileResidues;
+      return { atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]), ...(bp ? { biopolymer: withEach(bp, [recordsIn(bp, frames[k] ?? 0)]) } : {}) };
+    });
   });
-  return writePdb(models);
+  return writePdb(models, { inPlace: !placed });
 }
+
+/** What a PDB file of these molecules does not say as they are, a sentence for each thing (lib/chem/pdbSaid): said on the card before it is written. */
+export const pdbNotes = (molecules: readonly Carried3D[]): string[] =>
+  pdbSaid(molecules.map((m) => ({ atoms: m.atoms, biopolymer: m.biopolymer ?? m.fileResidues, name: m.title || (m.name ? stem(m.name) : undefined), hydrogensAdded: m.hydrogensAdded })));
 
 /** A molecule in 3D's atoms in one of its frames, where its file had them, in ångströms. */
 function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {
@@ -676,7 +706,7 @@ export function exportPxPerWorld(style: DrawingStyle): number {
  * What a picture of the drawing takes of the page's state besides the drawing. `names`: each atom's name drawn beside it, as its
  * number (chem/marks `atomNameItems`) - what a conversation sees of its frame (conversation/look), never a picture the person takes.
  */
-export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">> & { notes?: boolean; names?: boolean };
+export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks" | "model" | "arrows" | "captions" | "pluses" | "shapes" | "pictures" | "cycles" | "pdfs" | "texts">> & { notes?: boolean; names?: boolean };
 
 /**
  * The drawing exactly as the canvas lays it out, at the style's own size,
@@ -685,14 +715,20 @@ export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"
  * is for the screen - and the margin round it is a few pixels. With it, how
  * far each molecule in 3D reaches in it (`reach`, in their order): what a
  * picture draws them in (render3d `solidsDrawnInSteps`), not worked out again.
+ * Where its things were brought to the front or sent to the back, with what
+ * lies on each level of the page (lib/chem/levelledPicture).
  */
 export function drawingLayout(
   model: Drawn,
   aromatic: PictureState,
   style: DrawingStyle,
-): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
+  // (the pictures on the page, where an SVG is to hold them: utils/pictureShown)
+  pictures: readonly PictureLaid[] = [],
+): { layout: PictureLayout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
+  // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
+  const bracketed = bracketsSaid(model.shapes, model);
   // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
-  const atoms = model.atoms.map((a) => layoutAtomOf(a));
+  const atoms = model.atoms.map((a) => ({ ...layoutAtomOf(a), ...(bracketed.aside.has(a.id) ? { chargeAside: true as const } : {}) }));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
   // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
@@ -708,7 +744,11 @@ export function drawingLayout(
     minLinePx: 0,
     paddingPx: 4,
   });
-  const layout = layoutByStructure(atoms, bonds, opts, exportPxPerWorld(style), structureLayouts());
+  // (the level each structure lies on: utils/pageOrder)
+  const levels = atomLevels(model);
+  const { byLevel, ...laid } = layoutByStructure(atoms, bonds, opts, exportPxPerWorld(style), structureLayouts(), [], false, levels);
+  const layout: Layout = laid;
+  const parts = pictureByLevel(layout, anyLevel({ ...model, model }) || pictures.some((p) => p.level), byLevel);
   // (what the drawing reaches so far: nothing, with no atoms)
   let drawn = model.atoms.length > 0;
   const take = (xs: number[], ys: number[]) => {
@@ -720,15 +760,20 @@ export function drawingLayout(
     };
     drawn = true;
   };
+  for (const { level, ...p } of pictures) {
+    parts.put(level, { pictures: [p] });
+    const at = cornersOf(p);
+    take(at.map((q) => q.x), at.map((q) => q.y));
+  }
   // (R, S, E and Z, as the canvas shows them, where it shows them: chem/marks stereoPictureItems - the maintainer, 2026-10-21)
   if (aromatic.shownMarks) {
     const marks = stereoPictureItems({ atoms, model, marks: aromatic.shownMarks, texts: layout.texts, opts });
     const markSet = labelSetOf(opts);
-    for (const t of marks) {
+    for (const { key, item: t } of marks) {
       const box = labelBox(t, t.fontPx, markSet);
       take([t.x - box.left, t.x + box.right], [t.y - box.bottom, t.y + box.top]);
+      parts.put(markLevel(key, levels, model), { texts: [t] });
     }
-    layout.texts.push(...marks);
   }
   // (the electron-pushing arrows, drawn as the canvas draws them, with their lone pairs' dots)
   const pm = pushMeasures(style, NOMINAL_BOND_LENGTH);
@@ -740,9 +785,11 @@ export function drawingLayout(
     // as the curve it is, smooth however far a picture is enlarged, its head filled)
     const color = push.color ? { color: push.color } : {};
     const { curve, head } = pushStroke(shape, half, pm);
-    (layout.curves ??= []).push({ points: curve, width: pm.thickness, round: pm.round, ...color });
-    layout.polys.push({ points: head, ...color });
-    layout.fills.push(...shape.dots.map((d) => ({ ...d, ...(push.color ? { color: push.color } : {}) })));
+    parts.put(relationLevel(push, levels, model), {
+      curves: [{ points: curve, width: pm.thickness, round: pm.round, ...color }],
+      polys: [{ points: head, ...color }],
+      fills: shape.dots.map((d) => ({ ...d, ...color })),
+    });
     const pts = [...polys.flat(), ...shape.dots.flatMap((d) => [{ x: d.c.x - d.r, y: d.c.y - d.r }, { x: d.c.x + d.r, y: d.c.y + d.r }])];
     take(
       pts.map((p) => p.x),
@@ -756,23 +803,28 @@ export function drawingLayout(
     const color = own ? { color: own } : {};
     const look = [linkHeads(push), push.shape?.head === "filled" ? "full" : "open", !!push.shape?.dash, lm] as const;
     const { curves, heads } = linkStrokes(shape, ...look);
-    for (const points of curves) (layout.curves ??= []).push({ points, width: lm.thickness, round: lm.round, ...color });
-    for (const points of heads) layout.polys.push({ points, ...color });
+    parts.put(relationLevel(push, levels, model), {
+      curves: curves.map((points) => ({ points, width: lm.thickness, round: lm.round, ...color })),
+      polys: heads.map((points) => ({ points, ...color })),
+    });
     const pts = linkOutlines(shape, ...look).flat();
     take(
       pts.map((p) => p.x),
       pts.map((p) => p.y),
     );
   }
-  // (each arrow as long as the words over it and under it need, as on the canvas)
   const set = labelSetOf(opts);
-  const arrows = arrowsWithWords(model.arrows ?? [], model.captions ?? [], opts.fontPx, set, opts.pointPx);
+  const arrows = model.arrows ?? [];
   // (and the catalytic cycles' arrows, as reaction arrows are drawn: lib/chem/cycle)
-  const cycled = model.cycles?.length ? arrowsOfCycles(model.cycles, cycleThings(model, model.captions ?? [], style, model.cycles)) : [];
-  const pieces = schemePieces({ ...model, arrows: [...arrows, ...cycled] }, style, NOMINAL_BOND_LENGTH);
-  if (pieces.length) {
-    const points = pieces.flatMap((o) => o.points);
-    layout.polys.push(...pieces.map((o) => ({ points: o.points, ...(o.color ? { color: o.color } : {}) })));
+  const onCycles = model.cycles?.length ? cycleThings(model, model.captions ?? [], style, model.cycles) : [];
+  const pieces = [
+    ...arrows.map((a) => ({ of: a, scheme: { arrows: [a] } })),
+    ...(model.cycles ?? []).map((c) => ({ of: c, scheme: { arrows: arrowsOfCycles([c], onCycles) } })),
+    ...(model.pluses ?? []).map((p) => ({ of: p, scheme: { pluses: [p] } })),
+  ].map(({ of, scheme }) => ({ level: levelOf(of), polys: schemePieces(scheme, style, NOMINAL_BOND_LENGTH) }));
+  const points = pieces.flatMap((o) => o.polys.flatMap((p) => p.points));
+  if (points.length) {
+    for (const { level, polys } of pieces) parts.put(level, { polys });
     take(
       points.map((p) => p.x),
       points.map((p) => p.y),
@@ -782,10 +834,10 @@ export function drawingLayout(
   const ink = opts.bondColor ?? "#000000";
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
-  const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
+  const shapes = withTheirWords(model.shapes ?? [], bracketed).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
-    layout.shapes = shapes.map((s) => {
+    shapes.forEach((s) => {
       const area = s.fill ? fillOutline(s, pointPx) : null;
       const lined = s.stroke !== "none";
       const color = s.stroke && s.stroke !== "none" ? s.stroke : ink;
@@ -793,13 +845,20 @@ export function drawingLayout(
       // (where it curves, the curve itself: its line, whole, and its fill's edge)
       const curve = outlineCurve(s, pointPx);
       const whole = lined && curve && !s.dash;
-      return {
+      const mark = {
         ...(area ? { fill: curve ? { points: flattenedCurve(curve), color: s.fill!, curve } : { points: area, color: s.fill! } } : {}),
         lines: lined && !whole ? strokePieces(s, pointPx).map((p) => ({ ...p, width, color })) : [],
         ...(whole ? { curve: { points: curve, width, color } } : {}),
       };
+      parts.put(levelOf(s), { shapes: [mark] });
     });
-    const boxes = shapes.map((s) => shapeBounds(s, pointPx));
+    // (what stands at brackets' upper right with them)
+    const said = shapes.flatMap((s) => {
+      const word = shapeWord(s, opts);
+      if (word) parts.put(levelOf(s), { texts: [word] });
+      return word ?? [];
+    });
+    const boxes = [...shapes.map((s) => shapeBounds(s, pointPx)), ...said.map((t) => shapeWordBox(t, opts))];
     take(
       boxes.flatMap((b) => [b.x0, b.x1]),
       boxes.flatMap((b) => [b.y0, b.y1]),
@@ -811,7 +870,7 @@ export function drawingLayout(
     for (const lobe of lobes) {
       const fill = lobeFill(orbital, lobe);
       const edge = flattenedCurve(lobe.curve);
-      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: ink } });
+      parts.put(relationLevel(orbital, levels, model), { shapes: [{ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: ink } }] });
       take(
         edge.map((p) => p.x),
         edge.map((p) => p.y),
@@ -823,14 +882,15 @@ export function drawingLayout(
   if (inks.length) {
     const pointPx = opts.pointPx ?? 0;
     const marker = markerColour(setInUse(useAppSettings.getState().colours));
-    layout.inks = inks.flatMap((k) =>
-      k.strokes.map((s) => ({
-        points: strokeOutline(s, inkWidth(k, pointPx, bondLinePtOf(opts)), k.pen !== "marker"),
-        color: inkColour(k, ink, marker),
-        ...(k.pen === "marker" ? { opacity: MARKER_OPACITY } : {}),
-        over: k.pen !== "marker",
-      })),
-    );
+    for (const k of inks)
+      parts.put(levelOf(k), {
+        inks: k.strokes.map((s) => ({
+          points: strokeOutline(s, inkWidth(k, pointPx, bondLinePtOf(opts)), k.pen !== "marker"),
+          color: inkColour(k, ink, marker),
+          ...(k.pen === "marker" ? { opacity: MARKER_OPACITY } : {}),
+          over: k.pen !== "marker",
+        })),
+      });
     const boxes = inks.flatMap((k) => strokesBounds(k.strokes, inkWidth(k, pointPx, bondLinePtOf(opts)) / 2) ?? []);
     if (boxes.length)
       take(
@@ -839,9 +899,20 @@ export function drawingLayout(
       );
   }
   // and the words on the page, set as the canvas sets them
-  const words = (model.captions ?? []).flatMap((c) => wordsSet(c, opts, set).items);
+  // (over an arrow, in the lines the page has them in: in a picture of a part of it too, by all that stands beside them there)
+  const { model: seen, arrows: seenArrows, captions: seenWords } = aromatic;
+  const page = seen && seenArrows && seenWords ? { ...aromatic, model: seen, arrows: seenArrows, captions: seenWords } : { ...model, model, arrows };
+  const laidThere = wordsAsLaid(page, opts);
+  const inLines = (c: NonNullable<Drawn["captions"]>[number]) => {
+    const i = page.captions?.findIndex((o) => o.id === c.id && o.text === c.text && o.x === c.x && o.y === c.y) ?? -1;
+    return i < 0 ? c : { ...c, x: laidThere[i].x, y: laidThere[i].y, breaks: laidThere[i].breaks, apart: laidThere[i].apart };
+  };
+  const words = (model.captions ?? []).map(inLines).flatMap((c) => {
+    const { items } = wordsSet(c, opts, set);
+    parts.put(levelOf(c), { texts: items });
+    return items;
+  });
   if (words.length) {
-    layout.texts.push(...words);
     // (each line's ink, about where it is set)
     const boxes = words.map((t) => ({ t, b: labelBox(t, textSize(t, opts, layout.zoom), t.family ? { ...set, fontFamily: t.family } : set) }));
     take(
@@ -856,7 +927,7 @@ export function drawingLayout(
   // (how far each reaches: what its picture in 3D is drawn in - render3d)
   const reach = (model.molecules3d ?? []).map((m, i) => solidReach(m, style3dOf(aromatic), marksOf[i]));
   if (solids.length) {
-    layout.solids = solids;
+    marksOf.forEach((marks, i) => parts.put(levelOf(model.molecules3d![i]), { solids: marks }));
     const xs: number[] = [];
     const ys: number[] = [];
     for (const m of solids) {
@@ -889,12 +960,18 @@ export function drawingLayout(
     return { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, hx: (box.max.x - box.min.x) / 2, hy: (box.max.y - box.min.y) / 2 };
   };
   const measures: MeasureMark[] = picturedValues(model.molecules3d ?? [], style3dOf(aromatic));
+  // (the molecule each is of, for the level it lies on)
+  const measured = (model.molecules3d ?? []).flatMap((m) => measurePictureMarks(m, style3dOf(aromatic)).map(() => levelOf(m)));
   // and over each, what it says of itself - its hydrogens hidden or not in its file, its bond orders not known -
   // round the values, and round what those before it say
   if (aromatic.notes !== false)
-    (model.molecules3d ?? []).forEach((m, i) => measures.push(...notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i], measures.map(boxOf), family)));
+    (model.molecules3d ?? []).forEach((m, i) => {
+      const notes = notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i], measures.map(boxOf), family);
+      measures.push(...notes);
+      measured.push(...notes.map(() => levelOf(m)));
+    });
   if (measures.length) {
-    layout.measures = measures;
+    measures.forEach((m, i) => parts.put(measured[i], { measures: [m] }));
     const xs: number[] = [];
     const ys: number[] = [];
     for (const m of measures) {
@@ -918,17 +995,18 @@ export function drawingLayout(
   const values = measures.map(boxOf);
   const parentheses = !!opts.stereoParentheses;
   const gap = opts.stereoGap ?? STEREO_GAP;
-  const stereo = (model.molecules3d ?? []).flatMap((m) =>
-    stereoPictureSpots3d(m, style3dOf(aromatic), stereoShownOf(m), markSize, gap, parentheses, values).map((p) => ({
+  const stereo = (model.molecules3d ?? []).flatMap((m) => {
+    const texts = stereoPictureSpots3d(m, style3dOf(aromatic), stereoShownOf(m), markSize, gap, parentheses, values).map((p) => ({
       ...stereoTextItem(p, markSize, opts),
       // (its size as the layout's texts give theirs: in pixels, where the layout's units are)
       fontPx: opts.units === "px" ? markSize * layout.zoom : markSize,
       color: COLORS.stereo3d,
       halo: COLORS.background,
-    })),
-  );
+    }));
+    parts.put(levelOf(m), { solidsTexts: texts });
+    return texts;
+  });
   if (stereo.length) {
-    layout.solidsTexts = stereo;
     const xs: number[] = [];
     const ys: number[] = [];
     for (const t of stereo) {
@@ -954,9 +1032,9 @@ export function drawingLayout(
       ys.push(t.y - box.bottom - h, t.y + box.top + h);
     }
     if (names.length) take(xs, ys);
-    layout.texts.push(...names);
+    parts.put(parts.top(), { texts: names });
   }
-  return { layout, opts, reach };
+  return { layout: parts.done(), opts, reach };
 }
 
 /**
@@ -970,13 +1048,13 @@ export function drawingLayout(
  */
 export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
   const { layout, opts } = seenLayout(model, aromatic, style);
-  return createSVG(layout, opts, letters);
+  return pictureSvg(layout, opts, letters);
 }
 
 /** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
-function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
+function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle, pictures: readonly PictureLaid[] = []) {
   const seenModel = seenDrawing(model);
-  return drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style);
+  return drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style, pictures);
 }
 
 /**
@@ -984,16 +1062,33 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
  * - their measurements' values among them (./render3d) - at the resolution
  * copied pictures are made at (or `dpi`: a print frame's, the printer's), a
  * step at a time, the page drawn between steps. Where they cannot be drawn,
- * refused (`SolidsNotDrawn`).
+ * refused (`SolidsNotDrawn`). The `pictures` handed in lie under the drawing
+ * of their level (utils/pictureShown).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi, pictures: readonly PictureLaid[] = []): Promise<string> {
+  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, pictures);
+  return pictureSvg(layout, opts, letters);
+}
+
+/**
+ * `seenDrawingSvg`, one for each level of the page the drawing's things lie
+ * on, from the back, each as large as the whole: for what lays other things
+ * between them (presenting/printPage).
+ */
+export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<{ level: number; svg: string }[]> {
+  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi);
+  return svgOfLevels(layout, opts, letters);
+}
+
+/** The drawing laid out, its molecules in 3D drawn. */
+async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = []) {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
-  const lay = () => seenLayout(model, aromatic, style);
+  const lay = () => seenLayout(model, aromatic, style, pictures);
   const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
-  const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
-  if (drawn) await solidsImageOn(drawn, layout);
-  return createSVG(layout, opts, letters);
+  const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach);
+  for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
+  return { layout, opts };
 }
 
 /**
@@ -1268,12 +1363,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           let svg: string;
           // (the faces it carries the letters of, ready to be cut)
           await embeddableFacesReady();
+          const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true);
+            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true, undefined, laid);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
           await writeDocument(path, svg);
+          // (what lies there and is not in it: said)
+          const left = notInSvg({ ...(part ?? { pdfs: state.pdfs, sheets: state.texts.filter((t) => sheetRoom(t)) }), missing });
+          if (left) useNotices.getState().show({ id: `not-in-the-svg ${path}`, title: "Not in the SVG", text: left });
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)
@@ -1283,6 +1382,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (a MOL or RXN file - one molfile - cannot hold a set's records: what it holds off the page, said not written)
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
         if (notWritten) useNotices.getState().show({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten });
+        // (a quadruple bond, which none of these kinds of file has: how it is written, said)
+        if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"));
         // (an SD file: the properties it could not write, or wrote under another name, said)
         const properties = kind === "sdf" ? propertiesSaid(drawn) : [];
         if (properties.length) useNotices.getState().show({ id: `properties-said ${path}`, title: "Properties in the SD file", text: properties.join(" ") });
@@ -1320,6 +1421,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return;
         const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
+        quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true));
       }),
     [attempt, store],
   );

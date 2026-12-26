@@ -6,6 +6,7 @@ import {
   labelSetOf,
   type Atom as LAtom,
   type LabelBox,
+  type TextItem,
 } from "../../../../lib/chem/layout2d";
 import {
   MARK_HALF_HEIGHT,
@@ -24,10 +25,12 @@ import type { Model } from "../store/types";
 import { pointedSaid } from "../configuration/pointedSaid";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
 import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { atLevel } from "../pageGl/levels";
+import { atomLevels, markLevel } from "../utils/pageOrder";
 import { usePresence } from "../../../theme/presence";
 import { MarkHold } from "./MarkHold2D";
 import MarkBoxes2D from "./MarkBoxes2D";
-import { marksDrawn } from "./marksHeld";
+import { markAtoms, marksDrawn } from "./marksHeld";
 import { Texts2D } from "./Labels2D";
 import PageTip from "./PageTip";
 import { EITHER_SAID } from "../utils/layoutMarks";
@@ -306,6 +309,21 @@ export default function ChemMarks2D({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
     [stereoShown, markSize, opts],
   );
+  // (each on the level of the page its structure is on, so that what covers it covers them: utils/pageOrder)
+  const levels = atomLevels(model);
+  const levelOfMark = (key: string) => markLevel(key, levels, model);
+  const stereoByLevel = useMemo(() => {
+    const by = new Map<number, { texts: TextItem[]; keys: string[] }>();
+    stereoTexts.forEach((t, i) => {
+      const level = levelOfMark(stereoKeys[i]);
+      const on = by.get(level) ?? { texts: [], keys: [] };
+      by.set(level, on);
+      on.texts.push(t);
+      on.keys.push(stereoKeys[i]);
+    });
+    return [...by];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoTexts; levelOfMark: as levels and the bonds
+  }, [stereoTexts, levels, model.bonds]);
   const stereoLeaving = useMemo(() => new Set(stereoShown.filter((s) => s.leaving).map((s) => s.key)), [stereoShown]);
   // (one new since the last set fades in; the rest are set again as they are, at once)
   const stereoWere = useRef(new Set<string>());
@@ -337,19 +355,20 @@ export default function ChemMarks2D({
         if (leaving || !base) return null;
         const id = Number(key.slice(key.indexOf("-") + 1));
         return (
-          <MarkHold
-            key={`hold-${key}`}
-            of={key.startsWith("bond-") ? { bond: id } : { atom: id, kind: "stereo" }}
-            at={m}
-            halfW={(fontPx * stereoTextEms(m.text, parentheses)) / 2 / z}
-            halfH={(fontPx * MARK_HALF_HEIGHT) / z}
-            from={base}
-            em={labelFont}
-            own={ownOf(key)}
-          />
+          <group key={`hold-${key}`} userData={atLevel(levelOfMark(key))}>
+            <MarkHold
+              of={key.startsWith("bond-") ? { bond: id } : { atom: id, kind: "stereo" }}
+              at={m}
+              halfW={(fontPx * stereoTextEms(m.text, parentheses)) / 2 / z}
+              halfH={(fontPx * MARK_HALF_HEIGHT) / z}
+              from={base}
+              em={labelFont}
+              own={ownOf(key)}
+            />
+          </group>
         );
       })}
-      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} />}
+      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} atomsOf={(key) => markAtoms(key, ends)} />}
       {/* what the box pointed at says, under it: words over the page, while it is pointed at */}
       <PageTip
         at={
@@ -360,16 +379,19 @@ export default function ChemMarks2D({
         zoom={z}
         zIndexRange={Z_RANGE}
       />
-      {stereoTexts.length > 0 && (
-        <Texts2D
-          texts={stereoTexts}
-          renderOrder={STEREO_ORDER}
-          fade={false}
-          keyOf={(_, i) => stereoKeys[i]}
-          leaving={stereoLeaving}
-          arriving={stereoArriving}
-        />
-      )}
+      {stereoByLevel.map(([level, on]) => (
+        <group key={level} userData={atLevel(level)}>
+          <Texts2D
+            texts={on.texts}
+            renderOrder={STEREO_ORDER}
+            fade={false}
+            keyOf={(_, i) => on.keys[i]}
+            leaving={stereoLeaving}
+            arriving={stereoArriving}
+            away={(_, key, ink) => markAtoms(key, ends).some(ink.atom)}
+          />
+        </group>
+      ))}
     </group>
   );
 }

@@ -10,10 +10,11 @@ const invoked = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>()), invoke: invoked }));
 
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { butanol3d, FIGURE_PDF, FIGURE_PDF_OUT, FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
+import { writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { butanol3d, ETHANOL_3D, FIGURE_PDF, FIGURE_PDF_OUT, FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { style3dOf } from "../style3dOf";
-import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
+import { asSeen, lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cardBlocks, cardRect } from "../pageGl/conversationCard";
@@ -115,6 +116,21 @@ describe("a conversation's 3D structure", () => {
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
     expect(invoked).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the isotopes drawn: ethanol of one carbon-13 and an O-D has the two in 3D, and in the file written of it", async () => {
+    const plain = drawing();
+    const p = page(FRAME, {
+      atoms: [...plain.atoms.slice(0, 3).map((a) => (a.id === 1 ? { ...a, isotope: 13 } : a)), { id: 6, el: "H", isotope: 2, x: 2 + 3 * c, y: 6 + L / 2, r: 0.3 }],
+      bonds: [...plain.bonds.slice(0, 2), { id: 7, a: 3, b: 6, order: 1 }],
+    });
+    // (the O's H drawn: fourth in the block and in what the search gives, as the drawing's atoms come first)
+    const o = [0, 1, 2, 8, 4, 5, 6, 7, 3];
+    setPrograms(testPrograms({ conformers: { ...ETHANOL_3D, bonds: ETHANOL_3D.bonds.map((b) => ({ ...b, a2: o[b.a2] })), frames: ETHANOL_3D.frames.map((f) => o.flatMap((i) => f.slice(3 * i, 3 * i + 3))) } }));
+    await sent(p, make3d("atom:2"));
+    const [made] = p.doc.getState().molecules3d ?? [];
+    expect(made.atoms.map((a) => `${a.isotope ?? ""}${a.el}`)).toEqual(["13C", "C", "O", "2H", "H", "H", "H", "H", "H"]);
+    expect(writeMolfile3d(asSeen(made), made.bonds).match(/^M {2}ISO.*$/m)?.[0]).toBe("M  ISO  2   1  13   4   2");
   });
 
   it("leaves the page as it was when discarded", async () => {
@@ -340,7 +356,7 @@ describe("a step's Run", () => {
     await sent(p, { tool: "run", args: { id: `step:${p.step}` } }, { tool: "change", args: { command: "run", id: `step:${p.step}` } }, { tool: "put", args: { what: "run", id: `step:${p.step}` } });
     expect(p.tools().map((t) => [t.ok, String(t.answer).split(":")[0]])).toEqual([
       [false, "Running is the person's click"],
-      [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
+      [false, '"command" is one of "set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
     ]);
     expect(p.doc.getState().steps!.find((s) => s.id === p.step)).toEqual(before);

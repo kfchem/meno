@@ -22,6 +22,8 @@ import { noteFrames } from "../store/frameJournal";
 import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
+import { questionsThing, stepsHanded } from "./questions";
+import { withStepsGone } from "./changesSaid";
 import { addSaid, notSent, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { exchangeRows } from "./said";
@@ -113,6 +115,8 @@ export const toolsFor = (c: Pick<Conversation, "rights" | "wholePage">, looks = 
   // (of the whole page: never told of a frame - conversation/wholePage)
   tableTools(c, looks).map((t) => (c.wholePage ? { ...t, does: doesOverPage(t.does) } : t));
 
+/** What a step's questions read are sent as, once they are taken back: they are not sent again. */
+export const TAKEN_BACK = "These questions are no longer handed to this conversation: what this gave is not sent again.";
 /** What a tool's answer is sent as, once a thing it gave lies outside the frame: it is not sent again. */
 export const WITHHELD = "What this gave lies outside the frame now: it is not sent again.";
 
@@ -160,12 +164,14 @@ function going(d: WorkspaceDocument, c: Conversation, to: Receiver | null, pictu
   const s = inScope(d, scopeOf(c));
   // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
   const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
+  for (const step of stepsHanded(d, scopeOf(c), c.id)) seen.add(questionsThing(step.id));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
     if (x.by !== "tool") return { row: x, sent: x, whole: true };
     const { picture, sent: _sent, ...rest } = x;
     if (held.has(x)) return { row: x, sent: notRead(x), whole: false };
+    if (x.things?.some((t) => t.startsWith(questionsThing(0).slice(0, -1)) && !seen.has(t))) return { row: x, sent: { ...rest, answer: TAKEN_BACK }, whole: false };
     if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: c.wholePage ? WITHHELD_OF_PAGE : WITHHELD }, whole: false };
     if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
     const told = hadBy(x, to) ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
@@ -336,8 +342,9 @@ export async function answer(
       trial.done();
     }
   }
+  const before = c.page();
   const made = act(() => e.make(c, planned.plan));
-  return made.ok ? { ok: true, answer: made.value, gave: [] } : refused(made.why);
+  return made.ok ? { ok: true, answer: withStepsGone(before, c.page(), made.value), gave: [] } : refused(made.why);
 }
 
 export type Turn = {

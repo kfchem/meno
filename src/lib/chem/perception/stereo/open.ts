@@ -84,10 +84,13 @@ const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
  * The places of `g` (see the file's header): its candidates, and which configurations are read, are `g`'s. Groups are asked alike of
- * `asked`, the same structure atom for atom - the form its groups are compared in (identity's: aromatic rings as one form, end
+ * `form`, the same structure atom for atom - the form its groups are compared in (identity's: aromatic rings as one form, end
  * chalcogens shared), its atoms numbered as `g`'s, any it adds last - `g` itself where none is given.
  */
-export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
+export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
+  // (an atom alike told by its first order: a chain of many small alike pairs - a peptide's Val, Leu, Phe - is else searched every way
+  //  round, and out of steps from some thirty residues on. No order or text is read from here, only which atoms are alike)
+  const asked: SymmetryInput = { ...form, alikeByFirst: true };
   const n = g.atoms.length;
   const near: number[][] = asked.atoms.map(() => []);
   const orders = new Map<string, number>();
@@ -274,11 +277,22 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
     return rootOf;
   };
 
+  // (the places left once each centre two of whose groups are alike by themselves - an isopropyl's CH, a dendrimer's branch, a
+  //  cyclohexyl's CH, the outermost first - is taken out: idle, and before the symmetry of the whole is asked for)
+  const glanced = (all: readonly Unit[]): Unit[] => {
+    for (let now = [...all]; ; ) {
+      const t = test(heldWith(now.filter((u) => !u.read)));
+      const left = now.filter((u) => u.read || !u.doubtful || u.kind !== "centre" || !t.atAGlance(u.atoms[0]));
+      if (left.length === now.length) return now;
+      now = left;
+    }
+  };
+
   let open: Unit[] | null = null;
   let openSet: Set<Unit> | null = null;
   const settle = (): Unit[] => {
     if (open) return open;
-    const all = unitsOf();
+    const all = glanced(unitsOf());
     const orbit = orbitsOf(all);
     let now = all.filter((u) => !u.read);
     const most = asksMost(n);

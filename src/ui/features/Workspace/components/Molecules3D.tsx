@@ -28,6 +28,7 @@ import ValueChips3D from "./ValueChips3D";
 import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
 import { linkOf } from "../chem/make3d";
 import { useProtonationMark } from "../chem/protonate";
+import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
@@ -41,6 +42,9 @@ import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "
 import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
 import type { CalcInfo } from "../../../../lib/calc/output";
+import { levelOf } from "../../../../lib/doc/level";
+import { solidAt } from "../pageGl/levels";
+import { topLevelAt } from "../utils/onTop";
 import Molecule3DView, { type Split3D } from "./Molecule3DView";
 import { useConversationLit } from "./conversationLit";
 import { stereoShownOf } from "../document";
@@ -58,6 +62,8 @@ import { memberStyle } from "../utils/memberLook";
 import SuperposedChip3D from "./SuperposedChip3D";
 import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { talkAwayOf } from "../presenting/talkAway";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
 const RECENT_MS = 64;
@@ -224,8 +230,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const chosen = useEditor((s) => s.chosen3d);
   const hoveredMeasure = useEditor((s) => s.hoveredMeasure3d);
   const store = useEditorStore();
+  useOffered();
   // (how each is turned now, as each frame is drawn: a turn set this frame - a molecule let go turning on - drawn in it)
   const turnOf = useCallback((id: number) => store.getState().turns3d[id], [store]);
+  // (and how it is on its way to being another in a talk: presenting/talkAway)
+  const onTheirWay = useCallback((id: number) => talkAwayOf(store).onTheirWay?.(`molecule:${id}`) ?? null, [store]);
   const { camera, gl, invalidate } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
   // the measurements' values of every molecule, told where each is put
@@ -379,12 +388,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
       const shown = st.molecules3d.filter((m) => !hidden.has(m.id));
       ray.setFromCamera(at.set(...pointerOver(e.clientX, e.clientY, dom.getBoundingClientRect())), camera);
-      const front = frontOf(shown, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
-      if (front) return { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond };
+      // (those on the highest level of the page first, and none where something lies over it - utils/pageOrder)
+      const levels = [...new Set(shown.map(levelOf))].sort((a, b) => b - a);
       const p = pageOf(e);
-      for (let i = shown.length - 1; i >= 0; i--) {
-        const m = shown[i];
-        if (onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return { id: m.id, atom: null, bond: null };
+      for (const level of levels) {
+        const on = shown.filter((m) => levelOf(m) === level);
+        const front = frontOf(on, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
+        const met = front
+          ? { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond }
+          : [...on].reverse().find((m) => onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)])));
+        if (met) return topLevelAt(store, p) > level ? null : { atom: null, bond: null, ...("atom" in met ? met : { id: met.id }) };
       }
       return null;
     };
@@ -941,14 +954,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         const asking = [motion, surface, colourBy].find((h) => h?.state && h.state !== "given")?.state;
         const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
+          <ThingGroup key={m.id} thing={`molecule:${m.id}`}>
+          <group userData={solidAt(m.level)}>
           <Molecule3DView
-            key={m.id}
             m={m}
             style={memberStyle(style, m)}
             look={lookOf(m)}
             frame={frames[m.id] ?? 0}
             turn={turns[m.id]}
             turnOf={turnOf}
+            onTheirWay={onTheirWay}
             glide={glide}
             pale={paler.has(m.id)}
             chipRow={chipRows.get(m.id)}
@@ -980,6 +995,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             onHoverAtom={on.onHoverAtom}
             drawingChanged={!!remake && changedSince.has(m.id)}
             onMenu={on.onMenu}
+            offered={offeredWords(m)}
+            onOrders={on.onOrders}
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}
@@ -1020,6 +1037,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
               ) : undefined
             }
           />
+          </group>
+          </ThingGroup>
         );
       })}
       {/* each stack's chip, below the one it shows: the stack's, kept as its molecules go over one to the next */}
@@ -1046,8 +1065,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         <SuperposedChip3D key={`superposed-${of[0].superposed!.id}`} laid={of} frames={frames} glide={glide} open={of.some((m) => hovered?.id === m.id || sel3d.has(m.id))} />
       ))}
       {receding.map(({ m, turn, frame, start }) => (
+        <group key={`receding-${m.id}-${start}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`receding-${m.id}-${start}`}
           m={m}
           style={memberStyle(style, m)}
           pale={isPaler(m)}
@@ -1068,10 +1087,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           swap={{ dir: "out", start }}
           onSwapped={() => setReceding((r) => r.filter((x) => x.start !== start || x.m !== m))}
         />
+        </group>
       ))}
       {leaving.map(({ m, turn, frame, split }) => (
+        <group key={`leaving-${m.id}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`leaving-${m.id}`}
           m={m}
           style={memberStyle(style, m)}
           pale={isPaler(m)}
@@ -1092,6 +1112,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           stereoShown={null}
           stereoFont={stereoFont}
         />
+        </group>
       ))}
       <ValueChips3D board={board} drawn={valuesDrawn} />
     </group>

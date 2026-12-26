@@ -30,13 +30,14 @@ import type { PictureToAdd } from "./ui/features/Workspace/store/types";
 import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
+import { closedByKey, isCloseTabKey } from "./lib/doc/closeTab";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { useNamesBeingWritten } from "./lib/doc/beingWritten";
-import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
+import { editFromMenu, editMenuState, fieldStep, tellCloseMenu, tellEditMenu, watchCloseMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
-import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
+import { openEachOnce, saverAsOf, saverOf, setTabsListed, slidesPdfOf } from "./lib/doc/savers";
 import { useFilesAsked } from "./ui/layouts/commands";
 import { isBlankDocument, type WorkspaceDocument } from "./ui/features/Workspace/document";
 import { workspaceProblem } from "./ui/features/Workspace/utils/workspace";
@@ -830,11 +831,16 @@ export default function App() {
       dispatch({ type: "ADD_TAB", tab: viewRegistry.workspace.create("Workspace") });
     },
     openFiles: pickFiles,
-    // (the tab in front's document, where its kind keeps one: Undo's, as the keys')
-    doc: state.activeId && state.tabsById[state.activeId] ? getDocument(state.tabsById[state.activeId]) : undefined,
+    // (the tab in front's document, where its kind keeps one: Undo's, as the keys'. Got as it is asked for, never held here: what the app's
+    //  first drawing made - `getDocument` itself - lasts as long as the app, and all of that drawing with it: the first page's document,
+    //  its whole history, would stay after the page was closed)
+    get doc() {
+      const front = state.activeId ? state.tabsById[state.activeId] : undefined;
+      return front && getDocument(front);
+    },
     // (the workspace in front, as Ctrl/Cmd+S saves it)
     ...(state.activeId && state.tabsById[state.activeId]?.content.kind === "workspace"
-      ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.() }
+      ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.(), slidesPdf: () => slidesPdfOf(state.activeId!) }
       : {}),
     openByKind: async (kind: TabKind, opts?: { label?: string }) => {
       // There is one Settings tab: asking again brings it to the front. (Opened, it is the user's first action, where nothing came before it: lib/firstAction.)
@@ -863,6 +869,32 @@ export default function App() {
   const ctlNow = useRef(ctl);
   ctlNow.current = ctl;
   useEffect(() => useSettingsAsked.subscribe(() => void ctlNow.current.openByKind?.("settings", { label: "Settings" })), []);
+
+  // Cmd+W, Ctrl+W on Windows and Linux: the tab in front closed as its × closes it; with one tab, the window's, as it was
+  // (lib/doc/closeTab). Whether the key was taken.
+  const closeByKey = (): boolean => {
+    const s = stateRef.current;
+    const closes = closedByKey(s.tabOrder.length, pendingClose != null || !!document.querySelector?.('[aria-modal="true"]'));
+    if (closes === "tab" && s.activeId) ctlNow.current.close(s.activeId);
+    else if (closes === "window" && IS_MAC) void getCurrentWindow().close().catch(() => {});
+    return closes !== "window";
+  };
+  const closeByKeyNow = useRef(closeByKey);
+  closeByKeyNow.current = closeByKey;
+  useEffect(() => {
+    if (!isTauri()) return;
+    if (IS_MAC) return watchCloseMenu(() => void closeByKeyNow.current());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isCloseTabKey(e) || !closeByKeyNow.current()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+  useEffect(() => {
+    if (isTauri() && IS_MAC) tellCloseMenu(state.tabOrder.length);
+  }, [state.tabOrder.length]);
   // (files asked to be opened from inside a view - a workspace file dropped onto a canvas - as Open opens them)
   const openFilesRef = useRef(openFiles);
   openFilesRef.current = openFiles;

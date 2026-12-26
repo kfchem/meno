@@ -7,13 +7,13 @@
 import type { EditorState } from "../store/types";
 
 export type Pointed = {
-  kind: "atom" | "bond" | "conversation" | "push" | "arrow" | "caption" | "wire" | "step" | "set" | "plus" | "molecule3d" | "slide" | "ink" | "cycle" | "shape" | "picture" | "text" | "pdf";
+  kind: "atom" | "bond" | "conversation" | "push" | "arrow" | "caption" | "wire" | "step" | "set" | "plus" | "molecule3d" | "slide" | "ink" | "cycle" | "shape" | "unit" | "picture" | "text" | "pdf";
   id: number;
 };
 
 type Under = Pick<
   EditorState,
-  | "hovered" | "hoveredConversation" | "hoveredPush" | "hoveredArrow" | "hoveredCaption" | "hoveredWire" | "hoveredStep" | "hoveredSet" | "chosenSet" | "hoveredPlus" | "hovered3d" | "hoveredSlide" | "hoveredInk" | "hoveredCycle" | "hoveredShape" | "hoveredPicture" | "hoveredText" | "hoveredPdf"
+  | "hovered" | "hoveredConversation" | "hoveredPush" | "hoveredArrow" | "hoveredCaption" | "hoveredWire" | "hoveredStep" | "hoveredSet" | "chosenSet" | "hoveredPlus" | "hovered3d" | "hoveredSlide" | "hoveredInk" | "hoveredCycle" | "hoveredShape" | "hoveredPicture" | "hoveredMark" | "hoveredText" | "hoveredPdf"
   | "relations" | "arrows" | "captions" | "wires" | "steps" | "sets" | "openStep" | "pluses" | "slides" | "inks" | "cycles" | "shapes" | "pictures" | "texts" | "pdfs"
 >;
 
@@ -36,6 +36,8 @@ export function pointedAt(st: Under): Pointed | null {
     ["ink", there(st.hoveredInk, st.inks)],
     ["cycle", there(st.hoveredCycle, st.cycles)],
     ["shape", there(st.hoveredShape, st.shapes)],
+    // (a repeat unit's brackets: they alone - docs/EDITOR-2D.md, *Brackets round a repeat unit*)
+    ["unit", st.hoveredMark && "unit" in st.hoveredMark ? st.hoveredMark.unit : null],
     ["picture", there(st.hoveredPicture, st.pictures)],
     ["text", there(st.hoveredText, st.texts.filter((t) => t.at))],
     ["pdf", there(st.hoveredPdf, st.pdfs)],
@@ -52,7 +54,8 @@ export function deletePointed(st: EditorState, { kind, id }: Pointed): void {
     // (it and what was said with it - not while it talks)
     conversation: () => st.removeConversation(id),
     push: () => st.removePush(id),
-    arrow: () => (st.removeArrow(id), st.setHoveredArrow(null)),
+    // (of one with several heads, on the line to one of them alone: that head)
+    arrow: () => (st.hoveredHead != null ? st.removeArrowHead(id, st.hoveredHead) : st.removeArrow(id), st.setHoveredArrow(null)),
     caption: () => st.removeCaption(id),
     wire: () => st.removeWire(id),
     step: () => st.removeStep(id),
@@ -64,6 +67,7 @@ export function deletePointed(st: EditorState, { kind, id }: Pointed): void {
     // (what lay on it left where it is, the words of its arrows free text: lib/chem/cycle)
     cycle: () => st.removeCycle(id),
     shape: () => st.removeShape(id),
+    unit: () => st.putMark({ unit: id }, null),
     picture: () => st.removePicture(id),
     text: () => st.removeTexts([id]),
     pdf: () => st.removePdf(id),

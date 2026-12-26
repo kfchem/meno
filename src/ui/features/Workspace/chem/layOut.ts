@@ -10,6 +10,7 @@
 import { layout2D, type Layout2D, type LayoutInput, type WithoutForms } from "../../../../lib/layout/engine";
 import { laidOutChecked, type LaidOut } from "../../../../lib/layout/many";
 import { layoutAround, type Around, type FixedDrawing } from "../../../../lib/layout/around";
+import { foldedToward, type ShapeAsked } from "../../../../lib/layout/foldToward";
 import { keptWorker, NotInTime, type Asking, type KeptWorker } from "../../../../lib/work/keptWorker";
 
 /**
@@ -96,6 +97,12 @@ export function layOutAhead(input: LayoutInput, signal?: AbortSignal): () => Pro
 export function layOutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing, signal?: AbortSignal): Promise<Around> {
   if (typeof Worker === "undefined") return Promise.resolve().then(() => layoutAround(input, part, fixed));
   return asking<{ around: Around }>(drawing, { around: { input, part: [...part], fixed } }, { signal }).then((a) => a.around);
+}
+
+/** A structure's layout folded toward a shape (lib/layout/foldToward `foldedToward`), off the drawing's thread as `layOut` lays it out; null where it does not fold to it. */
+export function layOutToward(input: LayoutInput, laid: Layout2D, shape: ShapeAsked, signal?: AbortSignal): Promise<Layout2D | null> {
+  if (typeof Worker === "undefined") return Promise.resolve().then(() => foldedToward(input, laid, shape));
+  return asking<{ folded: Layout2D | null }>(drawing, { toward: { input, laid, shape } }, { signal }).then((a) => a.folded);
 }
 
 /** How many structures go to a worker at a time: enough that a message's cost is nothing beside them, few enough that the workers finish together. */

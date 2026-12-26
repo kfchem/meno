@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { acsWorldOptions } from "../../../../lib/chem/acs";
 import { drawingUnder } from "../components/drawingUnder";
 import { NOTES_HIT_PX } from "../utils/molecule3d";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
@@ -46,6 +47,14 @@ describe("which takes a press where a member lies over its set's tab or edge", (
     expect(onBond.y).toBeGreaterThan(-band);
     expect(drawingUnder(atoms, [], null, onBond)).toBe(false);
     expect(takes(page, onBond.x, onBond.y)).toBeNull();
+  });
+
+  it("a quadruple bond over the outermost of its four lines, where a triple bond takes none", () => {
+    const pair = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 4, y: 0 }];
+    const outermost = { x: 2, y: 1.5 * acsWorldOptions([], []).tripleOffsetPx };
+    const on = (b: { order: number; quadruple?: boolean }, p = outermost) => drawingUnder(pair, [{ a: 1, b: 2, ...b }], null, p);
+    expect([on({ order: 3, quadruple: true }), on({ order: 3 }), on({ order: 1, quadruple: true })]).toEqual([true, false, false]);
+    expect(on({ order: 3, quadruple: true }, { x: 2, y: 1.2 * outermost.y })).toBe(false);
   });
 
   it("the tab still takes a press - and drags the set - wherever nothing of a member lies on it", () => {

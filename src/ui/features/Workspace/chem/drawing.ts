@@ -10,6 +10,10 @@
  * (and H) that say it.
  */
 import { isEndOn } from "../../../../lib/chem/layout2d";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { labelRead, placedAbbreviation, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import type { AbbreviationStructure } from "../../../../lib/chem/molecule";
 import type { WriterModel } from "../../../../lib/chem/molWriter";
 import { readStereo, unsureStereo, wedgesForFlat, wedgesRead } from "../../../../lib/layout/drawn";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
@@ -20,14 +24,39 @@ import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perce
 import type { Bond, Model } from "../store/types";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
-import { degrees, drawingOf, narrowEnd, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
+import { degrees, drawingOf, narrowEnd, readAs, statedHydrogens, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
 import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
+import { boundAt } from "../../../../lib/chem/perception/faceOn";
+import { valenceCounts, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import * as ownMath from "../../../../lib/ownMath";
 import { leftInLine } from "../../../../lib/chem/openAtLabel";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
-export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+export { degrees, drawingOf, narrowEnd, readAs, readIn, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+
+/**
+ * What its bonds take of an atom's valence, as its hydrogens are counted (lib/chem/perception/hydrogens `valenceCounts`): what a new bond
+ * has to find room beside (`canTakeBond`). A carbon of a ferrocene's ring drawn with a line to the iron has room for a group; H3N-BH3's
+ * nitrogen, its pair lent by a plain line (lib/chem/perception/plainPair), has room for three.
+ */
+export function valenceTakenAt(
+  id: number,
+  model: { atoms: readonly { id: number; x?: number; y?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical; valence?: number }[]; bonds: readonly (Omit<DrawingBond, "order" | "id"> & { order?: number })[] },
+): number {
+  const at = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const i = at.get(id);
+  if (i == null) return 0;
+  const stated = statedHydrogens(model);
+  const { sum } = valenceCounts(
+    model.atoms.map((a) => ({ el: readAs({ el: a.el ?? "C", abbrev: a.abbrev }), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
+    model.bonds.flatMap((b) => {
+      const [p, q] = [at.get(b.a), at.get(b.b)];
+      return p == null || q == null ? [] : [{ ...b, order: b.order ?? 1, a: p, b: q, ...boundAt(b, at) }];
+    }),
+  );
+  return Math.round(sum[i]);
+}
 
 /**
  * Where a wedge or hashed wedge freshly given to bond `b` of `model` is narrow, by atom id (docs/EDITOR-2D.md, *Where a fresh wedge is
@@ -205,6 +234,8 @@ export function withWedgeChange(b: Bond, c: WedgeChange): Bond {
  * hashes, it would be read as stating the centre at its wide end, a configuration never drawn.
  */
 export function wedgesExchanged(model: Model, ids: ReadonlySet<number>): WedgeChange[] {
+  // (none of them drawn as more than a line: nothing to exchange, and the drawing not read for it)
+  if (!model.bonds.some((b) => ids.has(b.id) && ((b.stereo && b.stereo !== "none") || b.display))) return [];
   const stating = wedgesStating(model);
   return wedgesTurned(model, model.bonds.flatMap((b) => {
     const s = ids.has(b.id) ? stating.get(b.id) : undefined;
@@ -280,6 +311,44 @@ function endOnPairs(model: Model): { back: number; at: Model["atoms"][number] }[
 }
 
 /**
+ * `model` for a reader that knows only wedges, each label whose group Meno
+ * draws with centres shown in perspective - a sugar's chair, a cage - made to
+ * hold that group with a wedge at each: written out of its label, the group
+ * would lay its atoms down flat and say none of them. Any other label as it is.
+ */
+function groupsSaidFlat(model: Model): Model {
+  const besideOf = standingBeside(model);
+  const atoms = model.atoms.map((a) => {
+    if (a.abbrev || isElementSymbol(a.el)) return a;
+    // (the label as it is read on its bonds, turned round on a bond's left: the file writer's own reading)
+    const toward = besideOf(a.id);
+    if (!labelRead(a, toward)?.atoms.some((x) => x.tetra)) return a;
+    const s = placedAbbreviation(a, toward.length > 1 ? toward : (toward[0] ?? null), NOMINAL_BOND_LENGTH);
+    return s?.atoms.some((x) => x.stereoCentre) ? { ...a, abbrev: saidFlat(s, toward) } : a;
+  });
+  return atoms.some((a, i) => a !== model.atoms[i]) ? { ...model, atoms } : model;
+}
+
+/** A group placed, with the wedges - and the H's drawn for them - that say the centres its perspective shows; none on its bonds out, which go `toward`. */
+function saidFlat(s: AbbreviationStructure, toward: readonly { x: number; y: number }[]): AbbreviationStructure {
+  const n = s.atoms.length;
+  const at = (k: number) => s.attach[k] ?? s.attach[0] ?? 0;
+  const { atoms, bonds } = drawingOf({
+    atoms: [...s.atoms.map((x, i) => ({ ...x, id: i, r: 0.9 })), ...toward.map((p, k) => ({ x: p.x, y: p.y, id: n + k, r: 0.9, el: "C" }))],
+    bonds: [...s.bonds.map((b, k) => ({ ...b, id: n + toward.length + k, a: b.a1, b: b.a2 })), ...toward.map((_, k) => ({ id: -1 - k, a: n + k, b: at(k), order: 1 as const }))],
+  });
+  const flat = wedgesForFlat(atoms, bonds, undefined, toward.map((_, k) => [n + k, at(k)]));
+  const hydrogen = new Map(flat.hydrogens.map((h, k) => [h.on, n + k]));
+  const out = [...s.bonds, ...flat.hydrogens.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 as const }))];
+  for (const w of flat.wedges) {
+    const to = w.to === -1 ? hydrogen.get(w.from) : w.to;
+    const k = out.findIndex((b) => (b.a1 === w.from && b.a2 === to) || (b.a2 === w.from && b.a1 === to));
+    if (k >= 0) out[k] = { ...out[k], stereo: w.stereo, narrow: w.from };
+  }
+  return { ...s, atoms: [...s.atoms, ...flat.hydrogens.map((h) => ({ el: "H", x: h.at.x, y: h.at.y }))], bonds: out };
+}
+
+/**
  * The structure for a reader that knows only wedges: as it is, each line
  * read as a wedge written as that wedge (`statedAsWedges`), and for each
  * centre a perspective drawing shows, a wedge that says it - on a bond out
@@ -287,13 +356,14 @@ function endOnPairs(model: Model): { back: number; at: Model["atoms"][number] }[
  * the atoms there are keep their places in a MOL file). A ring drawn in
  * perspective with no depth, recognised as one (lib/chem/perception/projection/depth), is
  * such a drawing too: a drawing with no depth and no ring is passed on as
- * it is, unread. `recognised` false leaves those out, for a reader that
+ * it is, unread - and so is a label's group (`groupsSaidFlat`).
+ * `recognised` false leaves those out, for a reader that
  * asks nothing of stereochemistry (the valence marks): reading every ring
  * of a page is not done on the page's own thread for nothing.
  */
 export function forFlatReaders(drawnGiven: Model, recognised = true): WriterModel {
   // (each line read as stating a centre written as the wedge it states: the reading the page labels, the one reading)
-  const given = statedAsWedges(drawnGiven);
+  const given = recognised ? groupsSaidFlat(statedAsWedges(drawnGiven)) : statedAsWedges(drawnGiven);
   if (!given.atoms.some((a) => a.z != null) && !(recognised && holdsRing(given))) return given;
   const drawn = drawingOf(given);
   // (each centre a perspective drawing shows written from what the drawing keeps, where it keeps any - 3D and the files take the

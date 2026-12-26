@@ -32,7 +32,7 @@ startIconPictures();
 // What the window does for itself in the background waits for the hands to rest (lib/core/calm)
 watchInput();
 
-// Enumerate's products made in a worker of their own (workflow/enumerateOff): named here, where no worker's code reaches
+// Enumerate's products, and Check structures on many drawings, made in a worker of their own (workflow/enumerateOff): named here, where no worker's code reaches
 enumerateWorkerMade(() => new Worker(new URL("./ui/features/Workspace/workflow/enumerateWorker.ts", import.meta.url), { type: "module" }));
 
 // A touchpad's pinch comes as the wheel with Ctrl held: what is pinched

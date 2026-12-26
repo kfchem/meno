@@ -1,9 +1,10 @@
 /**
  * A ring drawn by its size, typed as a number in Quick Add's field
  * (docs/EDITOR-2D.md, *A ring by its size*): a ring of carbons fused on a
- * bond, or joined to an atom by a bond of its own - a regular polygon,
- * every side a bond long - or on its own where nothing is aimed at, laid
- * out as Clean-up lays that ring out alone (utils/quickAddSmiles
+ * bond, or joined to an atom by a bond of its own, or with the atom itself
+ * in it (*Spiro ring of 5*; *Ring of 5 with this atom* on a chain) - a
+ * regular polygon, every side a bond long - or on its own where nothing is
+ * aimed at, laid out as Clean-up lays that ring out alone (utils/quickAddSmiles
  * `layRing`). The number typed is read, named and offered as the
  * dictionary's molecules are (chem/resolve `ringReading`); it is no
  * template, nor a key.
@@ -11,15 +12,15 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
-import { canTakeBond, valenceOrder, type Radical } from "../../../../lib/chem/perception/hydrogens";
+import { canTakeBond, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { readAs } from "../chem/drawing";
+import { readAs, valenceTakenAt } from "../chem/drawing";
 import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
 type Drawing = {
   atoms: readonly { id: number; x: number; y: number; magnified?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical }[];
-  bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean }[];
+  bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; quadruple?: true; endpoints?: number[]; attach?: "all" | "any" }[];
 };
 
 /** How far a regular ring of `n`, its sides `side` long, has its corners from its middle. */
@@ -53,8 +54,9 @@ export type RingJoined = {
  * drawn already that a new bond of it goes to has no room for it - a carbon of four bonds, an O of two: an
  * element whose usual valence its bonds fill, with no H left for each new bond to take the place of
  * (lib/chem/perception/hydrogens `canTakeBond`), or a label that is no element's symbol (an
- * abbreviation, an R) with a bond already. An element whose bonds are not counted so - a metal - takes
- * any. Said in the field, as a SMILES it cannot read is.
+ * abbreviation, an R) with a bond already, or given two. An element whose bonds are not counted so - a
+ * metal - takes any. Said in the field, as a SMILES it cannot read is: of a ring the atom itself is in,
+ * which is two bonds more, that it has no room for two.
  */
 export function joinRefused(drawing: Drawing, made: RingJoined): string | null {
   const added = new Map<number, number>();
@@ -65,13 +67,14 @@ export function joinRefused(drawing: Drawing, made: RingJoined): string | null {
     // (the atom as a reader of elements takes it: a group held under an element's symbol - a typed Pr, propyl - is that group)
     const atom = x as { el: string; abbrev?: unknown };
     const mine = drawing.bonds.filter((b) => b.a === id || b.b === id);
+    const noRoom = `${x.el} has no room for ${more > 1 ? "two more bonds" : "another bond"}`;
     if (!isElementSymbol(readAs(atom))) {
-      if (mine.length) return `${x.el} has no room for another bond`;
+      if (mine.length + more > 1) return noRoom;
       continue;
     }
-    const sum = mine.reduce((t, b) => t + valenceOrder({ order: b.order ?? 1, dative: b.dative, coordination: b.coordination, hydrogen: b.hydrogen }, x.el), 0);
+    const sum = valenceTakenAt(id, drawing);
     // (each new bond but the last taken as had: the last must still find room)
-    if (!canTakeBond(readAs(atom), sum + more - 1, x.charge ?? 0, x.radical)) return `${x.el} has no room for another bond`;
+    if (!canTakeBond(readAs(atom), sum + more - 1, x.charge ?? 0, x.radical)) return noRoom;
   }
   return null;
 }
@@ -271,10 +274,10 @@ export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side
   return { way, side: bondLengthFrom(drawing.atoms, atomId) };
 }
 
-/** How far what is joined to an atom keeps from what is drawn, where there is room for it, in bond lengths: nearer crowds it (as utils/ringsByHand has it). */
+/** How far what is joined to an atom, or a ring drawn through it, keeps from what is drawn, where there is room for it, in bond lengths: nearer crowds it (as utils/ringsByHand has it). */
 const CLEAR = 0.5;
 
-/** How a new bond out of an atom is turned out of the middle of its room where what it brings would crowd something there: by steps of this, in radians. */
+/** How a new bond out of an atom is turned out of the middle of its room where what it brings would crowd something there, and a ring drawn through the atom out of the middle of its own: by steps of this, in radians. */
 const TURN = Math.PI / 36;
 
 /** How near a bond of the atom's a new one is turned at the most, in radians. */
@@ -389,4 +392,94 @@ export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoi
   }
   if (!best) return null;
   return { atoms: best.corners, bonds: [{ a: { id: atomId }, b: { new: 0 } }, ...best.corners.map((_, k) => ({ a: { new: k }, b: { new: (k + 1) % n } }))] };
+}
+
+/**
+ * How much room a ring through an atom has, its corners `corners`, that atom the first, its middle `middle`: how near its new atoms
+ * and its sides come to the atoms and the bonds drawn round it (`near`, the atom itself and its bonds left out; an atom it is bonded
+ * to counted by the new atoms alone, the sides out of one atom being near each other as they leave it) - none where a bond drawn
+ * crosses it, or an atom drawn lies in it.
+ */
+function roomRound(near: { atoms: readonly (Pt & { bonded: boolean })[]; bonds: readonly (readonly [Pt, Pt])[] }, corners: readonly Pt[], middle: Pt): number {
+  const n = corners.length;
+  const apothem = fromLine(middle, corners[0], corners[1]);
+  let least = Infinity;
+  for (const a of near.atoms) {
+    if (ownMath.hypot(a.x - middle.x, a.y - middle.y) < apothem) return 0;
+    for (let k = 0; k < n; k++) {
+      if (k > 0) least = Math.min(least, ownMath.hypot(a.x - corners[k].x, a.y - corners[k].y));
+      if (!a.bonded) least = Math.min(least, fromLine(a, corners[k], corners[(k + 1) % n]));
+    }
+  }
+  for (const [p, q] of near.bonds)
+    for (let k = 0; k < n; k++) {
+      if (cross(p, q, corners[k], corners[(k + 1) % n])) return 0;
+      if (k > 0) least = Math.min(least, fromLine(corners[k], p, q));
+    }
+  return least;
+}
+
+/**
+ * A regular ring of `n` that atom `atomId` is itself in, a bond long each side - spiro, where the atom is in a ring already: the atom
+ * one of its corners, the rest new carbons, so two new bonds of the atom's. It stands in the room a bond out of the atom goes into
+ * (`bondOutOf`: outside the atom's rings, else the widest), its middle on the middle of that room, so that its two bonds leave as much
+ * on either side of them. Where a new atom or bond would come nearer than `CLEAR` to what is drawn there, it is turned about the atom,
+ * no further than clears it; where nothing clears it there, it goes into another room, and failing that where it is freest. It never
+ * closes on an atom drawn already, as a ring fused does (`joined`): that would be another compound. Null where it would lie on what is
+ * drawn wherever it went, and where there is no such atom.
+ */
+export function ringThroughAtom(drawing: Drawing, atomId: number, n: number): RingJoined | null {
+  const x = drawing.atoms.find((a) => a.id === atomId);
+  const out = bondOutOf(drawing, atomId);
+  if (!x || !out) return null;
+  const { way, side } = out;
+  const r = ringRadius(n, side);
+  const at = new Map(drawing.atoms.map((a) => [a.id, a]));
+  const own = drawing.bonds.filter((b) => b.a === atomId || b.b === atomId);
+  const bonded = new Set(own.map((b) => (b.a === atomId ? b.b : b.a)));
+  // (what lies within reach of it wherever it is turned)
+  const reach = 2 * r + side;
+  const near = {
+    atoms: drawing.atoms.flatMap((a) => (a.id !== atomId && ownMath.hypot(a.x - x.x, a.y - x.y) <= reach ? [{ x: a.x, y: a.y, bonded: bonded.has(a.id) }] : [])),
+    bonds: drawing.bonds.flatMap((b) => {
+      const p = at.get(b.a);
+      const q = at.get(b.b);
+      return p && q && b.a !== atomId && b.b !== atomId && fromLine(x, p, q) <= reach ? [[p, q] as const] : [];
+    }),
+  };
+  // the rooms round the atom, each its middle and how wide: the one a bond out of it goes into first, then the widest
+  const ways = [...bonded]
+    .flatMap((id) => at.get(id) ?? [])
+    .filter((p) => ownMath.hypot(p.x - x.x, p.y - x.y) > 1e-9)
+    .map((p) => ownMath.atan2(p.y - x.y, p.x - x.x))
+    .sort((p, q) => p - q);
+  const rooms = ways.map((t, i) => {
+    const wide = (i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - t;
+    return { mid: t + wide / 2, wide };
+  });
+  if (!rooms.length) rooms.push({ mid: way, wide: 2 * Math.PI });
+  const off = (g: { mid: number }) => 1 - ownMath.cos(g.mid - way);
+  rooms.sort((p, q) => Number(off(q) < 1e-9) - Number(off(p) < 1e-9) || q.wide - p.wide);
+  const corner = Math.PI - (2 * Math.PI) / n;
+  let best: { corners: Pt[]; room: number } | null = null;
+  for (const g of rooms) {
+    // (how far it may turn, its two bonds staying between the bonds on either side of the room)
+    const slack = (g.wide - corner) / 2;
+    if (slack <= 0) continue;
+    for (let k = 0; k * TURN < slack; k++)
+      for (const turned of k ? [k * TURN, -k * TURN] : [0]) {
+        const t0 = g.mid + turned;
+        const c = { x: x.x + r * ownMath.cos(t0), y: x.y + r * ownMath.sin(t0) };
+        const corners = Array.from({ length: n }, (_, i) => {
+          const t = t0 + Math.PI + (i * 2 * Math.PI) / n;
+          return { x: c.x + r * ownMath.cos(t), y: c.y + r * ownMath.sin(t) };
+        });
+        const room = Math.min(roomRound(near, corners, c), CLEAR * side);
+        if (!best || room > best.room + 1e-9 * side) best = { corners, room };
+      }
+  }
+  if (!best || best.room <= SAME_ATOM * side) return null;
+  const atoms = best.corners.slice(1);
+  const end = (i: number): RingEnd => (i % n === 0 ? { id: atomId } : { new: (i % n) - 1 });
+  return { atoms, bonds: best.corners.map((_, i) => ({ a: end(i), b: end(i + 1) })) };
 }

@@ -299,7 +299,7 @@ export function centreWithin(b: Box, f: Box): boolean {
 }
 
 /** What a page is made of, as `pageStructuresOf` is given it: each thing's kind and box (lib/pdf/figures `PageObject`), and the words a box of it holds, where words are known. */
-export type PageMade = { objects: readonly PageObject[]; wordsIn?: (box: Box) => string; boldIn?: (box: Box) => boolean };
+export type PageMade = { objects: readonly PageObject[]; wordsIn?: (box: Box) => string; boldIn?: (box: Box) => boolean; blanksIn?: (box: Box) => Blanks };
 
 /**
  * Every structure on a page: each figure of it (`figures`, as lib/pdf/figures
@@ -334,7 +334,7 @@ export function pageStructuresOf(
     structures.push(...checked);
     marks.push(read.marks);
     // (the compounds' numbers by them: of the words the figure's drawing holds, and the page's own words within it)
-    const ownWords = made.wordsIn ? wordsJoined(own.map((o) => ({ text: made.wordsIn!(o.box), box: o.box, ...(made.boldIn ? { bold: made.boldIn(o.box) } : {}) })), read.words) : [];
+    const ownWords = made.wordsIn ? wordsJoined(own.map((o) => ({ text: made.wordsIn!(o.box), box: o.box, ...(made.boldIn ? { bold: made.boldIn(o.box) } : {}), ...(made.blanksIn ? { blanks: made.blanksIn(o.box) } : {}) })), read.words) : [];
     labels.push(...compoundLabelsOf(checked, [...read.words, ...ownWords], read.marks));
   });
   return { structures, marks, labels };
@@ -495,11 +495,23 @@ const NUMBER = /^S?\d{1,3}[a-z]{0,2}['\u2032]*$/;
 const SUPPORTING = /^(?:.*-)?S\d/;
 /** A Roman numeral of two letters or more, II to XXXIX, with its letter: IV, XIIa - a lone I, V or X is an element's symbol or a variable's name. */
 const ROMAN = /^(?=[IVX]{2})X{0,3}(IX|IV|V?I{0,3})[a-z]?$/;
+/** An amount or an ordinal set with no space, never a compound's number: 5ml, 10mg, 3eq, 2nd. (A 2h may be either: `mayBeHours`.) */
+const AMOUNT = /^\d+(?:ml|mg|kg|cm|mm|nm|pm|eq|st|nd|rd|th)$/;
+/**
+ * Whether a number set plainly may be hours with no space, "2h", as well as the eighth compound of its family: it is taken for the compound's
+ * only where `text` - its figure's words, its page's - names another of the family, a 2a or a 2g.
+ */
+export function mayBeHours(label: string, text: string): boolean {
+  const family = /^(\d{1,3})h$/.exec(label);
+  return !!family && !new RegExp(`(?<![\\p{L}\\p{N}.])${family[1]}[a-gi-z](?![\\p{L}\\p{N}])`, "u").test(text);
+}
 /** The mark of an enantiomer, a racemate or a sign of rotation before a number, with its dash: ent-21, rac-3, (+)-12, (-)-12, (\u00b1)-5. */
 const MARK = /^(ent|rac|\([+\-\u2212\u2013\u00b1]\))[-\u2010\u2013]/;
 
+/** Whether a word's box begins, or ends, with a blank, which what it says leaves out: "alcohol " before a "12" of its own. */
+export type Blanks = { before: boolean; after: boolean };
 /** A word on a page: what it says, and where it lies, in the page's points from its top left - and, where its font says, whether it is set bold. */
-export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[] };
+export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[]; blanks?: Blanks };
 
 /**
  * A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies;
@@ -575,7 +587,7 @@ export function labelText(text: string): string | null {
   if (t.endsWith(")")) t = t.slice(0, -1);
   const mark = MARK.exec(t);
   const rest = mark ? t.slice(mark[0].length) : t;
-  if (!NUMBER.test(rest) && !ROMAN.test(rest)) return null;
+  if ((!NUMBER.test(rest) && !ROMAN.test(rest)) || AMOUNT.test(rest)) return null;
   return `${mark ? `${mark[1].replace(/[\u2212\u2013]/g, "-")}-` : ""}${rest.replace(/\u2032/g, "'")}`;
 }
 
@@ -618,6 +630,8 @@ const YIELD_OR_RATIO = /^[<>~≤≥]?\s*\d+(\.\d+)?\s*(%|:\s*\d)/;
 
 /** A title's line: a display item's or an entry's name and its number at its head - "Scheme 3. Synthesis of 12", "Table 1", "entry 4". */
 const TITLE = new RegExp(`^(${DISPLAY_ITEMS}|entry|entries|steps?)\\.?\\s*[S\\d]`, "i");
+/** A title that says what is done, its number the product's wherever that is drawn: "Synthesis of X (6)", "Total synthesis of X (6)", "Conversion of 4 to X (6)". */
+const MADE_TITLE = /^(?:\p{L}+\s+){0,2}(?:synthes[ie]s|preparations?|formations?|conversions?|reductions?|oxidations?|routes?|access|approach(?:es)?|transformations?|isolations?)\s+(?:of|to|towards?|from|into)\b/iu;
 /** How many words a name before a number in parentheses may be - "alkaloid (12)", "methyl ester (4b)" - more, and it is a sentence. */
 const NAME_WORDS = 4;
 
@@ -638,7 +652,7 @@ type CaptionShape = "alone" | "spaced" | "head" | "named" | "bold-run";
 export function captionOf(raw: string): { label: string; from: number; to: number; shape: Exclude<CaptionShape, "bold-run"> } | null {
   const lead = raw.length - raw.trimStart().length;
   const s = raw.trim();
-  if (!s || TITLE.test(s)) return null;
+  if (!s || TITLE.test(s) || MADE_TITLE.test(s)) return null;
   const whole = labelText(s);
   if (whole) return { label: whole, from: lead, to: lead + s.length, shape: "alone" };
   // (single characters set apart: "1 2" for 12, "1 2 a" for 12a - whether they are set tight enough to be one is the figure's to say)
@@ -681,8 +695,8 @@ const VARIABLE_AFTER_SPACE = /^(R|X|Y|Z|Ar)[\d'′]{0,2}\s*([=:\-–−]|$)/;
 const NAME_AFTER_SPACE = /^[A-Z][a-z]{3,}/;
 /** A display item's or an entry's word after the number: "12 Scheme 2" is no caption. */
 const ITEM_AFTER = new RegExp(`^(${DISPLAY_ITEMS}|entry|entries|steps?)\\b`, "i");
-/** A method's or a condition's single capital letter before the number, then a comma and the yield: "B 12, 80%". */
-const LETTER_BEFORE = /^([A-Z])(\s+)(\S+?),\s*(.*)$/s;
+/** A method's or a condition's single capital letter before the number, then a comma and the yield: "B 12, 80%" - not L, a ligand's: "L 4, 80%". */
+const LETTER_BEFORE = /^([A-KM-Z])(\s+)(\S+?),\s*(.*)$/s;
 
 /**
  * The shapes of a caption `captionOf` reads where the number heads its line with no comma, colon or parenthesis after it, tried after
@@ -726,6 +740,8 @@ const CAPTION_SIDE = 0.5;
 const CAPTION_NEAR = 1;
 /** Which lines of a word under a structure may be its caption: the first two - a name, then its number. */
 const CAPTION_LINES = 2;
+/** And a number alone on its line after a name of up to this many lines. */
+const NAME_LINES = 3;
 /** Spaced characters are one number only set this tight: no wider than this many heights per character of the number they make. */
 const SPACED_TIGHT = 0.8;
 /** Words on a caption's line within this many of its heights are read with it, as one line. */
@@ -783,8 +799,9 @@ export function wordsJoined(own: readonly PageWord[], drawn: readonly PageWord[]
     );
     if (word) {
       word.text += w.text;
+      if (w.blanks) word.blanks = { before: word.blanks?.before ?? false, after: w.blanks.after };
       word.box = [word.box[0], Math.min(word.box[1], w.box[1]), Math.max(word.box[2], w.box[2]), Math.max(word.box[3], w.box[3])];
-    } else out.push({ text: w.text, box: [...w.box] as Box, ...(w.bold != null ? { bold: w.bold } : {}) });
+    } else out.push({ text: w.text, box: [...w.box] as Box, ...(w.bold != null ? { bold: w.bold } : {}), ...(w.blanks ? { blanks: w.blanks } : {}) });
   }
   return out;
 }
@@ -799,19 +816,51 @@ export function wordsJoined(own: readonly PageWord[], drawn: readonly PageWord[]
  * structure, after the first's: another compound's. A structure read that reads the word as an atom's label is passed over.
  * Then, from each structure's side, the caption set under, beside or over it (`captionsWon`): a structure with no number takes the
  * one it won, and a plain number inside its box that is smaller than that caption - an atom's locant - is none (`withCaptions`).
+ *
+ * And one plain number alone by a structure, where every other of the figure's structures' numbers is set bold, is a position of it.
  */
-export function compoundLabelsOf(structures: readonly PageStructure[], words: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
+export function compoundLabelsOf(structures: readonly PageStructure[], given: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
+  const labels = numbersOf(structures, given, marks);
+  for (const l of labels) {
+    const w = given.find((x) => centreWithin(l.box, x.box));
+    const st = structures.find((x) => x.key === l.key);
+    if (!w || !st || !maybePosition(l.label, w, st)) continue;
+    const others = numbersOf(structures, given.filter((x) => x !== w), marks);
+    if (others.length && others.every((o) => boldAt(o.box, given))) return others;
+  }
+  return labels;
+}
+
+/** Whether a word by a structure may be one of its positions, by itself: a plain number alone, no higher than the structure has atoms. */
+const maybePosition = (label: string, w: PageWord, st: PageStructure): boolean => /^\d+'*$/.test(label) && labelText(w.text) === label && !boldAt(w.box, [w]) && parseInt(label, 10) <= st.atoms.length;
+
+/** Whether a number's line, of a figure's words, sets it bold - all of the line, or a run of it. */
+const boldAt = (box: Box, words: readonly PageWord[]): boolean => words.some((w) => centreWithin(box, w.box) && linesOf(w).some((l) => centreWithin(box, l.box) && l.bold.some(Boolean)));
+
+/** The numbers of a figure's structures, each by itself (`compoundLabelsOf`). */
+function numbersOf(structures: readonly PageStructure[], given: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
+  const rows = tableRows(given);
+  const pieces = piecesBeside(structures);
+  const locants = locantRows(structures, given);
   const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
   // (the figure's usual word, and its usual line - a word's lines' own boxes, a word of one line its box: each measured by its kind -
   //  of its words that are words: not a structure's atom's label set as the page's own letters, the OH of a structure, larger than
   //  the words under it - with one line of words under it the label would set the usual height, and its number seem a superscript)
-  const said = words.filter((w) => !structures.some((st) => st.labels.some((l) => centreWithin(w.box, l))));
-  const measured = said.length ? said : words;
+  const said = given.filter((w) => !structures.some((st) => st.labels.some((l) => centreWithin(w.box, l))));
+  const measured = said.length ? said : given;
   const usual = median(measured.map((w) => w.box[3] - w.box[1]));
   const usualLine = median(measured.flatMap((w) => (w.lines ?? [w.box]).map((b) => b[3] - b[1])));
   const out: (CompoundLabel & { withYield: boolean })[] = [];
   // (a number set much smaller than the figure's words - a superscript, a subscript, a footnote's mark - is none: by its own line's height)
-  for (const found of words.flatMap((w) => numbersIn(w).filter((n) => n.box[3] - n.box[1] >= SUPERSCRIPT * (w.lines ? usualLine : usual)))) {
+  const words = given.filter((w, i) => !pieceOfName(w, given, i) && !rows.has(w) && !locants.has(w));
+  const allSaid = given.map((w) => w.text).join("\n");
+  // (a line whose number may be hours, set plainly: "2h", "2h, 85%" - but not one that says what its R is, "2h, R = Cl")
+  const hours = (l: WordLine): boolean => {
+    const head = leading(l.text);
+    const c = captionOf(l.text) ?? (head && { label: head.label, from: 0, to: head.chars });
+    return !!c && mayBeHours(c.label, allSaid) && !l.bold.slice(c.from, c.to).every(Boolean) && !l.text.includes("=");
+  };
+  for (const found of words.flatMap((w) => numbersIn(w, hours).filter((n) => n.box[3] - n.box[1] >= SUPERSCRIPT * (w.lines ? usualLine : usual)))) {
     const { label, box } = found;
     const w = { box };
     const mid = { x: (w.box[0] + w.box[2]) / 2, y: (w.box[1] + w.box[3]) / 2 };
@@ -821,7 +870,7 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
     let ink = Infinity;
     // (a structure read that reads the word as an atom's label - a number an arrow's tail ends at, read as an atom bonded to the arrow -
     //  holds it as its drawing, not as its number: the word is the nearest other's. One not read holds it as before: none)
-    const holds = (st: PageStructure) => !("none" in st.read) && st.labels.some((l) => mid.x >= l[0] && mid.x <= l[2] && mid.y >= l[1] && mid.y <= l[3]);
+    const holds = (st: PageStructure) => pieces.has(st) || (!("none" in st.read) && st.labels.some((l) => mid.x >= l[0] && mid.x <= l[2] && mid.y >= l[1] && mid.y <= l[3]));
     for (const st of structures) {
       if (holds(st)) continue;
       const d = boxToBox(st.box, w.box);
@@ -860,7 +909,7 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const atomWord = (w: PageWord) => structures.some((st) => st.labels.some((l) => centreWithin(w.box, l)));
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
-  const won = captionsWon(structures, captionLines, marks, usual, usualLine);
+  const won = captionsWon(structures, captionLines, marks, usual, usualLine, pieces, hours);
   // (each number's caption its own line alone - one taken from a column under its structure's won caption too, "4b, R = Cl" without
   //  "4a, R = Me" over it: the picture of the caption that gave it the number, and no other number's, the maintainer's ruling)
   return withCaptions(structures, kept, won, lines).map((l) => {
@@ -869,6 +918,90 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
     const st = structures.find((x) => x.key === l.key);
     return st && standsForFamily(l, st, words) ? { ...c, generic: true as const } : c;
   });
+}
+
+/**
+ * Whether a word that is a number is a piece of a name set in another weight or face, its other letters a word of their own beside it: the
+ * 4 of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol" - on one line, no more than `GLYPHS_APART` of its height apart and no
+ * blank between, in the box of either: the 12 of "alcohol 12" is a word.
+ */
+function pieceOfName(w: PageWord, words: readonly PageWord[], i: number): boolean {
+  if (!labelText(w.text)) return false;
+  const h = w.box[3] - w.box[1];
+  const mid = (w.box[1] + w.box[3]) / 2;
+  return words.some((o, j) => {
+    if (j === i || Math.abs((o.box[1] + o.box[3]) / 2 - mid) > LINE_SAME * Math.max(h, o.box[3] - o.box[1])) return false;
+    const [before, after] = [w.box[0] - o.box[2], o.box[0] - w.box[2]];
+    const touches = (gap: number, left: PageWord, right: PageWord) => Math.abs(gap) <= GLYPHS_APART * h && !left.blanks?.after && !right.blanks?.before;
+    return (touches(before, o, w) && /\p{L}$/u.test(o.text)) || (touches(after, w, o) && /^[-\u2010\u2011]?\p{L}/u.test(o.text));
+  });
+}
+
+/** How many plain numbers on one line are a row, and how many of them by one structure make them its positions'. */
+const ROW_OF = 3;
+const ROW_BY_ONE = 2;
+
+/**
+ * Numbers that are a structure's positions, by how many of them are its: of a row of `ROW_OF` plain numbers or more on one line - a
+ * spectrum's positions or its axis under the structure - those of a row `ROW_BY_ONE` or more of which lie across one structure's breadth
+ * (each compound of a row of structures has one number, under its own); and plain numbers inside a structure's box, `ROW_BY_ONE` or more.
+ */
+function locantRows(structures: readonly PageStructure[], words: readonly PageWord[]): Set<PageWord> {
+  const plain = words.filter((w) => labelText(w.text) && !w.bold && !(w.marks ?? []).some((m) => m.bold));
+  const middle = (w: PageWord) => ({ x: (w.box[0] + w.box[2]) / 2, y: (w.box[1] + w.box[3]) / 2, h: w.box[3] - w.box[1] });
+  const out = new Set<PageWord>();
+  for (const w of plain) {
+    const { y, h } = middle(w);
+    const row = plain.filter((o) => Math.abs(middle(o).y - y) <= LINE_SAME * h);
+    if (row.length >= ROW_OF && structures.some((st) => row.filter((o) => !centreWithin(o.box, st.box) && middle(o).x >= st.box[0] && middle(o).x <= st.box[2] && boxToBox(o.box, st.box) <= (CAPTION_BELOW * st.reach) / REACH).length >= ROW_BY_ONE)) out.add(w);
+  }
+  for (const st of structures) {
+    const inside = plain.filter((w) => centreWithin(w.box, st.box) && !st.labels.some((l) => centreWithin(w.box, l)));
+    if (inside.length >= ROW_BY_ONE) for (const w of inside) out.add(w);
+  }
+  return out;
+}
+
+/** How near a piece lies to the structure it is a piece of, in its bonds, and how many times its bonds that structure has at the least. */
+const PIECE_NEAR = 1.2;
+const PIECE_OF = 2;
+
+/**
+ * The structures that are pieces of another, read apart from it - a bond between them not read, or a counter-ion set close: an atom or a
+ * label within `PIECE_NEAR` bonds of one of `PIECE_OF` times its bonds or more. A number by one is never its own alone: it is the whole's, or
+ * nobody's.
+ */
+function piecesBeside(structures: readonly PageStructure[]): Set<PageStructure> {
+  const parts = (st: PageStructure): Box[] => [...st.atoms.map((a): Box => [a.x, a.y, a.x, a.y]), ...st.labels];
+  return new Set(
+    structures.filter((st) => {
+      const reach = PIECE_NEAR * (st.reach / REACH);
+      return structures.some((o) => o !== st && o.bonds.length >= PIECE_OF * Math.max(1, st.bonds.length) && boxToBox(o.box, st.box) <= reach && parts(st).some((p) => inkTo(o, p) <= reach));
+    }),
+  );
+}
+
+/**
+ * A table's rows, by their numbers: words that are 1, 2, 3..., set plain in a column from 1 on, two rows or more, each with two words or
+ * more apart from it on its line to the right and no variable's "=" among them. They number the table's entries, no structure over it.
+ */
+function tableRows(words: readonly PageWord[]): Set<PageWord> {
+  const rest = (w: PageWord) => words.filter((o) => o !== w && o.box[0] > w.box[2] && Math.abs(o.box[1] + o.box[3] - w.box[1] - w.box[3]) <= 2 * LINE_SAME * (w.box[3] - w.box[1]));
+  const row = (w: PageWord) => !w.bold && !(w.marks ?? []).some((m) => m.bold) && rest(w).length >= 2 && !rest(w).some((o) => o.text.includes("="));
+  const out = new Set<PageWord>();
+  for (const one of words) {
+    if (one.text.trim() !== "1" || !row(one)) continue;
+    const column = [one];
+    for (;;) {
+      const last = column[column.length - 1];
+      const h = last.box[3] - last.box[1];
+      const next = words.find((w) => w.text.trim() === String(column.length + 1) && row(w) && w.box[1] > last.box[1] && w.box[1] - last.box[3] <= 2 * h && Math.abs((w.box[0] + w.box[2] - last.box[0] - last.box[2]) / 2) <= h);
+      if (!next) break;
+      column.push(next);
+    }
+    if (column.length >= 2) for (const w of column) out.add(w);
+  }
+  return out;
 }
 
 /** An atom's label that is a variable group: R, Ar, X, Y or Z alone with at most two digits or primes after it (R, R1, R', Ar2); or one holding a capital R no lower-case letter follows (OR, NR2, CO2R - never Rh, Br). */
@@ -996,9 +1129,10 @@ type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number; 
  * nearer. The wishes are granted cheapest first over the whole figure, one number to a structure
  * and one structure to a number; a structure not read may win one, and then takes nothing: its caption is nobody's.
  */
-function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number): Map<string, Wish> {
+function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number, pieces: ReadonlySet<PageStructure>, none: (l: WordLine) => boolean): Map<string, Wish> {
   const occurrences: Occurrence[] = [];
   for (const l of lines) {
+    if (none(l)) continue;
     const c = captionOf(l.text);
     if (c) {
       // (a supporting information's number only set bold: SUPPORTING)
@@ -1011,7 +1145,10 @@ function captionsWon(structures: readonly PageStructure[], lines: readonly WordL
   const sameNumber = (o: Occurrence): boolean => {
     const h = o.line.box[3] - o.line.box[1];
     const mid = (o.line.box[1] + o.line.box[3]) / 2;
-    const near = lines.filter((l) => l.word !== o.line.word && Math.abs((l.box[1] + l.box[3]) / 2 - mid) <= LINE_SAME * h && Math.max(l.box[0] - o.line.box[2], o.line.box[0] - l.box[2]) <= SAME_LINE_GAP * h);
+    // (another structure's caption, set less than a line's height beside it, is a line of its own: each begins with its number and says
+    //  more, "10 R = Me" by "11 R = Et")
+    const headed = (l: WordLine) => captionOf(l.text)?.shape === "head";
+    const near = lines.filter((l) => l.word !== o.line.word && !(o.shape === "head" && headed(l)) && Math.abs((l.box[1] + l.box[3]) / 2 - mid) <= LINE_SAME * h && Math.max(l.box[0] - o.line.box[2], o.line.box[0] - l.box[2]) <= SAME_LINE_GAP * h);
     if (!near.length) return true;
     const row = [...near, o.line].sort((p, q) => p.box[0] - q.box[0]).map((l) => l.text.trim()).join(" ");
     return captionOf(row)?.label === o.label;
@@ -1030,21 +1167,25 @@ function captionsWon(structures: readonly PageStructure[], lines: readonly WordL
   const wishes: Wish[] = [];
   for (const st of structures) {
     const read = !("none" in st.read);
-    if (read && st.bonds.length < LEAST_BONDS) continue;
+    if ((read && st.bonds.length < LEAST_BONDS) || pieces.has(st)) continue;
     const b = st.reach / REACH;
     const [x0, y0, x1, y1] = st.box;
     const cx = (x0 + x1) / 2;
     for (const o of fit) {
-      const ox = (o.box[0] + o.box[2]) / 2;
+      // (a line longer than its structure is wide, set about its middle: the number at its head or its end lies out to the side, the line
+      //  under the structure - its middle within a bond of the structure's)
+      const lx = (o.line.box[0] + o.line.box[2]) / 2;
+      const long = (o.shape === "head" || o.shape === "named") && o.line.box[0] <= x0 && o.line.box[2] >= x1 && Math.abs(lx - cx) <= b;
+      const ox = long ? lx : (o.box[0] + o.box[2]) / 2;
       const oy = (o.box[1] + o.box[3]) / 2;
       const d = boxToBox(st.box, o.box);
       let rank: number;
       if (o.box[1] >= y1 - CAPTION_INTO * b && o.box[1] <= y1 + CAPTION_BELOW * b && ox >= x0 - CAPTION_SIDE * b && ox <= x1 + CAPTION_SIDE * b) {
-        if (o.line.k >= CAPTION_LINES) continue;
+        if (o.line.k >= CAPTION_LINES && !(o.shape === "alone" && o.line.k < o.line.n && o.line.k <= NAME_LINES)) continue;
         // (down to the number: no line of another word of the usual size between - a bold run is set apart by its weight - nor another structure)
         const between = lines.some((l) => l.word !== o.line.word && l.box[3] <= o.box[1] + 0.1 && l.box[1] >= y1 && l.box[3] - l.box[1] >= BETWEEN_LINE * usualLine && (l.box[0] + l.box[2]) / 2 >= x0 && (l.box[0] + l.box[2]) / 2 <= x1);
         if (between && o.shape !== "bold-run") continue;
-        if (structures.some((s2) => s2 !== st && s2.box[1] >= y1 - 0.1 && s2.box[3] <= o.box[1] + CAPTION_INTO * b && s2.box[0] < ox && s2.box[2] > ox)) continue;
+        if (structures.some((s2) => s2 !== st && s2.box[1] >= y1 - 0.1 && s2.box[3] <= o.box[1] + CAPTION_INTO * b && [ox, (o.box[0] + o.box[2]) / 2].some((x) => s2.box[0] < x && s2.box[2] > x))) continue;
         rank = 0;
       } else if (oy >= y0 && oy <= y1 && d <= CAPTION_NEAR * b && !centreWithin(o.box, st.box)) rank = 1;
       else if (o.box[3] <= y0 + CAPTION_INTO * b && o.box[3] >= y0 - CAPTION_NEAR * b && ox >= x0 && ox <= x1) rank = 2;
@@ -1130,6 +1271,9 @@ function withCaptions(structures: readonly PageStructure[], kept: readonly Compo
       const smaller = t.box[3] - t.box[1] < LOCANT_SMALLER * (c.occurrence.box[3] - c.occurrence.box[1]);
       if (smaller || c.occurrence.line.bold.some(Boolean)) continue;
     }
+    // (set bold, as positions sometimes are: a position's too where it lies by the structure's ink - not in the room beside a hanging
+    //  group, where a caption is set - and the number it won stands under it, bold too)
+    if (c && st && c.occurrence.label !== t.label && within(middle(t.box), st.box) && c.occurrence.line.bold.some(Boolean) && c.occurrence.box[1] >= st.box[3] - CAPTION_INTO * (st.reach / REACH) && !insideCaption(st, { ...c.occurrence, label: t.label, box: t.box, line: { ...c.occurrence.line, box: t.box } }, st.reach / REACH)) continue;
     out.push(t);
   }
   const numbered = new Set(out.map((l) => l.key));
@@ -1166,12 +1310,13 @@ function subscriptOf(labels: readonly Box[], b: Box): boolean {
  * The compounds' numbers a word of a figure sets: the word, where it is one number; else, line by line, each run set bold that is one
  * (a scope table's number, bold, after words or mid-line, its yield plain), or - none bold - the number heading the line before its first
  * comma (`leadingLabel`); a supporting information's (S3) only where set bold. Each where it lies: its line's share of the word's box, as many lines, and its characters' share of the line -
- * the line set about the word's middle, or flush left where it is - and whether its yield follows it ("21, 83%").
+ * the line set about the word's middle, or flush left where it is - and whether its yield follows it ("21, 83%"). `none`: a line that sets none.
  */
-export function numbersIn(w: PageWord): { label: string; box: Box; withYield: boolean }[] {
+export function numbersIn(w: PageWord, none: (l: WordLine) => boolean = () => false): { label: string; box: Box; withYield: boolean }[] {
   const whole = labelText(w.text);
+  if (whole && linesOf(w).some(none)) return [];
   if (whole) return SUPPORTING.test(whole) && !(w.bold === true || (w.marks ?? []).some((m) => m.bold && m.from <= 0 && m.to >= w.text.length)) ? [] : [{ label: whole, box: w.box, withYield: false }];
-  return linesOf(w).flatMap(numbersOnLine);
+  return linesOf(w).flatMap((l) => (none(l) ? [] : numbersOnLine(l)));
 }
 
 /**
@@ -1201,6 +1346,13 @@ function linesOf(w: PageWord, word = 0): WordLine[] {
   });
 }
 
+/**
+ * Whether a number's characters of a line, set in a weight of their own, are a word's own and not a piece of one: no letter or digit just
+ * before (the 4 of "L4") or just after (the 24 of "24l", its l set otherwise), nor a hyphen and a letter after (the 1 of
+ * "1-dodecanethiol", a locant).
+ */
+const standsApart = (line: string, from: number, to: number): boolean => !/[\p{L}\p{N}]$/u.test(line.slice(0, from)) && !/^(?:[\p{L}\p{N}]|[-\u2010\u2011]\p{L})/u.test(line.slice(to));
+
 /** The compound's number one line of a word sets, as `numbersIn` reads it: a bold run that is one, else the line alone, or its head. */
 function numbersOnLine(l: WordLine): { label: string; box: Box; withYield: boolean }[] {
   const line = l.text;
@@ -1215,7 +1367,7 @@ function numbersOnLine(l: WordLine): { label: string; box: Box; withYield: boole
   const mixed = runs.length > 0 && !(runs.length === 1 && runs[0][0] === 0 && runs[0][1] === line.length);
   // (the line's first such run only - a second is another compound, the one it was made from: "1 (41% from 11)", "16 R = Me + 17 R = H"
   //  - and none after a "from": "(81% from 4b and 5c)")
-  const first = mixed ? runs.find(([a, b]) => labelText(line.slice(a, b)) && !/\bfrom\b/i.test(line.slice(0, a)) && !CAPTION_NUMBER.test(line.slice(0, a))) : undefined;
+  const first = mixed ? runs.find(([a, b]) => labelText(line.slice(a, b)) && standsApart(line, a, b) && !/\bfrom\b/i.test(line.slice(0, a)) && !CAPTION_NUMBER.test(line.slice(0, a))) : undefined;
   if (first) return [{ label: labelText(line.slice(first[0], first[1]))!, box: l.place(first[0], first[1]), withYield: WITH_YIELD.test(line.slice(first[1])) }];
   // (a line that is a number alone, among others, is taken only set bold: a table's rows - an NMR table's locants by their shifts -
   //  set numbers alone in lines too)

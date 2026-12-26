@@ -5,15 +5,18 @@
  * ideal angle - a tetrahedron's, or a flat atom's 120° - as near as the
  * neighbours, which are not moved, leave it. What only turns about its own
  * bond is staggered; which of the staggered places a hydroxyl's hydrogen
- * takes is the caller's (./chainHydrogens).
+ * takes is the caller's (./chainHydrogens, ./hydrogensByShape).
  *
  * Pure: over points.
  */
 
 export type Point = { x: number; y: number; z: number };
 
-/** An atom's shape: its bonds to a tetrahedron's corners, or flat, three of them in a plane. */
-export type Shape = "tetrahedral" | "flat";
+/** An atom's shape: its bonds to a tetrahedron's corners; flat, three of them in a plane; or two in a line. */
+export type Shape = "tetrahedral" | "flat" | "linear";
+
+/** The other elements' (`lengthOf`): as measured in the hydride of each - BH3, SiH4, PH3, GeH4, AsH3, H2Se, SbH3, H2Te, HF, HCl, HBr, HI. */
+const HYDRIDES: Record<string, number> = { B: 1.19, Si: 1.48, P: 1.42, Ge: 1.52, As: 1.52, Se: 1.46, Sb: 1.71, Te: 1.65, F: 0.92, Cl: 1.27, Br: 1.41, I: 1.61 };
 
 /**
  * How long a bond to hydrogen is, in ångströms, by the element and its
@@ -24,10 +27,11 @@ export type Shape = "tetrahedral" | "flat";
  * docs/WORKSPACE.md, *Where a hydrogen stands*.
  */
 export function lengthOf(el: string, shape: Shape, charged = false): number {
-  if (el === "C") return shape === "flat" ? 1.08 : 1.09;
+  if (el === "C") return shape === "linear" ? 1.06 : shape === "flat" ? 1.08 : 1.09;
   if (el === "N") return shape === "flat" && charged ? 1.02 : 1.01;
   if (el === "O") return 0.97;
   if (el === "S") return 1.34;
+  if (HYDRIDES[el]) return HYDRIDES[el];
   throw new Error(`No length is known here for a bond from ${el} to hydrogen.`);
 }
 
@@ -39,19 +43,28 @@ export const FLAT = 120;
 /** A thiol's angle at its sulfur, in degrees: methanethiol's, whose bonds are near its p orbitals' right angle. */
 export const THIOL = 96.5;
 
-/** The angle a hydrogen makes at its atom with the atom's one other bond, in degrees. */
-export const angleOf = (el: string, shape: Shape) => (el === "S" ? THIOL : shape === "flat" && el !== "O" ? FLAT : TETRAHEDRAL);
+/**
+ * A water molecule's shape: how long its bonds are, in ångströms, and the
+ * angle between them, in degrees - as it is by itself, measured in the gas
+ * (NIST Computational Chemistry Comparison and Benchmark Database,
+ * experimental geometry of H2O; Hoy and Bunker, J. Mol. Spectrosc. 74, 1,
+ * 1979). In a crystal's hydrogen bonds its bonds are a little longer.
+ */
+export const WATER = { length: 0.958, angle: 104.48 } as const;
 
-const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
-const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
-const times = (a: Point, k: number): Point => ({ x: a.x * k, y: a.y * k, z: a.z * k });
-const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y + a.z * b.z;
-const cross = (a: Point, b: Point): Point => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-const size = (a: Point) => Math.hypot(a.x, a.y, a.z);
-const unit = (a: Point): Point => times(a, 1 / (size(a) || 1));
+/** The angle a hydrogen makes at its atom with the atom's one other bond, in degrees. */
+export const angleOf = (el: string, shape: Shape) => (shape === "linear" ? 180 : el === "S" ? THIOL : shape === "flat" && el !== "O" ? FLAT : TETRAHEDRAL);
+
+export const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+export const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+export const times = (a: Point, k: number): Point => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+export const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y + a.z * b.z;
+export const cross = (a: Point, b: Point): Point => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+export const size = (a: Point) => Math.hypot(a.x, a.y, a.z);
+export const unit = (a: Point): Point => times(a, 1 / (size(a) || 1));
 
 /** A direction at right angles to `a`: any one, where nothing says which. */
-function across(a: Point): Point {
+export function across(a: Point): Point {
   const other = Math.abs(a.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
   return unit(cross(a, other));
 }
@@ -127,6 +140,22 @@ export function turned(at: Point, next: Point, ref: Point | null, angle: number,
   const [t, w] = [torsion * RADIANS, angle * RADIANS];
   const side = add(times(u, Math.cos(t)), times(v, -Math.sin(t)));
   return add(at, add(times(back, length * Math.cos(w)), times(side, length * Math.sin(w))));
+}
+
+/** The two hydrogens of a water whose oxygen is at `at`: either side of the direction `middle`, in the plane it makes with `beside`. */
+export function waterAbout(at: Point, middle: Point, beside: Point): [Point, Point] {
+  const out = unit(middle);
+  const flat = sub(beside, times(out, dot(beside, out)));
+  const side = size(flat) > 1e-3 * (size(beside) || 1) ? unit(flat) : across(out);
+  const half = (WATER.angle / 2) * RADIANS;
+  const place = (s: number) => add(at, add(times(out, WATER.length * Math.cos(half)), times(side, s * WATER.length * Math.sin(half))));
+  return [place(1), place(-1)];
+}
+
+/** The two hydrogens of a water whose oxygen is at `at`: the first in the direction `first`, the second turned `turn` degrees about it - from the side of `beside`. */
+export function waterAlong(at: Point, first: Point, beside: Point, turn: number): [Point, Point] {
+  const h = add(at, times(unit(first), WATER.length));
+  return [h, turned(at, h, add(h, beside), WATER.angle, turn, WATER.length)];
 }
 
 /** The torsion a - b - c - d, in degrees, between -180 and 180: IUPAC's sign, plus where d is clockwise of a, looking from b to c. */

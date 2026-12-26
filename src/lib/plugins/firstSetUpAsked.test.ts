@@ -10,7 +10,7 @@ import { uvSetUp } from "./setUpSources";
 const HEX = "a".repeat(64);
 const PURPOSE = "python-env:plugin-chem";
 const entry = (over: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
-  id: "chem", version: "1.0.0", name: "chem plugin", licence: "BSD-3-Clause", contract: 1, systems: [], roles: ["smiles", "checks", "conformers"], kinds: [], reads: [], fileKinds: [],
+  id: "chem", version: "1.0.0", name: "chem plugin", licence: "BSD-3-Clause", contract: 1, systems: [], roles: ["smiles", "conformers"], kinds: [], reads: [], fileKinds: [],
   quotedTables: [], source: { url: "https://github.com/example/plugins/releases/download/chem-v1.0.0/chem-1.0.0.tar.gz", sha256: HEX, bytes: 52_000 }, manifestSha256: HEX, ...over,
 });
 const setUp = (lock: string): ConsentRequest => {

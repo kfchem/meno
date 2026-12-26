@@ -10,13 +10,14 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { ChainRun } from "../../../../lib/chem/biopolymer";
-import { ribbonPoints } from "./ribbon";
+import { ribbonPoints, ribbonsBy } from "./ribbon";
 import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
 import type { Carried3D, Growing3D, Molecule3D, Turn3D } from "../store/types";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
 import { shapedBy } from "./memberLook";
@@ -164,7 +165,7 @@ export const VALUE_SLACK_PX = 3;
 export const VALUE_OFF_PX = 3;
 
 /** A measurement's value on the screen: its point (`o`), its half size, the way off it it goes where it must (a distance's square to its line, an angle's out from its atoms), and where it stood last about its point, if it has been placed. */
-export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout };
+export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout; /** The half width of a stick its point is on, on the screen: it stands beside that, never on it. */ stick?: number };
 
 /**
  * Where the measurements' values are to stand about their points, in
@@ -191,7 +192,9 @@ export function valueSpots(values: readonly ValueAt[], page = 1): SpotAbout[] {
     const home: SpotAbout = { a: v.was?.a ?? Math.atan2(v.way.y, v.way.x), r: 0 };
     const off = v.was && v.was.r > 0;
     let goal: SpotAbout;
-    if (off && into(boxAt(v, home)) < -slack) goal = home;
+    const beside = v.stick ? labelSpot(v.o, v.stick + VALUE_OFF_PX * page, v.half, v.way, [], placed) : null;
+    if (beside) goal = { a: Math.atan2(beside.y - v.o.y, beside.x - v.o.x), r: Math.hypot(beside.x - v.o.x, beside.y - v.o.y) };
+    else if (off && into(boxAt(v, home)) < -slack) goal = home;
     else if (off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
     else if (!off && into(boxAt(v, home)) <= slack) goal = home;
     else {
@@ -537,7 +540,7 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   const index = new Map<number, number>();
   const bonds: ParsedBond[] = [];
   // (a bond its first frame has keeps the order found for it: utils/completeness)
-  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b.order]));
+  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b]));
   const els = m.atoms.map((a) => a.el);
   const radii = bondRadii(els);
   const each = xyzs.map((xyz) => {
@@ -549,7 +552,8 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
       if (k === undefined) {
         k = bonds.length;
         index.set(key, k);
-        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: ordered.get(key) || 1 });
+        const found = ordered.get(key);
+        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: found?.order || 1, ...(found && isQuadruple(found) ? { quadruple: true as const } : {}) });
       }
       ks.push(k);
     }
@@ -565,8 +569,14 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   return v;
 }
 
-/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`. */
-export type DrawnBond = ParsedBond & { endpoints?: number[] };
+/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`; or a forming bond's dashed stick (`drawnBonds`). */
+export type DrawnBond = ParsedBond & {
+  endpoints?: number[];
+  /** The dashed stick of the forming bond marked so (`formingKey`), and the bond, by its place in the list, whose place it takes: none, where its two atoms are not bonded. */
+  dashed?: { mark: string; over: number | null };
+  /** Drawn as the dashed stick of the forming bond marked so, in place of its own lines. */
+  under?: string;
+};
 
 const centreBonds = new WeakMap<readonly ParsedBond[], { centres: Molecule3D["centres"]; bonds: DrawnBond[] }>();
 
@@ -592,6 +602,40 @@ export function withCentres(m: Pick<Molecule3D, "atoms" | "centres">, bonds: Par
   );
   const out = extra.length ? [...bonds, ...extra] : bonds;
   centreBonds.set(bonds, { centres: m.centres, bonds: out });
+  return out;
+}
+
+/** Two atoms marked as joined by a forming bond, whichever of them is said first. */
+export const formingKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+/** Whether two of a molecule's atoms are marked as joined by a forming bond. */
+export const isForming = (m: Pick<Molecule3D, "forming">, a: number, b: number): boolean => !!m.forming?.some(([p, q]) => formingKey(p, q) === formingKey(a, b));
+
+const formingBonds = new WeakMap<readonly ParsedBond[], { forming: Molecule3D["forming"]; bonds: DrawnBond[] }>();
+
+/**
+ * The bonds drawn for `bonds` of molecule `m`: those, each in its place;
+ * its sticks to centres after them (`withCentres`); and after those a
+ * dashed stick for each forming bond marked on it (`Molecule3D.forming`) -
+ * where its two atoms are bonded, in place of that bond's own lines
+ * (`under`). The bonds themselves, where it has neither.
+ */
+export function drawnBonds(m: Pick<Molecule3D, "atoms" | "centres" | "forming">, bonds: ParsedBond[]): DrawnBond[] {
+  const all: DrawnBond[] = withCentres(m, bonds);
+  // (bonds that hold them already, as they are: never twice)
+  if (!m.forming?.length || all.some((b) => b.dashed)) return all;
+  const known = formingBonds.get(all);
+  if (known && known.forming === m.forming) return known.bonds;
+  const n = m.atoms.length;
+  const marked = new Map(m.forming.filter(([a, b]) => a !== b && [a, b].every((i) => Number.isInteger(i) && i >= 0 && i < n)).map(([a, b]) => [formingKey(a, b), { a1: a, a2: b, over: null as number | null }]));
+  const out = all.map((b, i): DrawnBond => {
+    const mark = b.endpoints?.length ? undefined : marked.get(formingKey(b.a1, b.a2));
+    if (!mark) return b;
+    mark.over = i;
+    return { ...b, under: formingKey(b.a1, b.a2) };
+  });
+  for (const [mark, { a1, a2, over }] of marked) out.push({ a1, a2, order: 1, dashed: { mark, over } });
+  formingBonds.set(all, { forming: m.forming, bonds: out });
   return out;
 }
 
@@ -628,6 +672,25 @@ export function heightOf(m: Pick<Molecule3D, "at" | "magnified">, s: Solid, look
 export function magnifiedOf(m: Pick<Molecule3D, "magnified">): number {
   const k = m.magnified;
   return k != null && Number.isFinite(k) && k > 0 ? k : 1;
+}
+
+/**
+ * Where on the page a molecule stands once `added` are among its atoms, so
+ * that the atoms it has are seen where they were: it is drawn, and turned,
+ * about the middle of its atoms, and more atoms move that middle.
+ */
+export const heldAt = (m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] => heldAs(m, [...m.atoms, ...added], turn);
+
+/** Where on the page a molecule stands once its atoms are `atoms` - more of them, or fewer - so that those it keeps are seen where they were (`heldAt`). */
+export function heldAs(m: Molecule3D, now: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
+    const sum = new THREE.Vector3();
+    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
+    return sum.divideScalar(atoms.length || 1);
+  };
+  const by = middle(now).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
+  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
 }
 
 /** How far a molecule reaches about its centre, in the look shown, as large as it is shown. */
@@ -763,6 +826,40 @@ export function linesOf(order: number): number {
   return order === 2 ? 2 : order === 3 ? 3 : 1;
 }
 
+/** How many dashes a forming bond's stick has, whatever its length - so that along a path it grows and shrinks, and none comes or goes. Even: a gap at its middle, each dash wholly one atom's colour. */
+export const FORMING_DASHES = 4;
+/** The gap between two of them, as a part of a dash. */
+const FORMING_GAP = 0.6;
+
+/** How many lines a bond is drawn with, a forming bond's its dashes. */
+const linesDrawn = (b: DrawnBond): number => (b.dashed ? FORMING_DASHES : linesOf(b.order));
+
+/** Each line drawn for `bonds`, in the order `bondLines` gives them: its bond, by its place among them, and the atoms whose colours its two ends take - a dash's both the nearer atom's. */
+export function drawnLines(bonds: readonly DrawnBond[]): { bond: number; a: number; b: number }[] {
+  return bonds.flatMap((b, bond) =>
+    Array.from({ length: linesDrawn(b) }, (_, k) => {
+      if (!b.dashed) return { bond, a: b.a1, b: b.a2 };
+      const near = k < FORMING_DASHES / 2 ? b.a1 : b.a2;
+      return { bond, a: near, b: near };
+    }),
+  );
+}
+
+/** A forming bond's dashes from `a` to `b`, between the balls of radii `ra` and `rb` there: the first and the last meeting them, as a stick does. */
+function formingDashes(a: THREE.Vector3, b: THREE.Vector3, r: number, ra: number, rb: number): BondLine[] {
+  const along = b.clone().sub(a);
+  const length = along.length();
+  const [from, to] = [ra, rb].map((ball) => Math.sqrt(Math.max(0, ball * ball - r * r)));
+  const dash = (length - from - to) / (FORMING_DASHES + (FORMING_DASHES - 1) * FORMING_GAP);
+  // (balls that meet: nothing of it between them)
+  if (!(dash > 1e-6)) return Array.from({ length: FORMING_DASHES }, () => ({ a: a.clone(), b: b.clone(), r: 0 }));
+  along.divideScalar(length);
+  return Array.from({ length: FORMING_DASHES }, (_, k) => {
+    const s = from + k * dash * (1 + FORMING_GAP);
+    return { a: a.clone().addScaledVector(along, s), b: a.clone().addScaledVector(along, s + dash), r };
+  });
+}
+
 /** One line of a bond: from where to where, how thick. */
 export type BondLine = {
   a: THREE.Vector3;
@@ -778,12 +875,23 @@ export type BondLine = {
  * Each bond's lines, from atom to atom about the molecule's centre: a single
  * bond one, of radius `r`; a double bond two, and a triple three, thinner,
  * side by side - in the plane of a neighbouring atom, so that a double bond
- * lies in the plane its atoms make.
+ * lies in the plane its atoms make. A forming bond (`drawnBonds`) its
+ * dashes, between the atoms' balls (`balls`, their radii), and the bond in
+ * whose place it is no thickness - or, one coming or going, as far as it is
+ * there (`level`, 0 to 1, by its mark).
  */
-export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?: readonly (BondEnds | null)[] | null, one = false): BondLine[] {
+export function bondLines(
+  m: Molecule3D,
+  places: Float32Array,
+  r: number,
+  ends?: readonly (BondEnds | null)[] | null,
+  one = false,
+  forming: { balls?: (atom: number) => number; level?: (mark: string) => number } = {},
+): BondLine[] {
+  const levelOf = (mark: string) => forming.level?.(mark) ?? 1;
   const near: number[][] = m.atoms.map(() => []);
   for (const b of m.bonds as DrawnBond[]) {
-    if (b.endpoints?.length) continue;
+    if (b.endpoints?.length || b.dashed) continue;
     near[b.a1].push(b.a2);
     near[b.a2].push(b.a1);
   }
@@ -799,6 +907,11 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     const b = at(bond.a2);
+    if (bond.dashed) {
+      const level = levelOf(bond.dashed.mark);
+      for (const l of formingDashes(a, b, r, forming.balls?.(bond.a1) ?? 0, forming.balls?.(bond.a2) ?? 0)) lines.push({ ...l, r: l.r * level });
+      continue;
+    }
     const n = linesOf(bond.order);
     if (n === 1) {
       lines.push({ a, b, r });
@@ -867,6 +980,13 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     for (const o of offsets) lines.push({ a: a.clone().addScaledVector(across, o), b: b.clone().addScaledVector(across, o), r: thin });
+  }
+  const bonds = m.bonds as DrawnBond[];
+  if (bonds.some((b) => b.under)) {
+    drawnLines(bonds).forEach(({ bond }, k) => {
+      const mark = bonds[bond].under;
+      if (mark) lines[k].r *= 1 - levelOf(mark);
+    });
   }
   return lines;
 }
@@ -1285,7 +1405,7 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
     for (let i = 0; i < radii.length; i++) at(i).toArray(turned, 3 * i);
     const { runs, through } = solid.bands[look];
     for (const run of runs) {
-      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2, undefined, through);
+      const line = ribbonPoints(turned, run, m.biopolymer, ribbonsBy(style.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, 2, undefined, through);
       for (let j = 0; j + 1 < line.length; j++) {
         const a = seen(line[j].at);
         const b = seen(line[j + 1].at);
@@ -1549,13 +1669,15 @@ export const editedFrom = (from: string) => `Edited from ${from}`;
  * and its notes about its data (`notesOf`) - and what only says how it is:
  * its entries' note where it is no problem (`plainNoteOf`; in a set, where
  * molecules stand close under its name, left to its frames chip, which says
- * its frames), and what it was edited from.
+ * its frames), and what it was edited from. Under *Bond orders unknown*,
+ * what is said of those read with a charge its file does not give
+ * (`offered`, chem/ordersOffered).
  */
-export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean } = {}): { warnings: string[]; info: string[] } {
+export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean; offered?: readonly string[] } = {}): { warnings: string[]; info: string[] } {
   const notes = notesOf(m, solid, look);
   const plain = plainNoteOf(m);
   return {
-    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.filter((t) => t !== plain)],
+    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.flatMap((t) => (t === plain ? [] : t === ORDERS_MARK && at.offered ? [t, ...at.offered] : [t]))],
     info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
   };
 }

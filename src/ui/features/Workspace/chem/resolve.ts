@@ -20,13 +20,16 @@
  * Quick Add's field asks for ring sizes too (`rings`): a whole number alone,
  * 3 to 20, is the cycloalkane of that many carbons, by its name and formula,
  * as a molecule the dictionary has is - or, where the ring is joined to an
- * atom, the cycloalkyl group. Not the dictionary's (lib/chem/abbreviations):
+ * atom, the cycloalkyl group; and beside that one, the ring the atom itself
+ * is in (`spiroReading`). Not the dictionary's (lib/chem/abbreviations):
  * an atom labelled 8 on the canvas is no ring.
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
+import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
+import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -39,15 +42,17 @@ export type Where = "group" | "molecule";
  * What a string reads as: an element's atom; or a structure - a label's,
  * by the dictionary and the label grammar, or a SMILES - with its formula,
  * and, for a group or a molecule the dictionary has, its name. A group's
- * structure is attached where its "*" was; a molecule's by none of its atoms.
+ * structure is attached where its "*" was; a molecule's by none of its atoms;
+ * a ring the atom it is put on is itself in (`spiro`), by the two on either
+ * side of that atom.
  */
 export type Reading =
   | { typed: string; as: "element"; el: string; charge?: number; isotope?: number; formula: string }
   | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string }
-  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number };
+  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number; spiro?: true };
 
-/** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. */
-export type Resolved = { readings: Reading[]; problem?: string };
+/** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. `asks`: where the first is one of two as likely - Cys, bonded by its N or by its C=O -, what to say where nobody chooses among them. */
+export type Resolved = { readings: Reading[]; problem?: string; asks?: string };
 
 /**
  * `typed` read where it is typed: its readings, the place's own first, or why there are none. `rings`: a ring's size typed
@@ -107,10 +112,31 @@ export function ringReading(typed: string, where: Where): Extract<Reading, { as:
   return { typed, as: "ring", label: String(size), group, formula, name: ringName(size, where === "group"), size };
 }
 
-/** A group's formula, its bond out counted as a bond (structureFormula counts no star): CH3 for Me. */
+/** The size of the ring a text asks for through the atom itself, in so many words - "spiro 5" - or null for any other text. */
+function spiroSizeTyped(text: string): number | null {
+  const said = /^spiro\s*(\d+)$/i.exec(text.normalize("NFKC").trim());
+  return said && ringSizeTyped(said[1]);
+}
+
+/**
+ * A ring's size typed read as the ring of that size with the atom it is put on in it (utils/ringBySize `ringThroughAtom`), its other
+ * atoms carbons, attached to that atom at both ends: what a number alone may mean beside the cycloalkyl, and what "spiro 5" says.
+ * Named by what it makes: *Spiro ring of 5* where that atom is in a ring already (`spiro`), *Ring of 5 with this atom* where it is in
+ * none, as on a chain. None for any other text.
+ */
+export function spiroReading(typed: string, spiro: boolean): Extract<Reading, { as: "ring" }> | null {
+  const size = ringSizeTyped(typed) ?? spiroSizeTyped(typed);
+  if (size == null) return null;
+  const atoms = Array.from({ length: size - 1 }, () => ({ el: "C" }));
+  const bonds = atoms.slice(1).map((_, i) => ({ a1: i, a2: i + 1, order: 1 }));
+  const group: GroupStructure = { atoms, bonds, attach: [0, size - 2] };
+  return { typed, as: "ring", label: String(size), group, formula: groupFormula(group), name: spiro ? `Spiro ring of ${size}` : `Ring of ${size} with this atom`, size, spiro: true };
+}
+
+/** A group's formula, its bonds out counted as bonds (structureFormula counts no star): CH3 for Me. */
 export function groupFormula(g: GroupStructure): string {
   const star = g.atoms.length;
-  return structureFormula({ ...g, atoms: [...g.atoms, { el: "*" }], bonds: [...g.bonds, { a1: g.attach[0], a2: star, order: 1 }] });
+  return structureFormula({ ...g, atoms: [...g.atoms, ...g.attach.map(() => ({ el: "*" }))], bonds: [...g.bonds, ...g.attach.map((a, k) => ({ a1: a, a2: star + k, order: 1 }))] });
 }
 
 /**
@@ -139,6 +165,27 @@ function asGroup(typed: string): Resolved {
     return { readings: [{ typed, as: "smiles", label: text, group, formula: groupFormula(group) }] };
   }
   const label = keptLabel(text, labelReading);
+  // (a residue's symbol, which says neither side it is bonded on: both, by its N first, then what its letters put together would be)
+  const ways = readsAsResidue(label) || !abbreviationOf(label) ? residueWays(label) : null;
+  if (!ways) {
+    // (pro, propoxy first, then proline either way)
+    const read = labelAsGroup(typed, label);
+    const after = residueAfterGroup(text);
+    return after && read.readings.length ? { readings: [...read.readings, ...residueWays(after)!.flatMap((l) => labelAsGroup(typed, l).readings)] } : read;
+  }
+  const asks = `${label} may be ${ways[0]} or ${ways[1]}: write the one meant`;
+  if (!readsAsResidue(label)) return no(asks);
+  const parts = partsLabel(text);
+  return { readings: [...ways, ...(parts === label ? [] : [parts])].flatMap((l) => labelAsGroup(typed, l).readings), asks };
+}
+
+/** What a text's letters put together would read as, were none a residue's symbol: SCy for Cys. The text itself, where that is nothing. */
+const partsLabel = (text: string): string => keptLabel(text, (l) => (readsAsResidue(l) ? null : labelReading(l)));
+
+/** `asGroup`, of a label as it is kept. */
+function labelAsGroup(typed: string, label: string): Resolved {
+  const text = typed.normalize("NFKC").trim();
+  const no = (problem: string): Resolved => ({ readings: [], problem });
   const read = readLabel(label, isElementSymbol);
   // (an element's symbol that is a group's name too - Ac, Pr, Ts - is the group, as on the canvas)
   const named = read.kind === "element" && isElementSymbol(label) && abbreviationOf(label);
@@ -147,14 +194,17 @@ function asGroup(typed: string): Resolved {
     return { readings: [{ typed, as: "element", el: read.el, ...(read.charge ? { charge: read.charge } : {}), ...(read.isotope ? { isotope: read.isotope } : {}), formula }] };
   }
   // (an R group is bonded: a label read otherwise bonded - NCS, isothiocyanato - is read so)
-  const group = read.kind === "charge" ? null : (bondedAbbreviationStructure(label) ?? abbreviationStructure(label));
+  const known = read.kind === "charge" ? null : (bondedAbbreviationStructure(label) ?? abbreviationStructure(label));
+  // (one that reads alone as a whole molecule or as nothing, and is a group on a bond - CO2Na, SO3K: lib/chem/labelOnBonds)
+  const onBond = read.kind === "charge" || known?.attach.length ? null : readOnBonds(label, [{ order: 1, to: { el: "C" } }]);
+  const group = onBond?.takes === 1 ? onBond.s : known;
   if (!group) return no(`"${text}" is not a group, an element or a SMILES with "*"`);
   if (!group.attach.length) return no(`${label} is a whole molecule, not a group: it is attached by none of its atoms`);
   if (group.attach.length > 1) return no(`${label} is attached by ${group.attach.length} atoms: an R group is attached by one`);
   if (group.lends?.[0]) return no(`${label} is a ligand, bound by a pair it lends: an R group is bonded by one single bond`);
   if (group.haptic?.length) return no(`${label} is bound through a pi system: an R group is bonded by one single bond`);
   // (named as the dictionary names it bonded - NCS, isothiocyanato; one put together by rule, SO2Ph, by its label alone)
-  const entry = bondedAbbreviationOf(label) ?? abbreviationOf(label);
+  const entry = group === known ? (bondedAbbreviationOf(label) ?? abbreviationOf(label)) : undefined;
   const name = entry && !entry.carrying && entry.name !== label ? entry.name : undefined;
   return { readings: [{ typed, as: "label", label, group, formula: groupFormula(group), ...(name ? { name } : {}) }] };
 }
@@ -171,7 +221,11 @@ function asGroup(typed: string): Resolved {
  * The SMILES first, where the text is both (NBS, BrCN): what the field is
  * for. A group (Me, CN, NO) is no molecule - nor an element's symbol alone,
  * but as a SMILES. None where neither reads: the plugin that reads SMILES
- * may still read it, as it did before anything here.
+ * may still read it, as it did before anything here. A residue's symbol is
+ * its free compound (lib/chem/residueTable), a hyphen typed with it or not,
+ * and what its letters put together would be comes after it (His, and H, I
+ * and S); a nucleoside's one letter comes after all else (C, methane, then
+ * cytidine).
  */
 function asMolecule(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
@@ -180,6 +234,25 @@ function asMolecule(typed: string): Resolved {
   const smiles = smilesMolecule(text);
   if (smiles) readings.push({ typed, as: "smiles", label: text, group: smiles, formula: structureFormula(smiles) });
   const label = keptLabel(text, labelReading);
+  const symbol = readsAsResidue(label) ? label.replace(/^-|-$/g, "") : residueAfterGroup(text);
+  const residue = symbol && residueRead(symbol);
+  if (residue) readings.push(compoundOf(typed, symbol, residue.name));
+  const parts = residue ? partsLabel(text) : label;
+  const whole = readsAsResidue(parts) ? null : wholeLabel(typed, parts);
+  if (whole) readings.push(whole);
+  const letter = residueByLetter(text);
+  if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));
+  return { readings };
+}
+
+/** The free compound a residue's symbol names, as a reading. */
+function compoundOf(typed: string, label: string, name: string): Reading {
+  const group = abbreviationStructure(label)!;
+  return { typed, as: "label", label, group, formula: structureFormula(group), name };
+}
+
+/** A label the dictionary draws whole (`asMolecule`), or null. */
+function wholeLabel(typed: string, label: string): Reading | null {
   const named = abbreviationOf(label);
   const whole = named && (named.kind === "reagent" || named.kind === "complex" || named.kind === "ligand") ? abbreviationStructure(label) : null;
   const lendsAll = whole && whole.attach.length > 0 && !whole.haptic?.length && whole.attach.every((_, k) => whole.lends?.[k]);
@@ -187,9 +260,9 @@ function asMolecule(typed: string): Resolved {
     const formula = structureFormula({ ...whole, attach: [] });
     // (a formula read by rule is named by its formula, and a complex's by its parts - "palladium, 2 Cl": its label says more)
     const name = named.kind !== "complex" && named.name !== formula ? named.name : undefined;
-    readings.push({ typed, as: "label", label, group: { ...whole, attach: [] }, formula, ...(name ? { name } : {}) });
+    return { typed, as: "label", label, group: { ...whole, attach: [] }, formula, ...(name ? { name } : {}) };
   }
-  return { readings };
+  return null;
 }
 
 /**

@@ -9,6 +9,10 @@ import { foundRows } from "./said";
 import { createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { MENO } from "../../../../lib/chem/style";
+import { drawnWritten } from "../chem/drawnSmiles";
+import { smilesDrawing } from "../chem/fromSmiles";
+import { mappedSmiles } from "./mapped";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { planStructure } from "./change";
 import { addConversation, updateConversation } from "./ops";
@@ -45,6 +49,17 @@ describe("a metal's arrangement, never dropped unsaid", () => {
     const m: Model = drawnFromSmiles("Cl[Pt](Cl)(N)N");
     const d = rewritten(m, 100, m.atoms.map((a) => a.id), "structure:1", "Cl[Pt@SP1](Cl)(N)N", { room: null, roomSaid: "", inFrame: [] });
     expect(d).toMatchObject({ ok: false, said: "A rewrite writes no arrangement at a metal (@SP, @OH or @TB)" });
+  });
+
+  it("is kept where the mapped SMILES is given back changed elsewhere, and refused where the change is at a group on the metal", async () => {
+    const m = await smilesDrawing("CC[NH2][Pt@SP1]([NH2]CC)(Cl)Cl", MENO);
+    const form = mappedSmiles(m);
+    const [far, near] = [m.atoms[0].id, m.atoms.find((a) => a.el === "Cl")!.id];
+    const give = (smiles: string) => rewritten(m, 100, m.atoms.map((a) => a.id), "structure:1", smiles, { room: null, roomSaid: "", inFrame: m.atoms.map((a) => a.id) });
+    const changed = give(form.replace(`[CH3:${far}]`, `[OH:${far}]`)) as { ok: true; edit: { atoms: Model["atoms"]; bonds: Model["bonds"] } };
+    expect(changed.ok).toBe(true);
+    expect(drawnWritten({ atoms: changed.edit.atoms, bonds: changed.edit.bonds })).toMatchObject({ smiles: "OC[NH2][Pt@SP1]([NH2]CC)(Cl)Cl", left: false });
+    expect(give(form.replace(`[Cl:${near}]`, `[Br:${near}]`))).toMatchObject({ ok: false, said: "It would change stereo a SMILES does not write: nothing was changed" });
   });
 
   it("is refused in a group's SMILES, which does not keep it", () => {

@@ -63,6 +63,8 @@ const WEDGE_NARROW = 0.5;
  * straight line's fit: at 300 dpi a wedge's widths are measured in bins a line wide, the pixels' grid making them uneven by a fifth or more.
  */
 const WEDGE_EVEN = 0.3;
+/** The same for a piece between two joints, both its ends hidden by the lines meeting there: its few widths left tell its way only where they agree better - else it is drawn bold, its way not known. */
+const WEDGE_EVEN_JOINED = 0.4;
 /**
  * A short line, free at both ends, whose ink swells to at least `WEDGE_WIDE` of the figure's line inside it and thins again to
  * `ARROW_THIN` of that at both of its ends - steadily on one side, a head's point; at once on the other, its line - is a line with a
@@ -111,6 +113,13 @@ const APART = 0.3;
 const LABEL_STOPS = 0.5;
 /** A piece between two joints shorter than this, in the bond, is a joint thinning left open: `closedJoints`. */
 const JOINT_SHORT = 0.35;
+/**
+ * A wedge's wide end is as broad as a bond is far from its atom, and the line of the bond it meets may be drawn out of the wedge's
+ * corner, not of its middle: a piece between the two, on along the wedge within `WIDE_TURN` degrees and shorter than this share of the
+ * bond, is that corner's, no bond (`widePieces`). A bond meeting a wedge's wide end leaves its atom at a far larger angle.
+ */
+const WIDE_SHORT = 0.6;
+const WIDE_TURN = 30;
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 
@@ -944,7 +953,13 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const sized = Math.max(0, ...lines.filter((l) => !isLine(l.piece.patch)).map((l) => extent(l.piece.patch))) || largest;
   const structural = (k: number) => extent(k) >= BOND_PATCH * sized;
   const bond = figureBond({ strokes: asStrokes(lines.filter((l) => structural(l.piece.patch))), ...empty }, []) || figureBond({ strokes: asStrokes(lines), ...empty }, []) || largest;
-  const gone = closedJoints(laid, bond);
+  const wedgeOf = (i: number): { tip: Point; base: Point; w: number; at: "a" | "b" } | null => {
+    const { a, b } = laid[i];
+    const wedge = profiles[i].length >= 3 ? widening(profiles[i], dist(a, b), laid[i].piece.a.free || laid[i].piece.b.free ? WEDGE_EVEN : WEDGE_EVEN_JOINED) : null;
+    if (!wedge || Math.max(wedge.wa, wedge.wb) < WEDGE_WIDE * line || Math.min(wedge.wa, wedge.wb) > WEDGE_NARROW * Math.max(wedge.wa, wedge.wb)) return null;
+    return wedge.wa < wedge.wb ? { tip: a, base: b, w: wedge.wb, at: "b" } : { tip: b, base: a, w: wedge.wa, at: "a" };
+  };
+  const gone = closedJoints(laid, bond, widePieces(laid, (i) => wedgeOf(i)?.at ?? null, bond));
   // (a circle's ring: lines of other patches whose middles lie within half a bond of its line)
   const ringed = (k: number) => {
     const c = circles.get(k);
@@ -1042,18 +1057,16 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     for (const i of own) {
       if (gone.has(i)) continue;
       const { a, b } = laid[i];
-      const s = profiles[i];
-      const w = s.length ? median(s.map((q) => q.w)) : line;
+      const w = profiles[i].length ? median(profiles[i].map((q) => q.w)) : line;
       const headed1 = headed(i);
       if (headed1) {
         shapes.strokes.push(headed1.stroke);
         shapes.wedges.push(headed1.head);
         continue;
       }
-      const wedge = s.length >= 3 ? widening(s, dist(a, b)) : null;
-      if (wedge && Math.max(wedge.wa, wedge.wb) >= WEDGE_WIDE * line && Math.min(wedge.wa, wedge.wb) <= WEDGE_NARROW * Math.max(wedge.wa, wedge.wb)) {
-        const [tip, base, wide] = wedge.wa < wedge.wb ? [a, b, wedge.wb] : [b, a, wedge.wa];
-        shapes.wedges.push({ tip, base, w: wide } satisfies Wedge);
+      const wedge = wedgeOf(i);
+      if (wedge) {
+        shapes.wedges.push({ tip: wedge.tip, base: wedge.base, w: wedge.w } satisfies Wedge);
         continue;
       }
       shapes.strokes.push({ a, b, w });
@@ -1089,6 +1102,37 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
 }
 
 /**
+ * The pieces that are a wedge's wide end's own, no bonds: each between two joints, shorter than `WIDE_SHORT` of the bond, met at one of
+ * them by a wedge's wide end and by nothing else, and running on along that wedge within `WIDE_TURN` degrees. `wide`: the end of a piece
+ * that is a wedge's wide end; none, where the piece is no wedge.
+ */
+export function widePieces(laid: readonly { piece: Piece; a: Point; b: Point; length: number }[], wide: (k: number) => "a" | "b" | null, bond: number): Set<number> {
+  const out = new Set<number>();
+  // (joints a piece shorter than a joint's own apart are one: `closedJoints`)
+  const joint = ({ piece, length }: (typeof laid)[number]) => !piece.a.free && !piece.b.free && piece.a !== piece.b && length < JOINT_SHORT * bond;
+  const one = (v: Vertex): Set<Vertex> => {
+    const vs = new Set([v]);
+    for (const u of vs) for (const l of laid) if (joint(l) && (l.piece.a === u || l.piece.b === u)) vs.add(l.piece.a).add(l.piece.b);
+    return vs;
+  };
+  laid.forEach(({ piece, a, b, length }, k) => {
+    if (piece.a.free || piece.b.free || piece.a === piece.b || length < JOINT_SHORT * bond || length >= WIDE_SHORT * bond) return;
+    for (const [v, from, to] of [[piece.a, a, b], [piece.b, b, a]] as const) {
+      const vs = one(v);
+      const met = laid.flatMap((l, i) => (i !== k && !joint(l) && (vs.has(l.piece.a) || vs.has(l.piece.b)) ? [i] : []));
+      if (met.length !== 1 || vs.has(v === piece.a ? piece.b : piece.a)) continue;
+      const end = wide(met[0]);
+      const w = laid[met[0]];
+      if (!end || !vs.has(w.piece[end])) continue;
+      const [tip, base] = end === "a" ? [w.b, w.a] : [w.a, w.b];
+      const way = (p: Point, q: Point): Point => ({ x: (q.x - p.x) / (dist(p, q) || 1), y: (q.y - p.y) / (dist(p, q) || 1) });
+      if (between(way(tip, base), way(from, to)) <= WIDE_TURN) out.add(k);
+    }
+  });
+  return out;
+}
+
+/**
  * Joints thinning left open, closed again: where lines meet, thinning may
  * leave the joint as two or three nodes joined by short pieces - a wedge's
  * wide end turned into one corner of it, a centred double bond's two lines
@@ -1096,10 +1140,12 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
  * than `JOINT_SHORT` of the bond, is no bond: its ends are one joint, set
  * where the other lines into it cross (or their middle, where those lie
  * along one line), each of those lines' ends moved there. The pieces so
- * gone, by their places in `laid`.
+ * gone, by their places in `laid`. `also`: pieces told to be no bonds
+ * otherwise (`widePieces`), closed alike.
  */
-export function closedJoints(laid: { piece: Piece; a: Point; b: Point; length: number }[], bond: number): Set<number> {
+export function closedJoints(laid: { piece: Piece; a: Point; b: Point; length: number }[], bond: number, also: ReadonlySet<number> = new Set()): Set<number> {
   const short = (k: number) => {
+    if (also.has(k)) return true;
     const { piece, length } = laid[k];
     return !piece.a.free && !piece.b.free && piece.a !== piece.b && length < JOINT_SHORT * bond;
   };
@@ -1215,9 +1261,9 @@ function barOf(ink: Ink, patch: Int32Array, own: number, box: readonly number[])
 
 /**
  * How a piece widens along it: as wide at its first end and at its second, by the line through its widths that the most of them agree on
- * (the median of the slopes between each two, and of what that leaves) - where they widen one way surely enough (`WEDGE_EVEN`).
+ * (the median of the slopes between each two, and of what that leaves) - where they widen one way surely enough (`even`).
  */
-export function widening(s: readonly { t: number; w: number }[], l: number): { wa: number; wb: number } | null {
+export function widening(s: readonly { t: number; w: number }[], l: number, even = WEDGE_EVEN): { wa: number; wb: number } | null {
   const n = s.length;
   let [agree, disagree] = [0, 0];
   const slopes: number[] = [];
@@ -1230,7 +1276,7 @@ export function widening(s: readonly { t: number; w: number }[], l: number): { w
       slopes.push(dw / dt);
     }
   const pairs = (n * (n - 1)) / 2;
-  if (!pairs || Math.abs(agree - disagree) / pairs < WEDGE_EVEN) return null;
+  if (!pairs || Math.abs(agree - disagree) / pairs < even) return null;
   const slope = median(slopes);
   const at0 = median(s.map((q) => q.w - slope * q.t));
   return { wa: Math.max(0, at0), wb: Math.max(0, at0 + slope * l) };

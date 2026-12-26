@@ -4,7 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import type { Poly } from "../../../../lib/chem/layout2d";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { drawnInk, inkOnce } from "./drawnInk";
+import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
 
 /**
@@ -19,7 +21,7 @@ import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
  * sit behind the lines, which hide them by depth. Drawn with the opaque
  * layers, before every see-through one, it would have them on top.
  */
-export default function Wedges2D() {
+function LevelWedges() {
   const { layout, opts, atoms, growing, held } = useDrawnLayout();
   // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
   const faint = useRef(false);
@@ -77,6 +79,17 @@ export default function Wedges2D() {
     return g;
   }, [layout, opts.bondColor, atoms, growing, held]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  // (none of a structure not there in a talk)
+  useInkAway((ink) => {
+    const strengths = awayStrengths(partStrengths(layout, "polys", layout.polys.length, atoms, growing, held), ink?.owners.polys ?? [], ink);
+    const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
+    let v = 0;
+    layout.polys.forEach((p, i) => {
+      const end = v + (triangles.current.get(p)?.length ?? 0) / 3;
+      for (; v < end; v++) colors.setW(v, strengths ? strengths[i] : 1);
+    });
+    colors.needsUpdate = true;
+  });
 
   // (as faint as the bonds, and painted once with them: components/drawnInk)
   const material = useRef<THREE.MeshBasicMaterial>(null);
@@ -108,4 +121,8 @@ export default function Wedges2D() {
       />
     </mesh>
   );
+}
+
+export default function Wedges2D() {
+  return <OnEachLevel part={LevelWedges} />;
 }

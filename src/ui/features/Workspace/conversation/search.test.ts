@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { constitutionKey, identity } from "../../../../lib/chem/identity";
 import type { WorkspaceDocument } from "../document";
+import { MENO } from "../../../../lib/chem/style";
+import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIdentities, identityKnown, IN_PLACE_MOST } from "../chem/identityOff";
 import type { Bond, Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -121,5 +123,23 @@ describe("a conversation's search asks a SMILES's mass numbers of what it search
     expect(search(tritiated.d, tritiated.s, "[2H]C", "holds")).toEqual({ found: [] });
     expect(search(deuterated.d, deuterated.s, "[3H]C", "holds")).toEqual({ found: [] });
     expect(search(tritiated.d, tritiated.s, "[3H]C", "holds")).toEqual({ found: [seenId("structure", 1)] });
+  });
+});
+
+describe("a conversation's search tells a quadruple bond from a triple one", () => {
+  it("a structure of either holds the other's bond no more than it is the other compound", () => {
+    const [four, three] = ["Cl[Mo]$[Mo]Cl", "Cl[Mo]#[Mo]Cl"].map((smiles) => pageOf(drawnFromSmiles(smiles)));
+    const [there, not] = [{ found: [seenId("structure", 1)] }, { found: [] }];
+    for (const [how, a, b] of [["holds", "[Mo]$[Mo]", "[Mo]#[Mo]"], ["same", "Cl[Mo]$[Mo]Cl", "Cl[Mo]#[Mo]Cl"]] as const) {
+      expect([search(four.d, four.s, a, how), search(four.d, four.s, b, how)]).toEqual([there, not]);
+      expect([search(three.d, three.s, a, how), search(three.d, three.s, b, how)]).toEqual([not, there]);
+    }
+  });
+
+  it("finds the hand of a metal's chelates that was asked for, and not its mirror image", async () => {
+    const tris = (n: 1 | 2) => `[Co@OH${n}+3]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6`;
+    const { d, s } = pageOf(await smilesDrawing(tris(1), MENO));
+    expect(search(d, s, tris(1), "same")).toEqual({ found: [seenId("structure", 1)] });
+    expect(search(d, s, tris(2), "same")).toEqual({ found: [] });
   });
 });

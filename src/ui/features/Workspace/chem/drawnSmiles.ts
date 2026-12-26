@@ -4,13 +4,18 @@
  * a conversation is told of a structure, take of a drawing.
  */
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
-import { identityText } from "../../../../lib/chem/identity";
+import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
+import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
-import { undrawnHydrogens } from "./drawing";
-import { identityInputOf, labelsDrawnOut, lentFormDrawn, withGroups } from "./identityOf";
-import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { readIn, undrawnHydrogens } from "./drawing";
+import { boundByAtoms, facesShown } from "./facesDrawn";
+import { unitsWritten } from "./repeatUnits";
+import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
+import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
+import { centresStatingNothingDropped } from "../utils/centresStated";
 
 /**
  * A structure drawn as SMILES, as Meno writes it from the drawing, and
@@ -18,7 +23,7 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * constitution, bonds in Kekulé form, each atom's hydrogens as Meno counts
  * them, a label that stands for a group - OH, Ph, NO2, Boc - as the
  * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it), one
- * that names none - an R group, any other text - as "*"; a lent bond, an
+ * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*"; a lent bond, an
  * arrow or a coordination line, in its one form (`lentFormDrawn`): between
  * two main-group atoms a single bond with its charges, Me3N->O as
  * C[N+](C)(C)[O-], and to a metal `->` from its donor, its two atoms in
@@ -28,30 +33,55 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * molecules it joins are written apart, after a dot; and each wedged
  * centre's @ or @@ and each double bond's cis or
  * trans, as Meno reads them of the drawing (`identityInputOf`, as a
- * structure's identity does). Not written, and said (`left`): an axis, an
- * odd cumulene's cis or trans, a metal's donors across from each other
- * where they tell one isomer from another (cisplatin's, not PtCl4 2-'s,
- * which every pairing writes alike), centres drawn in an AND or OR group
+ * structure's identity does); and how the donors of a centre of four, five
+ * or six stand, where that tells one compound from another (`standings`):
+ * cisplatin's @SP, a mirror image's @OH, a bipyramid's @TB - PtCl4 2-, which
+ * every pairing writes alike, with none. Not written, and said (`left`): an
+ * axis, an odd cumulene's cis or trans, a square pyramid, a plain X at a
+ * metal not surely square planar, an octahedron
+ * whose mirror image is another compound and not stated, where its donors
+ * across tell something, centres drawn in an AND or OR group
  * (a SMILES would state one configuration of them), wedges that do not
- * read, and any centre or double bond the writer cannot state
+ * read or state nothing - a tert-butyl's carbon drawn with a wedge and a
+ * hash, two of its groups alike (`statingNothing`) -, and any centre or double bond the writer cannot state
  * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
- * is written with its map number in its bracket ([CH3:1]).
+ * is written with its map number in its bracket ([CH3:1]). A repeat unit
+ * is written as often as its count says (chem/repeatUnits); where that is
+ * not stated, or it cannot be, nothing is, and why is said (`why`) - or,
+ * `units` "as drawn", it is written once: for what is to write the drawing
+ * again, never for what says which compound it is - and with no centre's
+ * donors, which a rewrite does not draw again (conversation/rewriteDraft).
  */
-export function drawnWritten(given: Model): DrawnWritten {
+export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted"): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
-  // (each atom drawn out of a label, by the label's atom: the atom it is drawn in)
+  const counted = units === "counted" ? unitsWritten(given) : null;
+  if (counted && "why" in counted) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: counted.why };
+  const part = counted?.model ?? given;
+  // (each atom drawn out of a label, by the label's atom: the atom it is drawn in - and each of a repeat unit's copies by the atom it is a copy of)
   const from = new Map<number, number>();
-  const drawn = lentFormDrawn(labelsDrawnOut(given, from));
-  const shownAs = (id: number) => from.get(id) ?? id;
+  const { stood, hs, byAtoms } = ringsByAtoms(part, from);
+  const drawn = byAtoms?.model ?? stood;
+  const shownAs = (id: number) => {
+    const at = from.get(id) ?? id;
+    return counted?.atomOf.get(at) ?? at;
+  };
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
-  const hs = undrawnHydrogens(drawn);
-  const { input, unread } = identityInputOf(drawn);
+  const read = identityInputOf(drawn);
+  const unread = byAtoms ? read.unread.filter((id) => !byAtoms.ringAtoms.has(id)) : read.unread;
+  const asRead = byAtoms ? { ...read.input, atoms: read.input.atoms.map((a, i) => (byAtoms.ringAtoms.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
+  // (a centre whose groups' places tell nothing has no mark: said where a wedge of its own is drawn, and not where a ring drawn in perspective alone gives it)
+  const nothing = statingNothing(asRead);
+  const wedged = new Set(nothing.size ? drawn.bonds.flatMap((b) => (b.stereo ? [index.get(b.narrow ?? b.a)] : [])) : []);
+  const input = nothing.size ? { ...asRead, atoms: asRead.atoms.map((a, i) => (nothing.has(i) && !wedged.has(i) ? { ...a, tetra: undefined } : a)) } : asRead;
   // (the AND and OR groups its centres are drawn in: the atoms' own marks, as a structure's identity takes them)
   const groups = withGroups(input, drawn).groups ?? [];
   const grouped = new Set(groups.flatMap((g) => g.atoms));
+  const { tells, stands } = standings(input, (m) => squareStated(drawn, m));
+  const el = readIn(drawn);
   const atoms: SmilesAtomOut[] = drawn.atoms.map((a, i) => {
-    const tetra = input.atoms[i]?.tetra;
-    return isElementSymbol(a.el) && !a.abbrev
+    const mark = byAtoms?.marks.get(a.id);
+    const tetra = mark ? { neighbours: mark.neighbours.map((n) => (n === -1 ? -1 : index.get(n)!)), volume: mark.volume } : nothing.has(i) ? undefined : input.atoms[i]?.tetra;
+    return isElementSymbol(el(a))
       ? {
           el: a.el,
           hs: hs.get(a.id) ?? 0,
@@ -59,6 +89,7 @@ export function drawnWritten(given: Model): DrawnWritten {
           ...(a.isotope ? { isotope: a.isotope } : {}),
           ...(a.map ? { cls: a.map } : {}),
           ...(tetra ? { tetra: { neighbours: [...tetra.neighbours], volume: tetra.volume } } : {}),
+          ...(units === "counted" && stands.has(i) ? { stands: stands.get(i)! } : {}),
         }
       : { el: "*", hs: 0 };
   });
@@ -75,35 +106,90 @@ export function drawnWritten(given: Model): DrawnWritten {
     bondIds.push(b.id);
     // (a bond that stays lent: an arrow from its donor, `a`, in the form)
     if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
-    return [{ a1, a2, order: b.order, ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
+    return [{ a1, a2, order: b.order, ...(isQuadruple(b) ? { quadruple: true as const } : {}), ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
   const written = smilesWritten(atoms, bonds, 0, { groups });
   const order = written.order.map((i) => shownAs(drawn.atoms[i].id));
+  // (a ring's marks each say its one face: said by none of them, the ring is not written)
+  const centresLeft = written.unwritten.centres.filter((i) => !byAtoms?.marks.has(drawn.atoms[i].id));
+  const unsaid = new Set(written.unwritten.centres.map((i) => drawn.atoms[i].id));
+  const ringsLeft = byAtoms ? [...byAtoms.left, ...facesShown(stood).flatMap(({ ring }) => (ring.some((a) => byAtoms.marks.has(a)) && ring.every((a) => !byAtoms.marks.has(a) || unsaid.has(a)) ? [ring] : []))] : [];
   // (what the drawing states and the text does not write, by atom and bond as drawn: a centre not written - in an AND or OR group, on a
   //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and each axis's and odd cumulene's
   //  bonds, which no SMILES writes; a bond within a label by the label's atom)
+  const saysStanding = (m: number) => !!atoms[m].stands && !written.unwritten.centres.includes(m);
+  const standingLeft = tells.filter((m) => !saysStanding(m));
+  // (a square drawn with two wedges and two hashes, which state no configuration but how its groups stand: read, where that is written)
+  const notRead = unread.filter((id) => !saysStanding(index.get(id)!));
   const leftAtoms = new Set<number>([
+    ...standingLeft.map((m) => shownAs(drawn.atoms[m].id)),
     ...input.atoms.flatMap((a, i) => (a.tetra && (grouped.has(i) || !atoms[i].tetra || written.unwritten.centres.includes(i)) ? [shownAs(drawn.atoms[i].id)] : [])),
-    ...unread.map(shownAs),
+    ...notRead.map(shownAs),
+    ...ringsLeft.flat().map(shownAs),
   ]);
   const leftBonds = new Set<number>();
-  const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(id) : leftAtoms.add(shownAs(a)));
+  const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
   for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
   for (const unit of [...(input.axes ?? []), ...(input.cumulated ?? [])]) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
-  const unwritten = () => ({ atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) });
-  const notWritten =
-    unread.length > 0 ||
+  const left =
+    notRead.length > 0 ||
+    ringsLeft.length > 0 ||
     input.atoms.some((a, i) => a.tetra && (grouped.has(i) || !atoms[i].tetra)) ||
-    written.unwritten.centres.length > 0 ||
+    centresLeft.length > 0 ||
+    standingLeft.length > 0 ||
     written.unwritten.bonds.length > 0 ||
     !!input.axes?.length ||
     !!input.cumulated?.length;
-  if (notWritten || !input.arrangements?.length) return { smiles: written.text, left: notWritten, order, unwritten: unwritten() };
-  // (a metal's donors across from each other, where they say something: cisplatin's, not PtCl4 2-'s, which every pairing writes alike)
-  const { arrangements: _said, ...plain } = input;
-  const left = identityText(input) !== identityText(plain);
-  if (left) for (const m of input.arrangements) leftAtoms.add(shownAs(drawn.atoms[m.metal].id));
-  return { smiles: written.text, left, order, unwritten: unwritten() };
+  return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
+}
+
+/** The centres of `input` whose configuration states nothing (utils/centresStated): two groups alike, and the structure the same without it. Asked only where one has groups its constitution does not part. */
+function statingNothing(input: IdentityInput): Set<number> {
+  const parted = groupsParted(input);
+  const asked = input.atoms.flatMap((a, i) => (a.tetra && !parted(i) ? [i] : []));
+  if (!asked.length) return new Set();
+  const stated = centresStatingNothingDropped(input, input.atoms).atoms;
+  return new Set(asked.filter((i) => !stated[i].tetra));
+}
+
+/**
+ * The centres of four, five and six whose donors' places, as `input` states them, tell one compound from another - asked of identity, and
+ * of two that tell only together, both (`tells`) - and how the donors of each stand for a SMILES's mark (`stands`): as stated whole; four
+ * by which lie across, at a metal that is `square` planar beyond doubt (./identityOf `squareStated`); and six of which only that is stated,
+ * in the one hand or the other where the two are one compound, as cis-[CoCl2(NH3)4]+'s are. Where they are two, neither is stated, and
+ * it has no mark.
+ */
+function standings(input: IdentityInput, square: (metal: number) => boolean): { tells: number[]; stands: Map<number, Standing> } {
+  const stands = new Map<number, Standing>();
+  const metals = [...new Set([...(input.arrangements ?? []), ...(input.shaped ?? [])].map((x) => x.metal))];
+  const without = (of: IdentityInput, left: readonly number[]): IdentityInput => ({
+    ...of,
+    arrangements: of.arrangements?.filter((x) => !left.includes(x.metal)),
+    shaped: of.shaped?.filter((x) => !left.includes(x.metal)),
+  });
+  const whole = metals.length ? identityText(input) : "";
+  if (!metals.length || identityText(without(input, metals)) === whole) return { tells: [], stands };
+  let said = input;
+  const tells = metals.filter((m) => {
+    const others = without(said, [m]);
+    if (metals.length > 1 && identityText(others) === whole) said = others;
+    return said !== others;
+  });
+  for (const m of tells) {
+    const stated = said.shaped?.find((x) => x.metal === m);
+    const across = said.arrangements?.find((x) => x.metal === m);
+    if (stated) stands.set(m, stated);
+    else if (across?.pairs.length === 2) {
+      if (square(m)) stands.set(m, across);
+    } else if (across?.pairs.length === 3) {
+      const one = octahedronOf(m, across.pairs);
+      const handed = { ...said, shaped: [...(said.shaped ?? []), one] };
+      if (identityText(handed) !== whole) continue;
+      stands.set(m, one);
+      said = handed;
+    }
+  }
+  return { tells, stands };
 }
 
 /**
@@ -111,7 +197,28 @@ export function drawnWritten(given: Model): DrawnWritten {
  * (`left`), and which (`unwritten`: atoms and bonds by id); and the atoms in the order the SMILES writes them, by id (`order`) - an
  * atom written out of a label (OH's O is the label's own atom; Ph's six carbons) by the label's atom, once for each atom written.
  */
-export type DrawnWritten = { smiles: string; left: boolean; order: number[]; unwritten: { atoms: number[]; bonds: number[] } };
+export type DrawnWritten = {
+  smiles: string;
+  left: boolean;
+  order: number[];
+  unwritten: { atoms: number[]; bonds: number[] };
+  /** Why nothing is written: a repeat unit whose count is not stated, or that cannot be written out - in a sentence's end. */
+  why?: string;
+};
+
+/** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
+function ringsByAtoms(given: Model, from?: Map<number, number>) {
+  const stood = lentFormDrawn(labelsDrawnOut(given, from));
+  const hs = undrawnHydrogens(stood);
+  return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
+}
+
+/** Whether a drawing has a bond to a whole ring, a chain or a double bond that its SMILES does not write as bonds to its atoms (`drawnWritten`): a ferrocene's iron to its rings. */
+export function wholeRingLeft(given: Model): boolean {
+  if (!given.bonds.some((b) => b.endpoints?.length)) return false;
+  const { stood, byAtoms } = ringsByAtoms(given);
+  return (byAtoms?.model ?? stood).bonds.some((b) => b.endpoints?.length);
+}
 
 /** A structure drawn as SMILES, as Meno writes it from the drawing (`drawnWritten`). */
 export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;

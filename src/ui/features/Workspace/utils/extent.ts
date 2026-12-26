@@ -9,13 +9,16 @@
 import { labelSetOf, type Atom as LAtom, type Bond as LBond, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { wordsSet, type Words } from "../../../../lib/chem/captions";
-import { asBonds, bondLinePtOf, shapeBounds, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { bondLinePtOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { wordsAsLaid } from "./arrowWords";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 
 /** The box round an arrow's line: its ends and the corners it turns at. */
-export function arrowBox(a: Parameters<typeof arrowPoints>[0]): { x0: number; y0: number; x1: number; y1: number } {
-  const pts = arrowPoints(a);
+export function arrowBox(a: Parameters<typeof arrowReach>[0]): { x0: number; y0: number; x1: number; y1: number } {
+  const pts = arrowReach(a);
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
@@ -82,9 +85,11 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const p of among.pluses) take(p.x - opts.fontPx / 2, p.y - opts.fontPx / 2, p.x + opts.fontPx / 2, p.y + opts.fontPx / 2);
+  // (words over an arrow in the lines they lie in, on both sides of it)
+  const lying = among.captions.some((c) => c.arrow != null) ? new Map(wordsAsLaid(st, opts).map((c) => [c.id, c])) : null;
   for (const c of among.captions) {
     // (at their own size, their letters as they are marked)
-    const b = captionBox(c, opts);
+    const b = captionBox(lying?.get(c.id) ?? c, opts);
     take(b.x0, b.y0, b.x1, b.y1);
   }
   // the molecules in 3D, as each is turned and shown now
@@ -111,9 +116,9 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     const r = boxOf(s);
     take(r.x0, r.y0, r.x1, r.y1);
   }
-  for (const s of st.shapes) if (st.selShapes.has(s.id)) {
-    // (for guides, its frame: what lines up and is sized)
-    const r = frames ? shapeFrame(s) : shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0);
+  for (const s of frames ? st.shapes : withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model))) if (st.selShapes.has(s.id)) {
+    // (for guides, its frame: what lines up and is sized - the word at brackets no part of it)
+    const r = frames ? shapeFrame(s) : shapeExtent(s, opts);
     take(r.x0, r.y0, r.x1, r.y1);
   }
   for (const o of freeOrbitals(st.relations ?? [])) if (st.selPushes?.has(o.id)) {
@@ -188,7 +193,7 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
     out.push(arrowBox(a));
   }
   for (const p of st.pluses) if (!taken(among.pluses, p.id)) out.push({ x0: p.x - opts.fontPx / 2, y0: p.y - opts.fontPx / 2, x1: p.x + opts.fontPx / 2, y1: p.y + opts.fontPx / 2 });
-  for (const c of st.captions) {
+  for (const c of wordsAsLaid(st, opts)) {
     if (taken(among.captions, c.id) || c.id === leave?.caption) continue;
     out.push(captionBox(c, opts));
   }

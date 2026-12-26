@@ -22,6 +22,7 @@ import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, mo
 import { chartOfTable, chartSaid, type ChartValue } from "../../../../lib/chart";
 import { diagramOf, diagramSaid, levelNamer, propertiesTyped, type DiagramValue, type RowCompound } from "../../../../lib/energyDiagram";
 import { ONE_EXIT, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind } from "./kinds";
+import { LANDING } from "./repeat";
 import { MENO_ONLY, VALUE_KINDS } from "../../../../lib/plugins/steps";
 import { byOf, doerName, inputsFor, MENO, stepValues, takesBy, takesNothingBy } from "./doers";
 import { pluginById } from "../../../../lib/calc/catalog";
@@ -210,7 +211,9 @@ const namesSaid = (names: readonly string[]) => (names.length < 2 ? (names[0] ??
  * Where a step ends at once, nothing done, its exits empty (docs/WORKFLOWS.md,
  * *An empty set*): an input that holds entries is wired with a set a step
  * before it gave empty this time, having run ok - a branch that gave
- * nothing, such as a last round of restraints that held none. What it says:
+ * nothing, such as a last round of restraints that held none. A Repeat is
+ * asked of what comes into it alone, not of what the steps inside gave
+ * back to it last time. What it says:
  * "Nothing came in"; of a step of several inputs, into which: "Nothing came
  * into Reference". None - the step runs, or fails, as ever - where no input
  * is so; where an empty one is a set no step gave, or one whose step has
@@ -228,6 +231,8 @@ export function emptyIn(doc: WorkspaceDocument, step: WorkflowStep, by: string):
   for (const port of ports) {
     // (restraints, a table: no entries of their own to give)
     if (port.id === RESTRAINTS_INPUT.id) continue;
+    // (what a Repeat's own frame gives back to it: what its last run left there, and nothing it begins with)
+    if (step.kind === "repeat" && LANDING.some((id) => id === port.id)) continue;
     const at = ports.length > 1 ? port.id : undefined;
     const sources = sourcesInto(doc, step.id, at);
     const input = sources.length ? inputOf(doc, step.id, at) : null;
@@ -579,8 +584,10 @@ const didAnything = (ran: StepRan | undefined): ran is StepRan => !!ran && (ran.
 
 /** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result sets hold now. */
 function lastRun(doc: WorkspaceDocument, step: WorkflowStep, ran: StepRan, was?: PassesOver): StepRunKept {
-  const results = resultsNow(doc, step, was);
-  return { ...ran, kind: ran.kind ?? step.kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
+  // (its sets hold what the run gave: by the exits of the kind it ran as, the step made another kind since)
+  const kind = ran.kind ?? step.kind;
+  const results = resultsNow(doc, { ...step, kind }, was);
+  return { ...ran, kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
 }
 
 /** What a run's line says besides, where the chemist changed what it gave before another took its place. */
@@ -597,11 +604,13 @@ const CHANGED = " \u00b7 changed since";
  */
 function changedSince(doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOver): StepRunKept | undefined {
   const [of] = step.runs ?? [];
-  const now = heldByExit(doc, step, was);
-  if (!of || !now.some(([, k]) => countIn(k)) || step.runs!.some((r) => runHolds(r, step.kind, now))) return undefined;
+  // (by the exits of the kind that run was of, as `lastRun`)
+  const kind = of?.kind ?? step.kind;
+  const now = heldByExit(doc, { ...step, kind }, was);
+  if (!of || !now.some(([, k]) => countIn(k)) || step.runs!.some((r) => runHolds(r, kind, now))) return undefined;
   const held = new Map(now);
-  const had = new Map(keptByExit(step.kind, of.results));
-  const results = resultsByExit(step.kind, exitsOf(step.kind).flatMap(({ id }) => {
+  const had = new Map(keptByExit(kind, of.results));
+  const results = resultsByExit(kind, exitsOf(kind).flatMap(({ id }) => {
     // (a set opened from a file that did not keep it holds what that run gave, and shows none of it)
     const kept = (resultOf(doc, step.id, id)?.notKept ? had.get(id) : undefined) ?? held.get(id) ?? had.get(id);
     return kept ? [[id, kept] as const] : [];

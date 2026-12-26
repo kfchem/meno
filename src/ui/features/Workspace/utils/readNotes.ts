@@ -18,6 +18,7 @@ const NOUNS = {
   molecule3d: ["molecule in 3D", "molecules in 3D"],
   superposition: ["superposition", "superpositions"],
   measure: ["measurement in 3D", "measurements in 3D"],
+  forming: ["forming bond in 3D", "forming bonds in 3D"],
   frame: ["conformer or frame", "conformers or frames"],
   table: ["table", "tables"],
   tableColumn: ["column of a table", "columns of tables"],
@@ -39,6 +40,9 @@ const NOUNS = {
   saidCut: ["end past 500 characters of a note of what a text said of a molecule", "ends past 500 characters of notes of what texts said of molecules"],
   picture: ["picture", "pictures"],
   slide: ["slide", "slides"],
+  slideStep: ["step of a slide", "steps of slides"],
+  // (of a step that is on others too, and stays with them)
+  slideStepThing: ["thing a slide's step was on", "things slides' steps were on"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   arrowMap: ["reaction arrow's atom map", "reaction arrows' atom maps"],
   copiedMap: ["copied reaction's atom map", "copied reactions' atom maps"],
@@ -66,7 +70,11 @@ const NOUNS = {
   job: ["job under way", "jobs under way"],
 } as const;
 
-export type LeftOutKind = keyof typeof NOUNS;
+/** What is left out by kind - and what a converter from an earlier version's form could not read (lib/fileForms), which is left as it was and said in words of its own (`EARLIER`). */
+export type LeftOutKind = keyof typeof NOUNS | "earlier";
+
+/** What is said of a file, or a copy, a part of which could not be brought from an earlier version's form to this one's. */
+const EARLIER = (what: "file" | "copy") => `Part of the ${what}, saved by an earlier version, could not be updated and is as it was: check what is drawn.`;
 
 /** What one read left out: how many of each kind. */
 export type LeftOut = Readonly<Partial<Record<LeftOutKind, number>>>;
@@ -91,14 +99,20 @@ export function noting<T>(read: () => T): { value: T; left: LeftOut } {
   }
 }
 
-/** Of a list a file holds, each item that reads (`read`), in order - each that does not left out as `kind`; none where it is no list. */
-export function readEach<T>(list: unknown, read: (v: unknown) => T | null | undefined, kind: LeftOutKind): T[] {
+/**
+ * Of a list a file holds, each item that reads (`read`), in order - each that does not left out as `kind`; none where it is no list.
+ * `at` is given each one's place in the file's list, for what the file names by it.
+ */
+export function readEach<T>(list: unknown, read: (v: unknown) => T | null | undefined, kind: LeftOutKind, at?: number[]): T[] {
   if (!Array.isArray(list)) return [];
   const out: T[] = [];
-  for (const v of list) {
+  for (const [i, v] of list.entries()) {
     const r = read(v);
     if (r == null) leftOut(kind);
-    else out.push(r);
+    else {
+      out.push(r);
+      at?.push(i);
+    }
   }
   return out;
 }
@@ -116,28 +130,32 @@ export function leftTogether(a: LeftOut | null | undefined, b: LeftOut | null | 
 /** What was left out, in words - "3 pictures, 1 wire and 2 conformers or frames" - in the order of `NOUNS`; null where nothing was. */
 export function leftOutList(left: LeftOut | null | undefined): string | null {
   if (!anyLeftOut(left)) return null;
-  const parts = (Object.keys(NOUNS) as LeftOutKind[]).flatMap((k) => {
+  const parts = (Object.keys(NOUNS) as (keyof typeof NOUNS)[]).flatMap((k) => {
     const n = left[k] ?? 0;
     return n > 0 ? [`${n} ${NOUNS[k][n === 1 ? 0 : 1]}`] : [];
   });
+  if (!parts.length) return null;
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 /** How many things were left out, all told. */
-const howMany = (left: LeftOut) => Object.values(left).reduce((s: number, n) => s + (n ?? 0), 0);
+const howMany = ({ earlier: _asItWas, ...left }: LeftOut) => Object.values(left).reduce((s: number, n) => s + (n ?? 0), 0);
 
 /** What opening a file, or pasting a copy (`what`), says of what it left out; null where nothing was. */
 export function leftOutSaid(left: LeftOut | null | undefined, what: "file" | "copy" = "file"): string | null {
   const list = leftOutList(left);
-  if (!list) return null;
-  const verb = howMany(left!) === 1 ? "was" : "were";
-  return `${list} in the ${what} could not be read and ${verb} left out.`;
+  const said = list && `${list} in the ${what} could not be read and ${howMany(left!) === 1 ? "was" : "were"} left out.`;
+  return [said, left?.earlier ? EARLIER(what) : null].filter(Boolean).join(" ") || null;
 }
 
 /** What Save says, each time, of what was left out as the workspace opened - and, where the file as it was is kept beside the new one, as what (`kept`, its name); null where nothing was. */
 export function leftOutSavedSaid(left: LeftOut | null | undefined, kept?: string | null): string | null {
   const list = leftOutList(left);
-  if (!list) return null;
-  const said = `Saved, but ${list} that could not be read when it opened ${howMany(left!) === 1 ? "is" : "are"} not in the file.`;
-  return kept ? `${said} The file as it was is kept beside it as ${kept}.` : said;
+  if (!list && !left?.earlier) return null;
+  const said = [
+    ...(list ? [`${list} that could not be read when it opened ${howMany(left!) === 1 ? "is" : "are"} not in the file`] : []),
+    ...(left?.earlier ? ["part of it, saved by an earlier version, could not be updated when it opened"] : []),
+  ].reduce((all, one) => `${all}, and ${one}`);
+  const whole = `Saved, but ${said}.`;
+  return kept ? `${whole} The file as it was is kept beside it as ${kept}.` : whole;
 }

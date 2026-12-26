@@ -12,7 +12,7 @@ import type { EditorState } from "../store/types";
 import { shapePlace, type MarkPlaces } from "../document";
 import { isBox, middleOf as shapeMiddle, moved as shapeMoved } from "../../../../lib/chem/shapes";
 import { cycleMirrored } from "../../../../lib/chem/cycle";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { sheetOfText } from "./textSheets";
 import { cornersOf } from "./selection";
@@ -24,7 +24,7 @@ type Pt = { x: number; y: number };
 type Axis = "vertical" | "horizontal";
 
 /** The arrows, "+" signs and words that go with the selection's atoms. */
-type Scheme = { arrows: readonly Parameters<typeof arrowPoints>[0][]; pluses: readonly Pt[]; captions: readonly Pt[] };
+type Scheme = { arrows: readonly Parameters<typeof arrowReach>[0][]; pluses: readonly Pt[]; captions: readonly Pt[] };
 
 /** Where a point goes, turned over about the line through `about`: upright (`vertical`: left for right) or level (`horizontal`: up for down). */
 export function mirroredAbout(about: Pt, axis: Axis): (p: Pt) => Pt {
@@ -49,7 +49,7 @@ function sheetsOf(st: EditorState): { id: number; x: number; y: number; w: numbe
 export function turnOverMiddle(st: EditorState, scheme: Scheme): Pt | null {
   const pts: Pt[] = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
   if (!pts.length) return null;
-  for (const a of scheme.arrows) pts.push(...arrowPoints(a));
+  for (const a of scheme.arrows) pts.push(...arrowReach(a));
   pts.push(...scheme.pluses, ...scheme.captions);
   for (const p of st.pictures) if (st.selPictures.has(p.id)) pts.push(...cornersOf(p));
   for (const s of sheetsOf(st)) pts.push({ x: s.x - s.w / 2, y: s.y - s.h / 2 }, { x: s.x + s.w / 2, y: s.y + s.h / 2 });

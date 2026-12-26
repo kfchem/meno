@@ -1,47 +1,37 @@
+import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
-import { writeMolfile3d } from "../../../../lib/chem/molWriter";
-import { readMolfile } from "../../../../lib/chem/ctfile";
 import { readComponent, type Component } from "../../../../lib/chem/ccd";
-import { hydrogensOf, protonated } from "../../../../lib/chem/protonation";
+import { protonated } from "../../../../lib/chem/protonation";
 import { byLengths } from "../../../../testing/byLengths";
-import type { ChemClient } from "../../../../lib/roles/client";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
-import type { Molecule3D } from "../store/types";
+import type { Molecule3D, Turn3D } from "../store/types";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { poseOf, seenOnPage, solidOf } from "../utils/molecule3d";
 import { isSkeleton } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
+import type { HydrogensAsked } from "./hydrogensOff";
 import { ordersFromSmiles } from "./bondOrders";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonatedSpecies, protonationOf } from "./protonate";
 
-/** How many hydrogens the plugin leaves off, as these tests have it answer: 0, every one it is asked for - or, asked for none, its valence leaves room for - as Sketchkit adds them. */
-let short = 0;
-/** What happens to the workspace while the plugin is at work, as a test has it: nothing, else this. */
+/** What happens to the workspace while the hydrogens are being placed, as a test has it: nothing, else this. */
 let meanwhile: (() => void) | null = null;
-const fake = {
-  request: async (op: string, args: { molblock: string; hydrogens?: number[] }) => {
-    if (op !== "add_hydrogens") throw new Error(op);
-    meanwhile?.();
-    const ct = readMolfile(args.molblock)!;
-    const atoms = ct.atoms.map((a) => ({ el: a.symbol, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}) }));
-    const bonds = ct.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.type }));
-    const n = atoms.length;
-    let left = short;
-    for (let i = 0; i < n; i++) {
-      const sum = bonds.reduce((s, b) => s + (b.a1 === i || b.a2 === i ? b.order : 0), 0);
-      let h = args.hydrogens ? args.hydrogens[i] : hydrogensOf({ el: atoms[i].el, charge: atoms[i].charge }, sum);
-      if (h && left) {
-        h--;
-        left--;
-      }
-      for (let k = 0; k < h; k++) {
-        bonds.push({ a1: i, a2: atoms.length, order: 1 });
-        atoms.push({ el: "H", x: atoms[i].x + 0.6, y: atoms[i].y + 0.3 * k, z: atoms[i].z + 0.8 });
-      }
-    }
-    return { molblock: writeMolfile3d(atoms, bonds) };
-  },
-} as unknown as ChemClient;
-vi.mock("../../../../lib/roles/worker", () => ({ chemWorker: async () => fake, chemAtHand: async () => true }));
+/** What was asked for the hydrogens' places, as it was asked. */
+const asked: HydrogensAsked[] = [];
+/** How many of the hydrogens placed do not come back, as a test has it. */
+let short = 0;
+vi.mock("./hydrogensOff", async (own) => {
+  const { hydrogensPlaced } = await own<typeof import("./hydrogensOff")>();
+  return {
+    hydrogensPlaced: async (...ask: HydrogensAsked) => {
+      asked.push(ask);
+      meanwhile?.();
+      const placed = await hydrogensPlaced(...ask);
+      return placed.slice(0, placed.length - short);
+    },
+  };
+});
+vi.mock("../../../../lib/roles/worker", () => ({ chemWorker: () => Promise.reject(new Error("No plugin is asked for hydrogens.")), chemAtHand: async () => false }));
 /** The dictionary, as these tests have it answer. */
 let looked: { components: Map<string, Component>; absent: string[] } | null = null;
 vi.mock("../../../../lib/net/components", () => ({ componentsNamed: async () => looked }));
@@ -73,7 +63,38 @@ function editor(m: Omit<Molecule3D, "id">) {
   return { doc, store, molecule: () => store.getState().molecules3d[0] };
 }
 
+/** How far the farthest of the atoms a molecule had is seen from where it was, once `add` has given it hydrogens; the molecule turned, magnified and off the page's middle. */
+async function seenOff(m: Omit<Molecule3D, "id">, add: (store: ReturnType<typeof editor>["store"], p: NonNullable<ReturnType<typeof protonationOf>>) => Promise<void>, atom: number | null) {
+  const { store, molecule } = editor({ ...m, at: { x: 40, y: -7, z: 90 }, magnified: 2 });
+  store.getState().setTurn3d(molecule().id, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4, 1.1, -0.7)).toArray() as Turn3D);
+  const seen = () => seenOnPage(poseOf(molecule(), solidOf(molecule(), STYLE_3D), "primary", store.getState().turns3d[molecule().id])).map(({ x, y, z }) => ({ x, y, z }));
+  const before = seen();
+  await add(store, protonationOf(molecule(), atom)!);
+  const after = seen();
+  expect(after.length).toBeGreaterThan(before.length);
+  expect(molecule().at).not.toEqual({ x: 40, y: -7, z: 90 });
+  return Math.max(...before.map((a, i) => Math.hypot(a.x - after[i].x, a.y - after[i].y, a.z - after[i].z)));
+}
+
 describe("a molecule whose orders were estimated from distances, protonated as chosen", () => {
+  it("is given nothing where the hydrogens that come back are not those chosen, and the atom is named", async () => {
+    const { store, molecule } = editor(glycine);
+    const before = molecule();
+    const p = protonationOf(before, null)!;
+    short = 1;
+    try {
+      await expect(addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() })).rejects.toThrow(/^[NCO]\d would not have the hydrogens chosen for it: nothing was added\.$/);
+    } finally {
+      short = 0;
+    }
+    expect(molecule()).toBe(before);
+  });
+
+  it("has every atom that was there where it was seen", async () => {
+    const off = await seenOff(glycine, (store, p) => addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() }), null);
+    expect(off).toBeLessThan(1e-3);
+  });
+
   it("starts with no site chosen, and adds no hydrogen until each is", () => {
     const { molecule } = editor(glycine);
     const p = protonationOf(molecule(), null)!;
@@ -89,7 +110,6 @@ describe("a molecule whose orders were estimated from distances, protonated as c
 
   it("is drawn as the forms chosen and given their hydrogens, as one undo step, said to have been added", async () => {
     const { doc, store, molecule } = editor(glycine);
-    short = 0;
     const p = protonationOf(molecule(), null)!;
     const forms = [p.sites[0].forms.findIndex((f) => f.name === "Carboxylate"), p.sites[1].forms.findIndex((f) => f.name === "Ammonium")];
     await addHydrogensAsChosen(store, p, { forms, charges: new Map() });
@@ -106,18 +126,6 @@ describe("a molecule whose orders were estimated from distances, protonated as c
     expect(molecule().atoms).toHaveLength(5);
     expect(molecule().atoms.every((a) => !a.charge)).toBe(true);
     expect(molecule().hydrogensAdded).toBeUndefined();
-  });
-
-  it("is not changed at all where the hydrogens added are not those chosen, and says where", async () => {
-    const { doc, store, molecule } = editor(glycine);
-    short = 1;
-    const p = protonationOf(molecule(), null)!;
-    const forms = [p.sites[0].forms.findIndex((f) => f.name === "Carboxylic acid"), p.sites[1].forms.findIndex((f) => f.name === "Amine")];
-    const before = molecule();
-    await expect(addHydrogensAsChosen(store, p, { forms, charges: new Map() })).rejects.toThrow("N1 would not have the hydrogens chosen for it: nothing was added.");
-    expect(molecule()).toBe(before);
-    expect(doc.history().undoLabel).toBe("add");
-    short = 0;
   });
 
   it("starts from the form a SMILES gave it", () => {
@@ -192,7 +200,6 @@ describe("a molecule whose file gives its rings as aromatic", () => {
 
   it("is drawn with single and double bonds, its hydrogens as many as its formula's - which nitrogen carries one waiting for the chemist", async () => {
     const { store, molecule } = editor(ring(["N", "C", "N", "C", "C"]));
-    short = 0;
     const p = protonationOf(molecule(), null)!;
     expect(p.aromatic).toBe(true);
     expect(p.sites.map((s) => [s.kind, s.forms.map((f) => `${f.name}: ${f.where}`)])).toEqual([["azole", ["Imidazolium: H on N1, H on N3", "Imidazole: H on N1", "Imidazole: H on N3", "Imidazolate: no H"]]]);
@@ -233,7 +240,6 @@ describe("a molecule bonded to a metal", () => {
 
   it("an amine on it given an amine's hydrogens where its bond is chosen dative - not an amido's", async () => {
     const { store, molecule } = editor(onMetal("Zn", "N"));
-    short = 0;
     const p = protonationOf(molecule(), null)!;
     expect(p.sites.map((s) => s.forms.map((f) => `${f.name}: ${f.where}`))).toEqual([["Covalent bond to Zn: H on N2", "Dative bond to Zn: 2 H on N2"]]);
     expect(p.start).toEqual([null]);
@@ -243,12 +249,40 @@ describe("a molecule bonded to a metal", () => {
     expect([on(0), on(1), on(2)]).toEqual([0, 2, 3]);
   });
 
+  it("a methanethiolate and a hydroxide between two metals: asked, none added unasked; the hydroxide's one hydrogen away from both", async () => {
+    const between = (metal: string, el: string, far: number, carbon: boolean): Omit<Molecule3D, "id"> => ({
+      atoms: [
+        { el, x: 0, y: 0, z: 0 },
+        { el: metal, x: far * Math.cos(0.9), y: far * Math.sin(0.9), z: 0 },
+        { el: metal, x: far * Math.cos(0.9), y: -far * Math.sin(0.9), z: 0 },
+        ...(carbon ? [{ el: "C", x: -1.0, y: 0, z: 1.5 }] : []),
+      ],
+      bonds: [...(carbon ? [1, 2, 3] : [1, 2])].map((a2) => ({ a1: 0, a2, order: 1 })),
+      at: { x: 0, y: 0 },
+      bondOrders: "estimated",
+    });
+    const thiolate = editor(between("Zn", "S", 2.35, true));
+    const p = protonationOf(thiolate.molecule(), null)!;
+    expect([p.start, p.sites[0].title, p.sites[0].forms.map((f) => f.where)]).toEqual([[null], "Bond to Zn", ["no H", "H on S1"]]);
+    await expect(addHydrogensAsChosen(thiolate.store, p, { forms: p.start, charges: new Map() })).rejects.toThrow("Choose how each site is protonated.");
+    await addHydrogensAsChosen(thiolate.store, p, { forms: [0], charges: new Map() });
+    expect(thiolate.molecule().bonds.filter((b) => b.a2 > 3).map((b) => b.a1)).toEqual([3, 3, 3]);
+    const hydroxide = editor(between("Cu", "O", 1.95, false));
+    const q = protonationOf(hydroxide.molecule(), null)!;
+    expect([q.start, q.sites[0].forms.map((f) => f.where)]).toEqual([[null], ["no H", "H on O1", "2 H on O1"]]);
+    await addHydrogensAsChosen(hydroxide.store, q, { forms: [1], charges: new Map() });
+    const m = hydroxide.molecule();
+    expect(m.atoms.length).toBe(4);
+    expect(m.atoms[3].x).toBeLessThan(m.atoms[0].x);
+    // (with its hydrogen in the file there is nothing to add)
+    expect(protonationOf(m, null)).toBeNull();
+  });
+
   it("an amine that lends it a pair: covalent chosen, a single bond and an amido's hydrogens - one undo step", async () => {
     const lent = onMetal("Zn", "N");
     lent.bonds[0] = { a1: 1, a2: 0, order: 9 };
     for (const [form, order, hs] of [[0, 1, 1], [1, 9, 2]] as const) {
       const { doc, store, molecule } = editor(lent);
-      short = 0;
       const before = JSON.stringify(molecule());
       const p = protonationOf(molecule(), null)!;
       expect([p.start, p.sites[0].now]).toEqual([[null], 1]);
@@ -302,7 +336,6 @@ describe("a molecule bonded to a metal", () => {
     };
     for (const smiles of ["[Ir+3].[c-]1ccccc1-c1ccccn1", "c1ccc(nc1)-c1cccc[c-]1.[Ir+3]"]) {
       const { store, molecule } = editor(phenylpyridine);
-      short = 0;
       expect(await ordersFromSmiles(store, molecule().id, null, smiles), smiles).toBeNull();
       const p = protonationOf(molecule(), null)!;
       await addHydrogensAsChosen(store, p, { forms: p.start, charges: new Map() });
@@ -398,6 +431,11 @@ function entryOf(names: string[], charges: Record<string, number> = {}): Omit<Mo
 }
 
 describe("a PDB entry's ligand whose orders the CCD gave", () => {
+  it("has every atom that was there where it was seen, given the CCD's hydrogens", async () => {
+    looked = { components: new Map([["ZZG", ZZG]]), absent: [] };
+    expect(await seenOff(entryOf(["N", "CA", "C", "O", "OXT"]), addHydrogensFromDictionary, 0)).toBeLessThan(1e-3);
+  });
+
   it("starts as the CCD defines it, and is given the CCD's own hydrogens - by their names, where its shape puts them - as one undo step", async () => {
     const { doc, store, molecule } = editor(entryOf(["N", "CA", "C", "O", "OXT"]));
     looked = { components: new Map([["ZZG", ZZG]]), absent: [] };
@@ -564,19 +602,24 @@ describe("a PDB entry's ligand bonded to a residue of a chain", () => {
     expect(got.now!.bonds.slice(0, entry.bonds.length)).toEqual(entry.bonds);
   });
 
-  it("the plugin is given the atoms the ligand is bonded to, so that a hydrogen is not put where one stands - and told they take none", async () => {
-    const asked: { molblock: string; hydrogens?: number[] }[] = [];
-    const request = fake.request;
-    (fake as { request: unknown }).request = (op: Parameters<typeof request>[0], args: { molblock: string; hydrogens?: number[] }) => (asked.push(args), request(op, args, 0));
-    try {
-      await adds(sugar());
-    } finally {
-      (fake as { request: unknown }).request = request;
-    }
-    const sent = readMolfile(asked[0].molblock)!;
-    expect(sent.atoms.map((a) => a.symbol).join("")).toBe("CCCCCONC");
-    expect(asked[0].hydrogens).toEqual([1, 2, 2, 2, 2, 0, 0, 0]);
-    expect(sent.bonds).toHaveLength(8);
+  it("no hydrogen is put where an atom the ligand is bonded to stands, nor on one, nor in the way of the chain's others", async () => {
+    asked.length = 0;
+    const { now } = await adds(sugar());
+    const [atoms, bonds, hydrogens, others] = asked[0];
+    expect(atoms.map((a) => a.el).join("")).toBe("CCCCCONC");
+    expect(hydrogens).toEqual([1, 2, 2, 2, 2, 0, 0, 0]);
+    expect(bonds).toHaveLength(8);
+    // (the chain's CA, CB and O of that residue; the CA of the one before is too far to matter)
+    expect(others!.map((a) => a.el).join("")).toBe("CCO");
+    // (the angle at C1 between its hydrogen and the nitrogen that holds it: about a tetrahedron's, though the chain's bond is not the ligand's own)
+    const { atoms: all, bonds: its } = now!;
+    const c1 = all.findIndex((_, i) => now!.biopolymer!.names[i] === "C1");
+    const h = all[its.find((b) => b.a1 === c1 && all[b.a2].el === "H")!.a2];
+    const n = all[5];
+    const [u, v] = [h, n].map((q) => [q.x - all[c1].x, q.y - all[c1].y, q.z - all[c1].z]);
+    const angle = (Math.acos((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v))) * 180) / Math.PI;
+    expect(angle).toBeGreaterThan(95);
+    expect(angle).toBeLessThan(125);
   });
 
   it("an ester's oxygen on a residue's carbon: no hydrogen, and no alcohol; an acid's bonded there no acid any more", async () => {
@@ -609,19 +652,13 @@ describe("a PDB entry's ligand bonded to a residue of a chain", () => {
   });
 
   it("a chain's orders that are known are gone by: an acid's one C=O, whatever the length of its other C-O", async () => {
-    const sent: string[] = [];
-    const request = fake.request;
-    (fake as { request: unknown }).request = (op: Parameters<typeof request>[0], args: { molblock: string; hydrogens?: number[] }) => (sent.push(args.molblock), request(op, args, 0));
-    try {
-      // (methylamine on a carboxylate's carbon, both its C-O 1.25 angstroms or so, the second given as the double one)
-      const { p } = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["CG", [5.8, 1.5, 0], "CB"], ["OD1", [6.45, 0.46, 0], "CG"]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]));
-      expect(p.sites).toEqual([]);
-      const two = boundEntry([["CG", [5.8, 1.5, 0], ""], ["OD1", [6.45, 0.46, 0], "CG"], ["OD2", [4.6, 1.3, 0], "CG="]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]);
-      expect((await adds(two)).sites).toEqual([]);
-    } finally {
-      (fake as { request: unknown }).request = request;
-    }
-    expect(sent.map((block) => readMolfile(block)!.bonds.filter((b) => b.type === 2).length)).toEqual([1, 1]);
+    asked.length = 0;
+    // (methylamine on a carboxylate's carbon, both its C-O 1.25 angstroms or so, the second given as the double one)
+    const { p } = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["CG", [5.8, 1.5, 0], "CB"], ["OD1", [6.45, 0.46, 0], "CG"]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]));
+    expect(p.sites).toEqual([]);
+    const two = boundEntry([["CG", [5.8, 1.5, 0], ""], ["OD1", [6.45, 0.46, 0], "CG"], ["OD2", [4.6, 1.3, 0], "CG="]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]);
+    expect((await adds(two)).sites).toEqual([]);
+    expect(asked.map(([, bonds]) => bonds.filter((b) => b.order === 2).length)).toEqual([1, 1]);
   });
 
   it("a hydrogen bond to the chain takes no hydrogen's place", async () => {

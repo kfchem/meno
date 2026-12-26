@@ -7,6 +7,7 @@ import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SEL
 import type { Model } from "../store/types";
 import { FIRST_STRENGTH } from "../utils/appear";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
+import { UNDER_INK } from "../pageGl/levels";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
 type Part = ShadedPart & { level: number };
@@ -22,7 +23,7 @@ const upright = new THREE.Vector3(0, 0, 1);
 
 /** An instanced mesh of `room` shadings of `geometry`, each its own colour, none of them picked. */
 function shadings(geometry: THREE.BufferGeometry, room: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false }), room);
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false, ...UNDER_INK }), room);
   // (each instance's colour there before the material is first made, which reads it only then)
   mesh.setColorAt(0, white);
   mesh.count = 0;
