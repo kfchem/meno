@@ -59,6 +59,7 @@ import type { Matte } from "../../../../lib/picture/matte";
 import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
+import type { Carried } from "../projections/extend";
 import type { LabelSide } from "../../../../lib/layout/names";
 import type { LabelWeight } from "../../../../lib/chem/layout2d";
 
@@ -2719,6 +2720,8 @@ export type EditorState = {
      * off (`holdsGuidesOff`), held now. None for an atom dragged.
      */
     bond?: { id: number; with: number; from: { x: number; y: number }; shift: boolean; free: boolean } | null;
+    /** The rest of a projection's group, dragged by its first atom, `atomId`: laid out with it (projections/extend `carriedTo`). */
+    carried?: Carried | null;
   };
   extend: {
     active: boolean;
@@ -2769,7 +2772,8 @@ export type EditorState = {
    */
   bondOut: (id: number, toward: { x: number; y: number }, order?: Bond["order"]) => number | null;
   replaceDraggedAtomWith: (movingId: number, targetId: number) => void;
-  moveAtom: (id: number, x: number, y: number) => void;
+  /** An atom moved; `along`, atoms that go with it in the same step: the rest of a projection's group. */
+  moveAtom: (id: number, x: number, y: number, along?: { id: number; x: number; y: number }[]) => void;
   /**
    * Deletes an atom and its bonds, or a bond, as one undo step; a carbon
    * left with no bonds goes too.

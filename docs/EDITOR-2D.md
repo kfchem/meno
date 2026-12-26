@@ -1481,10 +1481,16 @@ R or S at every centre.
   or Cys- (*Labels typed in place*, rule 3). Typed over an atom, "-" is the
   charge key; with such a symbol typed straight after it on the same atom, it
   was the symbol's hyphen - "-", C, y, s is -Cys, with no charge, and one undo
-  takes back both. One bonded one way only is that
+  takes back both; so too where another hyphen follows the symbol, whether
+  the whole is read or stays as words (-Phe-OMe, -Phe-Ala). One bonded one way only is that
   group: Glc, MePro. Two are not: Xyl, also written for xylyl, is the sugar's
   group only as Xyl-; and Rib, Ara and Fru, whose ring where they are bonded
   is not said, are read as compounds alone.
+- *An amino acid's other end* may be written after it where it is bonded by its
+  N: -Phe-OMe is its methyl ester, -Ala-NH2 its amide, -D-Phe-OBn the other
+  hand's benzyl ester; any group Meno reads that is bonded by an O, an N or an
+  S, and OH (`residueParts`, `residueEnded`). -Phe-Me and -Phe-NO2 are not
+  read. Its figures are set as that group's own are.
 - *One of two is not chosen*: Asx is said to be Asp or Asn, Glx Glu or Gln,
   Nal 1-Nal or 2-Nal. Xaa is nothing.
 - Drawn as a label it is one word, its figures no counts and its hyphen no
@@ -1922,7 +1928,7 @@ on a page), and the **Newman projection** (`newman`).
   A **double-click** on a ring atom of a chair or a Haworth ring (or a click with Option or Alt held) adds one group at the atom's first free
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
-  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
+  A group's first atom **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
   between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
@@ -1930,7 +1936,11 @@ on a page), and the **Newman projection** (`newman`).
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
   drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
   eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
-  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. Known answers (`chairExchange.test.ts`): at every atom
+  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. A group longer than an atom - an
+  ethyl, a phenyl, CH2OH drawn out - goes whole, held or paused, turned with its bond as *Flip chair* turns it, and is drawn so all the while (`carriedWith`,
+  `carriedTo`, `moveDrag.carried`); with another chair or Haworth ring in it, it is moved and not turned, since that ring reads as drawn only as it stands. An
+  atom between two such rings, or one whose group comes back to its ring, goes as any atom, alone; so does a longer group of a Newman pair lying off every
+  spoke; and a group selected whole goes as any selection, on no position. Known answers (`groupDragged.test.ts`, `groupDrag.test.tsx`; and `chairExchange.test.ts`): at every atom
   with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
@@ -5033,7 +5043,9 @@ All hover-based, as above.
   is bonded to is the "*"'s place among a centre's neighbours, an H where
   it is bonded to nothing, and a centre there states nothing on two bonds
   (lib/chem/structureBonds `movedAtom`, abbreviationPlace
-  `placedStructure`). Up to 0.1.37 such a centre could be drawn
+  `placedStructure`). Its picture in Settings, and in the panel it is made
+  in, shows them too, laid out by the same functions (`drawnSmiles`).
+  Up to 0.1.37 such a centre could be drawn
   inverted: a label is read anew by its SMILES, on an old page too, but a
   group drawn out of one by then keeps the wedges it was given and is to
   be looked at. One saved from a selection has no stereo: where the

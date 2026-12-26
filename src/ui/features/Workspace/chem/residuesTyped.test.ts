@@ -140,6 +140,52 @@ describe("a residue's symbol typed", () => {
       expect(p.atom().el).toBe("Cys");
     }
   });
+  it("with its other end written, -Phe-OMe, is that residue's ester typed whole or after the charge key; what is not read stays as typed", () => {
+    // (as an amine's aryl: 3-methylphenyl on the N of methyl L-phenylalaninate, by its formula)
+    const page = () => {
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const a = store.getState().addAtom(0, 0, "C");
+      const b = store.getState().addAtomBonded(a, 1.5, 0);
+      useNotices.setState({ notices: [] });
+      return {
+        doc,
+        type: (text: string, key = true) => {
+          if (key) store.getState().stepCharge(b, -1);
+          store.getState().beginLabelEdit(b, "");
+          store.getState().setLabelEditValue(kept(text));
+          store.getState().commitLabelEdit(text);
+        },
+        is: () => { const x = store.getState().model.atoms.find((at) => at.id === b)!; return `${x.el} ${x.charge ?? 0}`; },
+        said: () => useNotices.getState().notices.map((n) => n.title),
+      };
+    };
+    for (const [typed, is] of [["Phe-OMe", "-Phe-OMe 0"], ["phe-ome", "-Phe-OMe 0"], ["D-Phe-OMe", "-D-Phe-OMe 0"], ["Ala-NH2", "-Ala-NH2 0"]]) {
+      const [byKey, whole] = [page(), page()];
+      byKey.type(typed);
+      expect(byKey.is(), typed).toBe(is);
+      expect(byKey.said(), typed).toEqual([]);
+      byKey.doc.undo();
+      expect(byKey.is()).toBe("C 0");
+      whole.type(`-${typed}`, false);
+      expect(whole.is(), typed).toBe(is);
+      expect(whole.said(), typed).toEqual([]);
+    }
+    expect(rows("-Phe-OMe", "group")).toEqual(["-Phe-OMe C10H12NO2"]);
+    for (const typed of ["Phe-Ala", "Phe-Xyz", "dA-dT"]) {
+      const p = page();
+      p.type(typed);
+      expect(p.is(), typed).toBe(`-${typed} 0`);
+      expect(p.said(), typed).toEqual(["Kept as words"]);
+      p.doc.undo();
+      expect(p.is()).toBe("C 0");
+    }
+    // (no residue first: the key was a charge, as before)
+    const other = page();
+    other.type("Xyz-OMe");
+    expect(other.is()).toBe("Xyz-OMe 0");
+  });
   it("gives way to a label of the chemist's own", () => {
     setCustomAbbreviations([{ label: "Cys", name: "mine", smiles: "*CC" }]);
     expect(rows("Cys", "group")).toEqual(["Cys C2H5"]);

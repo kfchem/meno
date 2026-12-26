@@ -30,7 +30,7 @@ import { notMetal } from "./perception/elements";
 import { VALENCE } from "./formula";
 import { CARRIERS } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
-import { residueRead } from "./residueTable";
+import { residueEnded, residueRead } from "./residueTable";
 
 export type Abbreviation = {
   /** How it is written when its bond comes in from the left: OTBS, CO2Me. */
@@ -868,13 +868,41 @@ export const NAMED_WHOLE: ReadonlyMap<string, Abbreviation> = new Map([["ONp", {
  */
 function residueNamed(label: string): Abbreviation | undefined {
   const r = residueRead(label);
-  return r ? { label, smiles: r.smiles, name: r.name, ...(r.side ? {} : { kind: "reagent" as const }) } : undefined;
+  if (r) return { label, smiles: r.smiles, name: r.name, ...(r.side ? {} : { kind: "reagent" as const }) };
+  const parts = residueParts(label);
+  const ended = parts && residueEnded(parts.symbol, parts.end.smiles);
+  return ended ? { label, smiles: ended.smiles, name: `${ended.name}, ${parts.end.name} on its C=O` } : undefined;
+}
+
+/** The ends of a peptide that are no labels of their own: an amide's NH2, an acid's OH. */
+const ENDS: ReadonlyMap<string, Abbreviation> = new Map([
+  ["NH2", { label: "NH2", smiles: "*N", name: "amino" }],
+  ["OH", { label: "OH", smiles: "*O", name: "hydroxy" }],
+]);
+
+/**
+ * A residue bonded by its N with what its C=O bears written after it, as the end of a peptide is: -Phe-OMe, -Ala-NH2 - the residue's symbol
+ * by the residue's own rule, and a group bonded by an O, an N or an S. Null for any other label: a line of residues (-Phe-Ala) too.
+ */
+function residueParts(label: string): { symbol: string; end: Abbreviation; written: string } | null {
+  for (let at = label.indexOf("-", 1); at > 0; at = label.indexOf("-", at + 1)) {
+    const symbol = label.slice(0, at);
+    const residue = residueRead(symbol);
+    if (residue?.side !== "before") continue;
+    const written = label.slice(at + 1);
+    const end = residue.residue.kind === "amino acid" ? (abbreviationOf(written) ?? ENDS.get(written)) : undefined;
+    if (!end?.smiles || end.kind || end.carrying) return null;
+    const { atoms, attach } = smilesGroup(end.smiles);
+    const on = atoms[attach[0]];
+    return ["O", "N", "S"].includes(on.el) && !on.charge ? { symbol, end, written } : null;
+  }
+  return null;
 }
 
 /** Whether a label is read as a residue's symbol, with its hyphen or without: one name, its letters and figures never set apart or turned round. */
 export const readsAsResidue = (label: string): boolean => {
   const l = label.trim();
-  return !BY_LABEL.has(l) && !custom.has(l) && residueRead(l) != null;
+  return !BY_LABEL.has(l) && !custom.has(l) && (residueRead(l) ?? residueParts(l)) != null;
 };
 
 /**
@@ -1640,8 +1668,12 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * into its units by `split`, what a parenthesis holds set by `held`.
  */
 export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
-  // (a residue's symbol is one word: Neu5Ac's 5 no count, the hyphen of Cys- no charge)
-  if (readsAsResidue(text)) return [{ text: text.trim() }];
+  // (a residue's symbol is one word: Neu5Ac's 5 no count, the hyphen of Cys- no charge
+  //  - and what is written at its end a label of its own: -Ala-NH2's 2 a count)
+  if (readsAsResidue(text)) {
+    const [l, end] = [text.trim(), residueParts(text.trim())?.written];
+    return end ? [{ text: l.slice(0, -end.length) }, ...labelRuns(end)] : [{ text: l }];
+  }
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
   const units = split(body);

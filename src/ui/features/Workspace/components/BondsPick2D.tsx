@@ -623,10 +623,10 @@ export default function BondsPick2D() {
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];
         if (!b || !inFront(e, b)) return;
-        // (none on what is moving: the atom dragged, or a bond dragged's two, and their bonds)
+        // (none on what is moving: the atom dragged, or a bond dragged's two, or a projection's group, and their bonds)
         const movingId = moveDrag.active ? moveDrag.atomId : null;
         const withId = moveDrag.active ? (moveDrag.bond?.with ?? null) : null;
-        if (movingId != null && [movingId, withId].some((m) => b.a === m || b.b === m)) return;
+        if (movingId != null && [movingId, withId, ...(moveDrag.carried?.ids ?? [])].some((m) => b.a === m || b.b === m)) return;
         setHoveredFromId((b as any).id);
       }}
       onPointerOut={(e) => {

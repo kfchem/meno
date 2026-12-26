@@ -11,10 +11,11 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { learnPrinting, NOT_ALLOWED, printDpi, releasePicture, showPageToPrinter } from "../../../../lib/pdf/print";
 import { boxPicture } from "../../../../lib/pdf/reader";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
+import { useNotices } from "../../../notices";
 import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
-import { pictureShown } from "../utils/pictureShown";
+import { couldNotBeRead, pictureShown } from "../utils/pictureShown";
 import { paperPt } from "./printFrames";
 import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
 
@@ -33,21 +34,13 @@ export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): 
   };
 }
 
-/** Said where the print was made without a PDF that lay in the frame: its author does not allow printing it. */
-export const refusedSaid = (names: readonly string[]) => `${names.length === 1 ? `${names[0]} was` : `${names.join(", ")} were`} left out of the print: ${NOT_ALLOWED.charAt(0).toLowerCase()}${NOT_ALLOWED.slice(1)}.`;
-
-/** What a print was made without, in a line: the PDFs that may not be printed, and the pictures whose image cannot be had (`PrintPage.missing`: "a picture", "2 films"). Null where nothing was. */
+/** What is said to be not in the print, as of an SVG (utils/pictureShown `notInSvg`): the PDFs whose authors do not allow printing, by name, and the pictures whose image cannot be had (`PrintPage.missing`: "a picture", "2 films"). Null where nothing is. */
 export function leftOutOfPrint({ refused, missing }: Pick<PrintPage, "refused" | "missing">): string | null {
-  const said = refused.length ? [refusedSaid(refused)] : [];
-  if (missing.length) {
-    const names = missing.join(" and ");
-    const one = missing.length === 1 && !/^\d/.test(names);
-    said.push(`${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "was" : "were"} left out of the print: ${one ? "it" : "they"} could not be read.`);
-  }
-  return said.length ? said.join(" ") : null;
+  const said = refused.map((name) => `${name}: ${NOT_ALLOWED.charAt(0).toLowerCase()}${NOT_ALLOWED.slice(1)}.`);
+  return [...said, ...(missing.length ? [couldNotBeRead(missing)] : [])].join(" ") || null;
 }
 
-/** Prints a print frame, by its id: the system's dialog on its paper; `say` told what was left out, or why it could not be printed. */
+/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile - and `say` told why it could not be printed. */
 export function usePrintFrame(store: EditorStore, say: (words: string) => void): (id: number) => Promise<void> {
   const busy = useRef(false);
   return useCallback(
@@ -64,7 +57,7 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
         const left = leftOutOfPrint(page);
-        if (left) say(left);
+        if (left) useNotices.getState().show({ id: `not-in-the-print ${id}`, title: "Not in the print", text: left, stays: true });
         await showPageToPrinter(page.svg, paperPt(f.paper));
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);

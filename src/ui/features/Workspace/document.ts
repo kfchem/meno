@@ -600,11 +600,12 @@ export function moveAtom(
   id: number,
   x: number,
   y: number,
+  along: readonly { id: number; x: number; y: number }[] = [],
 ): WorkspaceDocument {
   const atom = doc.model.atoms.find((a) => a.id === id);
   if (!atom || (atom.x === x && atom.y === y)) return doc;
-  // (with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens)
-  const to = new Map(withDoubleHydrogens(doc.model, [{ id, x, y }]).map((m) => [m.id, m]));
+  // (with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens; and `along`, the rest of a projection's group)
+  const to = new Map(withDoubleHydrogens(doc.model, [{ id, x, y }, ...along]).map((m) => [m.id, m]));
   const next = doc.model.atoms.map((a) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a));
   // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
   // (and a piece of a chain, C(O)O, between the atoms it was between: chem/labelOutward)

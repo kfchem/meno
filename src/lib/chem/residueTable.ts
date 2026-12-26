@@ -10,6 +10,7 @@
  */
 import { kekuleOrders } from "./kekulize";
 import { readSmiles, smilesWritten, type SmilesAtomOut, type SmilesBond } from "./smiles";
+import { movedAtom, movedBond } from "./structureBonds";
 
 export type Residue = {
   symbol: string;
@@ -155,7 +156,10 @@ export function residueRead(label: string): ResidueRead | null {
   return SEEN.get(label)!;
 }
 
-function readOf(label: string): ResidueRead | null {
+/** An amino acid bonded by its N, `label` (-Phe), with a group in place of the OH at its C=O: `end`, that group's SMILES, with its "*" (*OC, as -Phe-OMe says). Null for any other label. */
+export const residueEnded = (label: string, end: string): ResidueRead | null => (residueRead(label)?.side === "before" ? readOf(label, end) : null);
+
+function readOf(label: string, end?: string): ResidueRead | null {
   const m = /^(-?)(?:([DL])-)?(.+?)(-?)$/.exec(label);
   if (!m || (m[1] && m[4])) return null;
   // (Met is methionine, MeAla alanine with a methyl)
@@ -168,7 +172,7 @@ function readOf(label: string): ResidueRead | null {
   if (said && said !== residue.hand && residue.symbol === "Pyl") return null;
   if (methylated && residue.kind !== "amino acid") return null;
   const side = m[1] ? "before" : m[4] ? "after" : undefined;
-  const smiles = smilesOf(residue, said != null && said !== residue.hand, methylated, side);
+  const smiles = smilesOf(residue, said != null && said !== residue.hand, methylated, side, end);
   if (!smiles) return null;
   const hand = said ?? residue.hand;
   // (its other N's not meant: the methyl is on the alpha N)
@@ -177,8 +181,8 @@ function readOf(label: string): ResidueRead | null {
   return { residue, ...(side ? { side } : {}), name: `${methyl}${hand ? `${hand}-` : ""}${residue.name}${by ?? ""}`, smiles };
 }
 
-/** The compound's SMILES, or its group's bonded at one side of it, "*" first: mirrored, a methyl put on its N; null where it has no such place, or no H there to lose. */
-function smilesOf(r: Residue, mirrored: boolean, methyl: boolean, side?: "before" | "after"): string | null {
+/** The compound's SMILES, or its group's bonded at one side of it, "*" first: mirrored, a methyl put on its N, an amino acid's `end` put in place of the OH at its C=O; null where it has no such place, or no H there to lose. */
+function smilesOf(r: Residue, mirrored: boolean, methyl: boolean, side?: "before" | "after", end?: string): string | null {
   const read = readSmiles(r.smiles);
   const orders = kekuleOrders(read.atoms, read.bonds);
   const atoms: SmilesAtomOut[] = read.atoms.map((a, i) => ({
@@ -198,6 +202,25 @@ function smilesOf(r: Residue, mirrored: boolean, methyl: boolean, side?: "before
     return atoms.length - 1;
   };
   if (methyl && put(place(1), "C", 3) < 0) return null;
+  if (end) {
+    const oh = r.kind === "amino acid" ? place(2) : -1;
+    const g = readSmiles(end);
+    const star = g.atoms.findIndex((a) => a.el === "*");
+    const joins = g.bonds.find((b) => b.a1 === star || b.a2 === star);
+    if (oh < 0 || !joins) return null;
+    const carbonyl = read.bonds.flatMap((b) => (b.a1 === oh ? [b.a2] : b.a2 === oh ? [b.a1] : []))[0];
+    // (the group's first atom where the OH was, the rest of it after the residue's own)
+    const first = joins.a1 === star ? joins.a2 : joins.a1;
+    let next = atoms.length;
+    const to = g.atoms.map((_, i) => (i === star ? carbonyl : i === first ? oh : next++));
+    const ends = kekuleOrders(g.atoms, g.bonds);
+    g.atoms.forEach(({ el, charge, tetra }, i) => {
+      if (i !== star) atoms[to[i]] = movedAtom({ el, hs: g.hydrogens[i], ...(charge ? { charge } : {}), ...(tetra ? { tetra } : {}) }, (k) => to[k]);
+    });
+    g.bonds.forEach((b, i) => {
+      if (b !== joins) bonds.push({ ...movedBond(b, (k) => to[k]), order: ends[i] });
+    });
+  }
   if (!side) return smilesWritten(atoms, bonds).text;
   const leaves = side === "after" ? place(2) : -1;
   // (an OH that goes: the bond in its place, what it was on as it was)
@@ -223,6 +246,13 @@ export function residueSpelt(typed: string): string | null {
   const label = m[1] + symbol + m[3];
   return residueRead(label) && label;
 }
+
+/** Whether a text begins with a residue bonded by its N, in its very letters or small ones, and goes on after another hyphen: -Phe-OMe, -phe-ala. */
+export const residueBegins = (text: string): boolean =>
+  [...text.matchAll(/-(?=.)/g)].some(({ index }) => {
+    const head = text.slice(0, index);
+    return index > 0 && residueRead(residueSpelt(head) ?? head)?.side === "before";
+  });
 
 /**
  * The symbol a text in small letters spells that is written so for a group too, as meo and eto are: pro, OPr, and ado, OAd. The group

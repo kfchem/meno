@@ -513,14 +513,13 @@ export function heldAsItLies(held: AbbreviationStructure, now: P | null | undefi
 
 /**
  * A structure in SMILES drawn out by Meno's own engine, `bondLength` apart -
- * an abbreviation's, its "*" where it is attached - for a picture of it:
- * atoms with ids from 1, an aromatic ring's bonds in Kekulé form. Null for
- * SMILES that does not read.
+ * an abbreviation's, its "*" where it is attached - for a picture of it, an
+ * aromatic ring's bonds in Kekulé form: its centres wedged and its double
+ * bonds cis or trans by what draws the group out on the page
+ * (`placedStructure`), no wedge on the bond to its "*", as there none is on
+ * the bond out. Null for SMILES that does not read.
  */
-export function drawnSmiles(
-  smiles: string,
-  bondLength: number,
-): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3; quadruple?: true }[] } | null {
+export function drawnSmiles(smiles: string, bondLength: number): AbbreviationStructure | null {
   let read: ReturnType<typeof readSmiles>;
   try {
     read = readSmiles(smiles);
@@ -529,22 +528,13 @@ export function drawnSmiles(
   }
   if (!read.atoms.length) return null;
   const orders = kekuleOrders(read.atoms, read.bonds);
-  const laid = layout2D({
-    // (the "*" laid out as a carbon would be)
-    atoms: read.atoms.map((a) => ({ el: a.el === "*" ? "C" : a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    bonds: read.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: orders[i] })),
-  });
-  return {
-    atoms: read.atoms.map((a, i) => ({
-      id: i + 1,
-      x: laid.x[i] * bondLength,
-      y: laid.y[i] * bondLength,
-      // (a cage's depth: a bond passing behind another is drawn broken there)
-      ...(laid.depth[i] != null ? { z: laid.depth[i]! * bondLength } : {}),
-      el: a.el,
-      ...(a.charge ? { charge: a.charge } : {}),
-      ...(a.isotope ? { isotope: a.isotope } : {}),
-    })),
-    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3, ...(b.quadruple ? { quadruple: true as const } : {}) })),
-  };
+  const atoms = read.atoms.map(({ aromatic: _aromatic, cls: _cls, ...a }) => a);
+  const bonds = read.bonds.map((b, i) => ({ ...b, order: orders[i] as 1 | 2 | 3 }));
+  // (the H of its centres alone, which a wedge may need: counted on every atom, they would turn the pictures of all the others)
+  const s = { atoms, bonds, attach: [], hs: atoms.map((a, i) => (a.tetra ? read.hydrogens[i] : 0)), ...(read.axes?.length ? { axes: read.axes } : {}) };
+  // (the "*" laid out as a carbon would be)
+  const star = atoms.findIndex((a) => a.el === "*");
+  const input = inputFor({ ...s, atoms: atoms.map((a) => (a.el === "*" ? { ...a, el: "C" } : a)) }, "none");
+  const laid = layout2D(input);
+  return placedFrom(s, s, star < 0 ? laid : markedWithin(input, laid, star), null, bondLength);
 }

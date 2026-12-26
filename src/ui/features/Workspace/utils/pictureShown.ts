@@ -9,6 +9,7 @@ import { levelOf } from "../../../../lib/doc/level";
 import { pictureBytes } from "../../../../lib/picture/held";
 import { textures } from "../components/pictureTextures";
 import type { PictureItem } from "../store/types";
+import { decoded } from "./pictures";
 
 /** A film's frame as it shows on the page now, as a PNG: none where it is not on the page, or lies on a transparent background (its alpha is drawn by the page, not by its video). */
 async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
@@ -24,14 +25,21 @@ async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
   return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
 
-/** A picture as it shows now - an image's own bytes, a film's frame on the page - or none, where it cannot be had. */
+/** Whether an image can be made of its bytes: as the page found, which crosses one that cannot be opened - or, one not drawn there now, by making it. */
+async function opens(p: PictureItem, bytes: Uint8Array): Promise<boolean> {
+  const drawn = textures.get(p.sha256);
+  if (drawn?.texture || drawn?.unread) return !!drawn.texture;
+  return decoded(bytes, p.media).then((image) => (image.close(), true), () => false);
+}
+
+/** A picture as it shows now - an image's own bytes, a film's frame on the page - or none, where it cannot be had, or no image can be made of it. */
 export async function pictureShown(p: PictureItem): Promise<{ bytes: Uint8Array; media: string } | null> {
   if (p.media === "video/mp4") {
     const png = await filmFrame(p);
     return png ? { bytes: png, media: "image/png" } : null;
   }
   const bytes = pictureBytes(p.sha256);
-  return bytes ? { bytes, media: p.media } : null;
+  return bytes && (await opens(p, bytes)) ? { bytes, media: p.media } : null;
 }
 
 /** A picture laid in an SVG of the page, on its level (lib/doc/level). */
@@ -52,10 +60,13 @@ export async function picturesInSvg(pictures: readonly PictureItem[]): Promise<{
 const some = (n: number, one: string, more: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${more}`] : []);
 const sentence = (said: string) => `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
 
-/** What is said of pictures that are not in a file, as their images cannot be had: "A picture and 2 films could not be read." */
+/** What is said of things, by name, that are not in a file or a print, as they cannot be had: "A picture and 2 films could not be read." */
+export const couldNotBeRead = (names: readonly string[]) => sentence(`${names.join(" and ")} could not be read`);
+
+/** `couldNotBeRead`, of pictures. */
 export function picturesNotHad(missing: readonly Pick<PictureItem, "media">[]): string {
   const films = missing.filter((p) => p.media === "video/mp4").length;
-  return sentence(`${[...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")].join(" and ")} could not be read`);
+  return couldNotBeRead([...some(missing.length - films, "picture", "pictures"), ...some(films, "film", "films")]);
 }
 
 /** What an SVG leaves out of what it was made of: the PDFs and the texts' sheets lying there, which it has no drawing of, and the pictures that cannot be read. Null where nothing is. */

@@ -2,17 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../lib/chem/acs";
 import { drawnSmiles, picturedStructure } from "../../lib/chem/abbreviationPlace";
 import type { GroupStructure } from "../../lib/chem/ligands";
+import type { AbbreviationStructure } from "../../lib/chem/molecule";
 import { styleOf, type StyleChoice } from "../../lib/chem/style";
 import { useAppSettings } from "../../lib/settings/appSettings";
 import { drawingSvg } from "../features/Workspace/fileActions";
 import type { Drawn, Model } from "../features/Workspace/store/types";
 
-/**
- * A structure, laid out by Meno, its groups written by name where Clean-up
- * writes them so: atoms with ids from 1, its bonds as the editor holds them.
- */
-function modelOf(s: GroupStructure): Model {
-  const placed = picturedStructure(s, NOMINAL_BOND_LENGTH);
+/** A structure laid out by Meno, as the editor holds it: atoms with ids from 1, then its bonds. */
+function modelOf(placed: AbbreviationStructure): Model {
   return {
     atoms: placed.atoms.map((a, i) => ({ ...a, id: i + 1, r: 0.9 })),
     bonds: placed.bonds.map((b, k) => ({
@@ -34,15 +31,11 @@ function modelOf(s: GroupStructure): Model {
 function pictureSvg(smiles: string | undefined, structure: GroupStructure | undefined, drawn: Drawn | undefined, scale: number, choice: StyleChoice): string | null {
   let model: Drawn | null = null;
   if (drawn) model = drawn;
-  else if (structure) model = modelOf(structure);
+  // (its groups written by name where Clean-up writes them so)
+  else if (structure) model = modelOf(picturedStructure(structure, NOMINAL_BOND_LENGTH));
   else if (smiles) {
     const read = drawnSmiles(smiles, NOMINAL_BOND_LENGTH);
-    if (read) {
-      model = {
-        atoms: read.atoms.map((a) => ({ ...a, r: 0.9 })),
-        bonds: read.bonds.map((b) => ({ ...b, stereo: "none" as const })),
-      };
-    }
+    if (read) model = modelOf(read);
   }
   if (!model) return null;
   const text = drawingSvg(model, { aromaticEnabled: false, aromaticRings: {} }, styleOf(choice));
@@ -116,7 +109,8 @@ function inTheView(e: IntersectionObserverEntry): boolean {
 
 /**
  * What an abbreviation stands for, drawn by Meno in the application's
- * drawing style - from its SMILES, a "*" where it is attached, or as a
+ * drawing style - from its SMILES, a "*" where it is attached, its
+ * stereocentres wedged as where it is expanded, or as a
  * structure made for it (a ligand bound to M; a reagent, its stereocentres
  * wedged; `of` makes it only when it is drawn) - or, `drawn`, a drawing as
  * it is laid, a template's - or nothing, for SMILES that does not read;

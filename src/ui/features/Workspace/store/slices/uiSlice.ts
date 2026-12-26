@@ -17,13 +17,15 @@ import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
 import { keptAsWords, madeWords, shortLabel, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { typedOutward } from "../../chem/labelOutward";
-import { labelTextOf, readLabel } from "../../utils/labelTyping";
+import { labelReading, labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
 import { alkeneTyped } from "../../chem/eta";
 import { undrawnHydrogens } from "../../../../../lib/layout/drawingOf";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
 import { ELEMENTS } from "../../../../../lib/chem/elements";
 import { twoWays } from "../../../../../lib/chem/labelTurned";
+import { residueBegins } from "../../../../../lib/chem/residueTable";
+import { keptLabel } from "../../../../../lib/chem/smartLabel";
 import { restyledDocument } from "../../restyle";
 import { easeStyle } from "../../styleEase";
 import { haworthLabelsStepped, haworthStemsClose } from "../../projections/haworthLabels";
@@ -110,7 +112,7 @@ export function createUiSlice(
      */
     writeLabel: (on: readonly number[], text: string, how?: { typed?: string; untouched?: boolean }) => {
       const ids = [...on];
-      const hyphened = hyphenTyped(doc, ids, text);
+      const hyphened = hyphenTyped(doc, ids, text, how?.typed ?? text);
       const value = hyphened ?? text;
       const id = ids[0];
       const typed = how?.typed;
@@ -440,12 +442,15 @@ export function createUiSlice(
 
 /**
  * -Cys, typed over atoms `ids`: "-" there is the charge key, and then come the letters. Where the step just made is that key on these very
- * atoms and `text` is a residue's symbol, which may be bonded on either side, the hyphen was the symbol's - `-Cys` - and no charge; null
- * for any other text, which leaves the charge as it is read today.
+ * atoms and `text` is a residue's symbol, which may be bonded on either side, the hyphen was the symbol's - `-Cys` - and no charge; so it
+ * was where a symbol and another hyphen begin what was `typed`: -Phe-OMe, and -Phe-Xyz, which reads as nothing and stays as it was typed.
+ * Null for any other text, which leaves the charge as it is read today.
  */
-function hyphenTyped(doc: DocumentStore<WorkspaceDocument>, ids: readonly number[], text: string): string | null {
-  const said = `-${text}`;
-  if (twoWays(text)?.[0] !== said || doc.history().undoLabel !== "change charge") return null;
+function hyphenTyped(doc: DocumentStore<WorkspaceDocument>, ids: readonly number[], text: string, typed: string): string | null {
+  const all = `-${typed.normalize("NFKC").trim()}`;
+  const whole = residueBegins(all) ? (useAppSettings.getState().labels.smart ? keptLabel(all, labelReading) : all) : null;
+  const said = twoWays(text)?.[0] === `-${text}` ? `-${text}` : whole;
+  if (!said || doc.history().undoLabel !== "change charge") return null;
   const was = new Map(doc.peek("undo")?.model.atoms.map((a) => [a.id, a.charge ?? 0]));
   const lowered = doc.getState().model.atoms.filter((a) => (a.charge ?? 0) !== was.get(a.id));
   return lowered.length === ids.length && lowered.every((a) => ids.includes(a.id) && (a.charge ?? 0) === (was.get(a.id) ?? 0) - 1) ? said : null;

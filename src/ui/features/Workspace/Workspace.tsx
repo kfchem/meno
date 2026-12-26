@@ -555,7 +555,7 @@ function WorkspaceContent({
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
-  // (*Print…* on a print frame's menu: what was left out of the print, or why it failed, said as a PDF's print says it)
+  // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
   const printFrame = usePrintFrame(store, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
