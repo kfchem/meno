@@ -114,8 +114,18 @@ function captionUnits(word: string): string[] {
   if (apart) return [...longestUnits(apart), ...captionUnits(word.slice(apart.length))];
   const end = (word.includes("(") ? /[.:!?]+$/ : /[.:!?)]+$/).exec(word)?.[0] ?? "";
   const body = word.slice(0, word.length - end.length);
-  return [...(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)), ...end];
+  return [...apartAtCounts(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)), ...end];
 }
+
+/**
+ * A word's units with each group's name that is itself a formula - C6H5, C6F5, C5Me5 - split at its counts, so that they are set low as
+ * those of C6H4 are; a name that holds a digit and is none (T3P) stays whole.
+ */
+const apartAtCounts = (units: readonly string[]): string[] =>
+  units.flatMap((u) => {
+    const parts = /^(?:\p{Lu}\p{Ll}?\d*){2,}$/u.test(u) && /\d\D/.test(u) ? u.match(/\p{Lu}\p{Ll}?\d*/gu)! : [u];
+    return parts.every((p) => SYMBOLS.has(p.replace(/\d+$/, "")) || isName(p.replace(/\d+$/, ""))) ? parts : [u];
+  });
 
 /** What a caption's brackets hold as it is set: split as its words are, in brackets within them too. */
 const heldRuns = (held: string): TextRun[] => labelRuns(held, captionUnits, heldRuns);
@@ -142,6 +152,12 @@ const GENERIC: ReadonlySet<string> = new Set(["L", "M", "Ln"]);
 const JOINER = /^[()[\]·•.\-−+=≡*'′″]$/;
 /** The names Meno knows, as a set - made again only when they change (the user's own abbreviations). */
 let knownNames: { from: readonly string[]; names: ReadonlySet<string> } | null = null;
+/** Whether Meno knows `name` as a group, ligand or reagent. */
+function isName(name: string): boolean {
+  const from = labelUnitNames();
+  if (knownNames?.from !== from) knownNames = { from, names: new Set(from) };
+  return knownNames.names.has(name);
+}
 
 /**
  * Whether a word's units read as a formula, so that its counts are set low:
@@ -155,10 +171,7 @@ let knownNames: { from: readonly string[]; names: ReadonlySet<string> } | null =
  * locant written as one - C7-H - reads as a formula: the rule cannot tell.
  */
 function formulaUnits(units: readonly string[]): boolean {
-  const from = labelUnitNames();
-  if (knownNames?.from !== from) knownNames = { from, names: new Set(from) };
-  const known = knownNames.names;
-  const flat = (us: readonly string[]): string[] => us.flatMap((u) => (/^\(.*\)\d*$/.test(u) ? [u, ...flat(labelUnits(u.replace(/^\((.*)\)\d*$/, "$1")))] : [u]));
+  const flat = (us: readonly string[]): string[] => us.flatMap((u) => (/^\(.*\)\d*$/.test(u) ? [u, ...flat(apartAtCounts(labelUnits(u.replace(/^\((.*)\)\d*$/, "$1"))))] : [u]));
   const all = flat(units);
   const cores = all.map((u) => u.replace(/\d+$/, ""));
   const generic =
@@ -168,10 +181,10 @@ function formulaUnits(units: readonly string[]): boolean {
     us.every((u, k) => {
       if (/^d\d+$/.test(u) && us[k - 1] === "-") return true;
       const group = /^\((.*)\)\d*$/.exec(u);
-      if (group) return reads(labelUnits(group[1]));
+      if (group) return reads(apartAtCounts(labelUnits(group[1])));
       const core = u.replace(/\d+$/, "");
       if (!/\p{L}/u.test(core)) return core === "" || JOINER.test(core);
-      if (core !== u || /^\p{Lu}/u.test(core)) return SYMBOLS.has(core) || known.has(core) || (generic && GENERIC.has(core));
+      if (core !== u || /^\p{Lu}/u.test(core)) return SYMBOLS.has(core) || isName(core) || (generic && GENERIC.has(core));
       return true;
     });
   return reads(units);

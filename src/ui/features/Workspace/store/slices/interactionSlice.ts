@@ -10,6 +10,7 @@ import {
   type Stroke,
 } from "../../utils/stroke";
 import { bondLengthFrom } from "../../utils/magnified";
+import { carriedWith } from "../../projections/extend";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -173,6 +174,8 @@ export function createInteractionSlice(set: SetState, get: GetState) {
             pointer: pointer ?? null,
             mode: "snap",
             preview: pointer ?? null,
+            // (a longer group of a chair or a Haworth ring goes whole)
+            carried: carriedWith(prev.model, atomId),
           },
           hovered,
         };

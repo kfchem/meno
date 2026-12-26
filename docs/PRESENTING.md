@@ -745,7 +745,8 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   - pictures as they show (a film as the frame it shows); the pages of
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said; so is a
-    picture whose image cannot be read (`usePrintFrame` `leftOutOfPrint`).
+    picture whose image cannot be read, or is damaged - in a notice, *Not in
+    the print*, as of an SVG (`usePrintFrame` `leftOutOfPrint`).
   Under the drawing: the PDFs' pages, then the pictures - and where things
   were brought to the front or sent to the back, all of them in that order
   (docs/EDITOR-2D.md, *Front and back*). Nothing else of

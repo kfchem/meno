@@ -1194,12 +1194,11 @@ describe("a biaryl with something beside its bond on each ring", () => {
     // BINAP from SMILES, as a structure pasted in is drawn (../chem)
     const { drawnSmiles } = await import("../chem/abbreviationPlace");
     const d = drawnSmiles("P(c3ccccc3)(c3ccccc3)c1ccc2ccccc2c1-c1c(P(c3ccccc3)c3ccccc3)ccc2ccccc12", 1)!;
-    const index = new Map(d.atoms.map((a, i) => [a.id, i]));
     const x = d.atoms.map((a) => a.x);
     const y = d.atoms.map((a) => a.y);
     const input: LayoutInput = {
       atoms: d.atoms.map((a) => ({ el: a.el })),
-      bonds: d.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })),
+      bonds: d.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
     };
     // two rings sharing no atom further apart than fused ones (sqrt 3)
     const centres = perceive(input).rings.map((r) => ({ r, x: r.reduce((t, a) => t + x[a], 0) / r.length, y: r.reduce((t, a) => t + y[a], 0) / r.length }));

@@ -579,6 +579,10 @@ keeps this for all, whatever a kind does in its drag: it notes the page as a
 press comes down on it, and looks again as Escape is pressed and as the
 button comes up (`store/pressStep`, whose tests are a table of the kinds); a
 step not the drag's - a calculation's result come in meanwhile - it leaves.
+An edit of a drag's that puts a thing where it lies already, to the last
+digit but the rounding of working its place out anew (an atom snapped back
+into its regular ring), is no edit at all (`utils/samePage`): nothing is
+unsaved, and what there was to redo is still there.
 What turns or is led without a step - a molecule in 3D turned, a slide's
 number carried - goes back by its own Escape. In a talk Escape is the
 talk's. What a drag is stays each kind's own:
@@ -606,7 +610,8 @@ any of it would lie past the canvas - the column's width counted - the view
 eases along by just what it lies past and 16 px more, never zooming: a menu is
 a screen's size, not the page's. A panel opened in Quick Add, or a row in a
 menu, that makes it larger asks again. A menu taller than the canvas has its
-top brought in and scrolls inside. Once it has shut - by Escape, a click
+top brought in and scrolls inside, by a thin rail at its right
+(`controls/ScrollRail`) that takes no width from its rows. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
@@ -1477,10 +1482,16 @@ R or S at every centre.
   or Cys- (*Labels typed in place*, rule 3). Typed over an atom, "-" is the
   charge key; with such a symbol typed straight after it on the same atom, it
   was the symbol's hyphen - "-", C, y, s is -Cys, with no charge, and one undo
-  takes back both. One bonded one way only is that
+  takes back both; so too where another hyphen follows the symbol, whether
+  the whole is read or stays as words (-Phe-OMe, -Phe-Ala). One bonded one way only is that
   group: Glc, MePro. Two are not: Xyl, also written for xylyl, is the sugar's
   group only as Xyl-; and Rib, Ara and Fru, whose ring where they are bonded
   is not said, are read as compounds alone.
+- *An amino acid's other end* may be written after it where it is bonded by its
+  N: -Phe-OMe is its methyl ester, -Ala-NH2 its amide, -D-Phe-OBn the other
+  hand's benzyl ester; any group Meno reads that is bonded by an O, an N or an
+  S, and OH (`residueParts`, `residueEnded`). -Phe-Me and -Phe-NO2 are not
+  read. Its figures are set as that group's own are.
 - *One of two is not chosen*: Asx is said to be Asp or Asn, Glx Glu or Gln,
   Nal 1-Nal or 2-Nal. Xaa is nothing.
 - Drawn as a label it is one word, its figures no counts and its hyphen no
@@ -1918,7 +1929,7 @@ on a page), and the **Newman projection** (`newman`).
   A **double-click** on a ring atom of a chair or a Haworth ring (or a click with Option or Alt held) adds one group at the atom's first free
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
-  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
+  A group's first atom **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
   between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
@@ -1926,7 +1937,11 @@ on a page), and the **Newman projection** (`newman`).
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
   drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
   eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
-  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. Known answers (`chairExchange.test.ts`): at every atom
+  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. A group longer than an atom - an
+  ethyl, a phenyl, CH2OH drawn out - goes whole, held or paused, turned with its bond as *Flip chair* turns it, and is drawn so all the while (`carriedWith`,
+  `carriedTo`, `moveDrag.carried`); with another chair or Haworth ring in it, it is moved and not turned, since that ring reads as drawn only as it stands. An
+  atom between two such rings, or one whose group comes back to its ring, goes as any atom, alone; so does a longer group of a Newman pair lying off every
+  spoke; and a group selected whole goes as any selection, on no position. Known answers (`groupDragged.test.ts`, `groupDrag.test.tsx`; and `chairExchange.test.ts`): at every atom
   with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
@@ -2501,7 +2516,8 @@ interface does under the press, its wider shadow drawn in to half.
     them as one step, its first line counting them ("3 atoms", "2 bonds";
     "2 numbers" where all the words are compound numbers), its rows under
     their plain names (*Charge one up*, *Delete*). Arrows, "+" signs,
-    words, shapes and cycles have *Line up* there too (*Lining up*).
+    words, shapes and cycles have *Line up* there too (*Lining up*), and
+    *Box around these* last, a rectangle round them all.
   - Atoms and bonds selected, and nothing else - part of a structure, not
     the whole of it - and one of them right-clicked: one menu combining
     theirs, acting on all of them as one step, its first line counting them
@@ -4603,8 +4619,12 @@ All hover-based, as above.
     with it, or from the tail of an electron-pushing arrow leaving an atom
     where its handle takes the pointer (a lone pair's dots there, or the
     charge or the radical's dot it leaves), the atom's, as a mark is its
-    atom's (2026-12-17); from the tail of one leaving a bond, or its line,
-    middle or head, the view moves - and follows the pointer, the button
+    atom's (2026-12-17); from an atom or a bond that an arrow between them
+    or a bracket lies over, the atom's or the bond's too, whatever took the
+    pointer there: an arrow's handles are as large on the screen at every
+    zoom, and lie over the short bonds beside them (`utils/labelHits`
+    `partUnder`); from the rest of such an arrow, the view moves - and
+    follows the pointer, the button
     held; let
     go over an atom, a bond or a gap it is put down there, one step, and on
     nothing it is let go, the view not moved; Escape lets it go too. Its
@@ -5029,7 +5049,9 @@ All hover-based, as above.
   is bonded to is the "*"'s place among a centre's neighbours, an H where
   it is bonded to nothing, and a centre there states nothing on two bonds
   (lib/chem/structureBonds `movedAtom`, abbreviationPlace
-  `placedStructure`). Up to 0.1.37 such a centre could be drawn
+  `placedStructure`). Its picture in Settings, and in the panel it is made
+  in, shows them too, laid out by the same functions (`drawnSmiles`).
+  Up to 0.1.37 such a centre could be drawn
   inverted: a label is read anew by its SMILES, on an old page too, but a
   group drawn out of one by then keeps the wedges it was given and is to
   be looked at. One saved from a selection has no stereo: where the
@@ -5329,6 +5351,11 @@ All hover-based, as above.
     or a bond's, or a molecule in 3D's) has *Add text*, which opens new
     words a line's height under the structure, centred across it, the
     caret in them, as text is written anywhere; kept, they belong to it.
+    A number typed so and nothing else - 4, 5a, S3, IV, a capital alone
+    (`utils/numberLook`) - is set bold as it is kept, as *Number compounds*
+    sets one, unless its letters were set by hand; made plain after, it
+    stays plain. It is words like any typed there: *Number compounds* does
+    not write it anew.
     Where the structure has its text already, the menu offers nothing
     new: the text is edited by a double-click as any. It is words only -
     no mark, chip or tip, at the page's scale. It keeps its place against
@@ -5423,6 +5450,9 @@ All hover-based, as above.
     selected letters.) As they are written, a click among them puts the
     caret, two select a word, three a line, a drag selects letters from
     where it pressed - the click that opened them counted among those.
+    Typed over whole, or deleted whole and typed anew, they are set as all
+    their letters were - a bold number stays bold - and plain where the
+    letters differed (`utils/wordsEditor` `setAs`).
     Enter keeps them, Shift+Enter starts another line, Escape lets them go,
     a press elsewhere keeps them; written away, they are gone. As they are
     written, undo is their own; kept, one undo step; opened and kept
@@ -5515,7 +5545,8 @@ All hover-based, as above.
       what a bracket holds is read the same way; nothing stands between
       them but brackets, a dot (CuSO₄·5H₂O), a hyphen, a bond or a prime;
       and a deuterated solvent's d and count after a hyphen is a count
-      (DMSO-d₆, its d upright).
+      (DMSO-d₆, its d upright). A group's name that is a formula itself -
+      C₆H₅, C₆F₅, C₅Me₅ - is set as one, alone or in a word (C₆H₅OH).
     - L, M and Ln are a ligand, a metal and a lanthanide (L₂Pd, ML₂,
       M(CO)₆, Ln(OTf)₃) where one of them is counted or holds a bracket,
       beside a metal or with no other capital in the word; else they are

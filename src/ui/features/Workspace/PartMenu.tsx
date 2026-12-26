@@ -14,6 +14,7 @@ import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName } from "./utils/orbitals";
+import ScrollRail from "../../controls/ScrollRail";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
@@ -95,6 +96,8 @@ const WIDTH = 240;
 const ROW = MENU_ICON;
 /** The margin either side of the icons, in px (`px-1`). */
 const ICONS_PAD = 4;
+/** The menu's border and the room above and under its rows, together. */
+const FRAME = 10;
 /** A compact row under the icons: a molecule in 3D's magnifications. (The other kinds of bond, under the first row, are as large as it.) */
 const ROW2 = 28;
 /** How a row comes into the menu or leaves it while it is open: as a set of choices eases open. */
@@ -1701,7 +1704,13 @@ export default function PartMenu({
   });
   // (a step in the talk for what stands alone on the page, an arrow or words or a molecule in 3D: last among its own rows, as the
   //  selection's rows - where the others have it - are not on its menu)
-  const own: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep, onMorph))] : ownRows;
+  // (and, several of what stands alone on the page chosen - words, arrows - a box round them, above the brackets: with a selection of
+  //  several kinds, and whole structures, it is among the selection's rows)
+  const steps: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep, onMorph))] : ownRows;
+  const boxed = ownRule && alone && menuOf === "kind" && onBoxAround;
+  const under = steps.findIndex((i) => i.name.startsWith("Brackets around"));
+  const boxAt = under < 0 ? steps.length : under;
+  const own: Item[] = boxed ? [...steps.slice(0, boxAt), { name: `Box around ${these}`, keys: "", run: boxed }, ...steps.slice(boxAt)] : steps;
   // (the selection's own: cut and copy, after the thing's icons - on empty space, its clean up, 3D, colour and Delete beside them -
   //  and its listed items under a line; none twice)
   // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an
@@ -1863,9 +1872,6 @@ export default function PartMenu({
       style={{
         left: target.x + MENU_OFF,
         top: target.y - MENU_OFF,
-        // (taller than the canvas: it scrolls inside)
-        maxHeight: target.within.height - 2 * MENU_MARGIN,
-        overflowY: "auto",
         minWidth: least,
       }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -1876,6 +1882,9 @@ export default function PartMenu({
         e.stopPropagation();
       }}
     >
+      {/* (taller than the canvas, it scrolls inside, by a rail of Meno's: the system's bar took its width from the rows, and Delete at
+          the icons' right end lay past it) */}
+      <ScrollRail maxHeight={target.within.height - 2 * MENU_MARGIN - FRAME}>
       {/* what it acts on, said first */}
       {firstLine && <ScopeLine text={firstLine} />}
       {/* the frequent, as icons - named as the pointer rests on one - the selection's after the thing's, a small gap between,
@@ -2050,6 +2059,7 @@ export default function PartMenu({
           <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
         </button>,
       ])}
+      </ScrollRail>
     </motion.div>
     </ChoicesOpen>
   );

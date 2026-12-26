@@ -9,9 +9,10 @@
  */
 
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import type { Ref } from "../../../../lib/chem/reference";
+import { ATOM_HOVER_RING_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO } from "../constants";
 import type { Model } from "../store/types";
-import { atomInFront } from "./inFront";
+import { atomInFront, bondInFront, fromLine } from "./inFront";
 import { topLevelAt } from "./onTop";
 import { atomLevels } from "./pageOrder";
 
@@ -66,4 +67,26 @@ export function atomLitAt(
     if (d <= reach && seen(a.id) && (!best || d <= best.d)) best = { id: a.id, d };
   }
   return best?.id ?? null;
+}
+
+/**
+ * The atom or the bond that lies at `p` (on the page) on `store`'s canvas, whatever else took the pointer there - an arrow's handle, a
+ * bracket: the atom the pointer would light (`atomLitAt`), or else the bond, as wide as it is taken hold of (components/BondsPick2D),
+ * the one in front of several. None that lies under something there.
+ */
+export function partUnder(store: Parameters<typeof atomLitAt>[0], p: Pt): Ref | null {
+  const atom = atomLitAt(store, p);
+  if (atom != null) return { atom };
+  const st = store.getState();
+  const at = new Map(st.model.atoms.map((a) => [a.id, a]));
+  const half = (BOND_PICK_THICKNESS_RATIO / 2) * NOMINAL_BOND_LENGTH;
+  const top = topLevelAt(store, p);
+  const levels = atomLevels(st.model);
+  const met = st.model.bonds.filter((b) => {
+    const a1 = at.get(b.a);
+    const a2 = at.get(b.b);
+    return !!a1 && !!a2 && (levels.get(b.a) ?? 0) >= top && fromLine(p, a1, a2) <= half;
+  });
+  const bond = bondInFront(st, met.map((b) => b.id), p);
+  return bond != null ? { bond } : null;
 }

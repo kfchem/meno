@@ -13,7 +13,7 @@ import type { Carried3D, Molecule3D } from "../store/types";
 import { keptOf } from "../workflow/run";
 import { readCarried3D } from "./copyPaste";
 import { measureMarks, measurePictureMarks } from "./measure3d";
-import { bondLines, drawnBonds, drawnLines, frameBondsOf, solidOf, withCentres, WORLD_PER_ANGSTROM } from "./molecule3d";
+import { bondLines, towardEye, drawnBonds, drawnLines, frameBondsOf, solidOf, withCentres, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { withoutParts } from "./partOf3d";
 import { withoutAtoms } from "./withoutAtoms";
 import { writtenOf } from "./written";
@@ -58,6 +58,46 @@ describe("a forming bond's dashed stick", () => {
     expect(along[1] - along[0]).toBeCloseTo(dash, 5);
     expect(along[2] - along[1]).toBeCloseTo(0.6 * dash, 5);
     expect((along[3] + along[4]) / 2).toBeCloseTo(A, 5);
+  });
+
+  it("keeps its gaps as long on the screen as face on, at a slant - four dashes, then two, then one, and nothing jumps as it turns", () => {
+    const m = meeting({ forming: [[3, 4]] });
+    const bonds = drawnBonds(m, m.bonds);
+    const { frames, radii } = solidOf(m, STYLE_3D);
+    const r = 0.1 * A;
+    /** Its dashes with its axis, along z, `deg` from the page: how far along it each begins and ends, and the gaps between them as seen - the round ends reaching in. */
+    const seen = (deg: number) => {
+      const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ((90 - deg) * Math.PI) / 180);
+      const lines = bondLines({ ...m, bonds }, frames[0], r, null, false, { balls: (i) => radii.primary[i], toward: towardEye(turn) }).slice(-4);
+      expect(lines.map((l) => l.r / A)).toEqual(Array(4).fill(expect.closeTo(0.1, 6)));
+      const z = lines.flatMap((l) => [l.a.z, l.b.z]);
+      const [s, c] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+      return { z, gaps: [1, 3, 5].map((k) => (z[k + 1] - z[k]) * c - (z[k + 1] - z[k] > 1e-9 ? 2 * r * s : 0)) };
+    };
+    const face = seen(0);
+    // (face on it is as with no way to the eye given, whichever of its ends is nearer)
+    expect(face.z).toEqual(linesOf(m).lines.slice(-4).flatMap((l) => [l.a.z, l.b.z]).map((x) => expect.closeTo(x, 6)));
+    expect(seen(-30).z).toEqual(seen(30).z.map((x) => expect.closeTo(x, 6)));
+    const [open] = face.gaps;
+    const kinds = new Set<string>();
+    for (let deg = 0; deg <= 90; deg += 0.25) {
+      const now = seen(deg);
+      // (from ball to ball always)
+      expect([now.z[0], now.z[7]]).toEqual([expect.closeTo(face.z[0], 6), expect.closeTo(face.z[7], 6)]);
+      const full = now.gaps.map((g) => Math.abs(g - open) < 1e-6);
+      if (full.every(Boolean)) kinds.add("four");
+      if (full[1] && now.gaps[0] === 0 && now.gaps[2] === 0) kinds.add("two");
+      if (now.gaps.every((g) => Math.abs(g) < 1e-9)) kinds.add("one");
+      if (deg <= 25) expect(full).toEqual([true, true, true]);
+    }
+    expect([...kinds]).toEqual(["four", "two", "one"]);
+    /** The farthest any end of a dash goes along its axis from one step of the turn to the next. */
+    const farthest = (step: number) => {
+      const all = Array.from({ length: Math.round(90 / step) + 1 }, (_, i) => seen(i * step).z);
+      return Math.max(...all.slice(1).flatMap((z, i) => z.map((x, k) => Math.abs(x - all[i][k]))));
+    };
+    // (a tenth of the step, about a tenth of the way: a jump would be as far however small the step)
+    expect(farthest(0.05) / farthest(0.5)).toBeLessThan(0.15);
   });
 
   it("takes the place of the lines of a bond there is - its double bond's two no thickness - and gives it back as far as it has gone", () => {

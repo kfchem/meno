@@ -1093,11 +1093,22 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(m.chosen).toEqual({ Kind: "Reaction arrow", Heads: "At the end", Line: "Regular" });
     // (several arrows: the same menu, for them all)
     const two = menu(at, { ...selection, onColour: none, arrow, scope: { menu: "kind", thing: "This arrow", count: "2 arrows", more: true, ofKind: "2 arrows", whole: false } });
-    expect([two.lines, two.rows, two.listed]).toEqual([["2 arrows"], [["Colour…", "Cut", "Copy", "Delete"]], m.listed]);
+    expect([two.lines, two.rows, two.listed]).toEqual([["2 arrows"], [["Colour…", "Cut", "Copy", "Delete"]], [...m.listed, "Box around these"]]);
     expect(two.html).toContain('aria-label="Arrow"');
   });
 
-  it("several of one kind - arrows, plus signs, words, shapes, cycles: lined up on their own menu, once; one alone, not", () => {
+  it("never taller than the canvas, 16 px clear of its top and bottom: past that it scrolls inside, no system bar beside its rows to push Delete out of it", () => {
+    const m = menu({ ...target({ kind: "atom", id: 1 }), within: { width: 800, height: 400 } });
+    // (400, less 16 above and below, less the menu's own border and room, 10)
+    expect(m.html).toContain("max-height:358px");
+    const box = m.html.match(/<div class="([^"]*)" style="max-height:358px"/)!;
+    expect(box[1].split(" ")).toEqual(expect.arrayContaining(["overflow-y-auto", "[scrollbar-width:none]", "[&amp;::-webkit-scrollbar]:hidden"]));
+    // (all of it within that box, the icons and Delete among them)
+    expect(m.html.indexOf('aria-label="Frequent"')).toBeGreaterThan(box.index!);
+    expect(m.html.match(/^<div[^>]*role="menu"[^>]*>/)![0]).not.toContain("overflow");
+  });
+
+  it("several of one kind - arrows, plus signs, words, shapes, cycles: lined up on their own menu, once, and a box put round them; one alone, neither", () => {
     const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
     const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
     const words = { font: <div aria-label="Font rows">rows</div>, bold: false, italic: false, list: false, onBold: none, onItalic: none, onList: none };
@@ -1114,9 +1125,10 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     for (const kind of ["arrow", "plus", "caption", "shape", "cycle"] as const) {
       const [at, own] = one(kind, "This");
       const m = menu(at, { ...extra, scope: { menu: "kind", thing: "This", count: "2 of it", more: true, ofKind: "2 of it", whole: false } });
-      expect(m.listed, kind).toEqual(listed[kind]);
+      expect(m.listed, kind).toEqual([...listed[kind], "Box around these"]);
       expect(m.chosen, kind).toMatchObject({ "Line up": "Middles" });
-      expect(menu(at, { ...extra, ...own }).listed, kind).not.toContain("Line up");
+      const alone = menu(at, { ...extra, ...own }).listed;
+      expect(alone.filter((n) => n === "Line up" || n.startsWith("Box around")), kind).toEqual([]);
     }
   });
 
@@ -1142,9 +1154,10 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     // (several of one kind; several kinds together, right-clicked on one of them: the selection's, once)
     const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
     const [plus] = one("plus", "This");
-    expect(menu(plus, { ...extra, lineUp, scope: { ...own, menu: "kind", more: true } }).listed).toEqual(["Line up", ...FRONT_BACK]);
+    expect(menu(plus, { ...extra, lineUp, scope: { ...own, menu: "kind", more: true } }).listed).toEqual(["Line up", ...FRONT_BACK, "Box around these"]);
     const mixed = menu(plus, { ...extra, lineUp, scope: { ...own, menu: "mixed", more: true } }).listed;
     expect(mixed.filter((n) => FRONT_BACK.includes(n))).toEqual(FRONT_BACK);
+    expect(mixed.filter((n) => n.startsWith("Box around"))).toEqual(["Box around these"]);
     expect(mixed.indexOf("Bring to front")).toBe(mixed.indexOf("Line up") + 1);
     // (whole structures', on one of them; not an atom's or a bond's, parts of one)
     expect(onStructure({ onFrontBack: none }).listed).toEqual(expect.arrayContaining(FRONT_BACK));

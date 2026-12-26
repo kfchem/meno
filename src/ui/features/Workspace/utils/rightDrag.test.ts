@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, storeOf } from "../store";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { partUnder } from "./labelHits";
 import { RIGHT_DRAG_PX, rightDragPush, rightPressDown, rightPressMoved, rightPressUp } from "./rightDrag";
 
 const B = NOMINAL_BOND_LENGTH;
@@ -81,6 +82,39 @@ describe("which right presses draw an electron-pushing arrow", () => {
     expect(rightDragPush(st(), right, false)).toBeNull();
     store.setState({ hoveredPush: 9, hoveredPushGrip: "from" });
     expect(rightDragPush(st(), right, false)).toBeNull();
+  });
+
+  it("on a bond or an atom that an arrow's handle, its line or a bracket lies over: from the bond or the atom; beside them, none - the view's drag", () => {
+    const { store, st, a, b, bond, o } = drawn();
+    const from = (x: number, y: number) => rightDragPush(st(), right, false, () => partUnder(store, { x, y }));
+    const push = { id: 7, kind: "electrons" as const, ends: [{ bond }, { atom: a }] };
+    const link = { id: 8, kind: "link" as const, ends: [{ atom: a }, { atom: b }] };
+    store.setState({ relations: [push, link], shapes: [{ id: 9, kind: "brackets", x0: -B, y0: -B, x1: B / 2, y1: B }], hovered: { atomId: null, bondId: null } });
+    const over = [
+      { hoveredPush: 7, hoveredPushGrip: "middle" },
+      { hoveredPush: 7, hoveredPushGrip: "to" },
+      { hoveredPush: 7, hoveredPushGrip: "from" },
+      { hoveredPush: 7, hoveredPushGrip: null },
+      { hoveredPush: 8, hoveredPushGrip: null },
+      { hoveredPush: null, hoveredPushGrip: null, hoveredShape: 9 },
+      { hoveredPush: null, hoveredPushGrip: null, hoveredShape: null, hoveredMark: { unit: 1 } },
+    ] as const;
+    for (const lit of over) {
+      store.setState({ ...lit });
+      // (on the bond's middle, and as far off its line as it is taken hold of: 0.16 of a bond)
+      expect(from(B / 2, 0)).toEqual({ from: { bond }, half: false });
+      expect(from(B / 2, 0.15 * B)).toEqual({ from: { bond }, half: false });
+      expect(from(B / 2, 0.17 * B)).toBeNull();
+      // (an atom before its bond, as far as its ring: 0.26 of a bond; one with an unpaired electron, a fishhook)
+      expect(from(0.25 * B, 0)).toEqual({ from: { atom: a }, half: false });
+      expect(from(3 * B, 0.25 * B)).toEqual({ from: { atom: o }, half: true });
+      expect(from(3 * B, 0.27 * B)).toBeNull();
+    }
+    // (an R or S over it is no electrons', whatever is under it; and a rectangle, or nothing, takes the view as before)
+    store.setState({ hoveredMark: { atom: a, kind: "stereo" } });
+    expect(from(0, 0)).toBeNull();
+    store.setState({ hoveredMark: null, shapes: [{ id: 9, kind: "rect", x0: -B, y0: -B, x1: B / 2, y1: B }], hoveredShape: 9 });
+    expect(from(B / 2, 0)).toBeNull();
   });
 
   it("none on an R or S, nor on an E or Z - no electrons' marks - even with the atom or the bond lit", () => {

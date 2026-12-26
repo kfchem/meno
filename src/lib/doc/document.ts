@@ -45,6 +45,11 @@ export type EditMeta = {
   /** Overrides {@link DEFAULT_COALESCE_MS} for this edit. */
   coalesceWithinMs?: number;
   /**
+   * With a key: a step though it leaves the document as it was (`DocumentOptions.alike`) - what goes with it is kept outside the
+   * document (how molecules in 3D are turned: Workspace/store/turnJournal), and an undo of it takes that back.
+   */
+  evenIfAlike?: true;
+  /**
    * Who made the edit, in words, where it was not the person at the
    * keyboard - "a conversation, by <its connection>". Kept with its step in
    * the history (`HistoryInfo.undoBy`), and never merged into a step made
@@ -276,6 +281,12 @@ export type DocumentOptions<T = unknown> = {
    */
   settle?: (next: T, before: T) => T;
   /**
+   * Whether two states are the same to one who reads the document. Given, an edit of a gesture's - one of the person's made with a key -
+   * that leaves the document as it was is none: no step, nothing to save, and what there was to redo still there. (Said of a drop where
+   * the thing lay already, which is worked out anew and so differs in the last digit.)
+   */
+  alike?: (next: T, before: T) => boolean;
+  /**
    * What keeping a state in the history costs beyond the state before it
    * (none before the first): what it holds that that one does not share.
    * Given, the history holds no more than `budget` of it, the oldest steps
@@ -444,6 +455,7 @@ export function createDocument<T>(
       let next = updater(present.state);
       if (Object.is(next, present.state)) return false;
       if (options.settle) next = options.settle(next, present.state);
+      if (meta.coalesceKey != null && meta.by == null && !acting && !meta.evenIfAlike && options.alike?.(next, present.state)) return false;
       next = lifted(next);
       reached(next);
 

@@ -123,6 +123,16 @@ describe("a caption's words", () => {
     expect(shown("CDCl3")).toBe("CDCl|_3");
   });
 
+  it("set a group's name that is a formula as one, alone and in a word: C6H5 as C6H4", () => {
+    expect(shown("C6H5")).toBe("C|_6|H|_5");
+    expect(shown("4-MeOC6H4, C6F5, C5Me5")).toBe("4-MeOC|_6|H|_4|, C|_6|F|_5|, C|_5|Me|_5");
+    expect(shown("C6H5OH, C6H5CHO.")).toBe("C|_6|H|_5|OH, C|_6|H|_5|CHO.");
+    expect(shown("(C6H5)3P, R = C6H5, B(C6F5)3")).toBe("(C|_6|H|_5|)|_3|P, R = C|_6|H|_5|, B(C|_6|F|_5|)|_3");
+    // (what stays as typed: a compound's number, a column, a coupling reagent, a base, a precatalyst, a sample, a theory, a cell line)
+    for (const w of ["4a", "12b", "C18", "T3P", "P4-tBu", "XPhos Pd G3", "TS1", "MP2", "A549", "AB1_CD002", "2-thienyl", "entry 3"]) expect(shown(w)).toBe(w);
+    expect(shown("CDCl3, C6D6")).toBe("CDCl|_3|, C|_6|D|_6");
+  });
+
   it("set the names of mechanisms as typed", () => {
     for (const w of ["SN1", "SN2", "SN2'", "SNi", "SRN1", "E1", "E2", "E1cB"]) expect(shown(w)).toBe(w);
     expect(shown("an SN2 step")).toBe("an SN2 step");

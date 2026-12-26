@@ -28,6 +28,7 @@ import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
+import { carriedTo } from "../projections/extend";
 import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
 import { tellPageComing } from "../utils/pageComing";
 import { bracketsSaid } from "../utils/bracketsRound";
@@ -156,6 +157,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const dragY = moveDrag.preview?.y;
   // (a bond dragged: its other atom laid out with the one previewed, as far from it as it is - docs/EDITOR-2D.md, *A bond dragged*)
   const withId = draggedId != null ? (moveDrag.bond?.with ?? null) : null;
+  // (a projection's group dragged by its first atom: the rest of it laid out with it, as the drop puts it - projections/extend)
+  const carried = draggedId != null ? (moveDrag.carried ?? null) : null;
+  const led = useMemo(() => new Set([draggedId, withId, ...(carried?.ids ?? [])].filter((x): x is number => x != null)), [draggedId, withId, carried]);
   // A stroke under way: the atoms it has laid down, and the bond the pointer
   // is leading, to a new atom or onto one already there.
   const stroke = extend.active ? extend.stroke : null;
@@ -213,7 +217,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (what is dragged where it is led, with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens)
     const ledTo = new Map(
       dragged && dragX != null && dragY != null
-        ? withDoubleHydrogens(model, [{ id: dragged.id, x: dragX, y: dragY }, ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : [])]).map((m) => [m.id, m])
+        ? withDoubleHydrogens(model, [
+            { id: dragged.id, x: dragX, y: dragY },
+            ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : []),
+            ...(carried ? carriedTo(model, dragged.id, carried, { x: dragX, y: dragY }) : []),
+          ]).map((m) => [m.id, m])
         : [],
     );
     const taken = (a: Atom, at?: Pt): LAtom => (aside.has(a.id) ? { ...layoutAtomOf(a, at), chargeAside: true } : layoutAtomOf(a, at));
@@ -238,7 +246,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
     }
     return out;
-  }, [model, aside, counting, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
+  }, [model, aside, counting, draggedId, withId, carried, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being
@@ -308,7 +316,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const moved = new Set<number>();
       for (let i = 0; i < atoms.length; i++) {
         const a = atoms[i];
-        const s = a.id === draggedId || a.id === withId || a.id < 0 ? undefined : was(a, i);
+        const s = led.has(a.id) || a.id < 0 ? undefined : was(a, i);
         if (!s || s === a) continue;
         const dx = a.x - s.x;
         const dy = a.y - s.y;
@@ -332,7 +340,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         for (let i = 0; i < atoms.length; i++) {
           const a = atoms[i];
           const s = was(a, i);
-          if (!s || a.id === draggedId || a.id === withId || a.id < 0) continue;
+          if (!s || led.has(a.id) || a.id < 0) continue;
           from.set(a.id, { x: s.x, y: s.y, ...(s.z != null ? { z: s.z } : {}) });
           to.set(a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) });
         }
@@ -391,7 +399,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       model.bonds,
       born.appeared,
       clock,
-      new Set([draggedId, withId].filter((x): x is number => x != null)),
+      led,
       { ids: large, apart: (a) => apartOf(kept, a, appeared[a.id]) },
       sizes,
     );
@@ -432,7 +440,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     lastDrawn.current = next;
     return next;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
-  }, [atoms, draggedId, withId, step, appeared, leaving]);
+  }, [atoms, led, step, appeared, leaving]);
   // A chain's bonds on their way out (or back): drawn again every frame until they are.
   useFrame(() => {
     if (!growing.current) return;

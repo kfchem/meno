@@ -95,7 +95,7 @@ async function page() {
     st,
     field,
     type,
-    open: (id: number | null) => act(async () => st().setCaptionEdit({ id, at: { x: 0, y: 0 } })),
+    open: (id: number | null, of?: { atom: number }) => act(async () => st().setCaptionEdit({ id, at: { x: 0, y: 0 }, ...(of ? { of } : {}) })),
     saved: () => act(async () => field().saved?.()),
     keep: () => act(async () => field().keep()),
     letGo: () => act(async () => field().letGo()),
@@ -157,5 +157,54 @@ describe("words being typed as the workspace is saved", () => {
     await w.type("reflux");
     await w.keep();
     expect(w.texts()).toEqual(["reflux"]);
+  });
+});
+
+describe("a compound's number typed under its structure", () => {
+  const bold = (text: string) => [{ from: 0, to: text.length, bold: true }];
+  const under = async (text: string, before?: (w: Awaited<ReturnType<typeof page>>) => Promise<void>) => {
+    const w = await page();
+    const atom = w.st().addAtom(0, 3, "C");
+    await w.open(null, { atom });
+    if (before) await before(w);
+    await w.type(text);
+    await w.keep();
+    return { w, atom, c: w.st().captions[0] };
+  };
+
+  it("is set as Number compounds sets one, bold: 4, 5a, S3, A, IV", async () => {
+    for (const text of ["4", "5a", "S3", "A", "IV", "7'"]) {
+      const { c, atom } = await under(text);
+      expect([c.text, c.marks, c.of]).toEqual([text, bold(text), { atom }]);
+      // (typed, and no number of the scheme's to write again)
+      expect(c.number).toBeUndefined();
+    }
+  });
+
+  it("a name, a yield or words beside a number stay as they are typed", async () => {
+    for (const text of ["PhMe", "94%", "4, 94%", "5 mg", "2,6-lutidine", "Ar"]) expect((await under(text)).c.marks).toBeUndefined();
+  });
+
+  it("free on the page, a number is words as any; set bold and made plain after, it stays plain", async () => {
+    const w = await page();
+    await w.open(null);
+    await w.type("4");
+    await w.keep();
+    expect(w.st().captions[0].marks).toBeUndefined();
+    const { w: v, c } = await under("4");
+    await act(async () => v.st().updateCaption(c.id, { marks: [] }));
+    await v.open(c.id);
+    await v.type("a");
+    await v.keep();
+    expect([v.st().captions[0].text, v.st().captions[0].marks]).toEqual(["4a", undefined]);
+  });
+
+  it("saved as it is typed, and written on to a name: no letter of it left bold", async () => {
+    const { w, c } = await under("-epi", async (page) => {
+      await page.type("4");
+      await page.saved();
+      expect(page.st().captions[0].marks).toEqual(bold("4"));
+    });
+    expect([w.texts(), c.marks]).toEqual([["4-epi"], undefined]);
   });
 });

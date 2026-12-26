@@ -11,6 +11,7 @@ import { identityOfStructure } from "../chem/identityOf";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Caption, Model, Plus } from "../store/types";
 import { cycleThings, membersOn } from "./cycles";
+import { numberMarks } from "./numberLook";
 import { drawnStructureBox } from "./tiedCaptions";
 
 /**
@@ -213,7 +214,7 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
     const box = drawnStructureBox(doc.model, mine, doc.style);
     if (!box) continue;
     const lowest = Math.min(box.y0, ...tied.filter((c) => c.y < box.y0).map((c) => c.y - wordsSet(c, opts, set).halfH));
-    captions.push({ id: next++, x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx, text, of: { atom: anchorOf(doc.model, ids) }, number: true, marks: [{ from: 0, to: text.length, bold: true }] });
+    captions.push({ id: next++, x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx, text, of: { atom: anchorOf(doc.model, ids) }, number: true, marks: numberMarks(text) });
     changed = true;
   }
   return changed ? { ...doc, captions, nextCaptionId: next } : doc;

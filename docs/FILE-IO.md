@@ -1490,8 +1490,10 @@ As this part of step 5 was built (#155, from main beside step 3):
       another typeface is said once it is written.
   - **What is in an SVG, and in a PNG.** A picture on the page is in it as its own
     bytes (a film as the frame it shows), at its place, size, turn and
-    level, under the drawing on its level; one whose image cannot be read is
-    left out, and said (`utils/pictureShown.ts`). PDFs and texts' sheets are
+    level, under the drawing on its level; one whose image cannot be read -
+    not had, or damaged so that no image can be made of it - is left out,
+    and said (`utils/pictureShown.ts`, the one place a print and the
+    slides' PDF take their pictures from too). PDFs and texts' sheets are
     not in an SVG: those on the page - of a selection those selected, of a
     slide those lying on it - are said in the same notice (`notInSvg`). A
     slide's Export takes the pictures lying on it. A copy's picture leaves them out: Meno's own

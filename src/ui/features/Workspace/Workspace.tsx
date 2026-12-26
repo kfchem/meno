@@ -64,7 +64,7 @@ import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
-import { labelReachOf } from "./utils/labelHits";
+import { labelReachOf, partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
 import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
@@ -556,7 +556,7 @@ function WorkspaceContent({
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
-  // (*Print…* on a print frame's menu: what was left out of the print, or why it failed, said as a PDF's print says it)
+  // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
   const printFrame = usePrintFrame(store, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
@@ -1922,7 +1922,10 @@ function WorkspaceContent({
   }, []);
   // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
+    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC, () => {
+      const p = clientToWorld(e.clientX, e.clientY);
+      return p && partUnder(store, p);
+    });
   };
   // (past the drag's threshold: from an atom or a bond, its electron-pushing arrow begun, following the pointer - PushDraw2D
   //  puts it down where the button comes up, or lets it go on nothing)

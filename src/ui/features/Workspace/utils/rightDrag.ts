@@ -49,17 +49,30 @@ const bitOf = (button: number) => (button === 1 ? 4 : button === 2 ? 2 : button 
  * in 3D or a measurement's value there, with another button held, by a pen
  * (its button rubs out: InkWriting), during a talk (presenting/Presenter),
  * or with a gesture under way. What is under the pointer is what the menu
- * would be of (Workspace `openMenu`): an atom before a bond.
+ * would be of (Workspace `openMenu`): an atom before a bond - but that an
+ * arrow between them, electron-pushing or not, or a bracket, that took the
+ * pointer there gives the drag to the atom or the bond that lies under the
+ * press (`under`: utils/labelHits `partUnder`). Where bonds are short on the
+ * screen, the handles of one arrow, as large there at every zoom, lie over
+ * the bonds beside it, and the arrow after it could not be begun.
  */
 export function rightDragPush(
   st: EditorState,
   press: PressSeen,
   mac = IS_MAC,
+  under?: () => Ref | null,
 ): PushFrom | null {
   if (!asksForMenu(press, mac) || press.pointerType === "pen") return null;
   // (the press alone: a chord is no press at all - utils/press `onChord`)
   if (((press.buttons ?? 0) & ~bitOf(press.button)) !== 0) return null;
   if (st.hovered3d != null || st.hoveredMeasure3d != null || st.presenting != null || gestureUnderWay(st)) return null;
+  const unlit = st.hovered.atomId == null && st.hovered.bondId == null;
+  const covered =
+    st.hoveredMark != null
+      ? "unit" in st.hoveredMark
+      : unlit && (st.hoveredPush != null || (st.hoveredShape != null && st.shapes.some((x) => x.id === st.hoveredShape && x.kind === "brackets")));
+  const part = covered ? under?.() : null;
+  if (part) return leaving(st, part);
   const mark = st.hoveredMark;
   // (a charge's mark, its radical's dots with it, is its atom's; an R or S, an E or Z, is no electrons' and moves the view)
   if (mark != null && !("atom" in mark && mark.kind === "charge")) return null;
@@ -68,13 +81,18 @@ export function rightDragPush(
   const tail = st.hoveredPush != null && st.hoveredPushGrip === "from" ? st.relations.find((p) => p.id === st.hoveredPush) : undefined;
   const left = tail?.kind === "electrons" ? tail.ends[0] : undefined;
   const atomId = mark != null && "atom" in mark ? mark.atom : left != null && "atom" in left ? left.atom : st.hovered.atomId;
-  if (atomId != null) {
-    const atom = st.model.atoms.find((a) => a.id === atomId);
-    return atom ? { from: { atom: atomId }, half: unpairedOf(atom.radical) > 0 } : null;
-  }
+  if (atomId != null) return leaving(st, { atom: atomId });
   const { bondId } = st.hovered;
-  if (bondId != null && st.model.bonds.some((b) => b.id === bondId)) return { from: { bond: bondId }, half: false };
-  return null;
+  return bondId != null ? leaving(st, { bond: bondId }) : null;
+}
+
+/** The arrow leaving `from`, an atom or a bond still there: a fishhook from an atom with an unpaired electron, a full head otherwise. */
+function leaving(st: EditorState, from: Ref): PushFrom | null {
+  if ("atom" in from) {
+    const atom = st.model.atoms.find((a) => a.id === from.atom);
+    return atom ? { from, half: unpairedOf(atom.radical) > 0 } : null;
+  }
+  return "bond" in from && st.model.bonds.some((b) => b.id === from.bond) ? { from, half: false } : null;
 }
 
 /**
@@ -104,8 +122,9 @@ export function rightPressDown<T>(
   st: EditorState,
   onCanvas: boolean,
   mac = IS_MAC,
+  under?: () => Ref | null,
 ): RightPress<T> | null {
-  const push = onCanvas ? rightDragPush(st, e, mac) : null;
+  const push = onCanvas ? rightDragPush(st, e, mac, under) : null;
   if (e.button !== 2 && !push) return null;
   return { x: e.clientX, y: e.clientY, button: e.button, down: true, moved: false, pending: null, push };
 }

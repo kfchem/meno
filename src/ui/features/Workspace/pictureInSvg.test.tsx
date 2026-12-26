@@ -4,7 +4,7 @@
  * selection of it alone, or a slide it lies on. One whose image cannot be
  * had is left out, and said.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
@@ -15,6 +15,7 @@ import { holdPicture } from "../../../lib/picture/held";
 import { useNotices } from "../../notices";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
+import { textures } from "./components/pictureTextures";
 import { slideExport } from "./presenting/printPage";
 import { EditorProvider, storeOf } from "./store";
 import type { Drawn, PdfItem, PictureItem } from "./store/types";
@@ -33,8 +34,22 @@ extend(THREE as never);
 /** A PNG 4 pixels by 2, of no pixels: its signature, its header and its end. */
 const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4, 0, 0, 0, 2, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 73, 69, 78, 68, 0, 0, 0, 0]);
 
+/** The same, its header damaged so that no image is made of it, though it says its size. */
+const DAMAGED = PNG.map((b, i) => (i === 24 ? 99 : b));
+
 const mounted: (() => Promise<void>)[] = [];
+/** The images the window was asked to make: made of every image's bytes but the damaged one's, as its decoder does. */
+let made = 0;
+beforeEach(() => {
+  made = 0;
+  vi.stubGlobal("createImageBitmap", async (blob: Blob) => {
+    made++;
+    if (new Uint8Array(await blob.arrayBuffer())[24] === 99) throw new Error("no image");
+    return { close: () => undefined };
+  });
+});
 afterEach(async () => {
+  vi.unstubAllGlobals();
   for (const unmount of mounted.splice(0)) await unmount();
   io.written.clear();
   useNotices.setState({ notices: [] });
@@ -171,6 +186,21 @@ describe("a picture on the page, in the page's SVG", () => {
     const got = slideExport(p.state(), p.state().slides[0], styleOf(p.state().docStyle))!;
     expect(got.part.pictures!.map((x) => x.id)).toEqual([700]);
     expect(images(await p.exported(got.part))).toHaveLength(1);
+  });
+
+  it("is left out, and said, where no image can be made of its bytes: as the page found, or by trying", async () => {
+    const { sha256 } = (await holdPicture(DAMAGED))!;
+    const p = await page([{ id: 700, name: "p", sha256, media: "image/png", px: [4, 2], x: 10, y: 5, w: 8, h: 4 }]);
+    expect(images(await p.exported())).toEqual([]);
+    expect(notInIt()).toEqual(["A picture could not be read."]);
+    expect(made).toBe(1);
+    // (on the page, crossed there: nothing to try)
+    textures.set(sha256, { texture: null, unread: true, users: 1, waiting: new Set() });
+    expect(images(await p.exported())).toEqual([]);
+    textures.set(sha256, { texture: new THREE.Texture(), users: 1, waiting: new Set() });
+    expect(images(await p.exported())).toHaveLength(1);
+    textures.delete(sha256);
+    expect(made).toBe(1);
   });
 
   it("is said where its image cannot be had, the rest written", async () => {

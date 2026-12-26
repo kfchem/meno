@@ -4,7 +4,7 @@
  * nowhere between, so that nothing a projection is extended with is left unread. Pure: the model in, where the bond ends and what the place is called out.
  */
 import type { Atom, Bond } from "../store/types";
-import { placeHeld, seenPlaces, snapTo, type SeenPlace } from "./chair";
+import { placeHeld, seenPlaces, snapTo, turnedWith, type SeenPlace } from "./chair";
 import { apart, newmanExtension, newmansIn, nextSpoke, setOf, spokeAngles, type FoundNewman } from "./newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { projectionsIn, sixRingsAt, type FoundProjection } from "./rings";
@@ -182,9 +182,64 @@ export function projectionBond(model: { atoms: readonly Atom[]; bonds: readonly 
   return null;
 }
 
+/** What hangs from `first`, a neighbour of `stem`, `first` itself the first of it; none where it comes back to `stem` - by a ring it is in, or one drawn on. */
+function hanging(bonds: readonly Bond[], stem: number, first: number): number[] | null {
+  const out = [first];
+  const seen = new Set([stem, first]);
+  for (let h = 0; h < out.length; h++) {
+    for (const b of bonds) {
+      const v = b.a === out[h] ? b.b : b.b === out[h] ? b.a : null;
+      if (v == null) continue;
+      if (v === stem && out[h] !== first) return null;
+      if (seen.has(v)) continue;
+      seen.add(v);
+      out.push(v);
+    }
+  }
+  return out;
+}
+
 /**
- * Where a projection's group comes to rest when its atom is dragged and let go at `pointer` (docs/EDITOR-2D.md, *Projections*), where `moving` is
- * an atom of one bond to a ring atom of a chair or a Haworth ring of the tool's, or to an atom of a Newman pair. In page units, the same at every zoom.
+ * The rest of a projection's group that goes with its first atom, dragged: the ring atom `stem` it hangs from, its atoms but the first
+ * (`ids`), and whether they turn with its bond, as *Flip chair* turns a group - or go by its step alone, a chair or another projection among
+ * them, which reads as drawn only as it stands.
+ */
+export type Carried = { stem: number; ids: number[]; turns: boolean };
+
+/**
+ * What goes with atom `moving` where it is the first atom of a longer group on a ring atom of a chair or a Haworth ring of the tool's. None
+ * where it has one bond, where it is itself in such a ring or hangs from two of them (which of the two stays?), where what hangs from it comes back to
+ * the ring, and where the group stands off both its atom's places with no other free (`projectionDrop`): then it goes as any atom, alone.
+ */
+export function carriedWith(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, moving: number): Carried | null {
+  const carried = groupOn(model, moving);
+  const here = model.atoms.find((a) => a.id === moving);
+  return carried && here && projectionDrop(model, moving, here) ? carried : null;
+}
+
+function groupOn(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, moving: number): Carried | null {
+  const next = model.bonds.flatMap((b) => (b.a === moving ? [b.b] : b.b === moving ? [b.a] : []));
+  if (next.length < 2) return null;
+  const rings = projectionsIn({ atoms: model.atoms as Atom[], bonds: model.bonds as Bond[] }).map((f) => f.ring);
+  const stems = next.filter((id) => rings.some((r) => r.includes(id)));
+  if (stems.length !== 1 || rings.some((r) => r.includes(moving))) return null;
+  const all = hanging(model.bonds, stems[0], moving);
+  return all && { stem: stems[0], ids: all.slice(1), turns: !rings.some((r) => all.includes(r[0])) };
+}
+
+/** Where the atoms that go with `moving` are, it being at `to`. */
+export function carriedTo(model: { atoms: readonly Atom[] }, moving: number, { stem, ids, turns }: Carried, to: { x: number; y: number }): { id: number; x: number; y: number }[] {
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const [root, here] = [byId.get(stem), byId.get(moving)];
+  if (!root || !here) return [];
+  const placed = turns ? turnedWith(root, here, root, to) : (p: { x: number; y: number }) => ({ x: p.x + to.x - here.x, y: p.y + to.y - here.y });
+  return ids.flatMap((id) => (byId.has(id) ? [{ id, ...placed(byId.get(id)!) }] : []));
+}
+
+/**
+ * Where a projection's group comes to rest when its first atom is dragged and let go at `pointer` (docs/EDITOR-2D.md, *Projections*), where `moving`
+ * is that atom: of one bond, to a ring atom of a chair or a Haworth ring of the tool's or to an atom of a Newman pair, or with more hanging from
+ * it on such a ring atom, which goes with it (`carriedWith`). In page units, the same at every zoom.
  * - A chair's or a Haworth ring's group standing at one of its atom's two positions: the position whose seen direction is nearest the pointer's,
  *   its own or the other; the other held by a group, the two change places (`swap`: that group's atoms, all of them, moved by one step, so its
  *   first atom stands where the dragged one stood). Never between two, never two groups at one. The other held by a bond of a ring - what
@@ -207,8 +262,9 @@ export function projectionDrop(
   const atoms = model.atoms as Atom[];
   const bonds = model.bonds as Bond[];
   const own = bonds.filter((b) => b.a === moving || b.b === moving);
-  if (own.length !== 1) return null;
-  const stem = own[0].a === moving ? own[0].b : own[0].a;
+  const carried = groupOn(model, moving);
+  if (own.length !== 1 && !carried) return null;
+  const stem = carried ? carried.stem : own[0].a === moving ? own[0].b : own[0].a;
   const byId = new Map(atoms.map((a) => [a.id, a]));
   const here = byId.get(moving);
   const root = byId.get(stem);
@@ -263,25 +319,13 @@ export function projectionDrop(
     if (target.kind === mine.kind || other == null) return { to: target.at };
     // (the two groups change places: the other one, with all that hangs from it, by the step that takes its first atom to the dragged one's place)
     const [dx, dy] = [mine.at.x - target.at.x, mine.at.y - target.at.y];
-    const swap = new Map<number, { x: number; y: number }>();
-    const seen = new Set([stem, other]);
-    const todo = [other];
-    while (todo.length) {
-      const u = todo.pop()!;
-      const a = byId.get(u)!;
-      swap.set(u, { x: a.x + dx, y: a.y + dy });
-      for (const b of bonds) {
-        const v = b.a === u ? b.b : b.b === u ? b.a : null;
-        if (v == null || (v === stem && u === other)) continue;
-        // (what holds the place comes back to the ring - a ring drawn on it by hand, a chain closed onto it: a bond of a ring, no group, and
-        //  carried across it would pull the ring out of shape; the dragged group rests at its own place)
-        if (v === stem || found.ring.includes(v)) return { to: mine.at };
-        if (seen.has(v)) continue;
-        seen.add(v);
-        todo.push(v);
-      }
-    }
+    // (what holds the place comes back to the ring - a ring drawn on it by hand, a chain closed onto it: a bond of a ring, no group, and
+    //  carried across it would pull the ring out of shape; the dragged group rests at its own place)
+    const theirs = hanging(bonds, stem, other);
+    if (!theirs) return { to: mine.at };
+    const swap = new Map(theirs.map((id) => [id, { x: byId.get(id)!.x + dx, y: byId.get(id)!.y + dy }]));
     swap.set(moving, target.at);
+    if (carried) for (const { id, x, y } of carriedTo(model, moving, carried, target.at)) swap.set(id, { x, y });
     return { to: target.at, swap };
   }
   return null;

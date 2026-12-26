@@ -13,7 +13,7 @@ import { isFilm, type PictureMedia } from "../../../../lib/picture/image";
 import type { PictureItem, PictureToAdd } from "../store/types";
 
 /** An image's bytes decoded as the window shows them. */
-async function decoded(bytes: Uint8Array, media: PictureMedia): Promise<ImageBitmap> {
+export async function decoded(bytes: Uint8Array, media: PictureMedia): Promise<ImageBitmap> {
   return createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: media }));
 }
 

@@ -548,8 +548,8 @@ export const createModelSlice = (
     for (const s of gone) get().forgetStepJobs(s);
   },
 
-  moveAtom: (id: number, x: number, y: number) => {
-    doc.edit("move atom", (d) => ops.moveAtom(d, id, x, y), {
+  moveAtom: (id: number, x: number, y: number, along?: { id: number; x: number; y: number }[]) => {
+    doc.edit("move atom", (d) => ops.moveAtom(d, id, x, y, along), {
       coalesceKey: `move-atom:${id}`,
     });
   },

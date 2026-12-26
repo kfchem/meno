@@ -10,12 +10,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
-import { addMolecule3d, createWorkspaceDocument } from "../document";
+import { addMolecule3d, addStrokeAt, createWorkspaceDocument } from "../document";
 import { holdSteps, takeSteps } from "../../../../lib/doc/takeSteps";
 import { PointerPage, pageEvent, type PageEvent } from "../../../../test/pointerPage";
 import { releaseHeldPresses, watchReleases } from "./gesture";
-import { samePage, watchPressSteps } from "./pressStep";
+import { samePage } from "../utils/samePage";
+import { watchPressSteps } from "./pressStep";
 import type { EditorState } from "./types";
+import { dropOutcome } from "../utils/dropOutcome";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
 
 const acid = {
   at: { x: 0, y: 0 },
@@ -84,6 +87,26 @@ const kinds: Record<string, Kind> = {
     put: (s) => void s.addConversation(box),
     drag: (s, d, g) => s.moveConversation(1, d - (s.conversations[0].x0 - from(s, "conversations").x0), 0, g),
   },
+  "a bond of a drawing": {
+    put: () => {},
+    drag: (s, d, g) => {
+      const { atoms } = began.model;
+      s.moveAtoms(atoms.slice(0, 2).map((a) => ({ id: a.id, x: a.x + d, y: a.y })), g);
+      s.settleMove(g, atoms.slice(0, 2).map((a) => a.id));
+    },
+  },
+  "words put down free": {
+    put: (s) => s.addCaption("reflux", 0, 0),
+    drag: (s, d, g) => (s.updateCaption(1, { x: d, y: 0, arrow: null }, g), s.updateCaption(1, { x: d, y: 0, arrow: null, branch: null }, g)),
+  },
+  "a drawing, a molecule in 3D and a step together": {
+    put: (s) => void s.addStep("conformers", "meno", 0, 0),
+    drag: (s, d, g) =>
+      s.moveAtoms(began.model.atoms.map((a) => ({ id: a.id, x: a.x + d, y: a.y })), g, {
+        molecules3d: [{ id: 1, at: { x: d, y: 0 } }],
+        steps: [{ id: 1, x: from(s, "steps").x + d, y: from(s, "steps").y }],
+      }),
+  },
   "a conversation's side": {
     put: (s) => void s.addConversation(box),
     drag: (s, d, g) => {
@@ -108,6 +131,7 @@ afterEach(() => {
 function page(kind: Kind, { quiet = false, atEnd }: { quiet?: boolean; atEnd?: (s: EditorState) => void } = {}) {
   const doc = createWorkspaceDocument();
   doc.edit("add", (d) => addMolecule3d(d, acid as never));
+  doc.edit("draw", (d) => addStrokeAt(d, { x: 0, y: 0 }, [{ x: 1.8, y: 0 }, { x: 2.7, y: 1.5588 }]));
   const store = createEditorStore(doc);
   gone.push(connectStoreToDocument(store, doc) as unknown as () => void);
   kind.put(store.getState());
@@ -233,6 +257,23 @@ describe("a thing on the page dragged by itself", () => {
       expect(samePage(p.doc.getState(), p.start)).toBe(true);
       expect(p.steps()).toBe(0);
     });
+
+    // (a corner is put in as the press comes down, and taken out as it is let go in line: two edits, taken back by the rule above)
+    if (name !== "an arrow's corner") it(`is no edit where it lies as it did, but for the last digit - ${name}: nothing to undo or to save, and what there was to redo still there`, () => {
+      const p = page(kind);
+      p.doc.edit("one more", (d) => ({ ...d }));
+      p.doc.undo();
+      p.doc.markSaved();
+      p.send("pointerdown", 100);
+      p.send("pointermove", 100);
+      p.send("pointermove", 100 + 2e-12);
+      expect(p.doc.getState()).toBe(p.start);
+      expect(p.doc.history().dirty).toBe(false);
+      p.send("pointerup", 100);
+      vi.runAllTimers();
+      expect(p.steps()).toBe(0);
+      expect(p.doc.history()).toMatchObject({ dirty: false, redoDepth: 1 });
+    });
   }
 });
 
@@ -346,6 +387,45 @@ describe("what a press's step is not", () => {
     releaseHeldPresses();
     vi.runAllTimers();
     expect(p.steps()).toBe(1);
+  });
+});
+
+describe("an atom dropped where it lies", () => {
+  it("an O of a five-membered ring on phosphorus, pulled a little: no step, nothing to save, what there was to redo still there - and pulled to another place, one", () => {
+    // (it snaps only where its ring is regular, and lies there already: worked out anew, its place differs in the last digit)
+    const drawn = drawnFromSmiles("C1=CC=C2C(=C1)OP(O2)(c1ccccc1)(c1ccccc1)c1ccccc1");
+    const doc = createWorkspaceDocument();
+    doc.edit("drawn", (d) => ({ ...d, model: drawn }));
+    const store = createEditorStore(doc);
+    doc.edit("one more", (d) => ({ ...d }));
+    doc.undo();
+    doc.markSaved();
+    const was = doc.getState();
+    const put: number[] = [];
+    for (const o of drawn.atoms.filter((a) => a.el === "O"))
+      for (let k = 0; k < 8; k++) {
+        const out = dropOutcome(store.getState().model, o.id, { x: o.x + 0.4 * Math.cos(k), y: o.y + 0.4 * Math.sin(k) }, { x: 0, y: 0 }, false);
+        if (!("move" in out)) throw new Error("not moved");
+        put.push(Math.hypot(out.move.x - o.x, out.move.y - o.y));
+        store.getState().moveAtom(o.id, out.move.x, out.move.y);
+      }
+    expect(put.some((d) => d > 0)).toBe(true);
+    expect(Math.max(...put)).toBeLessThan(1e-12);
+    expect(doc.getState()).toBe(was);
+    expect(doc.history()).toMatchObject({ dirty: false, undoDepth: 1, redoDepth: 1 });
+    const [o] = drawn.atoms.filter((a) => a.el === "O");
+    store.getState().moveAtom(o.id, o.x + 0.001, o.y);
+    expect(doc.history()).toMatchObject({ dirty: true, undoDepth: 2, redoDepth: 0 });
+  });
+
+  it("molecules in 3D turned where they stand: a step all the same, for their turns to go with", () => {
+    const doc = createWorkspaceDocument();
+    doc.edit("add", (d) => addMolecule3d(d, acid as never));
+    const store = createEditorStore(doc);
+    const [m] = doc.getState().molecules3d!;
+    const depth = doc.history().undoDepth;
+    store.getState().turnMolecules3d([{ id: m.id, at: m.at, turn: { x: 0, y: 0, z: 1, w: 0 } as never }], "turn-1");
+    expect(doc.history().undoDepth).toBe(depth + 1);
   });
 });
 

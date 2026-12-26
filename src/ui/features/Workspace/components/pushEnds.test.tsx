@@ -18,6 +18,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
 import PushArrows2D from "./PushArrows2D";
+import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { heardOnMac } from "../../../../test/macCtrl";
 
@@ -193,7 +194,7 @@ async function drawn(beside?: (tail: P, o: P) => P) {
     if (st().relations[0] !== was) await act(async () => st().updatePush(id, { from: was.ends[0], to: was.ends[1], bend: was.shape?.bend ?? null }));
     return bent ? "bend" : "end";
   };
-  return { doc, state, screen, st, id, o, from, to, near: near as { id: number; x: number; y: number } | null, light, pointer, press };
+  return { doc, store, state, screen, st, id, o, from, to, near: near as { id: number; x: number; y: number } | null, light, pointer, press };
 }
 
 /** The point `t` page units from `a` toward `b`. */
@@ -355,6 +356,23 @@ describe("a right drag from an arrow's tail where it leaves an atom - the lone p
     expect(rightDragPush(d.st(), right, false)).toEqual({ from: { atom: d.o }, half: false });
     await act(async () => d.st().setHoveredPush(null));
     expect(d.st().hoveredPushGrip).toBeNull();
+  });
+
+  it("its head lit where the C-C bond lies under it: from that bond; off the bond, none", async () => {
+    const d = await drawn();
+    const cc = d.st().model.bonds[1];
+    const [p, q] = [cc.a, cc.b].map((id) => d.st().model.atoms.find((x) => x.id === id)!);
+    const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    // (the head's handle, 12 px round its tip at every zoom, reaches the bond's line: lit, it takes the pointer there)
+    await d.light(true);
+    const on = toward(d.to, middle, 11 / PX);
+    await d.pointer("onPointerMove", on);
+    expect([d.st().hoveredPushGrip, d.st().hovered.bondId]).toEqual(["to", null]);
+    expect(rightDragPush(d.st(), right, false, () => partUnder(d.store, on))).toEqual({ from: { bond: cc.id }, half: false });
+    const off = toward(d.to, middle, -11 / PX);
+    await d.pointer("onPointerMove", off);
+    expect(d.st().hoveredPushGrip).toBe("to");
+    expect(rightDragPush(d.st(), right, false, () => partUnder(d.store, off))).toBeNull();
   });
 
   it("from a bond: its tail none - the arrow's, not a bond's", async () => {

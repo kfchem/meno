@@ -15,6 +15,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { gestureUnderWay, isMadeByMeno, madeByMeno } from "../store/gesture";
 import { movedUnderPress, stillPointer, viewMoved, type View } from "../../../../lib/input/stillPointer";
 import { MOV_PX } from "../constants";
+import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 
@@ -124,7 +125,10 @@ export function PanZoom2D() {
       if (st.moveDrag.active) return;
       if (btn === 0 && st.hovered.atomId != null) return;
       // nor a right drag from an atom or a bond of a drawing: it draws an electron-pushing arrow (utils/rightDrag)
-      if (rightDragPush(st, e) != null) return;
+      if (rightDragPush(st, e, undefined, () => {
+        const r = dom.getBoundingClientRect();
+        return partUnder(store, pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1), camera));
+      }) != null) return;
       // nor on a molecule in 3D: that turns it, or on its frame's edge moves it
       if (btn === 0 && st.hovered3d != null) return;
       // Block pan initiation while panHold is active (e.g., dblclick direction gesture)

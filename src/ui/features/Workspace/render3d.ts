@@ -3,7 +3,7 @@ import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_
 import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
 import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
-import { drawnBonds, drawnLines, bondLines, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
+import { drawnBonds, drawnLines, bondLines, towardEye, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
 import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
@@ -314,7 +314,7 @@ function* renderSteps(
         // their hollows shaded as the canvas shades them
         // (and its sticks to ring centres, and its forming bonds' dashes: drawnBonds)
         const bonds = drawn.atoms !== "space" ? drawnBonds(molecule, bondsAt(molecule, frameOf(solid, m.frame))).filter((b) => !left[b.a1] && !left[b.a2]) : [];
-        const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one", { balls: (i) => (left[i] ? 0 : radii[i]) });
+        const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one", { balls: (i) => (left[i] ? 0 : radii[i]), toward: towardEye(group.quaternion) });
         const occlusion = drawn.occlusion > 0 ? occlusionNow(places, radii, packLines(lines)) : null;
         const finish = { roughness: drawn.roughness, metalness: drawn.metalness };
         const ball = new THREE.SphereGeometry(1, segments, segments / 2);

@@ -158,6 +158,35 @@ describe("words written in place", () => {
 });
 
 describe("letters set otherwise, and lists, as words are written", () => {
+  it("all the words typed over are set as they were: a bold number stays bold, over a selection or after deleting it; words set in part, as the letter beside", () => {
+    const number = (text: string) => {
+      const ed = writing(text);
+      ed.sel = { anchor: 0, head: text.length };
+      ed.toggle("bold");
+      return ed;
+    };
+    const ed = number("4");
+    ed.replaceSelection("A");
+    expect([ed.text, ed.marks()]).toEqual(["A", [{ from: 0, to: 1, bold: true }]]);
+    ed.replaceSelection("1");
+    expect(ed.marks()).toEqual([{ from: 0, to: 2, bold: true }]);
+    ed.undo();
+    expect([ed.text, ed.marks()]).toEqual(["4", [{ from: 0, to: 1, bold: true }]]);
+    const deleted = number("12");
+    deleted.replaceSelection("");
+    expect(deleted.marks()).toEqual([]);
+    deleted.replaceSelection("5");
+    deleted.replaceSelection("a");
+    expect([deleted.text, deleted.marks()]).toEqual(["5a", [{ from: 0, to: 2, bold: true }]]);
+    // (only its first letter set italic: the words typed over all of it are plain)
+    const part = writing("p-TsOH");
+    part.sel = { anchor: 0, head: 1 };
+    part.toggle("italic");
+    part.sel = { anchor: 0, head: 6 };
+    part.replaceSelection("HCl");
+    expect(part.marks()).toEqual([]);
+  });
+
   it("set what is selected bold, and back; what is typed after it as the letter before", () => {
     const ed = writing("dG kcal");
     ed.sel = { anchor: 0, head: 2 };

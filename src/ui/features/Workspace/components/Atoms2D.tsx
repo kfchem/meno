@@ -262,7 +262,7 @@ export function Atoms2D() {
         // where it snaps to - and merges nothing otherwise.
         const out = dropOutcome(model as any, thisAtom.id, pEnd, { x: offset.dx, y: offset.dy }, moveFree);
         if ("merge" in out) replaceDraggedAtomWith(thisAtom.id, out.merge);
-        else if ("move" in out) moveAtom(thisAtom.id, out.move.x, out.move.y);
+        else if ("move" in out) moveAtom(thisAtom.id, out.move.x, out.move.y, out.along);
         // (a projection's two groups changing places: one step)
         else if ("swap" in out) store.getState().placeSolid(out.swap, "swap groups");
         // (a pair of chairs' ring junction changed: one step, eased as any change of places; refused, said and nothing moved)

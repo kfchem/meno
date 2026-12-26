@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, labelRuns } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, labelRuns, readsAsResidue } from "./abbreviations";
 import { cipOf } from "./cip/testdata/cipFrom";
 import { acsWorldOptions, NOMINAL_BOND_LENGTH } from "./acs";
 import { twoWays } from "./labelTurned";
@@ -91,6 +91,54 @@ describe("the hand and the methyl said with a symbol", () => {
     expect([formula("Met"), formula("MeMet"), formula("MeGly"), formula("Sar")]).toEqual(["C5H11NO2S", "C6H13NO2S", "C3H7NO2", "C3H7NO2"]);
     expect([residueRead("MeAla")!.name, residueRead("MeLys")!.name]).toEqual(["N-methyl-L-alanine", "alpha-N-methyl-L-lysine"]);
     expect([residueRead("MeGlc"), residueRead("MedA"), residueRead("-MePro")]).toEqual([null, null, null]);
+  });
+});
+
+describe("a residue bonded by its N, its other end written", () => {
+  const AMINO = RESIDUE_TABLE.filter((r) => r.kind === "amino acid").map((r) => r.symbol);
+  /** A formula by its elements' counts. */
+  const counts = (f: string) => new Map([...f.matchAll(/([A-Z][a-z]?)(\d*)/g)].map(([, el, n]) => [el, Number(n || 1)]));
+  it.each(AMINO)("-%s-OMe is its methyl ester: CH2 more, the same centres", (symbol) => {
+    const [plain, ester] = [counts(formula(`-${symbol}`)), counts(formula(`-${symbol}-OMe`))];
+    expect(ester).toEqual(new Map([...plain].map(([el, n]) => [el, n + (el === "C" ? 1 : el === "H" ? 2 : 0)])));
+    expect(sorted(hands(abbreviationOf(`-${symbol}-OMe`)!.smiles))).toBe(sorted(hands(residueRead(`-${symbol}`)!.smiles)));
+  });
+  it("has the group written at its C=O, whatever its ring numbers, its other hand and its methyl as said", () => {
+    // (the free compound's formula, an H at its N, by hand from the amino acid's: phenylalanine C9H11NO2 and CH2, C10H13NO2)
+    const known: [string, string, string][] = [
+      ["-Phe-OMe", "C10H13NO2", "S"],
+      ["-D-Phe-OMe", "C10H13NO2", "R"],
+      ["-Phe-OtBu", "C13H19NO2", "S"],
+      ["-Phe-Ot-Bu", "C13H19NO2", "S"],
+      ["-Pro-OBn", "C12H15NO2", "S"],
+      ["-Trp-OBn", "C18H18N2O2", "S"],
+      ["-Ala-NH2", "C3H8N2O", "S"],
+      ["-Gly-NMe2", "C4H10N2O", ""],
+      ["-MeAla-OMe", "C5H11NO2", "S"],
+      ["-Cys-OMe", "C4H9NO2S", "R"],
+    ];
+    for (const [label, is, centres] of known) {
+      expect(formula(label), label).toBe(is);
+      expect(hands(abbreviationOf(label)!.smiles), label).toBe(centres);
+      // (bonded by its N, and with one C=O that has no OH)
+      const g = abbreviationStructure(label)!;
+      expect(g.atoms[g.attach[0]].el, label).toBe("N");
+    }
+    // (two benzene rings and the C=O: seven double bonds)
+    expect(abbreviationStructure("-Phe-OBn")!.bonds.filter((b) => b.order === 2)).toHaveLength(7);
+    // (an acid's OH written is the residue as it is)
+    expect(formula("-Phe-OH")).toBe(formula("-Phe"));
+  });
+  it("is nothing where that end is a residue, a carbon's group or no group, and where the residue is no amino acid", () => {
+    for (const label of ["-Phe-Ala", "-Phe-Me", "-Phe-NO2", "-Phe-Xyz", "-Phe-OMe-OMe", "-Xaa-OMe", "-dA-OMe", "Phe-OMe", "Phe-Ala-OMe"]) {
+      expect(abbreviationOf(label), label).toBeUndefined();
+      expect(readsAsResidue(label), label).toBe(false);
+    }
+  });
+  it("is drawn in the order it is written, its symbol one word, its end's figures counts", () => {
+    for (const side of [1, -1] as const) expect(["-Phe-OMe", "-Ala-NH2"].map((l) => drawn(l, side))).toEqual(["-Phe-OMe", "-Ala-NH2"]);
+    expect(labelRuns("-Ala-NH2")).toEqual([{ text: "-Ala-" }, { text: "NH" }, { text: "2", sub: true }]);
+    expect(labelRuns("-Phe-OtBu").map((r) => r.text).join("")).toBe("-Phe-OtBu");
   });
 });
 
