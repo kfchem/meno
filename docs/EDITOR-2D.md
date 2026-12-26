@@ -7015,7 +7015,35 @@ lipids each have their own way of being drawn, which it should know.
      who means that axis draws both. One wedge there alone is most often
      about the ring or cage the N is in (an N-Cbz azacage wedged from its
      N into the cage), and states no axis; nor do wedges alone, hashes
-     alone, or a wedge and hashes that say opposite turns. A wedge out of an
+     alone, or a wedge and hashes that say opposite turns.
+
+     **An axis beside a ring on a metal.** The wedges and hashes on the own
+     bonds of a ring bound to a metal face-on (a ferrocene's, an
+     arene-Cr(CO)3's) are of that ring's edge, in front or behind: they say
+     which face its metal is on (docs/LAYOUT-2D.md, section 7), and no axis
+     is read from an edge that says it. An edge at the ring's end shows no
+     face, and is read as an axis only where the groups beside the bond out
+     of the ring hold it from turning (`from2d.ts` `heldByGroups`): both its
+     ends in rings, and either a large group beside it on each ring - its
+     first atom no flat one, with two atoms or more on it other than H:
+     PPh2, SiMe3, tert-butyl; not methyl, an ester, phenyl -, or, between
+     two rings of six, groups of any size but F in three of the four places
+     beside it. Round a ring of five a group leans away from the other ring:
+     all in the page, two groups one bond long pass 2.2 A from each other,
+     where two rings of six have them pass at 1.4 (worked out from regular
+     rings), so there small ones pass, however many. So 1,1''-biferrocene
+     and its 2,2''-dimethyl compound have no axis, nor has the bond to an
+     acyl's C=O, and
+     2,2''-bis(diphenylphosphino)-1,1''-biferrocene keeps the one its
+     drawing states. A group written by its label is taken for a large one,
+     what the drawing states standing; drawn out, as identity, a SMILES and
+     the files have it, it is what it is. *Turn over* leaves the edge that
+     states such an axis saying the same turn. A bond between two rings on
+     no metal is not asked this: BINAP's, BINOL's and any biaryl's axis is
+     there where a wedge states it (ST-1.7: how far a bond is hindered is a
+     matter of degree).
+
+     A wedge out of an
      allene's end - narrow there, on either of its groups - states the
      allene's axis (IUPAC 2006 ST-1.6) and nothing else, so it is read as
      no axis's end about the end's bond to an aryl or a carbonyl: that
@@ -7281,7 +7309,10 @@ lipids each have their own way of being drawn, which it should know.
        bond and each centre says what it said. Where the label stands at
        another atom of the group than the bond leaves by, the page does
        not show on which side of that bond a thing lies, and what was said
-       holds.
+       holds. That is so while the page shows the bonds at its other end clear
+       of its line: one in line with it as the page draws it, or both to one
+       side of it, leave it neither E nor Z and marked, as at any other
+       label (below), until it is off the line again.
      - A move is read from the page before it and the page after it, and
        from nothing else (`sightOf`): what a label says does not hang on
        what was done in between, on the page being saved and opened again,

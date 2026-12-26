@@ -1104,12 +1104,15 @@ describe("a group bonded out by several of its atoms", () => {
     for (const s of [
       { smiles: "FC/C=N/N=C/CCl", known: "E E", inside: [2, 3, 4], points: [2, 4], moved: 5 },
       { smiles: "C/C=C/NC(=O)/C=C/C", known: "E E", inside: [2, 3, 4], points: [3, 2, 4], moved: 1 },
+      // (the page has the ethyl on one side of the double bond as it draws it, the atoms on the other)
+      { smiles: "CC/C(CF)=N/OC", known: "Z", inside: [2, 3], points: [3, 2, 2], moved: 5 },
+      { smiles: "CC/C(CF)=N\\OC", known: "E", inside: [2, 3], points: [3, 2, 2], moved: 5 },
     ]) {
       const { drawn, held, label } = await heldIn(s);
       const other = drawn.atoms[s.moved];
       const by = held.atoms.find((a) => Math.hypot(a.x - other.x, a.y - other.y) < 0.02)!;
       let same = 0;
-      for (const degrees of [-60, -30, 30, 60]) {
+      for (const degrees of [-60, -30, -15, 15, 30, 60]) {
         const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
         const [x, y] = [by.x - label.x, by.y - label.y];
         const to = { x: label.x + x * cos - y * sin, y: label.y + x * sin + y * cos };
@@ -1121,6 +1124,39 @@ describe("a group bonded out by several of its atoms", () => {
         expect(saidOf(p.model()), `${s.smiles} ${degrees}`).toEqual(asKnown(s.known, drawn));
       }
       expect(same, s.smiles).toBeGreaterThan(1);
+    }
+  });
+
+  // (the label at the O or the second N, or at the far end of the ring: the double bond goes into another atom of the group, which the
+  //  page shows nothing of - what it shows is the next bond at its other end, in line with it)
+  it.each([
+    { smiles: "C/C=N/OC", known: "E", inside: [2, 3], points: [3, 2], moved: 0, end: 1 },
+    { smiles: "CC/C=N/NC", known: "E", inside: [3, 4], points: [4, 3], moved: 1, end: 2 },
+    { smiles: "C/C=C/C1CCC(C)CC1", known: "E", inside: [2, 3, 4, 5, 6, 8, 9], points: [6, 2], moved: 0, end: 1 },
+  ])("$smiles, its double bond into another atom of the group than the label stands at: a bond in line with it leaves it neither, marked, and off the line it says what it said", async ({ moved, end, ...s }) => {
+    const { drawn, held, label } = await heldIn(s);
+    const [by, at] = [moved, end].map((i) => held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[i].x, a.y - drawn.atoms[i].y) < 0.02)!);
+    const line = Math.atan2(at.y - label.y, at.x - label.x);
+    const far = Math.hypot(by.x - at.x, by.y - at.y);
+    const off = (degrees: number) => [{ id: by.id, x: at.x + far * Math.cos(line + (degrees * Math.PI) / 180), y: at.y + far * Math.sin(line + (degrees * Math.PI) / 180) }];
+    const bond = doubleOf(held);
+    for (const way of [[0], [8, 3, 0, -3, -8], [-9, 9]]) {
+      const p = page(held);
+      for (const degrees of way) {
+        p.g().moveAtoms(off(degrees), "drag");
+        saysNeither(p.model(), bond, `${degrees} degrees off the line`);
+      }
+      const [copied, saved] = [page(readDrawn(JSON.parse(recordText(p.model())))! as Model), page({ atoms: [], bonds: [] })];
+      saved.g().openWorkspace(readWorkspace(workspaceText(p.g()))!, true);
+      for (const q of [copied, saved]) saysNeither(q.model(), doubleOf(q.model()), "copied, and saved and opened");
+      p.g().turnOver(everyId(p.model()), "vertical");
+      saysNeither(p.model(), bond, "turned over");
+      p.g().turnOver(everyId(p.model()), "vertical");
+      for (const degrees of [30, -30, 0, 60]) p.g().moveAtoms(off(degrees), "drag");
+      expect(saidOf(p.model()).v3000).toBe(s.known);
+      p.g().moveAtoms([{ id: by.id, x: by.x, y: by.y }], "drag");
+      expect(saidOf(p.model())).toEqual(asKnown(s.known, drawn));
+      expect(p.model().bonds).toEqual(held.bonds);
     }
   });
 

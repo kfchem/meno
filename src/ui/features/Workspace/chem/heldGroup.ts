@@ -589,16 +589,18 @@ function doublesAtGroups(m: Model): AtGroup[] {
   const held = new Set(m.atoms.flatMap((a) => (a.abbrev?.atoms.length ? [a.id] : [])));
   if (!held.size) return [];
   const from = heldDrawnOut(m, held);
-  const { labelOf, endsAt, atGroup, pageSide, plainly, saidAt } = shownOf(from);
+  const { labelOf, endsOf, endsAt, atGroup, pageSide, plainly, saidAt } = shownOf(from);
   const [page, drawn] = [m, from.model].map((x) => new Map(x.atoms.map((a) => [a.id, a])));
   const onPage = new Set(m.bonds.map((b) => b.id));
   const could = couldSay(from.model);
   return doublesAcross(from.model).flatMap(({ atoms, bonds }): AtGroup[] => {
-    const ends = endsAt(atoms[0], atoms[atoms.length - 1]);
+    const [first, last] = [atoms[0], atoms[atoms.length - 1]];
+    const ends = endsOf(first, last);
     const ids = bonds.flatMap((b) => (onPage.has(b.id) ? [b.id] : []));
     if (!ends || !ids.length || !ends.some(atGroup)) return [];
     const alone = atoms.length === 2;
-    const says = alone ? plainly(page, ends) : 0;
+    // (of one into another atom of its group than the label stands at the page can show no side, a bond in line with it there, but not which)
+    const says = alone && endsAt(first, last) ? plainly(page, ends) : 0;
     return [
       {
         ids,
@@ -835,12 +837,13 @@ function shownOf(from: HeldDrawnOut) {
     if (side || out.length !== 1) return side;
     return sideAt((p) => shownAt(page)(p === within[0] ? out[0] : p), e, f, others, within);
   };
-  /** The two ends of the double bond of `p` and `q`, where the page shows it from where it goes and a label's group is at it or beside it. */
-  const endsAt = (p: number, q: number): End[] | null => {
-    if (elsewhere(p) || elsewhere(q)) return null;
+  /** The two ends of the double bond of `p` and `q`, where a label's group is at it or beside it. */
+  const endsOf = (p: number, q: number): End[] | null => {
     const ends = [{ at: p, to: q, others: othersOf(p, q) }, { at: q, to: p, others: othersOf(q, p) }].map((e): End => ({ ...e, beside: besideOf(e.at, e.to, e.others) }));
     return ends.some((e) => !e.others.length) || ![p, q, ...ends.flatMap((e) => e.others)].some((x) => labelOf.has(x)) ? null : ends;
   };
+  /** The same, where the page shows it from where it goes. */
+  const endsAt = (p: number, q: number): End[] | null => (elsewhere(p) || elsewhere(q) ? null : endsOf(p, q));
   /**
    * What the page tells of a double bond, as `said` of it (`Told`), where at both its ends the bonds the page itself shows are clear of the
    * line: 0 where at one they are not, or none is shown.
@@ -854,7 +857,7 @@ function shownOf(from: HeldDrawnOut) {
   const several = new Set([...from.groups].flatMap(([id, g]) => (turnsWhole(g.group) ? [] : [id])));
   /** Whether a group is at the end itself, or one bonded out by several atoms beside it. */
   const atGroup = (e: End): boolean => labelOf.has(e.at) || e.others.some((w) => several.has(labelOf.get(w)!));
-  return { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, plainly, saidAt, endsAt, atGroup };
+  return { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, plainly, saidAt, endsOf, endsAt, atGroup };
 }
 
 /**
@@ -862,7 +865,8 @@ function shownOf(from: HeldDrawnOut) {
  * double bond has its other bonds on. An end drawn beside a label tells its side on the page, its bond going to the label. So does the atom
  * the label stands at (`standing`) by the label's other bonds; and where it has none, the group tells it, and a move leaves it. A move that
  * changes sides on the page changes E to Z, as with atoms drawn (`Told`). A double bond into another atom of the group than the label stands
- * at goes elsewhere than the page shows: it says what it said. Where the page has an end in line with its bond, or both its other bonds to
+ * at goes elsewhere than the page shows: it says what it said, to every reader while the page has the bonds beside it clear of its line
+ * (`inLineMarked`). Where the page has an end in line with its bond, or both its other bonds to
  * one side of it (lib/chem/openAtLabel `endReadAt`), an atom of the group at that end tells the side still, and what was said stays - but
  * goes over to the other where the double bond's other end changes sides by the same move; where there is no such atom, neither is said - but
  * what a file says there, until an atom of it is moved off that line and back. In line that is what the group carries for the next move; to
