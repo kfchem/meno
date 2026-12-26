@@ -1,16 +1,18 @@
 /**
  * Which groups of a complex put down are written by name (docs/LAYOUT-2D.md, *A complex put down*): those of its ligands' groups that,
  * drawn out, lie on another part of it or across a bond, or keep the cis or trans its source gives from showing - and no other. The one
- * place this is chosen, for every way a structure is put down (./cleanUp `laidOut`); the Clean-up key keeps its own rule.
+ * place this is chosen, for every way a structure is put down (./cleanUp `laidOut`), and for the Clean-up key where the drawing it makes
+ * by its own rule lies on itself (./cleanUp `drawnAfresh`).
  *
  * Pure but for the layout, which the door gives.
  */
 import { labelsLanding } from "../../../../lib/layout/labelsRead";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import * as ownMath from "../../../../lib/ownMath";
 import type { WrittenAsLabel } from "../document";
 import type { Model } from "../store/types";
-import { onEachOther } from "../utils/onEachOther";
+import { middleBond, ON_EACH_OTHER, onEachOther } from "../utils/onEachOther";
 import { drawingOf, readAs } from "./drawing";
 import { segmentsCross } from "./engineLayout";
 
@@ -21,8 +23,15 @@ export type NamedOf = (model: Model, groups: readonly WrittenAsLabel[]) => reado
 const MOST_TRIED = 8;
 
 /**
+ * How near, as a share of the drawing's own middle bond, two atoms not bound to each other are too near to be read apart: a ring of a
+ * PPh3 so near a cinnamyl's end (0.42) reads as joined to it, while the ligands' rings of the complexes that show well drawn out -
+ * Pd(PPh3)4, RhCl(PPh3)3, both Grubbs, PdCl2(dppf), XPhos Pd G3 - keep 0.51 and more.
+ */
+const TOO_NEAR = 0.5;
+
+/**
  * Where the drawing of `model` lies on itself, each place as the atoms it is of: two bonds that cross, an atom on another or on a bond
- * (utils/onEachOther), and a label's letters on a bond. A haptic bond and its star lie over their pi system by design: left out - and so
+ * (utils/onEachOther), two atoms not bound to each other nearer than half a bond (`TOO_NEAR`), and a label's letters on a bond. A haptic bond and its star lie over their pi system by design: left out - and so
  * is a place of metals and the atoms bound to them alone: a cluster's own bonds, a diene's two double bonds seen in depth, a donor's H on
  * the bond beside it, which no group's name would change.
  */
@@ -36,7 +45,17 @@ export function liesOnItself(model: Model): number[][] {
       if (segmentsCross(at.get(b.a)!, at.get(b.b)!, at.get(c.a)!, at.get(c.b)!)) out.push([b.a, b.b, c.a, c.b]);
     }
   });
-  for (const k of onEachOther(at, bonds.map((b) => [b.a, b.b] as const))) out.push(k.split(/[|@-]/).map(Number));
+  const pairs = bonds.map((b) => [b.a, b.b] as const);
+  for (const k of onEachOther(at, pairs)) out.push(k.split(/[|@-]/).map(Number));
+  const joined = new Set(pairs.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
+  const bond = middleBond(at, pairs);
+  const placed = [...at];
+  placed.forEach(([id, p], i) => {
+    for (const [other, q] of placed.slice(i + 1)) {
+      const apart = ownMath.hypot(p.x - q.x, p.y - q.y) / bond;
+      if (apart >= ON_EACH_OTHER && apart < TOO_NEAR && !joined.has(`${id}|${other}`)) out.push([id, other]);
+    }
+  });
   const drawn = drawingOf(model);
   const read = drawn.atoms.map((a, i) => ({ ...a, el: a.el ?? "C", x: model.atoms[i].x / NOMINAL_BOND_LENGTH, y: model.atoms[i].y / NOMINAL_BOND_LENGTH, side: model.atoms[i].labelSide, reads: model.atoms[i].reads }));
   const place = new Map(model.atoms.map((a, i) => [a.id, i]));

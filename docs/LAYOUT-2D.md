@@ -3575,8 +3575,9 @@ differ: a structure placed keeps every group drawn out.
   Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
   `fewestNamed`). It is first drawn out whole, and stays so where that
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
-  another or on a bond, a label's letters on a bond) and shows what is
-  given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
+  another or on a bond, two atoms not bound to each other nearer than half
+  of the drawing's own middle bond, a label's letters on a bond) and shows
+  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
   BrettPhos on its own ring), or it could not be laid out drawn out at
@@ -3589,9 +3590,12 @@ differ: a structure placed keeps every group drawn out.
   count: a place of metals and the atoms bound to them alone, as in a
   cluster. A complex typed by its name in the dictionary stands as the
   dictionary draws it, and is laid out as above where that drawing lies on
-  itself (`complexPlaced`). To find that takes seconds and comes out the
-  same each time, so the finished drawings of the dictionary's complexes of
-  twenty atoms or more, of the precatalysts it reads by a phosphine and a
+  itself (`complexPlaced`). Half a bond: a ring of the PPh3 beside a
+  cinnamyl's end came to 0.42 of a bond from it, and read as joined to it;
+  the complexes that show well drawn out keep 0.51 and more.
+  To find which go by name takes seconds and comes out the same each
+  time, so the finished drawings of the dictionary's complexes of twenty
+  atoms or more, of the precatalysts it reads by a phosphine and a
   generation, and of some often written by formula are kept in the app
   (`chem/complexesKept`): put down with nothing laid out. Each is found by
   the structure its name reads as, so by any of its names, and never for a
@@ -3601,9 +3605,19 @@ differ: a structure placed keeps every group drawn out.
   few anew, and says so. They stand as they were made in every style whose
   letters take no more of a bond than Meno's own styles' do; in one of
   larger letters, one that was laid out so is laid out once more, its names
-  as they were found. The key keeps its own rule, and writes what a
-  chemist would write by name whether it crosses or not. *Clean up with
-  options*, *Drawn out*, draws every group out.
+  as they were found.
+- **A complex cleaned up.** The key keeps its own rule, and writes what a
+  chemist would write by name whether it crosses or not - trans-PdCl2(PPh3)2
+  with its two PPh3 - where the drawing so made lies on itself nowhere.
+  Where it does, the complex is drawn as one put down is, by the same
+  `fewestNamed`: its groups drawn out but for the fewest names that show it
+  well, if that lies on itself at fewer places (`drawnAfresh`). So
+  (cinnamyl)PdCl(PPh3), put down with its PPh3 by name, stays as it was put
+  down, and cleaned twice is cleaned once. A label on the page is judged as
+  any group, whoever wrote it, and one that stays is that label, its colour
+  with it. This is *Labels*, *Auto*, alone: *Kept as written* keeps every
+  label and writes no other, and *Drawn out* draws every group out, on
+  itself or not. A structure without a metal is cleaned up as before.
 - **A SMILES comes in with no drawing.** Meno's own reading of it goes
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid

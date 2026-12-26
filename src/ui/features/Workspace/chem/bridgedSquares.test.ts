@@ -20,7 +20,8 @@ const identity = (m: Model) => identityOfDrawn(labelsDrawnOut(m)).text;
 /** The bridged dimer with the marks `first` and `second` at its metals. */
 const dimer = (M: string, L: string, X: string, first: string, second: string) => `${X}[${M}@${first}]1(${L})${X}[${M}@${second}](${X})(${L})${X}1`;
 /** Whether the two donors `el` are on one side of the line through the two metals. */
-function oneSide(m: Model, M: string, el: string): boolean {
+function oneSide(named: Model, M: string, el: string): boolean {
+  const m = labelsDrawnOut(named) as Model; // (a phosphine that would come near a halide is written by its name)
   const [p, q] = m.atoms.filter((a) => a.el === M);
   const side = m.atoms.filter((a) => a.el === el).map((a) => Math.sign((q.x - p.x) * (a.y - p.y) - (q.y - p.y) * (a.x - p.x)));
   expect(side).toHaveLength(2);

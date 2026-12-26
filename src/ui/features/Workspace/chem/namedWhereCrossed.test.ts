@@ -2,12 +2,14 @@
 // showing, are written by name; every other is drawn out. One rule for a SMILES typed and for a name of the dictionary.
 import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument, type WrittenAsLabel } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { namedDrawn } from "../utils/quickAddSmiles";
-import { complexPlaced } from "./cleanUp";
+import { cleanUp, complexPlaced } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
@@ -29,24 +31,26 @@ const identity = (m: Model) => identityOfDrawn(labelsDrawnOut(m)).text;
 /** The groups written by name, each with how many. */
 const names = (m: Model): Record<string, number> => {
   const out: Record<string, number> = {};
-  for (const a of m.atoms) if (/^(PPh3|PCy3|Cy|Ph|OMs|Me|iPr|Tipp|NHMe)$/.test(a.el)) out[a.el] = (out[a.el] ?? 0) + 1;
+  for (const a of m.atoms) if (/^(PPh3|PCy3|PMe3|Cy|Ph|OMs|Me|Mes|iPr|Tipp|NHMe)$/.test(a.el)) out[a.el] = (out[a.el] ?? 0) + 1;
   return out;
 };
 const notGiven = (m: Model) => m.atoms.some((a) => a.unsure?.said.some((s) => s.includes(ARRANGEMENT_SAID)));
 
+/** Complexes as SMILES, and the groups each is put down with by name. */
+const out: [string, string, Record<string, number>][] = [
+  ["trans-PdCl2(PPh3)2", `Cl[Pd@SP2](Cl)(<-${PPh3})<-${PPh3}`, {}],
+  ["cis-PdCl2(PPh3)2", `Cl[Pd@SP1](Cl)(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
+  ["cis-PtCl2(PCy3)2", `Cl[Pt@SP1](Cl)(<-${PCy3})<-${PCy3}`, { PCy3: 2 }],
+  ["Pd(PPh3)4", `[Pd](<-${PPh3})(<-${PPh3})(<-${PPh3})<-${PPh3}`, {}],
+  ["RhCl(PPh3)3", `Cl[Rh](<-${PPh3})(<-${PPh3})<-${PPh3}`, {}],
+  ["the first Grubbs catalyst", `Cl[Ru](Cl)(=Cc1ccccc1)(<-${PCy3})<-${PCy3}`, {}],
+  ["XPhos Pd G1", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12CC[NH2]->%11`, { Cy: 2 }],
+  ["XPhos Pd G2", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, { Cy: 2 }],
+  ["XPhos Pd G3", `${XPHOS}->[Pd]%11(OS(C)(=O)=O)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, {}],
+  ["(cinnamyl)PdCl(PPh3)", "c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(c4ccccc4)(c5ccccc5)c6ccccc6", { PPh3: 1 }],
+];
+
 describe("a complex put down from a SMILES", () => {
-  const out: [string, string, Record<string, number>][] = [
-    ["trans-PdCl2(PPh3)2", `Cl[Pd@SP2](Cl)(<-${PPh3})<-${PPh3}`, {}],
-    ["cis-PdCl2(PPh3)2", `Cl[Pd@SP1](Cl)(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
-    ["cis-PtCl2(PCy3)2", `Cl[Pt@SP1](Cl)(<-${PCy3})<-${PCy3}`, { PCy3: 2 }],
-    ["Pd(PPh3)4", `[Pd](<-${PPh3})(<-${PPh3})(<-${PPh3})<-${PPh3}`, {}],
-    ["RhCl(PPh3)3", `Cl[Rh](<-${PPh3})(<-${PPh3})<-${PPh3}`, {}],
-    ["the first Grubbs catalyst", `Cl[Ru](Cl)(=Cc1ccccc1)(<-${PCy3})<-${PCy3}`, {}],
-    ["XPhos Pd G1", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12CC[NH2]->%11`, { Cy: 2 }],
-    ["XPhos Pd G2", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, { Cy: 2 }],
-    ["XPhos Pd G3", `${XPHOS}->[Pd]%11(OS(C)(=O)=O)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, {}],
-    ["(cinnamyl)PdCl(PPh3)", "c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(c4ccccc4)(c5ccccc5)c6ccccc6", { PPh3: 1 }],
-  ];
   it.each(out)("%s", async (_, smiles, want) => {
     const m = await typed(smiles);
     expect(names(m)).toEqual(want);
@@ -83,6 +87,84 @@ it("a dictionary's drawing no name makes better stays as it lies", async () => {
   expect(await complexPlaced(turned, style)).toBe(turned);
 }, 60000);
 
+/** `m` on a page, cleaned up. */
+async function cleaned(m: Model, options: Partial<CleanUpOptions> = {}): Promise<Model> {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  doc.edit("draw", (d) => ({ ...d, model: m, nextId: 5000 }));
+  await cleanUp(store, m.atoms.map((a) => a.id), { ...CLEAN_UP_DEFAULTS, ...options });
+  return store.getState().model;
+}
+/** Each atom's element and where it is from the middle of its drawing, in bonds: alike in two drawings that are one. */
+const places = (m: Model): string[] => {
+  const mid = (k: "x" | "y") => m.atoms.reduce((t, a) => t + a[k], 0) / m.atoms.length;
+  const [x, y] = [mid("x"), mid("y")];
+  return m.atoms.map((a) => `${a.el} ${((a.x - x) / L + 100).toFixed(1)} ${((a.y - y) / L + 100).toFixed(1)}`).sort();
+};
+const CINNAMYL = "c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(c4ccccc4)(c5ccccc5)c6ccccc6";
+
+describe("a complex put down and then cleaned up", () => {
+  it.each([
+    ["(cinnamyl)PdCl(PPh3)", CINNAMYL, { PPh3: 1 }],
+    ["(1,1-diphenylallyl)PdCl(PPh3)", "c3ccccc3[C]1(c4ccccc4)[CH]2[CH2][Pd]12(Cl)P(c5ccccc5)(c6ccccc6)c7ccccc7", { PPh3: 1 }],
+    ["cis-PdCl2(PPh3)2", `Cl[Pd@SP1](Cl)(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
+    ["XPhos Pd G2", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, { Cy: 2 }],
+    ["a cinnamyl with a hand on it", "O[C@H](C)c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(C)(C)C", {}],
+  ] as [string, string, Record<string, number>][])("is one drawing, and cleaned twice is cleaned once: %s", async (_, smiles, want) => {
+    const put = await typed(smiles);
+    const once = await cleaned(put);
+    const twice = await cleaned(once);
+    for (const m of [put, once, twice]) {
+      expect(names(m)).toEqual(want);
+      expect(liesOnItself(m)).toEqual([]);
+      expect(identity(m)).toBe(identity(put));
+      expect(places(m)).toEqual(places(put));
+    }
+  });
+  it("goes by the key's own rule where that lies on itself nowhere: its phosphines by name", async () => {
+    expect(names(await cleaned(await typed(out[0][1])))).toEqual({ PPh3: 2 });
+    expect(names(await cleaned(await typed(out[3][1])))).toEqual({ PPh3: 4 });
+  });
+  it("and where it does, with the fewest names that show it well, others than the key would write", async () => {
+    // (the key's own: the isopropyl by name, and a mesityl's methyl bond through a chloride's letters)
+    const once = await cleaned(namedDrawn("Zhan catalyst-1B"));
+    expect(names(once)).toEqual({ Mes: 2 });
+    expect(liesOnItself(once)).toEqual([]);
+  });
+  it("by its options: every group drawn out where that is asked, and what is written kept as it is", async () => {
+    const put = await typed(CINNAMYL);
+    const whole = await cleaned(put, { labels: "drawnOut" });
+    expect(names(whole)).toEqual({});
+    expect(liesOnItself(whole).length).toBeGreaterThan(0);
+    expect(names(await cleaned(whole, { labels: "kept" }))).toEqual({});
+    expect(names(await cleaned(put, { labels: "kept" }))).toEqual({ PPh3: 1 });
+    expect(names(await cleaned(whole))).toEqual({ PPh3: 1 });
+  });
+  it("and stays by the key's own way where no names are better: a chloride's letters on a mesityl either way", async () => {
+    const m = await cleaned(await typed("Cl[Ru]1(Cl)(=Cc2ccccc2O->1C(C)C)=C1N(c2c(C)cc(C)cc2C)CCN1c1c(C)cc(C)cc1C"));
+    expect(names(m)).toEqual({ iPr: 1 });
+    expect(liesOnItself(m)).toHaveLength(1);
+  });
+  it("a label that stays is the one on the page, all it holds with it", async () => {
+    const put = await typed(CINNAMYL);
+    const red: Model = { ...put, atoms: put.atoms.map((a) => (a.el === "PPh3" ? { ...a, color: "#c00000", labelSide: "right" } : a)) };
+    const [before, after] = [red, await cleaned(red)].map((m) => m.atoms.find((a) => a.el === "PPh3")!);
+    expect({ ...after, x: 0, y: 0 }).toEqual({ ...before, x: 0, y: 0 });
+  });
+  it("a salt's label stays as it is written, its metal with it", async () => {
+    const put = await typed(CINNAMYL);
+    // (on the phenyl's carbon furthest from the palladium)
+    const pd = put.atoms.find((a) => a.el === "Pd")!;
+    const far = put.atoms.filter((a) => a.el === "C").sort((p, q) => Math.hypot(q.x - pd.x, q.y - pd.y) - Math.hypot(p.x - pd.x, p.y - pd.y))[0];
+    const label = { ...far, id: 900, el: "CO2Na", x: far.x + (far.x - pd.x) / 3, y: far.y + (far.y - pd.y) / 3 };
+    const salt: Model = { atoms: [...put.atoms, label], bonds: [...put.bonds, { id: 901, a: far.id, b: 900, order: 1 }] as Model["bonds"] };
+    const m = await cleaned(salt);
+    expect(m.atoms.filter((a) => a.el === "CO2Na" || a.el === "PPh3").map((a) => a.el).sort()).toEqual(["CO2Na", "PPh3"]);
+    expect(m.atoms.some((a) => a.el === "Na")).toBe(false);
+  });
+});
+
 /** A made-up complex: a palladium at the middle, `at` its other atoms by element and place, `bonds` between them. */
 const made = (at: [string, number, number][], bonds: [number, number][]): Model => ({
   atoms: at.map(([el, x, y], id) => ({ id, el, x, y, r: 0.9 })) as Model["atoms"],
@@ -94,6 +176,13 @@ describe("where a drawing lies on itself", () => {
   it("two bonds that cross count, but not of metals and the atoms bound to them alone", () => {
     expect(liesOnItself(made(cross, [[0, 1], [2, 3]]))).toEqual([[0, 1, 2, 3]]);
     expect(liesOnItself(made(cross, [[0, 1], [2, 3], [0, 2], [0, 3]]))).toEqual([]);
+  });
+  it("two atoms not bound to each other count where they are nearer than half a bond, and not beyond", () => {
+    const by = (apart: number) => made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["C", 10 * L, apart * L], ["C", 9 * L, apart * L]], [[1, 2], [3, 4]]);
+    expect(liesOnItself(by(0.49))).toEqual([[1, 3]]);
+    expect(liesOnItself(by(0.51))).toEqual([]);
+    // (two bound to each other, however short their bond)
+    expect(liesOnItself(made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["C", 12 * L, 0], ["O", 12 * L, 0.4 * L]], [[1, 2], [2, 3], [3, 4]]))).toEqual([]);
   });
   it("a label's letters on a bond count, its atom clear of the bond's line", () => {
     const by = (off: number) => made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["N", 10.5 * L, off * L]], [[1, 2]]);

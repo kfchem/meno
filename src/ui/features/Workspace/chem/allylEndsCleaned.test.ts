@@ -12,6 +12,7 @@ import { inputLaid, layoutJob } from "./engineLayout";
 import { allylChain } from "./eta";
 import { cleanUp } from "./cleanUp";
 import { allylEndsNotGiven, identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
+import { liesOnItself } from "./namedWhereCrossed";
 
 async function cleaned(m: Model, options = CLEAN_UP_DEFAULTS): Promise<Model> {
   const doc = createWorkspaceDocument();
@@ -241,8 +242,11 @@ describe("a phenyl on an allyl's end beside a phosphine has room", () => {
     const m = (await structureFromSmiles(smiles, styleOf(createWorkspaceDocument().getState().style))) as unknown as Model;
     const once = await cleaned(m);
     expect(once.bonds.filter((b) => b.stereo === "up" || b.stereo === "down")).toHaveLength(1);
-    expect(text(once)).toBe(text(m));
-    expect(identityInputOf(m).input.atoms.filter((a) => a.tetra)).toHaveLength(1);
+    // (the compound, each name drawn out; and one drawing: the same names, and lying on itself nowhere)
+    expect(text(labelsDrawnOut(once))).toBe(text(labelsDrawnOut(m)));
+    expect(once.atoms.map((a) => a.el).sort()).toEqual(m.atoms.map((a) => a.el).sort());
+    expect([liesOnItself(m), liesOnItself(once)]).toEqual([[], []]);
+    expect(identityInputOf(labelsDrawnOut(m)).input.atoms.filter((a) => a.tetra)).toHaveLength(1);
     // (a group beside the phenyl's bond, ortho, has less room)
     expect(measured(once).apart).toBeGreaterThan(smiles.startsWith("O") ? 0.35 : 0.55);
   });

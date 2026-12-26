@@ -2,6 +2,7 @@
  * Known answers for the hydrogens of a ring with an N, a P or an As on a metal, and of an alkene on one, however the bond is drawn: a line to
  * each atom, dashed lines, arrows, or one bond to the centre (lib/chem/perception/faceOn). Formulas and hydrogens worked out by hand.
  */
+import { labelsAsAtoms } from "./atomsHeld";
 import { describe, expect, it } from "vitest";
 import { bondValenceSums, labelHydrogens, type Atom as LayoutAtom, type Bond as LayoutBond } from "../../../../lib/chem/layout2d";
 import { readMolfile } from "../../../../lib/chem/ctfile";
@@ -112,9 +113,11 @@ async function everywhere(m: Model, known: string, centre: boolean): Promise<voi
   for (const version of ["V2000", "V3000"] as const) expect(formula(read(writeMolfile(m, { version }))), version).toBe(known);
   expect(formula(read(blockOf(m).molblock)), "the block a plugin is asked with").toBe(known);
   const laid = await cleaned(m);
-  expect(formula(laid), "Clean-up").toBe(known);
+  // (a phosphine that would lie on something is written by its name there: counted drawn out - chem/namedWhereCrossed)
+  const whole = (d: Model) => formula(labelsAsAtoms(d).drawing as Model);
+  expect(whole(laid), "Clean-up").toBe(known);
   expect(labelsApart(laid), "the labels, cleaned up").toEqual([]);
-  for (const version of ["V2000", "V3000"] as const) expect(formula(read(writeMolfile(laid, { version }))), `${version}, cleaned up`).toBe(known);
+  for (const version of ["V2000", "V3000"] as const) expect(whole(read(writeMolfile(laid, { version }))), `${version}, cleaned up`).toBe(known);
 }
 
 const CP: Bond["order"][] = [2, 1, 2, 1, 1];
