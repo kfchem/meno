@@ -84,10 +84,11 @@ describe("the front edge of a ring on a metal, turned over", () => {
     expect(ends).toBeGreaterThan(50);
   }, 60_000);
 
-  it("at the ring's end, drawn by hand with wedges or hashes, shows none either, once and twice turned over: they stay on their bonds", () => {
-    let ends = 0;
+  // (each compound its own test, and each way over: together they take minutes on a slow machine)
+  let ends = 0;
+  it.each(CASES.flatMap(([name]) => AXES.map((axis) => [name, axis] as const)))("at the ring's end, drawn by hand with wedges or hashes, shows none either, once and twice turned over: they stay on their bonds (%s, %s)", (one, axis) => {
     // (joined to the metal at its middle, and by a line to each of its atoms, where the depth alone shows a face)
-    for (const { name, m } of pages.flatMap((p) => [p, ...(p.m.atoms.some((a) => a.z != null) ? [{ name: `${p.name}, by lines`, m: linesToMiddles(p.m) }] : [])]))
+    for (const { name, m } of pages.filter((p) => p.name === one || p.name === `${one}, no depth kept`).flatMap((p) => [p, ...(p.m.atoms.some((a) => a.z != null) ? [{ name: `${p.name}, by lines`, m: linesToMiddles(p.m) }] : [])]))
       for (const { ring } of facesDrawn(m))
         ring.forEach((_, k) => {
           const [p0, p1, p2, p3] = [0, 1, 2, 3].map((i) => ring[(k + i) % ring.length]);
@@ -103,22 +104,22 @@ describe("the front edge of a ring on a metal, turned over", () => {
           for (const [how, as] of byHand) {
             const q = edged(m, ring, as);
             if (senseOf(q, ring) != null) continue;
-            for (const axis of AXES) {
-              const o = over(q, axis);
-              for (const x of [o, over(o, axis)]) {
-                expect(senseOf(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBeNull();
-                expect(marks(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBe(marks(q, ring));
-                expect(smilesToCopy(x)).toEqual(smilesToCopy(q));
-                // (the same compound: its edge is how the ring lies, and no configuration of an atom of it. Not asked of two such rings bonded
-                //  to each other, whose bond is read as an axis)
-                if (!/biferrocene/.test(name)) expect(identityOfDrawn(x).text, `${name}, ${p1}-${p2}: ${how}`).toBe(identityOfDrawn(q).text);
-              }
+            const o = over(q, axis);
+            for (const x of [o, over(o, axis)]) {
+              expect(senseOf(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBeNull();
+              expect(marks(x, ring), `${name}, ${p1}-${p2}: ${how}`).toBe(marks(q, ring));
+              expect(smilesToCopy(x)).toEqual(smilesToCopy(q));
+              // (the same compound: its edge is how the ring lies, and no configuration of an atom of it. Not asked of two such rings bonded
+              //  to each other, whose bond is read as an axis)
+              if (!/biferrocene/.test(name)) expect(identityOfDrawn(x).text, `${name}, ${p1}-${p2}: ${how}`).toBe(identityOfDrawn(q).text);
             }
-            ends++;
+            if (axis === AXES[0]) ends++;
           }
         });
-    expect(ends).toBeGreaterThan(200);
   }, 120_000);
+  it("at the ring's end, drawn by hand with wedges or hashes: more than 200 such edges were asked", () => {
+    expect(ends).toBeGreaterThan(200);
+  });
 
   it("at the ring's end, drawn by hand with wedges in a ring bound by a line to each atom, no depth kept, is the same compound turned over, and the one drawn with no edge: no atom of it is a centre by its ring's own wedge", async () => {
     const m = linesToMiddles(flat(await drawn(pair("Fe"))));
