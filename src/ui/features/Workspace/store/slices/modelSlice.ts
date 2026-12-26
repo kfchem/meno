@@ -2,7 +2,7 @@ import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
-import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
+import { tieRenumbered, wordsNotCutFreed, hasMentions } from "../../utils/tiedCaptions";
 import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -1218,7 +1218,7 @@ export const createModelSlice = (
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
         // (and brackets round atoms pasted with them, round the pasted ones)
         ...(shapes.some((s) => s.around) ? { shapes: shapes.map((s) => aroundRenumbered(s, atomOf)) } : {}),
-        ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
+        ...(words.some((w) => w.of || hasMentions(w)) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
       };
       // (the drawing put down already, its free orbitals with it: here, what else lies on the page)
       const put = next.atoms.length || carried.length || words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(drawing.doc, ops.schemeOf(tied)) : drawing.doc;

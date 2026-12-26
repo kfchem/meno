@@ -51,6 +51,7 @@ import { branchOpened, branchTyped } from "../utils/cycles";
 import { styleOf } from "../../../../lib/chem/style";
 import type { Caption, EditorState } from "../store/types";
 import { pageAt } from "../utils/page";
+import { numberRow } from "../utils/mentions";
 import { numberMarks, saysNumber } from "../utils/numberLook";
 import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -377,7 +378,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
 
   // drawn again as the words change and the view moves; a press among them theirs
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
-  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, letters: true, typeface });
+  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, letters: true, typeface, number: () => numberRow(store.getState(), ed) });
 
   // (lit as they open, and no longer as they are kept or let go)
   const light = useRef<THREE.MeshBasicMaterial>(null);

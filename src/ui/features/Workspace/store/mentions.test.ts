@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { connectStoreToDocument, createEditorStore } from ".";
+import { createWorkspaceDocument } from "../document";
+import { numberRow } from "../utils/mentions";
+import { WordsEditor } from "../utils/wordsEditor";
+import { readWorkspace, workspaceText } from "../utils/workspace";
+import { drawnOf } from "../fileActions";
+import { centredAt, readRecord, recordText } from "../utils/copyPaste";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { captionSet, wordsSet } from "../../../../lib/chem/captions";
+import { ACS_LABEL_SET, labelSetOf } from "../../../../lib/chem/layout2d";
+
+/** Four one-step compounds in a row - ethane, ethanol, ethylamine, ethanethiol - with three arrows between them, numbered 1, 2, 3a, 3b. */
+function page() {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const st = () => store.getState();
+  const els = ["C", "O", "N", "S"];
+  const atoms = els.flatMap((el, i) => [{ x: 11 * i, y: 0, r: 0.9, el: "C" }, { x: 11 * i + 1.56, y: 0.9, r: 0.9, el }]).map((a, i) => ({ id: i + 1, ...a }));
+  const bonds = els.map((_, i) => ({ id: 100 + i, a: 2 * i + 1, b: 2 * i + 2, order: 1 }));
+  st().putRead({ atoms, bonds } as never, { arrows: [0, 1, 2].map((i) => ({ x: 11 * i + 6.3, y: 0.45, angle: 0, length: 4 })), pluses: [], captions: [] });
+  st().clearSel();
+  const ids = st().model.atoms.map((a) => a.id);
+  const compounds = els.map((_, i) => ids.slice(2 * i, 2 * i + 2));
+  ["1", "2", "3a", "3b"].forEach((text, i) => st().addCaption(text, 11 * i, -3, undefined, undefined, undefined, undefined, { of: { atom: compounds[i][0] }, marks: [{ from: 0, to: text.length, bold: true }] }));
+  const scheme = st().arrows.map((a) => a.id);
+  const words = (text: string, more?: object) => st().addCaption(text, 0, 20, undefined, undefined, undefined, undefined, more as never);
+  const said = (id: number) => st().captions.find((c) => c.id === id)!;
+  /** Letters `part` of the words `id` selected, and their menu's row pressed. */
+  const row = (id: number, part: string, press?: string) => {
+    const c = said(id);
+    const ed = new WordsEditor(c.text, c.marks);
+    const from = c.text.indexOf(part);
+    ed.sel = { anchor: from, head: from + part.length };
+    const r = numberRow(st(), ed);
+    if (r && "run" in r) r.run();
+    else if (r) r.pick.find((o) => o.name === press)?.run();
+    st().updateCaption(id, { text: ed.text, marks: ed.marks() });
+    return r;
+  };
+  const numbers = () => compounds.map((a) => st().captions.find((c) => c.number && c.of && "atom" in c.of && a.includes(c.of.atom))?.text);
+  return { doc, st, compounds, scheme, words, said, row, numbers };
+}
+
+describe("compounds' numbers in words, tied by the chemist", () => {
+  it("follow Number compounds in its one step; what was not tied is left: yields, equivalents, temperatures, locants, solvents, entries", () => {
+    const p = page();
+    const title = p.words("from 2 to the amines 3a and 3b");
+    p.row(title, "2");
+    p.row(title, "3a and 3b");
+    const plain = ["3 steps, 2 h, 1.2 equiv, 90%", "2-MeTHF, 0 to 2 °C", "4-MeOC6H4, 2,6-lutidine", "Entry 1 2 3a 3b"].map((t) => [p.words(t), t] as const);
+    const depth = p.doc.history().undoDepth;
+    p.st().numberCompounds(p.scheme, 9);
+    expect(p.numbers()).toEqual(["9", "10", "11a", "11b"]);
+    expect(p.said(title).text).toBe("from 10 to the amines 11a and 11b");
+    for (const [id, t] of plain) expect(p.said(id).text).toBe(t);
+    expect(p.doc.history().undoDepth).toBe(depth + 1);
+    p.doc.undo();
+    expect([p.said(title).text, p.numbers()[1]]).toEqual(["from 2 to the amines 3a and 3b", "2"]);
+    p.doc.redo();
+    expect(p.said(title).text).toBe("from 10 to the amines 11a and 11b");
+  });
+
+  it("keep the look of the letters they replace, and the words about them; look as they were typed", () => {
+    const p = page();
+    const id = p.words("ent-3a (gold)", { size: 14, marks: [{ from: 4, to: 5, bold: true }, { from: 5, to: 6, italic: true }] });
+    const was = p.said(id);
+    p.row(id, "3a");
+    const set = (c: typeof was) => captionSet(c.text, 0, 0, 10, ACS_LABEL_SET, undefined, undefined, c.marks);
+    expect(set(p.said(id))).toEqual(set(was));
+    p.st().numberCompounds(p.scheme, 8);
+    const of = p.compounds[2][0];
+    expect(p.said(id)).toMatchObject({ text: "ent-10a (gold)", size: 14, x: was.x, marks: [{ from: 4, to: 6, bold: true, of }, { from: 6, to: 7, italic: true, of }] });
+  });
+
+  it("4a-d is 4a and 4d: the letter alone stays a letter", () => {
+    const p = page();
+    const id = p.words("amines 3a-b");
+    expect(p.row(id, "3a-b")).toMatchObject({ name: "Numbers of compounds 3a and 3b" });
+    p.st().numberCompounds(p.scheme, 4);
+    expect(p.said(id).text).toBe("amines 6a-b");
+  });
+
+  it("are let go by the same row, and offered the page's numbers where no compound has the number selected", () => {
+    const p = page();
+    const id = p.words("the thiol 7");
+    expect(p.row(id, "thiol")).toBeNull();
+    expect(p.row(id, "7", "3b")).toMatchObject({ name: "Compound number", pick: [{ name: "1" }, { name: "2" }, { name: "3a" }, { name: "3b" }] });
+    expect(p.said(id).text).toBe("the thiol 3b");
+    p.st().numberCompounds(p.scheme, 2);
+    expect(p.said(id).text).toBe("the thiol 4b");
+    expect(p.row(id, "4b")).toMatchObject({ name: "Not a compound number" });
+    p.st().numberCompounds(p.scheme, 1);
+    expect(p.said(id).text).toBe("the thiol 4b");
+  });
+
+  it("read as a name typed over the number does; the number deleted, they keep their letters and follow the next one", () => {
+    const p = page();
+    const id = p.words("of 2");
+    p.row(id, "2");
+    const number = () => p.st().captions.find((c) => c.number && c.of && "atom" in c.of && c.of.atom === p.compounds[1][0])!.id;
+    p.st().updateCaption(number(), { text: "A" });
+    expect(p.said(id).text).toBe("of A");
+    p.st().removeCaption(number());
+    expect(p.said(id).text).toBe("of A");
+    p.st().numberCompounds(p.scheme, 5);
+    expect(p.said(id).text).toBe("of 6");
+  });
+
+  it("their compound deleted, are plain words in that step, tied again by undo", () => {
+    const p = page();
+    const id = p.words("of 2 and 3a");
+    p.row(id, "2 and 3a");
+    p.st().setSel({ atoms: new Set(p.compounds[1]), bonds: new Set() });
+    p.st().deleteSelection();
+    expect(p.st().model.atoms).toHaveLength(6);
+    expect(p.said(id).marks).toEqual([{ from: 9, to: 11, of: p.compounds[2][0] }]);
+    expect(p.said(id).text).toBe("of 2 and 3a");
+    p.doc.undo();
+    expect(p.said(id).marks).toHaveLength(2);
+  });
+
+  it("tie words a structure had as its own, a name too, as its number; a compound drawn twice, its first deleted, is the other", () => {
+    const p = page();
+    const numberOf = (i: number) => p.st().captions.find((c) => c.of && "atom" in c.of && c.of.atom === p.compounds[i][0])!;
+    p.st().removeCaption(numberOf(1).id);
+    p.st().addCaption("A", 11, -3, undefined, undefined, undefined, undefined, { of: { atom: p.compounds[1][0] } });
+    expect(numberOf(1).number).toBeUndefined();
+    const id = p.words("of A and 3a");
+    p.row(id, "A");
+    expect(numberOf(1)).toMatchObject({ text: "A", number: true });
+    p.st().updateCaption(numberOf(3).id, { text: "3a" });
+    p.row(id, "3a");
+    p.st().setSel({ atoms: new Set(p.compounds[2]), bonds: new Set() });
+    p.st().deleteSelection();
+    expect(p.said(id).marks!.map((m) => m.of)).toEqual([p.compounds[1][0], p.compounds[3][0]]);
+  });
+
+  it("written into, or their words written over, are words", () => {
+    const ed = new WordsEditor("of 2 and", [{ from: 3, to: 4, of: 7 }]);
+    ed.edit({ from: 4, to: 4, insert: "x" });
+    expect([ed.text, ed.marks()]).toEqual(["of 2x and", [{ from: 3, to: 4, of: 7 }]]);
+    const two = new WordsEditor("of 3a", [{ from: 3, to: 5, of: 7 }]);
+    two.edit({ from: 4, to: 5, insert: "" });
+    expect([two.text, two.marks()]).toEqual(["of 3", []]);
+    const p = page();
+    const id = p.words("of 2");
+    p.row(id, "2");
+    p.st().updateCaption(id, { text: "in 12 h" });
+    p.st().numberCompounds(p.scheme, 4);
+    expect(p.said(id).text).toBe("in 12 h");
+  });
+
+  it("in a table's cell, are written with its corner kept", () => {
+    const p = page();
+    const id = p.words("Entry\tProduct\n1\t2", { grid: { lines: "three" } });
+    p.row(id, "\t2".trim());
+    expect(p.said(id).marks).toHaveLength(1);
+    const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+    const corner = () => {
+      const c = p.said(id);
+      const s = wordsSet(c, opts, labelSetOf(opts));
+      return [c.x - s.halfW, c.y + s.halfH, s.halfW];
+    };
+    // (numbers wider than the head over them, so that the table grows)
+    p.st().numberCompounds(p.scheme, 10000000);
+    const [x, y, wide] = corner();
+    p.doc.undo();
+    const was = corner();
+    expect(wide).toBeGreaterThan(was[2]);
+    expect(x).toBeCloseTo(was[0], 9);
+    expect(y).toBeCloseTo(was[1], 9);
+    p.st().numberCompounds(p.scheme, 100);
+    expect(p.said(id).text).toBe("Entry\tProduct\n1\t101");
+  });
+
+  it("are saved and read back; copied with their compound, name the copy; without it, are plain words", () => {
+    const p = page();
+    const id = p.words("of 2");
+    p.row(id, "2");
+    const of = p.compounds[1][0];
+    const back = readWorkspace(workspaceText(p.st()))!;
+    expect(back.drawn.captions!.find((c) => c.text === "of 2")!.marks).toEqual([{ from: 3, to: 4, of }]);
+    // (the whole page copied, and pasted on it: the copy's words name the copy's compound)
+    const all = drawnOf(p.st());
+    p.st().pasteModel(centredAt(readRecord(recordText(all))!, { x: 0, y: 60 }));
+    const [copy] = p.st().captions.filter((c) => c.text === "of 2" && c.id !== id);
+    const there = new Set(p.st().model.atoms.map((a) => a.id));
+    const named = copy.marks![0].of!;
+    expect([there.has(named), p.compounds.flat().includes(named)]).toEqual([true, false]);
+    expect(p.said(id).marks).toEqual([{ from: 3, to: 4, of }]);
+    // (the words alone, on another page)
+    const q = page();
+    const alone = { ...all, atoms: [], bonds: [], arrows: [], captions: all.captions!.filter((c) => c.id === id) };
+    q.st().pasteModel(centredAt(readRecord(recordText(alone))!, { x: 0, y: 60 }));
+    const [plain] = q.st().captions.filter((c) => c.text === "of 2");
+    expect(plain.marks).toBeUndefined();
+  });
+});

@@ -150,6 +150,38 @@ export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useText
           {item.checked ? <CheckIcon aria-label="Chosen" className="h-4 w-4 text-gh-gray" /> : <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>}
         </button>
       ))}
+      {target.number && "run" in target.number && (
+        <button
+          role="menuitem"
+          tabIndex={-1}
+          onClick={() => {
+            close();
+            (target.number as { run: () => void }).run();
+            target.after?.();
+          }}
+          className="w-full h-8 px-3 flex items-center text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none"
+        >
+          {target.number.name}
+        </button>
+      )}
+      {/* (a number no compound of the page has: the page's numbers, easing open in place) */}
+      {target.number && "pick" in target.number && (
+        <MenuChoice
+          set={{
+            name: target.number.name,
+            now: "",
+            options: target.number.pick.map((o) => ({
+              name: o.name,
+              on: false,
+              pick: () => {
+                close();
+                o.run();
+                target.after?.();
+              },
+            })),
+          }}
+        />
+      )}
       {target.typeface && (
         <>
           {/* (with how the letters are set, under Subscript; a rule of its own only where there are none of those) */}

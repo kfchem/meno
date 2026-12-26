@@ -3,14 +3,21 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { Caption, EditorState, WordsFrom } from "../types";
+import type { Caption, CaptionPatch, EditorState, WordsFrom } from "../types";
 import { marksAll, stylesOf, toggled, type WordsMark } from "../../../../../lib/chem/captions";
-import { compoundsNumbered, type Numbered } from "../../utils/compoundNumbers";
+import { compoundsNumbered, writtenAsNumber, type Numbered } from "../../utils/compoundNumbers";
 
 type SetState = StoreApi<EditorState>["setState"];
 
 /** How many writings of words have been opened: each its own number. */
 let writings = 0;
+
+/** A change to words' text with whether they are then their compound's number (utils/compoundNumbers `writtenAsNumber`): as it was for any other change. */
+function asWritten(d: WorkspaceDocument, id: number, patch: CaptionPatch): CaptionPatch {
+  const c = patch.text != null && patch.of === undefined && patch.arrow == null ? d.captions?.find((x) => x.id === id) : undefined;
+  if (!c?.of || !("atom" in c.of) || c.text === patch.text) return patch;
+  return { ...patch, number: writtenAsNumber(d, c.of.atom, patch.text!, id, !!c.number) };
+}
 
 /**
  * Words on the page (lib/chem/captions): edits to the document, so that
@@ -53,6 +60,8 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           ...(more?.shape != null ? { shape: more.shape } : {}),
           // (belonging to a structure - never over an arrow as well)
           ...(more?.of && arrow == null ? { of: more.of } : {}),
+          // (a number written so is its compound's at once: utils/compoundNumbers)
+          ...(more?.of && "atom" in more.of && arrow == null && writtenAsNumber(d, more.of.atom, text) ? { number: true as const } : {}),
           // (the words of a cycle's arrow - never over an arrow, nor a structure's, as well)
           ...(more?.branch && arrow == null && !more.of ? { branch: more.branch } : {}),
         }),
@@ -61,7 +70,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     // (words each given their own patch, one step: a menu's item reaching the words selected - docs/EDITOR-2D.md, *Selecting*)
     updateCaptions: (patches: readonly (readonly [number, Parameters<EditorState["updateCaption"]>[1]])[], label: string) => {
-      if (patches.length) doc.edit(label, (d) => patches.reduce((acc, [id, patch]) => ops.updateCaption(acc, id, patch), d));
+      if (patches.length) doc.edit(label, (d) => patches.reduce((acc, [id, patch]) => ops.updateCaption(acc, id, asWritten(acc, id, patch)), d));
     },
     updateCaption: (id: number, patch: Parameters<EditorState["updateCaption"]>[1], gesture?: string) =>
       doc.edit(
@@ -82,7 +91,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
                       : patch.grid !== undefined
                         ? "change table"
                       : "move text",
-        (d) => ops.updateCaption(d, id, patch),
+        (d) => ops.updateCaption(d, id, asWritten(d, id, patch)),
         {
           ...(gesture ? gestureStep(`caption:${id}:${gesture}`) : {}),
         },

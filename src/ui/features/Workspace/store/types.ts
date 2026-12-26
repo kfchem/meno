@@ -422,6 +422,8 @@ export type CaptionPatch = {
   /** The words of a cycle's arrow, or (null) of none: free. */
   branch?: CaptionBranch | null;
   text?: string;
+  /** Whether they are their structure's compound's number - as they were, unless said. */
+  number?: boolean;
   x?: number;
   y?: number;
   arrow?: number | null;

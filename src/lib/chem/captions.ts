@@ -186,19 +186,33 @@ function formulaUnits(units: readonly string[]): boolean {
  * chemist marked them: bold, in italics, in a colour, raised or lowered
  * (docs/EDITOR-2D.md, *Text*), or in a typeface of their own (`font`, by
  * its name; none, the words' own). A formula's counts stay low, and its
- * prefixes in italics, whatever is marked.
+ * prefixes in italics, whatever is marked. `of`: they are a compound's
+ * number, tied to it by the chemist - the compound by one of its atoms, as
+ * words that belong to a structure name it - and follow it
+ * (./compoundMentions, ui/features/Workspace/utils/mentions); `shows`: of
+ * that number only its letters, the d of 4a-d. Set as any other letters.
  */
-export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string };
+export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string; of?: number; shows?: "suffix" };
 /** Letters `[from, to)` of a caption's text set as `WordsStyle` says: a caption's marks, apart and in order. */
 export type WordsMark = WordsStyle & { from: number; to: number };
 
-const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
+/** Whether letters look the same: what they are tied to aside, which is not seen. */
+const sameLook = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
   !!a?.bold === !!b?.bold &&
   !!a?.italic === !!b?.italic &&
   (a?.color ?? null) === (b?.color ?? null) &&
   (a?.script ?? null) === (b?.script ?? null) &&
   (a?.font ?? null) === (b?.font ?? null);
-const isPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
+const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) => sameLook(a, b) && (a?.of ?? null) === (b?.of ?? null) && (a?.shows ?? null) === (b?.shows ?? null);
+const looksPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
+const isPlain = (s: WordsStyle | undefined) => looksPlain(s) && s?.of == null;
+
+/** A letter's style without the compound it was tied to: it looks as it did. */
+export function untied(s: WordsStyle | undefined): WordsStyle | undefined {
+  if (s?.of == null) return s;
+  const { of: _of, shows: _shows, ...look } = s;
+  return Object.keys(look).length ? look : undefined;
+}
 
 /** Each letter's style, by its place in a text `length` letters long, as `marks` mark them. */
 export function stylesOf(length: number, marks: readonly WordsMark[] | undefined): (WordsStyle | undefined)[] {
@@ -227,6 +241,7 @@ export function marksOf(styles: readonly (WordsStyle | undefined)[]): WordsMark[
         ...(st!.color ? { color: st!.color } : {}),
         ...(st!.script ? { script: st!.script } : {}),
         ...(st!.font ? { font: st!.font } : {}),
+        ...(st!.of != null ? { of: st!.of, ...(st!.shows ? { shows: st!.shows } : {}) } : {}),
       });
   }
   return out;
@@ -344,7 +359,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     if (!isWord(piece) || (cut?.first && k === firstWord) || (cut?.last && k === lastWord)) formula.push({ text: piece });
     else formula.push(...wordRuns(piece));
   });
-  if (!styles?.some((st) => !isPlain(st))) {
+  if (!styles?.some((st) => !looksPlain(st))) {
     for (const r of formula) push(r);
     return runs;
   }
@@ -355,7 +370,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     while (k < r.text.length) {
       const st = styles[at + k];
       let j = k + 1;
-      while (j < r.text.length && sameStyle(styles[at + j], st)) j++;
+      while (j < r.text.length && sameLook(styles[at + j], st)) j++;
       const raised = st?.script === "sup";
       const lowered = st?.script === "sub";
       push({

@@ -1625,7 +1625,9 @@ work.meno (zip)
   or letters marked keep them (`captions[].size`, in points, and
   `captions[].marks`: ranges of their letters, each bold, italic, a colour,
   raised or lowered, or in a typeface of its own, by its name (`font`, read
-  only where it is a name a typeface can have, as `captions[].font` is);
+  only where it is a name a typeface can have, as `captions[].font` is), or
+  tied to a compound as its number (`of`, an atom of it, and `shows`,
+  "suffix" where only its letters are; read only where that atom is there);
   docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
   reads as it is: it has none. Words that are a table have `captions[].grid`
   (docs/EDITOR-2D.md, *A table*): `widths`, `aligns`, `head` and `lines`

@@ -1,4 +1,4 @@
-import { wordsSet } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, untied, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf, type Atom as LAtom, type Bond as LBond, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { chemistry } from "../../../../lib/chem/molecule";
@@ -302,6 +302,14 @@ export function tiedCaptionOf(page: Page, of: CaptionOf): Caption | undefined {
   return page.captions?.find((c) => c.of && "atom" in c.of && atoms.has(c.of.atom));
 }
 
+/** All the words that belong to the drawing's structure the atom `atom` is in. */
+export function tiedCaptionsOf(page: { captions?: readonly Caption[]; model: { bonds: readonly Bond[] } }, atom: number): Caption[] {
+  const tied = (page.captions ?? []).filter((c) => c.of && "atom" in c.of);
+  if (!tied.length) return [];
+  const atoms = structureOf(page.model.bonds, atom);
+  return tied.filter((c) => atoms.has((c.of as { atom: number }).atom));
+}
+
 /** The words of `page` that belong to a structure of its drawing of which nothing is left in `next`. */
 export function tiedGone(page: Page, next: Page["model"]): Caption[] {
   const left = new Set(next.atoms.map((a) => a.id));
@@ -318,11 +326,32 @@ export function tiedAmong(page: Page, ids: ReadonlySet<number>): Caption[] {
   return tied.filter((c) => [...structureOf(page.model.bonds, (c.of as { atom: number }).atom, by)].every((a) => ids.has(a)));
 }
 
-/** `of` as the pasted things are numbered: a drawing's atom by `atom`, a molecule in 3D by `molecule` - free where what it named did not come along, and then no compound's number. */
-export function tieRenumbered(c: Caption, atom: (id: number) => number | undefined, molecule: (id: number) => number | undefined): Caption {
+/**
+ * `c` as the pasted things are numbered: what it belongs to - a drawing's atom by `atom`, a molecule in 3D by `molecule` - free where that
+ * did not come along, and then no compound's number; and the compounds its letters are tied to (utils/mentions), the copies' - letters as
+ * they read where a compound did not come.
+ */
+export function tieRenumbered(words: Caption, atom: (id: number) => number | undefined, molecule: (id: number) => number | undefined): Caption {
+  const c = mentionsRenumbered(words, atom);
   if (!c.of) return c;
   const to = "atom" in c.of ? atom(c.of.atom) : molecule(c.of.molecule);
   const { of, number, ...free } = c;
   // (a compound's number goes on being its number on the pasted structure; free, words only)
   return to == null ? free : { ...free, of: "atom" in of ? { atom: to } : { molecule: to }, ...(number && "atom" in of ? { number } : {}) };
+}
+
+/** Whether any of the words' letters are a compound's number, tied to it. */
+export const hasMentions = (c: Caption): boolean => !!c.marks?.some((m) => m.of != null);
+
+/** `c` with the compounds its letters are tied to named by the atoms `atom` gives: letters only where it gives none. */
+export function mentionsRenumbered(c: Caption, atom: (id: number) => number | undefined): Caption {
+  if (!hasMentions(c)) return c;
+  const { marks: _was, ...rest } = c;
+  const marks = marksOf(
+    stylesOf(c.text.length, c.marks).map((s) => {
+      const to = s?.of == null ? undefined : atom(s.of);
+      return to == null ? untied(s) : { ...s, of: to };
+    }),
+  );
+  return { ...rest, ...(marks.length ? { marks } : {}) };
 }

@@ -521,7 +521,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         ...(typeof c.font === "string" && isTypefaceName(c.font) ? { font: c.font } : {}),
         ...(isNum(c.lines) && c.lines !== 1 && c.lines >= WORDS_SPACING_RANGE[0] && c.lines <= WORDS_SPACING_RANGE[1] ? { lines: c.lines } : {}),
         ...(() => {
-          const marks = marksRead(c.marks, c.text.length);
+          const marks = marksRead(c.marks, c.text.length, (id) => ids.has(id));
           return marks.length ? { marks } : {};
         })(),
         // (a table: words with a grid, over no arrow - lib/chem/tableWords)
@@ -779,7 +779,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
 }
 
 /** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
-function marksRead(v: unknown, length: number): WordsMark[] {
+function marksRead(v: unknown, length: number, there: (atom: number) => boolean): WordsMark[] {
   if (!Array.isArray(v)) return [];
   const read = (v as Partial<WordsMark>[]).flatMap((m): WordsMark[] => {
     if (!m || !Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from! < 0 || m.to! > length || m.from! >= m.to!) return [];
@@ -789,6 +789,8 @@ function marksRead(v: unknown, length: number): WordsMark[] {
       ...(isColour(m.color) ? { color: m.color } : {}),
       ...(m.script === "sup" || m.script === "sub" ? { script: m.script } : {}),
       ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
+      // (tied to a compound that is there: else words as they read)
+      ...(isNum(m.of) && there(m.of) ? { of: m.of, ...(m.shows === "suffix" ? { shows: m.shows } : {}) } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });

@@ -5388,8 +5388,13 @@ All hover-based, as above.
     A number typed so and nothing else - 4, 5a, S3, IV, a capital alone
     (`utils/numberLook`) - is set bold as it is kept, as *Number compounds*
     sets one, unless its letters were set by hand; made plain after, it
-    stays plain. It is words like any typed there: *Number compounds* does
-    not write it anew.
+    stays plain. One of digits - 4, 5a, 12ab, 7' (`typedAsNumber`) - is its
+    compound's number at once (`Caption.number`, `writtenAsNumber`), where
+    the structure has none yet: *Number compounds* writes it anew with the
+    others. A name - A, S3, IV - and a mass, an ordinal or a yield (5mg,
+    2nd, 85%) are words. A number written over as a name stays its
+    compound's number, never written anew; written over as anything else,
+    it is words, and the next *Number compounds* puts a new one there.
     Where the structure has its text already, the menu offers nothing
     new: the text is edited by a double-click as any. It is words only -
     no mark, chip or tip, at the page's scale. It keeps its place against
@@ -5458,18 +5463,50 @@ All hover-based, as above.
     moved - the numbers written before are written anew where they stand,
     set as their first letter was; text typed under a structure is left
     as it is. It is one undo step, and nothing where every number is
-    right already. The numbers are not kept in step as the scheme
+    right already. Numbers with letters are families
+    (`lib/chem/compoundMentions` `familyNumbers`): those that share their
+    digits, one at least with a letter or a prime - 5a and 5b; 4, 4a and
+    4d - take one place, where the first of them is met, and keep their
+    letters, so that a step put in before 5a and 5b makes them 6a and 6b. A
+    compound whose number is a name (A) keeps it and takes no place.
+    The numbers are not kept in step as the scheme
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone
     leaves them; freed from its structure, a number is ordinary text, and
     the next *Number compounds* puts a new one under it. What a scheme
     starts at is read off its numbers each time, as its compounds are,
-    and kept nowhere else (`numberedFrom`): the lowest whole number among
-    the numbers under its compounds - 5 after 5, 6, 7, and still 5 with a
+    and kept nowhere else (`numberedFrom`): the lowest among the
+    numbers under its compounds, a letter aside - 5 after 5, 6, 7, and still 5 with a
     compound added before them as yet without one - and 1 where it has
     none. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
+  - **Numbers in words** (`utils/mentions`, `lib/chem/compoundMentions`):
+    a compound's number anywhere in words - a title, a footnote, words
+    over an arrow, a table's cell - can be tied to that compound. Its
+    letters selected while the words are written, their right-click menu
+    has *Number of compound 5a*; where several are read, joined by a
+    hyphen, a comma, "and" or "to", *Numbers of compounds 4a and 4d*, the d
+    of 4a-d tied as a letter alone. Letters that are a number no compound
+    on the page has are offered *Compound number*, a row opening in place
+    to the page's numbers, the one picked written there. On tied letters
+    the row is *Not a compound number*. Nothing selected, it is of all the
+    letters, as the menu's other items are. Tied is a property of letters
+    (`WordsStyle.of`, the atom that names the compound as `Caption.of`
+    does); they look as typed, and no mark says so.
+    A tied number reads as its compound's does, in the step that changes
+    it (`mentionsSettled`): numbered again, or typed over, a name too. It
+    keeps the look of the letters it replaces, and the letters round it
+    are never touched. Words stay about their middle as they grow, a table
+    keeps its top left corner. A number the chemist did not tie is never
+    tied nor changed: a yield, an equivalent, a temperature, a locant, a
+    solvent's name, an entry's number. The compound's number deleted, the
+    letters stay, and follow the next one; the compound deleted, they are
+    plain words in that step, unless it is drawn a second time with the
+    same number: then they are that drawing's. Undo ties them again. A
+    letter written into a tied number, or taken from it, lets it go. Copied
+    with their compound, words name the copy; copied without it, they are
+    plain words.
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with

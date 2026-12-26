@@ -176,8 +176,8 @@ describe("a compound's number typed under its structure", () => {
     for (const text of ["4", "5a", "S3", "A", "IV", "7'"]) {
       const { c, atom } = await under(text);
       expect([c.text, c.marks, c.of]).toEqual([text, bold(text), { atom }]);
-      // (typed, and no number of the scheme's to write again)
-      expect(c.number).toBeUndefined();
+      // (one of digits is its compound's number at once; a name is words)
+      expect(c.number).toBe(/^\d/.test(text) ? true : undefined);
     }
   });
 

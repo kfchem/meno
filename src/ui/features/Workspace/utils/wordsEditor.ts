@@ -21,12 +21,13 @@
  * list's lines go on, and in or out a level (docs/EDITOR-2D.md,
  * *Text*).
  */
-import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle, untied } from "../../../../lib/chem/captions";
 import { applyEdit, caretAt, isCaret, letterStep, lineAround, Lines, mapThrough, paragraphStep, selected, selFrom, selTo, wordAround, wordStep, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command, Unit } from "../../../../lib/text/keys";
 import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
 import type { Composing } from "../../TextEditor/editor";
 import type { FieldBox, FieldHost } from "../../TextEditor/typingField";
+import { mentionsIn, type Mention } from "../../../../lib/chem/compoundMentions";
 import type { LetterSide } from "../../TextEditor/textMenu";
 
 type Pt = { x: number; y: number };
@@ -59,10 +60,16 @@ type Span = { from: number; to: number };
  */
 type Step = { text: string; sel: Sel; declined: Span[]; wrote?: Span[]; styles: (WordsStyle | undefined)[] };
 
-/** Letters' styles after an edit: those of what it leaves as they were, what it puts in set as `put` - or as the letter before it, or at the text's start the one after. */
+/**
+ * Letters' styles after an edit: those of what it leaves as they were, what it puts in set as `put` - or as the letter before it, or at the
+ * text's start the one after. What is put in is tied to no compound, and a tied number written into, or in part away, is a number no more:
+ * what is left of it is words (lib/chem/compoundMentions).
+ */
 export function stylesThrough(styles: readonly (WordsStyle | undefined)[], e: Edit, put?: WordsStyle | null): (WordsStyle | undefined)[] {
-  const like = put !== undefined && put !== null ? put : e.from > 0 ? styles[e.from - 1] : styles[e.to];
-  return [...styles.slice(0, e.from), ...new Array<WordsStyle | undefined>(e.insert.length).fill(like), ...styles.slice(e.to)];
+  const like = untied(put !== undefined && put !== null ? put : e.from > 0 ? styles[e.from - 1] : styles[e.to]);
+  const broken = mentionsIn(styles).filter((m) => m.from < e.to && e.from < m.to && !(e.from <= m.from && m.to <= e.to));
+  const kept = broken.length ? styles.map((s, i) => (broken.some((m) => i >= m.from && i < m.to) ? untied(s) : s)) : styles;
+  return [...kept.slice(0, e.from), ...new Array<WordsStyle | undefined>(e.insert.length).fill(like), ...kept.slice(e.to)];
 }
 
 /** How all of `styles` are set, where all are set alike - null where they are not, or there are none. */
@@ -351,6 +358,35 @@ export class WordsEditor implements FieldHost {
     }
     if (this.styles.slice(at.from, at.to).every((s) => (s?.font ?? null) === font)) return;
     this.restyleLetters(at.from, at.to, { font });
+  }
+
+  /** The letters their menu sets (`menuLetters`), and where they begin - none where there are none - and whether a compound's number tied is among them. */
+  menuNumber(): { at: number; letters: string; tied: boolean } | null {
+    const at = this.menuLetters();
+    return at && { at: at.from, letters: this.text.slice(at.from, at.to), tied: mentionsIn(this.styles.slice(at.from, at.to)).length > 0 };
+  }
+  /** Letters tied to compounds as `mentions` say, by their places in the words - none, those their menu sets tied no more - those letters written as `letters` first, where given: a step of its own to undo, what is selected kept. */
+  tie(mentions: readonly Mention[], letters?: string): void {
+    let at = this.menuLetters();
+    if (!at) return;
+    this.undone.push(this.asNow());
+    this.redone = [];
+    this.lastTyped = null;
+    if (letters != null) {
+      const e = { ...at, insert: letters };
+      this.styles = stylesThrough(this.styles, e, this.styles[at.from] ?? null);
+      this.lines = new Lines(applyEdit(this.text, e));
+      at = { from: at.from, to: at.from + letters.length };
+      this.sel = { anchor: at.from, head: at.to };
+    }
+    // (a number tied is let go whole, though only a part of it is selected)
+    const gone = mentionsIn(this.styles).filter((m) => m.from < at.to && at.from < m.to);
+    this.styles = this.styles.map((s, i) => {
+      const m = mentions.find((x) => i >= x.from && i < x.to);
+      const look = gone.some((x) => i >= x.from && i < x.to) ? untied(s) : s;
+      return m ? { ...(untied(look) ?? {}), of: m.of, ...(m.suffix ? { shows: "suffix" as const } : {}) } : look;
+    });
+    this.moved(this.sel, true);
   }
 
   /** The typed lines the selection - or the caret - is on: where each begins. */
