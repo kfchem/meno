@@ -805,11 +805,11 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       return [{ metal: star === b.b ? b.a : b.b, atoms: b.endpoints, star }];
     }),
   ];
-  // (first each group on its ends on the side it was drawn on, or its text states: chem/allylEnds)
+  // (first each group on its ends on the side it was drawn on, or its text or its places in 3D state: chem/allylEnds)
   const drawn = drawingOf(part);
   const pi = piSystems(part, drawn);
   const placeIn = (i: number) => drawn.index.get(ids[i]) ?? -1;
-  const told = job.unplaced ? allylEndsStated(part, drawn, pi, input.bonds.map((b) => ({ a: placeIn(b.a), b: placeIn(b.b), ...(b.stereo ? { stereo: { refs: [placeIn(b.stereo.refs[0]), placeIn(b.stereo.refs[1])] as const, cis: b.stereo.cis } } : {}) }))) : undefined;
+  const told = job.unplaced ? allylEndsStated(part, drawn, pi, input.bonds.map((b) => ({ a: placeIn(b.a), b: placeIn(b.b), ...(b.stereo ? { stereo: { refs: [placeIn(b.stereo.refs[0]), placeIn(b.stereo.refs[1])] as const, cis: b.stereo.cis } } : {}), ...(b.allyl ? { allyl: b.allyl } : {}) }))) : undefined;
   if (!allylEndsKept(atoms, added, part, drawn, pi, told)) {
     throw new Error("the structure could not be laid out keeping each group on its side of an allyl's end, so nothing was moved");
   }

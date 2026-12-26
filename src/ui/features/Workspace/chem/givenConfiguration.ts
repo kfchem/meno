@@ -5,6 +5,7 @@
  * lays its drawing out from this, not from the plugin's picture: the picture is only places for Meno's engine to lay out again, and a lossy
  * one (a ring of 36 or more comes as a regular polygon, its centres stating nothing).
  */
+import type { AllylSide } from "../../../../lib/chem/perception/allylEnds";
 import type { IsomerConfiguration, ConfiguredCentre, ConfiguredDouble } from "../../../../lib/chem/stereoOpen";
 import type { Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -17,8 +18,9 @@ import type { Axial, CisTrans, Cumulated, Tetrahedral } from "../../../../lib/ch
  * own reading of its marks, every other centre of which is kept - they never take the place of the whole. And `faces`: which face of a ring
  * bound face-on its metal is on, where a molecule in 3D says it (chem/facesDrawn). And `shaped`: how the donors of a centre of five or six
  * stand, whole, where a SMILES's `@OH` or `@TB` or the places in 3D say it and it tells one compound from another (fromSmiles `shapesGiven`).
+ * And `ends`: the side of each group on an allyl's end, by its bond's two atoms, where a molecule in 3D says it (chem/allylEnds).
  */
-export type Given = { axes: readonly Axial[]; cumulated: readonly Cumulated[]; configuration?: IsomerConfiguration; own?: readonly ConfiguredCentre[]; faces?: readonly FaceHand[]; shaped?: readonly Polyhedral[] };
+export type Given = { axes: readonly Axial[]; cumulated: readonly Cumulated[]; configuration?: IsomerConfiguration; own?: readonly ConfiguredCentre[]; faces?: readonly FaceHand[]; shaped?: readonly Polyhedral[]; ends?: readonly { atoms: readonly [number, number]; side: AllylSide }[] };
 
 /** The atoms whose configuration `given` states beside the drawing: the plugin's centres and Meno's own. */
 export const givenAtoms = (given: Given | undefined): Set<number> => new Set([...(given?.configuration?.centres ?? []), ...(given?.own ?? [])].map((c) => c.atom));

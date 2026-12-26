@@ -1,0 +1,63 @@
+/** A complex in 3D with a group on an allyl's end: the drawing made from it has the side its places show, and conformers of the two sides are told apart. Places made by hand. */
+import { describe, expect, it } from "vitest";
+import { arrangementKey } from "../../../../lib/chem/arrangement";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
+import { styleOf } from "../../../../lib/chem/style";
+import { createWorkspaceDocument } from "../document";
+import type { Model } from "../store/types";
+import { smilesUnplaced } from "../utils/smilesDrawn";
+import { laidOut } from "./cleanUp";
+import { formulaRead } from "./formulaRead";
+import { unplacedLaidOut } from "./fromSmiles";
+import { allylEndsNotGiven, identityInputOf } from "./identityOf";
+import { allylIn3d } from "./testdata/allylIn3d";
+
+const style = styleOf(createWorkspaceDocument().getState().style);
+type Groups = Parameters<typeof allylIn3d>[0];
+const flat = (m: { atoms: { x: number; y: number; z: number }[] }) => m.atoms.flatMap((a) => [a.x, a.y, a.z]);
+/** `m` seen from another side: turned about x and then z. */
+function seen(m: ReturnType<typeof allylIn3d>, p: number, q: number) {
+  const [c, s, d, t] = [Math.cos(p), Math.sin(p), Math.cos(q), Math.sin(q)];
+  return { ...m, atoms: m.atoms.map(({ el, x, y, z }) => { const [v, w] = [y * c - z * s, y * s + z * c]; return { el, x: x * d - v * t, y: x * t + v * d, z: w }; }) };
+}
+const sides = (m: Model) => identityInputOf(m).input.bonds.flatMap((b) => (b.allyl ? [b.allyl] : [])).sort();
+const TABLE: [string, Groups, string[]][] = [
+  ["allyl", [], []],
+  ["syn-crotyl", [[0, "syn"]], ["syn"]],
+  ["anti-crotyl", [[0, "anti"]], ["anti"]],
+  ["syn-crotyl, from its other end", [[1, "syn"]], ["syn"]],
+  ["anti-crotyl, from its other end", [[1, "anti"]], ["anti"]],
+  ["syn,syn-1,3-dimethylallyl", [[0, "syn"], [1, "syn"]], ["syn", "syn"]],
+  ["syn,anti-1,3-dimethylallyl", [[0, "syn"], [1, "anti"]], ["anti", "syn"]],
+  ["anti,anti-1,3-dimethylallyl", [[0, "anti"], [1, "anti"]], ["anti", "anti"]],
+  ["3-methylbut-2-enyl", [[0, "syn"], [0, "anti"]], ["anti", "syn"]],
+];
+
+describe("an allyl on a metal in 3D", () => {
+  it.each(TABLE)("%s: drawn with the sides its places show", async (_name, groups, want) => {
+    for (const [p, q] of [[0, 0], [0.7, 2.1], [1.6, -0.9]]) {
+      const m = seen(allylIn3d(groups), p, q);
+      const { read, model, input } = formulaRead(m.atoms, m.bonds, flat(m));
+      expect(read.ordersUnknown).toBe(false);
+      const laid = await unplacedLaidOut({ model, input }, style);
+      expect(laid.lost).toBeNull();
+      expect(sides(laid.model)).toEqual(want);
+      expect(allylEndsNotGiven(laid.model)).toEqual([]);
+    }
+  });
+  it("a side given is drawn where a ligand is written by its name too", async () => {
+    const { model } = smilesUnplaced("C[CH]1[CH]2[CH2][Pd+]12(<-P(C3CCCCC3)(C3CCCCC3)C3CCCCC3)<-P(C1CCCCC1)(C1CCCCC1)C1CCCCC1");
+    for (const side of ["syn", "anti"] as const) {
+      const given = { axes: [], cumulated: [], configuration: { centres: [], doubles: [] }, ends: [{ atoms: [0, 1] as const, side }] };
+      const drawn = await laidOut(model, style, given, undefined, true, new Set(), true, undefined, CLEAN_UP_DEFAULTS);
+      expect([drawn.atoms.some((a) => a.el.length > 2), sides(drawn)]).toEqual([true, [side]]);
+    }
+  });
+  it("syn and anti conformers are two compounds, and one from either end is one", () => {
+    const key = (groups: Groups) => { const m = allylIn3d(groups); return arrangementKey(m.atoms, m.bonds, flat(m)); };
+    expect(key([[0, "syn"]])).not.toBe(key([[0, "anti"]]));
+    expect(new Set([key([[0, "syn"], [1, "syn"]]), key([[0, "syn"], [1, "anti"]]), key([[0, "anti"], [1, "anti"]])]).size).toBe(3);
+    // (two methyls on one end: one compound, whichever is which)
+    expect(key([[0, "syn"], [0, "anti"]])).toBe(key([[0, "anti"], [0, "syn"]]));
+  });
+});

@@ -1229,7 +1229,9 @@ drawn, aromatic rings as one form.* What that means, plainly:
   written. A group on an end carbon is **syn** (on the side of the middle
   carbon's hydrogen) or **anti** (on the other end's side), read from where it is
   drawn, flat or with depth, and the two are two compounds; the text says it at
-  the group's bond (`:1syn`, `:1anti`). A group drawn on the line of the end's
+  the group's bond (`:1syn`, `:1anti`). A molecule in 3D is read the same way,
+  so its drawing has that side, and conformers whose groups stand on two sides
+  are two configurations (`lib/chem/arrangement` `arrangementKey`). A group drawn on the line of the end's
   bond, or two on one side of it, says neither: a third structure, its side not
   given, as a double bond drawn straight on is. Nothing is said where it sets
   nothing: the end's two groups alike (3-methylbut-2-enyl), or its bond in a

@@ -1265,6 +1265,7 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
     ...(configuration ? { configuration } : {}),
     ...(given.own ? { own: given.own.flatMap(centreOnto) } : {}),
     ...(given.shaped ? { shaped: given.shaped.flatMap((x) => renumbered(x, atom) ?? []) } : {}),
+    ...(given.ends ? { ends: given.ends.flatMap((x) => ((a) => (a ? [{ ...x, atoms: [a[0], a[1]] as const }] : []))(atoms(x.atoms))) } : {}),
   };
 }
 
@@ -1782,7 +1783,9 @@ function withGiven(read: LayoutJob, model: Model, given: Given, ungivenDoubles: 
   const own = given.own ?? [];
   // (and which face of a ring bound face-on its metal is on, where a molecule in 3D says it, or the text's marks at the ring's atoms: chem/facesDrawn)
   const faces = given.faces ?? facesGiven(job.input, [...(c?.centres ?? []), ...own]);
-  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
+  const side = (b: { a: number; b: number }) => given.ends?.find((x) => x.atoms.includes(b.a) && x.atoms.includes(b.b))?.side;
+  const sided = given.ends?.length ? { bonds: job.input.bonds.map((b) => (side(b) ? { ...b, allyl: side(b)! } : b)) } : {};
+  const input = { ...job.input, ...sided, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
   if (!c && !own.length) return { ...job, given: true, stated: true, input };
   const n = job.ids.length;
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);

@@ -105,3 +105,30 @@ export const renumbered = (m: Model): Model => {
   const to = (id: number) => 400 - id;
   return { atoms: [...m.atoms].reverse().map((a) => ({ ...a, id: to(a.id) })), bonds: [...m.bonds].reverse().map((b) => ({ ...b, a: to(b.b), b: to(b.a), ...(b.endpoints ? { endpoints: b.endpoints.map(to) } : {}) })) };
 };
+
+/**
+ * An eta-3 benzyl on palladium: its CH2 or CHR, the ring's first carbon and an ortho one on the metal. `side`: the methyl on the first (its
+ * bond is numbered 500), none for a benzyl. `doubles`: which bonds of the ring are drawn double, 0 the one from its first carbon to the
+ * ortho one on the metal, on round the ring.
+ */
+export function benzyl(side: "syn" | "anti" | "line" | null, doubles: readonly number[] = [0, 2, 4]): Model {
+  const at = (deg: number, r = 1, from: readonly [number, number] = [0, 0]): [number, number] => [from[0] + r * Math.cos((deg * Math.PI) / 180), from[1] + r * Math.sin((deg * Math.PI) / 180)];
+  // (the ring round the origin, its first carbon at its left, the ortho one on the metal below it; the CHR out to the left)
+  const ring = [180, 240, 300, 0, 60, 120].map((deg) => at(deg));
+  const end = at(180, 2);
+  // (from the end, its bond to the ring points right: on along it is left, the ortho carbon's side is below)
+  const places: [string, [number, number]][] = [["C", end], ...ring.map((p): [string, [number, number]] => ["C", p]), ["Pd", [-1.4, -2.2]], ["Cl", [-2.3, -2.9]], ["*", [-1.2, -0.4]]];
+  if (side) places.push(["C", at(side === "line" ? 180 : side === "syn" ? 120 : 240, 1, end)]);
+  const atoms = places.map(([el, [x, y]], i) => ({ id: i + 1, el, x: x * L, y: -y * L }) as Atom);
+  const bond = (id: number, a: number, b: number, order = 1, more: Partial<Bond> = {}) => ({ id, a, b, order, stereo: "none", ...more }) as Bond;
+  return {
+    atoms,
+    bonds: [
+      bond(100, 1, 2),
+      ...ring.map((_, k) => bond(101 + k, 2 + k, 2 + ((k + 1) % 6), doubles.includes(k) ? 2 : 1)),
+      bond(110, 8, 9),
+      bond(111, 8, 10, 1, { endpoints: [1, 2, 3] }),
+      ...(side ? [bond(500, 1, 11)] : []),
+    ],
+  };
+}

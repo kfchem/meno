@@ -104,13 +104,19 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
   return g.bonds.every((b, k) => (!set.has(b.a) && !set.has(b.b)) || was.get(k) === now.get(k));
 }
 
-/** The sides a structure's text states, by the cis and trans it gives the bonds of an allyl's ends (`doubles`, by the drawing's atoms' places): by each group's bond, as `allylEndsDrawn`. */
-export function allylEndsStated(part: Model, drawing: ReturnType<typeof drawingOf>, pi: ReadonlyMap<number, number[]>, doubles: readonly { a: number; b: number; stereo?: { refs: readonly [number, number]; cis: boolean } }[]): Map<number, AllylSide> {
+/**
+ * The sides a structure not drawn yet states, by its `bonds` (by the drawing's atoms' places): a text's by the cis and trans it gives the
+ * bonds of an allyl's ends, a molecule's in 3D by the groups' own (`allyl`). By each group's bond, as `allylEndsDrawn`.
+ */
+export function allylEndsStated(part: Model, drawing: ReturnType<typeof drawingOf>, pi: ReadonlyMap<number, number[]>, bonds: readonly { a: number; b: number; stereo?: { refs: readonly [number, number]; cis: boolean }; allyl?: AllylSide }[]): Map<number, AllylSide> {
   const g = boundIn(part, drawing, pi);
-  const out = new Map<number, AllylSide>();
+  const pair = (b: { a: number; b: number }) => `${Math.min(b.a, b.b)},${Math.max(b.a, b.b)}`;
+  const own = new Map(bonds.flatMap((b) => (b.allyl ? [[pair(b), b.allyl] as const] : [])));
+  const out = new Map(own.size ? g.bonds.flatMap((b, k) => (own.has(pair(b)) ? [[k, own.get(pair(b))!] as const] : [])) : []);
+  if (out.size) return out;
   for (const { chain } of allylsBound(g))
     for (const [end, m, other] of [chain, [chain[2], chain[1], chain[0]]]) {
-      const b = doubles.find((x) => x.stereo && ((x.a === end && x.b === m) || (x.b === end && x.a === m)));
+      const b = bonds.find((x) => x.stereo && ((x.a === end && x.b === m) || (x.b === end && x.a === m)));
       if (!b?.stereo) continue;
       const [group, across] = b.a === end ? b.stereo.refs : [b.stereo.refs[1], b.stereo.refs[0]];
       const anti = b.stereo.cis === (across === other);

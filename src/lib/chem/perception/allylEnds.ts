@@ -25,6 +25,7 @@ import { transitionMetal } from "./elements";
 import type { ChemBond } from "./graph";
 import { alikeIn } from "./stereo/alike";
 import { inSmallRing } from "./stereo/candidates";
+import type { CisTrans } from "./stereo/types";
 import type { SymmetryInput } from "./symmetry";
 
 export type AllylSide = "syn" | "anti";
@@ -122,6 +123,21 @@ export function allylSides(g: Bound, at: (i: number) => Place): Map<number, Ally
   return out;
 }
 
+/** The cis or trans the `sides` give the double bond drawn at an allyl's end, by the bond's place: of a group of the end that is no hydrogen, against the other end. */
+export function allylDoubles(g: Bound, sides: ReadonlyMap<number, AllylSide>): Map<number, CisTrans> {
+  const out = new Map<number, CisTrans>();
+  for (const { chain } of allylsBound(g))
+    for (const [end, middle, other] of [chain, [chain[2], chain[1], chain[0]] as const]) {
+      const double = g.bonds.findIndex((b) => b.order === 2 && ((b.a === end && b.b === middle) || (b.a === middle && b.b === end)));
+      const group = g.bonds.flatMap((b, k) => {
+        const i = b.a === end ? b.b : b.b === end ? b.a : -1;
+        return i >= 0 && sides.has(k) && elementOf(g.atoms[i].el) !== "H" ? [{ i, side: sides.get(k)! }] : [];
+      })[0];
+      if (double >= 0 && group) out.set(double, { refs: g.bonds[double].a === end ? [group.i, other] : [other, group.i], cis: group.side === "anti" });
+    }
+  return out;
+}
+
 /** `g` with each allyl bound to a metal in the one form identity compares it in (see the file's header); `g` itself where none is. */
 export function allylsShared(g: SymmetryInput): SymmetryInput {
   const allyls = allylsBound(g);
@@ -173,6 +189,12 @@ function sidesSetting(g: SymmetryInput, allyls: readonly BoundAllyl[]): { end: n
 export function allylEndsSet(g: Bound & { bonds: readonly ChemBond[] }, sides: ReadonlyMap<number, AllylSide>): Set<number> {
   const said = { atoms: g.atoms, bonds: g.bonds.map((b, k) => (sides.has(k) ? { ...b, allyl: sides.get(k)! } : b)) } as SymmetryInput;
   return new Set(sidesSetting(said, allylsBound(g)).map((x) => x.end));
+}
+
+/** The end carbons of `g`'s allyls a side sets something at and none is given: not of an allyl with a centre given at one of its carbons, which is left as it is drawn. */
+export function allylEndsOpen(g: SymmetryInput): number[] {
+  const allyls = allylsBound(g).filter(({ chain }) => !chain.some((i) => g.atoms[i].tetra));
+  return sidesSetting(g, allyls).flatMap((x) => (x.groups.length ? [] : [x.end]));
 }
 
 /** Whether the two groups on `end` are alike, their own sides aside: which of them is syn then sets nothing. */
