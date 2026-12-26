@@ -577,8 +577,14 @@ export type SlideNaming<T> = Omit<Slide, "steps" | "change"> & { steps?: readonl
 
 /** The papers a print frame can be: ISO A4, or US Letter. */
 export type PaperSize = "a4" | "letter";
-/** A print frame's paper: its size, and whether it lies on its side (landscape) or stands (portrait). */
-export type Paper = { size: PaperSize; landscape?: true };
+/** A sheet of paper: its size, and whether it lies on its side (landscape) or stands (portrait). */
+export type Sheet = { size: PaperSize; landscape?: true };
+/** A journal's column, `width` millimetres wide and as high as what is in it (presenting/columnFrame). */
+export type Column = { width: number };
+/** What a print frame is as large as: a sheet of paper, or a journal's column. */
+export type Paper = Sheet | Column;
+/** A print frame that is a column. */
+export type ColumnFrame = Slide & { paper: Column };
 
 /**
  * A shape on the page (docs/PRESENTING.md, *Shapes*): a rectangle - its
@@ -1568,6 +1574,8 @@ export type Drawn = Model & {
   pdfNames?: Record<string, string>;
   /** Of what is exported or copied from the page, what went with it, or lies on the slide it is, that no picture of it has a drawing of, by name ("a text", "2 tables": presenting/notDrawn): said once it is written. Never kept or pasted. */
   undrawn?: string[];
+  /** Of what is exported from the page, the journal's column it is all that lies in: its pictures are the column's page, at its own width (presenting/columnPicture). Never kept or pasted. */
+  column?: ColumnFrame;
 };
 
 /** What a copy took of the page: the part, the molecules in 3D that went with it, and the page as it was then (utils/partTaken `partTaken`). */

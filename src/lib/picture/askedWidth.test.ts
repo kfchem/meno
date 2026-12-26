@@ -16,7 +16,7 @@ describe("a width asked for", () => {
     expect(widthAsked({ width: TYPED, typedWidth: "4.5 in" })).toBeCloseTo(114.3, 9);
     // (none typed yet: as drawn)
     expect(widthAsked({ width: TYPED, typedWidth: "" })).toBeNull();
-    expect([" 120 ", "120mm", "3,5 in", '2"', "0.04 in"].map(readWidth)).toEqual([120, 120, 88.89999999999999, 50.8, 1.016]);
+    expect([" 120 ", "120mm", "3,5 in", '2"', "0.04 in"].map(readWidth)).toEqual([120, 120, 88.9, 50.8, 1.016]);
     expect(["120", "3,5 IN", '2"'].map(widthName)).toEqual(["120 mm", "3.5 in", "2 in"]);
     for (const no of ["", "wide", "12 cm", "-5", "0", "0.9", "1e3", "12 mm mm", "."]) expect(readWidth(no), no).toBeNull();
   });

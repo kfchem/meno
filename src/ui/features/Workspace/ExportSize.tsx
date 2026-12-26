@@ -12,9 +12,10 @@ import { choicesOf, tooLarge } from "./utils/pictureTooLarge";
  * of a picture of pixels, *Resolution*, each one row whose choices ease open
  * in place (MenuChoice). Under the width, what it makes of the drawing
  * (`drawn`, once it is measured), said as it is chosen; under the resolution,
- * why it cannot be so fine, where it cannot.
+ * why it cannot be so fine, where it cannot. A column of the page has its
+ * `own` width, said in the row's place: there is none to choose.
  */
-export default function ExportSize({ writer, values, drawn, onChange }: { writer: Writer; values: OptionValues; drawn?: PictureDrawn; onChange: (values: OptionValues) => void }) {
+export default function ExportSize({ writer, values, drawn, own, onChange }: { writer: Writer; values: OptionValues; drawn?: PictureDrawn; own?: string; onChange: (values: OptionValues) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   // (the last width typed, a choice of its own: the one there was as the row opened, no row coming under the pointer while another is typed)
   const typed = String(values.typedWidth ?? "");
@@ -34,7 +35,7 @@ export default function ExportSize({ writer, values, drawn, onChange }: { writer
           },
         }}
       >
-        <MenuChoice
+        {own ? <p className="h-8 px-3 flex items-center justify-between gap-4"><span>Width</span><span className="text-xs text-gh-gray">{own}</span></p> : <MenuChoice
           set={{
             name: "Width",
             now: width === TYPED ? typed : (widths.find((c) => c.value === width)?.label ?? ""),
@@ -45,7 +46,7 @@ export default function ExportSize({ writer, values, drawn, onChange }: { writer
           }}
           more={(shut) => <TypedWidth give={(w) => onChange({ ...values, width: TYPED, typedWidth: w })} done={shut} />}
           note={drawn && <p className="px-3 pb-1.5 text-xs text-gh-gray">{widthSaid(drawn, widthAsked(values))}</p>}
-        />
+        />}
         {resolutions.length > 0 && (
           <MenuChoice
             set={{
@@ -67,8 +68,8 @@ export default function ExportSize({ writer, values, drawn, onChange }: { writer
   );
 }
 
-/** A width typed, in millimetres or inches, under the choices: given as it is typed, so that what it comes to is seen - its box marked where it reads as none - and Enter shuts the row (`done`). */
-function TypedWidth({ give, done }: { give: (width: string) => void; done: () => void }) {
+/** A width typed, in millimetres or inches, under the choices: given as it is typed, so that what it comes to is seen - its box marked where it reads as none - and Enter shuts the row (`done`, told the width). */
+export function TypedWidth({ give, done }: { give?: (width: string) => void; done: (width: string) => void }) {
   const [typed, setTyped] = useState("");
   const ok = !typed.trim() || widthName(typed) != null;
   return (
@@ -82,10 +83,11 @@ function TypedWidth({ give, done }: { give: (width: string) => void; done: () =>
         onChange={(e) => {
           setTyped(e.target.value);
           const width = widthName(e.target.value);
-          if (width) give(width);
+          if (width) give?.(width);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && widthName(typed)) done();
+          const width = e.key === "Enter" ? widthName(typed) : null;
+          if (width) done(width);
         }}
         className={`ml-auto w-20 h-7 rounded-md border px-2 text-xs text-right text-gh-black tabular-nums outline-none ${ok ? "border-gh-line focus:border-accel-base" : "border-accel-accent"}`}
       />

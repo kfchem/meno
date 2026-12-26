@@ -355,7 +355,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const pageOf = st.selPdfPage ? st.pdfs.find((p) => p.id === st.selPdfPage!.id) : undefined;
   const sheet = pageOf && st.selPdfPage ? spreadSheets(pageOf)[st.selPdfPage.page] : undefined;
   const pdfPages = sheet && st.selPdfPage ? [{ ...st.selPdfPage, x: sheet.x, y: sheet.y }] : [];
-  const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
+  const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
   const orbitals = freeSelected(st);
@@ -377,7 +377,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
         texts: texts.map(by),
         pdfs: pdfs.map(by),
         pdfPages: pdfPages.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy })),
-        slides: slides.map(by),
+        slides: slides.map((s) => ({ ...by(s), h: s.h })),
         shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
         orbitals: orbitals.map((r) => ({ id: r.id, x: r.at.x + dx, y: r.at.y + dy })),
         inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),

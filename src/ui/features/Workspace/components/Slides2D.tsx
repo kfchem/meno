@@ -28,7 +28,8 @@
  * A print frame (presenting/printFrames) is drawn as a slide is, but out of
  * the talk: its paper's name over its upper left corner in place of a
  * number - a press on it is as on its edge - no line to or from it, and no
- * handles: it is always as large as its paper.
+ * handles: it is always as large as its paper - or, a journal's column, as
+ * high as what is in it, its bottom edge easing there, its top edge still.
  */
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
@@ -55,7 +56,7 @@ import StepMarks2D from "./StepMarks2D";
 import { useStyleOptions } from "../useDrawingStyle";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { boxOf, joinOf, markScale } from "../presenting/slides";
-import { PAPERS, talkOf } from "../presenting/printFrames";
+import { frameName, isColumn, talkOf } from "../presenting/printFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { thinLine } from "../pageGl/units";
 
@@ -270,11 +271,20 @@ function SlideFrame({
   // (how much it is seen, eased; and its line's ink - thinner than a device pixel, as much fainter: pageGl/units `thinLine`)
   const shown = useRef(REST);
   const ink = useRef(1);
+  // (how high it is seen: a column's eased to where what is in it has it, any other's as it is)
+  const high = useRef(s.h);
+  const lay = useRef<(px: number) => void>(() => undefined);
   // taken hold of by a press held on its edge: where, lit from there
   const [held, setHeld] = useState<(Held & Pt) | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => invalidate(), [held, invalidate]);
-  usePartFrame((_, dt) => {
+  usePartFrame((px, dt) => {
+    if (high.current !== s.h) {
+      const there = !isColumn(s.paper) || Math.abs(high.current - s.h) < 0.5 * px;
+      high.current = there ? s.h : follow(high.current, s.h, Math.min(dt, 1 / 20), TAU.quick);
+      lay.current(px);
+      if (!there) invalidate();
+    }
     if (held && heldShows(held, performance.now())) {
       setTick((t) => t + 1);
       invalidate();
@@ -379,19 +389,22 @@ function SlideFrame({
   const lines = useRef<(THREE.Mesh | null)[]>([]);
   const bands = useRef<(THREE.Mesh | null)[]>([]);
   useScreenSize(
-    (px) => {
+    (lay.current = (px) => {
       const drawn = thinLine(pageLength(LINE_PX), px / gl.getPixelRatio());
       const line = drawn.width;
       ink.current = drawn.ink;
       material.opacity = shown.current * ink.current;
       const edge = 2 * EDGE_PX * px;
-      sidesOf(s, line).forEach(([x, y, w, h], k) => {
+      // (its top edge where it is: only the bottom one comes and goes)
+      const down = (s.h - high.current) / 2;
+      sidesOf({ w: s.w, h: high.current }, line).forEach(([x, mid, w, h], k) => {
+        const y = mid + down;
         lines.current[k]?.position.set(x, y, 0);
         lines.current[k]?.scale.set(w, h, 1);
         bands.current[k]?.position.set(x, y, 0);
         bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
       });
-    },
+    }),
     [s.w, s.h],
   );
   const opacity = useCallback(() => seen.current, [seen]);
@@ -423,7 +436,7 @@ function SlideFrame({
         // (a print frame's name is as its edge: never carried into a talk)
         onPointerDown={(e) => onDown(e, n != null)}
       >
-        {n != null ? <SlideNumber n={n} font={font} opacity={opacity} h={s.h} /> : <FrameName name={s.paper ? PAPERS[s.paper.size].name : ""} font={font} opacity={opacity} />}
+        {n != null ? <SlideNumber n={n} font={font} opacity={opacity} h={s.h} /> : <FrameName name={s.paper ? frameName(s.paper) : ""} font={font} opacity={opacity} />}
       </group>
       {held && <HeldLight b={{ x0: -s.w / 2, x1: s.w / 2, y0: -s.h / 2, y1: s.h / 2 }} at={held} held={held} now={now} z={-0.001} />}
       {/* (a print frame is as large as its paper: no handles) */}

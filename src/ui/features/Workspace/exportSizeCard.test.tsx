@@ -30,7 +30,7 @@ const DRAWN: PictureDrawn = { width: px(184), height: px(200), bond: 14.4, lette
 type Handlers = { onClick: (e: unknown) => void; onChange: (e: unknown) => void; onKeyDown: (e: unknown) => void; disabled?: boolean };
 const props = (el: FakeNode) => Object.entries(el).find(([k]) => k.startsWith("__reactProps$"))![1] as Handlers;
 
-async function card() {
+async function card(ownWidth?: string) {
   const measured: string[] = [];
   const exported: [string, OptionValues][] = [];
   const at = container();
@@ -47,6 +47,7 @@ async function card() {
         known={() => ({})}
         skeletons={() => 0}
         bare={() => null}
+        ownWidth={ownWidth}
         measure={async (id) => (measured.push(id), DRAWN)}
         onExport={(w, values) => exported.push([w.id, values])}
         onCancel={() => {}}
@@ -126,4 +127,12 @@ it("does not export a picture too large to draw, and says what can be", async ()
   await c.type(widest);
   expect(c.said()).toHaveLength(1);
   expect(c.may()).toBe(true);
+});
+
+it("says a column of the page's own width, with none to choose, and writes at it whatever width another picture was given", async () => {
+  const c = await card("84 mm");
+  expect(c.said()[0]).toBe("Width84 mm");
+  expect(c.row("Resolution")).toMatch(/^Resolution: /);
+  await c.press("Export…");
+  expect(c.exported[0][1].width).toBe("drawn");
 });

@@ -737,7 +737,8 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 - **Its menu**: *Print…*, *Cut*, *Copy*, Delete; *Paper*, one row saying
   the paper it has - *A4 portrait* - that eases open to the four (A4 and
   Letter, portrait and landscape); *Select what is on it*. Another paper
-  keeps its middle.
+  keeps its middle. *Column*, the row under it, makes it a journal's column
+  (below).
 - **Print…** opens the system's print dialog over a document of one page,
   the frame's paper, with no margins, the dialog opening on that paper; on
   a Mac the dialog's *PDF* button saves it as a PDF, and on Windows a
@@ -771,6 +772,42 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   none, and opens as it did. As the drawing's style changes, its paper
   stays as many points as before, under the same middle of its top edge,
   and the scheme on it grows or shrinks (docs/WORKSPACE.md, *Drawing style*).
+
+### A column
+
+A journal's column as a frame on the page: what is drawn in it is seen
+against the width it will have in print, and is written at that width.
+
+- **A print frame whose paper is a width**: 84 mm or 178 mm - a journal's
+  single and double column, as Export's *Width* has them - or one typed, in
+  millimetres or with "in" in inches, from 10 to 2000 mm. It is chosen on
+  the frame's menu, *Column*, one row that eases open as *Paper* does; or
+  put down from Quick Add (*Scheme*, *Column print frame*), 84 mm and empty.
+  The width stands over its corner in place of a paper's name.
+- **Its height follows what is in it**: its bottom edge lies 3 mm under the
+  lowest thing in it as that is drawn, and an empty one is 20 mm high, the
+  least it ever is. Its top edge stays where it was put. The bottom edge
+  eases there while things are drawn, moved, typed or taken away; the new
+  height is part of the edit that made it, and one undo takes back both.
+- **What is in it** is what lies in a print frame: whatever has any part in
+  its box - a structure by its atoms - of the kinds a print has a drawing
+  of. An empty one's 20 mm are kept open under what is in it: something put
+  there is in it too, so that a scheme goes on down row by row. It goes by
+  where a thing lies and not by how fast it was dragged there. Something
+  that was in it and has not moved stays in it, though what lay between was
+  deleted. Another print frame's top edge under it ends that room.
+- **What lies across its side edge** reaches past it, as past a paper's, and
+  is cut there in what is written: the column grows no wider for it, and
+  nothing is made smaller.
+- **A paper made a column** keeps its middle from side to side, and its top
+  edge goes 3 mm over the topmost thing that lay on it.
+- **Exported** (*Export…* on its menu) as SVG, PNG or PDF, it is its own
+  page: as wide as the column, as high as the frame, found and drawn as a
+  print of it is. *Width* on the card says the column's width, and there is
+  none to choose. The kinds that hold structures are written as from a
+  slide. *Print…* opens the dialog on a page of that size.
+- A copy of the frame is a column as wide. It is a print frame in all else:
+  in no talk, moved, copied, deleted, undone and saved as one.
 
 ## Slides as a PDF
 
@@ -1386,6 +1423,14 @@ on the page shows there).
   (`document.ts` `orderSlide`, among the slides alone) and *Present* use.
   `document.ts` `updateSlide` keeps a print frame's size its paper's: it
   changes only with the paper.
+- `presenting/columnFrame.ts`: a column's height, settled with each edit in
+  the document's own `settle` (`columnsSettled`): the page's things and
+  their boxes (`thingsOn`, those of what an edit leaves alone kept), what
+  is in it (`thingsIn`), and how low that is drawn, laid out for the lowest
+  structures alone. `MarkPlaces.slides` carries the height a column had as a
+  drag of it began, so that its top edge goes where the drag puts it.
+  `presenting/columnPicture.ts`: its SVG, PNG and PDF, `printPage`'s page at
+  its own size.
 - `components/Slides2D.tsx`: a print frame's paper name in place of a
   number, no handles, no line. `PartMenu.tsx` and `menuChoices.ts`
   `paperChoice`: its menu, and *Print frame around these*; `QuickAdd.tsx`:

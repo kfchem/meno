@@ -15,7 +15,7 @@ import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { couldNotBeRead, onPageAlone, pictureShown } from "../utils/pictureShown";
-import { paperPt } from "./printFrames";
+import { framePt } from "./printFrames";
 import { notDrawnOn } from "./notDrawn";
 import { sayNotIn } from "./notInSaid";
 import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
@@ -59,7 +59,7 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
         const left = leftOutOfPrint({ ...page, undrawn: notDrawnOn(st, f) });
         sayNotIn("Not in the print", left, { stays: true, of: tab });
-        await showPageToPrinter(page.svg, paperPt(f.paper));
+        await showPageToPrinter(page.svg, framePt({ ...f, paper: f.paper }));
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);
       } finally {

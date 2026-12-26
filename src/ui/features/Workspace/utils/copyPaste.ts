@@ -37,7 +37,7 @@ import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, typ
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
 import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
-import { PAPERS } from "../presenting/printFrames";
+import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
 import { asSeen, bondsAt } from "./molecule3d";
@@ -288,7 +288,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "undrawn" | "apart" | "numbersLeft">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "undrawn" | "column" | "apart" | "numbersLeft">,
   0
 >;
 
@@ -365,9 +365,10 @@ function withArrowForm(a: Arrow): Arrow {
   };
 }
 
-/** A print frame's paper as it was written - one of the papers Meno has (presenting/printFrames `PAPERS`), standing or on its side - or none. */
+/** A print frame's paper as it was written - one of the papers Meno has (presenting/printFrames `PAPERS`), standing or on its side; or a journal's column of a width it can be - or none. */
 export function readPaper(v: unknown): Paper | null {
-  const p = v as { size?: unknown; landscape?: unknown } | null | undefined;
+  const p = v as { size?: unknown; landscape?: unknown; width?: unknown } | null | undefined;
+  if (p && typeof p === "object" && p.size === undefined && isNum(p.width) && p.width >= COLUMN_LEAST && p.width <= COLUMN_MOST) return { width: p.width };
   if (!p || typeof p !== "object" || !(typeof p.size === "string" && Object.keys(PAPERS).includes(p.size))) return null;
   const size = p.size as PaperSize;
   return p.landscape === true ? { size, landscape: true } : { size };

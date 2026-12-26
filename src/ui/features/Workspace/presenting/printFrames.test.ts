@@ -57,7 +57,7 @@ describe("a print frame on the page", () => {
   });
 
   it("given another paper, or turned, keeps its middle and is that paper's size", () => {
-    const f = withPaper({ x: 7, y: -2 }, { size: "a4", landscape: true }, POINT);
+    const f = withPaper({ x: 7, y: -2, h: 1 }, { size: "a4", landscape: true }, POINT);
     expect(f).toMatchObject({ x: 7, y: -2, paper: { size: "a4", landscape: true } });
     expect(f.w).toBeGreaterThan(f.h);
     expect(f.h / POINT).toBeCloseTo(595.28, 2);

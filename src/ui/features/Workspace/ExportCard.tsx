@@ -7,7 +7,7 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
-import type { PictureDrawn } from "../../../lib/picture/askedWidth";
+import { AS_DRAWN, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
 import { tooLarge } from "./utils/pictureTooLarge";
 import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
@@ -40,6 +40,7 @@ export default function ExportCard({
   bare,
   said,
   measure,
+  ownWidth,
   beside,
   onExport,
   onCancel,
@@ -64,6 +65,8 @@ export default function ExportCard({
   said?: (writerId: string) => readonly string[];
   /** How a kind of picture draws what is written, before it is made: how large, and the sizes on it. */
   measure?: (writerId: string) => Promise<PictureDrawn>;
+  /** The width of the column of the page that is written, as it is said (presenting/columnPicture): it is the picture's, with none to choose. */
+  ownWidth?: string;
   /** Where it stands beside the button that asked for it, over other words than the page's: solid there. None: over the middle of the canvas. */
   beside?: CardBeside;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
@@ -78,7 +81,9 @@ export default function ExportCard({
   const given = writer.takes !== "molecule" ? [] : [...selected];
   // (each kind's options as chosen in this card, or as they were last time - or as what is written says)
   const [chosen, setChosen] = useState<Partial<Record<string, OptionValues>>>({});
-  const values = chosen[writer.id] ?? valuesOf(writer.options, remembered[writeRole(writer.id)], known(given));
+  const picked = chosen[writer.id] ?? valuesOf(writer.options, remembered[writeRole(writer.id)], known(given));
+  // (a column of the page is written at its own width, whatever was chosen for another picture)
+  const values = ownWidth && picked.width !== undefined ? { ...picked, width: AS_DRAWN } : picked;
   const shown = optionsFor(writer, { drawing: what.drawn || what.reaction, molecules3d: what.solid });
   // (skeletons among what is written: a writer given one molecule - its charge and spin - takes none; Meno's write them as they are)
   const added = writer.takes === "molecule" ? hydrogensAdded?.(given) : undefined;
@@ -124,7 +129,7 @@ export default function ExportCard({
   const go = () => {
     if (!ready) return;
     rememberOptions(EXPORT_ROLE, { kind: writer.id });
-    if (writer.options.length) rememberOptions(writeRole(writer.id), rememberable(writer.options, values));
+    if (writer.options.length) rememberOptions(writeRole(writer.id), rememberable(writer.options, picked));
     onExport(writer, values, given);
   };
 
@@ -182,7 +187,7 @@ export default function ExportCard({
       {shown.length > 0 && !refused && (
         <motion.div key={`${writer.id}:${given.join(",")}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="mb-3">
           {picture ? (
-            <ExportSize writer={writer} values={values} drawn={drawn} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+            <ExportSize writer={writer} values={values} drawn={drawn} own={ownWidth} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
           ) : (
             <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
           )}

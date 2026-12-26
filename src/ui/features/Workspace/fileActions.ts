@@ -1402,6 +1402,17 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (kind === "svg" || kind === "png" || kind === "pdf") {
           // The style the canvas is drawn in: the document's own, or the app's.
           const style = styleOf(state.docStyle);
+          // (a column of the page: its own page, at its own width - presenting/columnPicture)
+          if (part?.column) {
+            const [{ columnFile }, { pdfDeps }, { rasterized, PNG_TOO_LARGE }] = await Promise.all([import("./presenting/columnPicture"), import("./presenting/useSlidesPdf"), import("./picture")]);
+            if (kind === "svg") await embeddableFacesReady();
+            const { made, said } = await columnFile(kind, state, part.column, style, Number(options.dpi), pdfDeps(state, style), (letters) => (p, dpi) => seenDrawingSvgs(p, state, style, letters, dpi), rasterized, PNG_TOO_LARGE, path).catch((e: unknown) => {
+              throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
+            });
+            await writeDocument(path, made);
+            sayNotIn(`Not in the ${kind.toUpperCase()}`, said);
+            return;
+          }
           const wide = widthAsked(options);
           const drawn = part ?? { ...drawnOf(state), molecules3d: carriedOf(state), undrawn: notDrawnOn(state, EVERYWHERE) };
           if (kind === "pdf") {

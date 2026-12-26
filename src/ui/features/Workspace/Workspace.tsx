@@ -373,7 +373,9 @@ import PresentLayer from "./presenting/PresentLayer";
 import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
-import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
+import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper, COLUMN_CHOICES, columnAt, isColumn } from "./presenting/printFrames";
+import { ROOM_MM } from "./presenting/columnFrame";
+import { columnDrawn, columnSaid } from "./presenting/columnPicture";
 import { partDrawn } from "./presenting/partPdf";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
@@ -2296,10 +2298,12 @@ function WorkspaceContent({
 
   // (a slide right-clicked: the selection it is among, where that draws anything - else, the slide alone being a frame, what lies on it)
   const exportOnSlide = (id: number | null | undefined) => {
-    const taken = clip.part();
-    if (taken && draws(taken.part)) return taken;
     const st = store.getState();
     const slide = st.slides.find((x) => x.id === id);
+    // (a column: itself, at its own width, whatever is selected with it)
+    if (slide && isColumn(slide.paper)) return slideExport(st, slide, styleOf(st.docStyle));
+    const taken = clip.part();
+    if (taken && draws(taken.part)) return taken;
     return slide ? slideExport(st, slide, styleOf(st.docStyle)) : null;
   };
 
@@ -2685,9 +2689,11 @@ function WorkspaceContent({
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
+              if (exporting.part.part.column) return Promise.resolve(columnDrawn(exporting.part.part.column));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
               return id === "pdf" ? partDrawn(exporting.part.part, state, style, learnPrinting) : pictureDrawn(exporting.part.part, state, style);
             }}
+            ownWidth={exporting.part.part.column && columnSaid(exporting.part.part.column)}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
@@ -2841,6 +2847,8 @@ function WorkspaceContent({
               }
               // (a print frame, A4 standing, its middle where Quick Add was opened: presenting/printFrames)
               else if (what === "print") st.addSlide(frameOfPaper({ size: FIRST_PAPER }, at, pointOfStyle(st.docStyle)));
+              // (a journal's column, a single one and empty: its height what is then put in it asks for)
+              else if (what === "column") st.addSlide(columnAt(COLUMN_CHOICES[0], at, ROOM_MM, pointOfStyle(st.docStyle)));
               // (a conversation's frame, empty, in free room nearest where Quick Add was opened: what lies inside it is what it sees, and
               //  the chemist puts things in - store/slices/conversationsSlice `freeFrame`. Not read in the column: a conversation is read
               //  there only when it is opened there, as a PDF is - a double-click on its tab or card, or *Read* on its menu)
@@ -3271,7 +3279,7 @@ function WorkspaceContent({
             return {
               paper: f.paper,
               onPaper: (paper: Paper) => {
-                // (the frame made that paper about its middle: its size the paper's at the page's scale)
+                // (the frame made that paper about its middle: its size the paper's at the page's scale; or a column, as high as what is in it)
                 const g = withPaper(f, paper, pointOfStyle(st.docStyle));
                 st.updateSlide(f.id, { w: g.w, h: g.h, paper: g.paper });
               },

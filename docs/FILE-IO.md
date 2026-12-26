@@ -1469,7 +1469,8 @@ As this part of step 5 was built (#155, from main beside step 3):
     0.48 pt." - the style's own sizes times the factor, and the smallest
     letters on the page where some are smaller than the labels
     (`fileActions.ts` `pictureDrawn` measures them, by the layout the file is
-    made from).
+    made from). A column of the page has a width of its own, which *Width*
+    says with nothing to choose (docs/PRESENTING.md, *A column*).
     - An SVG so made is the one *As drawn* writes but for the width and
       height it says (`sizedSvg`): its view and everything in it are the
       same. Molecules in 3D, which are pixels in it, are drawn again at the
@@ -1670,6 +1671,8 @@ work.meno (zip)
   listed among them with its `paper` - its `size`, `a4` or `letter`, and
   `landscape: true` where it lies on its side - its width and height its
   paper's at the workspace's point (docs/PRESENTING.md, *Print frames*);
+  or, a journal's column, `paper` is its `width` in millimetres, 10 to 2000,
+  and its height is what was in it as it was saved;
   a paper that does not read leaves a slide, and a file from before print
   frames has none. A slide's `steps` (docs/PRESENTING.md, *Steps*) are in
   the order they happen, each with its `things`, its `motion` (`in`, `out`

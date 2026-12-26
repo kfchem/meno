@@ -337,7 +337,7 @@ function Invoke-MenoQuickAdd {
     param(
         [Parameter(Mandatory)] [int] $X,
         [Parameter(Mandatory)] [int] $Y,
-        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Projections", "Conversation", "Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame", "Pen", "Chair", "Haworth ring", "Newman projection", "Calculations")] [string] $Item,
+        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Projections", "Conversation", "Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame", "Column print frame", "Pen", "Chair", "Haworth ring", "Newman projection", "Calculations")] [string] $Item,
         [int] $CalcRows = 1,
         [int] $CalcMost = 4,
         [switch] $Pen,
@@ -345,7 +345,7 @@ function Invoke-MenoQuickAdd {
     )
     # (as QuickAdd.tsx's ROW has them, the Calculations button after them; and the rows Scheme, Marks and Projections open)
     $row = @("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Projections", "Conversation")
-    $scheme = @("Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame")
+    $scheme = @("Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame", "Column print frame")
     $marks = @("Rectangle", "Ellipse", "Line", "Pen")
     $projections = @("Chair", "Haworth ring", "Newman projection")
     $null = $Pen

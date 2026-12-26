@@ -19,7 +19,10 @@ import ScrollRail from "../../controls/ScrollRail";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
+import { TypedWidth } from "./ExportSize";
+import { readWidth } from "../../../lib/picture/askedWidth";
+import { COLUMN_LEAST, COLUMN_MOST, isColumn } from "./presenting/printFrames";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, columnChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -1518,11 +1521,26 @@ export default function PartMenu({
         ]
       : target.kind === "slide" && printFrame
       ? [
-          // (what lies in it printed; its paper - one row, the four easing open under it; what lies on it selected)
+          // (what lies in it printed; its paper - one row, the four easing open under it; a journal's column instead, its widths and one
+          //  typed under theirs; what lies on it selected)
           { name: "Print…", keys: "", run: printFrame.onPrint },
           del("Delete print frame"),
           choiceItem(paperChoice(printFrame)),
+          choiceItem(columnChoice(printFrame), {
+            more: (shut) => (
+              <TypedWidth
+                done={(said) => {
+                  const width = readWidth(said);
+                  if (width == null || width < COLUMN_LEAST || width > COLUMN_MOST) return;
+                  printFrame.onPaper({ width });
+                  shut();
+                }}
+              />
+            ),
+          }),
           { name: "Select what is on it", keys: "", run: printFrame.onSelectOn },
+          // (a column written at its own width: presenting/columnPicture)
+          ...(onExport && isColumn(printFrame.paper) ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ]
       : target.kind === "slide" && slide
       ? [

@@ -739,6 +739,16 @@ describe("the menu of a picture, a film, a text's sheet, a slide and writing by 
     expect(menu(target({ kind: "slide", id: 1, selection: "here" }), { slide: { ...slide, standard: true } }).chosen).toEqual({ Shape: "4:3" });
   });
 
+  it("a print frame: its paper in one row and a journal's column in the next, the one it is said; printed and exported", () => {
+    const frame = { onPaper: none, onPrint: none, onSelectOn: none };
+    const at = target({ kind: "slide", id: 1, selection: "here" });
+    const m = menu(at, { printFrame: { ...frame, paper: { width: 178 } }, onExport: none });
+    expect(m.listed).toEqual(["Print…", "Paper", "Column", "Select what is on it", "Export…"]);
+    expect(m.chosen).toEqual({ Paper: "", Column: "178 mm" });
+    const paper = menu(at, { printFrame: { ...frame, paper: { size: "a4" } }, onExport: none });
+    expect([paper.chosen, paper.listed.includes("Export…")]).toEqual([{ Paper: "A4 portrait", Column: "" }, false]);
+  });
+
   it("writing by hand: its colour, cut, copied and deleted, as icons", () => {
     const m = menu(target({ kind: "ink", id: 1, selection: "here" }), { onColour: none, onExport: none });
     expect(m.rows).toEqual([["Colour…", "Cut", "Copy", "Delete writing"]]);

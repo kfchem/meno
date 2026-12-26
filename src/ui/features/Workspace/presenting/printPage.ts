@@ -23,7 +23,7 @@ import { selectedBox } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
 import { notDrawnOn } from "./notDrawn";
-import { boxOfFrame, meet, named, paperPt, type Name } from "./printFrames";
+import { boxOfFrame, framePt, isColumn, meet, named, type Name } from "./printFrames";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
@@ -59,15 +59,15 @@ export const draws = (part: Drawn): boolean =>
 /**
  * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws
  * nothing - as `frameContents` finds it, but each structure whole, one with an atom on the slide, and none beside it: what is written may be a
- * file of a compound, which half a structure is not. With the ids of its molecules in 3D; null where nothing there would be drawn.
+ * file of a compound, which half a structure is not - but a column says that it is one, and its pictures are its own page (./columnPicture). With the ids of its molecules in 3D; null where nothing there would be drawn.
  */
-export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
+export function slideExport(st: EditorState, f: Slide, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
   const { part: taken } = lyingIn(st, f, style, true);
   if (!taken || !draws(taken.part)) return null;
   // (and the PDFs lying on it, which a PDF of it has, and what no picture has a drawing of: said, where what is written leaves them out)
   const pdfs = st.pdfs.filter((p) => pagesShown(p, f).length);
   const undrawn = notDrawnOn(st, f);
-  return { ...taken, part: { ...taken.part, ...(pdfs.length ? { pdfs } : {}), ...(undrawn.length ? { undrawn } : {}) } };
+  return { ...taken, part: { ...taken.part, ...(pdfs.length ? { pdfs } : {}), ...(undrawn.length ? { undrawn } : {}), ...(isColumn(f.paper) ? { column: { ...f, paper: f.paper } } : {}) } };
 }
 
 /** What a copy would take of the drawing lying in the frame `f` - its structures' atoms in it and a little beyond, for what a picture cuts at its edge, or `whole` structures, those with an atom in it - and whether something of the page's meets it. */
@@ -144,7 +144,7 @@ export function inPlace(svg: string): string {
  * frame is an empty page. (`size`: a slide's, which has no paper.)
  */
 export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, laid: readonly (Laid | string)[], size?: readonly [number, number]): string {
-  const [w, h] = size ?? (f.paper ? paperPt(f.paper) : [f.w, f.h]);
+  const [w, h] = size ?? (f.paper ? framePt({ ...f, paper: f.paper }) : [f.w, f.h]);
   const b = boxOfFrame(f);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" class="meno-paper" width="${num(w)}pt" height="${num(h)}pt" viewBox="${num(b.x0)} ${num(-b.y1)} ${num(f.w)} ${num(f.h)}" preserveAspectRatio="xMidYMid meet" overflow="hidden">` +
