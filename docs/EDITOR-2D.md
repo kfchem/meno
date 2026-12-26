@@ -192,9 +192,16 @@ and in particular:
     on the side it was drawn on, syn or anti (lib/chem/perception/allylEnds,
     `chem/allylEnds` `allylEndsKept`): turned about the end carbon where the
     layout put it on the other, an anti group of more than one atom 30 degrees
-    off the end's bond, clear of the metal. One drawn on the line of that bond
-    has no side given and stays on the line; so is one of a SMILES that states
-    none, and the notice of a typed SMILES counts it: *1 allyl end not
+    off the end's bond, clear of the metal. A group drawn on the line of that
+    bond, or on a wavy bond wherever it is, has no side given, as a double
+    bond's has none. Clean-up, a typed SMILES that states none and a file with
+    no coordinates draw it at 120 degrees, where a syn one goes, on a wavy bond
+    from the end carbon (`allylEndsWavy`; Brecher 2006, ST-4.4) - the one bond
+    of an end with one group, its hydrogen drawn or not; both of an end with
+    two unlike groups. A wavy bond says as much of the atom at its other end:
+    where that is a stereocentre given, or an end of a double bond given, the
+    group is drawn straight on instead. A wavy bond the chemist drew stays as
+    it is. The notice of a typed SMILES counts the end: *1 allyl end not
     specified* - never as a double bond too, whichever of the allyl's two
     bonds is drawn double. A drawing made from 3D has the side its places
     show. *Copy as SMILES* has no mark for it, and says the end's atom is left

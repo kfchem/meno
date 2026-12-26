@@ -3048,7 +3048,8 @@ round, as elements either).
   η3-allyl, once laid out, posed with its middle carbon away from the
   metal and its delocalisation curve inside it, one whose three carbons
   came out in a line bent to 120 degrees first, EDITOR-2D.md *An
-  η3-allyl*; where a group on its end then lies within 0.8 of a bond of
+  η3-allyl*, an end no side is given of laid out as a syn one
+  (`inputLaid`) and its group's bond drawn wavy; where a group on its end then lies within 0.8 of a bond of
   what else the metal holds - cinnamyl's phenyl, of a phosphine - the
   allyl is turned over about the metal's line, unless a wedge or a depth
   is on it, and the metal's two other ligands are set back from it by up

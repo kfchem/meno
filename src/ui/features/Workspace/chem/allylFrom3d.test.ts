@@ -44,6 +44,24 @@ describe("an allyl on a metal in 3D", () => {
       expect(allylEndsNotGiven(laid.model)).toEqual([]);
     }
   });
+  it("one whose places show neither side is drawn open, on a wavy bond", async () => {
+    // (all that hangs from the end turned a quarter round its bond to the middle: the methyl over the plane of the three, the hydrogen under it)
+    const m = allylIn3d([[0, "syn"]]);
+    const hung = new Set([0]);
+    for (const i of hung) for (const { a1, a2 } of m.bonds) for (const [p, q] of [[a1, a2], [a2, a1]]) if (p === i && q !== 1 && m.atoms[q].el !== "Pd") hung.add(q);
+    const [o, e] = [m.atoms[0], m.atoms[1]];
+    const l = Math.hypot(e.x - o.x, e.y - o.y);
+    const [ux, uy] = [(e.x - o.x) / l, (e.y - o.y) / l];
+    const turned = { ...m, atoms: m.atoms.map((a, i) => {
+      if (!hung.has(i)) return a;
+      const [x, y] = [a.x - o.x, a.y - o.y];
+      const [along, off] = [x * ux + y * uy, y * ux - x * uy];
+      return { ...a, x: o.x + along * ux + a.z * uy, y: o.y + along * uy - a.z * ux, z: off };
+    }) };
+    const { model, input } = formulaRead(turned.atoms, turned.bonds, flat(turned));
+    const laid = await unplacedLaidOut({ model, input }, style);
+    expect([sides(laid.model), allylEndsNotGiven(laid.model).length, laid.model.bonds.filter((b) => b.stereo === "wavy").length]).toEqual([[], 1, 1]);
+  });
   it("a side given is drawn where a ligand is written by its name too", async () => {
     const { model } = smilesUnplaced("C[CH]1[CH]2[CH2][Pd+]12(<-P(C3CCCCC3)(C3CCCCC3)C3CCCCC3)<-P(C1CCCCC1)(C1CCCCC1)C1CCCCC1");
     for (const side of ["syn", "anti"] as const) {

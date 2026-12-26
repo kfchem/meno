@@ -6,20 +6,21 @@ import { styleOf } from "../../../../lib/chem/style";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
-import { allyl, type Drawn, mirrored, turned } from "./allylEnds.fixture";
+import { allyl, type Drawn, mirrored, turned, waved } from "./allylEnds.fixture";
 import { structureFromSmiles } from "./fromSmiles";
+import { inputLaid, layoutJob } from "./engineLayout";
 import { allylChain } from "./eta";
 import { cleanUp } from "./cleanUp";
-import { identityInputOf, identityOfDrawn } from "./identityOf";
+import { allylEndsNotGiven, identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
 
-async function cleaned(m: Model): Promise<Model> {
+async function cleaned(m: Model, options = CLEAN_UP_DEFAULTS): Promise<Model> {
   const doc = createWorkspaceDocument();
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   doc.edit("draw", (d) => ({ ...d, model: m, nextId: 5000 }));
   const ids = m.atoms.map((a) => a.id);
   store.getState().setSel({ atoms: new Set(ids), bonds: new Set() });
-  await cleanUp(store, ids, CLEAN_UP_DEFAULTS, { part: store.getState().sel } as never);
+  await cleanUp(store, ids, options, { part: store.getState().sel } as never);
   return store.getState().model;
 }
 const text = (m: Model) => identityOfDrawn(m).text;
@@ -54,6 +55,122 @@ describe("an allyl typed as a SMILES", () => {
     expect(sides(m)).toEqual(want);
     expect(text(await cleaned(m))).toBe(text(m));
   });
+});
+
+/** Each wavy bond of `m`: whether it starts at an allyl's end; its angle there to the middle carbon, in degrees; and whether its group is further from the metal than that end. */
+const waves = (m: Model) =>
+  m.bonds.flatMap((b) => {
+    if (b.stereo !== "wavy") return [];
+    const at = (id: number) => m.atoms.find((a) => a.id === id)!;
+    const chains = m.bonds.flatMap((x) => (x.endpoints?.length === 3 ? [allylChain(x, m.bonds)!] : []));
+    const [end, group] = [at(b.narrow!), at(b.narrow === b.a ? b.b : b.a)];
+    const chain = chains.find((c) => c[0] === end.id || c[2] === end.id);
+    if (!chain) return ["not at an end"];
+    const middle = at(chain[1]);
+    const d = Math.abs(Math.atan2(group.y - end.y, group.x - end.x) - Math.atan2(middle.y - end.y, middle.x - end.x)) * (180 / Math.PI);
+    const metal = m.atoms.filter((a) => a.el === "Pd").sort((p, q) => Math.hypot(p.x - end.x, p.y - end.y) - Math.hypot(q.x - end.x, q.y - end.y))[0];
+    const far = (a: { x: number; y: number }) => Math.hypot(a.x - metal.x, a.y - metal.y);
+    return [`${Math.round(Math.min(d, 360 - d))} ${far(group) > far(end) ? "clear" : "beside"}`];
+  });
+const typedAs = async (smiles: string) => (await structureFromSmiles(smiles, styleOf(createWorkspaceDocument().getState().style))) as unknown as Model;
+
+describe("an allyl's end no side is given of is drawn with its group at 120 degrees on a wavy bond", () => {
+  const ONE = ["120 clear"];
+  it.each([
+    ["crotyl", "C[CH]1[CH]2[CH2][Pd]12Cl", ONE, "", 1],
+    ["crotyl, its bond to the middle double", "C[CH]1=[CH]2[CH2][Pd]12Cl", ONE, "", 1],
+    ["crotyl beside a phosphine", "C[CH]1[CH]2[CH2][Pd]12(Cl)P(C)(C)C", ONE, "", 1],
+    ["1-ethylallyl", "CC[CH]1[CH]2[CH2][Pd]12Cl", ONE, "", 1],
+    ["cinnamyl", "c1ccccc1[CH]2[CH]3[CH2][Pd]23Cl", ONE, "", 1],
+    ["cinnamyl beside a phosphine", "c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(C)(C)C", ONE, "", 1],
+    ["1,3-diphenylallyl, neither", "[CH]1(c3ccccc3)[CH]2[CH](c3ccccc3)[Pd]12Cl", ["120 clear", "120 clear"], "", 2],
+    ["1,3-diphenylallyl, one given anti", "[CH]1(/c3ccccc3)=[CH]2/[CH](c3ccccc3)[Pd]12Cl", ONE, "anti", 1],
+    ["1,3-diphenylallyl, one given syn", "[CH]1(/c3ccccc3)=[CH]2\\[CH](c3ccccc3)[Pd]12Cl", ONE, "syn", 1],
+    ["crotyl dimer", "C[CH]1[CH]2[CH2][Pd]123Cl[Pd]45(Cl3)[CH2][CH]4[CH]5C", ["120 clear", "120 clear"], "", 2],
+    ["two unlike groups on one end", "C[C]1(CC)[CH]2[CH2][Pd]12Cl", ["120 beside", "120 clear"], "", 1],
+    ["two unlike groups, their double bond drawn", "C[C]1(CC)=[CH]2[CH2][Pd]12Cl", ["120 beside", "120 clear"], "", 1],
+    ["syn-crotyl", "C/[CH]1=[CH]2/[CH2][Pd]12Cl", [], "syn", 0],
+    ["anti-crotyl", "C/[CH]1=[CH]2\\[CH2][Pd]12Cl", [], "anti", 0],
+    ["3-methylbut-2-enyl", "C[C]1(C)[CH]2[CH2][Pd]12Cl", [], "anti,syn", 0],
+    ["cyclohexenyl", "[CH]12[CH]3[CH](CCC1)[Pd]23Cl", [], "anti,anti", 0],
+    ["allyl", "[CH2]1[CH]2[CH2][Pd]12Cl", [], "", 0],
+  ])("%s typed: %s", async (_name, smiles, wavy, told, open) => {
+    const m = await typedAs(smiles);
+    for (const drawn of [m, await cleaned(m)]) {
+      expect(waves(drawn).sort()).toEqual(wavy);
+      expect(sides(drawn).join()).toBe(told);
+      expect(allylEndsNotGiven(drawn)).toHaveLength(open);
+      expect(drawn.bonds.some((b) => b.stereo === "either")).toBe(false);
+    }
+  });
+
+  const drawn: [string, Drawn, string[]][] = [
+    ["crotyl", { groups: [[0, "line", "C"]] }, ONE],
+    ["crotyl by three lines", { groups: [[0, "line", "C"]], form: "lines" }, ONE],
+    ["cinnamyl", { groups: [[2, "line", "Ph"]] }, ONE],
+    ["with its hydrogen drawn", { groups: [[0, "syn", "C"], [0, "syn", "H"]] }, ONE],
+    ["1,3-diphenylallyl, neither", { groups: [[0, "line", "Ph"], [2, "line", "Ph"]] }, ["120 clear", "120 clear"]],
+    ["1,3-diphenylallyl, one given", { groups: [[0, "syn", "Ph"], [2, "line", "Ph"]] }, ONE],
+  ];
+  it.each(drawn)("%s drawn straight on, cleaned up: again, nothing moves", async (_name, o, wavy) => {
+    const m = allyl(o);
+    const once = await cleaned(m);
+    expect(waves(once)).toEqual(wavy);
+    expect(text(once)).toBe(text(m));
+    const again = await cleaned(once);
+    expect(again.bonds.map((b) => [b.id, b.stereo, b.narrow])).toEqual(once.bonds.map((b) => [b.id, b.stereo, b.narrow]));
+    again.atoms.forEach((a, i) => expect(Math.hypot(a.x - once.atoms[i].x, a.y - once.atoms[i].y)).toBeLessThan(0.01));
+  });
+
+  it("one the chemist drew wavy stays so, wherever its group was and whichever end the wavy line starts at", async () => {
+    const line = text(allyl({ groups: [[0, "line", "C"]] }));
+    for (const side of ["syn", "anti"] as const)
+      for (const from of ["end", "group"] as const) {
+        const m = waved(allyl({ groups: [[0, side, "C"]] }), [500], from);
+        const once = await cleaned(m);
+        expect(once.bonds.filter((b) => b.stereo === "wavy").map((b) => [b.id, b.narrow])).toEqual([[500, m.bonds.find((b) => b.id === 500)!.narrow]]);
+        expect(text(once)).toBe(line);
+      }
+  });
+
+  it("beside a triphenylphosphine written by its name, and drawn out", async () => {
+    const m = withPhosphine(allyl({ groups: [[2, "line", "Ph"]] }));
+    const named: Model = { atoms: m.atoms.flatMap((a) => (a.id > 301 ? [] : [a.id === 301 ? { ...a, el: "PPh3" } : a])), bonds: m.bonds.filter((b) => b.a !== 301) };
+    for (const labels of ["kept", "drawnOut"] as const) {
+      const once = await cleaned(named, { ...CLEAN_UP_DEFAULTS, labels });
+      expect(once.atoms.some((a) => a.el === "PPh3")).toBe(labels === "kept");
+      expect(waves(once)).toEqual(ONE);
+      expect(text(labelsDrawnOut(once))).toBe(text(labelsDrawnOut(named)));
+    }
+  });
+
+  it.each([
+    ["a stereocentre given", "C[C@H](O)[CH]1[CH]2[CH2][Pd]12Cl"],
+    ["the other hand of it", "C[C@@H](O)[CH]1[CH]2[CH2][Pd]12Cl"],
+    ["a double bond given", "C/C=C/[CH]1[CH]2[CH2][Pd]12Cl"],
+    ["the double bond's other form", "C/C=C\\[CH]1[CH]2[CH2][Pd]12Cl"],
+  ])("but straight on beside %s, which a wavy bond would unsay", async (_name, smiles) => {
+    const m = await typedAs(smiles);
+    const { input } = identityInputOf(m);
+    expect([waves(m), allylEndsNotGiven(m).length, input.atoms.filter((a) => a.tetra).length + input.bonds.filter((b) => b.stereo).length]).toEqual([[], 1, 1]);
+    const once = await cleaned(m);
+    expect(waves(once)).toEqual([]);
+    expect(text(once)).toBe(text(m));
+  });
+});
+
+it("the layout is given an open end's double bond as trans, and an end with a side as it is drawn", () => {
+  const given = (o: Drawn) => {
+    const m = allyl(o);
+    const job = layoutJob(m);
+    return [job.input, inputLaid(job, m)].map(({ bonds }) => bonds.flatMap((b) => (b.stereo ? [b.stereo.cis ? "cis" : "trans"] : [])).join());
+  };
+  for (const form of ["star", "lines"] as const) {
+    expect(given({ groups: [[0, "line", "C"]], form })).toEqual(["", "trans"]);
+    const [drawn, laid] = given({ groups: [[0, "anti", "C"]], form });
+    expect(laid).toBe(drawn);
+  }
+  expect(given({ groups: [[0, "anti", "C"], [2, "line", "C"]] })).toEqual(["cis", "cis"]);
 });
 
 describe("Clean up keeps the side of a group on an allyl's end", () => {

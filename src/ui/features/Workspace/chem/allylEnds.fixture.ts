@@ -95,6 +95,8 @@ export function allyl(o: Drawn = {}): Model {
   return { atoms, bonds };
 }
 
+/** `m` with the bonds `ids` wavy, from the allyl's end or from the group. */
+export const waved = (m: Model, ids: readonly number[] = [500], from: "end" | "group" = "end"): Model => ({ ...m, bonds: m.bonds.map((b) => (ids.includes(b.id) ? { ...b, stereo: "wavy", narrow: from === "end" ? b.a : b.b } : b)) });
 export const mirrored = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: -a.x })) });
 export const turned = (m: Model, deg: number): Model => {
   const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];

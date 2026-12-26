@@ -604,7 +604,7 @@ Where the drawing does not say, the step says so and does not guess:
   plain lines to a metal, which may have been meant for an alkene: *1 with a
   C=C on a metal read as an alkyne complex (an alkene: one line to the middle
   of the C=C, or dashed lines)*; and one with a group on the end of an allyl
-  on a metal drawn on neither side: *1 with an allyl's syn or anti not given*
+  on a metal drawn on neither side, or on a wavy bond: *1 with an allyl's syn or anti not given*
   (`chem/identityOf` `allylEndsNotGiven`). A structure with an R, or with a label
   Meno does not know, is kept and counted as not checked. Zinc, cadmium and mercury are counted as a
   main-group metal is, and an atom bonded to a metal that donors coordinate is

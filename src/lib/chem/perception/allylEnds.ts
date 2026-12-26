@@ -12,7 +12,10 @@
  * - The side of a group (`allylSides`) is read from where the atoms are, on the page or with depth: by the turn of the group about the
  *   end's bond to the middle, against the other end's. Within about twelve degrees of the line of that bond, or square to the plane of the
  *   three, it is on neither side. Of an end with a hydrogen or a second group drawn, the one that is on a side tells the other's; two on one
- *   side tell nothing. What is not told is not given: never one of the two.
+ *   side tell nothing. Nor does an end with a wavy bond to a group of it, wherever the group is, or its bond to the middle a double bond
+ *   of either configuration: as of a double bond (./stereo/from2d). What is not told is not given: never one of the two.
+ * - Drawn, an end whose side is not given has its group at the usual angle on a wavy bond (`allylEndsWavy`), as a double bond's is
+ *   (layout2d `unspecifiedDoubles`; Brecher 2006, ST-4.4).
  * - As identity compares them (`allylsShared`): the ligand on its star, its two bonds of one kind, a charge drawn on an end the middle's;
  *   and the bond to each group of an end says its side (`ChemBond.allyl`) where that sets something - not where the end's bond is in a
  *   ring that holds it (cyclohexenyl: anti by its ring), nor where the end's two groups are alike (the methyls of a 3-methylbut-2-enyl).
@@ -31,7 +34,8 @@ import type { SymmetryInput } from "./symmetry";
 export type AllylSide = "syn" | "anti";
 /** An allyl bound by its three carbons: its metal, the chain - an end, the middle, the other end - and the star it is bound through, where one stands for all three. */
 export type BoundAllyl = { metal: number; chain: readonly [number, number, number]; star?: number };
-type Bound = { atoms: readonly { el: string; pi?: readonly number[] }[]; bonds: readonly { a: number; b: number; order: number }[] };
+/** (`either`: a wavy bond, or a double bond of either configuration - ./stereo/from2d `DrawnBond`.) */
+type Bound = { atoms: readonly { el: string; pi?: readonly number[] }[]; bonds: readonly { a: number; b: number; order: number; either?: boolean }[] };
 
 /** The neighbours of each atom. */
 function aroundOf(g: Bound): number[][] {
@@ -98,6 +102,13 @@ export function sideAt(end: Place, middle: Place, other: Place, group: Place): A
   return Math.abs(turn) < OFF_SQUARE ? null : turn > 0 ? "anti" : "syn";
 }
 
+/** The groups on an allyl's `end`, its hydrogens drawn with them: each one's bond, by its place, and its atom. */
+const groupsOn = (g: Bound, metal: number, end: number, middle: number): { k: number; i: number }[] =>
+  g.bonds.flatMap((b, k) => {
+    const i = b.a === end ? b.b : b.b === end ? b.a : -1;
+    return i < 0 || i === end || i === middle || i === metal || g.atoms[i].pi ? [] : [{ k, i }];
+  });
+
 /** The side of each group on an end of each allyl of `g`, its atoms at `at`: by the group's bond, where the drawing tells it. */
 export function allylSides(g: Bound, at: (i: number) => Place): Map<number, AllylSide> {
   const out = new Map<number, AllylSide>();
@@ -106,11 +117,9 @@ export function allylSides(g: Bound, at: (i: number) => Place): Map<number, Ally
   const opposite = (s: AllylSide | null): AllylSide | null => (s === "syn" ? "anti" : s === "anti" ? "syn" : null);
   for (const { metal, chain } of allyls)
     for (const [end, middle, other] of [chain, [chain[2], chain[1], chain[0]] as const]) {
-      const groups = g.bonds.flatMap((b, k) => {
-        const i = b.a === end ? b.b : b.b === end ? b.a : -1;
-        return i < 0 || i === middle || i === metal || g.atoms[i].pi ? [] : [{ k, side: sideAt(at(end), at(middle), at(other), at(i)) }];
-      });
+      const groups = groupsOn(g, metal, end, middle).map(({ k, i }) => ({ k, side: sideAt(at(end), at(middle), at(other), at(i)) }));
       if (!groups.length || groups.length > 2) continue;
+      if (groups.some(({ k }) => g.bonds[k].either) || g.bonds.some((b) => b.either && ((b.a === end && b.b === middle) || (b.b === end && b.a === middle)))) continue;
       const [p, q] = groups;
       if (!q) {
         if (p.side) out.set(p.k, p.side);
@@ -136,6 +145,15 @@ export function allylDoubles(g: Bound, sides: ReadonlyMap<number, AllylSide>): M
       if (double >= 0 && group) out.set(double, { refs: g.bonds[double].a === end ? [group.i, other] : [other, group.i], cis: group.side === "anti" });
     }
   return out;
+}
+
+/**
+ * `g` as it is laid out: a double bond drawn at an allyl's end whose side is to be drawn open (`allylEndsWavy`) trans, as at a syn end -
+ * where its wavy bond goes - so that the whole is laid out round the group's place, not turned to it after.
+ */
+export function allylEndsLaid<G extends Bound & { bonds: readonly ChemBond[] }>(g: G, sides: ReadonlyMap<number, AllylSide>, centres: ReadonlySet<number>, stated: ReadonlySet<number>): G {
+  const open = allylDoubles(g, new Map([...allylEndsWavy(g, sides, centres, stated).keys()].map((k) => [k, "syn" as const])));
+  return open.size ? { ...g, bonds: (g.bonds as readonly ChemBond[]).map((b, k) => (open.has(k) ? { ...b, stereo: open.get(k)! } : b)) } : g;
 }
 
 /** `g` with each allyl bound to a metal in the one form identity compares it in (see the file's header); `g` itself where none is. */
@@ -189,6 +207,29 @@ function sidesSetting(g: SymmetryInput, allyls: readonly BoundAllyl[]): { end: n
 export function allylEndsSet(g: Bound & { bonds: readonly ChemBond[] }, sides: ReadonlyMap<number, AllylSide>): Set<number> {
   const said = { atoms: g.atoms, bonds: g.bonds.map((b, k) => (sides.has(k) ? { ...b, allyl: sides.get(k)! } : b)) } as SymmetryInput;
   return new Set(sidesSetting(said, allylsBound(g)).map((x) => x.end));
+}
+
+/**
+ * The bonds to draw wavy where an allyl's end is not given a side in `g`, by their places, each with its end's carbon, where the wavy line
+ * starts: the bond to the end's group, its hydrogens aside; of two, both. One drawn wavy already says it. A wavy bond says as much of
+ * what is at its other end (./stereo/from2d), so there is none to an atom in `stated` - a centre, or an end of a double bond, whose
+ * configuration is given - nor one that has a side, nor to another allyl's end that has one, and none at an allyl with such a centre at one of its carbons
+ * (`centres`): an end with no other group is drawn with it straight on.
+ */
+export function allylEndsWavy(g: Bound & { bonds: readonly ChemBond[] }, sides: ReadonlyMap<number, AllylSide>, centres: ReadonlySet<number>, stated: ReadonlySet<number>): Map<number, number> {
+  const out = new Map<number, number>();
+  const set = allylEndsSet(g, sides);
+  const sided = new Set([...sides.keys()].flatMap((k) => [g.bonds[k].a, g.bonds[k].b]));
+  for (const { metal, chain } of allylsBound(g)) {
+    if (chain.some((i) => centres.has(i))) continue;
+    for (const end of [chain[0], chain[2]]) {
+      const on = groupsOn(g, metal, end, chain[1]);
+      if (!set.has(end) || on.some(({ k }) => g.bonds[k].either)) continue;
+      const heavy = on.filter(({ i }) => elementOf(g.atoms[i].el) !== "H");
+      for (const { k, i } of heavy.length ? heavy : on) if (g.bonds[k].order === 1 && !centres.has(i) && !stated.has(i) && !sided.has(i)) out.set(k, end);
+    }
+  }
+  return out;
 }
 
 /** The end carbons of `g`'s allyls a side sets something at and none is given: not of an allyl with a centre given at one of its carbons, which is left as it is drawn. */

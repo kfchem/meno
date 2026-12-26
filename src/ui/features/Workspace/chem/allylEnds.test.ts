@@ -1,10 +1,10 @@
 /** Which side of an allyl on a metal a group on its end is, as drawn, and the compounds that makes: answers worked out by hand. */
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { allylsBound, sideAt } from "../../../../lib/chem/perception/allylEnds";
+import { allylEndsWavy, allylsBound, sideAt } from "../../../../lib/chem/perception/allylEnds";
 import { drawnWritten, smilesToCopy } from "./drawnSmiles";
 import { identityInputOf, identityOfDrawn } from "./identityOf";
-import { allyl, type Drawn, mirrored, renumbered, turned } from "./allylEnds.fixture";
+import { allyl, type Drawn, mirrored, renumbered, turned, waved } from "./allylEnds.fixture";
 
 const text = (m: Model) => identityOfDrawn(m).text;
 const same = (p: Drawn, q: Drawn) => text(allyl(p)) === text(allyl(q));
@@ -39,6 +39,23 @@ describe("a group on an allyl's end is read from the drawing", () => {
   it("told by the hydrogen drawn beside it, and by neither where both are on one side", () => {
     expect(read({ groups: [[0, "line", "C"], [0, "anti", "H"]] })).toEqual(["syn", "anti"]);
     expect(read({ groups: [[0, "syn", "C"], [0, "syn", "H"]] })).toEqual(["-", "-"]);
+  });
+  it("and by neither where its bond is wavy, wherever the group is and whichever end the wavy line starts at", () => {
+    for (const side of [syn, anti])
+      for (const form of ["star", "lines", "half"] as const)
+        for (const orders of [[2, 1], [1, 2], [1, 1]] as const)
+          for (const from of ["end", "group"] as const) expect(read({ groups: [side], form, orders }, (m) => waved(m, [500], from)), `${side[1]} ${form} ${orders} ${from}`).toEqual(["-"]);
+    // (the other end keeps its own; a wavy bond to one of two groups, or to the hydrogen, says it of both)
+    expect(read({ groups: [syn, [2, "anti", "C"]] }, waved)).toEqual(["-", "anti"]);
+    expect(read({ groups: [[0, "syn", "Et"], [0, "anti", "C"]] }, (m) => waved(m, [501]))).toEqual(["-", "-"]);
+    expect(read({ groups: [syn, [0, "anti", "H"]] }, (m) => waved(m, [501]))).toEqual(["-", "-"]);
+    // (and one on the middle carbon's group says nothing of the ends)
+    expect(read({ groups: [syn, [1, "syn", "C"]] }, (m) => waved(m, [501]))).toEqual(["syn", "-"]);
+  });
+  it("nor where the double bond drawn at its end is of either configuration", () => {
+    const either = (order: number) => (m: Model): Model => ({ ...m, bonds: m.bonds.map((b) => (b.order === order && b.a <= 3 && b.b <= 3 ? { ...b, stereo: "either" } : b)) });
+    expect(read({ groups: [syn, [2, "syn", "C"]] }, either(2))).toEqual(["-", "syn"]);
+    expect(read({ groups: [syn, [2, "syn", "C"]], orders: [1, 2] }, either(2))).toEqual(["syn", "-"]);
   });
   it("only where the three carbons are on one metal and nothing beside them", () => {
     expect(read({ groups: [syn], form: "none" })).toEqual(["-"]);
@@ -120,11 +137,67 @@ describe("one compound where the side sets nothing", () => {
   });
 });
 
+it("the bond to draw wavy where no side is given: to the end's group, but where that would unsay a configuration given", () => {
+  // (a palladium 0; its allyl 1, 2, 3 on a star 4; a methyl 5 on 1)
+  const g = { atoms: ["Pd", "C", "C", "C", "*", "C"].map((el, i) => ({ el, hs: 0, ...(i === 4 ? { pi: [1, 2, 3] } : {}) })), bonds: [[0, 4], [1, 2], [2, 3], [5, 1]].map(([a, b]) => ({ a, b, order: 1 })) };
+  const wavy = (centres: number[], doubles: number[], syn = false) => [...allylEndsWavy(g, new Map(syn ? [[3, "syn"]] : []), new Set(centres), new Set(doubles))];
+  expect(wavy([], [])).toEqual([[3, 1]]);
+  expect(wavy([], [], true)).toEqual([]);
+  for (const [centres, doubles] of [[[5], []], [[], [5]], [[1], []], [[3], []]]) expect(wavy(centres, doubles), `${centres} ${doubles}`).toEqual([]);
+  // (the allyl's own double bond, its other end's cis or trans given, is none of these)
+  expect(wavy([], [2, 3])).toEqual([[3, 1]]);
+});
+
+describe("a side not given is one compound, wavy or straight on", () => {
+  it("the 1-methylallyl, in each way of drawing it", () => {
+    const line = text(allyl({ groups: [[0, "line", "C"]] }));
+    for (const side of [syn, anti])
+      for (const form of ["star", "lines", "half"] as const)
+        for (const from of ["end", "group"] as const)
+          for (const change of [(m: Model) => m, mirrored, renumbered]) expect(text(change(waved(allyl({ groups: [side], form }), [500], from))), `${side[1]} ${form} ${from}`).toBe(line);
+    expect(line).not.toBe(text(allyl({ groups: [syn] })));
+    expect(line).not.toBe(text(allyl({ groups: [anti] })));
+  });
+  it("the 1,3-diphenylallyl with one side given", () => {
+    const [one, both] = [allyl({ groups: [[0, "syn", "Ph"], [2, "line", "Ph"]] }), allyl({ groups: [[0, "line", "Ph"], [2, "line", "Ph"]] })];
+    expect(text(waved(allyl({ groups: [[0, "syn", "Ph"], [2, "anti", "Ph"]] }), [501]))).toBe(text(one));
+    expect(text(waved(allyl({ groups: [[0, "syn", "Ph"], [2, "anti", "Ph"]] }), [500, 501]))).toBe(text(both));
+    expect(text(one)).not.toBe(text(both));
+  });
+  it("and where a side sets nothing a wavy bond changes nothing", () => {
+    expect(text(waved(allyl({ groups: [syn, anti] })))).toBe(text(allyl({ groups: [syn, anti] })));
+    expect(text(waved(allyl({ groups: [syn], ring: 6 })))).toBe(text(allyl({ groups: [syn], ring: 6 })));
+  });
+});
+
+describe("a wavy bond at a stereocentre on an allyl's end says the centre is not known", () => {
+  // (1-(1-chloroethyl)allyl: the centre's carbon is atom 4, its methyl 5, its chlorine 6 by a wedge)
+  const withCentre = (o: Drawn): Model => {
+    const m = allyl(o);
+    const [c, me] = [m.atoms.find((a) => a.id === 4)!, m.atoms.find((a) => a.id === 5)!];
+    const [x, y] = [me.x - c.x, me.y - c.y];
+    const turned = (s: 1 | -1) => ({ x: c.x + 0.5 * x - s * 0.87 * y, y: c.y + s * 0.87 * x + 0.5 * y });
+    return { atoms: [...m.atoms.map((a) => (a === me ? { ...a, ...turned(1) } : a)), { ...me, id: 300, el: "Cl", ...turned(-1) }], bonds: [...m.bonds, { id: 700, a: 4, b: 300, order: 1, stereo: "up", narrow: 4 }] };
+  };
+  const at = (m: Model) => {
+    const { input } = identityInputOf(m);
+    return [input.atoms.filter((a) => a.tetra).length, input.bonds.flatMap((b) => (b.allyl ? [b.allyl] : [])).join()];
+  };
+  const methyl = (m: Model) => m.bonds.find((b) => b.a === 4 && b.b === 5)!.id;
+  it("and of the end's side only where it is the bond between the two", () => {
+    const m = withCentre({ groups: [[0, "syn", "Et"]] });
+    expect(at(m)).toEqual([1, "syn"]);
+    expect(at(waved(m, [methyl(m)]))).toEqual([0, "syn"]);
+    for (const from of ["end", "group"] as const) expect(at(waved(m, [500], from))).toEqual([0, ""]);
+  });
+});
+
 it("Copy as SMILES says the end whose side it leaves out, and none where a side sets nothing", () => {
   expect(smilesToCopy(allyl({ groups: [syn] })).left).toEqual([1]);
   expect([drawnWritten(allyl({ groups: [syn] })).left, drawnWritten(allyl()).left]).toEqual([true, false]);
   expect(smilesToCopy(allyl({ groups: [syn, [2, "anti", "C"]] })).left).toEqual([1, 3]);
   for (const o of [{}, { groups: [syn, anti] }, { ring: 6 }, { groups: [[0, "line", "C"]] }] as Drawn[]) expect(smilesToCopy(allyl(o)).left).toEqual([]);
+  expect(smilesToCopy(waved(allyl({ groups: [syn] })))).toEqual(smilesToCopy(allyl({ groups: [[0, "line", "C"]] })));
 });
 
 describe("other ligands are as they were", () => {

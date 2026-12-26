@@ -18,7 +18,7 @@ import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
-import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
@@ -1130,7 +1130,7 @@ function trialLaying(
     ? { atoms: written0.atoms.map((a) => own.get(a.id) ?? a), bonds: written0.bonds.map((b) => (b.order === 2 && marks.has(b.id) && marks.get(b.id) !== b.stereo ? { ...b, stereo: marks.get(b.id) } : b)) }
     : written0;
   const job = jobOf(written, m, read, flat);
-  const laying = lay(job.input, read.signal);
+  const laying = lay(inputLaid(job, written), read.signal);
   let trial: Promise<Trial> | null = null;
   return () => (trial ??= laying().then((laid) => ({ labels, part: written, job, laid, hidden: hiddenIn(job.input, laid) })));
 }

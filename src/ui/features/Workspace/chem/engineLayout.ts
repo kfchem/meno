@@ -44,7 +44,8 @@ import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, narrowEnd, readAs, readIn } from "./drawing";
-import { allylEndsKept, allylEndsStated } from "./allylEnds";
+import { allylEndsLaid, allylsBound } from "../../../../lib/chem/perception/allylEnds";
+import { allylEndsDrawn, allylEndsKept, allylEndsStated, statedAt } from "./allylEnds";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
@@ -810,8 +811,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const pi = piSystems(part, drawn);
   const placeIn = (i: number) => drawn.index.get(ids[i]) ?? -1;
   const told = job.unplaced ? allylEndsStated(part, drawn, pi, input.bonds.map((b) => ({ a: placeIn(b.a), b: placeIn(b.b), ...(b.stereo ? { stereo: { refs: [placeIn(b.stereo.refs[0]), placeIn(b.stereo.refs[1])] as const, cis: b.stereo.cis } } : {}), ...(b.allyl ? { allyl: b.allyl } : {}) }))) : undefined;
-  if (!allylEndsKept(atoms, added, part, drawn, pi, told)) {
-    throw new Error("the structure could not be laid out keeping each group on its side of an allyl's end, so nothing was moved");
+  const ends = allylEndsKept(atoms, added, part, drawn, pi, statedAt(input, placeIn), told);
+  if (!ends) throw new Error("the structure could not be laid out keeping each group on its side of an allyl's end, so nothing was moved");
+  // (and one no side is given of on a wavy bond)
+  for (const look of ends) {
+    const k = bonds.findIndex((b) => b.id === look.id);
+    if (k < 0) bonds.push(look);
+    else bonds[k] = { ...bonds[k], ...look };
   }
   // (what a wedge or a depth is on is not turned over: it would state the other hand)
   const handed = new Set([...laid.wedges.flatMap((w) => [ids[w.from], ids[w.to]]), ...atoms.flatMap((a) => (a.z ? [a.id] : []))]);
@@ -863,6 +869,25 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
   }
   return change;
+}
+
+/**
+ * What the engine is given of `job`, a layout of `part`: its input, with each allyl's end no side is given of as where its wavy bond goes
+ * (lib/chem/perception/allylEnds `allylEndsLaid`). The sides are the drawing's, or what a structure not drawn yet states.
+ */
+export function inputLaid({ input, ids, unplaced }: LayoutJob, part: Model): LayoutInput {
+  if (!allylsBound(input).length) return input;
+  const { centres, doubles } = statedAt(input);
+  const sides = new Map(input.bonds.flatMap((b, k) => (b.allyl ? [[k, b.allyl] as const] : [])));
+  if (!unplaced) {
+    const drawing = drawingOf(part);
+    const drawn = new Map([...allylEndsDrawn(part, drawing, piSystems(part, drawing))].map(([k, side]) => [pairKey(part.atoms[drawing.bonds[k].a].id, part.atoms[drawing.bonds[k].b].id), side]));
+    input.bonds.forEach((b, k) => {
+      const side = drawn.get(pairKey(ids[b.a], ids[b.b]));
+      if (side) sides.set(k, side);
+    });
+  }
+  return allylEndsLaid(input, sides, centres, doubles);
 }
 
 /**

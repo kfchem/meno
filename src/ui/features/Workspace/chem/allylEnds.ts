@@ -2,11 +2,11 @@
  * The ends of an allyl on a metal in a drawing (lib/chem/perception/allylEnds): which side each group on them is drawn on, and Clean-up
  * keeping it there.
  */
-import { allylEndsSet, allylSides, allylsBound, OFF_LINE, type AllylSide } from "../../../../lib/chem/perception/allylEnds";
+import { allylEndsSet, allylEndsWavy, allylSides, allylsBound, OFF_LINE, type AllylSide } from "../../../../lib/chem/perception/allylEnds";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
-import type { Model } from "../store/types";
+import type { Bond, Model } from "../store/types";
 import { readAs, readIn, type drawingOf } from "./drawing";
 
 type Place = { x: number; y: number; z?: number };
@@ -22,21 +22,45 @@ export function allylEndsDrawn(part: Model, drawing: ReturnType<typeof drawingOf
   return allylSides(boundIn(part, drawing, pi), at);
 }
 
+/** What a layout's configuration is given at, by the drawing's atoms' places: its centres and axes' ends, and its double bonds' ends (lib/chem/perception/allylEnds `allylEndsWavy`). */
+export type StatedAt = { centres: ReadonlySet<number>; doubles: ReadonlySet<number> };
+
+/** What is configured of a structure, as the layout's input has it. */
+type Configured = {
+  atoms: readonly { tetra?: unknown }[];
+  bonds: readonly { a: number; b: number; stereo?: unknown }[];
+  axes?: readonly { atoms: readonly number[] }[];
+  cumulated?: readonly { atoms: readonly number[] }[];
+};
+
+/** Where `input` gives a configuration, its atoms by `placeIn`: its centres and axes' ends, and the ends of its double bonds and cumulenes. */
+export function statedAt(input: Configured, placeIn: (i: number) => number = (i) => i): StatedAt {
+  const places = (is: readonly number[]) => new Set(is.map(placeIn));
+  return {
+    centres: places([...input.atoms.flatMap((a, i) => (a.tetra ? [i] : [])), ...(input.axes ?? []).flatMap((x) => [...x.atoms])]),
+    doubles: places([...input.bonds.flatMap((b) => (b.stereo ? [b.a, b.b] : [])), ...(input.cumulated ?? []).flatMap((x) => [...x.atoms])]),
+  };
+}
+
 /** An allyl's chain laid out straighter than this, as an angle, is bent to `BENT` first: a straight one has no sides. */
 const STRAIGHT = (150 * Math.PI) / 180;
 const BENT = (120 * Math.PI) / 180;
 
+/** How a bond of the drawing is to be drawn, by its id: wavy from an allyl's end, or no longer marked, the wavy bond saying it. */
+type Look = Pick<Bond, "id" | "stereo" | "narrow">;
+
 /**
- * `atoms`, laid out for `part`, with each group on an allyl's end on the side `part` draws it on, and one drawn on neither on the line of the
- * end's bond, where it says neither: turned whole about the end carbon, the hydrogens `added` on it with it, so that a configuration in it
- * stays. Changed in place. What a group is joined to the rest by - a ring, the metal by another way - it is not turned from. False where a
- * side drawn is not shown then, or one shown that is not drawn. `given`: the sides a structure not drawn yet states (`allylEndsStated`),
- * in place of a drawing's.
+ * `atoms`, laid out for `part`, with each group on an allyl's end on the side `part` draws it on, and one drawn on neither where a syn one
+ * goes, clear of the metal, its bond to be drawn wavy, or on the line of the end's bond where that would unsay a configuration (`stated`):
+ * turned whole about the end carbon, the hydrogens `added` on it with it, so that a configuration in it
+ * stays. Changed in place. What a group is joined to the rest by - a ring, the metal by another way - it is not turned from. The bonds that
+ * look otherwise then; null where a side drawn is not shown, or one shown that is not drawn. `given`: the sides a structure not drawn yet
+ * states (`allylEndsStated`), in place of a drawing's.
  */
-export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place & { on: number })[], part: Model, drawing: ReturnType<typeof drawingOf>, pi: ReadonlyMap<number, number[]>, given?: ReadonlyMap<number, AllylSide>): boolean {
+export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place & { on: number })[], part: Model, drawing: ReturnType<typeof drawingOf>, pi: ReadonlyMap<number, number[]>, stated: StatedAt, given?: ReadonlyMap<number, AllylSide>): Look[] | null {
   const g = boundIn(part, drawing, pi);
   const allyls = allylsBound(g);
-  if (!allyls.length) return true;
+  if (!allyls.length) return [];
   const placeOf = new Map(atoms.map((a, k) => [a.id, k]));
   const at = (i: number): Place => atoms[placeOf.get(part.atoms[i].id) ?? -1] ?? drawing.atoms[i];
   const was = given ?? allylSides(g, (i) => drawing.atoms[i]);
@@ -71,6 +95,7 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
   const way = (p: Place, q: Place) => ownMath.atan2(q.y - p.y, q.x - p.x);
   const wrapped = (a: number) => ownMath.atan2(ownMath.sin(a), ownMath.cos(a));
   const set = allylEndsSet(g, was);
+  const wavy = allylEndsWavy(g, was, stated.centres, stated.doubles);
   for (const { metal, chain, star } of allyls) {
     const own = new Set([metal, ...chain, ...(star != null ? [star] : [])]);
     const [p, m, q] = chain;
@@ -92,10 +117,13 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
       if (groups.some((x) => !x.hung)) continue;
       const line = way(at(m), at(end));
       const anti = Math.sign(wrapped(way(at(m), at(other)) - way(at(m), at(end))));
+      // (where no side is drawn, on a wavy bond: the group where a syn one goes, clear of the metal, and of two the smaller across from it)
+      const open = groups.some(({ k }) => wavy.has(k) || g.bonds[k].either);
+      const [outer, inner] = [...groups].sort((x, y) => y.hung!.size - x.hung!.size);
       for (const { k, i, hung } of groups) {
         const off = wrapped(way(at(end), at(i)) - line);
-        const side = was.get(k);
-        // (on the line where no side is drawn: of one group alone, its hydrogen understood)
+        const side = was.get(k) ?? (open ? (k === outer.k ? "syn" : k === inner.k ? "anti" : undefined) : undefined);
+        // (on the line where none is drawn and the bond cannot be wavy: of one group alone, its hydrogen understood)
         // (an anti group of more than one atom half as far from the line, clear of the metal)
         const by = side === "anti" && hung!.size > 1 ? Math.PI / 6 : Math.PI / 3;
         const want = !side ? (groups.length === 1 ? 0 : off) : (side === "anti" ? anti : -anti) * by;
@@ -103,8 +131,13 @@ export function allylEndsKept(atoms: (Place & { id: number })[], added: (Place &
       }
     }
   }
-  const now = allylSides(g, at);
-  return g.bonds.every((b, k) => (!set.has(b.a) && !set.has(b.b)) || was.get(k) === now.get(k));
+  const now = allylSides({ ...g, bonds: g.bonds.map((b, k) => (wavy.has(k) ? { ...b, either: true } : b)) }, at);
+  if (!g.bonds.every((b, k) => (!set.has(b.a) && !set.has(b.b)) || was.get(k) === now.get(k))) return null;
+  const idOf = (i: number) => part.atoms[i].id;
+  const between = (p: number, q: number) => part.bonds.filter((b) => (b.a === idOf(p) && b.b === idOf(q)) || (b.a === idOf(q) && b.b === idOf(p)));
+  // (its bond to the middle carbon marked of either configuration says no more than the wavy bond: drawn, it would have one of its own)
+  const marked = allyls.flatMap(({ chain: [p, m, q] }) => [p, q].flatMap((end) => ([...wavy.values()].includes(end) ? between(end, m).filter((b) => b.stereo === "either") : [])));
+  return [...[...wavy].flatMap(([k, end]) => between(g.bonds[k].a, g.bonds[k].b).map((b): Look => ({ id: b.id, stereo: "wavy", narrow: idOf(end) }))), ...marked.map((b): Look => ({ id: b.id, stereo: "none" }))];
 }
 
 /**
