@@ -5,7 +5,7 @@ import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstS
 import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
-import { groupRead, spiroBeside } from "./utils/grow";
+import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
@@ -181,7 +181,7 @@ function structureReadings(text: string, named: boolean, typed?: GroupTyped): Fi
     const beside = refusedAs(spiro, typed);
     return beside ? { readings: [read], group: read, refused: null, beside } : { readings: [read, spiro], group: read, refused: null };
   }
-  return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...molecules] : [read], group: read, refused: null };
+  return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...groupsBeside(text, typed.on), ...molecules] : [read], group: read, refused: null };
 }
 
 /** `r` as its chip says it where it cannot go where the field is aimed, or null where it can. */
@@ -192,8 +192,8 @@ function refusedAs(r: GroupReading, typed: GroupTyped): Refused | null {
   return { head, headIsFormula, why };
 }
 
-/** What Enter does in the field: draws the group typed, or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "group" | "spiro" | "template" | "part" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "group" | "beside" | "spiro" | "template" | "part" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -208,6 +208,8 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
   if (r?.as === "ring" && r !== group) return "spiro";
+  // (a group beside the first, joined where that would be; a molecule is attached by none of its atoms)
+  if (r?.as === "label" && r !== group && r.group.attach.length) return "beside";
   return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "part" ? "part" : r?.as === "label" ? "named" : "smiles";
 }
 

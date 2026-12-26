@@ -54,16 +54,21 @@
  *    And a metal whose symbol a structure's letters spell too - Co, Ho, Os,
  *    Sc, Cs, Po, U - is read from letters typed small only in a formula of
  *    its own (`metalOfFormula`): cocl2, cp2co, hocl3; phco is no PhCo.
+ * 7. A residue's symbol in its very letters, or in small ones, all of it,
+ *    is that residue (./residueTable), before what its letters put
+ *    together: Cys and cys are cysteine, CyS is SCy. Kept as it is written.
+ *    But pro and ado, small, are OPr and OAd, as meo is OMe.
  *
  * As a label is typed only letters' case changes (`liveLabel`): the same
  * letters, where they were typed, so that the caret stays where it is;
  * rules 3 and 4 are applied as it is kept (`keptLabel`).
  */
-import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, writtenFromBond } from "./abbreviations";
+import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, readsAsResidue, writtenFromBond } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metalFirst, turnedRound, twoWays } from "./labelTurned";
 import { notMetal } from "./perception/elements";
 import { ligandOf } from "./ligands";
+import { residueAfterGroup, residueSpelt } from "./residueTable";
 
 /**
  * What a label reads as: part of a structure - an element with its H and
@@ -530,6 +535,14 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   const symbol = symbolInAnyCase(typed, reads);
   if (symbol) return { shown: symbol, kept: symbol };
   const own = reads(typed);
+  // (pro and ado: what they are with no residue's symbol among the readings, OPr and OAd)
+  const after = residueAfterGroup(typed);
+  if (after && reads(after)) return chosen(typed, (l) => (readsAsResidue(l) ? null : reads(l)));
+  // (a residue's symbol, written in its very letters or all of them small: rule 7)
+  if (own ? readsAsResidue(typed) : residueSpelt(typed)) {
+    const residue = own ? typed : residueSpelt(typed)!;
+    if (reads(residue)) return { shown: residue, kept: residue };
+  }
   // (what reads as it is typed is that - a whole molecule but for HN before a group: HNiPr is NHiPr)
   // (O2NO, typed as on a bond's left, is ONO2 from it - ./abbreviations `writtenFromBond` - and ClZn ZnCl: ./labelTurned `metalFirst`)
   if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || (metalFirst(typed) ?? writtenFromBond(typed)) };
@@ -599,7 +612,8 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   }
   // (two compounds, read as neither - ./labelTurned `twoWays` - in the letters it says them in, for its notice to tell both: before a
   //  whole molecule, or a reading that makes more letters capitals)
-  const both = ways.find((w) => (w.cost === 0 || !inCase) && twoWays(w.text));
+  //  (a residue's symbol only where it is read as one: chem/resolve asks what its letters would be were it none)
+  const both = ways.find((w) => (w.cost === 0 || !inCase) && twoWays(w.text) && !(readsAsResidue(w.text) && !reads(w.text)));
   const found = best as Best | null;
   if (both && (!found || found.whole || found.cost > both.cost)) return { shown: both.text, kept: both.text };
   return found ?? { shown: typed, kept: typed };

@@ -1443,6 +1443,47 @@ It is drawn out, its atoms and bonds, never left as a label (document
   by hand: a Clean-up afterwards may write a protecting group among them
   (Boc, TBS) by its label, as it does one drawn by hand.
 
+**Symbols of residues** (the maintainer's rule; lib/chem/residueTable, the
+one table of them). The symbol of an amino acid, a nucleoside, a nucleotide
+or a sugar is read as the compound it names, in the field and on an atom: the
+twenty amino acids, Sec, Pyl and those met beside them (Aib, Orn, Hyp, MeAla),
+Ado to Urd and dA to dT, AMP to dTTP, Glc to Neu5Ac. The symbols are those of
+the recommendations - amino acids and peptides (IUPAC-IUB, 1983; Pure Appl.
+Chem. 1984, 56, 595-624), nucleic acids (IUPAC-IUB, 1970; Pure Appl. Chem.
+1974, 40, 277-290), carbohydrates (IUPAC-IUBMB, 1996; Pure Appl. Chem. 1996,
+68, 1919-2008) -, the structures Meno's own, each held to its formula and to
+R or S at every centre.
+
+- *The symbol comes first.* In its very letters, or all in small ones, it is
+  read before what its letters put together would be: Cys and cys are
+  cysteine, CyS stays SCy; Pro is proline, PrO OPr. The field offers the other
+  reading after it. Two in small letters are the group first, typed so as meo
+  and eto are: pro is OPr and ado OAd, the residue offered after it, and read
+  on an empty place. The chemist's own abbreviation of the same letters comes
+  before both, and so does what is no label put together: C is a methyl or
+  methane first, cytidine after it; AG is silver.
+- *Alone it is the free compound*, neutral. An amino acid is L, a sugar D but
+  Fuc, Rha, Ara and IdoA, and D- or L- before it says the other hand; none is
+  read before one with no centre (D-Gly). A sugar is drawn in its ring of six,
+  as its name says, its anomeric centre not stated.
+- *A hyphen is its bond.* -Cys is bonded by its N, Cys- by its C=O; -dA by its
+  5'-O, dA- by its 3'-O; Glc- by its C-1. On an atom the field offers both
+  sides of a bare symbol, by its N first, each joined there on Enter. A label
+  typed on an atom, a list of R groups and a conversation offer nothing to
+  choose from, so there Cys is not taken for either: Meno says it may be -Cys
+  or Cys- (*Labels typed in place*, rule 3). Typed over an atom, "-" is the
+  charge key; with such a symbol typed straight after it on the same atom, it
+  was the symbol's hyphen - "-", C, y, s is -Cys, with no charge, and one undo
+  takes back both. One bonded one way only is that
+  group: Glc, MePro. Two are not: Xyl, also written for xylyl, is the sugar's
+  group only as Xyl-; and Rib, Ara and Fru, whose ring where they are bonded
+  is not said, are read as compounds alone.
+- *One of two is not chosen*: Asx is said to be Asp or Asn, Glx Glu or Gln,
+  Nal 1-Nal or 2-Nal. Xaa is nothing.
+- Drawn as a label it is one word, its figures no counts and its hyphen no
+  charge, and it is never turned round.
+- A line of them (Ala-Gly) is not read.
+
 **A template's name typed in the field** (quickAddSmiles `fieldReadings`,
 utils/quickAddSmiles `templateTyped`, `putDownTemplate`; what a template is:
 *Templates*, below). Offered under the field by its name and formula, and
@@ -3465,7 +3506,8 @@ All hover-based, as above.
      turns into no such group is kept as words (PhCO, PhCO2, MeOCO, HSO2,
      MeSO2C).
      Where a label is two compounds, each as usual, it is words too, and
-     Meno says both ways of writing it: Ph2PO is OPPh2 or P(O)Ph2,
+     Meno says both ways of writing it - as for a residue's symbol, Cys,
+     -Cys or Cys- (*Symbols of residues*, above): Ph2PO is OPPh2 or P(O)Ph2,
      (EtO)2PO OP(OEt)2 or P(O)(OEt)2 (`twoWays`).
      Of letters typed small, a heteroatom with its H or with a group, as
      it is drawn on the left, comes before any other reading of them (the

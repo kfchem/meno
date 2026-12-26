@@ -349,8 +349,8 @@ place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
 | CO on one bond to a metal | - | carbon monoxide |
 
 An O or an S written before a metal is what is bonded: OAg is an alkoxide's
-silver, OCu and ONp are words, never the metal on the carbon with the O
-doubly bonded to it. And a label typed as on a bond's left is never a name
+silver, OCu is words, never the metal on the carbon with the O doubly
+bonded to it; and ONp, named whole, is 4-nitrophenoxy. And a label typed as on a bond's left is never a name
 it spells backwards: DOC is no COD.
 
 A charge set at a label is on the atom bonded there, and changes the bonds
