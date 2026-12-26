@@ -42,8 +42,12 @@ const ASKS: Partial<Record<StepKind, readonly string[] | true>> = {
   barrier: [SEVERAL],
 };
 
+/** Whether a step of `kind` asks how an entry without its hydrogens is protonated (workflow/hydrogensAsked): one that needs whole molecules, each worked at by itself - none paired with another, whose atoms must be the same ones. */
+export const asksHydrogens = (kind: StepKind): boolean => !!kindInfo(kind).whole && ASKS[kind] == null;
+
 /** Whether a step of `kind` so set asks: by an option its card shows as it is set - `of`, by that one. */
 export const asks = (kind: StepKind, options: OptionValues | undefined, of?: string): boolean => {
+  if (of == null && asksHydrogens(kind)) return true;
   const by = ASKS[kind];
   if (by == null || by === true) return by === true;
   const { options: its = [], own = [] } = kindInfo(kind);
@@ -83,7 +87,7 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
 }
 
 /** What is asked, by the kind of question, as the card's head says it. */
-export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?" };
+export const ASKED_AS: Record<AskedQuestion["kind"], string> = { stereo: "Which stereoisomer?", half: "Which of the two?", isomer: "Stereoisomer not known", match: "Which entry?", map: "Which map?", hydrogens: "How is it protonated?" };
 /** Whether stereoisomers are all that is asked about, left open or an OR group's. */
 const ofStereo = (questions: readonly Pick<AskedQuestion, "kind">[]): boolean => questions.every((q) => q.kind === "stereo" || q.kind === "half");
 /** What is asked by all of `questions`, at the card's head: their own kind's, where they are of one; of stereo left open and OR groups together, which stereoisomer; of others together, each kind's. */
@@ -95,16 +99,20 @@ export const askedAs = (questions: readonly Pick<AskedQuestion, "kind">[]): stri
 const everyNamed = (q: Pick<AskedQuestion, "kind" | "every">): string => (q.kind === "map" ? `Every map \u00b7 ${q.every}` : q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`);
 /** The answers a question has in words, after those it draws: each with its name on the card. */
 export const wordsOf = (q: Pick<AskedQuestion, "kind" | "every">): (readonly [choice: string, name: string])[] =>
-  q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : q.kind === "match" ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
+  q.kind === "isomer" ? [[LEAVE, "Leave this one out"], [ASIDE, "Set aside"]] : q.kind === "match" || q.kind === "hydrogens" ? [[ASIDE, "Set aside"]] : [[EVERY, everyNamed(q)], [ASIDE, "Set aside"]];
 /** Those that mean the same for every one of `questions`, for the row that answers them all. */
 export const wordsForAll = (questions: readonly Pick<AskedQuestion, "kind" | "every">[]): (readonly [choice: string, name: string])[] => {
   if (!ofStereo(questions) && questions.some((q) => q.kind !== questions[0].kind)) return [[ASIDE, "Set aside"]];
   if (questions[0]?.kind === "isomer") return [[LEAVE, "Leave all out"], [ASIDE, "Set aside"]];
-  if (questions[0]?.kind === "match") return [[ASIDE, "Set aside"]];
+  if (questions[0]?.kind === "match" || questions[0]?.kind === "hydrogens") return [[ASIDE, "Set aside"]];
   const n = everyOf(questions);
   if (questions[0]?.kind === "map") return [[EVERY, `Every map \u00b7 ${n}`], [ASIDE, "Set aside"]];
   return [[EVERY, `Every stereoisomer \u00b7 ${n} structure${n === 1 ? "" : "s"}`], [ASIDE, "Set aside"]];
 };
+
+/** The answers drawn that mean the same for every one of `questions`: the forms of one molecule without its hydrogens, where all of them are of it - its conformers. */
+export const drawnForAll = (questions: readonly Pick<AskedQuestion, "kind" | "choices">[]): readonly string[] =>
+  questions.length && questions.every((q) => q.kind === "hydrogens" && q.choices.join("\n") === questions[0].choices.join("\n")) ? questions[0].choices : [];
 
 /** Whether a question offers an answer. */
 export const offers = (q: Pick<AskedQuestion, "kind" | "every" | "choices">, choice: string): boolean => q.choices.includes(choice) || wordsOf(q).some(([c]) => c === choice);

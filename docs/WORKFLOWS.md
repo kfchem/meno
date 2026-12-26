@@ -1154,6 +1154,29 @@ stereoisomer is meant, and only of the structures that leave something open.
   (`StepRunning.asks`), so that an answer given meanwhile loses none of its
   results. The choice left at *Set aside* is no part of what a step ran on, so
   a run made before there was a choice is not said to have changed.
+- **A molecule in 3D without its hydrogens.** A step that needs whole
+  molecules and works at each by itself - *Optimise*, *Energy*,
+  *Frequencies*, *Conformers* - asks how one that has none is protonated,
+  for without that its charge and spin are not known
+  (workflow/hydrogensAsked). It has no option for it: before, the entry was
+  refused. The card, *How is it protonated?*, is of the entry, whatever the
+  number of its sites, which it names and highlights. Its answers are the
+  forms the page's own card lists (WORKSPACE.md, *How it is protonated*),
+  those of all its sites together, each drawn, then *Set aside*. Forms that
+  differ only in which of atoms alike has the hydrogen - an acid's on either
+  oxygen - are one answer, the first in the page's order: glycine has four,
+  histidine sixteen, morphine four. Where all that wait have the same
+  forms, as conformers of one molecule do, the row that answers them all
+  draws them. An answered entry goes on with its hydrogens placed as *Add
+  hydrogens* places them, on its own geometry, and says which form and who
+  chose it (`protonation_chosen`); its energy, and what a calculation said
+  of it without them, are left out. The molecule that came in is not
+  changed. Refused as before, with nothing asked: one whose bond orders are
+  not known, that has some of its hydrogens, or that has nothing to choose
+  (toluene); one with more than 24 forms, for which the hydrogens are added
+  on the page; and all inside a Repeat. Steps that pair entries (*Path
+  search*, *Barrier*, *Optimise to a saddle point*) do not ask it, their
+  geometries having to hold the same atoms.
 - **Several maps of one side.** *Atom map* set to *Maps: Ask* asks which of a
   side's maps is taken (workflow/matchAsked `mapsAsked`); *First map* stays
   the default, and what the step does by itself. Maps that make the same

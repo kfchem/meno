@@ -1,3 +1,4 @@
+import { programEntries } from "../workflow/programs";
 import { jobStateSaid } from "../utils/texts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STOPPED_ALONE, type Job, type JobAsk } from "../../../../lib/jobs";
@@ -1896,6 +1897,51 @@ describe("a step that runs a plugin's program", () => {
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
     const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[1, "refused", expect.stringMatching(/^This molecule has no hydrogens/)]]);
+  });
+
+  it("asks how the one without its hydrogens is protonated, the rest run; answered, it is sent with the rest, as the ion chosen", async () => {
+    const made = waters(3);
+    const { st, step } = made;
+    // (the second water made acetic acid's heavy atoms, its orders known)
+    const acid = [["C", 0, 0], ["C", 1.5, 0], ["O", 2.1, 1.05], ["O", 2.2, -1.15]] as const;
+    made.doc.edit("skeleton", (d) => ({
+      ...d,
+      molecules3d: d.molecules3d!.map((m, i) => (i === 1 ? { ...m, atoms: acid.map(([el, x, y]) => ({ el, x, y, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }] } : m)),
+    }));
+    const now = () => st().steps.find((s) => s.id === step)!;
+    let ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect([worker.prepare.mock.calls[0][1].length, asked.started.length]).toEqual([2, 2]);
+    end(1);
+    end(2);
+    await st().lookAtJobs();
+    await ran;
+    expect(now().ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 2 \u00b7 1 to answer" });
+    const [q] = now().ran!.asked!;
+    expect([q.said, q.choices.length]).toEqual(["no hydrogens: Carboxyl O3, O4", 2]);
+    expect(resultOf(st(), step, "failed") && setMembers(st(), resultOf(st(), step, "failed")!).molecules.length).toBeFalsy();
+    // (the answers are the step's, and the file's)
+    st().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+    expect(readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)).toMatchObject({ ran: { asked: [q] }, answers: now().answers });
+    ran = st().runStep(step);
+    await settle();
+    await settle();
+    const sent = worker.prepare.mock.calls[1][1] as { atoms: unknown[]; charge: number; multiplicity: number }[];
+    expect(sent.map((e) => [e.atoms.length, e.charge, e.multiplicity])).toEqual([[3, 0, 1], [7, -1, 1], [3, 0, 1]]);
+    await st().lookAtJobs();
+    await ran;
+    // (nothing waits any more; its worker's stand-in writes one file for all, so that no job is new)
+    expect([now().ran!.asked, now().ran!.said]).toEqual([undefined, "0:00 \u00b7 3 of 3 \u00b7 Reused"]);
+    // (a run that asked nothing taken again as it was, and inside a Repeat: all three as they came, none asked about)
+    const all = (d: Parameters<typeof programEntries>[0], ask?: boolean) => {
+      const now = programEntries(d, step, "optimise", {}, undefined, ask);
+      return now && !("why" in now) ? [now.entries.map((e) => !!e.skeleton), now.waits] : null;
+    };
+    expect(all(st())).toEqual([[false, false], 1]);
+    expect(all(st(), false)).toEqual([[false, true, false], undefined]);
+    made.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [step] } as WorkflowStep] }));
+    expect(all(made.doc.getState())).toEqual([[false, true, false], undefined]);
   });
 
   it("refuses O2 among what came in while nobody gave its multiplicity, never setting one in silence; given one, it is sent with that", async () => {

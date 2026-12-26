@@ -1705,7 +1705,8 @@ step's card, to one conversation whose frame holds the step
   a SMILES goes the R or S, E or Z it gives (`stereo`), each by the place of
   its atoms in it, by Meno's own reading of the CIP rules
   (`conversation/choiceStereo.ts`): for the model alone, the card shows the
-  person none. The
+  person none. The forms of a molecule without its hydrogens are given by
+  their SMILES alone. The
   structure and its atoms are named only where the structure lies in the
   frame: the frame does not grow by what is handed over. Forty at a time, those with
   nothing proposed first. Once they are taken back, or the step has left the

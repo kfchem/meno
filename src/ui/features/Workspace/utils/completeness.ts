@@ -273,6 +273,12 @@ export function hasHydrogens(m: Pick<Molecule3D, "atoms">, atoms?: readonly numb
   return (atoms ?? m.atoms.map((_, i) => i)).some((i) => m.atoms[i]?.el === "H");
 }
 
+/** Whether a part of a molecule (`atoms`) can be given its hydrogens: its bond orders known, it has none yet, and the molecule has one frame. */
+export function canAddHydrogens(m: Molecule3D, atoms: readonly number[] | null): boolean {
+  if (!atoms?.length || m.frames?.length || hasHydrogens(m, atoms)) return false;
+  return !stillUnknown(m).includes(atoms[0]);
+}
+
 /**
  * Some of a molecule's atoms - all of them, unset - as a MOL block in 3D for
  * the worker, as its first frame has them, with the bonds among them; and

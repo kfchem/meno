@@ -6,7 +6,7 @@ import { COLORS } from "../../../theme/colors";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
 import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
-import { askedAs, wordsForAll, wordsOf, type Waiting } from "../workflow/asked";
+import { askedAs, drawnForAll, wordsForAll, wordsOf, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
@@ -57,7 +57,7 @@ function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model |
   return (one) => own.current.get(keyOf(one));
 }
 
-const offeredOf = ({ question: q, drawn }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q), ...(drawn ? { called: q.choices.map((c) => drawn.get(c)!.name) } : {}), ...(q.kind === "map" ? { wide: true } : {}) });
+const offeredOf = ({ question: q, drawn }: Waiting): Offered => ({ pictures: q.choices, words: wordsOf(q), ...(drawn ? { called: q.choices.map((c) => drawn.get(c)!.name) } : {}), ...(q.kind === "map" ? { wide: true } : {}), ...(q.kind === "hydrogens" ? { each: "Form" } : {}) });
 /** What is proposed for a question, as its row shows it: a stereoisomer drawn, or the answer's words as they are offered. */
 const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown | undefined => {
   if (!p) return undefined;
@@ -66,7 +66,7 @@ const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown
 };
 /** A conversation as the card names it. */
 const conversationNamed = (id: number): string => `Conversation ${id}`;
-const offeredAll = (waiting: readonly Waiting[]): Offered => ({ pictures: [], words: wordsForAll(waiting.map((w) => w.question)) });
+const offeredAll = (waiting: readonly Waiting[]): Offered => ({ each: "Form", pictures: drawnForAll(waiting.map((w) => w.question)), words: wordsForAll(waiting.map((w) => w.question)) });
 
 /**
  * An open row's choices for the hand, the keyboard and the screen reader:
@@ -88,7 +88,7 @@ export function ChoiceButtons({ label, offered, at, onShut, onPick, onPoint }: {
     <div style={onLayer(at.x, at.y)} onPointerDown={(e) => e.stopPropagation()}>
       <button aria-label={label} aria-expanded onClick={onShut} {...button("line", { x: 0, top: -ASKED.choice, w: ASKED_W / PX - 2 * ASKED.side, h: ASKED.choice })} />
       {answersLaid(offered).map(({ choice, name, called, ...box }, i) => (
-        <button key={choice} aria-label={name ?? called ?? `Stereoisomer ${i + 1} of ${offered.pictures.length}`} onClick={() => onPick(choice)} {...button(i, box)} />
+        <button key={choice} aria-label={name ?? called ?? `${offered.each ?? "Stereoisomer"} ${i + 1} of ${offered.pictures.length}`} onClick={() => onPick(choice)} {...button(i, box)} />
       ))}
     </div>
   );
@@ -144,7 +144,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   // (what an open row offers drawn: laid out as it opens, each coming as it is)
   const openRow = shown.find((w) => w.question.key === open);
   // (and what is proposed in the rows shown)
-  const drawnNow = JSON.stringify([...(openRow && !openRow.drawn ? openRow.question.choices : []), ...shown.flatMap((w) => (w.drawn ? [] : w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice)))]);
+  const drawnNow = JSON.stringify([...(openRow && !openRow.drawn ? openRow.question.choices : open === "all" ? drawnForAll(waiting.map((w) => w.question)) : []), ...shown.flatMap((w) => (w.drawn ? [] : w.question.choices.filter((x) => x === proposed?.[w.question.key]?.choice)))]);
   const fromSmiles = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
   // (a choice that is no SMILES: an entry, or a map on its pair, drawn as it is - workflow/entryRows `choicesDrawn` - once its row is open, or it is proposed)
   const own = new Map(rows.flatMap((r) => (r.item.w.drawn && (open === r.key || r.leaving || proposed?.[r.key]?.choice != null || (outWas.current.get(r.key) ?? 0) > 0) ? [...r.item.w.drawn] : [])));

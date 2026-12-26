@@ -285,12 +285,6 @@ export function withOrdersBy(m: Molecule3D, atoms: readonly number[], by: "assig
   return { ...m, ligandOrders: { ...m.ligandOrders, ...Object.fromEntries([...residues].map((r) => [r, by])) } };
 }
 
-/** Whether a part of a molecule (`atoms`) can be given its hydrogens: its bond orders known, it has none yet, and the molecule has one frame. */
-export function canAddHydrogens(m: Molecule3D, atoms: readonly number[] | null): boolean {
-  if (!atoms?.length || m.frames?.length || hasHydrogens(m, atoms)) return false;
-  return !stillUnknown(m).includes(atoms[0]);
-}
-
 /** Whether a part of a molecule (`atoms`) waits for its bond orders alone to be given its hydrogens: it is a skeleton (lib/chem/skeleton), its orders unknown, and the molecule has one frame. */
 export function hydrogensWaitForOrders(m: Molecule3D, atoms: readonly number[] | null): boolean {
   if (!atoms?.length || m.frames?.length || m.wholeWithoutH) return false;

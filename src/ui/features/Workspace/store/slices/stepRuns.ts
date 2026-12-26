@@ -32,7 +32,8 @@ import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../.
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { answerTo, ASIDE, asks, LEAVE, questionOf, questionOn } from "../../workflow/asked";
+import { answerTo, ASIDE, asks, asksHydrogens, LEAVE, questionOf, questionOn, SEVERAL } from "../../workflow/asked";
+import { hydrogensAsked, type HydrogensNow } from "../../workflow/hydrogensAsked";
 import { entryRow, isomerOpen } from "../../workflow/entryRows";
 import type { LeftAsked } from "../../workflow/matchAsked";
 import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
@@ -1616,18 +1617,24 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (input.holds === "structures") return void fail(id, ON_DRAWN, at, key);
     const gives = givesFor(step.kind, input.holds);
     if (!gives) return void fail(id, ON_DRAWN, at, key);
-    const entries = setEntries(input.molecules, input.holds);
-    if (!entries.length) return void fail(id, "Nothing came in", at, key);
+    const came = setEntries(input.molecules, input.holds);
+    if (!came.length) return void fail(id, "Nothing came in", at, key);
+    // (how each without its hydrogens is protonated asked, the rest gone on with: workflow/hydrogensAsked)
+    const asking = asksHydrogens(step.kind) && repeatHolding(d, id) == null;
+    const { entries, refused: aside, waits, left }: HydrogensNow = asking ? hydrogensAsked(came, input.molecules, { answers: step.answers }) : { entries: came, refused: [] };
+    const toAnswer = waits ? `${waits} to answer` : "";
+    if (!entries.length) return void bringIn(id, [], gives, { at, ok: true, said: toAnswer, input: key, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, [], [], left, plugin.id);
     // (skeletons, their hydrogens not there, refused before anything is sent: lib/chem/skeleton)
-    const refused = skeletonsRefused(step.kind, entries);
-    if (refused) return void fail(id, refused, at, key);
+    const setAside = new Map(aside.map((r) => [r.entry, r.why]));
+    const refused = skeletonsRefused(step.kind, entries.filter((_, i) => !setAside.has(i)));
+    if (refused) return void fail(id, refused, at, key, undefined, left, plugin.id);
     const options: OptionValues = stepValues(step, plugin.id);
     // (options its entries take from a property: a call for each group of values, each judging its own - one that cannot take
     //  them out of Failed, saying why: lib/boundOptions)
-    const grouped = boundGroups(optionsFor(step.kind, plugin.id), options, step.bound, (i) => entryOfSet(entries[i], String(i)).properties, entries.map((_, i) => i));
+    const grouped = boundGroups(optionsFor(step.kind, plugin.id), options, step.bound, (i) => entryOfSet(entries[i], String(i)).properties, entries.flatMap((_, i) => (setAside.has(i) ? [] : [i])));
     // (every one refused: why the first was, and how many more - as a step run as jobs says it)
-    const refusedAll = grouped.refused;
-    if (!grouped.groups.length) return void fail(id, refusedAll.length > 1 ? `${refusedAll[0].why}; and ${refusedAll.length - 1} more cannot be worked out` : (refusedAll[0]?.why ?? "Nothing came in"), at, key);
+    const refusedAll = [...aside, ...grouped.refused];
+    if (!grouped.groups.length) return void fail(id, refusedAll.length > 1 ? `${refusedAll[0].why}; and ${refusedAll.length - 1} more cannot be worked out` : (refusedAll[0]?.why ?? "Nothing came in"), at, key, undefined, left, plugin.id);
     const keep = new Set<number>();
     try {
       const client = await pluginClient(plugin);
@@ -1640,15 +1647,18 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     } catch (e) {
       return void fail(id, message(e), at, key);
     }
-    const cannot = new Map(grouped.refused.map((r) => [r.entry, r.why]));
+    const cannot = new Map(refusedAll.map((r) => [r.entry, r.why]));
     const took = Date.now() - at;
     const calls = grouped.groups.length > 1 ? ` \u00b7 ${grouped.groups.length} calls, one for each value taken from a property` : "";
     bringIn(
       id,
       entries.filter((_, i) => keep.has(i)),
       gives,
-      { at, ok: true, said: `${keep.size} of ${entries.length} kept${calls}`, input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) },
+      { at, ok: true, said: `${keep.size} of ${entries.length} kept${calls}${toAnswer && ` \u00b7 ${toAnswer}`}`, input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) },
       entries.flatMap((e, i) => (keep.has(i) ? [] : cannot.has(i) ? [{ ...e, failed: { kind: "refused" as const, why: cannot.get(i)! } }] : [e])),
+      [],
+      left,
+      plugin.id,
     );
   }
 
@@ -1743,7 +1753,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const options: OptionValues = stepValues(step, plugin.id);
     // (what it takes: what came in - or, a kind of two inputs, each start paired with an end, those that cannot be worked out refused with why)
     // (a question inside a Repeat would be asked anew in every pass)
-    if (asks(step.kind, options) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
+    if (asks(step.kind, options, SEVERAL) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
     const taking = programEntries(d, id, step.kind, options, step.answers);
     if (taking && "why" in taking) return void fail(id, taking.why, at, key);
     const entries = taking?.entries ?? [];
@@ -1773,7 +1783,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (skeletons, their hydrogens not there, refused before anything is sent - each to the Failed exit, the rest run:
     //  lib/chem/skeleton. All of them skeletons, the step itself refused)
     const skeletons = skeletonEntries(step.kind, entries).filter((i) => !unpaired.some((u) => u.entry === i));
-    if (skeletons.length === entries.length) return void fail(id, skeletonWhy(entries.length), at, key);
+    if (skeletons.length === entries.length) return void fail(id, skeletonWhy(entries.length), at, key, undefined, left, plugin.id);
     // (a lone atom its program takes none of - as its manifest says - passed through as it came, never sent: workflow/programs `passedAsLone`)
     const noLoneAtom = plugin.steps.find((s) => s.kind === step.kind)?.noLoneAtom;
     const lone = entries.flatMap((e, i) => (passesAsLone(step.kind, noLoneAtom, e) && !skeletons.includes(i) && !unpaired.some((u) => u.entry === i) ? [i] : []));
@@ -2285,7 +2295,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (and on the answers it ran on, whatever was answered since)
       const same = !snap && inputKey(d, { ...step, kind, options: run.options, ...(run.asks ? { answers: run.asks.answers } : {}) }, by) === run.input;
       // (taken now as the run took them: a kind of two inputs, its pairs - workflow/programs `programEntries`)
-      const now = !snap && same ? programEntries(d, id, kind, optionsOf(optionsFor(kind, by), run.options), run.asks?.answers) : null;
+      const now = !snap && same ? programEntries(d, id, kind, optionsOf(optionsFor(kind, by), run.options), run.asks?.answers, !!run.asks) : null;
       const entries: SetEntry[] = snap ? snap.entries : now && !("why" in now) ? now.entries : [];
       const holds = snap?.holds ?? (now && !("why" in now) ? now.holds : input?.holds);
       const total = run.jobs.reduce((n, j) => n + j.entries.length, 0) + (run.refused?.length ?? 0) + (run.passed?.length ?? 0);

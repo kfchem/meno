@@ -23,9 +23,10 @@ import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
-import { ASIDE, asks, EVERY, type Open } from "./asked";
-import { inputOf, type Flow } from "./flow";
+import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
+import { inputOf, repeatHolding, type Flow } from "./flow";
 import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { hydrogensAsked } from "./hydrogensAsked";
 import { matchAsks, type LeftAsked, type MatchAsks } from "./matchAsked";
 import type { OptionValues } from "../../../../lib/options";
 import type { WorkflowStep } from "../store/types";
@@ -908,11 +909,13 @@ type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: n
  * as its options say (workflow/pairs), those that cannot be worked out
  * refused, with why; or why nothing can be taken. None where nothing comes in.
  * Of a step that asks which of several is meant, with the answers it has
- * (`answers`): how many wait, in none of its entries, and what was asked.
+ * (`answers`): how many wait, in none of its entries, and what was asked -
+ * how each without its hydrogens is protonated too (workflow/hydrogensAsked),
+ * unless a run that asked nothing is taken again as it was (`hydrogens`).
  */
-export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"]): ProgramEntries | { why: string } | null {
+export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"], hydrogens = true): ProgramEntries | { why: string } | null {
   const ports = inputsOf(kind);
-  const matching = matchAsks(asks(kind, options) ? { answers } : undefined);
+  const matching = matchAsks(asks(kind, options, SEVERAL) ? { answers } : undefined);
   if (kind === "saddle-point") return guessesWithSides(d, step, options, matching);
   if (kind === "path-search") {
     const [start, end] = ports.map((p) => inputOf(d, step, p.id));
@@ -934,7 +937,10 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
   }
   const input = inputOf(d, step);
   if (!input || input.holds === "structures") return null;
-  return { entries: jobEntries(kind, setEntries(input.molecules, input.holds), input.holds), holds: input.holds, refused: [] };
+  const entries = jobEntries(kind, setEntries(input.molecules, input.holds), input.holds);
+  // (inside a Repeat nothing is asked: refused, as every skeleton was)
+  const asking = hydrogens && asksHydrogens(kind) && repeatHolding(d, step) == null;
+  return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds };
 }
 
 /**

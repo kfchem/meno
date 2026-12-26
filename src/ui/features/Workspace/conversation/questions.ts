@@ -59,7 +59,7 @@ function questionRead(w: Waiting, seen: ReadonlySet<number>, at: ReadonlyMap<num
     row: w.place + 1,
     ...(inside ? { structure: seenId("structure", Math.min(...inside)), atoms: named.map((i) => `atom:${inside[i]}`) } : {}),
     open: q.said,
-    choices: [...q.choices.map((choice) => ({ choice, ...(ofStereo(w) ? stereoSaid(choice) : { is: w.drawn!.get(choice)!.name }) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
+    choices: [...q.choices.map((choice) => ({ choice, ...(ofStereo(w) ? stereoSaid(choice) : w.drawn ? { is: w.drawn.get(choice)!.name } : {}) })), ...wordsOf(q).map(([choice]) => (choice === EVERY ? { choice, makes: q.every } : { choice }))],
     ...(p ? { proposed: { ...(p.choice != null ? { choice: p.choice } : {}), ...(p.why ? { why: p.why } : {}) } } : {}),
   };
 }

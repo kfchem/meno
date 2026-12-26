@@ -46,6 +46,8 @@ With *Stereo left open* set to *Ask*, *Stereoisomers* asks which stereoisomer yo
 
 A structure drawn with an OR group, one of two stereoisomers and not known which, is asked about too: *Which of the two?* offers the one as drawn, then the other, *Both*, and *Set aside*. An AND group is a mixture of both, so both are made and nothing is asked.
 
+A calculation step asks about a molecule in 3D that has no hydrogens, because its charge and spin depend on how it is protonated. The other molecules are calculated at once. *How is it protonated?* draws the forms it can have, an acid and its anion or an amine and its cation, for example. Pick one, or *Set aside*, and run the step again: the hydrogens of that form are added for the calculation, and the molecule on the page stays as it is. If its bond orders are not known, or it has nothing to choose, the molecule goes out of *Failed*, and you add its hydrogens on the page.
+
 A conversation can propose the answers. Draw its frame round the step, click *Hand to a conversation* at the foot of the card, and choose it. Then ask it in words, as in [Conversations with an assistant](conversations#questions). What it proposes appears under each structure, with a reason. *Keep* makes it your answer and *Discard* removes it; at the foot of the card, *Keep all* and *Discard all* do so for every structure. You can still choose another answer yourself. *Take back* ends the conversation's access to the questions.
 
 Each answer is one undo. Questions and answers are saved with the workspace. A structure you redraw as another one is asked about again at the next run. A step inside a *Repeat* cannot ask.

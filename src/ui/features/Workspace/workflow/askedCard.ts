@@ -57,8 +57,8 @@ export function answerLines(pictures: number, words: readonly string[]): number[
 /** How far a row's choices reach below their closed row, all of them open, in page px. */
 export const answersHigh = (lines: readonly number[]): number => lines.reduce((sum, h) => sum + ANSWERS.gap + h, 0);
 
-/** An open row's answers, as they are offered: those to be drawn - each called as `called` says, a stereoisomer nothing; `wide`, one to a line - then those in words. */
-export type Offered = { pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
+/** An open row's answers, as they are offered: those to be drawn - each called as `called` says, a stereoisomer nothing; `wide`, one to a line - then those in words; `each`, what one drawn is, where it is called nothing. */
+export type Offered = { each?: string; pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
 /** How tall each line of them is. */
 export const linesOf = (o: Offered): number[] => [...(o.wide ? o.pictures.map(() => ANSWERS.pair as number) : []), ...answerLines(o.wide ? 0 : o.pictures.length, o.words.map(([, name]) => name))];
 

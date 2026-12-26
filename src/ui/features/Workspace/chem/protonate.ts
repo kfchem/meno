@@ -21,11 +21,11 @@ import { AROMATIC_BOND, kekulized } from "../../../../lib/chem/kekulize";
 import { knownOf } from "../../../../lib/io/writers";
 import type { EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
-import { partOf, withHydrogens } from "../utils/completeness";
+import { canAddHydrogens, partOf, withHydrogens } from "../utils/completeness";
 import { heldAt } from "../utils/molecule3d";
-import { canAddHydrogens } from "./bondOrders";
 import { atomCalled, boundAmong, bondedOut, HYDROGEN_BOND, roundOf } from "./bondedOut";
 import { hydrogensPlaced } from "./hydrogensOff";
+import { hydrogensByShape } from "../../../../lib/chem/hydrogensByShape";
 
 /** An atom outside every site that the chemist may charge: its place in the part, its name, the charges it can take, and its own now. */
 export type OtherAtom = { atom: number; label: string; charges: number[]; now: number };
@@ -122,7 +122,7 @@ function singleAndDouble(atoms: readonly ProtonAtom[], bonds: readonly ProtonBon
   return bonds.map((b, k) => (b.order === AROMATIC_BOND ? { ...b, order: of.get(k)! } : b));
 }
 
-/** How the part of a molecule `atom` is in - all of it, or a PDB entry's ligand - can be protonated; none where it cannot be given hydrogens (chem/bondOrders `canAddHydrogens`). */
+/** How the part of a molecule `atom` is in - all of it, or a PDB entry's ligand - can be protonated; none where it cannot be given hydrogens (utils/completeness `canAddHydrogens`). */
 export function protonationOf(m: Molecule3D, atom: number | null): Protonation | null {
   const atoms = partOf(m, atom);
   if (!atoms || !canAddHydrogens(m, atoms)) return null;
@@ -186,7 +186,7 @@ export const formName = (f: Site["forms"][number]) => `${f.name}${f.charge ? ` (
  * counted - or why it cannot be: a carbonyl a serine has added to, drawn
  * as it was before.
  */
-function drawnAs(p: Protonation, chosen: Chosen): ReturnType<typeof protonated> {
+export function drawnAs(p: Protonation, chosen: Chosen): ReturnType<typeof protonated> {
   const r = protonated(p.part.atoms, p.part.bonds, p.sites, chosen);
   if ("why" in r) return r;
   const atoms = p.part.atoms.map((a, k) => ({ ...a, charge: r.charges[k] }));
@@ -297,19 +297,42 @@ export async function addHydrogensAsChosen(store: EditorStore, p: Protonation, c
   if (p.why) throw new Error(p.why);
   const r = drawnAs(p, chosen);
   if ("why" in r) throw new Error(r.why);
-  const all = [...p.atoms, ...p.round];
   const before = moleculeNow(store, p);
+  const placed = await hydrogensPlaced(...placesAsked(before, p, r));
+  const m = moleculeNow(store, p);
+  // (its hydrogens put where its atoms were as they were asked for: one moved meanwhile would have them in the wrong place)
+  if (movedSince(before, m, [...p.atoms, ...p.round])) throw new Error(CHANGED);
+  const next = withForms(m, p, r, placed);
+  // (what is there seen where it was: drawn about the middle of its atoms, which the hydrogens move)
+  const stands = heldAt(m, next.atoms.slice(m.atoms.length), store.getState().turns3d[p.id]);
+  store.getState().changeMolecule3d("add hydrogens", p.id, () => ({ ...next, at: stands }));
+}
+
+/** A molecule with a part of it protonated as chosen, as *Add hydrogens* makes it, and put nowhere: what a step goes on with (workflow/hydrogensAsked). Throws where it cannot be drawn so. */
+export function moleculeProtonated(m: Molecule3D, p: Protonation, chosen: Chosen): Molecule3D {
+  const r = drawnAs(p, chosen);
+  if ("why" in r) throw new Error(r.why);
+  return withForms(m, p, r, hydrogensByShape(...placesAsked(m, p, r)));
+}
+
+type Drawn = Exclude<ReturnType<typeof drawnAs>, { why: string }>;
+
+/** What is asked for the places of the hydrogens a part drawn as chosen is given (chem/hydrogensOff). */
+function placesAsked(m: Molecule3D, p: Protonation, r: Drawn): Parameters<typeof hydrogensByShape> {
+  const all = [...p.atoms, ...p.round];
   // (the bonds round the part as they were counted: an amide's nitrogen is flat, whoever has its carbonyl)
-  const placed = await hydrogensPlaced(
-    all.map((i, k) => ({ el: before.atoms[i].el, x: before.atoms[i].x, y: before.atoms[i].y, z: before.atoms[i].z, charge: r.charges[k], radical: before.atoms[i].radical })),
+  return [
+    all.map((i, k) => ({ el: m.atoms[i].el, x: m.atoms[i].x, y: m.atoms[i].y, z: m.atoms[i].z, charge: r.charges[k], radical: m.atoms[i].radical })),
     p.part.bonds.map((b, k) => ({ a1: b.a1, a2: b.a2, order: r.orders[k] })),
     // (as many on each of the part's as chosen, and none on those round it)
     all.map((_, k) => (k < p.atoms.length ? r.hydrogens[k] : 0)),
-    atomsAbout(before, all).map(({ el, x, y, z }) => ({ el, x, y, z })),
-  );
-  const m = moleculeNow(store, p);
-  // (its hydrogens put where its atoms were as they were asked for: one moved meanwhile would have them in the wrong place)
-  if (movedSince(before, m, all)) throw new Error(CHANGED);
+    atomsAbout(m, all).map(({ el, x, y, z }) => ({ el, x, y, z })),
+  ];
+}
+
+/** `m` with a part's orders and charges as drawn, and its hydrogens where they were placed. Throws where they are not those chosen. */
+function withForms(m: Molecule3D, p: Protonation, r: Drawn, placed: ReturnType<typeof hydrogensByShape>): Molecule3D {
+  const all = [...p.atoms, ...p.round];
   const at = new Map(p.atoms.map((a, k) => [a, k]));
   const orderOf = new Map(p.part.bonds.flatMap((b, k) => (b.a1 < p.atoms.length && b.a2 < p.atoms.length ? [[`${all[b.a1]},${all[b.a2]}`, r.orders[k]] as const] : [])));
   const drawn: Molecule3D = {
@@ -328,9 +351,7 @@ export async function addHydrogensAsChosen(store: EditorStore, p: Protonation, c
   const next = withHydrogens(drawn, placed.map((h) => ({ ...h, on: all[h.on] })));
   const why = mismatch(p, hydrogensOn(next, p.atoms), r.hydrogens.slice(0, p.atoms.length));
   if (why) throw new Error(why);
-  // (what is there seen where it was: drawn about the middle of its atoms, which the hydrogens move)
-  const stands = heldAt(m, next.atoms.slice(m.atoms.length), store.getState().turns3d[p.id]);
-  store.getState().changeMolecule3d("add hydrogens", p.id, () => ({ ...next, at: stands, hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen", atoms: p.atoms }] }));
+  return { ...next, hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen", atoms: p.atoms }] };
 }
 
 /**
