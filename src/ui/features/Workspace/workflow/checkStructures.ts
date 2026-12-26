@@ -18,11 +18,16 @@ import { countedDrawn, type CountedDrawn } from "../../../../lib/chem/molWriter"
 import { alwaysIonic, ionic, metal } from "../../../../lib/chem/perception/elements";
 import { partsAsked } from "../chem/make3d";
 import { marksOf } from "../chem/marks";
-import type { Model } from "../store/types";
+import type { AskedAnswer, Model } from "../store/types";
+import { chosenBy, PAIR, RADICAL } from "./answers";
+import type { Open } from "./asked";
 
 /** What *Check structures* looks for, each set aside unless its option keeps it. */
 export const CHECKS = ["parts", "valence", "electrons", "radicals"] as const;
 export type Check = (typeof CHECKS)[number];
+
+/** The option that says what is done with a structure whose electrons in no bond the drawing does not say are paired: set aside, or asked about (workflow/asked). */
+export const UNSAID = "unsaid";
 
 /** Its options: each finding set aside, or kept. */
 export const CHECK_OPTIONS: readonly Option[] = [
@@ -30,6 +35,7 @@ export const CHECK_OPTIONS: readonly Option[] = [
   { id: "valence", label: "An atom with more bonds than it can have", brief: "Too many bonds", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep as drawn" }], default: "aside" },
   { id: "electrons", label: "A part with no electrons (H+)", brief: "No electrons", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: "radicals", label: "Radicals", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
+  { id: UNSAID, label: "Electrons in no bond, paired or not", brief: "Paired or not", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: "radicals", in: ["aside"] } },
 ];
 
 /**
@@ -39,9 +45,12 @@ export const CHECK_OPTIONS: readonly Option[] = [
  * number all the same, and those whose hydrogens the drawing leaves open
  * (`hydrogens`: a ring's N on a metal), and whether a C=C on a metal in it
  * was read as an alkyne's complex and may have been meant for an alkene
- * (`alkyne`) - or set aside with why and its kind.
+ * (`alkyne`) - or set aside with why and its kind; one whose electrons the
+ * drawing does not say are paired, with the atoms drawn that hold them, by
+ * id, and what it is once they are said to be (`open`).
  */
-export type Checked = { as: "drawn"; untold?: string[]; odd?: string[]; hydrogens?: string[]; alkyne?: true } | { aside: string; kind: string };
+export type Checked = Kept | { aside: string; kind: string; open?: { atoms: number[]; paired: Checked } };
+type Kept = { as: "drawn"; untold?: string[]; odd?: string[]; hydrogens?: string[]; alkyne?: true };
 
 /** Atoms said as a chemist reads them: their elements, each once, in the order met - "C, O". */
 export function described(atoms: readonly { el: string }[]): string {
@@ -61,9 +70,10 @@ export function partFormula(atoms: readonly { el: string; charge: number }[]): s
 export type ReadAtom = { el: string; charge: number };
 /**
  * A connected piece of a structure as the step judges it (lib/chem/electrons
- * `PieceElectrons`), its atoms themselves in place of their indices.
+ * `PieceElectrons`), its atoms themselves in place of their indices - those
+ * that may hold a pair or not with the atom drawn each is in, by id.
  */
-export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: ReadAtom[]; beyond: ReadAtom[]; multiplicity: number | null; oxygen?: true };
+export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: (ReadAtom & { id?: number })[]; beyond: ReadAtom[]; multiplicity: number | null; oxygen?: true };
 
 /** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; its atoms on a metal whose hydrogens the drawing leaves open (`open`), and whether a C=C on one is read as an alkyne's complex (`alkyne`; lib/chem/perception/faceOn); where it has no part, what is drawn in place of one (`alone`). */
 export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; open?: { el: string }[]; alkyne?: true; alone?: { el: string }[] };
@@ -100,7 +110,7 @@ function partOf(part: Model): { pieces: ReadPiece[]; count: number } {
     atoms: p.atoms.map(said),
     electrons: p.electrons,
     unpaired: p.unpaired.map(said),
-    either: p.either.map(said),
+    either: p.either.map((i) => ({ ...said(i), id: out.at[i] })),
     beyond: p.beyond.map(said),
     multiplicity: p.multiplicity,
     ...(p.oxygen ? { oxygen: p.oxygen } : {}),
@@ -165,9 +175,17 @@ function compoundOf({ atoms, bonds, stars }: CountedDrawn, of: readonly number[]
  */
 export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const found = judged(read, keep);
+  if ("open" in found && found.open) return { ...found, open: { ...found.open, paired: withLeftOpen(found.open.paired, read) } };
+  return withLeftOpen(found, read);
+}
+
+/** One kept, with the atoms whose hydrogens the drawing leaves open, and whether a C=C on a metal in it was read as an alkyne's complex. */
+function withLeftOpen(found: Checked, read: ReadStructure): Checked {
   if (!("as" in found)) return found;
   return { ...found, ...(read.open?.length ? { hydrogens: [...new Set(read.open.map((a) => a.el))] } : {}), ...(read.alkyne ? { alkyne: true as const } : {}) };
 }
+
+const ODD = "a radical: an odd number of electrons, so at least one unpaired";
 
 /** `checked`, but for the hydrogens left open. */
 function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
@@ -183,14 +201,39 @@ function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const unpaired = pieces.flatMap((p) => p.unpaired);
   if (unpaired.length) return { aside: `a radical: unpaired electrons on ${described(unpaired)}`, kind: "radical" };
   if (pieces.some((p) => p.oxygen)) return { aside: "a radical: O2 has two unpaired electrons, which O=O does not say", kind: "radical" };
-  if (pieces.some((p) => p.multiplicity != null && p.multiplicity > 1)) return { aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" };
+  if (pieces.some((p) => p.multiplicity != null && p.multiplicity > 1)) return { aside: ODD, kind: "radical" };
   const either = pieces.flatMap((p) => p.either);
-  if (either.length) return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not" };
+  if (either.length) {
+    const atoms = [...new Set(either.flatMap((a) => a.id ?? []))];
+    return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not", ...(atoms.length ? { open: { atoms, paired: judgedPaired(pieces) } } : {}) };
+  }
+  return judgedPaired(pieces);
+}
+
+/** Pieces with no radical found in them, the electrons in no bond of each paired: kept, with what a metal or a label leaves open - but one of an odd number of electrons that no atom is left to answer for. */
+function judgedPaired(pieces: readonly ReadPiece[]): Checked {
+  if (pieces.some((p) => p.either.length && !p.beyond.length && p.electrons != null && p.electrons % 2 !== 0)) return { aside: ODD, kind: "radical" };
   const beyond = [...new Set(pieces.flatMap((p) => p.beyond.map((a) => a.el)))];
   if (!beyond.length) return { as: "drawn" };
   // (all its pieces' together, as one structure's)
   const electrons = pieces.reduce<number | null>((n, p) => (n == null || p.electrons == null ? null : n + p.electrons), 0);
   return electrons != null && electrons % 2 !== 0 ? { as: "drawn", odd: beyond } : { as: "drawn", untold: beyond };
+}
+
+/** What *Check structures* asks of one whose electrons in no bond may be paired or not: its atoms by their places in the structure drawn. None of any other. */
+export function electronsOpen(a: Checked, drawn: Model): Open | null {
+  if (!("open" in a) || !a.open) return null;
+  const at = new Set(a.open.atoms);
+  return { kind: "electrons", said: a.aside, atoms: drawn.atoms.flatMap((x, i) => (at.has(x.id) ? [i] : [])), bonds: [], choices: [], every: 0 };
+}
+
+/** One asked about, as it was answered: its electrons paired - kept, or set aside for what else is known of it -, a radical, or set aside as it was. */
+export function electronsAnswered(a: Checked, given: Pick<AskedAnswer, "choice" | "by">): Checked {
+  if (!("open" in a) || !a.open) return a;
+  const { open, ...aside } = a;
+  if (given.choice === PAIR) return open.paired;
+  if (given.choice === RADICAL) return { aside: `a radical: ${aside.aside.split(":")[0]}, ${chosenBy(given)}`, kind: "radical" };
+  return aside;
 }
 
 /**

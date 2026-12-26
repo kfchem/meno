@@ -19,6 +19,7 @@ import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severa
 import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
+import { UNSAID } from "./checkStructures";
 import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
@@ -565,9 +566,9 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   const values = stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
-  // (nor where several match on a property, set aside as they are unless it is to ask: a run made before that could be chosen is one of the same)
-  const { [SEVERAL]: several, ...others } = values;
-  const options = JSON.stringify(several === ASK ? values : others) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
+  // (nor where several match on a property, or electrons in no bond may be paired or not, set aside as they are unless it is to ask: a run made before that could be chosen is one of the same)
+  const said = Object.fromEntries(Object.entries(values).filter(([o, v]) => v === ASK || (o !== SEVERAL && o !== UNSAID)));
+  const options = JSON.stringify(said) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
   if (takesNothingBy(step.kind, by)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);

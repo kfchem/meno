@@ -179,6 +179,7 @@ import { registerKinds } from "../../../../lib/io/kinds";
 import { MANIFESTS } from "../../../../lib/plugins/known";
 import { canWire, resultOf, stateOf } from "../workflow/flow";
 import { MOST_PAIRS } from "../workflow/pairs";
+import { waitingAt } from "../workflow/asked";
 import { byOf, optionsFor } from "../workflow/doers";
 import { CARD_W } from "../workflow/look";
 import { RESTRAINTS_INPUT } from "../workflow/kinds";
@@ -1942,6 +1943,85 @@ describe("a step that runs a plugin's program", () => {
     expect(all(st(), false)).toEqual([[false, true, false], undefined]);
     made.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [step] } as WorkflowStep] }));
     expect(all(made.doc.getState())).toEqual([[false, true, false], undefined]);
+  });
+
+  /** Three waters, the second made acetic acid's heavy atoms, its orders known. */
+  function withBareAcid() {
+    const made = waters(3);
+    const acid = [["C", 0, 0], ["C", 1.5, 0], ["O", 2.1, 1.05], ["O", 2.2, -1.15]] as const;
+    made.doc.edit("skeleton", (d) => ({
+      ...d,
+      molecules3d: d.molecules3d!.map((m, i) => (i === 1 ? { ...m, atoms: acid.map(([el, x, y]) => ({ el, x, y, z: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }] } : m)),
+    }));
+    return made;
+  }
+
+  it("done at once by its plugin, asks how the one without its hydrogens is protonated too: the rest sent, then it as chosen; set aside, out of Failed", async () => {
+    const decl = PLUGINS.find((p) => p.id === "tightbind")!.steps.find((s) => s.kind === "optimise") as unknown as { programs?: string[] };
+    const was = decl.programs;
+    decl.programs = [];
+    try {
+      const { doc, st, step } = withBareAcid();
+      const now = () => st().steps.find((s) => s.id === step)!;
+      const sent = () => worker.run.mock.calls.map((c) => (c[1] as { atoms: unknown[]; charge: number }[]).map((e) => [e.atoms.length, e.charge]));
+      worker.run.mockClear();
+      await st().runStep(step);
+      expect(sent()).toEqual([[[3, 0], [3, 0]]]);
+      expect(now().ran).toMatchObject({ ok: true, said: "1 of 2 kept \u00b7 1 to answer" });
+      const [q] = now().ran!.asked!;
+      expect(q).toMatchObject({ kind: "hydrogens", said: "no hydrogens: Carboxyl O3, O4" });
+      // (in none of its exits)
+      const out = (exit?: string) => setMembers(st(), resultOf(st(), step, exit)!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+      expect([out().map((m) => m.atoms.length), out("failed").map((m) => m.atoms.length)]).toEqual([[3], [3]]);
+      st().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+      await st().runStep(step);
+      expect(sent()[1]).toEqual([[3, 0], [7, -1], [3, 0]]);
+      expect([now().ran!.asked, now().ran!.said]).toEqual([undefined, "1 of 3 kept"]);
+      // (that run undone, and its answer)
+      doc.undo();
+      doc.undo();
+      st().answerQuestions(step, [{ key: q.key, choice: "aside" }]);
+      await st().runStep(step);
+      expect(sent()[2]).toEqual([[3, 0], [3, 0]]);
+      expect(out("failed").flatMap((m) => (m.atoms.length === 4 ? [m.failed?.[0]?.why] : []))).toEqual([expect.stringMatching(/set aside when asked$/)]);
+    } finally {
+      decl.programs = was;
+    }
+  });
+
+  it("saved while it runs with one waiting, or answered, and opened again: its results brought in, what waits still asked, the answer kept", async () => {
+    const { st, step } = withBareAcid();
+    /** The workspace saved while its jobs run, opened in a tab of its own, and its jobs `ns` ended there. */
+    const openedAgain = async (from: typeof st, ns: readonly number[]) => {
+      const doc2 = createWorkspaceDocument();
+      const store2 = createEditorStore(doc2);
+      connectStoreToDocument(store2, doc2);
+      store2.getState().openWorkspace(readWorkspace(workspaceText(from()))!, true);
+      ns.forEach((n) => end(n));
+      await store2.getState().lookAtJobs();
+      await settle();
+      return () => store2.getState();
+    };
+    const at = (s: ReturnType<typeof st>) => s.steps.find((x) => x.id === step)!;
+    void st().runStep(step);
+    await settle();
+    await settle();
+    const two = await openedAgain(st, [1, 2]);
+    expect([at(two()).running, at(two()).ran]).toMatchObject([undefined, { ok: true, said: expect.stringMatching(/ 2 of 2 \u00b7 1 to answer$/) }]);
+    const [q] = at(two()).ran!.asked!;
+    expect(waitingAt(two(), at(two())).waiting.map((w) => [w.question.key, w.place])).toEqual([[q.key, 1]]);
+    // (answered there, run, and opened again before that run ends: all three brought in, the acid as its anion)
+    two().answerQuestions(step, [{ key: q.key, choice: q.choices.find((c) => c.includes("[O-]"))! }]);
+    jobs.clear();
+    next = 1;
+    void two().runStep(step);
+    await settle();
+    await settle();
+    const three = await openedAgain(two, [...jobs.keys()].map((_, i) => i + 1));
+    expect(at(three()).ran).toMatchObject({ ok: true, said: expect.stringMatching(/ 3 of 3/) });
+    expect([at(three()).ran!.asked, Object.values(at(three()).answers!).map((a) => a.choice)]).toEqual([undefined, [q.choices.find((c) => c.includes("[O-]"))]]);
+    const made = setMembers(three(), resultOf(three(), step)!).molecules.map((id) => three().molecules3d.find((m) => m.id === id)!);
+    expect(made.map((m) => m.atoms.length)).toEqual([3, 7, 3]);
   });
 
   it("refuses O2 among what came in while nobody gave its multiplicity, never setting one in silence; given one, it is sent with that", async () => {

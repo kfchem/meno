@@ -10,6 +10,7 @@ import type { matchedOn } from "../../../../lib/nodes/match";
 import { reactionText, type MappedProduct } from "../../../../lib/chem/reactionMap";
 import type { AskedQuestion, WorkflowStep } from "../store/types";
 import { answerTo, ASIDE, EVERY, questionOn } from "./asked";
+import { chosenBy } from "./answers";
 import { asOne, entryRow } from "./entryRows";
 import { hash, type SetEntry } from "./entries";
 
@@ -22,8 +23,7 @@ export type MatchedNow = { index: number; chosen?: string } | { why: string } | 
 /** `matchesAsked` as a step that asks gives it to what pairs its entries (workflow/pairs, loaded before this module). */
 export type MatchAsks = (matched: ReturnType<typeof matchedOn>, entries: readonly SetEntry[], others: readonly SetEntry[]) => { matched: MatchedNow[]; left?: LeftAsked };
 export const matchAsks = (asking: Asking | undefined): MatchAsks | undefined => (asking ? (matched, entries, others) => matchesAsked(matched, entries, others, asking) : undefined);
-/** Who chose an answer, as what came of it says it. */
-export const chosenBy = (a: { by?: "conversation" }): string => (a.by ? "chosen in a conversation, kept by you" : "chosen by you");
+export { chosenBy };
 
 /** One entry - or several taken together, `mine` - that several of the other input match (`found`): as it was answered, or its question left in `left`. */
 export function oneMatchAsked(m: { why: string; found: readonly number[] }, mine: readonly SetEntry[], others: readonly SetEntry[], asking: Asking, left: LeftAsked): MatchedNow {

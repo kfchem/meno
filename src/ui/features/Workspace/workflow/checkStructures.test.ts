@@ -8,7 +8,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { inTurns } from "../utils/inTurns";
-import { checked, checkedInTurns, overOf, partFormula, readOf, untoldSaid, type Check } from "./checkStructures";
+import { checked, checkedInTurns, overOf, partFormula, readOf, untoldSaid, type Check, electronsAnswered, electronsOpen } from "./checkStructures";
 
 const none = new Set<Check>();
 /** What the step says of a drawing, its options at their defaults but for those kept. */
@@ -92,11 +92,40 @@ describe("Check structures, Meno's", () => {
   it("finds an odd number of electrons with no atom to name, and says what the drawing does not say", () => {
     expect(of("C[Hg]")).toEqual({ aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" });
     // (a lone C atom; a carbene marked: a singlet's two a pair, a triplet's not)
-    expect(of("[C]")).toEqual({ aside: "electrons in no bond on C: paired or not, the drawing does not say", kind: "radical or not" });
+    expect(of("[C]")).toMatchObject({ aside: "electrons in no bond on C: paired or not, the drawing does not say", kind: "radical or not" });
     const carbene = (radical?: "singlet" | "triplet"): Model => ({ atoms: [at(1, "C"), at(2, "C", 1.5, { hCount: 0, ...(radical ? { radical } : {}) }), at(3, "C", 3)], bonds: [bond(11, 1, 2), bond(12, 2, 3)] });
     expect(ofDrawing(carbene("singlet"))).toEqual({ as: "drawn" });
     expect(ofDrawing(carbene("triplet"))).toEqual({ aside: "a radical: unpaired electrons on C", kind: "radical" });
     expect(ofDrawing(carbene())).toMatchObject({ kind: "radical or not" });
+  });
+
+
+  it("asks only of electrons the drawing leaves open, with the atoms that hold them, and carries out each answer", () => {
+    // (N,N'-dimethylimidazol-2-ylidene drawn with no dots; its carbon C2 the one that may hold a pair or not)
+    const ylidene = (c2: object = {}): Model => ({
+      atoms: [at(1, "C", 0), at(2, "N", 1), at(3, "C", 2, { hCount: 0, ...c2 }), at(4, "N", 3), at(5, "C", 4), at(6, "C", 5), at(7, "C", 6)],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), bond(13, 3, 4), bond(14, 4, 5), bond(15, 4, 6), bond(16, 6, 7, 2), bond(17, 7, 2)],
+    });
+    const drawnSo = ylidene();
+    const found = ofDrawing(drawnSo);
+    const q = electronsOpen(found, drawnSo)!;
+    expect(q).toEqual({ kind: "electrons", said: "electrons in no bond on C: paired or not, the drawing does not say", atoms: [2], bonds: [], choices: [], every: 0 });
+    expect(electronsAnswered(found, { choice: "paired" })).toEqual({ as: "drawn" });
+    expect(electronsAnswered(found, { choice: "radical" })).toEqual({ aside: "a radical: electrons in no bond on C, chosen by you", kind: "radical" });
+    expect(electronsAnswered(found, { choice: "aside" })).toEqual({ aside: "electrons in no bond on C: paired or not, the drawing does not say", kind: "radical or not" });
+    // (nothing asked of what is known: the same drawn as a singlet or a triplet, TEMPO, O2, a metal's own electrons; nor where radicals are kept)
+    const known: [Model, object][] = [
+      [ylidene({ radical: "singlet" }), { as: "drawn" }],
+      [ylidene({ radical: "triplet" }), { kind: "radical" }],
+      [drawnFromSmiles("CC1(C)CCCC(C)(C)N1[O]"), { kind: "radical" }],
+      [drawnFromSmiles("O=O"), { kind: "radical" }],
+      [drawnFromSmiles("Cl[Fe]Cl"), { as: "drawn", untold: ["Fe"] }],
+    ];
+    for (const [m, as] of known) expect([ofDrawing(m), electronsOpen(ofDrawing(m), m)]).toEqual([expect.objectContaining(as), null]);
+    expect(electronsOpen(ofDrawing(drawnSo, new Set<Check>(["radicals"])), drawnSo)).toBeNull();
+    // (beside a metal whose own are not told: said to be paired, it is kept with that said, as any other)
+    const both: Model = { atoms: [...drawnSo.atoms, at(21, "Fe", 20), at(22, "Cl", 21), at(23, "Cl", 22)], bonds: [...drawnSo.bonds, bond(31, 21, 22), bond(32, 21, 23)] };
+    expect(electronsAnswered(ofDrawing(both, new Set<Check>(["parts"])), { choice: "paired" })).toEqual({ as: "drawn", untold: ["Fe"] });
   });
 
   it("keeps one it cannot tell a radical or not, and says so: a metal's own electrons, an R, a label it does not know", () => {

@@ -71,7 +71,8 @@ import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLev
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
-import { CHECKS, untoldSaid, type Checked } from "../../workflow/checkStructures";
+import { CHECKS, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { chosenBy, PAIR } from "../../workflow/answers";
 import { checkedOff } from "../../workflow/checkOff";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
@@ -473,6 +474,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const own = stepValues(step);
     const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
+    const asking = asks(step.kind, own);
+    // (a question inside a Repeat would be asked anew in every pass)
+    if (asking && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
     const working = (patch: { done: number } | null) =>
       set((prev) => {
         const rest = { ...prev.menoWorking };
@@ -505,18 +509,43 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
       return void edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
-    const each = answers;
+    // (whether electrons in no bond are paired: as answered, or left waiting, in none of its exits, the rest going on - workflow/asked)
+    const left: LeftAsked = { asked: [], met: new Set() };
+    let waits = 0;
+    const by = new Map<number, string>();
+    const each = answers.map((a, i): Checked | null => {
+      const open = asking ? electronsOpen(a, entries[i].drawn) : null;
+      if (!open) return a;
+      const q = questionOf(entries[i], open);
+      left.met.add(q.key);
+      const given = answerTo(step.answers, q);
+      if (given) {
+        if (given.choice === PAIR) by.set(i, `paired, ${chosenBy(given)}`);
+        return electronsAnswered(a, given);
+      }
+      waits++;
+      if (!left.asked.some((o) => o.key === q.key)) left.asked.push(q);
+      return null;
+    });
+    const told = each.flatMap((a) => a ?? []);
     // (a record without the status it came in with: what this step says of it is its own)
     const carried = (e: DrawnEntry) => {
       const { status: _status, ...rest } = e.record ?? {};
       return Object.keys(rest).length ? rest : undefined;
     };
-    const kept = entries.flatMap((e, i) => ("as" in each[i] ? [{ ...e, record: carried(e) }] : []));
+    // (one kept because the person said its electrons are paired: on its record, for a Filter to go by)
+    const kept = entries.flatMap((e, i) => {
+      if (!each[i] || !("as" in each[i])) return [];
+      const chosen = by.get(i);
+      const record = carried(e);
+      return [{ ...e, record: chosen ? { ...record, properties: { ...record?.properties, electrons_chosen: { value: chosen, unit: "none" as const, label: true as const, status: "computed" as const } } } : record }];
+    });
     const aside = entries.flatMap((e, i) => {
       const a = each[i];
-      return "aside" in a ? [{ ...e, record: { ...carried(e), status: { aside: a.aside } } }] : [];
+      return a && "aside" in a ? [{ ...e, record: { ...carried(e), status: { aside: a.aside } } }] : [];
     });
-    edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: [drawnSaid(each), untoldSaid(each)].filter(Boolean).join(" \u00b7 ") }, key, { ...w, byOf, now: at }));
+    const said = [drawnSaid(told, waits), untoldSaid(told)].filter(Boolean).join(" \u00b7 ");
+    edit("run step", (x) => withAsked(x, id, key, (input) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said }, input, { ...w, byOf, now: at }), asking ? left : undefined));
   }
 
   /**

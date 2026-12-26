@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ownSmilesPlaced } from "../chem/fromSmiles";
 import { protonationOf } from "../chem/protonate";
 import type { Molecule3D } from "../store/types";
@@ -7,6 +7,19 @@ import { setEntries } from "./entries";
 import { formsOf, hydrogensAsked, PROTONATION_CHOSEN } from "./hydrogensAsked";
 import { speciesOf } from "../../../../lib/io/writers";
 import { smilesMeaningKey } from "./hydrogensAsked.fixtures";
+
+/** Whether a molecule's sites are given without the forms that are charged: an acid's two oxygens then leave one form, its hydrogen on either. (No molecule was found whose sites leave one alone.) */
+const uncharged = vi.hoisted(() => ({ only: false }));
+vi.mock("../chem/protonate", async (actual) => {
+  const real = await actual<typeof import("../chem/protonate")>();
+  return {
+    ...real,
+    protonationOf: (...args: Parameters<typeof real.protonationOf>) => {
+      const p = real.protonationOf(...args);
+      return p && uncharged.only ? { ...p, sites: p.sites.map((s) => ({ ...s, forms: s.forms.filter((f) => !f.charge) })) } : p;
+    },
+  };
+});
 
 /** A SMILES's heavy atoms in 3D, flat as Meno lays them out, 1.45 angstroms to a bond, its orders known and no hydrogen there. */
 async function bare(id: number, smiles: string): Promise<Molecule3D> {
@@ -65,6 +78,18 @@ describe("a step that needs whole molecules asks of those without hydrogens", ()
     expect(now.left!.asked[0]).toMatchObject({ kind: "hydrogens", said: "no hydrogens: Carboxyl O4, O5; Amine N1", atoms: [0, 3, 4], bonds: [], every: 0 });
     expect(now.left!.asked[0].choices).toHaveLength(4);
     expect(given([toluene]).left).toBeUndefined();
+  });
+
+  it("of none whose sites leave one form alone, whichever of two alike has the hydrogen: left to be refused as before", async () => {
+    const acid = await bare(3, "CC(=O)O");
+    expect(given([acid]).left!.asked[0].choices).toHaveLength(2);
+    uncharged.only = true;
+    try {
+      const now = given([acid]);
+      expect([now.waits, now.left, now.refused, now.entries.map((e) => e.skeleton)]).toEqual([undefined, undefined, [], [true]]);
+    } finally {
+      uncharged.only = false;
+    }
   });
 
   it("answered, goes on with the hydrogens of the form chosen, its charge and spin known; set aside, is refused; one of another molecule's keeps waiting", () => {

@@ -583,7 +583,9 @@ Where the drawing does not say, the step says so and does not guess:
 - **Two electrons, a pair or not.** An atom drawn with no dots, two or more
   electrons in no bond and an orbital empty beside them - a carbene's C, a
   nitrene's N, a lone C or O atom - is set aside, in words of its own:
-  *electrons in no bond on C: paired or not, the drawing does not say*. Drawn
+  *electrons in no bond on C: paired or not, the drawing does not say* - or
+  asked about, where *Electrons in no bond, paired or not* is set to *Ask*
+  (*A step that asks*). Drawn
   as a singlet or a triplet, it is one or the other. The pair tin, lead and
   bismuth keep in their lower valence (SnCl2), and a lone ion's or atom's two
   s electrons (Sn2+, Mg), are paired.
@@ -1177,6 +1179,20 @@ stereoisomer is meant, and only of the structures that leave something open.
   on the page; and all inside a Repeat. Steps that pair entries (*Path
   search*, *Barrier*, *Optimise to a saddle point*) do not ask it, their
   geometries having to hold the same atoms.
+- **Electrons in no bond, paired or not.** *Check structures* with *Electrons
+  in no bond, paired or not* set to *Ask* (*Set aside* by default, and shown
+  where *Radicals* are set aside) asks about a structure whose drawing does
+  not say (workflow/checkStructures `electronsOpen`), one question for a
+  structure, its atoms highlighted: *Are its electrons paired?* *Paired*
+  keeps it as drawn, with `electrons_chosen` on its record, unless something
+  else known of it sets it aside; *A radical* sets it aside as the radicals
+  are, saying who chose it; *Set aside* sets it aside in the words it has
+  without the question. The three mean the same for every structure that
+  waits, so one press answers them all. The structure on the page is not
+  changed: no dots are drawn on it. Nothing is asked of what Meno knows: a
+  carbene drawn as a singlet or a triplet, an odd electron (TEMPO), O2, and a
+  transition metal's own electrons. A run made before there was the choice is
+  not said to have changed.
 - **Several maps of one side.** *Atom map* set to *Maps: Ask* asks which of a
   side's maps is taken (workflow/matchAsked `mapsAsked`); *First map* stays
   the default, and what the step does by itself. Maps that make the same

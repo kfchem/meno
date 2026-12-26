@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { measured } from "../../../../testing/timeouts";
-import type { Atom, DrawnRecord, Model } from "./types";
+import type { Atom, DrawnRecord, Model, WorkflowStep } from "./types";
 
 /** What the plugin was asked - the step, each structure's blocks, the options - and what it answers, by the test. */
 const asked: { step: string; entries: { molblocks: string[] }[]; options: Record<string, unknown>; holds: string; ms?: number }[] = [];
@@ -76,7 +76,10 @@ import { createWorkspaceDocument } from "../document";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { setMembers, drawnHash, TAKEN_AT_THE_EDIT } from "../workflow/entries";
+import { askedAs, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
+import { CHECK_OPTIONS, UNSAID } from "../workflow/checkStructures";
 import { inputKey, resultOf } from "../workflow/flow";
+import type { Option } from "../../../../lib/options";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnSaid, readDrawnAnswers } from "../workflow/programs";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
@@ -277,6 +280,67 @@ describe("a plugin's step on structures drawn", () => {
     expect(label.step.ran).toMatchObject({ ok: true, said: "3 of 3 kept \u00b7 1 not checked for radicals (Xyz)" });
     expect(label.out!.records).toEqual([undefined, undefined, undefined]);
     expect(asked).toEqual([]);
+  });
+
+  it("set to ask whether electrons in no bond are paired, leaves that one waiting, the rest checked; answered, it goes on or is set aside, as said", async () => {
+    atHand = false;
+    const doc = drawn();
+    // (the middle carbon of the first with no hydrogens and no dots; one of the second drawn a radical)
+    doc.edit("change", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 101 ? { ...a, hCount: 0 } : a.id === 203 ? { ...a, radical: "doublet" as const } : a)) } }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const step = st().addStep("check-structures", "meno", 0, 0);
+    st().connect({ set: st().addSet({ x0: -500, y0: -50, x1: -10, y1: 50 }) }, step);
+    const now = () => doc.getState().steps!.find((s) => s.id === step)!;
+    const held = (exit?: string) => setMembers(doc.getState(), resultOf(doc.getState(), step, exit)!);
+    const why = () => held("rest").records.map((r) => (r!.status as { aside: string }).aside);
+    const open = "electrons in no bond on C: paired or not, the drawing does not say";
+    // (as it comes: set aside, nothing asked; and a run made before it could be asked is one of the same)
+    await st().runStep(step);
+    expect([now().ran!.said, now().ran!.asked, why()]).toEqual(["1 of 3 kept \u00b7 2 set aside (1: radical or not; 1: radical)", undefined, [open, "a radical: unpaired electrons on C"]]);
+    const options = CHECK_OPTIONS as Option[];
+    const [added] = options.splice(options.findIndex((o) => o.id === UNSAID), 1);
+    try {
+      const { [UNSAID]: _unsaid, ...before } = now().options!;
+      expect(inputKey(doc.getState(), { ...now(), options: before }, "meno")).toBe(now().ran!.input);
+    } finally {
+      options.push(added);
+    }
+    st().updateStep(step, { options: { ...now().options, unsaid: "ask" } });
+    await st().runStep(step);
+    expect(now().ran!.said).toBe("1 kept \u00b7 1 to answer \u00b7 1 set aside (1: radical)");
+    expect([held().structures.length, held("rest").structures.length]).toEqual([1, 1]);
+    const [q] = now().ran!.asked!;
+    expect(q).toMatchObject({ kind: "electrons", said: open, atoms: [1], choices: [] });
+    expect([askedAs([q]), wordsOf(q).map(([, name]) => name), wordsForAll([q, q]).map(([, name]) => name)]).toEqual(["Are its electrons paired?", ["Paired", "A radical", "Set aside"], ["Paired", "A radical", "Set aside"]]);
+    expect(waitingAt(doc.getState(), now()).waiting.map((w) => [w.place, w.question.key])).toEqual([[0, q.key]]);
+    for (const [choice, said, kept, aside] of [
+      ["paired", "2 of 3 kept \u00b7 1 set aside (1: radical)", "paired, chosen by you", undefined],
+      ["radical", "1 of 3 kept \u00b7 2 set aside (2: radical)", undefined, "a radical: electrons in no bond on C, chosen by you"],
+      ["aside", "1 of 3 kept \u00b7 2 set aside (1: radical or not; 1: radical)", undefined, open],
+    ] as const) {
+      st().answerQuestions(step, [{ key: q.key, choice }]);
+      // (saved with its question and its answer)
+      expect(readWorkspace(workspaceText(st()))!.workflow!.steps.find((s) => s.id === step)).toMatchObject({ ran: { asked: [q] }, answers: { [q.key]: { choice } } });
+      expect(inputKey(doc.getState(), now(), "meno")).not.toBe(now().ran!.input);
+      await st().runStep(step);
+      expect([now().ran!.said, now().ran!.asked]).toEqual([said, undefined]);
+      expect(held().records.map((r) => r?.properties?.electrons_chosen?.value)[0]).toBe(kept);
+      expect(why()[0]).toBe(aside ?? "a radical: unpaired electrons on C");
+      doc.undo();
+      doc.undo();
+      expect(now().ran!.asked).toEqual([q]);
+    }
+    // (radicals kept: nothing to ask, whatever is chosen for that; in a Repeat it cannot ask)
+    st().updateStep(step, { options: { ...now().options, radicals: "keep" } });
+    expect(waitingAt(doc.getState(), now()).waiting).toEqual([]);
+    await st().runStep(step);
+    expect([now().ran!.said, now().ran!.asked]).toEqual(["3 of 3 kept", undefined]);
+    st().updateStep(step, { options: { ...now().options, radicals: "aside" } });
+    doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: 40, y: 40, holds: [step] } as WorkflowStep] }));
+    await st().runStep(step);
+    expect(now().ran).toMatchObject({ ok: false, said: "Inside a Repeat it cannot ask: choose Set aside" });
   });
 
   it("opens a workflow saved with this step as it was, its run still the one of what is wired in, and runs it again the same", async () => {
