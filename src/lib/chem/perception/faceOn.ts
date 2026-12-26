@@ -18,6 +18,9 @@
  *     two groups both bend away from the metal, in one plane with it;
  *   - where it has no other group, ethylene, as in Zeise's anion; or where its ligand is bound to the metal face-on elsewhere as well, as
  *     cycloocta-1,5-diene is by its other C=C.
+ *   On two metals it is a vinyl's where one of its carbons is on the other metal too (mu-CH=CH2: a bond to the one, the C=C on the other), and
+ *   where both are on both, an alkyne across them, as in Co2(CO)6(HCCH): each carbon has one bond to the two metals together (`bridging`), and
+ *   so its hydrogen or its group - or an alkene where a carbon has no room for that one.
  *   Any other is left as it is drawn, and told of where it may be either (`faceOnAsAlkyne`). So are two atoms joined by a single bond, a
  *   metallacyclopropane, and a C=O or a C=N;
  * - the atoms of a multi-centre bond.
@@ -40,8 +43,8 @@ import { metal, transitionMetal } from "./elements";
 export type FaceOnAtom = { el: string; charge?: number; radical?: string; hs?: number; x?: number; y?: number };
 /** A bond as this reads it: its atoms by index, its order (4 aromatic), its kind, of a multi-centre bond, the atoms it binds by index; and of a wedge or a hash the atom it starts at (`wedgeAt`). */
 export type FaceOnBond = { a: number; b: number; order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; endpoints?: readonly number[]; attach?: "all" | "any"; wedgeAt?: number };
-/** A ligand bound face-on: its metal, its atoms, and the lines from the metal to them, by the bonds' indices - none for a multi-centre bond's. */
-export type FaceOnSystem = { metal: number; atoms: number[]; lines: number[] };
+/** A ligand bound face-on: its metal, its atoms, and the lines from the metal to them, by the bonds' indices - none for a multi-centre bond's; and whether it is an alkyne across two metals, drawn as a double bond (`bridging`). */
+export type FaceOnSystem = { metal: number; atoms: number[]; lines: number[]; bridging?: true };
 
 /** The atoms a multi-centre bond binds, and the atom a wedge or a hash starts at, by their index (`at`, by id), to hand on with the bond; nothing of any other bond. */
 export function boundAt(b: { a: number; endpoints?: readonly number[]; attach?: "all" | "any"; stereo?: string; narrow?: number }, at: ReadonlyMap<number, number>): Pick<FaceOnBond, "endpoints" | "attach" | "wedgeAt"> {
@@ -135,7 +138,7 @@ function systemsOf(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): 
   const metalsOf = (i: number) => [...lines].flatMap(([m, at]) => (at.has(i) ? [m] : []));
   for (const [m, at] of [...lines].sort((p, q) => p[0] - q[0])) {
     const found: number[][] = [];
-    const pairs: { atoms: [number, number]; bond: number }[] = [];
+    const pairs: { atoms: [number, number]; bond: number; bridging?: true }[] = [];
     const seen = new Set<number>();
     for (const i of [...at.keys()].sort((p, q) => p - q)) {
       if (seen.has(i)) continue;
@@ -147,21 +150,27 @@ function systemsOf(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): 
         if (transitionMetal.has(atoms[m].el) && (bonds[bond].order === 2 || bonds[bond].order === 3) && run.every((j) => atoms[j].el === "C")) pairs.push({ atoms: [i, run[1]], bond });
       }
     }
-    const said = pairs.filter(({ atoms: [p, q], bond }) => {
+    const said = pairs.filter((pair) => {
+      const { atoms: [p, q], bond } = pair;
       if (bonds[bond].order === 3) return true;
       if (lent(bonds[at.get(p)!]) && lent(bonds[at.get(q)!])) return true;
-      // (on two metals, a C=C is as good an alkyne's as an alkene's)
-      if (metalsOf(p).length > 1 || metalsOf(q).length > 1) return false;
       const own = [p, q].map((i) => within.get(i)!);
-      if (own.every((ks) => ks.length === 1)) return true;
-      if (own.some((ks, n) => ks.reduce((sum, k) => sum + (bonds[k].order > 3 ? 1 : bonds[k].order), 1 + (atoms[[p, q][n]].hs ?? 0)) > 4)) return true;
+      const past = own.some((ks, n) => ks.reduce((sum, k) => sum + (bonds[k].order > 3 ? 1 : bonds[k].order), 1 + (atoms[[p, q][n]].hs ?? 0)) > 4);
+      // (on two metals: both carbons on both, an alkyne's, unless one has no room for it; one of them on another metal alone, a vinyl's)
+      const others = metalsOf(p).filter((x) => x !== m);
+      if (others.length || metalsOf(q).length > 1) {
+        if (!past && others.some((x) => lines.get(x)!.has(q))) pair.bridging = true;
+        return true;
+      }
+      if (own.every((ks) => ks.length === 1) || past) return true;
       if (wedged.has(p) || wedged.has(q) || across(p, q)) return true;
       const ligand = new Set(reached(p, () => true));
       if (found.some((run) => ligand.has(run[0])) || pairs.some((o) => o.bond !== bond && ligand.has(o.atoms[0]))) return true;
       if (!resonant(bond) && atoms[p].hs == null && atoms[q].hs == null) either.push([p, q]);
       return false;
     });
-    for (const run of [...found, ...said.map((p) => p.atoms as number[])]) out.push({ metal: m, atoms: run, lines: run.map((i) => at.get(i)!) });
+    for (const run of found) out.push({ metal: m, atoms: run, lines: run.map((i) => at.get(i)!) });
+    for (const { atoms: run, bridging } of said) out.push({ metal: m, atoms: run, lines: run.map((i) => at.get(i)!), ...(bridging ? { bridging } : {}) });
   }
   return { systems: out, either };
 }
@@ -176,7 +185,7 @@ function ringOfFive(s: FaceOnSystem, bonds: readonly FaceOnBond[]): boolean {
 
 /**
  * Each C=C with two plain lines to a transition metal that is read as an alkyne's complex, its two carbons by index, where it may have been
- * meant for an alkene: none of an aromatic ring's (a benzyne's), nor across two metals, nor with its hydrogens stated.
+ * meant for an alkene: none of an aromatic ring's (a benzyne's), nor on two metals, nor with its hydrogens stated.
  */
 export const faceOnAsAlkyne = (atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): (readonly [number, number])[] => systemsOf(atoms, bonds).either;
 
@@ -236,7 +245,7 @@ export function faceOnValence(atoms: readonly FaceOnAtom[], bonds: readonly Face
     };
     s.atoms.forEach((i, n) => {
       const line = s.lines[n] as number | undefined;
-      const takes = !own.has(i) && !shared.has(i) && gives(i, line) ? 1 : 0;
+      const takes = !shared.has(i) && (s.bridging || (!own.has(i) && gives(i, line))) ? 1 : 0;
       if (takes) shared.add(i);
       if (line != null) lines.set(line, takes);
       else if (takes) held.set(i, 1);

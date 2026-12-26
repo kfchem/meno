@@ -1711,7 +1711,10 @@ read as ferrocene is. Read so:
   (cycloocta-1,5-diene, norbornadiene) or by three atoms or more. Clean-up
   keeps the hydrogens it had, its carbons stating their valence where the
   groups are put on other sides (chem/eta `alkenesKept`). One line to the
-  middle of the C=C is the alkene's as well. *Check structures* says that a
+  middle of the C=C is the alkene's as well. On two metals, with both
+  carbons on both, it is an alkyne across them, each carbon with one bond
+  to the two together (Co2(CO)6(HCCH) has its two hydrogens); with one
+  carbon on the other metal as well, a vinyl (mu-CH=CH2). *Check structures* says that a
   C=C was read as an alkyne complex where it may have been meant for an
   alkene, and how that is drawn. Two carbons joined by a single bond are a
   metallacyclopropane's, their hydrogens as drawn.
