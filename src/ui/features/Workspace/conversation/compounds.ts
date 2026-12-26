@@ -11,7 +11,7 @@ import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "../document";
 import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
-import { compoundRowsNow, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
+import { compoundRowsIn, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
 import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../utils/compoundIndex";
 import { familyOf } from "../utils/pageStructures";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
@@ -50,7 +50,7 @@ export async function readAwhile(p: Pick<PdfItem, "sha256" | "name" | "pages">):
 export type CompoundsPlan = { pdf: number; rows: CompoundRow[]; at: { x: number; y: number }; unread: string[] };
 
 /** Whether a row is of number `n`: a number it is set by, or - a family's member its text names, under the family's drawing - the family's number. */
-const rowOf = (r: CompoundRow, n: string) => r.sources.some((s) => s.label === n || (!!s.named && !!s.label && familyOf(s.label) === n));
+const rowOf = (r: CompoundRow, n: string) => r.sources.some((s) => s.label === n || (!!s.named && s.named !== s.at && !!s.label && familyOf(s.label) === n));
 
 /** The rows of the numbers `asked` (./compoundSet `compoundRows`), in their order: a number names the rows it is set by - and, of a family, the members its text names. */
 export const rowsNamed = (rows: readonly CompoundRow[], asked: readonly string[]): CompoundRow[] => rows.filter((r) => asked.some((n) => rowOf(r, n)));
@@ -96,13 +96,14 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
       why: `The PDF has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `it holds such numbers as ${some.map(([n]) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
     };
   }
-  const { rows, unread } = await compoundRowsNow(pdf.sha256, pdf.pages.length);
+  // (as the set they go in has them: one filled from other PDFs too - a paper's supporting information - joined with those)
+  const had = compoundSetOf(page, pdf.sha256);
+  const { rows, unread } = await compoundRowsIn(page, had, pdf);
   const mine = rowsNamed(rows, asked);
   // (a number whose structure could not be read, on no row put: said with the answer, as the person's set says it in its head)
   const notRead = asked.filter((n) => !mine.some((r) => rowOf(r, n)) && unread.some((u) => u.label === n));
   if (!mine.length) return { ok: false, why: `None of those compounds' structures could be read from the PDF: nothing was put` };
   // (the set of its compounds there is: theirs to go in - where it lies in the frame, and where they are not in it already)
-  const had = compoundSetOf(page, pdf.sha256);
   if (had != null && !seen.set.includes(had)) return { ok: false, why: `The set of the PDF's compounds lies outside the frame, and they go in it: ask the person to bring it into the frame` };
   if (had != null && compoundsThere(page, had, mine)) return no("Those compounds are in the PDF's set already: nothing was changed", "Read the set", `{"id": "${seenId("set", had)}"}`);
   const at = placeOf(page, scope, pdf, mine, boxes?.() ?? boxesIn(page));

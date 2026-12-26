@@ -15,11 +15,16 @@ export function putBeside(st: Pick<EditorState, "addPdfs" | "pdfs">, held: HeldP
   st.addPdfs([{ name: unusedName(name, st.pdfs.map((p) => p.name)), sha256: held.sha256, pages: held.pages }], { x: beside.x, y: beside.y });
 }
 
-/** PDFs made one, in the order they are read on the page - a row those whose tops are within half the first's height - each one's pages in order. */
-export async function combined(pdfs: readonly PdfItem[]): Promise<{ held: HeldPdf; name: string; first: PdfItem }> {
+/** PDFs in the order they are read on the page: a row those whose tops are within half the tallest's height. */
+export function onPageOrder(pdfs: readonly PdfItem[]): PdfItem[] {
   const tops = pdfs.map((p) => ({ p, room: pdfRoom(p) }));
   const row = Math.max(...tops.map((t) => t.room.y1 - t.room.y0)) / 2;
-  const ordered = readingOrder(tops.map((t) => ({ ...t, x: t.room.x0, y: t.room.y1 })), row).map((t) => t.p);
+  return readingOrder(tops.map((t) => ({ ...t, x: t.room.x0, y: t.room.y1 })), row).map((t) => t.p);
+}
+
+/** PDFs made one, in the order they are read on the page (`onPageOrder`), each one's pages in order. */
+export async function combined(pdfs: readonly PdfItem[]): Promise<{ held: HeldPdf; name: string; first: PdfItem }> {
+  const ordered = onPageOrder(pdfs);
   const held = await makePdf({ pages: ordered.flatMap(allPages) });
   return { held, name: COMBINED_NAME, first: ordered[0] };
 }

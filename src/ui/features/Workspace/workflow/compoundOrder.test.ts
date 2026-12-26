@@ -69,4 +69,12 @@ describe("the order of a PDF's compounds in their table", () => {
     expect(orderPressed(orderPressed(a, "source"), "source")).toEqual({ by: "source", down: false });
     expect(orderPressed(COMPOUND_ORDER, "number")).toEqual({ by: "number", down: true });
   });
+
+  it("puts several PDFs' places by PDF in the set's order, then by page", () => {
+    const [paper, si] = ["a", "b"].map((c) => c.repeat(64));
+    const at = (pdf: string, page: number) => ({ sources: [{ at: regionText(pdf, page, [1, 1, 2, 2]) }], smiles: "" });
+    const rows = [at(si, 0), at(paper, 8), at(paper, 1), at(si, 120)];
+    expect(compoundOrder(rows, { by: "source", down: false }, [paper, si])).toEqual([2, 1, 0, 3]);
+    expect(compoundOrder(rows, { by: "source", down: false }, [si, paper])).toEqual([0, 3, 2, 1]);
+  });
 });

@@ -14,6 +14,7 @@ import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
 import { drawnBox } from "../../../../utils/importers";
 import { checkGives, PORT_PAGE_PX, SET_TOP } from "../workflow/look";
 import { figureNoteShown, figureNotesOf } from "./figureNotes";
+import { filledSaid } from "./filledMarks";
 import { atomAs } from "./figures";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX } from "./molecule3d";
 import { pageLength } from "./pageScale";
@@ -267,5 +268,32 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect(input.holds).toBe("structures");
     expect(input.structures).toHaveLength(2);
     expect(input.records.map((r) => r?.sources?.[0].label)).toEqual(["1", "2"]);
+  });
+});
+
+describe("a row whose group was filled in, as another PDF is read for its set", () => {
+  /** Methylamine with its N as filled in, the words said of it `said`. */
+  const filled = (said: string): Model => {
+    const m = methylamine();
+    return { ...m, atoms: m.atoms.map((a, k) => (k ? a : { ...a, unsure: { said: [said], as: atomAs(a, m.bonds) } })) };
+  };
+  const mine = [source(2, "4a")];
+  const theirs = { at: regionText(other, 0, [10, 20, 60, 70]), label: "4a" };
+  const alone = compoundsFilled(compoundSetAdded(emptyWorkspaceDocument(), { x: 0, y: 0 }, { name: "paper.pdf", sha256: sha }), 1, [row("amine", filled(filledSaid("R", "NH2", 3)), mine)]);
+  const marks = (doc: WorkspaceDocument) => doc.model.atoms.flatMap((a) => a.unsure?.said ?? []);
+
+  it("is no longer said to be, once the other PDF draws the compound whole: its drawing stays, on its own atoms", () => {
+    expect(marks(alone)).toEqual(["Filled in: R = NH2 (p. 3)"]);
+    const both = compoundsFilled(alone, 1, [row("amine", methylamine(), [...mine, theirs])]);
+    expect(marks(both)).toEqual([]);
+    expect(both.model.atoms.map((a) => [a.id, a.el, a.x, a.y])).toEqual(alone.model.atoms.map((a) => [a.id, a.el, a.x, a.y]));
+    expect(setOf(both, 1).members).toHaveLength(1);
+  });
+
+  it("says which PDF's page it was filled in from, once there are two", () => {
+    const both = compoundsFilled(alone, 1, [row("amine", filled("Filled in: R = NH2 (paper.pdf, p. 3)"), [...mine, theirs])]);
+    expect(marks(both)).toEqual(["Filled in: R = NH2 (paper.pdf, p. 3)"]);
+    // (given again, nothing changes)
+    expect(compoundsFilled(both, 1, [row("amine", filled("Filled in: R = NH2 (paper.pdf, p. 3)"), [...mine, theirs])])).toBe(both);
   });
 });

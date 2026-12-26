@@ -3304,6 +3304,13 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          onPdfsCompounds={(() => {
+            // (two or more PDFs selected, as below: one set of all their compounds)
+            const st = store.getState();
+            const chosen = st.pdfs.filter((p) => st.selPdfs.has(p.id));
+            if (chosen.length < 2 || (menu.kind === "pdf" ? !st.selPdfs.has(menu.id ?? -1) : menu.selection !== "here")) return undefined;
+            return () => void compoundsAsSet(store, chosen.map((p) => p.id));
+          })()}
           onCombinePdfs={(() => {
             // (two or more PDFs selected - right-clicked on one of them, or on the selection)
             const st = store.getState();
@@ -3442,7 +3449,7 @@ function WorkspaceContent({
               ...(!p.spread && !p.icon && p.page < p.pages.length - 1 ? { onNext: () => st.turnPdf(p.id, p.page + 1) } : {}),
               ...(!p.spread && !p.icon && p.page > 0 ? { onPrevious: () => st.turnPdf(p.id, p.page - 1) } : {}),
               onRead: () => st.readPdf(p.id),
-              onCompounds: () => void compoundsAsSet(store, p.id),
+              onCompounds: () => void compoundsAsSet(store, ofKind(menu, st.selPdfs, p.id)),
               onNumbers: () => setPdfCard({ kind: "numbers", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onPages: () => setPdfCard({ kind: "pages", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onSave: () => void savePdfFile(p).catch((e: unknown) => setChemError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)),

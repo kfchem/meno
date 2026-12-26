@@ -71,4 +71,17 @@ describe("the table of a PDF's compounds", () => {
     press("Copy all");
     await vi.waitFor(async () => expect((await readClipboard(["text"]))?.text).toBe("Number\tSMILES\tstereo in the drawing\tPage\n1\tCC=C=CC\tstereo drawn, not written here\t2\n2\tCCO\t\t3"));
   });
+
+  it("says of rows from two PDFs which PDF each place is in, its name before its pages, and copies them so; of one PDF's, the pages alone", async () => {
+    const SI = "d".repeat(64);
+    const of = (sha: string, page: number, label: string) => ({ at: regionText(sha, page, [10, 20, 60, 70]), label });
+    const both: CompoundRow = { key: "1", model: drawnFromSmiles("CCO"), sources: [of(SHA, 2, "1"), of(SI, 4, "1"), of(SI, 6, "1")] };
+    const { html, press } = tableOf([both, row("CC", 0, "2")]);
+    // (neither is on the page here: each said so, its places kept apart)
+    expect(html.match(/title="a PDF no longer on the page"/g)).toHaveLength(3);
+    expect([...html.matchAll(/title="Show it on (p\. \d+ of [^"]*)"/g)].map((m) => m[1])).toEqual(["p. 3", "p. 5", "p. 7", "p. 1"].map((p) => `${p} of a PDF no longer on the page`));
+    press("Copy all");
+    await vi.waitFor(async () => expect((await readClipboard(["text"]))?.text).toBe(["Number\tSMILES\tPage\tPDF", "1\tCCO\t3; 5, 7\ta PDF no longer on the page; a PDF no longer on the page", "2\tCC\t1\ta PDF no longer on the page"].join("\n")));
+    expect(tableOf([row("CC", 0, "2")]).html).toContain('title="Show it on p. 1 of the PDF"');
+  });
 });
