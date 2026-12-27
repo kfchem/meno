@@ -8,6 +8,7 @@
  *
  * Pure.
  */
+import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { CHELATE_OPENED, layout2D, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
@@ -20,6 +21,8 @@ const RINGS_OPENED = 2;
 const RINGS_WIDER = [2.5, 2.75];
 /** How near two atoms of two ligands lie on each other, in bonds: two bonds of one length that cross have two of their ends within 0.71 of each other. */
 const MEET = 0.75;
+/** The same of two groups written by name, a CF3 on each: their other atoms, a bond further out, would lie on each other. */
+const NAMES_MEET = 1.5;
 /** How far from 60 degrees apart, in radians, six donors may stand and still be on three lines. */
 const EVEN = (10 * Math.PI) / 180;
 
@@ -46,20 +49,21 @@ export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
     const drawn = new Map<number, Layout2D>();
     const openedTo = (rings: number) => pairs.reduce((l, [p, q]) => opened(input, near, l, m, p, q, rings, drawn) ?? l, given);
     const ligands = pairs.map(([p]) => reached(near, p, new Set([m])));
+    const names = new Set(ligands.flatMap((l) => [...l].filter((a) => near[a].length === 1 && (abbreviationStructure(input.atoms[a].el)?.atoms.length ?? 0) > 1)));
     out = openedTo(RINGS_OPENED);
-    if (!onEachOther(out, ligands)) return;
-    // (a group that reaches onto the next ligand - a tert-butyl at position 5 of a bipyridine: the bonds longer yet, the first length that parts them; where none does, as they were)
+    if (!onEachOther(out, ligands, names)) return;
+    // (a group that reaches onto the next ligand - a tert-butyl at position 5 of a bipyridine, the CF3 of two ppy: the bonds longer yet, the first length that parts them; where none does, as they were)
     for (const rings of RINGS_WIDER) {
       const wider = openedTo(rings);
-      if (!onEachOther(wider, ligands)) return void (out = wider);
+      if (!onEachOther(wider, ligands, names)) return void (out = wider);
     }
   });
   return out;
 }
 
-/** Whether an atom of one of the `ligands` lies on one of another, or a bond of the one across a bond of the other: two atoms nearer than `MEET`. */
-const onEachOther = (laid: Layout2D, ligands: readonly ReadonlySet<number>[]): boolean =>
-  ligands.some((one, i) => ligands.slice(i + 1).some((other) => [...one].some((a) => [...other].some((b) => ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b]) < MEET))));
+/** Whether an atom of one of the `ligands` lies on one of another, or a bond of the one across a bond of the other: two atoms nearer than `MEET`, two of the `names` than `NAMES_MEET`. */
+const onEachOther = (laid: Layout2D, ligands: readonly ReadonlySet<number>[], names: ReadonlySet<number>): boolean =>
+  ligands.some((one, i) => ligands.slice(i + 1).some((other) => [...one].some((a) => [...other].some((b) => ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b]) < (names.has(a) && names.has(b) ? NAMES_MEET : MEET)))));
 
 /** The shortest way from `p` to `q` in `near`, not through `m`: its atoms, both ends among them. */
 function wayRound(near: readonly (readonly number[])[], m: number, p: number, q: number): number[] {

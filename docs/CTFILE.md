@@ -439,7 +439,13 @@ OTf, Me), a part in brackets made as many times as its count, and the
 counter-anions after it, each leaving a positive charge on the part's
 metal: read by rule as a salt's anion is (BF4, PF6, SbF6, AsF6, BPh4,
 ClO4; see below), or BArF, which names its aryl groups by no formula, from
-a list. A label of a main-group metal of groups 1, 2 and 13 (Li to Cs, Be
+a list. A part in brackets with its charge behind them is that ion alone:
+[Ru(bpy)3]2+, [PtCl4]2-, [Rh(cod)2]+, the charge typed as 2+, ^2+ or +2
+(`src/lib/chem/formula.ts` `chargedBrackets`) and left on the metal, where
+a counter-ion leaves it. An ion of several metals, [Re2Cl8]2-, stays a
+label, its formula and charge known: which metal has the charge the formula
+does not say; and an oxoanion written so, [MnO4]-, whose charge is on an O,
+is not read. A label of a main-group metal of groups 1, 2 and 13 (Li to Cs, Be
 to Ba, Al to Tl) with the halides or groups written on it, which reads as
 nothing else, is read the same way: MgBr, BrMg and AlCl2 on a carbon are
 the metal bonded there, with its halides (a Grignard reagent's C-Mg-Br,

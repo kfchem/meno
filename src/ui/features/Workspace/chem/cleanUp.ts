@@ -20,6 +20,7 @@ import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { allylChain } from "./eta";
 import { givenKept } from "./givenKept";
 import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
@@ -40,6 +41,7 @@ import type { Relayout } from "../document";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
+import { carboxylatesOnMetals } from "../../../../lib/chem/perception/stereo/movingCN";
 import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
@@ -1935,9 +1937,24 @@ export async function laidOut(
  * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
  * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
  * (`laidOut`) where that lies on itself at fewer places; and the labels at its metal clear of each other and of the other ligands' bonds, as
- * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
+ * Clean-up has them (./labelsAtMetals). One of two metals held by carboxylates with an allyl on them is set as the key sets it, the allyl
+ * as far out as its metal's label needs in `style` (`allylsOnHeldMetals`). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  const placed = await complexSettled(drawn, style, signal);
+  return style && allylsOnHeldMetals(placed) ? eachAgain(placed, { ...PLACED, labels: "kept" }, style, signal) : placed;
+}
+
+/** Whether a drawing has two metals held by carboxylates, each on both, and an allyl on one: [Pd(OAc)(allyl)]2. */
+function allylsOnHeldMetals({ atoms, bonds }: Model): boolean {
+  if (!bonds.some((b) => allylChain(b, bonds)) || atoms.filter((a) => isMetal(readAs(a))).length < 2) return false;
+  const at = new Map(atoms.map((a, i) => [a.id, i]));
+  const plain = bonds.filter((b) => !b.endpoints?.length).map((b) => ({ a: at.get(b.a)!, b: at.get(b.b)!, order: b.order }));
+  return carboxylatesOnMetals(atoms.map((a) => ({ el: readAs(a) })), plain).size > 0;
+}
+
+/** `complexPlaced`, before an allyl is set as far out as a style asks. */
+async function complexSettled(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   if (!complexToLay(drawn)) return inPageTurns(labelsClearing(drawn, style), signal);
   // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
   const open = arrangementsMarked(drawn).atoms;

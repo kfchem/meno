@@ -19,6 +19,23 @@ const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
 
 export type Part = { kind: "element"; el: string } | { kind: "group"; label: string; s: GroupStructure };
 
+/**
+ * An ion written in square brackets, its charge behind them as chemists type it - [Ru(bpy)3]2+, [PtCl4]2-, or ^2+ or +2 there: the brackets
+ * with what they hold, and the charge. A count behind a bracket is no charge ([Ir(cod)Cl]2), nor is a sign behind any other text (NMe3+).
+ * Null of any other text.
+ */
+export function chargedBrackets(text: string): { body: string; charge: number } | null {
+  const m = /^(\[.*\])\^?(?:([1-9]\d?)?([+\u2212-])|([+\u2212-])([1-9]\d?))$/.exec(text);
+  if (!m) return null;
+  // (the first bracket closed only by the last: [CH2]n-O-[CH2]2- is a chain)
+  let depth = 0;
+  for (let i = 0; i < m[1].length - 1; i++) {
+    if (m[1][i] === "[") depth++;
+    else if (m[1][i] === "]" && !--depth) return null;
+  }
+  return { body: m[1], charge: ((m[3] ?? m[4]) === "+" ? 1 : -1) * Number(m[2] ?? m[5] ?? 1) };
+}
+
 /** Deuterium as a part of a formula: one atom, hydrogen of mass 2, bound by its one bond. */
 const DEUTERIUM: GroupStructure = { atoms: [{ el: "H", isotope: 2, hs: 0 }], bonds: [], attach: [0] };
 

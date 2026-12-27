@@ -1,7 +1,8 @@
 import type { Axial } from "../layout/stereo";
 import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers } from "./enantiomers";
-import { anionOf, longestGroup, partsOf } from "./formula";
+import { anionOf, chargedBrackets, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
+import { chargeText } from "./molecule";
 import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
 import { readSmiles, type MarkedArrangement, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
@@ -799,6 +800,10 @@ function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]):
  * (or group) bound to the other's metal as well, a carboxylate by its other
  * O - [Pd(OAc)(ppy)]2: each on both metals, as in Mo2(OAc)4. `local` names ligands of
  * the formula's own (a reagent's).
+ *
+ * A part in brackets with its charge behind them - [Ru(bpy)3]2+, [PtCl4]2- (./formula `chargedBrackets`) - is that ion, its charge on
+ * the metal, where a counter-ion leaves it. Of several metals the formula does not say which has it (`untold`), and an oxoanion, [MnO4]-,
+ * has it on an O: not read.
  */
 export function complexStructure(
   label: string,
@@ -810,13 +815,15 @@ export function complexStructure(
   // a long chain written out - was read at every length of every part of it,
   // for seconds, before it was found to be none)
   if (!hasMetal(label, metals)) return null;
+  const ion = chargedBrackets(label);
+  const text = ion?.body ?? label;
   // (no part in brackets, no counter-anion it may have: read first with none
   // tried - most of the cost of reading what is no complex - and, where it
   // reads so, again as it always was, a counter-anion making it none)
   // (what each text was read as is kept for the formulas of `TEXT_METAL` alone: Mg is no metal there)
-  const names: Names = { groupOf, local, counters: label.includes("["), seen: Object.keys(local).length || metals !== TEXT_METAL ? null : readingsOf(groupOf), metals };
-  let items = itemsOf(label, names);
-  if (items && !names.counters) items = itemsOf(label, { ...names, counters: true });
+  const names: Names = { groupOf, local, counters: text.includes("["), seen: Object.keys(local).length || metals !== TEXT_METAL ? null : readingsOf(groupOf), metals };
+  let items = itemsOf(text, names);
+  if (items && !names.counters) items = itemsOf(text, { ...names, counters: true });
   if (!items) return null;
   const atoms: SmilesAtom[] = [];
   const bonds: StructureBond[] = [];
@@ -987,6 +994,14 @@ export function complexStructure(
       const how = cluster ? ", an octahedron bridged by H" : bridged && x ? ` bridged by ${x.label}` : "";
       parts.splice(at, parts.length - at, `${u.n} × (${parts.slice(at).join(", ")})${how}`);
     }
+  }
+  if (ion) {
+    // (one metal, or none is said to have the charge; an oxoanion's is on its O)
+    const held = units[0].items;
+    if (ion.charge < 0 && held.every((it) => it.kind === "metal" || (it.kind === "x" && it.label === "O"))) return null;
+    if (held.reduce((n, it) => n + (it.kind === "metal" ? it.n : 0), 0) > 1) untold = true;
+    atoms[firsts[0]].charge = (atoms[firsts[0]].charge ?? 0) + ion.charge;
+    parts.push(chargeText(ion.charge));
   }
   let turn = 0;
   for (const c of counters) {

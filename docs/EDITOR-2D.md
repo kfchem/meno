@@ -3473,7 +3473,9 @@ All hover-based, as above.
   bond runs there - one of the atom's own, or another beside it, as the
   near edge of the ring a phosphonium's P hangs from - beside it, where it
   covers no bond's line, of the atom's own or of another (a minus crossed by one
-  reads as a plus: octachlorodirhenate); a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
+  reads as a plus: octachlorodirhenate), and at a metal bonded to another
+  with a charge of the same sign on its own side of the two, so that each
+  has its own by its own ligands; a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
   Two electrons of an atom's own (Brecher 2008, GR-5.3): a triplet's two
   unpaired electrons on two opposite sides of the symbol, well apart -
   above and below, or left and right where a bond or its H is in the way;
@@ -3890,7 +3892,9 @@ All hover-based, as above.
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
   end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). Two ions drawn as written though they
+  was typed (`readsFromFirst`). Behind an ion's square brackets the figure
+  is the charge's, no count: [Re2Cl8]2-, typed so or with ^2- or -2, has
+  its 2 and its minus raised together (`chargedBrackets`). Two ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
   left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
   charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label

@@ -36,17 +36,16 @@ const carbonyls = () => "[Rh](<-[C-]#[O+])(<-[C-]#[O+])";
 const [CF3, TBU] = ["C(F)(F)F", "C(C)(C)C"];
 
 // (by hand: the formula, and what each metal has besides the two O: by element, sorted. `cleaned`: where Clean up's drawing is another than
-// the one put down - a CF3 written by its name, an allyl set further out for its metal's label - it is only the same each time; `pushed`:
-// whether it is cleaned up from a drawing pushed about, which Clean up refuses for the others)
-const compounds: { of: string; smiles?: string; also?: string; typed?: string; formula: string; own: string; cleaned?: "otherwise"; pushed?: true }[] = [
-  { of: "[Pd(OAc)(ppy)]2", smiles: held(ppy), also: other(ppy), typed: "[Pd(OAc)(ppy)]2", formula: "C26H22N2O4Pd2", own: "C N", pushed: true },
-  { of: "[Pd(OPiv)(ppy)]2", smiles: held(ppy, TBU), also: other(ppy, TBU), typed: "[Pd(OPiv)(ppy)]2", formula: "C32H34N2O4Pd2", own: "C N", pushed: true },
+// the one put down - a CF3 written by its name, as Clean up writes every CF3 - it is only the same each time)
+const compounds: { of: string; smiles?: string; also?: string; typed?: string; formula: string; own: string; cleaned?: "otherwise" }[] = [
+  { of: "[Pd(OAc)(ppy)]2", smiles: held(ppy), also: other(ppy), typed: "[Pd(OAc)(ppy)]2", formula: "C26H22N2O4Pd2", own: "C N" },
+  { of: "[Pd(OPiv)(ppy)]2", smiles: held(ppy, TBU), also: other(ppy, TBU), typed: "[Pd(OPiv)(ppy)]2", formula: "C32H34N2O4Pd2", own: "C N" },
   { of: "the dimer of cyclopalladated dimethylbenzylamine", smiles: held(dmba), also: other(dmba), formula: "C22H30N2O4Pd2", own: "C N" },
   { of: "its trifluoroacetate", smiles: held(dmba, CF3), also: other(dmba, CF3), formula: "C22H24F6N2O4Pd2", own: "C N", cleaned: "otherwise" },
-  { of: "the dimer of cyclopalladated tris(o-tolyl)phosphine", smiles: held(beller), also: other(beller), formula: "C46H46O4P2Pd2", own: "C P", pushed: true },
-  { of: "[Rh(OAc)(CO)2]2", smiles: held(carbonyls), also: other(carbonyls), typed: "[Rh(OAc)(CO)2]2", formula: "C8H6O8Rh2", own: "C C", pushed: true },
+  { of: "the dimer of cyclopalladated tris(o-tolyl)phosphine", smiles: held(beller), also: other(beller), formula: "C46H46O4P2Pd2", own: "C P" },
+  { of: "[Rh(OAc)(CO)2]2", smiles: held(carbonyls), also: other(carbonyls), typed: "[Rh(OAc)(CO)2]2", formula: "C8H6O8Rh2", own: "C C" },
   { of: "[Rh(OAc)(cod)]2", typed: "[Rh(OAc)(cod)]2", formula: "C20H30O4Rh2", own: "* *" },
-  { of: "[Pd(OAc)(allyl)]2", typed: "[Pd(OAc)(allyl)]2", formula: "C10H16O4Pd2", own: "*", cleaned: "otherwise" },
+  { of: "[Pd(OAc)(allyl)]2", typed: "[Pd(OAc)(allyl)]2", formula: "C10H16O4Pd2", own: "*" },
 ];
 const METALS = new Set(["Pd", "Rh"]);
 
@@ -138,8 +137,8 @@ describe("two metals held by two carboxylates", () => {
       if (c.own === "C P") expect(tilt).toBeGreaterThan(0.3);
       else if (c.own !== "* *") expect(tilt).toBeLessThan(0.05);
     });
-    // (a tub seen from one side on both is mirrored, not turned)
-    if (!c.own.includes("* *")) for (const l of own[0]) expect(Math.min(...own[1].filter((x) => x.el === l.el).map((x) => off(x, { x: 2 * middle.x - l.x, y: 2 * middle.y - l.y })))).toBeLessThan(0.02);
+    // (a tub seen from one side on both is mirrored, not turned; an allyl stands as far out as its metal's label needs, further by the d of a Pd)
+    if (!c.own.includes("*")) for (const l of own[0]) expect(Math.min(...own[1].filter((x) => x.el === l.el).map((x) => off(x, { x: 2 * middle.x - l.x, y: 2 * middle.y - l.y })))).toBeLessThan(0.02);
     // a metal's carbon beside the O of the carboxylate's single bond, its N or P beside the C=O's
     const doubled = (f: (typeof two)[number], o: { id: number }) => m.bonds.some((b) => b.order === 2 && [b.a, b.b].includes(f.c.id) && [b.a, b.b].includes(o.id));
     expect([doubled(up, up.left), doubled(up, up.right), doubled(down, down.left), doubled(down, down.right)]).toEqual([false, true, true, false]);
@@ -170,15 +169,15 @@ describe("two metals held by two carboxylates", () => {
       }
   });
 
-  it.each(compounds)("$of: one drawing by its SMILES, typed, cleaned up and cleaned up again", async (c) => {
+  it.each(compounds)("$of: one drawing by its SMILES, typed, cleaned up, cleaned up again, and from its atoms pushed about", async (c) => {
     const m = await drawn(c);
     if (c.typed) expect(apart(await namedArriving(c.typed, STYLE), m), "typed").toBeLessThan(0.02);
     if (c.also) expect(apart(await pasted(c.also), m), "written otherwise").toBeLessThan(0.02);
     const once = await cleaned(m, 1);
     if (!c.cleaned) expect(apart(once, m), "cleaned up").toBeLessThan(0.02);
     expect(apart(await cleaned(m, 2), once), "again").toBeLessThan(0.02);
-    if (!c.pushed) return;
-    const pushed = { ...m, atoms: m.atoms.map((a, i) => ({ ...a, x: a.x + 0.15 * L * Math.sin(7 * i), y: a.y + 0.15 * L * Math.cos(5 * i) })) };
-    expect(apart(await cleaned(pushed, 1), m), "pushed about").toBeLessThan(0.02);
+    // (each atom by 0.3 of a bond, which draws a C=O in the ring of eight cis or trans, as it falls: it is neither)
+    const pushed = { ...m, atoms: m.atoms.map((a, i) => ({ ...a, x: a.x + 0.3 * L * Math.sin(7 * i), y: a.y + 0.3 * L * Math.cos(5 * i) })) };
+    expect(apart(await cleaned(pushed, 1), once), "pushed about").toBeLessThan(0.02);
   }, 30000);
 });

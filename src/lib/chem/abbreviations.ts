@@ -24,10 +24,11 @@ import { chainGroup, chainsInward, type GroupsAt } from "./chain";
 import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, takesTert, type GroupStructure } from "./ligands";
 import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
 import { kekuleOrders } from "./kekulize";
+import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
-import { countWithin, VALENCE } from "./formula";
+import { chargedBrackets, countWithin, VALENCE } from "./formula";
 import { CARRIERS } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 import { residueEnded, residueRead } from "./residueTable";
@@ -1703,7 +1704,8 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * A label's runs for the drawing: the counts after an element, a group or a
  * parenthesis set as subscripts (CO2Me, CH(CH3)2), a prefix such as the t
  * of t-Bu and a stereodescriptor's R and S in italics, and a sign at its
- * end as a superscript charge (NMe3+: the 3 is the methyls' count). Split
+ * end as a superscript charge (NMe3+: the 3 is the methyls' count; but behind
+ * an ion's square brackets the figure is the charge's: [Ru(bpy)3]2+). Split
  * into its units by `split`, what a parenthesis holds set by `held`.
  */
 export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
@@ -1713,6 +1715,8 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
     const [l, end] = [text.trim(), residueParts(text.trim())?.written];
     return end ? [{ text: l.slice(0, -end.length) }, ...labelRuns(end)] : [{ text: l }];
   }
+  const ion = chargedBrackets(text);
+  if (ion) return [...labelRuns(ion.body, split, held), { text: chargeText(ion.charge), sup: true }];
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
   const units = split(body);

@@ -24,6 +24,7 @@ import { countNearer } from "./countGap";
 import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
 import { faceOnValence } from "./perception/faceOn";
+import { chargedBrackets } from "./formula";
 import { lentMore } from "./perception/hydrogens";
 import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
@@ -2759,6 +2760,12 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: Text
   }
   // (a group named as an element is - Ac, Pr, Ts - set as the group it holds)
   if (ELEMENT_SYMBOLS.has(a.el) && !a.abbrev) return null;
+  // (an ion in square brackets, its charge behind them - [Re2Cl8]2- -: the charge raised after the label, whichever way that is turned)
+  const ion = chargedBrackets(a.el);
+  if (ion) {
+    const within = specialLabel({ ...a, el: ion.body }, fromRight, orders);
+    return within && { ...within, runs: [...within.runs, { text: chargeText(ion.charge), sup: true }] };
+  }
   // (a ring's substituents named before it - 2,6-diMeBz - are not read
   // outward: on the right of its bond, the label starts at the bond)
   // (a metal whose ligands are not stated - LnPd, MgX - drawn with the metal at its bond, whichever order it was typed in)
@@ -2897,8 +2904,9 @@ function otherBondsOf(atoms: readonly Atom[], bonds: readonly Bond[], reach: num
  * Whether a label's charge, set after it above the line, would sit on one of
  * its atom's bonds (widened by a double bond's lines, and the labels'
  * clearance), or on another bond beside it (`others`: the edge of the ring a
- * phosphonium's P hangs from). Only where the drawing is in world units:
- * elsewhere the size of a label is not known here.
+ * phosphonium's P hangs from), or stand `toward` another metal charged as
+ * its own is. Only where the drawing is in world units: elsewhere the size
+ * of a label is not known here.
  */
 function tailClashes(
   item: TextItem,
@@ -2907,6 +2915,7 @@ function tailClashes(
   a: Atom,
   opts: LayoutOptions,
   others: readonly OtherBond[],
+  toward: readonly Vec2[] = [],
 ): boolean {
   if (opts.units !== "world" || !ways.length) return false;
   const set = labelSetOf(opts);
@@ -2916,6 +2925,7 @@ function tailClashes(
     const { c, r } = run.mark
       ? markCircle(run)
       : { c: { x: run.x + run.size * 0.5, y: run.y + run.size * MARK_MIDDLE }, r: run.size * 0.5 };
+    if (toward.some((w) => w.x * (c.x - a.x) + w.y * (c.y - a.y) > 1e-6)) return true;
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
       const along = Math.max(0, Math.min(w.len, v.x * w.dir.x + v.y * w.dir.y));
@@ -3121,10 +3131,15 @@ export function buildTextLabels(
   };
   /** The metals a bond of several lines to another metal leaves toward their symbol's second letter (`linesBetweenMetals`): within 60 degrees of level, where its lines meet that letter. */
   const linesRight = new Set<number>();
+  /** Of a charged metal, the ways to the metals bonded to it with a charge of the same sign: its own charge goes on its own side, [Re2Cl8]2-'s. */
+  const toCharged = new Map<number, Vec2[]>();
   for (const b of bonds) {
     const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
     note(b.a1, b.a2, order);
     note(b.a2, b.a1, order);
+    const [p, q] = [atoms[b.a1], atoms[b.a2]];
+    if (p?.charge && q?.charge && p.charge > 0 === q.charge > 0 && metal.has(p.el) && metal.has(q.el))
+      for (const [i, from, to] of [[b.a1, p, q], [b.a2, q, p]] as const) toCharged.set(i, [...(toCharged.get(i) ?? []), vnorm(vsub(to, from))]);
     if (!linesBetweenMetals(b, atoms)) continue;
     for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]]) if (vnorm(vsub(atoms[j], atoms[i])).x > 0.5 - 1e-9) linesRight.add(i);
   }
@@ -3195,7 +3210,7 @@ export function buildTextLabels(
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
       const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others));
+      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i)));
       if (!clash) {
         out.push(item);
         return;
@@ -3237,7 +3252,9 @@ export function buildTextLabels(
           // (and off the lines of its own bonds - one between two metals has up to four -, and off the bonds near it that are none of its own)
           (dir, far) => {
             const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
-            return [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
+            // (and on its own side of another metal charged as it is: a way toward that one after every clear way that is not, before one that covers a line)
+            const toward = toCharged.get(i)?.some((w) => w.x * dir.x + w.y * dir.y > 1e-6) ? 0.5 : 0;
+            return toward + [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
           },
         ),
         markOf: i,

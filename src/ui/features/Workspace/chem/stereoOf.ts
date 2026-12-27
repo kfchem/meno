@@ -3,6 +3,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { saidOf, type Said } from "../../../../lib/chem/perception/stereo/compare";
+import { carboxylatesOnMetals } from "../../../../lib/chem/perception/stereo/movingCN";
 import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import type { Model } from "../store/types";
 import { drawingOf, readAs } from "./drawing";
@@ -35,12 +36,18 @@ export function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: nu
  * `saidOf`): an H drawn on its own is a plain H where it is only an H (no
  * mass number, charge or anything more), each double bond's groups given
  * from its lower id's end first, and each axis's sense taken against the
- * lowest-id neighbour at each end.
+ * lowest-id neighbour at each end. The C=O of a carboxylate on two metals
+ * says none, whichever way it is drawn (perception/stereo/movingCN): in a
+ * ring of eight, as [Pd(OAc)(ppy)]2 is drawn, it would be read as cis or
+ * trans, and as the other once its atoms are moved a little.
  */
 export function stereoOf(m: Model): Said {
   const d = drawingOf(m);
   // (the structure's bonds only, as the reader takes them: an H drawn with a hydrogen bond is still its centre's own. An H on a metal
   //  of the d or f block is no plain H, as identity keeps it an atom: the core's test says so)
   const plain = plainHydrogensOf(m, d.bonds.filter(ofTheStructure));
-  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], readStereoOnce(d.atoms, d.bonds));
+  const read = readStereoOnce(d.atoms, d.bonds);
+  const sideless = read.cisTrans.size ? carboxylatesOnMetals(d.atoms.map(({ el = "C" }) => ({ el })), d.bonds) : new Map();
+  const shown = sideless.size ? { ...read, cisTrans: new Map([...read.cisTrans].filter(([k]) => !sideless.has(k))) } : read;
+  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], shown);
 }

@@ -430,6 +430,10 @@ describe("a label, written", () => {
   it("sets counts as subscripts and an ending charge as a superscript", () => {
     expect(labelRuns("CO2Me")).toEqual([{ text: "CO" }, { text: "2", sub: true }, { text: "Me" }]);
     expect(labelRuns("NMe3+")).toEqual([{ text: "NMe" }, { text: "3", sub: true }, { text: "+", sup: true }]);
+    // (behind an ion's square brackets the figure goes with the sign, however the charge was typed)
+    for (const text of ["[Re2Cl8]2-", "[Re2Cl8]^2-", "[Re2Cl8]-2"])
+      expect(labelRuns(text), text).toEqual([{ text: "[Re" }, { text: "2", sub: true }, { text: "Cl" }, { text: "8", sub: true }, { text: "]" }, { text: "2\u2212", sup: true }]);
+    expect(labelRuns("[Ir(cod)Cl]2").slice(-1)).toEqual([{ text: "2", sub: true }]);
     expect(labelRuns("MeO2C")).toEqual([{ text: "MeO" }, { text: "2", sub: true }, { text: "C" }]);
     expect(labelRuns("CH(CH3)2")).toEqual([
       { text: "CH(CH" },

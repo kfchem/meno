@@ -3220,9 +3220,17 @@ round, as elements either).
   through the metals. Where one donor carries larger groups - the
   phosphorus of cyclopalladated tris(o-tolyl)phosphine - the palladacycle
   is turned 24 degrees about its metal, which takes those groups clear of
-  the carboxylate and leaves each donor plainly opposite an O. A third
+  the carboxylate and leaves each donor plainly opposite an O. The C=O of
+  each carboxylate, in the ring of eight, is neither cis nor trans however
+  it lies (`src/lib/chem/perception/stereo/movingCN.ts`): a drawing whose
+  atoms were moved about is laid out as any other. An allyl stands as far
+  out as its metal's label needs (EDITOR-2D.md, *An η3-allyl*), typed as
+  after Clean up (`chem/cleanUp` `complexPlaced`). A third
   ligand across the two metals, a bond between them, or a carboxylate in
   another ring: drawn as before.
+- **A complex ion typed with its charge behind the brackets** -
+  [Ru(bpy)3]2+, [PtCl4]2- - is laid out as the same ion written as a
+  SMILES is, and as it is beside its counter-ions (docs/CTFILE.md).
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3290,7 +3298,10 @@ round, as elements either).
   path; with a hand stated and without). Where a group on such a ligand
   still lies on the next - a tert-butyl, a phenyl or an ester at position 5
   of a bipyridine - those bonds are 2.5 bonds long, or 2.75: the first
-  that parts them (`RINGS_WIDER`). A 1,10-phenanthroline, whose rings hold
+  that parts them (`RINGS_WIDER`). A group laid out written by its name
+  counts for its atoms: two such names, the CF3 of the two ppy of
+  [Ir(dF(CF3)ppy)2(dtbbpy)]+, lie on each other nearer than 1.5 bonds
+  (`NAMES_MEET`). A 1,10-phenanthroline, whose rings hold
   its two donors a set way apart, cannot stand further out: such groups at
   its positions 3 and 8 can lie on each other. A ligand of three donors or more
   is left as it is. A metal of four bonds with one
