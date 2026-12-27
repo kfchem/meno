@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { WRITERS } from "../../../lib/io/writers";
+import type { OptionValues } from "../../../lib/options";
 import ExportCard from "./ExportCard";
 
 // Vitest runs in Node, with no page to mount on: the card as the server's
 // renderer writes it, as it first shows.
-const card = (from: string, said: (id: string) => readonly string[]) =>
+const card = (from: string, said: (id: string, values: OptionValues) => readonly string[]) =>
   renderToString(<ExportCard writers={Object.values(WRITERS)} from={from} what={{ solid: true, reaction: false, drawn: false }} selected={[1]} known={() => ({})} skeletons={() => 0} bare={() => null} said={said} onExport={() => {}} onCancel={() => {}} />);
 
 describe("the card that asks what a file is written as", () => {
@@ -24,6 +25,9 @@ describe("the card that asks what a file is written as", () => {
     expect(given).toBe("Hydrogens added: C7H8");
     expect(not).toMatch(/^This molecule has no hydrogens, or lacks some/);
     expect([html(1), html(0)].map((h) => /disabled=""[^>]*>Export/.test(h))).toEqual([false, true]);
+  });
+  it("says it of the kind as its options are set: an SD file's records, of the frame shown until every frame is chosen", () => {
+    expect(card("sdf", (id, values) => [`${id}: ${values.frames}`])).toContain("<p>sdf: shown</p>");
   });
   it("has no such place where there is nothing to say", () => {
     expect(card("sdf", (id) => (id === "pdb" ? ["said of a PDB file"] : []))).not.toContain('role="note"');

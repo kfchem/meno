@@ -15,8 +15,8 @@ import { CARD_W, GAP, portDown, PX, WORD_TURN, type WireEnds } from "./look";
 /** How far out from the card's side a name begins, as an input's (StepCard), and how large its letters are, in page px. */
 export const EXIT_NAME_OUT = 8;
 export const EXIT_NAME_PX = 10;
-/** How far above its port's wire a name's middle stands, in page px: nearer its own port than the port above it, which a port's step (20) would make no nearer. */
-export const EXIT_NAME_RISE = 6;
+/** How far above its port's wire a name's middle stands, in page px: the foot of a p or a g clear of the wire, and nearer its own port than the port above it, which a port's step (20) would make no nearer. */
+export const EXIT_NAME_RISE = 7.5;
 /** From one line of a first exit's name to the next, in page px. */
 export const EXIT_NAME_LINE = 11;
 /** How long a line of a first exit's name may be, in page px: to where its set's frame, or the next step's card, would stand (`GAP` out from the card). */
@@ -101,7 +101,7 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
 }
 
 /** The page kept clear about a name, in page px: beside its letters, over them and under them - short of its own port's wire, `EXIT_NAME_RISE` under their middle. */
-export const NAME_CLEAR = { side: 2, over: 6, under: 4.5 } as const;
+export const NAME_CLEAR = { side: 2, over: 6, under: 6 } as const;
 
 /**
  * What lies under each name, over the wires: a box of the page's own colour as long as its letters. The wires of its own card go past it

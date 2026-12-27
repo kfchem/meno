@@ -854,9 +854,32 @@ export function laidOver(
  */
 export const firstSeen = (m: Parameters<typeof firstTurn>[0]): Turn3D | undefined => firstTurn(m);
 
-/** Each of `molecules` turned as `turns` says (`laidOver`, `viewKept`), and where that says nothing, as it is first seen (`firstSeen`). */
-export const seenAs = (molecules: readonly Parameters<typeof firstTurn>[0][], turns?: readonly (Turn3D | undefined)[]): (Turn3D | undefined)[] =>
-  molecules.map((m, i) => turns?.[i] ?? firstSeen(m));
+/** How a molecule a step gives again is turned on the page, turned by hand or not, and unturned too (`asItStood`). */
+type Stood = { turn: Turn3D | undefined };
+
+/**
+ * Of each of the `molecules` step `id` gives, the one its sets on the page hold already with its atoms where they are, as that is turned
+ * now (`turnOf`) - none where it is new, or its geometry another: a molecule nothing that came in says the turn of keeps the one it has
+ * as its step runs again (docs/WORKFLOWS.md, *Results*).
+ */
+export function asItStood(
+  doc: Pick<WorkspaceDocument, "molecules3d" | "sets">,
+  id: number,
+  molecules: readonly Pick<Molecule3D, "atoms" | "frames">[],
+  turnOf: (molecule: number) => Turn3D | undefined,
+): (Stood | undefined)[] {
+  const onPage = new Map((doc.molecules3d ?? []).map((m) => [m.id, m]));
+  const there = (doc.sets ?? []).flatMap((set) =>
+    set.made?.step !== id ? [] : (set.members ?? []).flatMap((x) => ("molecule" in x && onPage.has(x.molecule) ? [onPage.get(x.molecule)!] : [])),
+  );
+  if (!there.length) return [];
+  const were = there.map((m) => ({ atoms: m.atoms, xyz: frameXyz(m, framesOf(m) - 1) }));
+  return keptFrom(molecules, were).map((k) => (k < 0 ? undefined : { turn: turnOf(there[k].id) }));
+}
+
+/** Each of `molecules` turned as `turns` says (`laidOver`, `viewKept`), and where that says nothing, as it stands on the page (`asItStood`), or, new there, as it is first seen (`firstSeen`). */
+export const seenAs = (molecules: readonly Parameters<typeof firstTurn>[0][], turns?: readonly (Turn3D | undefined)[], stood?: readonly (Stood | undefined)[]): (Turn3D | undefined)[] =>
+  molecules.map((m, i) => turns?.[i] ?? (stood?.[i] ? stood[i].turn : firstSeen(m)));
 
 /** How near, in angstroms, a result's atoms are to an entry's to be where they were: a step that passed it through, not one that moved it. */
 const KEPT_AT = 1e-6;
@@ -877,17 +900,18 @@ export function viewKept(
   return keptFrom(molecules, entries).map((k) => (k < 0 ? undefined : turnOf(entries[k])));
 }
 
-/** `viewKept`, and each molecule no entry has the atoms of - one a step moved or made - as it is first seen (`firstSeen`); one passed through seen as its source is, turned or not. */
+/** `viewKept`, and each molecule no entry has the atoms of - one a step moved or made - as it stands on the page (`asItStood`), else as it is first seen (`firstSeen`); one passed through seen as its source is, turned or not. */
 export function viewKeptOrFirst(
   molecules: readonly Parameters<typeof firstTurn>[0][],
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
+  stood?: readonly (Stood | undefined)[],
 ): (Turn3D | undefined)[] {
-  return keptFrom(molecules, entries).map((k, i) => (k < 0 ? firstSeen(molecules[i]) : turnOf(entries[k])));
+  return keptFrom(molecules, entries).map((k, i) => (k >= 0 ? turnOf(entries[k]) : stood?.[i] ? stood[i].turn : firstSeen(molecules[i])));
 }
 
 /** Of each molecule, the place of the entry it was passed through from, its atoms where they were - -1, none (`viewKept`). */
-function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly SetEntry[]): number[] {
+function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly Pick<SetEntry, "atoms" | "xyz">[]): number[] {
   // (each entry taken once, in order: copies of one molecule, its atoms where the other's are, each turned as its own was - found in review)
   const taken = new Set<number>();
   // (one whose atoms a step put in another order - Atom map, As conformers - has them where they were too: told by the middle of them,
@@ -901,7 +925,7 @@ function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], en
     middles.set(at, sum);
     return sum;
   };
-  const reordered = (e: SetEntry, m: Pick<Molecule3D, "atoms">, xyz: ArrayLike<number>) => {
+  const reordered = (e: Pick<SetEntry, "atoms" | "xyz">, m: Pick<Molecule3D, "atoms">, xyz: ArrayLike<number>) => {
     if (e.atoms.length !== m.atoms.length || middle(e.xyz).some((v, j) => Math.abs(v - middle(xyz)[j]) > KEPT_AT)) return false;
     const left = new Set(e.atoms.keys());
     return m.atoms.every((a, j) => {

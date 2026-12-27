@@ -26,7 +26,7 @@ import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, svgSize, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
 import { breath } from "./utils/breath";
-import { withLetters } from "./utils/withLetters";
+import { typefacesNamed, withLetters } from "./utils/withLetters";
 import { levelParts, pictureByLevel, pictureSvg, svgOfLevels, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { levelOf } from "../../../lib/doc/level";
 import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
@@ -44,9 +44,9 @@ import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettin
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
-import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
+import type { Carried3D, Drawn, DrawnRecord, EditorState } from "./store/types";
 import type { Property } from "../../../lib/entry";
-import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordNow, recordNumber, structureInputOf } from "./workflow/entries";
+import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordNumber, structureInputOf } from "./workflow/entries";
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { sayOfWorkspace } from "../../notices";
@@ -85,7 +85,6 @@ import { lobeFill, orbitalShapes } from "./utils/orbitals";
 import { greatest, least } from "../../../lib/chem/lists";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
-import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
 import type { Box } from "./utils/extent";
@@ -96,6 +95,7 @@ import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
+import { framesWritten, looseApart, setRecordsOf, setsWhole, wordedAtoms } from "./utils/sdRecords";
 
 /** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
 export { exists, saveDialog };
@@ -307,8 +307,7 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
       const w = written(m.frame);
       return [writeMolfile3d(w.atoms, w.bonds, { title: m.frameNames?.[m.frame ?? 0] || name, version }) + data(m.frame ?? 0) + "$$$$\n"];
     }
-    const frames = 1 + (m.frames ?? []).filter((f) => f.length === 3 * m.atoms.length).length;
-    return Array.from({ length: frames }, (_, i) => {
+    return Array.from({ length: framesWritten(m) }, (_, i) => {
       // (each frame with the bonds it has, where they go frame by frame)
       const w = written(i);
       // (titled with its own name, where it has one: an XYZ file's comment line's, a record's joined - read back as that record's title)
@@ -316,11 +315,11 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     });
   });
   const { loose, stacked } = recordDrawings(drawn);
-  // (each structure a set carries a record of - a step's result, its products or what it worked out - a record of its own,
-  // with what its record says as data items; the rest of what is drawn one record, as before)
+  // (each structure a set holds a record of its own, a salt one, with what its record says - a step's result, its products or what it
+  // worked out - as data items; a loose structure with text of its own one too, its text beside it; the rest of what is drawn one record:
+  // utils/sdRecords)
   const inSets = setRecordsOf(drawn, loose);
-  const taken = new Set(inSets.flatMap((r) => ("ids" in r ? r.ids : [])));
-  const rest = { ...loose, atoms: loose.atoms.filter((a) => !taken.has(a.id)), bonds: loose.bonds.filter((b) => !taken.has(b.a) && !taken.has(b.b)) };
+  const { rest, own, others } = looseApart(loose, new Set(inSets.flatMap((r) => ("ids" in r ? r.ids : []))), wordedAtoms(drawn));
   const captionOfAtom = new Map(tied.flatMap((c) => (c.of && "atom" in c.of ? [[c.of.atom, c.text] as const] : [])));
   const captionAmong = (ids: Iterable<number>) => {
     for (const id of ids) if (captionOfAtom.has(id)) return dataItem(SD_CAPTION, wordsLines(captionOfAtom.get(id)!));
@@ -335,16 +334,6 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
     return writeMolfile(forFlatReaders(one), { title: sources?.length ? compoundTitle(sources) : `${title} ${number ?? k + 1}`, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
   });
-  // (a loose structure with text of its own a record of its own, its text beside it; the rest one record, as before)
-  const own: Set<number>[] = [];
-  const owned = new Set<number>();
-  for (const a of rest.atoms) {
-    if (!captionOfAtom.has(a.id) || owned.has(a.id)) continue;
-    const ids = fragmentOf(rest, a.id);
-    own.push(ids);
-    for (const id of ids) owned.add(id);
-  }
-  const others = owned.size ? { ...rest, atoms: rest.atoms.filter((a) => !owned.has(a.id)), bonds: rest.bonds.filter((b) => !owned.has(b.a)) } : rest;
   const ofOwn = own.map((ids) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n");
   return (
     (others.atoms.length ? writeSdf(forFlatReaders(others), { title, version }) : "") +
@@ -392,29 +381,6 @@ function imaginaryData(m: Carried3D, i: number, n: number): string {
 }
 
 /**
- * The structures drawn that the sets of what is written carry records of
- * (workflow/parts `partsOf`: a set selected carries its structures' records
- * by their atoms' ids), each once, in its set's order - its record as its
- * structure stands now (workflow/entries `recordNow`: edited since it was
- * given, its properties and state taken away, said so); only those whose
- * atoms are all among `drawing`'s. After them, each set's structures it
- * holds off the page (`Drawn.held`), in its order, each with its own record:
- * holding is for the page alone, and every one of them is written.
- */
-function setRecordsOf(drawn: Drawn, drawing: Model): ({ ids: number[]; record: DrawnRecord } | { model: Model; record: DrawnRecord })[] {
-  const here = new Set(drawing.atoms.map((a) => a.id));
-  const seen = new Set<number>();
-  return (drawn.flow?.sets ?? []).flatMap((set) => [
-    ...(set.carried ?? []).flatMap((c) => {
-      if (!c.structure.length || !c.structure.every((id) => here.has(id) && !seen.has(id))) return [];
-      c.structure.forEach((id) => seen.add(id));
-      return [{ ids: c.structure, record: recordNow(c.record, drawing, c.structure) ?? {} }];
-    }),
-    ...(drawn.held?.[set.id] ?? []).map(({ record, ...model }) => ({ model, record: recordNow(record, model, model.atoms.map((a) => a.id)) ?? {} })),
-  ]);
-}
-
-/**
  * The identities what is written reads (`setRecordsOf`: each record's structure as it stands now), asked of the worker and
  * answered first - so that writing works none out on the drawing thread; the file is saving meanwhile, the page free.
  */
@@ -439,19 +405,20 @@ export function withHeld(part: Drawn, state: Pick<EditorState, "sets">): Drawn {
 /**
  * What a structure's file is written from (`structureFileText`): the part
  * selected, or - nothing selected - the whole canvas, its molecules in 3D as
- * they are seen and each of its sets with the records it carries of its
- * structures (workflow/parts `partsOf`); and, of each of those sets, the
+ * they are seen; each of its sets with every structure it holds on the
+ * page, with the record it has of it (utils/sdRecords `setsWhole`), and the
  * structures it holds off the page (`withHeld`): holding is for the page alone.
  */
 export function exportedDrawn(state: Parameters<typeof drawnOf>[0] & Pick<EditorState, "sets" | "steps" | "wires" | "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<EditorState, "lists3d" | "stacksShown" | "pdfs">>, part?: Drawn): Drawn {
   // (the PDFs on the page by name, for the compounds that came from them)
   const pdfNames = Object.fromEntries((state.pdfs ?? []).map((p) => [p.sha256, p.name]));
-  if (part) return { ...withHeld(part, state), pdfNames };
+  const whole = (d: Drawn): Drawn => withHeld(d.flow ? { ...d, flow: setsWhole(d.flow, state) } : d, state);
+  if (part) return { ...whole(part), pdfNames };
   const flow = state.sets.length ? partsOf(state, new Set(state.sets.map((b) => b.id)), new Set(state.steps.map((s) => s.id))) : undefined;
   // (text that belongs to a molecule in 3D by its place among those carried, as a copy carries it)
   const drawn = drawnOf(state);
   const captions = drawn.captions?.map((c) => tieRenumbered(c, (id: number) => id, (id: number) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; }));
-  return { ...withHeld({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }, state), pdfNames };
+  return { ...whole({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }), pdfNames };
 }
 
 /** What a file of one molfile - MOL or RXN - says it left out of what is written (`drawn`): the structures its sets hold off the page, which one molfile cannot hold as records; none where they hold none. */
@@ -1114,6 +1081,7 @@ export async function pictureDrawn(part: Drawn, aromatic: PictureState, style: D
     letters: letters.length ? inPoints(style.fontSize, style) : null,
     smallest: letters.length ? least(letters) : null,
     line: part.bonds.length || part.arrows?.length ? inPoints(style.lineThickness, style) : null,
+    named: typefacesNamed(layout, opts),
   };
 }
 

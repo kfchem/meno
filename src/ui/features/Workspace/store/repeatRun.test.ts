@@ -240,7 +240,7 @@ describe("a Repeat run pass by pass", () => {
       await st().runStep(r);
       off();
       const step = () => st().steps.find((s) => s.id === r)!;
-      expect(step().ran).toMatchObject({ ok: false, stopped: true, nothing: true, said: "Stopped after 1 pass" });
+      expect(step().ran).toMatchObject({ ok: false, stopped: true, nothing: true, said: "Stopped in pass 1" });
       expect(out()).toEqual(had);
       expect(resultsFrom(st(), step())).toMatch(/^results from \d\d:\d\d(:\d\d)?$/);
       // (and run again, it makes its passes)
@@ -268,6 +268,33 @@ describe("a Repeat run pass by pass", () => {
     expect(seen.some((x) => x.startsWith("3"))).toBe(false);
     // (never read as run well: a run after it down the chain would go on from a Repeat stopped short)
     expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, stopped: true, said: expect.stringMatching(/^Stopped after 2 passes/) });
+  });
+
+  it("stopped in its second pass, that pass let finish: Out holds what the same two passes run to their end give, and its line counts them", async () => {
+    // (known by hand: while its condition holds both waters go round again, and else both are done; two of each, whichever)
+    for (const [conditions, done] of [
+      ["pass < 3", "0 done \u00b7 2 still going round, out by Out"],
+      ["pass < 2", "2 done"],
+    ]) {
+      const ran = async (options: Record<string, string | number>, stopIn?: number) => {
+        const { st, r, f, exit, store } = page(options);
+        st().updateStep(f, { options: { conditions } });
+        const off = store.subscribe((now) => {
+          const p = now.repeatPasses[r];
+          // (pressed as the pass's step works, not before it has begun)
+          if (p && p.pass === stopIn && !p.stopping) queueMicrotask(() => !st().repeatPasses[r]?.stopping && st().stopStep(r));
+        });
+        await st().runStep(r);
+        off();
+        const out = setMolecules(st(), st().sets.find((b) => b.id === exit(r, "reached"))!);
+        return { said: st().steps.find((s) => s.id === r)!.ran!, out: out.map((m) => ({ atoms: m.atoms, properties: m.properties })) };
+      };
+      const [whole, stopped] = [await ran({ repeat: "times", times: 2 }), await ran({ repeat: "times", times: 3 }, 2)];
+      expect(whole.said).toMatchObject({ ok: true, said: `2 passes \u00b7 ${done}` });
+      expect(stopped.said).toMatchObject({ ok: false, stopped: true, said: `Stopped after 2 passes \u00b7 ${done}` });
+      expect(stopped.out).toHaveLength(2);
+      expect(stopped.out).toEqual(whole.out);
+    }
   });
 
   /** What `act` does in the second pass, between two runs of the Filter, and what is left once the run has ended; with the passes seen. */
@@ -678,7 +705,7 @@ describe("a Repeat's run, each of its parts asked (found in review)", () => {
     off();
     expect(pressed).toBe(true);
     expect(st().steps.find((s) => s.id === g)!.ran).toBeUndefined();
-    expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, stopped: true, said: expect.stringMatching(/^Stopped after 1 pass/) });
+    expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, stopped: true, said: "Stopped in pass 1" });
   });
 
   it("runs before a step after its Out, never waiting on the steps inside it: they give to it, it runs them", async () => {

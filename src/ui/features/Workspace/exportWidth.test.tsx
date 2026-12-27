@@ -10,7 +10,7 @@ import { readGlyphs, registerGlyphs, type ReadFont } from "../../../lib/chem/lab
 import { ACS_1996 } from "../../../lib/chem/style";
 import { WRITERS } from "../../../lib/io/writers";
 import { valuesOf } from "../../../lib/options";
-import { mmOfPx } from "../../../lib/picture/askedWidth";
+import { mmOfPx, namedSaid } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
 import { pictureDrawn, seenDrawingSvg } from "./fileActions";
 import { drawnPng, PNG_TOO_LARGE } from "./picture";
@@ -165,6 +165,35 @@ describe("what Export's card says of a picture's size", () => {
     const k = 84 / mmOfPx(drawn.width);
     expect(card(drawn, { width: "84" })).toContain(`mm made 84 mm: bonds ${Number((14.4 * k).toFixed(1))} pt, letters ${Number((10 * k).toFixed(1))} pt, lines ${Number((0.6 * k).toFixed(2))} pt.`);
     expect(card(drawn, { width: "typed", typedWidth: "4.5 in" })).toContain('aria-label="Width: 4.5 in"');
+  });
+
+  it("names the typefaces of the computer's own that an SVG names and carries no letter of: not Meno's, nor one every reader has, nor one whose letters here are all Meno's own", async () => {
+    const words = (...fonts: (string | undefined)[]): Drawn => ({ ...row(1), captions: fonts.map((font, i) => ({ id: i + 1, x: 0, y: -3 * (i + 1), text: "in water", ...(font ? { font } : {}) })) }) as Drawn;
+    const named = async (part: Drawn, style = STYLE) => (await pictureDrawn(part, PAGE, style)).named;
+    expect(await named(words(undefined))).toEqual([]);
+    expect(await named(words("Hiragino Mincho ProN", undefined, "Hiragino Mincho ProN", "Didot"))).toEqual(["Hiragino Mincho ProN", "Didot"]);
+    expect(await named(words("Arial", "Helvetica"))).toEqual([]);
+    // (the labels' own, too: its O)
+    expect(await named(row(1), { ...STYLE, fontFamily: "Didot" })).toEqual(["Didot"]);
+    // (what the file has: the name alone, and no letters)
+    const svg = await seenDrawingSvg(words("Didot"), PAGE, STYLE, true);
+    expect(svg).toContain("Didot");
+    expect(svg).not.toMatch(/@font-face\{font-family:'Didot'/);
+    // (a typeface read, that has none of the letters: Meno's own carries them)
+    const latin = parse(new Uint8Array(readFileSync(new URL("../../../assets/fonts/IBMPlexSans-Regular.ttf", import.meta.url))).buffer, { lowMemory: true }) as unknown as ReadFont;
+    registerGlyphs("Latin Alone", readGlyphs(latin, () => 0));
+    const japanese = (font: string): Drawn => ({ ...row(1), captions: [{ id: 1, x: 0, y: -3, text: "\u6c34\u4e2d", font }] }) as Drawn;
+    expect(await named(japanese("Latin Alone"))).toEqual([]);
+    expect(await named(japanese("Hiragino Mincho ProN"))).toEqual(["Hiragino Mincho ProN"]);
+  });
+
+  it("says so of an SVG alone, in one line on Export's card", () => {
+    expect(namedSaid([])).toBeNull();
+    expect(namedSaid(["Didot"])).toBe("The SVG only names Didot: on a computer without it, its words are drawn in another typeface.");
+    expect(namedSaid(["Didot", "Optima", "Futura"])).toBe("The SVG only names Didot, Optima and Futura: on a computer without them, their words are drawn in another typeface.");
+    const source = readFileSync(new URL("./ExportCard.tsx", import.meta.url), "utf8");
+    expect(source).toMatch(/writer\.id === "svg" \? namedSaid\(drawn\?\.named \?\? \[\]\) : null/);
+    expect(source).toMatch(/\.\.\.\(named \? \[named\] : \[\]\)\]/);
   });
 
   it("is that it is too large, where it is, for a picture of pixels alone", async () => {

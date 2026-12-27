@@ -112,10 +112,17 @@ function componentsByAtom(model: Model): Map<number, number> {
  * a salt it holds one structure (chem/saltsDrawn), and two members that
  * each hold one of them two still, as an older set has them.
  */
-export function setMembers(
-  page: Page,
-  set: Frame & { members?: readonly Member[] },
-): { structures: number[][]; records: (DrawnRecord | undefined)[]; molecules: number[]; pictures: number[] } {
+export function setMembers(page: Page, set: Frame & { members?: readonly Member[] }): Held {
+  const out = membersKept(page, set);
+  // (each record as its structure stands now: edited since it was given, its properties are of the one before)
+  return { ...out, records: out.records.map((r, i) => recordNow(r, page.model, out.structures[i])) };
+}
+
+/** What a set holds, its structures drawn each by its atoms' ids, with their records beside them. */
+type Held = { structures: number[][]; records: (DrawnRecord | undefined)[]; molecules: number[]; pictures: number[] };
+
+/** What a set holds (`setMembers`), each structure's record as it was given to it, not asked whether the structure is still the one it is of: no identity is worked out. */
+export function membersKept(page: Page, set: Frame & { members?: readonly Member[] }): Held {
   if (!set.members) {
     const lying = lyingTogether(page, set);
     return { ...lying, records: lying.structures.map(() => undefined) };
@@ -147,8 +154,6 @@ export function setMembers(
       if (molecules.has(m.molecule) && !out.molecules.includes(m.molecule)) out.molecules.push(m.molecule);
     } else if (pictures.has(m.picture) && !out.pictures.includes(m.picture)) out.pictures.push(m.picture);
   }
-  // (each record as its structure stands now: edited since it was given, its properties are of the one before)
-  out.records = out.records.map((r, i) => recordNow(r, page.model, out.structures[i]));
   return out;
 }
 

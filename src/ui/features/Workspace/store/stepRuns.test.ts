@@ -955,6 +955,57 @@ describe("a step that runs a plugin's program", () => {
     st().turns3d[m.id].forEach((v, i) => expect(Math.abs(v)).toBeCloseTo(Math.abs(quarter[i]), 6));
   });
 
+  it("run again, gives the conformers it gave before turned as a person turned them, its set as high as they stand; others as they are first seen", async () => {
+    useReaders.setState({ state: { confsweep: "added" }, problem: {} });
+    // (dicyanoacetylene, a rod some 6 A long with no hydrogen: two geometries of it, the last bent at its end by `bend`)
+    const EL = ["N", "C", "C", "C", "C", "N"];
+    const rod = (bend: number) => [0, 1.16, 2.53, 3.72, 5.09, 6.25].flatMap((x, i) => [x, i === 5 ? bend : 0, 0]);
+    let bend = 0.2;
+    const gives = async () => ({ outputs: [{ schema: 1, program: "Confsweep", version: "1.0.0", method: "TB-2", atoms: EL, frames: [rod(0.1), rod(bend)], energies: [-5.07, -5.069] }] });
+    const doc = createWorkspaceDocument();
+    doc.edit("rod", (d) =>
+      addMolecule3d(d, { atoms: EL.map((el, i) => ({ el, x: rod(0)[3 * i], y: 0, z: 0 })), bonds: [3, 1, 3, 1, 3].map((order, i) => ({ a1: i, a2: i + 1, order })), at: { x: 0, y: 0 } }),
+    );
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const step = st().addStep("conformers", "confsweep", 20, 0);
+    st().connect({ set: st().addSet({ x0: -7, y0: -7, x1: 7, y1: 7 }) }, step);
+    let jobNo = 0;
+    const run = async () => {
+      worker.collect.mockImplementationOnce(gives as never);
+      const ran = st().runStep(step);
+      await settle();
+      await settle();
+      // (asked just the same again, it starts no job: what the job before gave is read again)
+      if (jobs.has(idOf(jobNo + 1))) {
+        end(++jobNo);
+        await st().lookAtJobs();
+      }
+      await ran;
+      const set = resultOf(doc.getState(), step, "out")!;
+      const [m] = setMolecules(st(), set);
+      return { id: m.id, frames: m.frames, turn: st().turns3d[m.id], high: set.y1 - set.y0 };
+    };
+    const first = await run();
+    expect(first.frames).toHaveLength(1);
+    const standing: [number, number, number, number] = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
+    st().setTurn3d(first.id, standing);
+    // (once and again: theirs still)
+    for (let k = 0; k < 2; k++) {
+      const again = await run();
+      expect(again.id).not.toBe(first.id);
+      expect(again.turn).toEqual(standing);
+      expect(again.high).toBeGreaterThan(first.high + 2);
+    }
+    // (another geometry: first seen as any new one)
+    bend = 0.4;
+    st().updateStep(step, { options: { ...st().steps[0].options, ewin: 3 } });
+    const other = await run();
+    expect(other.turn).not.toEqual(standing);
+    expect(other.high).toBeLessThan(first.high + 1);
+  });
+
   it("says where to locate a program installed separately that is found nowhere - and starts nothing", async () => {
     useReaders.setState({ state: { quanta: "added" }, problem: {} });
     installedAt.quanta = null;

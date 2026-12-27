@@ -1,7 +1,7 @@
 import { labelSetOf, type Layout, type LayoutOptions } from "../../../../lib/chem/layout2d";
-import { DEFAULT_LABEL_FAMILY } from "../../../../lib/chem/labelFonts";
+import { DEFAULT_LABEL_FAMILY, lacksLetter } from "../../../../lib/chem/labelFonts";
 import { readOrNot } from "../../../fonts/fileWait";
-import { cutRead, FALLBACK_TYPEFACE, needsFallback, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
+import { BUNDLED_TYPEFACES, cutRead, FALLBACK_TYPEFACE, needsFallback, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
 import { cutsIn } from "../components/letterCuts";
 
 /**
@@ -19,6 +19,21 @@ export async function withLetters<T extends { layout: Layout; opts: LayoutOption
   const { version } = useLabelFonts.getState();
   await readOrNot(lettersRead(laid.layout, laid.opts, carries));
   return useLabelFonts.getState().version === version ? laid : lay();
+}
+
+/** Typefaces a reader of an SVG has, or has the like of drawn to the same widths. */
+const READERS_HAVE = /^(arial|helvetica)$/i;
+
+/**
+ * The typefaces of the computer's own that `layout`'s words are set in, which an SVG names and does not carry (docs/FILE-IO.md, *What is in
+ * an SVG*), as they are met; none that every reader has, and none all of whose letters here it has not: those Meno's own carries.
+ */
+export function typefacesNamed(layout: Layout, opts: LayoutOptions): string[] {
+  const own = labelSetOf(opts).fontFamily ?? "Arial";
+  const words = [...layout.texts, ...(layout.solidsTexts ?? [])].flatMap((t) => (t.runs?.length ? t.runs.map((r) => ({ family: r.family ?? t.family ?? own, text: r.text })) : [{ family: t.family ?? own, text: t.text }]));
+  const said = (layout.measures ?? []).filter((m) => !m.chip).map((m) => ({ family: own, text: m.text }));
+  const named = [...words, ...said].filter(({ family, text }) => !(family in BUNDLED_TYPEFACES) && !READERS_HAVE.test(family) && [...text].some((ch) => ch.trim() && !lacksLetter(family, ch)));
+  return [...new Set(named.map((w) => w.family))];
 }
 
 /** Once the typefaces `layout`'s words are set in have been read, or found not to be had: then drawn in the default one, as on the page. */

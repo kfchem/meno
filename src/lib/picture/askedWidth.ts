@@ -57,8 +57,15 @@ export function sizedSvg(svg: string, factor: number): string {
   return svg.replace(/<svg\b[^>]*>/, (head) => head.replace(/ (width|height)="([^"]+)"/g, (_, name: string, v: string) => ` ${name}="${Number(v) * factor}"`));
 }
 
-/** A drawing as its picture draws it at its own size: how large, in CSS pixels, and the sizes on it in points - its style's bonds, letters and lines, null where it has none, and the smallest letters on it. */
-export type PictureDrawn = { width: number; height: number; bond: number | null; letters: number | null; smallest: number | null; line: number | null };
+/** A drawing as its picture draws it at its own size: how large, in CSS pixels, and the sizes on it in points - its style's bonds, letters and lines, null where it has none, and the smallest letters on it; `named`, the typefaces of its words that an SVG only names (utils/withLetters `typefacesNamed`). */
+export type PictureDrawn = { width: number; height: number; bond: number | null; letters: number | null; smallest: number | null; line: number | null; named?: readonly string[] };
+
+/** What is said of the typefaces an SVG only names (`PictureDrawn` `named`), before it is written; null where it carries the letters of all its words, or names one every reader has. */
+export function namedSaid(typefaces: readonly string[]): string | null {
+  if (!typefaces.length) return null;
+  const [one, last] = [typefaces.length === 1, typefaces[typefaces.length - 1]];
+  return `The SVG only names ${one ? last : `${typefaces.slice(0, -1).join(", ")} and ${last}`}: on a computer without ${one ? "it, its" : "them, their"} words are drawn in another typeface.`;
+}
 
 /** What is said of a drawing's width before it is written: as drawn, or made as wide as asked, with what its bonds, letters and lines come to. */
 export function widthSaid(d: PictureDrawn, askedMm: number | null): string {

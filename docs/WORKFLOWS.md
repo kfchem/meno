@@ -1541,8 +1541,14 @@ any option can name - *Options from a property*).
   whose turn in the pass has not come: the steps running finish, no next
   pass starts, and its tab and card say so at once ("Stopping after the
   jobs running"). Between two steps inside, Stop is looked at before the
-  next one starts. A Repeat stopped reads as not run well ("Stopped after
-  2 passes"), so nothing after it runs on from it.
+  next one starts. A pass let finish - every step inside had its turn in
+  it, and ran well - counts as any pass does: *Out* holds what the same
+  passes run to their end give, those still going round among it, marked,
+  and the line says both ("Stopped after 2 passes · 0 done · 12 still going
+  round, out by Out"). One cut short between two steps inside gives nothing,
+  *Out* holding what the passes before it gave, and the line names it
+  ("Stopped in pass 2 · ..."). A Repeat stopped reads as not run well
+  either way, so nothing after it runs on from it.
 - **A step inside stopped**, as it runs, stops the Repeat with it: the
   Repeat has not failed, and says which pass it was in ("Stopped in pass
   2"). Stopped either way before any pass gave *Out* anything, nothing
@@ -3496,9 +3502,13 @@ one molecule are each turned as their own source was. The set keeps how
 each was turned as it was laid out (`WorkflowSet.turned`, saved with
 it), and its frame is fitted to them so turned at every edit after
 (workflow/fitFrames `memberBoxes`): no molecule lies on the set's name.
-Turned by hand, a molecule moves nothing, then or later: the set is laid
-out for it as it is turned then when its step runs again, or as a larger
-look or size lays the set out again (run `fitResultSets`). A room for
+Turned by hand, a molecule moves nothing, then or later. As its step runs
+again, one that what came in says the turn of - passed through, or laid
+over what it was worked out from - is turned as that is now; any other
+the step gives again with its atoms where they were - the same conformers,
+searched for again - stays turned as it is then, by hand or not, and the
+set is laid out for it so (run `asItStood`). A larger look or size lays the
+set out again for each as it is turned then (run `fitResultSets`). A room for
 every turn - the ball about the molecule's middle - would make a set of
 one long molecule two to five times as high (a decane's three), so the
 turn is kept instead. A set saved before sets kept their turns opens as
@@ -4064,7 +4074,8 @@ where he put it.
 Where a step has more than one exit, an exit whose set is on no page
 beside it - held off it - is named beside its port (workflow/exitNames),
 since no frame names it: outside the card's right side, just above its
-own port - 6 px above its wire, nearer it than the port above, so that a
+own port - its capitals' middle 7.5 px above its wire, so that a p or a g
+stands clear of it, and nearer it than the port above, so that a
 name never reads as the one beside the other (2026-11-11; it stood half a
 port's step up, between two ports) - between the wire that leaves the
 port level and the line above it, through neither - in the quiet words an
@@ -5974,7 +5985,7 @@ term.
 
 `templates/confots-xtb.meno` and `templates/confots-dft.meno` hold the whole workflow of a ConfoTS-type study of a reaction - docs/WORKFLOWS-FOUNDATION.md, case F - with a hand-drawn example reaction (an intramolecular Diels-Alder of a nonatriene to its trans- and cis-fused products, drawn in Meno's own units: one reactant, two products), the set round it, every step and wire, and no runs, results or jobs. The second adds the DFT stage after the xTB-level diagram.
 
-- **Made, never edited.** `scripts/templates/recipe.ts` is the one table of steps: each its stage, kind, plugin, options and where each input comes from. `scripts/templates/build.ts` puts it on a page through the workspace's own actions (`addStep`, `connect`, `addSet`, `addCaption`) and writes the `.meno` as Save does, its entries stamped alike so that the same recipe is the same bytes. `npm run templates` writes the files; the tests (`scripts/templates/build.test.ts`, with the other tests) build both again and fail where a file in `templates/` is not what its recipe makes, where any step's own check of its options is not met, where a required input is unwired, where a plugin step names an option its manifest has not, where cards or sets lie over one another, or where the file read back is not the page built.
+- **Made, never edited.** `scripts/templates/recipe.ts` is the one table of steps: each its stage, kind, plugin, options and where each input comes from. `scripts/templates/build.ts` puts it on a page through the workspace's own actions (`addStep`, `connect`, `addSet`, `addCaption`) and writes the `.meno` as Save does, its entries stamped alike so that the same recipe is the same bytes. `npm run templates` writes the files; the tests (`scripts/templates/build.test.ts`, with the other tests) build both again and fail where a file in `templates/` is not what its recipe makes, where any step's own check of its options is not met, where a required input is unwired, where a plugin step names an option its manifest has not, where cards or sets lie over one another, or where the file read back is not the page built. The words at the left stand a card's gap clear of the wire that reaches furthest left as it is drawn, with the turns the wires into a row's first cards take back round them (`workflow/testdata/wiresDrawn`); `workflow/templateTexts.test.ts` opens each file and fails where a word lies on a card, a set's frame, another word or a wire so drawn.
 - **Barriers** - xTB and DFT alike - set each saddle point against the lowest conformer of the reactant it was made from: matched on its `reactant end`, the reactant's name, which a *Join* of the lowest conformers on themselves puts on each as its own species. Paired each with each, a saddle point would be set against every species' lowest, a product's among them - no barrier - and more than ten pairs refused.
 - **Stages are rows**, each headed by words on the page: the reaction, 3D for each species, conformers of each species, the pairs and the paths in each direction (both are wired; none is chosen), the xTB diagram, and DFT. Where the recipe differs from the protocol it follows, the words beside the heading say so, and no equivalence of numbers is claimed.
 - **Starting values** are the chemist's to change: windows of 10 and 5 kcal/mol, at most 64 conformers, 8 images, three rounds of torsions held again (50, 100, 150: counted per entry), a window of 10 and at most 16 saddle points of each path. Each plugin's options are those its manifest has (ORCA 0.5.7, Gaussian 0.6.1, RDKit 0.1.24, as `PLUGIN_OPTIONS` records).
