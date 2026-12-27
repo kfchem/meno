@@ -59,7 +59,7 @@ describe("the texts identity writes", () => {
       writeFileSync(KEPT, `{\n${[...lines, [FACE_ON, others.map(kept).join(" ")]].map(([name, texts]) => `  ${JSON.stringify(name)}: ${JSON.stringify(texts)}`).join(",\n")}\n}\n`);
     }
     const { [FACE_ON]: faceOn, ...before }: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
-    expect(others.length).toBe(26);
+    expect(others.length).toBe(25);
     expect(Object.values(all).flat().filter(openShell)).toEqual([]);
     expect(others.flatMap((s, i) => (faceOn.split(" ")[i] === kept(s) ? [] : [s.name]))).toEqual([]);
     expect(Object.keys(before)).toEqual(Object.keys(all));

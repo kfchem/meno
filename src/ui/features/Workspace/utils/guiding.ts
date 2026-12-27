@@ -133,6 +133,36 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
 }
 
 /**
+ * The guides of one drag, and the one rule of when they go: as the button comes up, the press is lost or Escape is pressed, whatever then
+ * takes what was dragged - an arrow, a frame, a set, a slide, a table, or nothing - and by the drag's own `end`. None is shown after: a
+ * frame of the drag still under way (an arrow making room for what is over it) shows no more of them. `button` false: what comes along
+ * under the pointer with no button held goes by its `end` alone.
+ */
+function guidesOfDrag(store: EditorStore, button = true): { show: (guides: GuideMarks | null) => void; end: () => void } {
+  let over = false;
+  const listens = button && typeof window !== "undefined";
+  const onKey = (ev: KeyboardEvent) => {
+    if (ev.key === "Escape") end();
+  };
+  const end = () => {
+    if (over) return;
+    over = true;
+    if (listens) {
+      window.removeEventListener("pointerup", end, true);
+      window.removeEventListener("pointercancel", end, true);
+      window.removeEventListener("keydown", onKey, true);
+    }
+    showGuides(store, null);
+  };
+  if (listens) {
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
+    window.addEventListener("keydown", onKey, true);
+  }
+  return { show: (guides) => void (over || showGuides(store, guides)), end };
+}
+
+/**
  * A move of what is selected, guided by what is near (presenting/guides,
  * docs/PRESENTING.md, *Guides*): begun as the move begins - `from`, the
  * press, on the screen - it says, at each step, how far it goes for a move
@@ -153,6 +183,7 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
   const near = (m: Box) => nearOf(m, besides, NEAR_SIDES * Math.max(m.x1 - m.x0, m.y1 - m.y0) + NEAR_PX * px);
   // (what comes along from Quick Add goes anywhere on the page: what is near it is looked for where it is)
   const comes = !!alone && "box" in alone;
+  const shown = guidesOfDrag(store, !comes);
   let others = moving ? near(moving) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
@@ -171,19 +202,19 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
     if (comes && moving) others = near({ x0: moving.x0 + kx, y0: moving.y0 + ky, x1: moving.x1 + kx, y1: moving.y1 + ky });
     if (!moving || !others.length || off(keys)) {
       heldX = heldY = false;
-      showGuides(store, null);
+      shown.show(null);
       return { x: kx, y: ky };
     }
     const hold = GUIDE_HOLD_PX * px;
     const g = guided(moving, kx, ky, others, GUIDE_PX * px, axis, { ...(heldX ? { x: hold } : {}), ...(heldY ? { y: hold } : {}) });
     heldX = g.dx !== kx;
     heldY = g.dy !== ky;
-    showGuides(store, g.lines.length || g.marks.length ? { lines: g.lines, marks: g.marks } : null);
+    shown.show(g.lines.length || g.marks.length ? { lines: g.lines, marks: g.marks } : null);
     return { x: g.dx, y: g.dy };
   };
   const end = () => {
     ended = true;
-    showGuides(store, null);
+    shown.end();
     letGo?.();
   };
   return { step, end };
@@ -252,33 +283,35 @@ export function guidedAlone(store: EditorStore, toWorld: (cx: number, cy: number
 export function guideScale(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, was: Box): { step: (f: number, keys: Held, keep: (f: number) => Box) => number; end: () => void } {
   const style = styleNow(store);
   const px = pixelOn(toWorld, at);
+  const shown = guidesOfDrag(store);
   const others = besidesBoxes(store.getState(), style);
   // (taken at one distance, held to a longer: no flicker as it passes the edge)
   let held = false;
   const step = (f: number, keys: Held, keep: (f: number) => Box): number => {
     if (off(keys)) {
       held = false;
-      showGuides(store, null);
+      shown.show(null);
       return f;
     }
     const s = sizedLike(was, f, nearOf(keep(f), others, NEAR_SIDES * Math.max(was.x1 - was.x0, was.y1 - was.y0) * f + NEAR_PX * px), (held ? GUIDE_HOLD_PX : GUIDE_PX) * px, keep);
     held = s.marks.length > 0;
-    showGuides(store, s.marks.length ? { lines: s.lines, marks: s.marks } : null);
+    shown.show(s.marks.length ? { lines: s.lines, marks: s.marks } : null);
     return s.f;
   };
-  return { step, end: () => showGuides(store, null) };
+  return { step, end: shown.end };
 }
 
 /** Words (`caption`) made wider or narrower - or a column of theirs, its table's other columns being `beside` it, as it is then -, guided by what is near: at each step, the width they come to - another's, near it, of those no narrower than `least` - and what shows it. */
 export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt, caption: number, beside: (now: Box) => readonly Box[] = () => [], least = 0): { step: (now: Box, keys: Held) => number | null; end: () => void } {
   const style = styleNow(store);
   const px = pixelOn(toWorld, at);
+  const shown = guidesOfDrag(store);
   const others = besidesBoxes(store.getState(), style, undefined, { caption });
   let held = false;
   const step = (now: Box, keys: Held): number | null => {
     if (off(keys)) {
       held = false;
-      showGuides(store, null);
+      shown.show(null);
       return null;
     }
     const near = nearOf(now, others, NEAR_SIDES * (now.x1 - now.x0) + NEAR_PX * px);
@@ -287,10 +320,10 @@ export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number)
     // (what shows it, where that column is once this one has come to its width)
     if (w.size != null) w = like({ ...now, x1: now.x0 + w.size });
     held = w.size != null;
-    showGuides(store, w.marks.length ? { lines: [], marks: w.marks } : null);
+    shown.show(w.marks.length ? { lines: [], marks: w.marks } : null);
     return w.size;
   };
-  return { step, end: () => showGuides(store, null) };
+  return { step, end: shown.end };
 }
 
 /**
@@ -302,18 +335,19 @@ export function guideWidth(store: EditorStore, toWorld: (cx: number, cy: number)
 export function guideSides(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, at: Pt): { step: (now: Box, moving: { x?: "x0" | "x1"; y?: "y0" | "y1" }, keys: Held) => Box; end: () => void } {
   const style = styleNow(store);
   const px = pixelOn(toWorld, at);
+  const shown = guidesOfDrag(store);
   const others = besidesBoxes(store.getState(), style);
   let held = false;
   const step = (now: Box, moving: { x?: "x0" | "x1"; y?: "y0" | "y1" }, keys: Held): Box => {
     if (off(keys)) {
       held = false;
-      showGuides(store, null);
+      shown.show(null);
       return now;
     }
     const s = sidesLike(now, moving, nearOf(now, others, NEAR_SIDES * Math.max(now.x1 - now.x0, now.y1 - now.y0) + NEAR_PX * px), (held ? GUIDE_HOLD_PX : GUIDE_PX) * px);
     held = s.marks.length > 0;
-    showGuides(store, s.marks.length ? { lines: [], marks: s.marks } : null);
+    shown.show(s.marks.length ? { lines: [], marks: s.marks } : null);
     return s.box;
   };
-  return { step, end: () => showGuides(store, null) };
+  return { step, end: shown.end };
 }

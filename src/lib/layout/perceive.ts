@@ -225,7 +225,10 @@ export type DieneRing = {
  * their four-membered ring and each one's rings: `metal` the first, `pair`
  * the second and the bridging atoms. Or six metals in contact as an
  * octahedron (Stryker's reagent's Cu6), `cluster` its corners - `metal`
- * the first - and the atoms bridging its edges.
+ * the first - and the atoms bridging its edges. Or two metals held by four
+ * carboxylates, each O of one on another of the two (Rh2(OAc)4), `lantern`:
+ * the second metal, and each carboxylate by its O on `metal`, its C and its
+ * O on the second.
  */
 export type MetalUnit = {
   metal: number;
@@ -235,6 +238,7 @@ export type MetalUnit = {
   pair?: { metal: number; bridges: [number, number] };
   /** (`up`: which way is up as the cluster is seen, from the metals below its middle to those above - set when it is laid out) */
   cluster?: { metals: number[]; bridges: number[]; up?: { from: number[]; to: number[] } };
+  lantern?: { metal: number; held: [number, number, number][] };
   /**
    * The ring system a metal with a tub is in itself - a chelate's (acac,
    * dppe, bpy) or a diene's bound by two pi systems of its own (nbd) -
@@ -344,6 +348,20 @@ export function perceive(input: LayoutInput): Molecule {
     }
     for (const a of merged.atoms) systemOf[a] = index;
     units.push({ metal: m1, eta: own, dienes: tubs, system: index, pair: { metal: m2, bridges: [r[k + 1], r[(k + 3) % 4]] } });
+  });
+  // two metals and four carboxylates, each on both of them, nothing else in their system
+  systems.forEach((sys, i) => {
+    if (sys.atoms.length !== 14) return;
+    const metals = sys.atoms.filter((a) => drawnRoundMetal.has(input.atoms[a].el));
+    if (metals.length !== 2) return;
+    const [m1, m2] = metals;
+    const held = sys.atoms.flatMap((c): [number, number, number][] => {
+      if (input.atoms[c].el !== "C") return [];
+      const os = neighbours[c].filter((o) => input.atoms[o].el === "O" && neighbours[o].length === 2);
+      const on = (m: number) => os.filter((o) => neighbours[o].includes(m));
+      return os.length === 2 && on(m1).length === 1 && on(m2).length === 1 ? [[on(m1)[0], c, on(m2)[0]]] : [];
+    });
+    if (held.length === 4) units.push({ metal: m1, eta: [], dienes: [], system: i, lantern: { metal: m2, held } });
   });
   // six metals each in contact with four of the others - an octahedron -
   // and atoms each bridging two of them, nothing else in their system

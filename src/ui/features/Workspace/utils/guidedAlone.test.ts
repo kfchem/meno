@@ -132,7 +132,8 @@ describe("a step's card dragged by itself", () => {
     // (a click: nothing listened to, nothing lined up)
     expect(w.listening()).toBe(0);
     g.move(pointer(40, 0));
-    expect(w.listening()).toBe(2);
+    // (the drag's two - a key pressed, a key let go - and its guides' one, for Escape: guiding `guidesOfDrag`)
+    expect(w.listening()).toBe(3);
     g.end();
     expect(w.listening()).toBe(0);
     g.move(pointer(120, 0));

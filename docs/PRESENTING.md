@@ -1363,6 +1363,11 @@ Shift+Enter, since Enter keeps the words, as it did before.
   angles, and the key that holds the guides off lets it go of that too.
 - Alt (⌘ on a Mac) held during the drag holds them off (`holdsGuidesOff`);
   Shift keeps the move across or up and down, the way it has gone most.
+- They go as the button comes up, the press is lost or Escape is pressed,
+  whatever then takes what was dragged - an arrow, a frame, a set, a
+  slide, a table, or nothing - and none is shown after: one rule for every
+  drag (`utils/guiding` `guidesOfDrag`). They are the view's alone, in no
+  picture, file or print.
 - `components/Guides2D.tsx`: the lines and marks in Meno's attention
   colour (#cd4560, `COLORS.attention`), a page pixel wide, scaled with
   the page at every zoom, coming and going in a short ease.

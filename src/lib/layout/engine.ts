@@ -62,7 +62,7 @@ import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { facesKept, facesOf } from "./facesKept";
-import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
+import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
@@ -1701,6 +1701,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     local.set(i, laid.pos);
     laid.hints.forEach((m, a) => (hints.set(a, m), hintsM.set(a, m)));
     laid.lift.forEach((l, a) => lifts.set(a, l));
+    // (what hangs from two metals held by four carboxylates, held where that drawing has it: in line with the metals at their ends)
+    if (u?.lantern) laid.hints.forEach((m, a) => m.forEach((_, to) => heldExits.set(to, a)));
   };
   mol.systems.forEach((sys, i) => {
     if (etaOf.has(i) || unitOf.has(i)) return setVariant(i, 0);
@@ -1802,8 +1804,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const faceOn = new Set([
     ...mol.eta.flatMap((e) => e.atoms),
     ...mol.dienes.flatMap((d) => d.atoms),
-    // (and a cluster, a solid)
-    ...mol.units.flatMap((u) => (u.cluster ? [...u.cluster.metals, ...u.cluster.bridges] : [])),
+    // (and a cluster, a solid; and two metals held by four carboxylates)
+    ...mol.units.flatMap((u) => (u.cluster ? [...u.cluster.metals, ...u.cluster.bridges] : u.lantern ? mol.systems[u.system].atoms : [])),
   ]);
   const measured = solid.map((s, a) => s || faceOn.has(a));
   // what a frame grows from: in a mirrored one, each cage seen from its
@@ -2524,7 +2526,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (not a peptide's main chain, nor an amino acid's backbone: laid level, it sets the piece square)
     if (!level) {
       if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, squareBy);
-      else standUp(mol, piece, best.pos);
+      else standUp(mol, piece, best.pos, !piece.some((a) => solid[a]));
     }
     // (each ring bound face-on with its metal on the face it is on, where its groups make the two unlike: `facesKept`)
     if (faces.length) for (const [a, p] of facesKept(mol, piece, best.pos, faces, drawnFlaws(mol, piece, depth, solid, keepsAnti))) best.pos.set(a, p);
@@ -2680,10 +2682,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     for (const a of d.atoms) depth[a] = lifts.get(a) ?? 0;
     depth[d.metal] ??= 0;
   }
-  // a cluster, as near as it was seen (placeCluster)
+  // a cluster, as near as it was seen (placeCluster); four carboxylates on two metals, one before and one behind (placeLantern)
   for (const u of mol.units) {
-    if (!u.cluster) continue;
-    for (const a of [...u.cluster.metals, ...u.cluster.bridges]) depth[a] = lifts.get(a) ?? 0;
+    if (!u.cluster && !u.lantern) continue;
+    for (const a of u.cluster ? [...u.cluster.metals, ...u.cluster.bridges] : mol.systems[u.system].atoms) depth[a] = lifts.get(a) ?? 0;
   }
   // two metals' bridges: their ring seen a little from above, the lower
   // bridge the nearer (placePair)
@@ -3000,9 +3002,10 @@ function misread(input: LayoutInput, mol: Molecule, out: Layout2D): Set<number> 
  * bent or not - with its rings one above the other (section 7). One with a
  * tub (cod) turned so that its C=C stand upright, the metal beside them, as
  * the tub was seen. Two metals bridged by two atoms: the line through them
- * level, the first on the left.
+ * level, the first on the left; held by four carboxylates, that line upright
+ * (and the piece mirrored where the one before is to the right, if it is `mirrorable`: no solid in it).
  */
-function standUp(mol: Molecule, piece: number[], pos: Grown): void {
+function standUp(mol: Molecule, piece: number[], pos: Grown, mirrorable: boolean): void {
   const here = new Set(piece);
   // a cluster upright, as it was seen
   const cluster = mol.units.find((u) => u.cluster && here.has(u.metal));
@@ -3022,6 +3025,17 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
       const p = sub(pos.get(a)!, c);
       pos.set(a, { x: c.x + p.x * cs - p.y * sn, y: c.y + p.x * sn + p.y * cs });
     }
+    return;
+  }
+  // two metals held by four carboxylates: the line through them upright, the one laid out above on top
+  const lantern = mol.units.find((u) => u.lantern && here.has(u.metal));
+  if (lantern) {
+    const { metals, held } = lanternOrder(mol, lantern);
+    const [m, o] = metals.map((a) => pos.get(a)!);
+    const turn = Math.PI / 2 - ownMath.atan2(m.y - o.y, m.x - o.x);
+    for (const a of piece) pos.set(a, add(m, rotate(sub(pos.get(a)!, m), turn)));
+    // (the carboxylate before the others by the lower left corner, whichever way round the frame was set down)
+    if (mirrorable && pos.get(held[2][1])!.x > m.x) for (const a of piece) pos.set(a, { x: 2 * m.x - pos.get(a)!.x, y: pos.get(a)!.y });
     return;
   }
   const pair = mol.units.find((u) => u.pair && here.has(u.metal));

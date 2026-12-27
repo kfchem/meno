@@ -4718,6 +4718,10 @@ other nitrogens moves to the imine nitrogen, and the double bond moves
 with it, so the two "isomers" interconvert. Its E/Z is no configuration
 of its own, and Meno never chooses one for it.
 
+(The same rule holds for the C=O of a carboxylate whose two O are each on a
+metal, as in Cu2(OAc)4: which O is written double is a way of writing it. It
+is never drawn as open, and nothing is said of it.)
+
 - **Which C=N** (Meno's, lib/chem/perception/stereo/movingCN `movingCN`, on its own
   graph of the structure), as the InChI Technical
   Manual takes them (S. E. Stein, S. R. Heller, D. V. Tchekhovskoi,

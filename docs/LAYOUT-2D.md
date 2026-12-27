@@ -3197,6 +3197,18 @@ round, as elements either).
   the outside, a metal's bond off so that the metal's label stays clear of
   it, its other ligands below (the second metal's the other way round, as
   [RuCl2(p-cymene)]2 is drawn). The metals and their rings are one system.
+- **Two metals held by four carboxylates** - Mo2(OAc)4, Rh2(OAc)4,
+  Cu2(OAc)4(H2O)2, whatever the bond between the metals, or none: the
+  metals one above the other; a carboxylate to the left and one to the
+  right in the page's plane; one before it, by the lower left corner, and
+  one behind, the same turned half round; what a metal carries besides at
+  its end, in line with the two (`src/lib/layout/hapto.ts`
+  `placeLantern`). The two that carry most are beside the metals, the
+  metal with more at its end is above, and the bonds that cross are
+  single ones (`lanternOrder`). Which is before and which behind shows by
+  depth alone: the further bond is broken where two cross, with no wedge
+  and nothing bold. The places keep every atom clear of every other and
+  of every bond, a tert-butyl on each carboxylate among them.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its

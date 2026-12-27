@@ -156,9 +156,9 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
       if (c.kind !== "biaryl" && !given.has(pair(c.ends[0], c.ends[1])) && decides(c)) runs.push(runOf(c.ends[0], c.ends[1]));
     }
   }
-  // (a C=N whose E/Z is none of its own: never a candidate, said where it is drawn open)
+  // (a C=N whose E/Z is none of its own: never a candidate, said where it is drawn open; a carboxylate's C=O on two metals is not said)
   const moving = movingCN(graph.atoms, graph.bonds);
-  const notEnumerated = graph.bonds.flatMap((b, k) => (b.order === 2 && moving.has(k) && !(bondAt[k] >= 0 && read.input.bonds[bondAt[k]].stereo) ? [k] : [])).sort(byIndex);
+  const notEnumerated = graph.bonds.flatMap((b, k) => (b.order === 2 && moving.has(k) && moving.get(k) !== "carboxylate" && !(bondAt[k] >= 0 && read.input.bonds[bondAt[k]].stereo) ? [k] : [])).sort(byIndex);
   const cumulenes = runs.flat().sort(byIndex);
   const left: StereoLeft = {
     atoms: openAtoms.sort(byIndex),

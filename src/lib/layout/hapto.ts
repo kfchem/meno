@@ -207,6 +207,7 @@ export function placeUnit(
 ): EtaLayout {
   if (unit.pair) return placePair(mol, unit, variant);
   if (unit.cluster) return placeCluster(mol, unit);
+  if (unit.lantern) return placeLantern(mol, unit);
   if (unit.dienes.length && !unit.eta.length) return placeTubs(mol, unit, chelate);
   const m = unit.metal;
   const stars = new Set(unit.eta.map((e) => e.star));
@@ -457,4 +458,91 @@ function placePair(mol: Molecule, unit: MetalUnit, variant: number): EtaLayout {
     hints.set(m, new Map(others.map((l, i) => [l, add(at, dir(angles[i]))])));
   });
   return { pos, hints, lift };
+}
+
+// --- two metals held by four carboxylates ---------------------------------------
+
+/** How far each of the two metals is from their middle, in bond lengths: the line between them clear of both labels. */
+const LANTERN_HALF = 0.95;
+/** A carboxylate in the page's plane, to the right: its O's, one beside each metal (the lower's mirrored), and its C. */
+const LANTERN_BESIDE = { o: { x: 1.44, y: 1.21 }, c: { x: 1.9, y: 0 } };
+/**
+ * The carboxylate before that plane: how far each O is from its metal, down the page and to the right, where the one beside the metals
+ * leaves room; its C from the metals' middle; and which way what the C carries goes, between the lower metal's own ligand and what the
+ * carboxylate beside it carries. The one behind is the same turned half round. (Found as the places that keep every atom furthest from
+ * every other and from every bond, a tert-butyl on each C among them, and a bond that passes behind another seen on both sides of it.)
+ */
+const LANTERN_BEFORE = { o: { x: 1.2, y: -1.08 }, c: { x: 2.22, y: -1.14 }, out: -1 };
+/** And how much nearer it is than the metals; the one behind, as much further: where two bonds cross, the further is drawn broken. */
+export const LANTERN_DEPTH = 1;
+
+/**
+ * Two metals held by four carboxylates - Rh2(OAc)4, Cu2(OAc)4(H2O)2 - as
+ * they are drawn: the metals one above the other, a carboxylate to the left
+ * and one to the right in the page's plane, one before it and one behind;
+ * what else a metal carries on the line through the two, at its end.
+ * Which carboxylate goes where, by the structure alone (`lanternOrder`).
+ */
+function placeLantern(mol: Molecule, unit: MetalUnit): EtaLayout {
+  const { metals, held } = lanternOrder(mol, unit);
+  const up = LANTERN_HALF;
+  const pos = new Map<number, Point>([
+    [metals[0], { x: 0, y: up }],
+    [metals[1], { x: 0, y: -up }],
+  ]);
+  const lift = new Map<number, number>(metals.map((m) => [m, 0]));
+  const hints = new Map<number, Map<number, Point>>();
+  // (each: right, left, before, behind)
+  held.forEach(([upper, c, lower], k) => {
+    const side = k % 2 ? -1 : 1;
+    const before = k > 1;
+    const { o, c: middle } = before ? LANTERN_BEFORE : LANTERN_BESIDE;
+    pos.set(upper, before ? { x: side * o.x, y: up + side * o.y } : { x: side * o.x, y: o.y });
+    pos.set(lower, before ? { x: side * o.x, y: -up + side * o.y } : { x: side * o.x, y: -o.y });
+    const at = { x: side * middle.x, y: side * middle.y };
+    pos.set(c, at);
+    for (const a of [upper, c, lower]) lift.set(a, before ? side * LANTERN_DEPTH : 0);
+    const out = dir((before ? LANTERN_BEFORE.out : 0) + (side < 0 ? Math.PI : 0));
+    const on = mol.neighbours[c].filter((b) => b !== upper && b !== lower);
+    if (on.length) hints.set(c, new Map(on.map((b) => [b, add(at, out)])));
+  });
+  // what a metal carries besides: at its end, in line with the two (more than one, spread about that line)
+  metals.forEach((m, k) => {
+    const ends = mol.neighbours[m].filter((l) => !pos.has(l));
+    if (!ends.length) return;
+    const line = k ? -Math.PI / 2 : Math.PI / 2;
+    hints.set(m, new Map(ends.map((l, i) => [l, add(pos.get(m)!, dir(line + ((i - (ends.length - 1) / 2) * Math.PI) / 4))])));
+  });
+  return { pos, hints, lift };
+}
+
+/**
+ * Which of the two metals is above, and which carboxylates are to the right, to the left, before and behind: the ones carrying most
+ * beside the metals, where there is most room; opposite each other, two whose C=O are toward different metals, so that the drawing
+ * turned half round is itself, and so that the two that cross in front of or behind another cross it by their single bonds; the metal
+ * that carries more at its end above. What is left alike is alike in the structure.
+ */
+export function lanternOrder(mol: Molecule, unit: MetalUnit): { metals: [number, number]; held: [number, number, number][] } {
+  const { metal: second, held } = unit.lantern!;
+  const inside = new Set([unit.metal, second, ...held.flat()]);
+  const carried = (a: number) => mol.neighbours[a].filter((b) => !inside.has(b)).reduce((n, b) => n + 1 + beyond(mol, a, b), 0);
+  const isDouble = (a: number, b: number) => mol.input.bonds.some((x) => x.order === 2 && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+  let best: { cost: number[]; metals: [number, number]; held: [number, number, number][] } | null = null;
+  for (const turned of [false, true]) {
+    const metals: [number, number] = turned ? [second, unit.metal] : [unit.metal, second];
+    const ways = held.map(([p, c, q]): [number, number, number] => (turned ? [q, c, p] : [p, c, q]));
+    const upperDouble = ways.map(([p, c]) => (isDouble(p, c) ? 1 : 0));
+    for (const order of permutations(4)) {
+      const cost = [
+        carried(ways[order[2]][1]) + carried(ways[order[3]][1]),
+        carried(metals[1]) - carried(metals[0]),
+        (upperDouble[order[0]] === upperDouble[order[1]] ? 1 : 0) + (upperDouble[order[2]] === upperDouble[order[3]] ? 1 : 0),
+        upperDouble[order[2]] - upperDouble[order[0]],
+        Math.abs(carried(ways[order[0]][1]) - carried(ways[order[1]][1])) + Math.abs(carried(ways[order[2]][1]) - carried(ways[order[3]][1])),
+      ];
+      const k = best ? cost.findIndex((v, i) => v !== best!.cost[i]) : 0;
+      if (k >= 0 && (!best || cost[k] < best.cost[k])) best = { cost, metals, held: order.map((i) => ways[i]) };
+    }
+  }
+  return best!;
 }
