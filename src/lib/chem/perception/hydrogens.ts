@@ -90,6 +90,19 @@ export function valenceOrder(b: ValenceBond, el?: string, lentFrom?: string): nu
 }
 
 /**
+ * How much of a valence set on an atom of `el` a bond takes - a file's (CTfile VAL), or the one a drawing keeps of a SMILES's brackets: as
+ * `valenceOrder` - but a dative or a coordination bond at a metal counts its order, as the file's own valence counts it: cisplatin's Pt is
+ * written VAL=4, two bonds to Cl and two to its NH3, and has no H. (Counted as nothing there, the valence it set was left two short, and
+ * Pt was given two H nobody wrote.) At any other atom it counts nothing, a carbon among them, as Meno itself writes it and as the file's
+ * valence leaves it out there: a carbene's CH(OMe) on a metal is VAL=2, its bond to the O and its H; a ferrocene's CH, its line to the
+ * iron dashed, VAL=4, three to its ring and its H.
+ */
+export function setValenceOrder(b: ValenceBond, el?: string): number {
+  if (b.dative || b.coordination) return el != null && metal.has(el) ? b.order || 1 : 0;
+  return valenceOrder(b, el);
+}
+
+/**
  * Valences used to work out how many hydrogens an atom carries, for the
  * elements that take them; any other carries none it is not drawn with.
  * The standard bonding numbers (IUPAC 2013, P-14.1.2) for the elements a
@@ -247,8 +260,9 @@ export function hydrogenCounts(atoms: readonly CountedAtom[], bonds: readonly Co
  * The one count, with what it is counted from: each atom's valence its bonds take (`sum`: their orders, but of a line to a metal that binds
  * its ligand face-on what the metal takes, ./faceOn, and of one that holds a donor's pair what an arrow takes, ./plainPair, those `pairs`
  * with it), the share of it that goes to metals (`toMetals`), and its hydrogens (`hs`, `hydrogenCounts`) - so that a writer can say the
- * valence the core gives an atom (lib/chem/molWriter); and its bonds' orders as they are drawn, such a line one as any other, a pair a
- * carbon lends a metal none (`drawn`): what a valence a file or a SMILES states is counted against.
+ * valence the core gives an atom (lib/chem/molWriter); and its bonds' orders as they are drawn, such a line one as any other, a pair lent
+ * one at the metal it is lent to and none at its donor (`drawn`, `setValenceOrder`): what a valence a file or a SMILES states is counted
+ * against, so that [PdH](Cl)(<-PMe3)<-PMe3 keeps its hydride.
  */
 export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): { sum: number[]; drawn: number[]; toMetals: number[]; hs: number[]; pairs: PlainPair[] } {
   const sum = atoms.map(() => 0);
@@ -267,7 +281,7 @@ export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly Cou
       const o = faceOn?.lines.get(k) ?? asDrawn;
       sum[end] += o;
       const onMetal = metal.has(atoms[other]?.el ?? "");
-      drawn[end] += kind && onMetal && atoms[end]?.el === "C" ? 0 : asDrawn;
+      drawn[end] += kind ? setValenceOrder(b, atoms[end]?.el) : asDrawn;
       if (onMetal) toMetals[end] += o;
     }
   });

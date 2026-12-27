@@ -1,10 +1,8 @@
 import type { CtMolecule } from "./ctfile";
-import { elementOf } from "./elements";
-import { notMetal } from "./perception/elements";
-import { valenceOrder, type Radical } from "./perception/hydrogens";
+import type { Radical } from "./perception/hydrogens";
 
 // (hydrogens and valence are the core's - perception/hydrogens, foundation part 12a - under the names their importers use)
-export { canTakeBond, implicitHydrogens, mostBonds, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
+export { canTakeBond, implicitHydrogens, mostBonds, setValenceOrder, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
 
 /**
  * What an atom is, chemically - the one place it is said, for every kind of
@@ -203,23 +201,6 @@ export function bondChem(b: BondChem): BondChem {
     ...(b.stereoGroup ? { stereoGroup: b.stereoGroup } : {}),
     ...(b.endpoints?.length ? { endpoints: b.endpoints, attach: b.attach ?? "all" } : {}),
   };
-}
-
-/**
- * How much of a valence a file sets on an atom of `el` (CTfile VAL) a bond
- * takes: as `valenceOrder` - but a dative or a coordination bond at a metal
- * counts its order, as the file's own valence counts it: cisplatin's Pt is
- * written VAL=4, two bonds to Cl and two to its NH3, and has no H. (Counted
- * as nothing there, the valence it set was left two short, and Pt was given
- * two H nobody wrote.) At any other atom it counts nothing, a carbon
- * among them, as Meno itself writes it and as the file's valence leaves it
- * out there: a carbene's CH(OMe) on a metal is VAL=2, its bond to the O and
- * its H; a ferrocene's CH, its line to the iron dashed, VAL=4, three to its
- * ring and its H.
- */
-export function setValenceOrder(b: Omit<BondChem, "quadruple"> & { order: number; dative?: boolean; quadruple?: boolean }, el?: string): number {
-  if (b.dative || b.coordination) return el && elementOf(el) && !notMetal.has(el) ? b.order || 1 : 0;
-  return valenceOrder(b, el);
 }
 
 /**
