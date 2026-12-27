@@ -51,6 +51,13 @@ describe("whether a label reads otherwise than an earlier version read it", () =
     expect(otherwise(on(label, ["C", "C"]))).toBe(true);
   });
 
+  it("an ion written with no brackets alone on the page, or a figure of its charge on a bond: words then, the ion now; those read then as they were", () => {
+    for (const label of ["SO42-", "SO4 2-", "H3O+", "Na+ Cl-", "Hg22+"]) expect(otherwise(on(label, [])), label).toBe(true);
+    for (const label of ["OPO32-", "PO3 2-", "NMe3+ Cl-"]) expect(otherwise(on(label, ["C"])), label).toBe(true);
+    for (const label of ["BF4-", "NO3-", "[SO4]2-", "OAc-", "C60-", "SO43-"]) expect(otherwise(on(label, [])), label).toBe(false);
+    for (const label of ["SO42-", "Na+ Cl-"]) expect(otherwise(on(label, ["C"])), label).toBe(false);
+  });
+
   it("IZn and CONtBu on a carbon: as they were", () => {
     for (const label of ["IZn", "CONtBu"]) expect(otherwise(on(label, ["C"]))).toBe(false);
   });

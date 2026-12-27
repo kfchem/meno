@@ -2,7 +2,7 @@ import type { Axial } from "../layout/stereo";
 import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers } from "./enantiomers";
 import { anionOf, chargedBrackets, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
-import { chargeLeftOut, usualStates } from "./metalStates";
+import { chargeLeftOut, roomForHalides, usualStates } from "./metalStates";
 import { chargeText } from "./molecule";
 import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
 import { readSmiles, type MarkedArrangement, type SmilesAtom, type SmilesBond } from "./smiles";
@@ -882,14 +882,41 @@ function donorsIn(items: readonly Item[]): number {
 }
 
 /** Whether a complex's part has as many groups by one bond as only an ion has whose charge is not written (`chargeLeftOut`); `brackets`, the part is one in square brackets, by itself. An oxo's metal is judged by its own (./abbreviations `oxoPastHighest`), a nitrosyl is counted with none. */
-function ionOfItems(items: readonly Item[], brackets: boolean): boolean {
+function ionOfItems(items: readonly Item[], brackets: boolean, groupOf: (label: string) => GroupStructure | null): boolean {
   const metals = items.filter((it) => it.kind === "metal");
   const on = items.filter((it): it is Extract<Item, { kind: "x" }> => it.kind === "x" && it.label !== "NO");
   // (an acid, its hydrogens written first, says its charge: H2PtCl6)
   if (on[0]?.label === "H" && items[0] === on[0]) return false;
   if (metals.length !== 1 || metals[0].n !== 1 || !on.length || on.some((it) => it.label === "O" || it.bridging)) return false;
   const el = metals[0].kind === "metal" ? metals[0].el : "";
-  return chargeLeftOut(el, on.reduce((n, it) => n + it.n, 0), brackets && items.length === on.length + 1);
+  // (nothing else on it, and what these are by: heavier halides, cyanides and thiocyanates, or those and groups bound by a carbon)
+  const alone = items.length === on.length + 1;
+  const carbon = (label: string) => {
+    const s = OF_ONE_ATOM.has(label) ? null : groupOf(label);
+    return !!s && s.atoms[s.attach[0] ?? 0].el === "C";
+  };
+  const only = !alone ? null : on.every((it) => ION_MAKERS.has(it.label)) ? "halides" : on.every((it) => ION_MAKERS.has(it.label) || carbon(it.label)) ? "carbons" : null;
+  return chargeLeftOut(el, on.reduce((n, it) => n + it.n, 0), brackets && alone, only);
+}
+
+/** The halides, cyanide and thiocyanate a metal's complex ion is of ([PdCl4]2-, [Au(CN)2]-): of each as many as are no compound's (./metalStates `chargeLeftOut`). */
+const ION_MAKERS: ReadonlySet<string> = new Set(["Cl", "Br", "I", "CN", "SCN", "NCS"]);
+
+/**
+ * How `halides` written behind the brackets of a complex are, where its one metal, flat square in that state, has room for them beside its
+ * neutral donors (./metalStates `roomForHalides`): `on` of them on the metal - one of the two of [Pt(NH3)3]Cl2, the other its anion -, and
+ * `told` where only one arrangement is - one ligand holding all the other donors ([Rh(cod)]Cl, [Pd(dppe)]Cl2), or three alike
+ * ([Rh(PPh3)3]Cl). Null where they are all its anions.
+ */
+function halidesBehind(items: readonly Item[], halides: Extract<Item, { kind: "x" }>): { on: number; told: boolean } | null {
+  const metal = items.find((it) => it.kind === "metal");
+  const donors = donorsIn(items);
+  if (metal?.kind !== "metal" || !HALIDE_IONS.has(halides.label)) return null;
+  const room = roomForHalides(metal.el, donors, halides.n);
+  if (!room) return null;
+  const on = items.filter((it): it is Extract<Item, { kind: "ligand" }> => it.kind === "ligand");
+  if (on.length + 1 !== items.length || on.some((it) => ligandStructure(it.ligand).anionic.some(Boolean) || ligandStructure(it.ligand).haptic?.some((h) => h.atoms.length > 2))) return null;
+  return { on: room, told: on.length === 1 && donors > 1 && (on[0].n === 1 || on[0].n === 3) };
 }
 
 /**
@@ -923,9 +950,10 @@ function ionOfItems(items: readonly Item[], brackets: boolean): boolean {
  * apart from a metal (`standsApart`). Any other - a nitrate, a borohydride - may be bound to it, which the formula does not say (`untold`).
  * Such an anion makes what stands before it an ion with no brackets written too: Cu(MeCN)4PF6, Rh(cod)2BF4. Behind the brackets, a triflate
  * or a triflimide is a counter-anion as a halide is ([Cu(MeCN)4]OTf); with none written it is bonded (Cu(MeCN)4OTf), as it may be. Behind a
- * metal of one donor each is on the metal, [Au(PPh3)]Cl being AuCl(PPh3).
+ * metal of one donor each is on the metal, [Au(PPh3)]Cl being AuCl(PPh3); and so are halides behind a flat square's metal with room for
+ * them, [Rh(cod)]Cl being RhCl(cod) - or, where how they lie beside its donors is not told, [Pt(NH3)2]Cl2, the formula stays its words.
  *
- * More groups than the metal has in any compound are a complex ion's, its charge left out - ZnCl4, [Al(OMe)4], [PdCl4] (./metalStates
+ * More groups than the metal has in any compound are a complex ion's, its charge left out - ZnCl4, [Al(OMe)4], PdCl4, [CuCl2] (./metalStates
  * `chargeLeftOut`): the formula stays its words (`untold`). So does a sulfoxide on any metal but platinum, by S or by O, and an ion of a
  * metal and nitrates alone, [Ce(NO3)6]2-, each by one O or by two.
  *
@@ -1083,6 +1111,12 @@ export function complexStructure(
   const [first, behind] = items;
   if (items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" && behind.n === 1 && donorsIn(first.items) === 1 && (!HALIDE_IONS.has(behind.label) || first.items.some((it) => it.kind === "ligand")))
     items = [{ ...first, items: [...first.items, behind] }];
+  // (and a halide behind a flat square's metal with room for it: [Rh(cod)]Cl is RhCl(cod), [Rh(cod)2]Cl a salt, and [Pt(NH3)3]Cl2 is [PtCl(NH3)3]Cl)
+  const room = items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" ? halidesBehind(first.items, behind) : null;
+  if (room && first.kind === "unit") {
+    items = [{ ...first, items: [...first.items, { ...behind, n: room.on }] }, ...(room.on < behind.n ? [{ ...behind, n: behind.n - room.on }] : [])];
+    if (!room.told) untold = true;
+  }
   const units = items.filter((it): it is Extract<Item, { kind: "unit" }> => it.kind === "unit");
   if (units.length)
     items = items.map((it) => {
@@ -1107,7 +1141,7 @@ export function complexStructure(
   const anionsAlone = !!ion && units.length === 1 && units[0].items.every((it) => it.kind === "metal" || it.kind === "counter") && units[0].items.some((it) => it.kind === "counter") && units[0].items.some((it) => it.kind === "metal");
   if (!holds(items) && !anionsAlone) return null;
   if (anionsAlone) untold = true;
-  if (!ion && !counters.length) for (const part of units.length ? units.map((u) => u.items) : [loose]) if (ionOfItems(part, units.length === 1 && units[0].n === 1)) untold = true;
+  if (!ion && !counters.length) for (const part of units.length ? units.map((u) => u.items) : [loose]) if (ionOfItems(part, units.length === 1 && units[0].n === 1, groupOf)) untold = true;
   const sulfoxides = [...loose, ...units.flatMap((u) => u.items)];
   if (sulfoxides.some((it) => it.kind === "ligand" && it.ligand === SULFOXIDE) && sulfoxides.some((it) => it.kind === "metal" && it.el !== "Pt")) untold = true;
   // (a counter-anion in the brackets, beside the ion as one behind them is)

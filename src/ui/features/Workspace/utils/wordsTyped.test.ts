@@ -8,10 +8,13 @@ import { openedBySpace } from "../hooks/useSpaceTwice";
 import { editorLayoutOptions } from "../layoutOptions";
 import { enterDoes, fieldReadings, fieldRows, readingSaid } from "../quickAddSmiles";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { drawnAsSaid } from "../../../../lib/chem/abbreviationPlace";
+import { captionPlace, captionRuns, wordsSet } from "../../../../lib/chem/captions";
+import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { resolve } from "../chem/resolve";
 import { groupTyped } from "./quickAddSmiles";
 import { justOver, plainlyWords, wordsTyped } from "./wordsTyped";
 
@@ -52,6 +55,44 @@ function typed({ st, store, arrow }: Page, text: string, pointer: { x: number; y
   if (!read.refused && does === "words" && chosen.as === "words") on!.draw(chosen);
   return { opened, rows: rows.offered.map(readingSaid), does };
 }
+
+/** How many atoms of a group, drawn whole, have an unpaired electron. */
+const unpaired = (g: GroupStructure): number => drawnAsSaid(g).atoms.filter((a) => "radical" in a && a.radical).length;
+
+describe("a group's ion typed at an empty place", () => {
+  it.each(["NMe3+", "NMe3+ Cl-", "Cl- Me3N+", "PPh3+", "NH3+", "N2+", "O- Na+"])("%s is words there, its sign raised: nothing with an unpaired electron, that nobody wrote", (text) => {
+    const p = page();
+    const before = p.st().model;
+    expect(typed(p, text, OFF)).toMatchObject({ rows: ["Text"], does: "words" });
+    expect(p.st().model).toEqual(before);
+    expect(p.st().captions.map((c) => c.text)).toEqual([text]);
+    expect(captionRuns(text).filter((r) => r.sup).map((r) => r.text)).toEqual(text.match(/[+-]/g)!.map((s) => s.replace("-", "\u2212")));
+    p.doc.undo();
+    expect(p.st().captions).toEqual([]);
+  });
+
+  it("another group is drawn whole there as ever, with an H where its bond was, and none has an unpaired electron", () => {
+    for (const [text, row] of [["Ph", "Ph \u00b7 C6H6"], ["TMS", "TMS \u00b7 C3H10Si"], ["CO2-", "CO2- \u00b7 CHO2"], ["CH2NMe3+", "CH2NMe3+ \u00b7 C4H12N"], ["*[N+](C)(C)C", "SMILES \u00b7 C3H10N"]]) {
+      const p = page();
+      const opened = openedBySpace(p.st(), R, toWorld, OFF)!;
+      p.st().setQuickAdd(opened);
+      const { group } = fieldReadings(text, true, groupTyped(p.store, p.st().quickAdd!), undefined, undefined, wordsTyped(p.store, p.st().quickAdd!));
+      expect(readingSaid(group!), text).toBe(row);
+      expect(unpaired((group as { group: GroupStructure }).group), text).toBe(0);
+    }
+    // (a text that says one keeps it)
+    for (const text of ["NO2", "NO", "TEMPO"]) expect(unpaired((resolve(text, "molecule").readings.find((r) => r.as === "label") as { group: GroupStructure }).group), text).toBe(1);
+  });
+
+  it("on an atom it is that atom's group, as before", () => {
+    const p = page();
+    p.st().setQuickAdd({ ...openedBySpace(p.st(), R, toWorld, OFF)!, aim: { atom: p.c } });
+    const asked = p.st().quickAdd!;
+    const { readings, group } = fieldReadings("NMe3+", true, groupTyped(p.store, asked), undefined, undefined, wordsTyped(p.store, asked));
+    expect(readings.map((r) => r.as)).toEqual(["label"]);
+    expect(group).toMatchObject({ as: "label", label: "NMe3+" });
+  });
+});
 
 describe("words typed with an arrow chosen, or the pointer on it", () => {
   it("a text that is no structure is that arrow's words, over it, one step to undo, selected - and beyond those there already", () => {

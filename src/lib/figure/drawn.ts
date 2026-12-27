@@ -37,8 +37,8 @@ export type Wedge = { tip: Point; base: Point; w: number; outline?: Point[]; ink
 /** A curve stroked, as points along it: a wavy bond, a ring's circle, an arrow's arc; its colour. */
 export type Curve = { pts: Point[]; closed: boolean; w: number; ink?: string };
 
-/** A filled shape that is none of the above - a letter drawn as its outline, a dot, an arrow's head: its outlines, each closed, a hole within another where the path has one; its colour. */
-export type Blob = { pts: Point[]; parts: Point[][]; box: Box; curved: boolean; ink?: string; chain?: number };
+/** A filled shape that is none of the above - a letter drawn as its outline, a dot, an arrow's head: its outlines, each closed, a hole within another where the path has one; its colour. `step`: traced in a picture, a pixel - its outlines go along the pixels' edges. */
+export type Blob = { pts: Point[]; parts: Point[][]; box: Box; curved: boolean; ink?: string; chain?: number; step?: number };
 
 /** What a figure's paths make: strokes, wedges, curves and other shapes; `charts`, how many charts' lines were taken out of them (lib/figure/charts). */
 export type Shapes = { strokes: Stroke[]; wedges: Wedge[]; curves: Curve[]; blobs: Blob[]; charts?: number };

@@ -15,7 +15,7 @@ import type { Model } from "../store/types";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { cleanUp, partFormula } from "./cleanUp";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
-import { resolve } from "./resolve";
+import { compoundBeforeSmiles, resolve } from "./resolve";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -71,6 +71,21 @@ describe("a complex ion with its charge left out", () => {
     ["[AlF6]", "AlF6"],
     ["[Fe(CN)6]", "C6FeN6"],
     ["[Ag(CN)2]", "C2AgN2"],
+    // (with no brackets: palladium's highest chloride has two, platinum's four, gold's three; and a cuprate(I) in its brackets)
+    ["PdCl4", "Cl4Pd"],
+    ["PdBr4", "Br4Pd"],
+    ["Pd(CN)4", "C4N4Pd"],
+    ["PtCl6", "Cl6Pt"],
+    ["IrCl6", "Cl6Ir"],
+    ["RhCl6", "Cl6Rh"],
+    ["AuCl4", "AuCl4"],
+    ["Au(CN)2", "C2AuN2"],
+    ["AgCl2", "AgCl2"],
+    ["MnCl4", "Cl4Mn"],
+    ["[CuCl2]", "Cl2Cu"],
+    ["[CuBr2]", "Br2Cu"],
+    ["[Cu(CN)2]", "C2CuN2"],
+    ["[CuMe2]", "C2H6Cu"],
   ])("%s is words, its formula known", async (text, formula) => {
     const s = abbreviationStructure(text)!;
     expect([s.untold, structureFormula(s)]).toEqual([true, formula]);
@@ -87,6 +102,17 @@ describe("a complex ion with its charge left out", () => {
     ["TiCl4", "Ti", "Cl Cl Cl Cl", ""],
     ["WCl6", "W", "Cl Cl Cl Cl Cl Cl", ""],
     ["PtF6", "Pt", "F F F F F F", ""],
+    ["PdF4", "Pd", "F F F F", ""],
+    ["IrCl4", "Ir", "Cl Cl Cl Cl", ""],
+    ["AuCl3", "Au", "Cl Cl Cl", ""],
+    ["CuCl2", "Cu", "Cl Cl", ""],
+    ["[Cu(OAc)2]", "Cu", "O O", ""],
+    ["PdCl4(NH3)2", "Pd", "Cl Cl Cl Cl N N", ""],
+    ["K2PdCl4", "Pd", "Cl Cl Cl Cl", "K1 K1 Pd-2"],
+    ["K[Cu(CN)2]", "Cu", "C C", "Cu-1 K1"],
+    ["Na[CuCl2]", "Cu", "Cl Cl", "Cu-1 Na1"],
+    ["[CuCl2]-", "Cu", "Cl Cl", "Cu-1"],
+    ["KAu(CN)2", "Au", "C C", "Au-1 K1"],
     ["[PdCl2(PPh3)2]", "Pd", "Cl Cl P P", ""],
   ])("%s is drawn", async (text, el, on, charged) => {
     const m = await typed(text);
@@ -110,6 +136,42 @@ describe("a halide behind a metal of one donor", () => {
   it("is the compound with the halide written first", async () => {
     expect(identityOfDrawn(await typed("[Au(PPh3)]Cl")).text).toBe(identityOfDrawn(await typed("AuCl(PPh3)")).text);
   }, 30000);
+});
+
+describe("a halide behind a flat square's metal with room for it", () => {
+  // (rhodium(I) and iridium(I) take one halide, palladium(II) two, and four donors in all: each the compound with the halide written in it)
+  it.each([
+    ["[Rh(cod)]Cl", "RhCl(cod)", "C8H12ClRh"],
+    ["[Ir(cod)]Cl", "IrCl(cod)", "C8H12ClIr"],
+    ["[Rh(nbd)]Cl", "RhCl(nbd)", "C7H8ClRh"],
+    ["[Rh(PPh3)3]Cl", "RhCl(PPh3)3", "C54H45ClP3Rh"],
+    ["[Pd(dppe)]Cl2", "PdCl2(dppe)", "C26H24Cl2P2Pd"],
+  ])("%s is %s", async (text, same, formula) => {
+    const m = await typed(text);
+    expect(partFormula(labelsDrawnOut(m))).toBe(formula);
+    expect(charges(labelsDrawnOut(m))).toBe("");
+    expect(identityOfDrawn(labelsDrawnOut(m)).text).toBe(identityOfDrawn(labelsDrawnOut(await typed(same))).text);
+  }, 60000);
+
+  // (whether the halides lie beside or across from a donor is not told)
+  it.each([
+    ["[Pt(NH3)2]Cl2", "Cl2H6N2Pt"],
+    ["[Ir(CO)(PPh3)2]Cl", "C37H30ClIrOP2"],
+    ["[Rh(CO)2]Cl", "C2ClO2Rh"],
+  ])("%s is words, its formula known", async (text, formula) => {
+    const s = abbreviationStructure(text)!;
+    expect([s.untold, structureFormula(s)]).toEqual([true, formula]);
+    expect((await typed(text)).atoms.map((a) => a.el)).toEqual([text]);
+  });
+
+  it.each([
+    ["[Rh(cod)2]Cl", "Cl-1 Rh1"],
+    ["[Pt(NH3)4]Cl2", "Cl-1 Cl-1 Pt2"],
+    ["[Rh(cod)]BF4", "B-1 Rh1"],
+    ["[Ru(bpy)3]Cl2", "Cl-1 Cl-1 Ru2"],
+  ])("%s, its metal with no room or its anion one that stands apart, is a salt", async (text, charged) => {
+    expect(charges(labelsDrawnOut(await typed(text)))).toBe(charged);
+  }, 60000);
 });
 
 describe("a formula read as the compound it is", () => {
@@ -163,10 +225,24 @@ describe("a formula read as the compound it is", () => {
     expect((await typed(text)).atoms.map((a) => a.el)).toEqual([text]);
   });
 
+  // (O=N-X, the halogen on the nitrogen; its letters in a row would be a SMILES of H2N-O-X)
+  it.each([
+    ["NOCl", "Cl", "ClNO"],
+    ["NOBr", "Br", "BrNO"],
+    ["NOF", "F", "FNO"],
+  ])("%s is the nitrosyl halide alone, never H2N-O-X", async (text, x, formula) => {
+    expect(resolve(text, "molecule").readings.map((r) => r.as)).toEqual(["label"]);
+    const m = labelsDrawnOut(await typed(text));
+    expect([partFormula(m), charges(m), round(m, "N"), round(m, x)]).toEqual([formula, "", [x, "O2"].sort().join(" "), "N"]);
+    expect(resolve("nitrosyl chloride", "molecule").readings[0]).toMatchObject({ as: "label", label: "NOCl" });
+    // (pasted alone it is words, as CO is, and never that SMILES)
+    expect(compoundBeforeSmiles(text)).toBe(true);
+    expect(resolve("ClON", "molecule").readings.map((r) => r.as)).toEqual(["smiles"]);
+  });
+
   it("no more is read than a metal takes, and no covalent chloride as a salt", () => {
     // (nitrosyl's and trityl's chlorides are bound, brackets or none)
     for (const text of ["Zn(OH)3", "Pd(OH)3", "Pb(OAc)3", "Ph3PCl", "Me3NCl", "[NO]Cl", "[Ph3C]Cl"]) expect(resolve(text, "molecule").readings, text).toEqual([]);
-    expect(resolve("NOCl", "molecule").readings.filter((r) => r.as === "label")).toEqual([]);
     const trityl = abbreviationStructure("Ph3CCl");
     expect(trityl?.atoms.some((a) => a.charge) ?? false).toBe(false);
   });

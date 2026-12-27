@@ -8,10 +8,10 @@ import { captionRuns } from "./captions";
 import { buildTextLabels, type Atom, type Bond, type TextRun } from "./layout2d";
 import { LIGAND_UNITS } from "./ligands";
 
-const written = (runs: readonly TextRun[]) => runs.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
-/** A label at the end of one bond as it is set: at the bond's right end (its bond comes in from the left), or at its left end. */
+const written = (runs: readonly TextRun[]) => runs.map((r) => (r.sub ? "_" : r.sup || r.mark ? "^" : "") + r.text).join("");
+/** A label at the end of one bond as it is set: at the bond's right end (its bond comes in from the left), or at its left end (from the right and down, clear of a charge that ends it). */
 const drawn = (label: Partial<Atom> & { el: string }, end: "right" | "left") => {
-  const atoms = [{ id: 1, x: 0, y: 0, ...label }, { id: 2, x: end === "right" ? -1.5 : 1.5, y: 0, el: "C" }] as Atom[];
+  const atoms = [{ id: 1, x: 0, y: 0, ...label }, { id: 2, x: end === "right" ? -1.5 : 1.5, y: end === "right" ? 0 : -0.8, el: "C" }] as Atom[];
   const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }];
   const t = buildTextLabels(atoms, acsWorldOptions([], [], { units: "world" }), bonds).find((l) => l.atom === 0)!;
   const runs = t.runs ?? [{ text: t.text }];

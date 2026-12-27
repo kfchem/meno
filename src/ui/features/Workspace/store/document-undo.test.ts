@@ -764,7 +764,8 @@ describe("a complex written out inside a workflow set (a document fuzzer, 2026-1
     const { structuresOf } = await import("../workflow/entries");
     for (const label of ["Cp*", "FeCp2"]) {
       const { doc, state } = editor();
-      const a = state().addAtom(0, 0, "C");
+      // (Cp* on a metal: on a carbon it is bound by one carbon, with no star)
+      const a = state().addAtom(0, 0, label === "Cp*" ? "Fe" : "C");
       const x = label === "FeCp2" ? state().addAtom(1.8, 0, "C") : state().addAtomBonded(a, 1.8, 0, "C");
       const set = state().addSet({ x0: -5, y0: -5, x1: 8, y1: 5 });
       state().beginLabelEdit(x, label);

@@ -11,7 +11,7 @@ const L = 1.5;
 const opts = () => acsWorldOptions([], [], { units: "world" });
 const label = (atoms: Atom[], bonds: Bond[], i = 0) => {
   const t = buildTextLabels(atoms, opts(), bonds).find((l) => l.atom === i && !l.beside)!;
-  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack, ...(t.runs?.[t.runs.length - 1]?.sup ? { raised: true } : {}), ...(t.runs?.[0]?.sup || t.runs?.[0]?.mark ? { raisedFirst: true } : {}) };
+  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack, ...(t.runs?.[t.runs.length - 1]?.sup || t.runs?.[t.runs.length - 1]?.mark ? { raised: true } : {}), ...(t.runs?.[0]?.sup || t.runs?.[0]?.mark ? { raisedFirst: true } : {}) };
 };
 
 /** Methanol's O, its one bond to the C going right (`way` 1) or left (-1), its label's side set or not. */

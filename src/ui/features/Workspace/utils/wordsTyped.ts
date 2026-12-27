@@ -1,11 +1,14 @@
 /**
  * Words typed in Quick Add's field (docs/EDITOR-2D.md, *Words typed in the field*): over a reaction arrow - the one selected alone, or
- * the one under the pointer - any text is that arrow's words, over it; at a point, a text that is plainly no structure is words there.
+ * the one under the pointer - any text is that arrow's words, over it; at a point, a text that is plainly no structure is words there, and
+ * so is a group's ion with nothing it is bonded to, NMe3+.
  * Read beside what else the text is, by the readers a pasted text is read by (chem/fromClipboard), so that a reagent's words stay words.
  */
 import { wordsLines } from "../../../../lib/chem/arrowBranches";
 import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
+import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { writtenAsMeant } from "../../../../lib/text/smartWords";
@@ -49,6 +52,12 @@ export function plainlyWords(text: string): boolean {
     .split(/[\s,;()]+/)
     .filter(Boolean);
   return parts.length > 0 && parts.every((p) => isConditionWord(p) || (parts.length > 1 && wholeByName(p) != null) || (!readsAsName(p) && plainlyNoSmiles(p)));
+}
+
+/** Whether a text is a group's ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- -: a group on a bond, and no compound alone (./grow `groupRead`). */
+export function ionOfGroup(text: string): boolean {
+  const label = text.normalize("NFKC").trim();
+  return !!(chargeWritten(label) || ionsBeside(label)) && !!readOnBonds(label, [{ order: 1 }]);
 }
 
 /** Whether what a text reads as besides words comes before them, over an arrow: a SMILES and nothing else - a step to put in there -, or what the chemist named themselves: a template, a part of an entry, an orbital. */
@@ -103,7 +112,7 @@ export function wordsTyped(store: Store, asked: NonNullable<EditorState["quickAd
   const over = asked.arrow != null;
   return {
     read: (text, others) => {
-      if (!text.trim() || !(over || (!others.length && plainlyWords(text)))) return null;
+      if (!text.trim() || !(over || (!others.length && (plainlyWords(text) || ionOfGroup(text))))) return null;
       return { reading: { typed: text, as: "words", over }, first: !beforeWords(others) };
     },
     draw: (r) => void putDownWords(store, asked, r),

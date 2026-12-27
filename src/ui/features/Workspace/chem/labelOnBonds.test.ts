@@ -775,7 +775,7 @@ describe("a charge set at a label", () => {
   });
 
   it("a sign that does not leave the label just its bonds is no charge: words, said as before", () => {
-    for (const label of ["NMe2+", "Ph-", "Me-", "NHAc-", "CHO-", "NMe3++", "NO2+"]) {
+    for (const label of ["NMe2+", "Ph-", "Me-", "NHAc-", "CHO-", "NMe3++"]) {
       const { s } = page(place(1));
       s().writeLabel([1], label);
       expect(said()[0], label).toContain(`Kept as words: ${label} is not an element or a group Meno reads, so it is kept as words`);
@@ -783,10 +783,13 @@ describe("a charge set at a label", () => {
     }
     // (an acid's anion with two bonds, and an ammonium with two)
     for (const label of ["CO2-", "OSO2-", "NMe3+"]) words(page({ ...place(2), atoms: place(2).atoms.map((a) => (a.id === 1 ? { ...a, el: label } : a)) }).s().model, label);
-    // (a name the dictionary has with its sign is that compound)
+    // (a name the dictionary has with its sign is that compound, and an ion of its own is that ion)
     const { s } = page(place(1));
-    s().writeLabel([1], "OMe-");
-    expect(said()[0]).toContain("OMe- is a compound, not a group");
+    for (const label of ["OMe-", "NO2+"]) {
+      s().writeLabel([1], label);
+      expect(said()[0]).toContain(`${label} is a compound, not a group`);
+      words(s().model, label);
+    }
     // (and a user's own name that ends in one is what they made it)
     setCustomAbbreviations([{ label: "SO3-", smiles: "*S(=O)(=O)OC", name: "a methyl ester" }]);
     try {

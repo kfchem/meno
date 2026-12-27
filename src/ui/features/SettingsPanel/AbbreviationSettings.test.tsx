@@ -10,7 +10,7 @@ import { container, type FakeNode } from "../../../test/fakeDom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { labelRuns } from "../../../lib/chem/abbreviations";
+import { circledRuns, labelRuns } from "../../../lib/chem/abbreviations";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import AbbreviationSettings from "./AbbreviationSettings";
 
@@ -23,7 +23,7 @@ vi.mock("../Workspace/fileActions", () => ({
 }));
 vi.mock("../../../lib/chem/abbreviations", async (original) => {
   const m = await original<typeof import("../../../lib/chem/abbreviations")>();
-  return { ...m, labelRuns: vi.fn(m.labelRuns) };
+  return { ...m, labelRuns: vi.fn(m.labelRuns), circledRuns: vi.fn(m.circledRuns) };
 });
 
 const BOX = "flex h-32 items-center justify-center border-b border-gh-line p-2";
@@ -63,11 +63,13 @@ describe("the Dictionary as it opens", () => {
     const root = createRoot(at as unknown as Element);
     roots.push(root);
     await act(async () => root.render(<Around />));
-    const made = vi.mocked(labelRuns).mock.calls.length;
+    // (a formula is set by the one, a label, its charge in a circle, by the other)
+    const set = () => vi.mocked(labelRuns).mock.calls.length + vi.mocked(circledRuns).mock.calls.length;
+    const made = set();
     expect(made).toBeGreaterThan(300);
     await act(async () => again());
     expect(at.all("div")[0].getAttribute("data-n")).toBe("1");
-    expect(vi.mocked(labelRuns).mock.calls.length).toBe(made);
+    expect(set()).toBe(made);
   });
 });
 

@@ -1057,7 +1057,7 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     if (across < SMALL * bond || letter) {
       const parts = outlinesOf(patch, k, width, box);
       const all = parts.flat();
-      if (all.length) shapes.blobs.push({ pts: all, parts, box: boxOf(all), curved: true } satisfies Blob);
+      if (all.length) shapes.blobs.push({ pts: all, parts, box: boxOf(all), curved: true, step: 1 } satisfies Blob);
       continue;
     }
     // (one line alone with a filled head on it: a dative bond's arrow - its line and its head, as a drawing's own are)
@@ -1349,7 +1349,7 @@ export function onPage(s: Shapes, k: number, dx: number, dy: number): Shapes {
     strokes: s.strokes.map((t) => ({ ...t, a: p(t.a), b: p(t.b), w: t.w * k })),
     wedges: s.wedges.map((w) => ({ ...w, tip: p(w.tip), base: p(w.base), w: w.w * k })),
     curves: s.curves.map((c) => ({ ...c, pts: c.pts.map(p), w: c.w * k })),
-    blobs: s.blobs.map((b) => ({ ...b, pts: b.pts.map(p), parts: b.parts.map((q) => q.map(p)), box: box(b.box) })),
+    blobs: s.blobs.map((b) => ({ ...b, pts: b.pts.map(p), parts: b.parts.map((q) => q.map(p)), box: box(b.box), ...(b.step ? { step: b.step * k } : {}) })),
   };
 }
 

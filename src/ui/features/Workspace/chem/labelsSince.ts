@@ -4,8 +4,11 @@
  * as words where it was a group, or the other way round. Asked as such a file is opened (chem/groupsSince), of the label with what it is
  * bonded to and no more. Pure.
  */
-import { reversedLabel } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, reversedLabel, RING_TOO } from "../../../../lib/chem/abbreviations";
+import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { constitutionKey } from "../../../../lib/chem/identity";
+import { readAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { notMetal } from "../../../../lib/chem/perception/elements";
 import { bondsFromRight } from "../../../../lib/layout/names";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Atom, Bond, Model } from "../store/types";
@@ -24,6 +27,33 @@ const NAMED_OTHERWISE = /(?:(?<!CO)(?:[NPB]|CH)(?:[inst]|sec|tert)-?|CO[NS]i)(?:
 /** Those it read as the formula of a metal where they stand alone on the page. */
 const SALT_ALONE = /^(?:CO2|PO3)(?:Li|Na|K|Cs)2?$/;
 
+/**
+ * Whether a label is an ion now whose letters were words then: one alone written with no brackets (SO42-, Na+ Cl-), and on a bond one whose
+ * charge has a figure that was taken for a count (OPO32-) or stands behind a space, or with its ion beside it (NMe3+ Cl-). False for a
+ * whole ion on a bond, words then and now (SO42-), and null for any other label, which this does not say.
+ */
+function ionSince(el: string, own: readonly Bond[]): boolean | null {
+  const whole = !!abbreviationOf(el)?.ions;
+  if (!own.length) return whole || (!!ionsBeside(el) && !!readAlone(el)) || null;
+  const said = chargeWritten(el);
+  const since = !!ionsBeside(el) || (!!said && el.length > said.body.length + 1 && !/[)\]]$/.test(el) && !said.body.endsWith("]"));
+  if (!since && !whole) return null;
+  const read = !!readOnBonds(el, own.map(({ order, dative, coordination }) => ({ order, ...(dative ? { dative } : {}), ...(coordination ? { coordination } : {}) })));
+  return read ? since || null : whole ? false : null;
+}
+
+/**
+ * Whether a formula alone on the page is another compound than it was read as: one of Cp* and no metal, words then (Cp*SiMe3), or one of
+ * palladium or platinum with three donors and two halides behind its brackets ([Pt(NH3)3]Cl2), both its anions then and one on the metal now.
+ */
+function formulaSince(el: string): boolean {
+  const ring = !RING_TOO[el] && Object.keys(RING_TOO).some((l) => el.includes(l));
+  const square = /^\[.*(?:Pd|Pt).*\](?:F|Cl|Br|I)2$/.test(el);
+  if (!ring && !square) return false;
+  const atoms = abbreviationStructure(el)?.atoms ?? [];
+  return ring ? atoms.length > 0 && atoms.every((x) => notMetal.has(x.el)) : atoms.some((x) => (x.el === "Pd" || x.el === "Pt") && x.charge === 1);
+}
+
 /** Of `model`, the function that says whether the label at an atom reads otherwise now; each label on bonds alike is read once. */
 export function labelsReadOtherwise(model: Pick<Model, "atoms" | "bonds">): (a: Atom) => boolean {
   const atoms = new Map(model.atoms.map((a) => [a.id, a]));
@@ -33,6 +63,9 @@ export function labelsReadOtherwise(model: Pick<Model, "atoms" | "bonds">): (a: 
   return (a) => {
     if (a.abbrev || isElementSymbol(a.el)) return false;
     const own = bonds.get(a.id) ?? [];
+    const ion = a.charge ? null : ionSince(a.el, own);
+    if (ion !== null) return ion;
+    if (!own.length && formulaSince(a.el)) return true;
     // (what is beside it by its element alone: a label there is asked of itself)
     const bare = (x: Atom): Atom => ({ id: x.id, x: x.x, y: x.y, r: x.r, el: isElementSymbol(x.el) && !x.abbrev ? x.el : "C", ...(x.charge ? { charge: x.charge } : {}) });
     const beside = own.flatMap((b) => atoms.get(b.a === a.id ? b.b : b.a) ?? []);

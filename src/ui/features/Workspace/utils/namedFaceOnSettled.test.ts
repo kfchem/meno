@@ -4,8 +4,10 @@
 // alone. This Meno marks none by a name but Cp* alone, and takes those marks off as the file opens, each complex then the compound the same
 // name gives now; what was measured of each is still its own. A mark that is not of just that pattern is a person's, and stays.
 import { describe, expect, it } from "vitest";
+import { measured } from "../../../../testing/timeouts";
 import saved from "../../../../lib/fileForms/testdata/namedFaceOnOfForm5.json?raw";
 import onMainGroup from "../../../../lib/fileForms/testdata/ringNamedOfForm5.json?raw";
+import onNonMetals from "../../../../lib/fileForms/testdata/ringOnNonMetalOfForm5.json?raw";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { DrawnRecord, WorkflowStep } from "../store/types";
@@ -37,7 +39,7 @@ it("complexes by name on a page of version 0.1.37 keep their values, drawn out o
   const members = first.page.sets[0].members;
   expect(members.map((m) => m.record.of)).toEqual(members.map((m) => drawnHash(first.now.model, m.structure)));
   expect(opened(first.page).values).toEqual(ALL);
-});
+}, measured(1900));
 
 it("but a label changed since is another compound", () => {
   const label = file.page.sets[0].members[4].structure[0];
@@ -125,4 +127,14 @@ it("CpLi, Cp2Mg, CpMgBr, Cp*Li and CpSnMe3 typed on a page of version 0.1.37 (ri
   const sodium = opened({ ...page, atoms: page.atoms.map((a) => (a.el === "Li" ? { ...a, el: "Na" } : a)) });
   expect(sodium.values).toEqual([undefined, 2, 3, undefined, 5]);
   expect(state(sodium.now)).not.toBe("done");
+});
+
+it("Cp*SiMe3, Cp*H and C5Me5BCl2 typed on a page of version 0.1.37 (ringOnNonMetalOfForm5.json, by its own code), read there as two pieces, are marked as read otherwise, and what was worked out of the pieces is not said of the compound; Cp*Li is as it was", () => {
+  const page = JSON.parse(onNonMetals) as Json;
+  expect(page.version).toBe(5);
+  const { now, page: saved, values } = opened(page);
+  expect(values).toEqual([undefined, undefined, undefined, 4]);
+  const marked = (m: typeof now.model) => m.atoms.flatMap((a) => (a.unsure ? [`${a.id} ${a.el} ${JSON.stringify(a.unsure).includes("read")}`] : []));
+  expect(marked(now.model)).toEqual(["2 Cp* true", "7 Cp* true", "9 C5Me5 true"]);
+  expect(marked(opened(saved).now.model)).toEqual(marked(now.model));
 });

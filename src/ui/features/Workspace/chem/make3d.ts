@@ -27,7 +27,8 @@ import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/m
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
-import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
+import { ionsBeside } from "../../../../lib/chem/chargeWritten";
+import { bondsWantedAlone, readAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { hydrogenIsotope } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
@@ -138,7 +139,7 @@ function moleculeDrawn(part: Model): boolean {
   if (part.bonds.length > 0) return true;
   if (part.atoms.length !== 1) return false;
   const [a] = part.atoms;
-  if (a.abbrev || !isElementSymbol(a.el)) return !!a.abbrev || (!!abbreviationOf(a.el) && bondsWantedAlone(a.el) == null);
+  if (a.abbrev || !isElementSymbol(a.el)) return !!a.abbrev || (!!abbreviationOf(a.el) && bondsWantedAlone(a.el) == null) || (!!ionsBeside(a.el) && !!readAlone(a));
   return (undrawnHydrogens(part).get(a.id) ?? 0) > 0;
 }
 

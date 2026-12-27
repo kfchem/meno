@@ -3,6 +3,7 @@
  * its atoms in place of the one to its middle (lib/chem/perception/faceOn reads both as one). For a text that has bonds between two atoms
  * alone, a SMILES: ferrocene has the one text however it is drawn.
  */
+import { metalSign } from "../../../../lib/chem/labelOnBonds";
 import { metal as anyMetal } from "../../../../lib/chem/perception/elements";
 import type { Bond, Model } from "../store/types";
 import { readAs } from "./drawing";
@@ -17,7 +18,8 @@ export const MIDDLE_WHY = "a bond to the middle of several atoms has a SMILES on
 export function linesToMiddles(m: Model): Model {
   if (!m.bonds.some((b) => b.endpoints?.length)) return m;
   const at = new Map(m.atoms.map((a) => [a.id, a]));
-  const metal = (id: number) => at.has(id) && anyMetal.has(readAs(at.get(id)!));
+  // (a metal's sign too: M, PdL2)
+  const metal = (id: number) => at.has(id) && (anyMetal.has(readAs(at.get(id)!)) || metalSign(at.get(id)!.el));
   const stars = new Set<number>();
   let next = Math.min(0, ...m.bonds.map((b) => b.id)) - 1;
   const bonds = m.bonds.flatMap((b): Bond[] => {

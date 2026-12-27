@@ -36,9 +36,11 @@
  * Where more of a chain stands before the group it is written after, it is
  * that group's: CH(OH)CO2-, CH2NMe3+, CH(NH3+)CO2- (`chargedEnd`).
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, smilesGroup } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, reversedLabel, RING_TOO, smilesGroup, wholeIon, writtenFromBond } from "./abbreviations";
+import { chargeWritten, ionsBeside } from "./chargeWritten";
 import { ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
+import { movedAtom, movedBond } from "./structureBonds";
 import type { AbbreviationStructure } from "./molecule";
 import { BAND } from "../layout/names";
 import * as ownMath from "../ownMath";
@@ -119,11 +121,53 @@ const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
  */
 function chargeSet(label: Labelled): Exclude<Labelled, string> | null {
   const ion = chargeOf(label) ? null : signWritten(lettersOf(label));
-  return ion && !knownOnBonds(lettersOf(label)).known ? { ...(typeof label === "string" ? {} : label), ...ion } : null;
+  const { known } = ion ? knownOnBonds(lettersOf(label)) : {};
+  // (nor is an ion the dictionary has none of, read as one alone on the page: PO3- on a carbon is asked as PO3 with its charge)
+  return ion && (!known || known.ions) ? { ...(typeof label === "string" ? {} : label), ...ion } : null;
+}
+
+/** Ions written side by side on these bonds, the first of them the group there - NMe3+ Cl-, CO2- Na+ -, the rest beside it as they are; null where the first is none, or there is more than one of it. */
+function groupAndIons([first, ...rest]: { ion: string; before: string }[], bonds: readonly BondOut[]): OnBonds | null {
+  const read = first.before ? null : readOnBonds(first.ion, bonds);
+  const ions = rest.flatMap(({ ion, before }) => Array.from({ length: Number(before || 1) }, () => wholeIon(ion)));
+  if (!read?.s.attach.length || ions.some((s) => !s || s.haptic?.length)) return null;
+  const s = ions.reduce<GroupStructure>((all, ion) => {
+    const at = all.atoms.length;
+    return { ...all, atoms: [...all.atoms, ...ion!.atoms.map((a) => movedAtom(a, (i) => i + at))], bonds: [...all.bonds, ...ion!.bonds.map((b) => movedBond(b, (i) => i + at))] };
+  }, read.s);
+  return { s, takes: read.takes };
+}
+
+/** Ions side by side with the last of them first: Cl- Me3N+, its group at a bond on its right. */
+const lastFirst = <T>(ions: readonly T[]): T[] => [ions[ions.length - 1], ...ions.slice(0, -1)];
+
+/**
+ * Ions written side by side on bonds of `orders` in all, as they read from the bond: the group there first, from the atom it is bonded by,
+ * and the rest after it in the order typed - NMe3+ Cl- for that, for Me3N+ Cl-, Cl- Me3N+ and Cl- NMe3+ alike, CO2- Na+ for Na+ CO2-.
+ * So one salt is one label, drawn and read alike, however it was typed. Null for a text that is no such ions, or that reads as nothing there.
+ */
+export function ionsFromBond(text: string, orders: number): string | null {
+  const beside = ionsBeside(text);
+  const bonds = [{ order: orders }];
+  const ions = beside && [beside, lastFirst(beside)].find((all) => groupAndIons(all, bonds));
+  if (!ions) return null;
+  const [{ ion }, ...rest] = ions;
+  return [fromItsAtom(ion, orders), ...rest.map((r) => r.before + r.ion)].join(" ");
+}
+
+/** An ion's group as it is written from the atom it is bonded by - Me3N+ as NMe3+ -, where that is the same group; else as it is. */
+function fromItsAtom(ion: string, orders: number): string {
+  if (readsFromFirst(ion, orders)) return ion;
+  const letters = signWritten(ion)?.el ?? ion;
+  const turned = writtenFromBond(reversedLabel(letters)) + ion.slice(letters.length);
+  const [was, now] = [ion, turned].map((t) => readOnBonds(t, [{ order: orders }])?.s);
+  return was && now && readsFromFirst(turned, orders) && sameStructure(was, now) ? turned : ion;
 }
 
 /** The label read on these bonds, as it is written - not turned round -, or null where it says nothing there. */
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
+  const beside = bonds.length && !chargeOf(label) ? ionsBeside(lettersOf(label)) : null;
+  if (beside) return groupAndIons(beside, bonds) ?? groupAndIons(lastFirst(beside), bonds);
   const ion = chargeSet(label);
   if (ion) {
     const read = readOnBonds(ion, bonds);
@@ -132,7 +176,7 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   }
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
-  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
+  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? (GROUP_TOO[text] ?? ringToo(text, bonds)) : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
   const end = own || !charge ? null : chargedEnd(text, charge);
   if (end) return ordersOf(bonds) === 1 ? kept(smilesGroup(end.smiles), 1, bonds) : null;
   if (own) return ordersOf(bonds) ? kept(smilesGroup(own), 1, bonds) : null;
@@ -187,6 +231,9 @@ export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: numbe
 
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
+
+/** The group a ligand held by its ring is on these bonds (`RING_TOO`): where what each goes to is given, and is no metal's sign - M, PdL2 - (`readOnBonds` asks it of no metal's). */
+const ringToo = (text: string, bonds: readonly BondOut[]): string | undefined => (RING_TOO[text] && bonds.every((b) => b.to && !metalSign(b.to.el)) ? RING_TOO[text] : undefined);
 
 /** What is a group only with a + set at it: the diazonium, N2 with a +, its charge on the N at the bond. */
 const GROUP_WITH_PLUS: Record<string, string> = { N2: "*[N+]#N" };
@@ -306,6 +353,7 @@ export function bondsWantedAlone(label: string): number | null {
 /**
  * Labels that stand alone for a small molecule, by its SMILES and its name, and are a group or nothing on a bond: nitric oxide and nitrogen
  * dioxide, each with an electron unpaired, no HNO and no HNO2; sulfur dioxide, no sulfonyl; and the gases whose formula no group has.
+ * A nitrosyl halide is O=N-X, its halogen on the N, though its letters in a row are a SMILES of another compound (`formulaAlone`).
  */
 const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = new Map([
   ["NO", { smiles: "[N]=O", name: "nitric oxide" }],
@@ -318,6 +366,9 @@ const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = ne
   ["N2", { smiles: "N#N", name: "nitrogen" }],
   ["O2", { smiles: "O=O", name: "oxygen" }],
   ["CS2", { smiles: "S=C=S", name: "carbon disulfide" }],
+  ["NOCl", { smiles: "O=NCl", name: "nitrosyl chloride" }],
+  ["NOBr", { smiles: "O=NBr", name: "nitrosyl bromide" }],
+  ["NOF", { smiles: "O=NF", name: "nitrosyl fluoride" }],
   ["N2H4", { smiles: "NN", name: "hydrazine" }],
   ["NH2NH2", { smiles: "NN", name: "hydrazine" }],
   ["H2NNH2", { smiles: "NN", name: "hydrazine" }],
@@ -337,20 +388,30 @@ export function moleculeAlone(text: string): { label: string; name: string; grou
   return known ? { label, name: known.name, group: { ...smilesGroup(known.smiles), attach: [] } } : null;
 }
 
+/** Whether a text is a formula alone, never the SMILES its letters would be: NOCl is nitrosyl chloride, and no N-O-Cl, which is written ClON or [NH2]OCl. */
+export const formulaAlone = (text: string): boolean => /^NO(?:Cl|Br|F)$/.test(text.trim());
+
 /**
  * What a label stands for on no bond, or null for one that says nothing there (`bondsWantedAlone`): a group with an H where it would be
  * attached (./abbreviationPlace `drawnAsSaid`), a molecule, or one of `MOLECULE_ALONE`. One of those with a charge set at it is read only
- * where the charge leaves it no bond (NO with a -).
+ * where the charge leaves it no bond (NO with a -). So too a group's ion with the one beside it, a salt written whole: NMe3+ Cl- alone is
+ * trimethylammonium chloride, as NH3+ alone is ammonium.
  */
 export function readAlone(label: Labelled): GroupStructure | null {
   const text = (typeof label === "string" ? label : label.el).trim();
   if (bondsWantedAlone(text) != null) return null;
   const molecule = MOLECULE_ALONE.has(text) ? moleculeAlone(text) : null;
-  if (!molecule) return abbreviationStructure(text);
+  if (!molecule) return abbreviationStructure(text) ?? saltAlone(label);
   const charge = chargeOf(label);
   if (!charge) return molecule.group;
   const ion = groupWith(text, charge);
   return ion && !ion.takes ? ion.s : null;
+}
+
+/** Ions side by side one of which is a group's, on no bond: that group with an H where its bond would be. Null for any other label. */
+function saltAlone(label: Labelled): GroupStructure | null {
+  const read = !chargeOf(label) && ionsBeside(lettersOf(label).trim()) ? readOnBonds(label, [{ order: 1 }]) : null;
+  return read && { ...withHydrogens(read, read.takes ?? 1), attach: [] };
 }
 
 /**
@@ -389,6 +450,8 @@ const toMetalSign = (b: BondOut) => {
   const bare = b.to?.el.replace(/L(?![a-z])\d*|Ln|[[\]]/g, "");
   return bare != null && (bare === "M" || metal.has(bare));
 };
+/** Whether a label stands for a metal: a sign for one, or Ln, a lanthanide. */
+export const metalSign = (el: string): boolean => el === "Ln" || toMetalSign({ to: { el } });
 
 /**
  * A group as its bonds have it: with more than it takes, its first atom keeps the H it is written with, and is given none - too many
@@ -571,6 +634,8 @@ const ionsWritten = (text: string, orders = 1) => saltWritten(text) ?? (orders =
  * drawn with that atom at its bonds, whichever side they come in from.
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
+  const beside = charge ? null : ionsBeside(text);
+  if (beside) return ionsFromBond(text, orders) === text && readsFromFirst(beside[0].ion, orders);
   const written = ionsWritten(text, orders) ?? atomWritten(text);
   // (one that is short of bonds without the charge set at it reads by that: SO2 with a - on one)
   if (written && (!charge || written.takes <= orders)) return written.takes <= orders;
@@ -597,10 +662,10 @@ export function minusBeyond(text: string, orders: number, charge = 0): boolean {
   return minus.length > 0 && !minus.includes(on) && !acid;
 }
 
-/** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */
+/** A label that ends in its charge - NMe3+, SO3-, PO3(2-), PO32- (./chargeWritten) -, as its letters and that charge; null for any other, and for one in brackets. */
 export function signWritten(text: string): { el: string; charge: number } | null {
-  const m = /^(.*[A-Za-z)\d])(?:([+\u2212-])|\((\d)([+\u2212-])\))$/.exec(text);
-  return m && { el: m[1], charge: (m[3] ? Number(m[3]) : 1) * ((m[2] ?? m[4]) === "+" ? 1 : -1) };
+  const said = chargeWritten(text);
+  return said && !said.body.endsWith("]") ? { el: said.body, charge: said.charge } : null;
 }
 
 /**

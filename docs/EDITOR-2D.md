@@ -181,7 +181,14 @@ and in particular:
     allyl on magnesium is the group, bound by one carbon; so is Cp on
     beryllium and on a metal of groups 13 to 15, which binds it either way
     (Cp2Sn by its rings, CpSnMe3 by one carbon): the name alone does not
-    say, and the ring drawn bound by its middle does.
+    say, and the ring drawn bound by its middle does. On an atom that is
+    no metal Cp* is the group too, bound by one carbon, the sp3 one, which
+    bears its methyl: Cp*-SiMe3, Cp*-CH3 and Cp*-H are each one structure,
+    as Cp-SiMe3 is, drawn with a bond or typed whole (Cp*SiMe3, Cp*H), and
+    so is Cp* on an R or a star. On a sign for a metal (M, PdL2, Ln) it is
+    bound by its ring, one structure with the metal's place a star in its
+    SMILES. A formula of Cp* and tin or lead is not read. A page of version 0.1.37, which read them as two pieces,
+    opens with such a label marked to be checked.
   - **An η3-allyl** (the maintainer, 2026-10-18; IUPAC 2008 GR-1.7.2 and
     GR-6) is drawn as its three carbons - a bent chain of two single
     bonds, its middle carbon away from the metal - with its delocalisation
@@ -1792,7 +1799,9 @@ field as it is typed (a label that is the formula itself, PdCl2, once). Where th
 first where chemists write it so (`lib/chem/compoundNames`
 `writtenForCompound`): CO and NO, the gases, before methanol and
 hydroxylamine; NBS, NCS, NIS, PCC, BOP, BOP-Cl and CBS, which the dictionary
-has; a cyanogen halide and two halogens (BrCN, ICl). Any other formula
+has; a cyanogen halide and two halogens (BrCN, ICl). NOCl, NOBr and NOF are
+the nitrosyl halides alone, the SMILES of their letters not offered
+(`lib/chem/labelOnBonds` `formulaAlone`). Any other formula
 read by rule comes after the SMILES (ClOI). Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
 shown. A SMILES alone is drawn as before, nothing said under it. A word -
@@ -1863,7 +1872,11 @@ field, and what it reads a text as, are the same.
 - *At a point* only a text that is plainly no structure is offered so, as
   *Text*: a condition's word (`lib/chem/conditionWords`), an amount - 10%,
   80 C, 5 mol% -, or several of these, and reagents the dictionary has
-  among them, set apart by spaces or commas (`plainlyWords`). A name with a
+  among them, set apart by spaces or commas (`plainlyWords`); and a group's
+  ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- (`ionOfGroup`) -,
+  whose atom at the bond would have an electron unpaired nobody wrote. Another
+  group typed there is drawn whole, an H where its bond was: Ph benzene, TMS
+  trimethylsilane (`utils/grow` `groupRead`). A name with a
   slip in it, and a SMILES with one, are said to be so, as ever.
 - Written as words typed on the page are (Settings, *Write words on the
   page as they are meant*): 60dc is 60 °C.
@@ -3614,6 +3627,55 @@ All hover-based, as above.
   an atom, or from its menu, which also gives or takes an unpaired
   electron. A number before a symbol is a mass number where the element has
   that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
+- **One drawing writes a charge one way** (the maintainer, 2026-12-26). A
+  charge of one written in a label - BF4-, NMe3+, CO2-, [Cu(MeCN)4]+,
+  the two of CH(NH3+)CO2- - is a sign in a circle where the style circles
+  an atom's, of the same circle, size and height, and plain where it does
+  not (lib/chem/abbreviations `chargeCircled`, asked by lib/chem/layout2d
+  `buildTextLabels`): NMe3+ typed is drawn as NMe3 with its charge set at
+  it, beside the label where a bond runs through its place, and where a
+  hand put it, in a circle or plain. Beside the label it stands as near its
+  atom, the way its bonds leave most room, as it is clear of the letters
+  there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
+  of NMe3+ Cl- alike, whatever else the label says. One of more is plain in a label too:
+  SO42-, SO4 2-, PO3(2-), [SiF6]2- - and it, as the sign of an ion beside
+  the group, is of the label's letters: a bond stops short of it, and it
+  is not taken hold of. Of ions side by side - NMe3+ Cl- - each single charge
+  has its circle; a sign after another on its line with nothing between
+  (NMe3+Cl-) is plain. The runs a label is read in
+  (`labelRuns`) hold the sign as a letter; the drawing alone circles it, so
+  the page, a thumbnail, a slide and its change into the next, print, SVG,
+  PNG, PDF and a copy into Office have the one drawing, and Quick Add's
+  rows and the list of abbreviations set a label the same (`FormulaText`,
+  `circled`). Words over an arrow, text on the page, tables, names and
+  formulas are text: their signs are plain. While a label is typed its sign
+  is a letter too, an atom's as a label's, and goes into its circle as the
+  label is kept.
+- **An ion is typed as it is written** (lib/chem/chargeWritten, the one rule
+  for an atom, a label, Quick Add's field and rows, and words on the page):
+  its charge straight behind it (Fe3+, SO42-, Cr2O72-), behind a space
+  (SO4 2-, Cu(NH3)4 2+), in parentheses (Fe(3+), PO3(2-)), or its sign as
+  often as it counts (Fe+++). The figure that is the charge is raised with
+  its sign, the counts stay low. Which figure that is, where none of these
+  says it: of two digits or more before the sign the last, where it is 2 to
+  9 (SO42-, Hg22+, but C60-, a cage); a single one is a metal's or an
+  element's charge where the element has that ion (Fe3+, O2-, N3-), else a
+  count (NO3-, I3-, H2+). On an atom O2- and S2- are oxide and sulfide; in
+  words they are set as superoxide and disulfide (*Text*, below).
+  An ion alone on the page is read (`ionsTyped`): the one the same letters
+  in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
+  I3-, Br3-, CN-, OH-, SH-); several with a space between, each counted, are
+  read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
+  no ion, an electron short nobody wrote. On a bond the first or the last is
+  the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
+  one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
+  kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
+  left end the group comes last, at its bond. Alone on the page such a label
+  has an H where the group's bond would be, as a group's label has:
+  trimethylammonium chloride. What is no ion Meno knows stays words, set
+  the same, with the mark words have. A label of a page of an earlier
+  version that was words and is an ion now is marked once as read otherwise
+  (chem/labelsSince).
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -3627,7 +3689,8 @@ All hover-based, as above.
   2026-10-18, as it is now). A label is written where it stands, drawn by
   Meno as words on the page are (*Text*, below; `LabelTyping2D`), but set by
   the label's own rule (utils/writtenLetters): as the drawing sets it once
-  it is kept, so that no letter changes at Enter - an azide's N₃ with its 3
+  it is kept, so that no letter changes at Enter but a charge of one, which
+  goes into its circle - an azide's N₃ with its 3
   low, R¹ with its 1 raised, Sn-Bu, butyl on sulfur on an atom, with its n
   in italics, where words on the page name tin's bond. In the drawing's
   typeface at its size, its first letter on the atom - a two-letter symbol's
@@ -6351,7 +6414,12 @@ All hover-based, as above.
       keeps its count), and the last of two digits or more where it is 2
       to 9, a charge never being written 0 or 1 (SO₄²⁻, Cr₂O₇²⁻, Hg₂²⁺;
       C₆₀⁻); one digit on a formula of several parts or a nonmetal stays
-      its count (PF₆⁻, MnO₄⁻, N₃⁻).
+      its count (PF₆⁻, MnO₄⁻, N₃⁻). A charge behind a space, in
+      parentheses, or of several signs is raised so too, but only behind
+      what has that charge - an element's own ion, M or Ln, a square
+      bracket, a formula read as that ion, a metal with ligands not stated
+      (SO₄ ²⁻, Fe(³⁺), PdL₂ ²⁺) - and stays on its formula's line; C++ and
+      a step's 2+ are words.
     - The rule cannot tell some: a locant written as a formula is (C7-H,
       C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
       count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
@@ -7650,8 +7718,8 @@ lipids each have their own way of being drawn, which it should know.
        two, or a centre with anything else on it is drawn. Its charge is
        set as any label's is: the minus sign raised after the formula, its
        count a subscript (PF with the 6 below the line and the minus above
-       it), on the page and in every export, the charge staying text with
-       a raised baseline;
+       it), on the page and in every export: in its circle where the style
+       circles charges, else text with a raised baseline;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;

@@ -7,7 +7,8 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { apartAtCounts, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { abbreviationOf, apartAtCounts, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { anionCharge, chargeFigures, chargeWritten, elementHasCharge } from "./chargeWritten";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -77,6 +78,9 @@ function readWord(word: string): TextRun[] {
   // (the electron, and electrons counted: e-, 2e-)
   const electron = /^(\d*e)[−-]$/.exec(word);
   if (electron) return [{ text: electron[1] }, { text: "−", sup: true }];
+  // (its charge in parentheses, or its sign as often as it counts: Fe(3+), SO4(2-), Fe+++)
+  const apart = /^(.+?)(\([1-9]\d?[+−-]\)|\+{2,}|[−-]{2,})$/.exec(word);
+  if (apart && takesCharge(apart[1], word.slice(apart[1].length))) return [...wordRuns(apart[1]), { text: apart[2].replace(/-/g, "−"), sup: true }];
   const signed = /[a-zA-Z0-9)\]][+−-]$/.test(word);
   let body = signed ? word.slice(0, -1) : word;
   const units = captionUnits(body);
@@ -86,14 +90,11 @@ function readWord(word: string): TextRun[] {
   const charged = signed && ((formula && units.some((u) => /^[\p{Lu}([]/u.test(u))) || SYMBOLS.has(body) || GENERIC.has(body));
   if (signed && !charged) return [{ text: word }];
   if (!signed && lone && (SYMBOLS.has(lone[1]) || GENERIC.has(lone[1])) && !ELEMENTS_AS_MOLECULES.has(body)) return [{ text: word }];
-  // (the digits that go with the sign: a metal's one - Fe3+, M2+, Ln3+; a bracket's - [Fe(CN)6]4-; of two or more, the last, 2 to 9 - SO42-)
+  // (the digits that go with the sign: ./chargeWritten `chargeFigures`)
   let charge = "";
   if (charged) {
     const sign = word.slice(-1).replace("-", "−");
-    const ion = /^(\p{Lu}\p{Ll}?)(\d)$/u.exec(body);
-    const bracket = /\](\d+)$/.exec(body);
-    // (a charge is never written 0 or 1: C60- is C60 with its charge)
-    const digits = ion && (metal.has(ion[1]) || ion[1] === "M" || ion[1] === "Ln") ? ion[2] : bracket ? bracket[1] : /(?<=\d)[2-9]$/.exec(body)?.[0] ?? "";
+    const digits = chargeFigures(body);
     body = body.slice(0, body.length - digits.length);
     charge = digits + sign;
   }
@@ -104,6 +105,26 @@ function readWord(word: string): TextRun[] {
   if (!formula) runs = runs.map(({ sub: _, ...r }) => r);
   if (charge) runs.push({ text: charge, sup: true });
   return runs;
+}
+
+/** A charge with its figure written behind a space, and what ends a sentence or a bracket after it: SO4 2-, (Cu(NH3)4 2+). */
+const CHARGE_APART = /^([1-9]\d?[+−-])([.):!?]*)$/;
+
+/**
+ * Whether what is written behind `word` as `charge` - 2-, (3+), +++, ` 2-` - is its charge: behind an element that has that one as an ion, M or
+ * Ln, what square brackets hold, a formula Meno reads as that ion, or a metal with its ligands not stated (PdL2 2+). Anything else is
+ * words: a step's 2+, C++, a dash.
+ */
+function takesCharge(word: string, charge: string): boolean {
+  const body = word.replace(/^\((?!.*\))/, "");
+  const said = chargeWritten(body + (/^\d/.test(charge) ? " " : "") + charge);
+  if (said?.body !== body) return false;
+  if (metal.has(body)) return said.charge > 0 && elementHasCharge(body, said.charge);
+  if (SYMBOLS.has(body)) return anionCharge(body) === said.charge;
+  if (body === "M" || body === "Ln" || /^\[.*\]$/.test(body)) return true;
+  if (abbreviationOf(`${body} ${Math.abs(said.charge)}${said.charge > 0 ? "+" : "-"}`)?.ions) return true;
+  const units = captionUnits(body);
+  return units.some((u) => /^[LX]\d*$/.test(u)) && units.some((u) => metal.has(u.replace(/\d+$/, ""))) && formulaUnits(units);
 }
 
 /**
@@ -372,8 +393,15 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
   };
   const formula: TextRun[] = [];
   const pieces = line.split(PARTS);
+  // (a charge behind its formula and a space, raised with that space: SO4 2-)
+  const charges = pieces.map((p, k) => (k % 2 === 0 && pieces[k - 1] === " " ? CHARGE_APART.exec(p) : null)).map((m, k) => (m && takesCharge(pieces[k - 2], m[1]) ? m : null));
   pieces.forEach((piece, k) => {
-    if (!piece) return;
+    if (!piece || charges[k + 1]) return;
+    const charge = charges[k];
+    if (charge) {
+      formula.push({ text: ` ${charge[1].replace("-", "−")}`, sup: true }, ...(charge[2] ? [{ text: charge[2] }] : []));
+      return;
+    }
     // (what is left of a word broken on the line before, or the part of one broken after it: that part of the word as it is set whole - its hyphen no charge, a locant no count, a formula's counts low)
     const before = k === 0 ? (cut?.before ?? "") : "";
     const after = k === pieces.length - 1 ? (cut?.after ?? "") : "";
@@ -480,7 +508,9 @@ function unbreakable(para: string, at: number): { text: string; src: number[] }[
     // (each code unit's place: a letter of two code units, both)
     for (let k = 0; k < word.length; k++) src.push(from + k);
     const last = out[out.length - 1];
-    if (last && NUMBER.test(last.text.split(/\s+/).slice(-1)[0]) && UNIT.test(word)) {
+    const [before] = last ? last.text.split(/\s+/).slice(-1) : [""];
+    // (and a formula with its charge behind a space: SO4 2-)
+    if (last && ((NUMBER.test(before) && UNIT.test(word)) || (last.src[last.src.length - 1] === from - 2 && takesCharge(before, CHARGE_APART.exec(word)?.[1] ?? "")))) {
       // (the spaces between them, as many as were typed)
       const gap = spacesBetween(para, at, last.src[last.src.length - 1] + 1, from);
       last.text = `${last.text}${gap.text}${word}`;

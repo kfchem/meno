@@ -28,6 +28,7 @@ import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/che
 import { orbitalName } from "./utils/orbitals";
 import { ORBITAL_ICONS, ORBITALS_ICON } from "./orbitalIcons";
 import { FormulaText } from "../../abbreviations/FormulaText";
+import { useChargesCircled } from "./useDrawingStyle";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
 import { fitting, foundIn, foundNotes, listSaid, lookUpAsked, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
@@ -1226,10 +1227,11 @@ export function DrawAs({
  * and why not, in Meno's words (./quickAddSmiles `fieldReadings`) - not a choice: quieter than one, and nothing to press.
  */
 function RefusedChip({ refused }: { refused: Refused }) {
+  const circled = useChargesCircled();
   return (
     <div className="flex pt-1">
       <span role="status" title={`${refused.head} \u00b7 ${refused.why}`} className="h-6 max-w-full truncate rounded-full border border-dashed border-gh-line px-2 text-[11px] leading-6 text-gh-gray">
-        {refused.headIsFormula ? <FormulaText text={refused.head} /> : refused.head}
+        {refused.headIsFormula ? <FormulaText text={refused.head} circled={circled} /> : refused.head}
         {" \u00b7 "}
         {refused.why}
       </span>
@@ -1237,12 +1239,13 @@ function RefusedChip({ refused }: { refused: Refused }) {
   );
 }
 
-/** A reading's words as `readingParts` has them, a formula's counts set below the line. */
+/** A reading's words as `readingParts` has them, a formula's counts set below the line, a label's charge of one as the page will draw it. */
 function ReadingShown({ r }: { r: FieldReading }) {
   const { head, headIsFormula, formula } = readingParts(r);
+  const circled = useChargesCircled();
   return (
     <>
-      {headIsFormula ? <FormulaText text={head} /> : head}
+      {headIsFormula ? <FormulaText text={head} circled={circled} /> : head}
       {formula && (
         <>
           {" \u00b7 "}

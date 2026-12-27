@@ -42,8 +42,12 @@ const SLIM = 3;
  * - the sign is one filled shape - a cross for a "+" (as long as it is wide, within `SQUARE`, its box filled `CROSS_FILL`: a dot fills more),
  *   a bar for a "-" (`BAR` times as long as it is wide or more, its box filled `BAR_FILL` or more) - or one line for a "-", two square to
  *   each other for a "+", as in a ring of pieces; and nothing else lies in the hole.
+ * In a small picture the outlines go in steps of a pixel, off their circles by up to `STEPS_OFF` of one, `ROUND_TRACED` of the radius at most; a
+ * "+" may be a pixel thick, filling less of its box, or touch its ring, the two traced as one shape: both read by where the ink is (`signByInk`).
  */
 const ROUND = 0.1;
+const ROUND_TRACED = 0.2;
+const STEPS_OFF = 1.25;
 const SAME_MIDDLE = 0.1;
 const HOLE = [0.5, 0.95] as const;
 const IN_HOLE = 0.95;
@@ -53,6 +57,10 @@ const SQUARE = 1.3;
 const CROSS_FILL = [0.3, 0.7] as const;
 const BAR = 2.5;
 const BAR_FILL = 0.7;
+/** Where a sign that touches its ring has ink, where it has none beside it, and where the ring itself is, in the ring's radius from its middle. */
+const ARM = [0.05, 0.15, 0.25, 0.35, 0.45] as const;
+const CLEAR = [0.4, 0.5, 0.6] as const;
+const EDGE = [0.8, 0.86, 0.92, 0.98] as const;
 
 /** The circle nearest `points`, by least squares (x² + y² + Dx + Ey + F = 0); none for points all in a line. */
 export function circleThrough(points: readonly Point[]): { at: Point; r: number } | null {
@@ -80,10 +88,41 @@ function areaOf(pts: readonly Point[]): number {
   return Math.abs(s) / 2;
 }
 
-/** A closed outline as a circle: its middle and radius, where each of its points lies on it within `ROUND` of the radius. */
-function roundOutline(pts: readonly Point[]): { at: Point; r: number } | null {
+/** A closed outline as a circle: its middle and radius, where each of its points lies on it within `ROUND` of the radius, or, of a picture's, its pixels `step` wide, near a pixel. */
+function roundOutline(pts: readonly Point[], step = 0): { at: Point; r: number } | null {
   const c = pts.length >= 6 ? circleThrough(pts) : null;
-  return c && pts.every((p) => Math.abs(dist(p, c.at) - c.r) <= ROUND * c.r) ? c : null;
+  return c && pts.every((p) => Math.abs(dist(p, c.at) - c.r) <= Math.max(ROUND * c.r, Math.min(STEPS_OFF * step, ROUND_TRACED * c.r))) ? c : null;
+}
+
+/** Whether a shape has ink at `p`: within an odd number of its outlines. */
+function inkAt(parts: readonly (readonly Point[])[], p: Point): boolean {
+  let n = 0;
+  for (const o of parts) for (let i = 0, j = o.length - 1; i < o.length; j = i++) if (o[i].y > p.y !== o[j].y > p.y && p.x < ((o[j].x - o[i].x) * (p.y - o[i].y)) / (o[j].y - o[i].y) + o[i].x) n++;
+  return n % 2 === 1;
+}
+
+/** How many of the places `shares` of `r` out from `at`, `deg` round, a shape has ink at. */
+const inked = (parts: readonly (readonly Point[])[], { at, r }: { at: Point; r: number }, deg: number, shares: readonly number[]) =>
+  shares.filter((k) => inkAt(parts, { x: at.x + k * r * Math.cos((deg * Math.PI) / 180), y: at.y + k * r * Math.sin((deg * Math.PI) / 180) })).length;
+
+/**
+ * The sign a shape of a small picture is in a ring round `ring.at`, by its ink: from the middle out to either side, and up and down too for a "+" or
+ * none there for a "-", and none on the four slants between - a letter in a ring has ink on those, or none at its middle.
+ */
+function signByInk(parts: readonly (readonly Point[])[], ring: { at: Point; r: number }): 1 | -1 | null {
+  const arm = (deg: number) => inked(parts, ring, deg, ARM) === ARM.length;
+  const clear = (deg: number) => inked(parts, ring, deg, CLEAR) === 0;
+  if (!arm(0) || !arm(180) || ![45, 135, 225, 315].every(clear)) return null;
+  return arm(90) && arm(270) ? 1 : clear(90) && clear(270) ? -1 : null;
+}
+
+/** The sign of a charge whose ring it touches in a small picture, the two traced as one shape, round outside. */
+function joinedSign(ring: Blob, bond: number): { at: Point; r: number; charge: 1 | -1 } | null {
+  if (!ring.step || ring.parts.length < 2) return null;
+  const outer = roundOutline(ring.parts.reduce((a, b) => (areaOf(b) > areaOf(a) ? b : a)), ring.step);
+  if (!outer || outer.r < RING[0] * bond || outer.r > RING[1] * bond || ![45, 135, 225, 315].every((deg) => inked(ring.parts, outer, deg, EDGE) > 0)) return null;
+  const charge = signByInk(ring.parts, outer);
+  return charge && { ...outer, charge };
 }
 
 /** The charges `shapes` draw as one filled ring each - its outer and its inner circle - with a sign in its hole (the rule above). */
@@ -91,14 +130,17 @@ function outlineMarks(shapes: Shapes, bond: number): ChargeMark[] {
   const marks: ChargeMark[] = [];
   const pointsOf = (o: Blob | Stroke | Wedge): readonly Point[] => ("pts" in o ? o.pts : "tip" in o ? (o.outline ?? [o.tip, o.base]) : (o.outline ?? [o.a, o.b]));
   for (const ring of shapes.blobs) {
-    if (ring.parts.length !== 2) continue;
-    const [outer, inner] = ring.parts.map(roundOutline).sort((a, b) => (b?.r ?? 0) - (a?.r ?? 0));
+    const joined = joinedSign(ring, bond);
+    if (joined) marks.push({ ...joined, of: [ring] });
+    if (joined || ring.parts.length !== 2) continue;
+    const [outer, inner] = ring.parts.map((p) => roundOutline(p, ring.step)).sort((a, b) => (b?.r ?? 0) - (a?.r ?? 0));
     if (!outer || !inner) continue;
     const { at, r } = outer;
     if (r < RING[0] * bond || r > RING[1] * bond || dist(outer.at, inner.at) > SAME_MIDDLE * r || inner.r < HOLE[0] * r || inner.r > HOLE[1] * r) continue;
     const hole = inner.r;
-    // (what lies in its hole: wholly in it, nothing reaching in from outside counted)
-    const within = (o: Blob | Stroke | Wedge) => o !== ring && pointsOf(o).every((p) => dist(p, at) < IN_HOLE * hole);
+    // (what lies in its hole: wholly in it, nothing reaching in from outside counted; in a picture, whose sign may end a pixel's part short of its ring, up to it)
+    const reach = ring.step ? hole : IN_HOLE * hole;
+    const within = (o: Blob | Stroke | Wedge) => o !== ring && pointsOf(o).every((p) => dist(p, at) < reach);
     const blobs = shapes.blobs.filter(within);
     const strokes = shapes.strokes.filter(within);
     if (shapes.wedges.some(within)) continue;
@@ -111,6 +153,7 @@ function outlineMarks(shapes: Shapes, bond: number): ChargeMark[] {
       const n = narrowestBox(blobs[0].pts);
       const fill = n.long * n.short ? areaOf(blobs[0].pts) / (n.long * n.short) : 0;
       if (n.long <= SQUARE * n.short && fill >= CROSS_FILL[0] && fill <= CROSS_FILL[1]) charge = 1;
+      else if (ring.step && fill < CROSS_FILL[0] && signByInk(blobs[0].parts, { at: n.mid, r }) === 1) charge = 1;
       else if (n.long >= BAR * n.short && fill >= BAR_FILL) charge = -1;
       sign = blobs[0].pts;
     } else if (!blobs.length && (lines.length === 1 || lines.length === 2)) {
@@ -218,6 +261,30 @@ export function circledSigns(shapes: Shapes, letters: readonly FigureLetter[], b
       marks.push({ ...ring, charge: inside[0].c === "+" ? 1 : -1, of: [c] });
     }
   return { marks, letters: taken };
+}
+
+/** How far a sign in its ring stands from the letters before and after it in one label, at most, in their size: closer than two labels do. */
+const IN_LABEL = 0.3;
+
+/**
+ * The charges written within a label, a letter of it on either side - Me3N+H2C, CH(NH3+)CO2- - each as the letter it stands for, so that the
+ * label is one word: a ring between two letters of one line, near both. One at a label's end is its atom's, and stays a mark.
+ */
+export function signsWithin(marks: readonly ChargeMark[], letters: readonly FigureLetter[]): Map<ChargeMark, FigureLetter> {
+  const out = new Map<ChargeMark, FigureLetter>();
+  for (const m of marks) {
+    const by = (gap: (l: FigureLetter) => number) =>
+      letters
+        // (a count set low, before it, begins under it)
+        .filter((l) => l.box[1] < m.at.y + 2 * m.r && l.box[3] > m.at.y - m.r && gap(l) > -0.5 * m.r && gap(l) < IN_LABEL * l.size)
+        .sort((a, b) => gap(a) - gap(b))[0];
+    const [before, after] = [by((l) => m.at.x - m.r - l.box[2]), by((l) => l.box[0] - m.at.x - m.r)];
+    // (on one line: a count's foot is a little under it, another line's a whole letter)
+    if (!before || !after || Math.abs(before.box[3] - after.box[3]) > 0.5 * Math.max(before.size, after.size)) continue;
+    const high = m.charge === 1 ? m.r : 0.3 * m.r;
+    out.set(m, { c: m.charge === 1 ? "+" : "\u2212", box: [m.at.x - m.r, m.at.y - high, m.at.x + m.r, m.at.y + high], at: [m.at.x - m.r, m.at.y + m.r], size: 2 * m.r });
+  }
+  return out;
 }
 
 /** `shapes` without what the charges `marks` are drawn with. */

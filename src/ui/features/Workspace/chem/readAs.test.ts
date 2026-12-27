@@ -49,6 +49,8 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/chem/identityOf.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
+  // (a text typed in the field that `readLabel` reads as an element with its charge, an ion alone: elementIon)
+  "ui/features/Workspace/chem/resolve.ts": 1,
   // (a carbon, by its symbol, in a structure whose labels are drawn out first: a ring's group's kind for Draw as chair)
   "ui/features/Workspace/projections/fromFlat.ts": 1,
   // (a label typed that is an element's symbol and its H - CuH, SnH3 -, asked whether the drawing gives that element any)

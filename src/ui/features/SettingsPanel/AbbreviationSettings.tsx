@@ -1,12 +1,13 @@
 import { memo, useState, type ReactNode } from "react";
-import { ABBREVIATIONS, abbreviationStructure, labelRuns, precatalystDrawn, type CustomAbbreviation } from "../../../lib/chem/abbreviations";
+import { ABBREVIATIONS, abbreviationStructure, circledRuns, labelRuns, precatalystDrawn, type CustomAbbreviation } from "../../../lib/chem/abbreviations";
 import { COUNTER_IONS, counterIonStructure, LIGAND_FAMILIES, ligandPicture, structureFormula, type GroupStructure, type Ligand } from "../../../lib/chem/ligands";
 import { shownAs } from "../../../lib/chem/enantiomers";
+import { styleOf } from "../../../lib/chem/style";
 import { PRECATALYST_GENERATIONS, REAGENT_USES, REAGENTS, type Reagent } from "../../../lib/chem/reagents";
 import { TEMPLATE_NAME_MOST, useAppSettings, type SavedTemplate } from "../../../lib/settings/appSettings";
 import AbbreviationForm from "../../abbreviations/AbbreviationForm";
 import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
-import { FormulaText } from "../../abbreviations/FormulaText";
+import { ChargeMark, FormulaText } from "../../abbreviations/FormulaText";
 import { removeTemplate, renameTemplate, templateDrawing, templateFormula, templateNameProblem } from "../Workspace/utils/templates";
 import { finds } from "./dictionarySearch";
 
@@ -405,7 +406,7 @@ function Entry({
       <div className="space-y-0.5 px-3 py-2">
         <div className="flex items-baseline gap-2">
           <span className="text-base font-semibold text-gh-black">
-            <LabelText label={a.label} />
+            <LabelText label={a.label} drawn />
           </span>
           {a.free && (
             <span
@@ -439,19 +440,20 @@ function AlsoNames({ names }: { names?: string[] }) {
       {names.map((x, i) => (
         <span key={x}>
           {i ? ", " : ""}
-          <LabelText label={x} />
+          <LabelText label={x} drawn />
         </span>
       ))}
     </div>
   );
 }
 
-/** A label - or a formula - set as a drawing sets it: its counts below the line (PPh₃, C₄₅H₅₉ClNPPd), a descriptor's R and S and a t- in italics. */
-function LabelText({ label }: { label: string }) {
+/** A label - or a formula - set as a drawing sets it: its counts below the line (PPh₃, C₄₅H₅₉ClNPPd), a descriptor's R and S and a t- in italics; a label (`drawn`) with its charge of one in a circle where the style circles them. */
+function LabelText({ label, drawn = false }: { label: string; drawn?: boolean }) {
+  const circled = useAppSettings((s) => styleOf(s.drawingStyle).chargeCircles !== "none");
   return (
     <>
-      {labelRuns(label).map((r, i) =>
-        r.sub ? <sub key={i}>{r.text}</sub> : r.sup ? <sup key={i}>{r.text}</sup> : r.italic ? <i key={i}>{r.text}</i> : <span key={i}>{r.text}</span>,
+      {(drawn && circled ? circledRuns(label) : labelRuns(label)).map((r, i) =>
+        r.mark ? <ChargeMark key={i} sign={r.text} /> : r.sub ? <sub key={i}>{r.text}</sub> : r.sup ? <sup key={i}>{r.text}</sup> : r.italic ? <i key={i}>{r.text}</i> : <span key={i}>{r.text}</span>,
       )}
     </>
   );

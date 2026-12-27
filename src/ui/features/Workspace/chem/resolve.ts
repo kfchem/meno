@@ -26,11 +26,14 @@
  * an atom labelled 8 on the canvas is no ring.
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
+import { chargeWritten } from "../../../../lib/chem/chargeWritten";
 import { compoundNamed, wordNoFormula, writtenForCompound, writtenSmall } from "../../../../lib/chem/compoundNames";
+import { ELEMENTS } from "../../../../lib/chem/elements";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
-import { moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { formulaAlone, moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
+import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { hyphened, peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
@@ -87,7 +90,7 @@ export function wholeByName(typed: string): { label: string; named: boolean } | 
 /** Whether a text that is a SMILES is before that a compound chemists write so - CO, NBS -: pasted alone, words, as another reagent's formula is (./fromClipboard, utils/textOnPage). */
 export const compoundBeforeSmiles = (typed: string): boolean => {
   const { readings } = resolve(typed, "molecule");
-  return readings[0]?.as === "label" && readings.some((r) => r.as === "smiles");
+  return readings[0]?.as === "label" && (readings.some((r) => r.as === "smiles") || formulaAlone(typed.normalize("NFKC")));
 };
 
 /** Whether a text is a peptide's line of residues' symbols - Boc-Ala-OH -, not of one-letter ones: words where words are read, as a reagent's. */
@@ -259,7 +262,7 @@ function labelAsGroup(typed: string, label: string): Resolved {
  * Where the text is both, the compound first where chemists write it so
  * (NBS, CO, BrCN: lib/chem/compoundNames `writtenForCompound`), else the
  * SMILES. A group (Me, CN) is no molecule - nor an element's symbol alone,
- * but as a SMILES -, though a few groups' formulas are a molecule's too, and
+ * but as a SMILES, or with its charge, an ion (Fe3+: `elementIon`) -, though a few groups' formulas are a molecule's too, and
  * at a point of the page are that: CO, SO2, NO (`aloneReading`). None where neither reads: the plugin that reads SMILES
  * may still read it, as it did before anything here. A residue's symbol is
  * its free compound (lib/chem/residueTable), a hyphen typed with it or not,
@@ -282,7 +285,8 @@ function asMolecule(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
   const readings: Reading[] = [];
   if (!text) return { readings };
-  const smiles = smilesMolecule(text);
+  // (NOCl is nitrosyl chloride alone: read as a SMILES it would be another compound nobody writes so)
+  const smiles = formulaAlone(text) ? null : smilesMolecule(text);
   if (smiles) readings.push({ typed, as: "smiles", label: text, group: smiles, formula: structureFormula(smiles) });
   const label = keptLabel(text, labelReading);
   const symbol = readsAsResidue(label) ? label.replace(/^-|-$/g, "") : residueAfterGroup(text);
@@ -290,7 +294,7 @@ function asMolecule(typed: string): Resolved {
   if (residue) readings.push(compoundOf(typed, symbol, residue.name));
   const parts = residue ? partsLabel(text) : label;
   // (what a residue's letters put together would be stays beside it, whatever word they spell: His, and H, I and S)
-  const whole = readsAsResidue(parts) || (!residue && wordNoFormula(text, parts)) ? null : wholeLabel(typed, parts);
+  const whole = readsAsResidue(parts) || (!residue && wordNoFormula(text, parts)) ? null : (wholeLabel(typed, parts) ?? elementIon(typed, parts));
   // (a small molecule's own formula before what its letters put together are: cs2, no Cs2)
   const compound = (residue ? null : aloneReading(typed, text)) ?? whole;
   if (compound?.as === "label" && !residue && writtenForCompound(compound.label)) readings.unshift(compound);
@@ -340,6 +344,28 @@ function aloneReading(typed: string, text: string): Reading | null {
   return alone && { typed, as: "label", label: alone.label, group: alone.group, formula: structureFormula(alone.group), name: alone.name };
 }
 
+/** What an element's anion is called, as an ion by itself, the H's typed with it among its letters. */
+const ANION_NAMES: Readonly<Record<string, string>> = {
+  H: "hydride", F: "fluoride", Cl: "chloride", Br: "bromide", I: "iodide", "O-2": "oxide", "S-2": "sulfide", "Se-2": "selenide", "Te-2": "telluride",
+  "N-3": "nitride", "P-3": "phosphide", "As-3": "arsenide",
+};
+
+/**
+ * An element with its charge, an ion by itself, as the page reads it typed on an atom (utils/labelTyping `readLabel`): Fe3+, Cl-, O2-, Fe(3+)
+ * - named iron(3+), chloride, oxide. Null for any other, where the H's typed are not those it has by itself (N+, OH2-), and for N3-, which is
+ * azide's formula as much as nitride's: N(3-) says which.
+ */
+function elementIon(typed: string, label: string): Reading | null {
+  const read = readLabel(label, isElementSymbol);
+  if (read.kind !== "element" || !read.charge || read.isotope || !isElementSymbol(read.el) || /^N3[^\d]$/.test(label)) return null;
+  const { el, charge } = read;
+  const hs = implicitHydrogens(el, 0, charge);
+  if (hs || /H\d*[^A-Za-z]*$/.test(label.slice(el.length))) return null;
+  const group: GroupStructure = { atoms: [{ el, hs: 0, charge }], bonds: [], attach: [] };
+  const name = charge > 0 ? `${ELEMENTS.find((e) => e.symbol === el)!.name}(${charge}+)` : ANION_NAMES[charge === -1 ? el : `${el}${charge}`];
+  return { typed, as: "label", label, group, formula: structureFormula(group), ...(name ? { name } : {}) };
+}
+
 /** A label the dictionary draws whole (`asMolecule`), or null. */
 function wholeLabel(typed: string, label: string): Reading | null {
   const named = abbreviationOf(label);
@@ -348,7 +374,7 @@ function wholeLabel(typed: string, label: string): Reading | null {
   if (named && whole && (!whole.attach.length || lendsAll)) {
     const formula = structureFormula({ ...whole, attach: [] });
     // (a formula read by rule is named by its formula, and a complex's by its parts - "palladium, 2 Cl": its label says more)
-    const name = named.kind !== "complex" && named.name !== formula ? named.name : undefined;
+    const name = named.kind !== "complex" && named.name !== formula && !(named.name === label && (named.ions || chargeWritten(label))) ? named.name : undefined;
     return { typed, as: "label", label, group: { ...whole, attach: [] }, formula, ...(name ? { name } : {}) };
   }
   return null;

@@ -49,9 +49,10 @@ describe("a complex put down by its name", () => {
     for (const [name, , byHand] of NAMED) if (byHand) expect([name, keyOf(namedDrawn(name))]).toEqual([name, keyOf(drawnFromSmiles(byHand, "flat", true))]);
   });
 
-  it("nor has a ring's label drawn out on its metal; on anything else, and alone, it is the radical it says", () => {
+  it("nor has a ring's label drawn out on its metal, or on a carbon, joined to it by one of its own; alone, it is the radical it says", () => {
     expect([marked(drawnOutOn("Fe", "Cp*")), hydrogens(drawnOutOn("Fe", "Cp*"))]).toEqual([[], 15]);
-    expect(marked(drawnOutOn("C", "Cp*"))).toEqual(["C:doublet"]);
+    // (its five methyls' hydrogens, and the three of the carbon it is on)
+    expect([marked(drawnOutOn("C", "Cp*")), hydrogens(drawnOutOn("C", "Cp*"))]).toEqual([[], 18]);
     expect(marked(namedDrawn("Cp*"))).toEqual(["C:doublet"]);
   });
 

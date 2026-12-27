@@ -66,8 +66,9 @@ jobs:
       - run: npm ci
       # The time limit guards against a test that hangs; the hosted runners
       # take several times longer than a desk machine on the heaviest exact
-      # checks, so each test here gets 20 s instead of the default 5 s.
-      - run: npm test -- --shard=${{ matrix.part }}/6 --testTimeout=20000
+      # checks (twelve times has been seen), so each test here gets 60 s
+      # instead of the default 5 s.
+      - run: npm test -- --shard=${{ matrix.part }}/6 --testTimeout=60000
 
   frontend-windows:
     name: Frontend in a browser page on Windows
