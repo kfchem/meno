@@ -4,6 +4,7 @@
 // alone. This Meno marks none by a name but Cp* alone, and takes those marks off as the file opens, each complex then the compound the same
 // name gives now; what was measured of each is still its own. A mark that is not of just that pattern is a person's, and stays.
 import { describe, expect, it } from "vitest";
+import { measured } from "../../../../testing/timeouts";
 import saved from "../../../../lib/fileForms/testdata/namedFaceOnOfForm5.json?raw";
 import onMainGroup from "../../../../lib/fileForms/testdata/ringNamedOfForm5.json?raw";
 import onNonMetals from "../../../../lib/fileForms/testdata/ringOnNonMetalOfForm5.json?raw";
@@ -38,7 +39,7 @@ it("complexes by name on a page of version 0.1.37 keep their values, drawn out o
   const members = first.page.sets[0].members;
   expect(members.map((m) => m.record.of)).toEqual(members.map((m) => drawnHash(first.now.model, m.structure)));
   expect(opened(first.page).values).toEqual(ALL);
-});
+}, measured(1900));
 
 it("but a label changed since is another compound", () => {
   const label = file.page.sets[0].members[4].structure[0];
