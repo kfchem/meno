@@ -17,7 +17,7 @@ import {
 } from "./molecule";
 import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { chargeWritten, ionsBeside } from "./chargeWritten";
-import { chargedEnd, minusBeyond, readsFromFirst } from "./labelOnBonds";
+import { chargedEnd, ionsFromBond, minusBeyond, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2777,9 +2777,10 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
     const within = specialLabel({ ...a, el: ion.body }, fromRight, orders, held);
     return within && { ...within, runs: [...within.runs, { text: chargeText(ion.charge), sup: true }] };
   }
-  // (ions side by side: the group at the bond first - NMe3+ Cl- -, or, read outward from a bond on its right, last: Cl- Me3N+)
-  const beside = ionsBeside(a.el);
-  const outward = !!beside && fromRight && readsFromFirst(a.el, orders, a.charge);
+  // (ions side by side: the group at the bond first - NMe3+ Cl- -, or, read outward from a bond on its right, last: Cl- Me3N+ -, whichever
+  //  way they were typed)
+  const beside = ionsBeside((!a.charge && ionsFromBond(a.el, orders)) || a.el);
+  const outward = !!beside && fromRight && !a.charge && !!ionsFromBond(a.el, orders);
   if (beside && (outward || !fromRight)) {
     const [first, ...rest] = beside.map(({ ion, before }, k) => (k ? null : specialLabel({ ...a, el: before + ion }, fromRight, orders, held)) ?? { runs: labelRuns(before + ion, labelUnits, held), anchor: 0 });
     const others = rest.map(({ runs }) => runs);
@@ -2829,7 +2830,9 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
     const end = letters.pop()!;
     const split = [...(letters.length ? [{ ...runs[last], text: letters.join("") }] : []), { ...runs[last], text: end }];
     const out = [...runs.slice(0, last), ...split, ...runs.slice(last + 1)];
-    return { runs: out, anchor: last + split.length - 1 };
+    // (of ions side by side that read as nothing there, the sign at the atom is the last one's; each of the rest stays with its own)
+    const own: [number, number] | null = beside ? [out.map((r) => r.text).lastIndexOf(" ") + 1, out.length] : null;
+    return { runs: out, anchor: last + split.length - 1, ...(own ? { own } : {}) };
   }
   // the unit at the bond as runs of its own, so that it sits on the atom:
   // a formula's ring by its C6
@@ -2960,6 +2963,39 @@ function tailClashes(
       return off < r + chargeRoom(opts, w);
     }) || others.some((o) => offLine(c, o.p, o.q) < r + chargeRoom(opts, o));
   });
+}
+
+/**
+ * How far out along `dir` from an atom, at the origin, a point is first `room` clear of each of its label's letters (`hulls`, `labelHulls`):
+ * past the letter on the atom, and past those that close the way behind it - no farther for a letter elsewhere in the label.
+ */
+function outOfLetters(hulls: readonly (readonly Vec2[])[], dir: Vec2, room: number): number {
+  // (each letter shuts one stretch of the way: that within `room` of its outline - of its corners, and of its edges)
+  const shut = hulls.flatMap((hull): [number, number][] => {
+    let [from, to] = [Infinity, -Infinity];
+    const at = (t: number) => ([from, to] = [Math.min(from, t), Math.max(to, t)]);
+    hull.forEach((p, k) => {
+      const along = p.x * dir.x + p.y * dir.y;
+      const off = p.x * dir.y - p.y * dir.x;
+      const left = room * room - off * off;
+      if (left > 0) for (const s of [-1, 1]) at(along + s * Math.sqrt(left));
+      const q = hull[(k + 1) % hull.length];
+      const d = { x: q.x - p.x, y: q.y - p.y };
+      const long = ownMath.hypot(d.x, d.y);
+      const n = { x: -d.y / (long || 1), y: d.x / (long || 1) };
+      const over = n.x * dir.x + n.y * dir.y;
+      if (long < 1e-9 || Math.abs(over) < 1e-9) return;
+      for (const s of [-1, 1]) {
+        const t = (n.x * p.x + n.y * p.y + s * room) / over;
+        const foot = ((t * dir.x - p.x) * d.x + (t * dir.y - p.y) * d.y) / long;
+        if (foot >= 0 && foot <= long) at(t);
+      }
+    });
+    return to > 0 ? [[from, to]] : [];
+  });
+  let out = 0;
+  for (const [from, to] of shut.sort((p, q) => p[0] - q[0])) if (from <= out + 1e-9) out = Math.max(out, to);
+  return out;
 }
 
 /**
@@ -3275,7 +3311,9 @@ export function buildTextLabels(
           occupied,
           [...tail],
           opts,
-          (dir) => lettersTo(dir) + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x),
+          // (as near its atom as it is clear of the letters there, whatever else the label goes on to say that way: over the N of NH3+, of
+          //  NMe3+ and of NMe3+ Cl- alike)
+          (dir) => outOfLetters(hulls, dir, size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x)),
           undefined,
           // (and off the lines of its own bonds - one between two metals has up to four -, and off the bonds near it that are none of its own)
           (dir, far) => {

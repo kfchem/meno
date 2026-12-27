@@ -1872,7 +1872,11 @@ field, and what it reads a text as, are the same.
 - *At a point* only a text that is plainly no structure is offered so, as
   *Text*: a condition's word (`lib/chem/conditionWords`), an amount - 10%,
   80 C, 5 mol% -, or several of these, and reagents the dictionary has
-  among them, set apart by spaces or commas (`plainlyWords`). A name with a
+  among them, set apart by spaces or commas (`plainlyWords`); and a group's
+  ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- (`ionOfGroup`) -,
+  whose atom at the bond would have an electron unpaired nobody wrote. Another
+  group typed there is drawn whole, an H where its bond was: Ph benzene, TMS
+  trimethylsilane (`utils/grow` `groupRead`). A name with a
   slip in it, and a SMILES with one, are said to be so, as ever.
 - Written as words typed on the page are (Settings, *Write words on the
   page as they are meant*): 60dc is 60 °C.
@@ -3621,7 +3625,10 @@ All hover-based, as above.
   not (lib/chem/abbreviations `chargeCircled`, asked by lib/chem/layout2d
   `buildTextLabels`): NMe3+ typed is drawn as NMe3 with its charge set at
   it, beside the label where a bond runs through its place, and where a
-  hand put it, in a circle or plain. One of more is plain in a label too:
+  hand put it, in a circle or plain. Beside the label it stands as near its
+  atom, the way its bonds leave most room, as it is clear of the letters
+  there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
+  of NMe3+ Cl- alike, whatever else the label says. One of more is plain in a label too:
   SO42-, SO4 2-, PO3(2-), [SiF6]2- - and it, as the sign of an ion beside
   the group, is of the label's letters: a bond stops short of it, and it
   is not taken hold of. Of ions side by side - NMe3+ Cl- - each single charge
@@ -3649,9 +3656,14 @@ All hover-based, as above.
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
   I3-, Br3-, CN-, OH-, SH-); several with a space between, each counted, are
-  read together (Na+ Cl-, Ca2+ 2Cl-). On a bond the first is the group there
-  and the others stand beside it: NMe3+ Cl-, CO2- Na+; at a left end the
-  group comes last, at its bond. What is no ion Meno knows stays words, set
+  read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
+  no ion, an electron short nobody wrote. On a bond the first or the last is
+  the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
+  one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
+  kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
+  left end the group comes last, at its bond. Alone on the page such a label
+  has an H where the group's bond would be, as a group's label has:
+  trimethylammonium chloride. What is no ion Meno knows stays words, set
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
   (chem/labelsSince).

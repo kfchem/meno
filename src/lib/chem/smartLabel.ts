@@ -36,7 +36,8 @@
  *    2026-10-12): ho is HO, kept OH, not holmium; mes MeS, kept SMe, not
  *    mesityl (Mes, typed so). A charge typed last stays last: ho- is OH-. HN
  *    before a group is NH and the group though the letters read as a whole
- *    molecule too (HNiPr is NHiPr, not a complex of nickel).
+ *    molecule too (HNiPr is NHiPr, not a complex of nickel). Ions side by
+ *    side, one of them a group's, begin with it: Cl- Me3N+ is NMe3+ Cl-.
  * 4. A prefix set in italics - n, s, t, sec, tert, o, m, p - gets its
  *    hyphen, at a label's start or after an atom: tBu is t-Bu, CO2tBu
  *    CO2t-Bu, HNtBu NHt-Bu.
@@ -70,6 +71,7 @@
 import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, readsAsResidue, writtenFromBond } from "./abbreviations";
 import { wordOnAtom } from "./compoundNames";
 import { ELEMENTS } from "./elements";
+import { ionsFromBond } from "./labelOnBonds";
 import { metalFirst, turnedRound, twoWays } from "./labelTurned";
 import { notMetal } from "./perception/elements";
 import { ligandOf } from "./ligands";
@@ -551,6 +553,9 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   // (what reads as it is typed is that - a whole molecule but for HN before a group: HNiPr is NHiPr)
   // (O2NO, typed as on a bond's left, is ONO2 from it - ./abbreviations `writtenFromBond` - and ClZn ZnCl: ./labelTurned `metalFirst`)
   if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || (metalFirst(typed) ?? writtenFromBond(typed)) };
+  // (ions side by side, one of them a group's: as they read from its bond, Cl- Me3N+ as NMe3+ Cl- - rule 3)
+  const ions = ionsFromBond(typed, 1);
+  if (ions) return { shown: typed, kept: ions };
   if (typed.length > TRIED_MOST) return { shown: typed, kept: typed };
   let best: Best | null = null;
   const spans = namesIn(typed);

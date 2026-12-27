@@ -53,7 +53,9 @@ export const RING_STEP = "draw ring";
  * fused on a bond or on its own (chem/resolve `ringReading`); "spiro 5", the ring the atom is itself in (`spiroReading`), said to be
  * spiro only where that atom is in a ring already (`inRing`: `inRingAlready`); else, on an atom, a group read as an R group is (chem/resolve, `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or at a point, the same but
  * an element's symbol, only where the text reads as no molecule (`others`): at a point, drawn whole, an H where its bond out was (Ph,
- * benzene), by its label and formula - a group's name is not the molecule's. Why a SMILES with a "*" cannot be read, wherever it is
+ * benzene; TMS, trimethylsilane), by its label and formula - a group's name is not the molecule's. None there for a group bonded by an
+ * atom that has the charge written in it - NMe3+, N2+, NMe3+ Cl- -: with no bond that atom would have an electron unpaired that nobody
+ * wrote, and with an H it is another ion; such a text is words there (./wordsTyped). Why a SMILES with a "*" cannot be read, wherever it is
  * typed (`problem`); none for any other text, nor for one that reads as a molecule all the same.
  */
 export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: () => boolean): GroupReading | { problem: string } | null {
@@ -71,8 +73,19 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   if (on !== "atom" && r.as === "label" && wordNoFormula(text, r.label)) return null;
   const g = r.as === "element" ? elementGroup(r) : r;
   if (on !== "point" || g.as === "ring" || g.as === "peptide") return g;
-  const whole: GroupStructure = { ...g.group, attach: [] };
+  const whole = wholeAtPoint(g.group, g.as === "smiles");
+  if (!whole) return null;
   return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
+}
+
+/**
+ * A group drawn whole: an H where its bond out was, on an atom whose H are counted for it as on any other. Null where that atom has a
+ * charge and no room for one as it is written - NMe3+ - but of a SMILES (`smiles`), whose "*" says there is something.
+ */
+function wholeAtPoint(group: GroupStructure, smiles: boolean): GroupStructure | null {
+  const at = new Set(group.attach.filter((_, k) => !group.lends?.[k]));
+  if (!smiles && group.atoms.some((a, i) => at.has(i) && a.charge && a.hs != null)) return null;
+  return { ...group, atoms: group.atoms.map((a, i) => (at.has(i) && a.hs != null ? { ...a, hs: a.hs + 1 } : a)), attach: [] };
 }
 
 /** What else a text typed on an atom may be there, after its first reading (`groupRead`): Cys bonded by its C=O, and SCy (chem/resolve). */

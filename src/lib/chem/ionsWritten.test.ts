@@ -1,13 +1,15 @@
 // Held beside labelCharges.test.ts and wholeIonLabel.test.ts: an ion typed as chemists write it, its charge behind it - SO42-, Fe 3+,
 // Ca2+ 2Cl- -, set and read alike wherever it is typed. Each ion's charge, atoms and drawing are written here by hand.
 import { describe, expect, it } from "vitest";
-import { abbreviationOf, abbreviationStructure, circledRuns, labelRuns } from "./abbreviations";
+import { labelRead } from "./abbreviationPlace";
+import { abbreviationOf, abbreviationStructure, circledRuns, labelRuns, wholeIon } from "./abbreviations";
 import { acsWorldOptions, NOMINAL_BOND_LENGTH as L } from "./acs";
 import { captionLines, captionRuns } from "./captions";
 import { chargeWritten, elementHasCharge, ionsBeside } from "./chargeWritten";
-import { readOnBonds } from "./labelOnBonds";
+import { ionsFromBond, readOnBonds } from "./labelOnBonds";
 import { buildTextLabels, type Atom, type Bond, type TextRun } from "./layout2d";
 import { structureFormula } from "./ligands";
+import { keptLabel } from "./smartLabel";
 
 const opts = (circleCharges = true) => ({ ...acsWorldOptions([], [], { units: "world" as const }), circleCharges });
 /** Runs as one line, those set alike joined: counts after "_", raised after "^", a sign in its circle in braces, a minus as typed. */
@@ -159,9 +161,49 @@ describe("ions side by side", () => {
       expect(s.atoms.flatMap((a) => a.charge ?? []).sort(), el).toEqual([...charges].sort());
       expect(s.attach).toEqual([]);
     }
-    // (an ammonium of three groups wants its fourth: alone on the page no compound, and words)
+    // (an ammonium of three groups wants its fourth: no compound of the dictionary's)
     expect(abbreviationOf("NMe3+ Cl-")).toBeUndefined();
     for (const el of ["Na+ rt", "THF 2+ h", "Na+ and Cl-", "Cl- "]) expect(ionsBeside(el), el).toBeNull();
+  });
+
+  it("are one label however they were typed: the group at the bond first, from its atom - read, kept and drawn alike, the bond on either side", () => {
+    const on = [{ order: 1 as const, to: { el: "C" } }];
+    const reads = (l: string) => (abbreviationOf(l) ? { whole: true } : null);
+    for (const [from, ...ways] of [
+      ["NMe3+ Cl-", "Cl- Me3N+", "Cl- NMe3+", "Me3N+ Cl-"],
+      ["NH3+ Cl-", "Cl- H3N+", "H3N+ Cl-"],
+      ["PPh3+ Br-", "Br- Ph3P+"],
+      ["CO2- Na+", "Na+ CO2-"],
+      ["PO32- 2Na+", "2Na+ PO32-"],
+      ["NMe3+ PF6-", "PF6- Me3N+"],
+    ])
+      for (const el of [from, ...ways]) {
+        expect(ionsFromBond(el, 1), el).toBe(from);
+        expect(keptLabel(el, reads), el).toBe(from);
+        expect(readOnBonds(el, on)!.s.atoms.map((a) => a.el + (a.charge ?? "")).sort(), el).toEqual(readOnBonds(from, on)!.s.atoms.map((a) => a.el + (a.charge ?? "")).sort());
+        // (and where it is not kept so, a file's: drawn so all the same)
+        for (const deg of [180, 210, 90, 270, 0, 30]) for (const circles of [true, false]) expect(page(el, deg, circles), `${el} at ${deg}`).toBe(page(from, deg, circles));
+      }
+    // (each sign with its own, the bond at the group whichever side it is on)
+    expect([page("Cl- Me3N+", 180), page("Cl- Me3N+", 0)]).toEqual(["NMe|_3|{+}| Cl|{-}", "Cl|{-}| Me|_3|N"]);
+    // (whole ions side by side, and what no bond has, stay as typed; and at a bond each has its own sign too)
+    for (const el of ["Na+ Cl-", "Na+ PF6-", "2Na+ SO42-", "NH4+ Cl-", "K+ OH-", "NMe3+ rt"]) {
+      expect(ionsFromBond(el, 1), el).toBeNull();
+      expect(keptLabel(el, reads), el).toBe(el);
+    }
+    expect(page("Na+ Cl-", 0)).toBe("Na|{+}| Cl");
+  });
+
+  it("alone, the group has an H where its bond would be, as any group has: NMe3+ Cl- is trimethylammonium chloride - and an O- or an S- by itself is no ion", () => {
+    const alone = (el: string) => labelRead(el, [])?.atoms.map((a) => a.el + (a.hs ? `H${a.hs}` : "") + (a.charge ? (a.charge > 0 ? "+" : "-") : ""));
+    for (const el of ["NMe3+ Cl-", "Cl- Me3N+"]) expect(alone(el), el).toEqual(["NH1+", "C", "C", "C", "Cl-"]);
+    expect(alone("NH3+ Cl-")).toEqual(["NH4+", "Cl-"]);
+    expect(alone("CO2- Na+")).toEqual(["CH1", "O", "O-", "Na+"]);
+    expect(alone("O- Na+")).toEqual(["OH1-", "Na+"]);
+    for (const el of ["O-", "S-", "N-", "Cl+"]) expect(wholeIon(el), el).toBeNull();
+    for (const el of ["O(2-)", "S(2-)", "Cl-", "H+", "Na+", "Fe3+"]) expect(wholeIon(el)?.atoms, el).toHaveLength(1);
+    // (one ion of a group by itself is no salt: words, as before)
+    expect(alone("NMe3+")).toBeUndefined();
   });
 
   it("the first of them on a bond is the group there, the rest beside it: NMe3+ Cl-, CO2- Na+", () => {

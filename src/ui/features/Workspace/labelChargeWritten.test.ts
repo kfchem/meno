@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { layoutEmf } from "../../../lib/chem/emf";
 import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
-import { MENO, type DrawingStyle } from "../../../lib/chem/style";
+import { buildTextLabels, isTail, labelHulls, labelSetOf, markCircle, markExtent, placeLabel, type Atom, type LayoutOptions } from "../../../lib/chem/layout2d";
+import { MENO, STYLE_PRESETS, styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { drawingLayout, drawingSvg } from "./fileActions";
 import { editorLayoutOptions } from "./layoutOptions";
 import type { Model } from "./store/types";
@@ -20,10 +21,55 @@ const chain = (label: { el: string; charge?: number }, way: 1 | -1 = 1, more = 0
   ],
   bonds: [{ id: 11, a: 1, b: 2, order: 1 }, { id: 12, a: 2, b: 3, order: 1 }],
 }) as Model;
+/** How far `c` is from a letter's outline; 0 in it. */
+const distance = (c: { x: number; y: number }, hull: readonly { x: number; y: number }[]) => {
+  const sides = hull.map((p, k) => {
+    const q = hull[(k + 1) % hull.length];
+    const d = { x: q.x - p.x, y: q.y - p.y };
+    const t = Math.min(1, Math.max(0, ((c.x - p.x) * d.x + (c.y - p.y) * d.y) / (d.x * d.x + d.y * d.y || 1)));
+    return { off: Math.hypot(c.x - p.x - t * d.x, c.y - p.y - t * d.y), side: Math.sign(d.x * (c.y - p.y) - d.y * (c.x - p.x)) };
+  });
+  return new Set(sides.map((s) => s.side).filter(Boolean)).size === 1 ? 0 : Math.min(...sides.map((s) => s.off));
+};
 const emf = (m: Model, style = MENO) => {
   const { layout, opts } = drawingLayout(m, NONE, style);
   return layoutEmf(layout, opts).emf;
 };
+
+describe("a sign that has no room at its label's upper right", () => {
+  const cases = STYLE_PRESETS.flatMap((p) => ["circles", "none"].map((chargeCircles) => [p.id, chargeCircles] as const));
+  it.each(cases)("stands as near its atom as it is clear, whatever the label says after it: %s, charges in %s, the bond at 24 turns", (preset, chargeCircles) => {
+    const opts: LayoutOptions = { ...editorLayoutOptions(styleOf({ preset, changes: {} })), circleCharges: chargeCircles !== "none" };
+    const set = labelSetOf(opts);
+    const em = opts.fontPx;
+    /** The sign's middle and half width, whether it stands beside the label, and how far it is off the letters and off the bond's line. */
+    const sign = (label: { el: string; charge?: number }, deg: number) => {
+      const to = { x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) };
+      const items = buildTextLabels([{ id: 1, x: 0, y: 0, ...label }, { id: 2, ...to, el: "C" }] as Atom[], opts, [{ a1: 0, a2: 1, order: 1 }]).filter((t) => t.atom === 0 || t.markOf === 0);
+      const own = items.find((t) => t.beside) ?? items[0];
+      const [placed] = placeLabel(own, em, set).filter((_, k) => own.beside || isTail(own.runs!, k, own.anchorRun ?? 0));
+      const { c, r } = placed.mark ? markCircle(placed) : { c: markExtent([placed], set), r: markExtent([placed], set).halfW };
+      const letters = Math.min(...labelHulls(items.find((t) => !t.beside)!, em, set, false).map((h) => distance(c, h))) - r;
+      const along = Math.min(L, Math.max(0, (c.x * to.x + c.y * to.y) / L));
+      return { beside: !!own.beside, x: c.x, y: c.y, out: Math.hypot(c.x, c.y), letters, bond: Math.hypot(c.x - (along * to.x) / L, c.y - (along * to.y) / L) - r - opts.lineWidthPx / 2 };
+    };
+    for (let deg = 0; deg < 360; deg += 15) {
+      const [own, ...rest] = [{ el: "N", charge: 1 }, { el: "NMe3+" }, { el: "NMe3+ Cl-" }, { el: "Cl- Me3N+" }].map((label) => sign(label, deg));
+      for (const s of [own, ...rest]) {
+        expect(s.letters, `letters at ${deg}`).toBeGreaterThan(0.05 * em);
+        expect(s.bond, `bond at ${deg}`).toBeGreaterThan(0.05 * em);
+        // (within an em of its atom: over the N's shoulder)
+        if (s.beside) expect(s.out, `out at ${deg}`).toBeLessThan(0.85 * em);
+      }
+      for (const s of rest) {
+        expect(s.beside).toBe(own.beside);
+        if (own.beside) expect([s.x, s.y], `at ${deg}`).toEqual([expect.closeTo(own.x, 9), expect.closeTo(own.y, 9)]);
+      }
+    }
+    // (with the bond to the upper right it is beside: over the N)
+    expect([30, 45].map((deg) => sign({ el: "NMe3+ Cl-" }, deg).beside)).toEqual([true, true]);
+  });
+});
 
 describe("a label's charge of one, wherever the drawing goes", () => {
   it.each([["NMe3+", "NMe3", 1], ["CO2-", "CO2", -1], ["SO3-", "SO3", -1], ["OSO3-", "OSO3", -1], ["CH2NMe3+", "CH2NMe3", 1]] as const)("%s typed is drawn as %s with its charge set at it: the page's layout, SVG and metafile, at either end of a bond", (typed, bare, charge) => {

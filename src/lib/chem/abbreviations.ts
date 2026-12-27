@@ -32,7 +32,7 @@ import { chargeWritten, elementHasCharge, ionsBeside } from "./chargeWritten";
 import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
 import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
 import { ionsWritten } from "./ions";
-import { CARRIERS } from "./perception/hydrogens";
+import { CARRIERS, implicitHydrogens } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 import { residueEnded, residueRead } from "./residueTable";
 
@@ -602,10 +602,10 @@ function ionsTyped(label: string): { s: GroupStructure; kind: "complex" | "reage
   return s && !s.attach.length ? { s, kind } : null;
 }
 
-/** One of several ions side by side, whole: an element's own (Na+, Ca2+, O2-), or one read as a compound is (NH4+, SO42-). Null of a group's, NMe3+. */
+/** One of several ions side by side, whole: an element's own (Na+, Ca2+, O2-), or one read as a compound is (NH4+, SO42-). Null of a group's, NMe3+, and of an element's that would have an electron unpaired nobody wrote: O-, S-. */
 export function wholeIon(text: string): GroupStructure | null {
   const said = chargeWritten(text);
-  if (said && ELEMENTS.has(said.body)) return elementHasCharge(said.body, said.charge) ? { atoms: [{ el: said.body, hs: 0, charge: said.charge }], bonds: [], attach: [] } : null;
+  if (said && ELEMENTS.has(said.body)) return elementHasCharge(said.body, said.charge) && !implicitHydrogens(said.body, 0, said.charge) ? { atoms: [{ el: said.body, hs: 0, charge: said.charge }], bonds: [], attach: [] } : null;
   const kind = abbreviationOf(text)?.kind;
   const s = kind && kind !== "ligand" ? abbreviationStructure(text) : null;
   return s && !s.attach.length ? s : null;

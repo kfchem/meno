@@ -7,7 +7,7 @@
 import { abbreviationOf, abbreviationStructure, reversedLabel, RING_TOO } from "../../../../lib/chem/abbreviations";
 import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { constitutionKey } from "../../../../lib/chem/identity";
-import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { readAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import { notMetal } from "../../../../lib/chem/perception/elements";
 import { bondsFromRight } from "../../../../lib/layout/names";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -34,7 +34,7 @@ const SALT_ALONE = /^(?:CO2|PO3)(?:Li|Na|K|Cs)2?$/;
  */
 function ionSince(el: string, own: readonly Bond[]): boolean | null {
   const whole = !!abbreviationOf(el)?.ions;
-  if (!own.length) return whole || null;
+  if (!own.length) return whole || (!!ionsBeside(el) && !!readAlone(el)) || null;
   const said = chargeWritten(el);
   const since = !!ionsBeside(el) || (!!said && el.length > said.body.length + 1 && !/[)\]]$/.test(el) && !said.body.endsWith("]"));
   if (!since && !whole) return null;
