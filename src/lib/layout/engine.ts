@@ -4464,24 +4464,22 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
   if (octahedronUpright(mol, piece, pos)) return;
   // (a metal the chemist drew as the X: the piece turned so that its four bonds lie on the diagonals exactly - its ligands' rings
   // set off the lattice as they come, a pyridine's, a phosphine's phenyls - whatever way it was grown; the X is what was drawn)
-  const held = piece.find((a) => mol.fourForm.get(a) === "x" && mol.neighbours[a].length === 4 && isMetal(mol.el[a]));
+  const four = (form: "x" | "cross") => piece.filter((a) => mol.fourForm.get(a) === form && mol.neighbours[a].length === 4 && isMetal(mol.el[a]));
+  const held = four("x")[0];
   if (held != null) {
-    const c = ref.get(held)!;
-    const offs = mol.neighbours[held].map((v) => {
-      const q = ref.get(v)!;
-      const u = ownMath.atan2(q.y - c.y, q.x - c.x) - Math.PI / 4;
-      return u - (Math.PI / 2) * Math.round(u / (Math.PI / 2));
-    });
-    // (the four a right angle apart as grown: their mean is the turn off the X)
-    const turn = offs.reduce((s, u) => s + u, 0) / offs.length;
-    if (Math.abs(turn) < 1e-9) return;
-    const cs = ownMath.cos(-turn);
-    const sn = ownMath.sin(-turn);
-    for (const a of piece) {
-      const p = pos.get(a)!;
-      pos.set(a, { x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs });
-    }
+    turnBack(piece, pos, offForm(mol, held, pos, Math.PI / 4));
     return;
+  }
+  // (and one drawn upright, grown a step or two of the lattice round from it - large ligands leave no other room: turned those steps back,
+  // its rings on the lattice as they were. Not one bound to a pi system's centre or to another metal, whose cross stands on any step)
+  const [upright, another] = four("cross");
+  if (upright != null && another == null && !mol.neighbours[upright].some((v) => mol.el[v] === "*" || isMetal(mol.el[v]))) {
+    const turn = offForm(mol, upright, pos, 0);
+    const steps = Math.round(turn / (Math.PI / 6));
+    if (steps && Math.abs(turn - (steps * Math.PI) / 6) < rad(0.5)) {
+      turnBack(piece, pos, turn);
+      return;
+    }
   }
   const onLattice = (r: readonly number[]) =>
     r.every((a, i) => {
@@ -4563,6 +4561,31 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     const p = pos.get(a)!;
     pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
   }
+}
+
+/** `piece` turned back by `turn` about the page's origin. */
+function turnBack(piece: readonly number[], pos: Grown, turn: number): void {
+  if (Math.abs(turn) < 1e-9) return;
+  const cs = ownMath.cos(-turn);
+  const sn = ownMath.sin(-turn);
+  for (const a of piece) {
+    const p = pos.get(a)!;
+    pos.set(a, { x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs });
+  }
+}
+
+/**
+ * How far a metal's four bonds, as they are drawn in `pos`, are turned off the form that has one of them at `from`: the X's diagonals or the
+ * upright cross's axes. It is what the most of them are off, so that those lie on the form exactly: all four, a right angle apart as they are
+ * grown, or three beside a large carbene, where two donors stand 30 degrees nearer to each other. A mean of the four is no such turn: the
+ * fourth is then halfway between two lines of the form, 45 degrees off either, and which of the two it is taken from is a rounding's to say.
+ */
+function offForm(mol: Molecule, metal: number, pos: Grown, from: number): number {
+  const c = pos.get(metal)!;
+  const ways = mol.neighbours[metal].map((v) => angleOf(sub(pos.get(v)!, c)) - from);
+  const off = (t: number) => t - (Math.PI / 2) * Math.round(t / (Math.PI / 2) - 1e-6);
+  const left = (turn: number) => ways.reduce((s, t) => s + Math.abs(off(t - turn)), 0);
+  return ways.map(off).reduce((best, t) => (left(t) < left(best) - 1e-6 || (left(t) < left(best) + 1e-6 && Math.abs(t) < Math.abs(best) - 1e-6) ? t : best));
 }
 
 /** How far from 60 degrees apart a six-bond metal's neighbours may stand and still be three lines through it, as laid out. */

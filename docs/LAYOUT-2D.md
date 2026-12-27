@@ -1709,7 +1709,19 @@ they hang from.
   its arrangement. A chemist's X whose donors go on - a phosphine's, a
   pyridine's - is laid out as the X: the piece is turned so that the
   metal's four bonds lie on the diagonals, its ligands set off them as
-  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors, any two of them, joined other
+  they come, a ring of theirs off the page's lattice where it must be.
+  Beside a large carbene (IPr, IMes) two of the donors stand 30 degrees
+  nearer to each other than a right angle, and no turn lays all four on a
+  form: three are laid on it exactly, the fourth 30 degrees off, for the X
+  and, by steps of the lattice, for the upright cross
+  (`lib/layout/engine` `offForm`). A mean of the four would leave them
+  halfway between the two forms, where which of them it is hangs on the
+  last digit. A drawing halfway is read as the X, one the layout leaves
+  halfway too (`FORM_TIE`); and of four places round a metal, where two
+  stand plainly across, the two left are across too, though the second
+  line is bent by those 30 degrees (`oppositesKept`). So a complex is laid
+  out whichever way it is turned on the page and however the double bonds
+  of its ligands are written. A chelate's metal (two of its donors, any two of them, joined other
   than through it, whatever the order of its bonds) goes by its own rules.
   A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
   carbon and an amine's nitrogen of one ligand, a phosphine of three
