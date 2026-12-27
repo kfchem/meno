@@ -64,6 +64,9 @@ describe("the reagents", () => {
     diglyme: "C6H14O3", DCM: "CH2Cl2", DCE: "C2H4Cl2", MTBE: "C5H12O", CPME: "C6H12O", "2-MeTHF": "C5H10O",
     dioxane: "C4H8O2", acetone: "C3H6O", toluene: "C7H8", benzene: "C6H6", hexane: "C6H14",
     pentane: "C5H12", IPA: "C3H8O", HFIP: "C3H2F6O", TFE: "C2H3F3O",
+    heptane: "C7H16", cyclohexane: "C6H12", "o-xylene": "C8H10", "m-xylene": "C8H10", "p-xylene": "C8H10", mesitylene: "C9H12", "ethylene glycol": "C2H6O2",
+    piperidine: "C5H11N", pyrrolidine: "C4H9N", morpholine: "C4H9NO", naphthalene: "C10H8", furan: "C4H4O", pyrrole: "C4H5N", thiophene: "C4H4S",
+    indole: "C8H7N", quinoline: "C9H7N", styrene: "C8H8", urea: "CH4N2O",
     "Burgess reagent": "C8H18N2O4S", "Martin sulfurane": "C30H20F12O2S", "Lawesson's reagent": "C14H14O2P2S4",
     "Bestmann–Ohira reagent": "C5H9N2O4P", "Me3S(O)I": "C3H9IOS", TBAF: "C16H36FN", TBAI: "C16H36IN", TBAB: "C16H36BrN",
   };

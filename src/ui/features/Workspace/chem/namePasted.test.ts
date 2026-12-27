@@ -42,6 +42,7 @@ describe("a line of text pasted", () => {
     ["n-hexane", "6 atoms"],
     ["Dess-Martin periodinane", "22 atoms"],
     ["hexanes", "6 atoms"],
+    ["ethyl acetate", "6 atoms"],
     [" toluene\n", "7 atoms"],
     // (what else is written for a reagent)
     ["THF", "words"],
@@ -57,7 +58,6 @@ describe("a line of text pasted", () => {
     ["80 °C", "words"],
     ["THF, rt, 2 h", "words"],
     ["The mixture was stirred.", "words"],
-    ["ethyl acetate", "words"],
     ["toluene, reflux", "words"],
     ["toluene and hexane", "words"],
     ["toluene\nhexane", "words"],

@@ -1715,14 +1715,25 @@ reader's words. A molecule the dictionary has - a
 reagent, a formula read by rule, a ligand bound only by pairs it lends:
 DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
-(ET3N) is not, its elements' case being what it says - is drawn from the
+(ET3N) is not, its elements' case being what it says; or a compound by its
+name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
+tetrahydrofuran, which is THF) - is drawn from the
 dictionary, as the canvas draws its label out, with no plugin asked; its
 name - or, for a formula, its label - and formula are said under the
 field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too - NBS,
 BrCN - both are offered there, the SMILES first (the field is for
 SMILES), and Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
-shown. A SMILES alone is drawn as before, nothing said under it. An
+shown. A SMILES alone is drawn as before, nothing said under it. A word -
+letters alone, small but for the first - is never read as elements and
+groups in a row: nearly every word can be cut so, water into W, At and Er.
+It is a formula only where chemists write that one in small letters
+(`wordNoFormula`: nacl, naoh, meoh, tbscl; NACL and MEOH too), or it is a name
+or a label the dictionary or the chemist has; nor is it a group put down on
+its own (no, bath), though on an atom "no" is NO as a label typed there is.
+Letters typed as a formula is written are that formula. Of a text that is
+plainly no SMILES - rt, 10%, 80 - no fault of a SMILES is said, but that no
+compound is named so (`utils/looksLikeSmiles` `plainlyNoSmiles`). An
 aromatic SMILES that cannot be given single and double bonds as written
 is refused wherever it is typed, never read by adding an H nobody wrote:
 c1cccc1 (cyclopentadiene's ring written aromatic), c1ccnc1 (pyrrole
@@ -2933,8 +2944,10 @@ V, as everywhere, and the same from the menus.
   SMILES is written in is read as a SMILES, and what is wrong with it said.
   One line that is no SMILES and is a molecule of the dictionary's by its name
   in full is drawn from the dictionary, as Quick Add's field draws it, both by
-  one reader (`chem/resolve` `wholeByName`): toluene, dioxane, hexanes. What
-  else is written for a reagent - THF, dmf, K2CO3 - is words on the page.
+  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. What
+  else is written for a reagent - THF, dmf, K2CO3 -, a number with its unit or
+  none, a short word such as rt, and a peptide's line (Boc-Ala-OH) are words
+  on the page.
   One SMILES broken over two lines, as mail or a PDF breaks it, is read as
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines

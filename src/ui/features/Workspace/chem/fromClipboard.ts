@@ -4,11 +4,11 @@ import { structureInPicture } from "../picture";
 import type { Drawn } from "../store/types";
 import { readRecord } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
-import { joinedSmiles, looksLikeSmiles } from "../utils/looksLikeSmiles";
+import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
-import { wholeByName } from "./resolve";
+import { isPeptideLine, wholeByName } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
@@ -100,7 +100,10 @@ async function structureIn(
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);
     if (known) return known.named ? byName(known.label) : null;
-    throw readsAsName(smiles) ? new Error(noCompoundSaid(smiles)) : e;
+    if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
+    // (a scheme's words - rt, 10%, a peptide's line - are words)
+    if (plainlyNoSmiles(smiles) || isPeptideLine(smiles)) return null;
+    throw e;
   });
 }
 

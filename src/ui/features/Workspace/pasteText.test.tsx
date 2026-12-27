@@ -129,7 +129,7 @@ describe("other text pasted on empty paper", () => {
   });
 
   it("is words where it has none, as typed, and a list with its levels", async () => {
-    for (const text of ["acetic acid", "Reagents and conditions: a) NaH, THF, 0 °C\nb) MeI, 2 h", "• one\n\t• two"]) {
+    for (const text of ["acetic acid, water", "Reagents and conditions: a) NaH, THF, 0 °C\nb) MeI, 2 h", "• one\n\t• two"]) {
       const p = await pasted(`${text}\n`);
       expect([p.said, p.captions.length, p.captions[0].text, p.captions[0].grid]).toEqual([[], 1, text, undefined]);
     }
