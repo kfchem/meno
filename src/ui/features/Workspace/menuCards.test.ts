@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cardsHoldView, holdingCardOpen, writingShutsMenu, type CardKind } from "./menuCards";
-import { storeOf } from "./store";
+import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 
 describe("cardsHoldView", () => {
@@ -32,7 +32,9 @@ describe("cardsHoldView", () => {
 
 describe("a menu open as something is written", () => {
   it("is shut by a label, and by words a key begins over an arrow - not by words opened otherwise", () => {
-    const store = storeOf(createWorkspaceDocument());
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
     const st = () => store.getState();
     expect(writingShutsMenu(st())).toBe(false);
     st().setCaptionEdit({ id: null, at: { x: 0, y: 0 } });

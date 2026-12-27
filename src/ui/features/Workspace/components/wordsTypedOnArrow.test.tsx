@@ -59,6 +59,7 @@ function nothingDrawn(dom: Part): object {
 
 /** What has the keys: a box, or (null) the page. */
 let has: Area | null = null;
+const give = (to: Area | null) => void (has = to);
 /** A text box as far as the field uses one: what it holds and has selected, and the keys, which it gets and loses as a browser has it. */
 class Area extends Part {
   readonly tagName = "TEXTAREA";
@@ -69,11 +70,11 @@ class Area extends Part {
     [this.selectionStart, this.selectionEnd] = [a, b];
   }
   focus() {
-    has = this;
+    give(this);
     this.dispatchEvent(pageEvent("focus", { bubbles: false }));
   }
   remove() {
-    if (has === this) has = null;
+    if (has === this) give(null);
   }
   /** `text` written at its caret, as its own key does. */
   write(text: string) {
@@ -301,7 +302,8 @@ describe("with a reaction arrow chosen, as before", () => {
     const chosen: ((w: Page) => void)[] = [
       (w) => (w.st().addArrow(0, 8), w.st().selectArrows(w.st().arrows.map((a) => a.id))),
       (w) => w.st().selectCaptions([w.st().addCaption("rt", 0, 1, w.arrow)], true),
-      (w) => w.store.setState({ chosen3d: { id: 9, atoms: new Set([1]), bonds: new Set() } as never }),
+      // (a box drawn in a PDF, still there as an arrow is added to what is chosen)
+      (w) => w.store.setState({ pdfBox: { id: 9, page: 0, x0: 0, y0: 0, x1: 1, y1: 1 } as never }),
       (w) => w.st().setArrowForm([w.arrow], { kind: "dipole" }),
       (w) => (w.st().clearSel(), w.store.setState({ selPushes: new Set([1]) })),
       (w) => w.st().clearSel(),
