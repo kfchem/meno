@@ -450,6 +450,11 @@ the size and the place it has to the other's.
   it is. Where the first is still fading in as its pair would set out, or the
   second still fading out, the two fade instead: nothing on the page is there
   or gone at once.
+- **The page changed while one is on its way** - by a job that comes in, or
+  an edit: it goes on as it set out. Where one of its own two is changed, or
+  taken away, it fades from where it is by then into the page as it is now,
+  in a quarter of a second, and what else is on its way goes on
+  (`presenting/talkWays.ts`, `TalkFades.changed`).
 - **Only a picture**: what is seen on the way is nothing on the page. It
   cannot be selected, measured, copied or saved.
 
@@ -464,8 +469,16 @@ does so on its way too.
   (docs/WORKSPACE.md, *Stacks of drawings*), or, where that is too little, all
   of them where the same atoms are joined alike and only their bonds differ (an
   alkyne and its alkene, a benzene and its cyclohexane), or what lies in one place in
-  both, of one element and bonded alike, where that is as much, nothing of it
-  moving. Beside two atoms that are one, two of one element left over are one
+  both, of one element and bonded alike, where that is as much and changes no
+  more bonds, nothing of it moving. **Of matches as large, the one by which the
+  fewest bonds break and form** (`lib/layout/morph` `changesOf`); then the one
+  by which the fewest hydrogens move, and its atoms keep the most of what is
+  bonded to them (dihydrocoumarin opens beside its C=O, whichever way round
+  its benzene ring is drawn; butadiene's new double bond lies between its
+  two); then the one that breaks no bond between two carbons, one at a double
+  bond last of all. How the two lie decides only after that. An allyl group
+  that turns round as it moves, as in a Claisen rearrangement, is seen to only
+  where a group on it shows it: allyl phenyl ether's needs an atom map. Beside two atoms that are one, two of one element left over are one
   too: the O of a C=O is that of the C-OH it becomes. An O, S or N between
   two atoms, which the other structure has one of at each, goes as in the
   reaction, opened or closed: where most of what it was bonded to still is;
@@ -1064,6 +1077,10 @@ The talk to send round, hand in, or give from a machine without Meno.
   (`presenting/talkAway.ts` `relationAway`). Marks and rings' circles stay
   where they are, the one's going as the other's come.
 - **Limits**:
+  - Two structures that differ, one of them of more than 120 atoms other than
+    hydrogens, go over atom for atom where what they share lies alike in both,
+    as in an edited copy; turned besides, they fade. The same structure does
+    up to 300 atoms, however it is turned.
   - One not ready as it is come to - a talk clicked through faster than it is
     worked out - fades across.
   - Where two slides overlap on the page, and one of a pair lies on both, it

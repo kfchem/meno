@@ -13,7 +13,7 @@ import { readAs } from "../chem/drawing";
 import { circlePoints, labelSetOf, placeLabel, runsPlaces, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { aromaticForm } from "../../../../lib/chem/identity";
-import { CORE_LEAST_SHARE, fitOnto, fitted, matchedAtoms, morphAt, sameAtoms, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
+import { changesOf, commonAtoms, CORE_LEAST_SHARE, CORE_MOST_STEPS, fitOnto, fitted, lessChanged, matchedAtoms, morphAt, sameAtoms, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Atom, Bond } from "../store/types";
 
@@ -96,7 +96,7 @@ function asTheyLie(p: MatchDrawing, q: MatchDrawing): number[] | null {
  * too little (lib/layout/morph `CORE_LEAST_SHARE` of the smaller) to become one another atom for atom. What the chemist said of them
  * comes first (`said`: the atom of `a` an atom of `b` is, by id - an atom map between the two); else Meno's match (lib/layout/morph
  * `matchedAtoms`; where that is too little, all of them, the same atoms joined alike but by other bonds - an alkyne and its alkene), or
- * what lies in one place in both (`asTheyLie`) where that is as much, nothing of it moving. And from either an atom
+ * what lies in one place in both (`asTheyLie`) where that is as much and changes no more bonds, nothing of it moving. And from either an atom
  * on: beside two that are one, two of one element left over are one too - the O of a C=O and of the C-OH it becomes -, those nearest one
  * another first. And where a bond is broken, or made, between two atoms both have, it is the one the reaction breaks (`asReacts`).
  */
@@ -119,12 +119,27 @@ export function atomsShared(a: Part, b: Part, said?: ReadonlyMap<number, number>
     if (told) return asReacts(p, q, withLeftOver(p, q, told), told);
   }
   const many = (of: number[] | null) => of?.filter((i) => i >= 0).length ?? 0;
+  const whole = (of: readonly number[]) => asReacts(p, q, withLeftOver(p, q, of));
+  const changes = changesOf(p, q);
+  const ofWhole = (of: readonly number[]) => changes(whole(of));
   const lying = enough(asTheyLie(p, q));
-  const still = lying && asReacts(p, q, withLeftOver(p, q, lying));
-  if (many(still) === Math.min(p.atoms.length, q.atoms.length)) return still;
-  const matched = matchedAtoms(p, q) ?? sameAtoms(single(p), single(q));
-  const moved = matched && asReacts(p, q, withLeftOver(p, q, matched));
-  return many(still) >= many(moved) ? still : moved;
+  const still = lying && whole(lying);
+  if (still && many(still) === Math.min(p.atoms.length, q.atoms.length) && !changes(still)[0]) return still;
+  const matched = matchedAtoms(p, q, CORE_MOST_STEPS, ofWhole);
+  let moved = matched && whole(matched);
+  // (joined alike but by other bonds: all of them, where they share too little else; or as many as so, where fewer bonds change - a diene
+  //  in the ring it is closed into, whose double bond is between the two it had)
+  if (!moved || changes(moved)[0]) {
+    const [one, other] = [single(p), single(q)];
+    const joined = moved ? commonAtoms(one, other, CORE_MOST_STEPS, ofWhole) : sameAtoms(one, other);
+    const all = joined && whole(joined);
+    if (all && (!moved || (many(all) === many(moved) && lessChanged(changes(all), changes(moved)) < 0))) moved = all;
+  }
+  if (!still || !moved) return still ?? moved;
+  if (many(still) !== many(moved)) return many(still) > many(moved) ? still : moved;
+  // (what lies still gives way only where fewer bonds change, or its atoms keep more of what they had)
+  const [[a0, a1, a2], [b0, b1, b2]] = [changes(still), changes(moved)];
+  return lessChanged([b0, b1, b2, 0], [a0, a1, a2, 0]) < 0 ? moved : still;
 }
 
 /** And what is left over beside those `of` that are one, of one element. */

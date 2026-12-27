@@ -188,6 +188,13 @@ describe("one structure becoming another", () => {
     expect(atomsShared(a, other)).toEqual(a.atoms.map((x, i) => (x.id === 48 ? -1 : i)));
   });
 
+  it("a chain of 206 atoms turned by a right angle: all of it the same, each atom its own", () => {
+    const a = chain(41);
+    const turned = { ...a, atoms: a.atoms.map((p) => ({ ...p, x: -p.y, y: p.x })) };
+    expect(a.atoms.length).toBe(206);
+    expect(atomsShared(a, turned)).toEqual(a.atoms.map((_, i) => i));
+  });
+
   it("a copy with a bond changed in the middle of it, or a group put elsewhere: the rest stays as it lies", () => {
     const octane = drawn("CCCCCCCC");
     const octene = { ...octane, bonds: octane.bonds.map((b, k) => (k === 3 ? { ...b, order: 2 as const } : b)) };

@@ -198,7 +198,12 @@ export class TalkTurns {
   }
 
   setOut(turns: readonly Turning[], camera: THREE.OrthographicCamera, round?: Round): void {
-    for (const t of turns) this.of(t.a, t.b)?.setOut(t, camera, round);
+    for (const t of turns) {
+      const own = this.of(t.a, t.b);
+      own?.setOut(t, camera, round);
+      // (on its way from now on, not only once it is seen: the page may change before that)
+      if (own) this.on.add(own);
+    }
   }
 
   /** How far each of them is by now, and what the page round them is, told to what draws it. */

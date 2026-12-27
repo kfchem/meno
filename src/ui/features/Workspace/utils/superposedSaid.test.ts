@@ -247,8 +247,10 @@ describe("what a superposition's chip says", () => {
     const { state, said } = page([centre("N", "F"), moved(centre("N", "F")), off]);
     await state().superpose3d(1, [2, 3]);
     expect(said().line).toMatch(/^3 structures · RMSD 0\.00 to 0\.\d\d Å$/);
+    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows[0].text).toBe("The one the others are on");
+    // (the first deleted: the two left lie as they did, neither on the other)
     state().removeMolecule3d(1);
     expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).title).toBe("2 structures superposed");
-    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(["The one the other is on", "No RMSD: kept as it lies, not laid by any atoms"]);
+    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(Array(2).fill("No RMSD: kept as it lies, not laid by any atoms"));
   });
 });

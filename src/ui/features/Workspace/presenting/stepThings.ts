@@ -58,7 +58,7 @@ export function thingsSelected(st: EditorState): Thing[] {
 export const anyThingSelected = (st: EditorState): boolean => st.sel.atoms.size > 0 || st.sel.bonds.size > 0 || Object.values(SELECTED).some((k) => k.sel(st).size > 0);
 
 /** Each kind of thing a step names but the arrows between atoms, which lie over the structures they are of, as the page has them. */
-const ON_PAGE: Record<Exclude<ThingKind, "relation">, (st: EditorState) => readonly { id: number }[]> = {
+export const ON_PAGE: Record<Exclude<ThingKind, "relation">, (st: EditorState) => readonly { id: number }[]> = {
   molecule: (st) => st.molecules3d,
   picture: (st) => st.pictures,
   pdf: (st) => st.pdfs,

@@ -126,6 +126,16 @@ export class TalkFades {
     if (this.motion.turns && !this.motion.steps && !isDone(this.motion, now)) this.go(goOver(this.motion, comesTo(this.motion), HURRY_MS));
   }
 
+  /** The page changed under `pairs`, at `now`: those of them on their way fade, from where they are by then, into the page as it is now; what else is on its way goes on. */
+  changed(pairs: readonly { a: string; b: string }[], now: number): void {
+    const those = (x: { a: string; b: string }) => pairs.some((p) => p.a === x.a && p.b === x.b);
+    // (what it goes over from by now goes already)
+    if (isDone(this.motion, now) || !this.motion.turns?.some(those)) return;
+    const to = comesTo(this.motion);
+    const others = goingOn(this.motion, now, to).filter((x) => !those(x));
+    this.go(goOver(this.motion, to, GO_OVER_MS, turnsTo(this.motion, now, others, GO_OVER_MS)));
+  }
+
   /** A click or a key that goes on, at `now`: the steps under way, if any are, ended at once - and no further gone. */
   hurried(now: number): boolean {
     if (!isStepping(this.motion, now)) return false;

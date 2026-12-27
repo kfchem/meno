@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
 import { useShallow } from "zustand/react/shallow";
 import type * as THREE from "three";
@@ -30,6 +30,7 @@ import { slideFit } from "./slides";
 import { stageOf } from "./stage";
 import { talkFadesOf } from "./talkFades";
 import { Turn, type TalkTurns } from "./talkTurns";
+import { TalkWays } from "./talkWays";
 import { atLevel } from "../pageGl/levels";
 import { levelOfThing } from "../utils/pageOrder";
 
@@ -132,15 +133,15 @@ export function TalkMorphs({ turns }: { turns: TalkTurns }) {
   const presenting = useEditor((s) => s.presenting);
   const [, again] = useReducer((n: number) => n + 1, 0);
 
-  // (the ways worked out, for the page and the style they are of)
+  // (the ways worked out, for the page and the style they are of; one on its way as either changes is drawn on as it set out, and goes
+  //  over into the page as it is now where one of its two is another by then)
   const from = useEditor(useShallow(madeFrom));
-  const ways = useRef<{ of: readonly unknown[]; by: Map<string, Made | null> }>({ of: [], by: new Map() });
-  if (ways.current.of !== from) ways.current = { of: from, by: new Map() };
-  const styled = useRef([opts, style, style3d] as const);
-  if (styled.current[0] !== opts || styled.current[1] !== style || styled.current[2] !== style3d) {
-    styled.current = [opts, style, style3d];
-    ways.current.by = new Map();
-  }
+  const ways = useMemo(() => new TalkWays<Made>(), []);
+  ways.page([...from, opts, style, style3d], (m) => turns.isOn(m.a, m.b));
+  useLayoutEffect(() => {
+    const those = ways.changed(store.getState());
+    if (those.length) fades.changed(those, performance.now());
+  }, [from, ways, store, fades]);
 
   const at = presenting?.at ?? null;
   useEffect(() => {
@@ -150,29 +151,29 @@ export function TalkMorphs({ turns }: { turns: TalkTurns }) {
     const next = () => {
       timer = window.setTimeout(next, REST_MS);
       if (fades.moving) return;
-      while (left.length && ways.current.by.has(left[0].key)) left.shift();
+      while (left.length && ways.has(left[0])) left.shift();
       const m = left.shift();
       if (!m) {
         window.clearTimeout(timer);
         return;
       }
-      ways.current.by.set(m.key, madeOf(store.getState(), m, { opts, laidAt, style, style3d, curves: pushesShown(store) }));
+      ways.put(store.getState(), m, madeOf(store.getState(), m, { opts, laidAt, style, style3d, curves: pushesShown(store) }));
       again();
     };
     next();
     return () => void (timer !== null && window.clearTimeout(timer));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- laidAt: a layout at another zoom is the same drawing (utils/largeZoom)
-  }, [at, from, opts, style, style3d, store, fades]);
+  }, [at, from, opts, style, style3d, store, fades, ways]);
 
   // (drawn: those next, and those on their way still)
   const drawn = useRef<Morph[]>([]);
-  const near = presenting ? morphsNear(store.getState(), presenting).filter((m) => ways.current.by.get(m.key)) : [];
-  drawn.current = [...near, ...drawn.current.filter((m) => ways.current.by.get(m.key) && turns.isOn(m.a, m.b) && !near.some((n) => n.key === m.key))];
+  const near = presenting ? morphsNear(store.getState(), presenting).filter((m) => ways.made(m)) : [];
+  drawn.current = [...near, ...drawn.current.filter((m) => ways.made(m) && turns.isOn(m.a, m.b) && !near.some((n) => n.key === m.key))];
   useEffect(() => fades.on(() => !fades.moving && again()), [fades]);
   return (
     <>
       {drawn.current.map((m) => (
-        <OneTurn key={m.key} m={m} made={ways.current.by.get(m.key)!} turns={turns} style={style3d} />
+        <OneTurn key={m.key} m={m} made={ways.made(m)!} turns={turns} style={style3d} />
       ))}
     </>
   );

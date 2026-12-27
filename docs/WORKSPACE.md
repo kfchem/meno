@@ -3170,7 +3170,8 @@ below).
   left are what it is laid by now, and the number is theirs; of a chain,
   or with fewer than three pairs left, there is no number any more, and
   the chip says that it is kept as it lies. The structure stays where it is seen. The one the
-  others are on deleted: the others stay as they are, without a number.
+  others are on deleted: the others stay as they are, without a number, and
+  the chip says of each that it is kept as it lies.
   One left alone is a molecule as any other.
 - **Taken apart.** *Separate*, on their menu: each goes to the free place
   nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
@@ -3328,8 +3329,9 @@ same way.
   It is mirrored where that lies nearer, only where it has no mark a mirror
   would change: a wedge, a hash, a bold or dashed line, a double bond drawn
   to one side, a mark put by hand. A record sharing too little keeps the
-  file's orientation, and those after it line up on it. Of the ways a
-  symmetric core lies, the one that lies best, with what is outside it
+  file's orientation, and those after it line up on it. Of cores as large,
+  and the ways each lies, the one by which the fewest bonds change
+  (docs/PRESENTING.md, *Two structures*), then the one that lies best, with what is outside it
   nearest what is outside the other's, then the one that moves its atoms
   least, so a ring turns the least it can.
 - **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of and
