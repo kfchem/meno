@@ -50,12 +50,12 @@ describe("a table copied as text", () => {
   it("has a cell's quotes and line ends as a spreadsheet reads them, and its spaces kept", () => {
     const text = 'a "b"\u2028c\t"d"\t5" e\t f  g \n\t\u00a0\t<br>\t&amp;';
     expect(out(text).text).toBe('"a ""b""\nc"\t"""d"""\t5" e\t f  g \n\t\u00a0\t<br>\t&amp;');
-    expect(textPut(out(text).text)).toEqual({ text, grid: { head: 0 } });
-    expect(back(text)).toEqual({ text, grid: { head: 0 } });
+    expect(textPut(out(text).text)).toEqual({ text, grid: {} });
+    expect(back(text)).toEqual({ text, grid: {} });
   });
 
   it("has rows and columns with nothing in them, one row alone and one column alone", () => {
-    for (const [text, grid] of [["a\t\t\n\t\t\n\t\tb\n\t\t", { head: 0 }], ["a\tb", {}], ["a\n\nb", { head: 0 }]] as const) expect(back(text)).toEqual({ text, grid });
+    for (const text of ["a\t\t\n\t\t\n\t\tb\n\t\t", "a\tb", "a\n\nb"]) expect(back(text)).toEqual({ text, grid: {} });
   });
 
   it("says nothing of colours, typefaces and what a number is tied to", () => {

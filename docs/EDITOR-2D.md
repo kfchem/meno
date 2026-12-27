@@ -7027,14 +7027,11 @@ All hover-based, as above.
     the page's units, and goes with the letters as the style changes.
   - *Its lines*: over it, under its head and at its foot; round every cell;
     or none - *Lines* in its menu, one row that opens in place (*Three*,
-    *All*, *None*). A table pasted has a head only where its first row reads
-    otherwise than the rows beneath it (utils/headRow): in a column of
-    SMILES, one that is none, by the rule a list's heading is told by (*A
-    list of SMILES pasted*); else words over numbers, a word over formulas
-    and abbreviations, a word columns are headed with (Entry, Solvent, Yield)
-    where none beneath is one, or a row that alone is set bold. Where none of
-    these says so it has none, and no line under its first row; words over
-    words alike are told no other way. The default stands in one place (`DEFAULT_TABLE_LINES`).
+    *All*, *None*). The first row of a table pasted is
+    its head, unless a cell of it is data of the same kind as those beneath
+    it in that column - a SMILES over SMILES, a number, with its unit or
+    percent too, over numbers, a formula over formulas - and the row is not
+    alone set bold (utils/headRow). The default stands in one place (`DEFAULT_TABLE_LINES`).
     They are as wide as the bonds', in the labels' colour, drawn in WebGL
     beside the letters (components/TableRules2D), and lines in a picture.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the

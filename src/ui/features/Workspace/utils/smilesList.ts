@@ -79,7 +79,7 @@ function readCell(cell: string): Cell {
 const slipped = (word: string): boolean => looksLikeSmiles(word) && !plainlyNoSmiles(word) && !readsAsName(word) && !known(word);
 
 /** Whether a word is one chemists write that is no SMILES: a compound's name, formula or abbreviation, a condition, a peptide's letters - on one line, and no longer than a name is. */
-export const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByName(word) || !!abbreviationOf(word) || isConditionWord(word) || isPeptideLine(word) || isLetterLine(word) || !!formulaNotReadSaid(word));
+const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByName(word) || !!abbreviationOf(word) || isConditionWord(word) || isPeptideLine(word) || isLetterLine(word) || !!formulaNotReadSaid(word));
 
 /**
  * Whether a word that reads as a SMILES of `atoms` atoms is plainly one, and nothing a person writes for something else: of two atoms or

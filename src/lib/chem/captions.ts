@@ -574,6 +574,10 @@ function allFormula(units: readonly string[]): boolean {
   const said = units.filter((u) => /\p{L}/u.test(u));
   return said.length > 0 && units.length > 1 && said.some((u) => /^[\p{Lu}(]/u.test(u)) && said.every((u) => /^[\p{Lu}(]|\d$/u.test(u) || isName(u)) && formulaUnits(units);
 }
+/** Whether a word is a formula of two units or more, as words are set: NaH, PPh3, K2CO3 - not THF, and no SMILES. */
+export function isFormula(word: string, units: readonly string[] = captionUnits(word)): boolean {
+  return units.join("") === word && allFormula(units) && !isSmiles(word);
+}
 
 /**
  * How willingly a word is broken before each of its letters (the ranks above): first where a name is, or between two of its parts one of
@@ -591,7 +595,7 @@ function breakRanks(text: string): number[] {
     start += piece.length;
     if (i % 2 === 1 || !piece) return;
     const units = captionUnits(piece);
-    const formula = units.join("") === piece && allFormula(units) && !isSmiles(piece);
+    const formula = isFormula(piece, units);
     if (from > 0 && (formula || wasFormula)) ranks[from] = 0;
     wasFormula = formula;
     if (formula) {
