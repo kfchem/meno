@@ -37,6 +37,8 @@ export const DEFAULT_HISTORY_LIMIT = 1000;
 export const DEFAULT_HISTORY_BUDGET = 25_000_000;
 
 export type EditMeta = {
+  /** The state it makes has settled already (`DocumentOptions.settle`): made on a document forked from this one as it is (`fork`). */
+  settled?: true;
   /**
    * Edits sharing a key, close enough in time, collapse into a single undo
    * step — a drag or a run of typing should not need one undo per frame.
@@ -454,7 +456,7 @@ export function createDocument<T>(
       if (acting) ({ label, meta } = acting);
       let next = updater(present.state);
       if (Object.is(next, present.state)) return false;
-      if (options.settle) next = options.settle(next, present.state);
+      if (options.settle && !meta.settled) next = options.settle(next, present.state);
       if (meta.coalesceKey != null && meta.by == null && !acting && !meta.evenIfAlike && options.alike?.(next, present.state)) return false;
       next = lifted(next);
       reached(next);

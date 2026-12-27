@@ -9,6 +9,10 @@ import type { CipMarks } from "./cipMarks";
 /** How long the structure has to stay as it is before its R and S, E and Z are worked out again. */
 const SETTLE_MS = 150;
 
+/** The atoms of `model` with too many bonds, or a label's too few, as the page marks them - and what of it was read ahead of `model` being on the page. */
+export const valenceIn = (model: Model): ChemMarks["valence"] => marksOf(model, { short: true }).valence;
+export type ValenceAhead = { model: Model; valence: ChemMarks["valence"] | null };
+
 /**
  * The marks on a structure, as far as they are asked for: each atom with
  * more bonds than it can have, by Meno's own rule (`marksOf`), worked out
@@ -23,7 +27,7 @@ const SETTLE_MS = 150;
  * with the marks worked out after, all of them together, rather than some
  * at once from the earlier marks and the rest a moment later.
  */
-export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
+export function useChemMarks(model: Model, active: boolean, ahead?: { current: ValenceAhead | null }): ChemMarks | null {
   const { valenceWarnings } = useAppSettings((s) => s.chemistry);
   // (any R or S, E or Z asked for on the drawing)
   const stereoAsked = useMemo(() => model.atoms.some((a) => a.stereoShown) || model.bonds.some((b) => b.stereoShown), [model]);
@@ -36,7 +40,8 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
   const counted = useRef(model);
   if (!onlyMoved(counted.current, model)) counted.current = model;
   const bonded = counted.current;
-  const valence = useMemo(() => (wanted ? marksOf(bonded, { short: true }).valence : NO_MARKS.valence), [bonded, wanted]);
+  // (read before the drawing was put on the page: taken as it is)
+  const valence = useMemo(() => (!wanted ? NO_MARKS.valence : (ahead?.current?.model === bonded && ahead.current.valence) || valenceIn(bonded)), [bonded, wanted, ahead]);
 
   useEffect(() => {
     if (!cipWanted) return;

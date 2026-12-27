@@ -2930,6 +2930,81 @@ function otherBondsOf(atoms: readonly Atom[], bonds: readonly Bond[], reach: num
   };
 }
 
+/** Where a drawn sign is, and how far it reaches round there. */
+type Sign = { c: Vec2; r: number };
+
+/** The signs of `tail` - a charge, a radical's dots - as `item` has them. */
+function signsIn(item: TextItem, tail: readonly TextRun[], opts: LayoutOptions): Sign[] {
+  const runs = item.runs ?? [];
+  return placeLabel(item, opts.fontPx, labelSetOf(opts)).flatMap((run, k): Sign[] =>
+    !tail.includes(runs[k]) ? [] : [run.mark ? markCircle(run) : { c: { x: run.x + run.size * 0.5, y: run.y + run.size * MARK_MIDDLE }, r: run.size * 0.5 }],
+  );
+}
+
+/** What a sign may lie on that is no bond: the signs and the letters of the atoms about it. */
+type Taken = { signs: readonly Sign[]; letters: readonly (readonly Vec2[])[] };
+
+/** How much of it a sign at `c`, reaching `r`, lies on, `gap` round it: each sign as much as a bond's line would be, and letters less than the side of another metal charged alike (`toCharged`). */
+function covering({ signs, letters }: Taken, c: Vec2, r: number, gap: number): number {
+  const inside = (hull: readonly Vec2[]) => hull.length > 2 && new Set(hull.map((p, k) => Math.sign((hull[(k + 1) % hull.length].x - p.x) * (c.y - p.y) - (hull[(k + 1) % hull.length].y - p.y) * (c.x - p.x))).values()).size === 1;
+  return (
+    signs.filter((o) => ownMath.hypot(o.c.x - c.x, o.c.y - c.y) < o.r + r + gap).length +
+    (letters.some((hull) => inside(hull) || hull.some((p, k) => offLine(c, p, hull[(k + 1) % hull.length]) < r + gap)) ? 0.4 : 0)
+  );
+}
+
+/** An atom whose charge the drawing places (`buildTextLabels`): what is drawn of it, the first of them `at` its place among the labels, and the same with its charge kept off what is `taken`; none, one put by hand, which stays. */
+type Charged = { atom: Atom; of: number; at: number; tail: readonly TextRun[]; items: readonly TextItem[]; again: ((taken: Taken) => TextItem[]) | null };
+
+/**
+ * The atoms whose charge lies on another atom's charge or letters, by their place among the labels (`Charged.at`), each with what is drawn
+ * of it anew, its charge where it lies on none. Each charge is placed by its own atom's bonds and label, and two atoms may so send theirs
+ * to one place: the two N+'s of a cage drawn in space, one behind the other. They are gone through from left to right, whatever they are
+ * numbered, and once one is moved the other stays.
+ */
+function chargesApart(items: readonly TextItem[], charged: readonly Charged[], opts: LayoutOptions): Map<number, TextItem[]> {
+  const out = new Map<number, TextItem[]>();
+  if (opts.units !== "world" || !charged.length) return out;
+  // (each from left to right, with how far from its atom it may reach: only what is near a charge is looked at)
+  const byX = <T extends { x: number; y: number; reach: number }>(of: T[]) => {
+    const sorted = of.sort((p, q) => p.x - q.x || p.y - q.y);
+    const widest = sorted.reduce((far, o) => Math.max(far, o.reach), 0);
+    const near = (a: Atom, reach: number): T[] => {
+      let lo = 0;
+      for (let hi = sorted.length; lo < hi; ) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid].x < a.x - reach - widest) lo = mid + 1;
+        else hi = mid;
+      }
+      const found: T[] = [];
+      for (; lo < sorted.length && sorted[lo].x <= a.x + reach + widest; lo++) if (Math.max(Math.abs(sorted[lo].x - a.x), Math.abs(sorted[lo].y - a.y)) <= reach + sorted[lo].reach) found.push(sorted[lo]);
+      return found;
+    };
+    return { sorted, near };
+  };
+  const reach = (text: string) => (text.length + 3) * opts.fontPx;
+  const labels = byX(items.flatMap((t) => (t.atom != null && t.text.trim() ? [{ x: t.x, y: t.y, reach: reach(t.text), t }] : [])));
+  const all = byX(charged.map((q) => ({ x: q.atom.x, y: q.atom.y, reach: reach(q.items[0].text), q, signs: q.items.flatMap((t) => signsIn(t, q.tail, opts)) })));
+  for (const own of all.sorted) {
+    const { q } = own;
+    if (!q.again) continue;
+    const taken: Taken = {
+      signs: all.near(q.atom, own.reach).flatMap((o) => (o === own ? [] : o.signs)),
+      letters: labels.near(q.atom, own.reach).flatMap(({ t }) => (t.atom === q.of ? [] : labelHulls(t, opts.fontPx, labelSetOf(opts), false).map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + p.y }))))),
+    };
+    // (on it where their ink meets: the circle's line and the other's)
+    const on = (signs: readonly Sign[]) => signs.reduce((sum, { c, r }) => sum + covering(taken, c, r, opts.lineWidthPx), 0);
+    if (!on(own.signs)) continue;
+    const anew = q.again(taken);
+    const there = anew.flatMap((t) => signsIn(t, q.tail, opts));
+    // (nowhere clearer: left as it is)
+    if (on(there) >= on(own.signs)) continue;
+    own.signs = there;
+    out.set(q.at, anew);
+  }
+  return out;
+}
+
 /**
  * Whether a label's charge, set after it above the line, would sit on one of
  * its atom's bonds (widened by a double bond's lines, and the labels'
@@ -2948,13 +3023,7 @@ function tailClashes(
   toward: readonly Vec2[] = [],
 ): boolean {
   if (opts.units !== "world" || !ways.length) return false;
-  const set = labelSetOf(opts);
-  const runs = item.runs ?? [];
-  return placeLabel(item, opts.fontPx, set).some((run, k) => {
-    if (!tail.includes(runs[k])) return false;
-    const { c, r } = run.mark
-      ? markCircle(run)
-      : { c: { x: run.x + run.size * 0.5, y: run.y + run.size * MARK_MIDDLE }, r: run.size * 0.5 };
+  return signsIn(item, tail, opts).some(({ c, r }) => {
     if (toward.some((w) => w.x * (c.x - a.x) + w.y * (c.y - a.y) > 1e-6)) return true;
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
@@ -3026,6 +3095,8 @@ function besideVertex(
   /** The angle between two ways, 0 to pi. */
   const apart = (p: number, q: number) => Math.abs(p - q - 2 * Math.PI * Math.round((p - q) / (2 * Math.PI)));
   const angles = ways.map((w) => ownMath.atan2(w.dir.y, w.dir.x));
+  const lens = ways.map((w) => w.len).sort((p, q) => p - q);
+  const half = 0.42 * (lens[lens.length >> 1] ?? 1);
   for (let k = 0; k < 24; k++) {
     const t = k * 15 * deg;
     const room = angles.reduce((least, u) => Math.min(least, apart(t, u)), 90 * deg);
@@ -3035,7 +3106,7 @@ function besideVertex(
     let more = 0;
     if (covers) {
       const d = { x: ownMath.cos(t), y: ownMath.sin(t) };
-      const close = reach ? reach(d) : 0;
+      const close = reach ? reach(d) : half;
       covered = covers(d, close);
       for (const m of covered >= 1 ? farther : []) {
         // (nearer the atom at a bond's other end, it would read as that one's)
@@ -3053,10 +3124,9 @@ function besideVertex(
       bestMore = more;
     }
   }
-  const lens = ways.map((w) => w.len).sort((p, q) => p - q);
   const dir = { x: ownMath.cos(best), y: ownMath.sin(best) };
   // (beside a label, clear of its letters: `reach` says how far they go that way)
-  const out = reach ? reach(dir) + bestMore : 0.42 * (lens[lens.length >> 1] ?? 1);
+  const out = reach ? reach(dir) + bestMore : half;
   return {
     x: a.x + out * ownMath.cos(best),
     y: a.y + out * ownMath.sin(best),
@@ -3249,7 +3319,8 @@ export function buildTextLabels(
       );
   // (as far as a charge set beside a label of a few letters can reach)
   const othersOf = otherBondsOf(atoms, bonds, 4 * opts.fontPx);
-  const out: TextItem[] = [];
+  let out: TextItem[] = [];
+  const charged: Charged[] = [];
   for (let i = 0; i < atoms.length; i++) {
     const a = atoms[i];
     // A carbon with no bonds has nothing to stand for it but its label: ACS
@@ -3270,22 +3341,21 @@ export function buildTextLabels(
     const nudged = a.chargeAt ?? null;
     /** A label as it is drawn, its charge, `tail`, in it or beside it. */
     const push = (given: TextItem, tail: readonly TextRun[]) => {
+      const items = labelled(given, tail);
+      if (tail.length) charged.push({ atom: a, of: i, at: out.length, tail, items, again: nudged ? null : (taken) => labelled(given, tail, taken) });
+      out.push(...items);
+    };
+    /** The same, its charge kept off what is `taken`, where some of that is where it would go. */
+    const labelled = (given: TextItem, tail: readonly TextRun[], taken?: Taken): TextItem[] => {
       const others = tail.length > 0 && !nudged && opts.units === "world" ? othersOf(i) : [];
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
       const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i)));
-      if (!clash) {
-        out.push(item);
-        return;
-      }
+      const clash = tail.length > 0 && (!!nudged || !!taken || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i)));
+      if (!clash) return [item];
       const runs = (item.runs ?? []).filter((r) => !tail.includes(r));
       const bare = { ...item, runs, text: runs.map((r) => r.text).join("") };
-      out.push(bare);
-      if (nudged) {
-        out.push({ ...besideAt(a, nudged, [...tail], opts), markOf: i });
-        return;
-      }
+      if (nudged) return [bare, { ...besideAt(a, nudged, [...tail], opts), markOf: i }];
       const set = labelSetOf(opts);
       const size = opts.fontPx * set.subscriptSize;
       // (the marks are set centred where they go, side by side: a charge and
@@ -3305,7 +3375,7 @@ export function buildTextLabels(
         return { p: { x: a.x + w.dir.x * from, y: a.y + w.dir.y * from }, q: { x: a.x + w.dir.x * w.len, y: a.y + w.dir.y * w.len }, order: w.order };
       });
       const occupied = [...(ways.get(i) ?? []), ...(two?.sides ?? []).map((side) => ({ dir: unit[side], len: ways.get(i)?.[0]?.len ?? 1 }))];
-      out.push({
+      const beside = {
         ...besideVertex(
           a,
           occupied,
@@ -3320,17 +3390,28 @@ export function buildTextLabels(
             const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
             // (and on its own side of another metal charged as it is: a way toward that one after every clear way that is not, before one that covers a line)
             const toward = toCharged.get(i)?.some((w) => w.x * dir.x + w.y * dir.y > 1e-6) ? 0.5 : 0;
-            return toward + [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
+            const over = taken ? covering(taken, c, size * MARK_RADIUS + more, chargeRoom(opts, { order: 1 })) : 0;
+            return toward + over + [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
           },
         ),
         markOf: i,
-      });
+      };
+      return [bare, beside];
     };
     if (!show) {
       // A carbon drawn as its bonds' meeting carries its charge beside it,
       // where its bonds leave most room - above and to the right, if that
       // is free.
-      if (tail.length) out.push({ ...(nudged ? besideAt(a, nudged, tail, opts) : besideVertex(a, ways.get(i) ?? [], tail, opts)), markOf: i });
+      if (!tail.length) continue;
+      const r = opts.fontPx * labelSetOf(opts).subscriptSize * MARK_RADIUS;
+      const covers = (taken: Taken) => (dir: Vec2, far: number) => {
+        const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
+        return covering(taken, c, r, chargeRoom(opts, { order: 1 })) + othersOf(i).filter((o) => offLine(c, o.p, o.q) < r + chargeRoom(opts, o)).length;
+      };
+      const beside = (taken?: Taken): TextItem => ({ ...besideVertex(a, ways.get(i) ?? [], tail, opts, undefined, undefined, taken && covers(taken)), markOf: i });
+      const item = nudged ? { ...besideAt(a, nudged, tail, opts), markOf: i } : beside();
+      charged.push({ atom: a, of: i, at: out.length, tail, items: [item], again: nudged ? null : (taken) => [beside(taken)] });
+      out.push(item);
       continue;
     }
     // A label that is not an element: an Rgroup, an atom list, an
@@ -3451,6 +3532,14 @@ export function buildTextLabels(
       anchorRun: neighboursRight ? hydrogens.length + head.length : head.length,
       atom: i,
     }, tail);
+  }
+  // (and a charge that came to lie on another atom's, or on its letters, set where it lies on none)
+  const anew = chargesApart(out, charged, opts);
+  if (anew.size) {
+    const items = new Map(charged.map((q) => [q.at, q.items.length]));
+    const parts: TextItem[] = [];
+    for (let k = 0; k < out.length; k += items.get(k) ?? 1) parts.push(...(anew.get(k) ?? out.slice(k, k + (items.get(k) ?? 1))));
+    out = parts;
   }
   // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
   return atoms.some((a) => a.weight === "bold") ? out.map((t) => (atoms[t.atom ?? t.markOf ?? -1]?.weight === "bold" ? boldLabel(t) : t)) : out;

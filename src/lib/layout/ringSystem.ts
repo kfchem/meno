@@ -1572,10 +1572,10 @@ function regularFit(
   known: readonly (readonly [number, Point])[],
   scaleWithin: readonly [number, number] = [0, Infinity],
 ): { place: (k: number) => Point; error: number } {
-  const r = radius(n);
   let best: { place: (k: number) => Point; error: number } | null = null;
-  for (const way of [1, -1]) {
-    const ideal = (k: number) => scale(dir((way * k * 2 * Math.PI) / n), r);
+  for (const way of [1, -1] as const) {
+    const corners = cornersOf(n, way);
+    const ideal = (k: number) => corners[k];
     const ci = centroid(known.map(([k]) => ideal(k)));
     const cp = centroid(known.map(([, p]) => p));
     let dotSum = 0;
@@ -1590,12 +1590,25 @@ function regularFit(
     }
     const k0 = Math.min(scaleWithin[1], Math.max(scaleWithin[0], ownMath.hypot(dotSum, crossSum) / (norm2 || 1)));
     const turn = ownMath.atan2(crossSum, dotSum);
-    const place = (k: number) => add(cp, scale(rotateBy(sub(ideal(k), ci), turn), k0));
+    const [cos, sin] = [ownMath.cos(turn), ownMath.sin(turn)];
+    const place = (k: number) => {
+      const p = sub(ideal(k), ci);
+      return add(cp, scale({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }, k0));
+    };
     const error = known.reduce((sum, [k, p]) => sum + ownMath.sq(dist(place(k), p)), 0);
     if (!best || error < best.error) best = { place, error };
   }
   return best!;
 }
+
+/** The corners of the regular polygon of `n` sides a bond long about the origin, one way round or the other: each kept, asked at every step of an easing. */
+function cornersOf(n: number, way: 1 | -1): readonly Point[] {
+  const key = way * n;
+  let at = corners.get(key);
+  if (!at) corners.set(key, (at = Array.from({ length: n }, (_, k) => scale(dir((way * k * 2 * Math.PI) / n), radius(n)))));
+  return at;
+}
+const corners = new Map<number, readonly Point[]>();
 
 /**
  * A ring system whose rings came out bent - pulled this way and that by
@@ -1712,12 +1725,15 @@ function easeRings(
       add2(a, scale(d, f), 0.3);
       add2(b, scale(d, -f), 0.3);
     }
+    const at = atoms.map((a) => pos.get(a)!);
     for (let i = 0; i < atoms.length; i++) {
       for (let j = i + 1; j < atoms.length; j++) {
+        // (further apart one way alone: most are)
+        if (Math.abs(at[i].x - at[j].x) > 0.86 || Math.abs(at[i].y - at[j].y) > 0.86) continue;
         const a = atoms[i];
         const b = atoms[j];
         if (mol.neighbours[a].includes(b)) continue;
-        const d = sub(pos.get(b)!, pos.get(a)!);
+        const d = sub(at[j], at[i]);
         const l = len(d);
         if (l >= 0.85 || l < 1e-9) continue;
         const f = (l - 0.85) / l / 2;

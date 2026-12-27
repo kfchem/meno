@@ -14,6 +14,7 @@ import PagePolys, { type PagePoly } from "./PagePolys";
 import PageShapes, { PAGE_GL_ORDER } from "./PageShapes";
 import PageTexts from "./PageTexts";
 import type { Shape } from "./shapes";
+import { seenBox, type SeenBox } from "../components/keepInView";
 import type { PageText } from "./texts";
 
 /** What the page's hover tip says (components/PageTip), and the middle and size of what it is about, in the page's units. */
@@ -27,8 +28,11 @@ export type PageTipAt = TipAt;
  */
 export type Drawn = { shapes: readonly Shape[]; texts: readonly PageText[]; icons?: readonly PageIcon[]; polys?: readonly PagePoly[]; regions?: readonly Region[]; tip?: PageTipAt };
 
-/** How the page is seen as a thing is drawn: its zoom, and the screen's device pixels to its own - what lays a chip's bars on whole device pixels. */
-export type PageView = { zoom: number; dpr: number };
+/**
+ * How the page is seen as a thing is drawn: its zoom, and the screen's device pixels to its own - what lays a chip's bars on whole device
+ * pixels -, and what of the page is in view (`seen`), for what finds its room in it as it opens: a view moved draws nothing again.
+ */
+export type PageView = { zoom: number; dpr: number; seen?: SeenBox | null };
 
 /**
  * Where what is raised is drawn among the page's WebGL - an opened chip -
@@ -85,7 +89,7 @@ const at = new THREE.Vector3();
  * moved, or one has come or gone; those that work the page faded out while a talk is given, and back after.
  */
 export default function PagePlaced({ children }: { children?: ReactNode }) {
-  const { camera, invalidate, gl } = useThree();
+  const { camera, invalidate, gl, size } = useThree();
   const view = useRef<PageView>({ zoom: 1, dpr: 1 });
   const placed = useRef(new Map<string, Placed>());
   const where = useRef(new Map<string, { x: number; y: number }>());
@@ -146,10 +150,11 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
     const regions: Region[] = [];
     const handlers = new Map<string, HitHandlers>();
     let tip: PageTipAt | null = null;
+    const now: PageView = { ...view.current, seen: seenBox(camera as THREE.OrthographicCamera, size.width, size.height, 0) };
     for (const [key, p] of placed.current) {
       const w = where.current.get(key);
       if (!w) continue;
-      const d = p.draw(w, view.current);
+      const d = p.draw(w, now);
       const fade = p.control ? controls.current : 1;
       if (fade <= 0) continue;
       const faded = <T extends { opacity?: number }>(x: T): T => (fade < 1 ? { ...x, opacity: (x.opacity ?? 1) * fade } : x);

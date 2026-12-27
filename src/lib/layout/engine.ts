@@ -32,7 +32,7 @@ import {
 } from "./assemble";
 import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreAtLeast, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
 import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -64,6 +64,7 @@ import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo"
 import { facesKept, facesOf } from "./facesKept";
 import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, twiceOrder, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
+import { drawingText } from "./sameDrawing";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
@@ -887,6 +888,21 @@ function bestFirst(
 const rules = { on: true, engaged: false };
 
 /**
+ * What has been worked out in the layout being made (`laidOutKeepingToday`), by input and by a text that says all it goes by: a drawing
+ * made by the rules and today's go the same way but for their choices, and what is the same in both is worked out once.
+ */
+let workedOut: Map<LayoutInput, Map<string, unknown>> | null = null;
+
+/** What `work` gives, or what it gave where the same was worked out before (`workedOut`); null `text`, what is not to be told. */
+function workedOutOnce<T>(input: LayoutInput, text: string | null, work: () => T): T {
+  if (!workedOut || text === null) return work();
+  let of = workedOut.get(input);
+  if (!of) workedOut.set(input, (of = new Map()));
+  if (!of.has(text)) of.set(text, work());
+  return of.get(text) as T;
+}
+
+/**
  * `input` laid out by those rules - and, where they took part, by today's
  * choices as well, the drawing they make kept only where it is no worse
  * than today's on anything a reader cannot miss - a centre no longer shown
@@ -896,14 +912,17 @@ const rules = { on: true, engaged: false };
  */
 function laidOutKeepingToday(input: LayoutInput): Layout2D {
   const was = { ...rules };
+  const before = workedOut;
   rules.on = true;
   rules.engaged = false;
+  workedOut = new Map();
   try {
     const fresh = layoutInOrder(input);
     if (!rules.engaged) return fresh;
     rules.on = false;
     return keptOrToday(input, fresh, layoutInOrder(input));
   } finally {
+    workedOut = before;
     rules.on = was.on;
     rules.engaged = was.engaged;
   }
@@ -1752,6 +1771,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (`turnedApart`, joinedCages.ts), and those two drawn so in every frame, not chosen among again. Bond by bond in the order of the
   // atoms, which is the molecule's own (`layout2D`); a system turned for one bond is held as it is for the next ([3]staffane's middle
   // cage, its two neighbours turned to it).
+  let turnedApartHere = false;
   if (rules.on && turningApart.on) {
     const held = new Set<number>();
     for (const { a, b } of mol.bonds) {
@@ -1797,6 +1817,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         held.add(i);
       }
       rules.engaged = true;
+      turnedApartHere = true;
     }
   }
   // what is measured as drawn in perspective: a cage, and a ring bound
@@ -1830,7 +1851,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // drawing that turns them syn is taken on the way)
   const [anti, across] = [antiKept(mol, sides), acrossKept(mol)];
   const keepsAnti = (pos: Grown) => anti(pos) && across(pos);
-  const kept = (score: Score): Score => (pos, under) => (keepsAnti(pos) ? score(pos, under) : Infinity);
+  const kept = (score: Score): Score => Object.assign((pos: Grown, under?: number) => (keepsAnti(pos) ? score(pos, under) : Infinity), { atLeast: score.atLeast });
   // (a flip mirrors a side across a bond's line, which would tip a cage over)
   const flips = flippable(mol, sides).filter(([a, b]) => {
     const beyondB = sides.get(`${a}>${b}`) ?? 0;
@@ -1989,6 +2010,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     }
     return best;
   };
+  // (how the drawing stands so far, as a text: how it was asked for, and the shape chosen for each system - all that the steps below go
+  // by, so that a step on the same places is the same step, `workedOutOnce`; null for one with systems opened, or drawn once more)
+  const shaped: string[] = [];
+  const asked = redo.opened || pickedBefore ? null : JSON.stringify([inside.on, turnedApartHere, redo.sugarsFlat, redo.asked, [redo.alone, redo.flat, redo.solid, redo.whole].map((set) => [...set].sort((p, q) => p - q))]);
+  const standing = (step: string) => asked && `${step} ${asked} ${shaped.join(",")}`;
   // a macrocycle's shape chosen for what hangs from it: each shape offered
   // tried, grown in every frame, and the best kept
   mol.systems.forEach((sys, i) => {
@@ -2013,11 +2039,17 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const swapsHere = swaps.filter(([a]) => here.has(a));
     // (each shape judged as it will be drawn: with a ring drawn with a bridge across it, no bond drawn longer - `drawnAcross`)
     const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
+    // (two ways round a metal may be one drawing, but for which of two like ligands is where: drawn and set right once, the first)
+    const roundMetal = !cageViews.has(i) && !openFlats.has(i) && !!metalHub(mol, sys.rings.map((r) => mol.rings[r]));
     // (a system drawn by its forms: its drawings ranked by the whole drawing with what hangs from it - what it misreads, its faults
     // (cageForms `formFaults`), its crossings - then by how near it lies to the solid)
     const ranked: { v: number; misread: number; faults: number; crossings: number; cost: number; restUp: boolean }[] = [];
+    const waysSeen = new Set<string>();
     for (let v = 0; v < count; v++) {
       setVariant(i, v);
+      const wayRound = roundMetal ? drawingText({ mol, piece: sys.atoms, pos: local.get(i)!, depths: () => [], held: () => "" }, true) : null;
+      if (wayRound !== null && waysSeen.has(wayRound)) continue;
+      if (wayRound !== null) waysSeen.add(wayRound);
       // (measured as this one is drawn: a cage's depth is its view's)
       const draft = scorer(mol, piece, depth, measured, 0, false);
       const score = kept(draft);
@@ -2031,11 +2063,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // way round that crowds them least won over one that reads better
       // turned, Krische's catalyst's)
       const hubs = mol.systems[i].atoms.some((a) => isMetal(mol.el[a])) ? bladeHubs(mol, piece) : [];
-      const grown = framesFor(mol, piece)
+      const best3 = () => framesFor(mol, piece)
         .flatMap((frame) => {
           const { L, H } = setUp(frame);
           const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
-          const out = [{ pos, score: score(pos), scoreOf: score }];
+          const out = [{ pos, score: score(pos), scoreOf: score, lift: new Map<number, number>() }];
           const crowded = hubs.length ? clashing(mol, piece, pos) : new Set<number>();
           if (hubs.some((hub) => hub.rings.some((c) => sideAtoms(mol, hub.x, c).some((v) => crowded.has(v))))) {
             for (const phi of PROPELLER) {
@@ -2046,20 +2078,26 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
               const q = [...measured];
               for (const [v, l] of lift) [d[v], q[v]] = [l, true];
               const turned = kept(scorer(mol, piece, d, q, 0, false));
-              out.push({ pos: trial, score: turned(trial), scoreOf: turned });
+              out.push({ pos: trial, score: turned(trial), scoreOf: turned, lift });
             }
           }
           return out;
         })
-        .sort(bestFirst(mol, piece));
-      for (const top of grown.slice(0, piece.length <= 60 ? 3 : 1)) {
-        const score = top.scoreOf;
-        const better = improve(mol, top.pos, top.score, flipsHere, sides, score, false, swapsHere);
+        .sort(bestFirst(mol, piece))
+        .slice(0, piece.length <= 60 ? 3 : 1)
+        .map((top) => ({ better: improve(mol, top.pos, top.score, flipsHere, sides, top.scoreOf, false, swapsHere), score: top.scoreOf, lift: top.lift }));
+      for (const { better, score, lift } of workedOutOnce(input, standing(`grown ${i} ${v}`), best3)) {
         // (a cage's textbook view kept unless another reads clearly better:
         // camphor as it is always drawn, not the other way round)
         // (views as good by the system's own measure go to what hangs from them)
         const views = cageViews.get(i);
-        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair, lengthsHeld, undefined, lengthsHeld);
+        // (all it is set right and measured by: each atom's depth, with its blade's, and what is held)
+        const held = (a: number) => [measured[a], fixed([a]), onChair.has(a)].map(Number).join("");
+        const text = drawingText({ mol, piece, pos: better.pos, depths: (a) => [depth[a], lift.get(a)], held }, roundMetal);
+        const done = workedOutOnce(input, text && standing(`set right ${i} ${roundMetal ? Math.round(better.score * 1e6) : v} ${text}`), () => {
+          const right = untangle(mol, piece, better.pos, better.score, score, fixed, onChair, lengthsHeld, undefined, lengthsHeld);
+          return { ...right, m: draft.metrics(right.pos) };
+        });
         const rule = views?.[v].rule;
         if (rule) {
           const pos = restOfGroups(i, piece, done.pos, flipsHere, rule);
@@ -2090,7 +2128,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         // bound face-on set right after this, turned as a propeller's
         // blades, so that a fault here says nothing of the drawing it
         // becomes - PdCl2(dppf)'s)
-        const m = draft.metrics(done.pos);
+        const m = done.m;
         const f = !rules.on ? 0 : etaOf.has(i) || unitOf.has(i) ? MISSTATES * m.wrongDoubles : flawsIn(m);
         // (only where clearly better: whatever is tried here - a
         // macrocycle's shapes, a cage's views, the spins of a ring bound
@@ -2116,6 +2154,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     } else if (best !== today) rules.engaged = true;
     if (shapes < 2 && best !== shapes && initial) local.set(i, initial);
     else setVariant(i, best);
+    shaped.push(`${i}:${best}`);
   });
 
   // the drawing each system ended up as
@@ -2190,8 +2229,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const crowding = level && crowdingProlines(mol, piece, level.chain);
     const sided = facing.filter((ring) => piece.includes(ring[0])).map((ring) => ({ ring, laid: local.get(mol.systemOf[ring[0]])! }));
     const away = (pos: Grown) => sided.filter(({ ring, laid }) => turnedOver(ring, laid, (a) => pos.get(a)!)).length;
-    const faced: (score: Score) => Score = sided.length ? (score) => (pos, under) => score(pos, under) + TURNED_AWAY * away(pos) : (score) => score;
-    const weighed = (score: Score) => kept(faced(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score));
+    const faced: (score: Score) => Score = sided.length ? (score) => withMore(score, (pos) => TURNED_AWAY * away(pos)) : (score) => score;
+    const weighed = (score: Score) => kept(faced(crowding ? withMore(score, (pos) => SCORE_WEIGHTS.clashes * crowding(pos)) : score));
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -2352,19 +2391,35 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return firstAndLaid(rowsHere, steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece, lactonesHere))), piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
     const opening = pickedBefore ? undefined : ringsOpened;
+    // (a drawing of the piece as it stands before a step, for `workedOutOnce`: its places, its blades' depths, which way round its frame)
+    const textOf = (step: string, cand: { pos: Grown; m: Measures; mirrored: boolean }) => {
+      const text = drawingText({ mol, piece, pos: cand.pos, depths: (a) => [depth[a], cand.m.lift?.get(a)], held: () => "" }, false);
+      return text && standing(`${step} ${cand.mirrored} ${text}`);
+    };
     const set = steroidsLaid(
       steroidsHere,
       finalists
         .map((cand, k) => {
-          const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds, opening);
-          const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opening, lengthsHeld);
-          return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
+          const done = workedOutOnce(input, textOf("rejoined", cand), () => {
+            const opened = opening && new Set<number>();
+            const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds, opened);
+            const right = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opened, lengthsHeld);
+            return { ...right, flaws: cand.m.flaws(right.pos), opened: [...(opened ?? [])] };
+          });
+          for (const a of done.opened) opening?.add(a);
+          return { pos: done.pos, score: done.score, flaws: done.flaws, m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
         })
         .sort(bestFirst(mol, piece, lactonesHere)),
     );
     // (each set right to the end - its sugars faced, room made for its
     // H's and names, its fans settled)
     const finish = (cand: (typeof set)[number]) => {
+      const { pos, score, drafted } = workedOutOnce(input, textOf("finished", cand), () => finishedOf(cand));
+      // (its own places: what is done to them after is not done to what is kept)
+      const own = new Map(pos);
+      return { pos: own, score, m: cand.m, mirrored: cand.mirrored, drafted: drafted === pos ? own : new Map(drafted), k: cand.k };
+    };
+    const finishedOf = (cand: (typeof set)[number]) => {
       const { scoreH, scoreFan, scoreRoom } = cand.m;
       const sugared = faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides, holds);
       // (a cyclic peptide's aromatic side chains laid square, and its side chains that meet turned apart)
@@ -2375,7 +2430,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti, marksAt);
       // (and a steroid's C-18 and C-19 kept straight up: a fault by one cleared by moving what crowds it - `roomAtAngular`)
       const roomed = steroidsHere.length ? roomAtAngular(mol, steroidsHere, apart.pos, scoreRoom, finished, holds, ringOpener(mol, piece)) : apart.pos;
-      const faced = { pos: roomed, score: roomed === apart.pos ? apart.score : scoreH(roomed), m: cand.m, mirrored: cand.mirrored };
+      const faced = { pos: roomed, score: roomed === apart.pos ? apart.score : scoreH(roomed) };
       // (the drawing as it stands before room is made for labels: what sets
       // it square, below - a label's bond turned to clear another's ink does
       // not turn the whole)
@@ -2418,7 +2473,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
       for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restWithRoom(si, piece, settled, flipsHere, rule);
-      return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted, k: cand.k };
+      return { pos: settled, score: scoreH(settled), drafted };
     };
     // (where they differ in what they misstate or in faults, each finished
     // and those with the fewest flaws kept, whatever else they cost - a
@@ -4579,6 +4634,7 @@ function rejoin(
   // round at a time (`bestMove`)
   for (let round = 0; round < MOVE_ROUNDS; round++) {
     const best = bestMove(order);
+    const tried: { trial: Grown; key: MoveKey }[] = [];
     for (const [a, b] of joins) {
       for (const [from, to] of [
         [a, b],
@@ -4619,13 +4675,12 @@ function rejoin(
               for (const v of beyond) trial.set(v, mirror(trial.get(v)!, p0, p1));
             }
             turnSide(trial, group, trial.get(pivot)!, (t * Math.PI) / 180);
-            if (!opened && opens(pos, trial).length) continue;
-            const s = score(trial, Math.min(current - 1e-6, best.under()));
-            if (s < current - 1e-6) best.offer(trial, s, { kind: (mirrored ? 2 : 0) + (pivot === from ? 0 : 1), atoms: [from, to], step: turnStep(t) });
+            tried.push({ trial, key: { kind: (mirrored ? 2 : 0) + (pivot === from ? 0 : 1), atoms: [from, to], step: turnStep(t) } });
           }
         }
       }
     }
+    offerBest(best, tried, current, score, opened ? undefined : (trial) => !opens(pos, trial).length);
     const found = best.found();
     if (!found) break;
     for (const a of opened ? opens(pos, found.pos) : []) opened!.add(a);
@@ -4638,12 +4693,23 @@ function rejoin(
 /** What a name's letters running into something count for while a layout sets its parts (metrics' `nameRoom`). */
 const NAME_ROOM_FIRST = 0.3;
 
+/** The bonds of a piece, each by its two atoms, in the molecule's order: kept with the piece, asked at every step that sets it right. */
+function bondsIn(mol: Molecule, piece: readonly number[]): readonly [number, number][] {
+  let of = bondsOfPieces.get(mol);
+  if (!of) bondsOfPieces.set(mol, (of = new Map()));
+  let bonds = of.get(piece);
+  if (!bonds) {
+    const here = new Set(piece);
+    of.set(piece, (bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => here.has(a))));
+  }
+  return bonds;
+}
+const bondsOfPieces = new WeakMap<Molecule, Map<readonly number[], readonly [number, number][]>>();
+
 /** Atoms in the way of each other: on top of one another, on a bond, at the ends of crossing bonds, or under a name's letters. */
 function clashing(mol: Molecule, piece: number[], pos: Grown): Set<number> {
   const out = new Set<number>();
-  const bonds = [...mol.bondIndex.keys()]
-    .map((k) => k.split(",").map(Number) as [number, number])
-    .filter(([a]) => pos.has(a));
+  const bonds = bondsIn(mol, piece);
   // (a ring bound face-on and its star - and so its metal's bond to the
   // star - are meant to lie over each other)
   const together = (a: number, b: number) =>
@@ -4654,8 +4720,12 @@ function clashing(mol: Molecule, piece: number[], pos: Grown): Set<number> {
     for (let j = i + 1; j < piece.length; j++) {
       const a = piece[i];
       const b = piece[j];
+      const p = pos.get(a)!;
+      const q = pos.get(b)!;
+      // (further apart one way alone: most are)
+      if (Math.abs(p.x - q.x) > 0.81 || Math.abs(p.y - q.y) > 0.81) continue;
       if (mol.neighbours[a].includes(b) || together(a, b)) continue;
-      const d = dist(pos.get(a)!, pos.get(b)!);
+      const d = dist(p, q);
       // labels need more room than bare carbons
       const labelled = mol.el[a] !== "C" && mol.el[b] !== "C";
       if (d < 0.6 || (labelled && d < 0.8)) out.add(a).add(b);
@@ -4663,13 +4733,14 @@ function clashing(mol: Molecule, piece: number[], pos: Grown): Set<number> {
   }
   for (let i = 0; i < bonds.length; i++) {
     const [a, b] = bonds[i];
+    const p = pos.get(a)!;
+    const q = pos.get(b)!;
     for (let j = i + 1; j < bonds.length; j++) {
       const [c, d] = bonds[j];
       if (a === c || a === d || b === c || b === d) continue;
-      if ([a, b].some((u) => [c, d].some((v) => together(u, v)))) continue;
-      if (segmentsCross(pos.get(a)!, pos.get(b)!, pos.get(c)!, pos.get(d)!)) {
-        out.add(a).add(b).add(c).add(d);
-      }
+      if (!segmentsCross(p, q, pos.get(c)!, pos.get(d)!)) continue;
+      if (together(a, c) || together(a, d) || together(b, c) || together(b, d)) continue;
+      out.add(a).add(b).add(c).add(d);
     }
   }
   for (const [a, hits] of namesInTheWay(mol, piece, pos)) {
@@ -4887,7 +4958,31 @@ function stereoScore(
 }
 
 /** A drawing's score; where only one under `under` is of use, one that is not may come out as any other number that is not (`scoreUnder`). */
-type Score = (pos: Grown, under?: number) => number;
+type Score = ((pos: Grown, under?: number) => number) & {
+  /** What a drawing's score is no less than, quickly read (`scoreAtLeast`): of many moves, the likeliest first, and those it rules out not scored. */
+  atLeast?: (pos: Grown) => number;
+};
+
+/** `score` with `more` to it, never less than nothing. */
+const withMore = (score: Score, more: (pos: Grown) => number): Score =>
+  Object.assign((pos: Grown, under?: number) => score(pos, under) + more(pos), { atLeast: score.atLeast });
+
+/**
+ * The best of the moves tried in a round (`bestMove`) under `current`: those that leave the fewest of the faults known first, so that the
+ * rest are measured against a good one, and those whose faults left there show them no better not measured at all. `taken`, what a move
+ * must pass besides.
+ */
+function offerBest(best: ReturnType<typeof bestMove>, tried: readonly { trial: Grown; key: MoveKey }[], current: number, score: Score, taken?: (trial: Grown) => boolean): void {
+  const under = () => Math.min(current - 1e-6, best.under());
+  const least = tried.map(({ trial }) => score.atLeast?.(trial) ?? 0);
+  for (const k of [...least.keys()].sort((p, q) => least[p] - least[q])) {
+    if (least[k] >= under() + AS_GOOD) return;
+    const { trial, key } = tried[k];
+    if (taken && !taken(trial)) continue;
+    const s = score(trial, under());
+    if (s < current - 1e-6) best.offer(trial, s, key);
+  }
+}
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
 type Measures = {
@@ -4930,7 +5025,7 @@ export function untangle(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean = () => false,
   /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
   held: ReadonlySet<number> = new Set(),
@@ -4942,7 +5037,7 @@ export function untangle(
 ): { pos: Grown; score: number } {
   // (with no bond stretched, a pair of heavy atoms nearer than 0.75 bond weighs the more the nearer it lies - `nearShortfall`: a turn
   // that clears it is taken where a stretch would have cleared it - alpha-amanitin's methyl off its proline)
-  const judge = lengthsHeld ? (p: Grown) => score(p) + NEAR_HELD * nearShortfall(mol, piece, p) : score;
+  const judge: Score = lengthsHeld ? withMore(score, (p) => NEAR_HELD * nearShortfall(mol, piece, p)) : score;
   let pos = start;
   let current = lengthsHeld ? judge(start) : startScore;
   const acyclic = [...mol.bondIndex.entries()]
@@ -4986,6 +5081,7 @@ export function untangle(
       piece.some((v) => v !== o && !mol.neighbours[o].includes(v) && dist(pos.get(v)!, pos.get(o)!) < 0.6);
     const turnable = [...acyclic, ...carbonyls.filter(([, o]) => onAtom(o))];
     const best = bestMove(order);
+    const tried: { trial: Grown; key: MoveKey }[] = [];
     for (const [a, b] of turnable) {
       for (const [from, to] of [
         [a, b],
@@ -5018,12 +5114,11 @@ export function untangle(
         for (const [key, move] of moves) {
           const trial = new Map(pos);
           move(trial);
-          if (!opened && opens(pos, trial).length) continue;
-          const s = judge(trial);
-          if (s < current - 1e-6) best.offer(trial, s, key);
+          tried.push({ trial, key });
         }
       }
     }
+    offerBest(best, tried, current, judge, opened ? undefined : (trial) => !opens(pos, trial).length);
     const found = best.found();
     if (!found) break;
     for (const a of opened ? opens(pos, found.pos) : []) opened!.add(a);
@@ -7089,7 +7184,7 @@ export function scorer(
     const at = placed(pos);
     return scoreUnder(geometry(at), under, (cells) => readings(pos, at, cells));
   };
-  return Object.assign(score, { metrics, readings: (pos: Grown) => readings(pos) });
+  return Object.assign(score, { metrics, readings: (pos: Grown) => readings(pos), atLeast: (pos: Grown) => scoreAtLeast(geometry(placed(pos))) });
 }
 
 /** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */

@@ -186,6 +186,17 @@ describe("createDocument", () => {
     expect(doc.history().undoDepth).toBe(1);
   });
 
+  it("an edit that says its state has settled already is not settled again, and is a step like any", () => {
+    const seen: string[] = [];
+    const doc = createDocument<Doc>(initial, { settle: (next) => (seen.push(next.title), { ...next, title: next.title.toUpperCase() }) });
+    const copy = doc.fork();
+    copy.edit("name", (d) => ({ ...d, title: "one" }));
+    expect(doc.edit("name", () => copy.getState(), { settled: true })).toBe(true);
+    expect([doc.getState().title, seen, doc.history().undoLabel]).toEqual(["ONE", ["one"], "name"]);
+    doc.undo();
+    expect(doc.getState()).toEqual(initial);
+  });
+
   it("a joining edit is settled like any, and clears what was to redo", () => {
     const doc = createDocument<Doc>(initial, { settle: (next) => ({ ...next, title: next.title.toUpperCase() }) });
     doc.edit("one", (d) => ({ ...d, title: "a" }), gestureStep("g"));

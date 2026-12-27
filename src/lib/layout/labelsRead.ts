@@ -53,6 +53,32 @@ export function labelsLanding(
   return labelsLandingIn(drawnAtoms, drawnBonds, OPTIONS, id, within, of, onLabels);
 }
 
+/** A drawing's labels, and all it is drawn with. */
+type DrawnAs = { readonly labels: TextItem[]; readonly drawn: ReturnType<typeof buildAllPrimitives> };
+
+/** A drawing as `as` draws it: its labels and the rest each made once, when first asked for, and kept with the drawing, of which more than one thing is asked in turn. */
+function drawnIn(atoms: readonly Atom[], bonds: readonly Bond[], as: LayoutOptions): DrawnAs {
+  let of = drawnBefore.get(atoms);
+  if (!of || of.bonds !== bonds) drawnBefore.set(atoms, (of = { bonds, as: new Map() }));
+  let had = of.as.get(as);
+  if (!had) {
+    const tagged = bonds.map((b, k) => ({ ...b, color: tag(k) }));
+    let labels: TextItem[] | undefined;
+    let drawn: DrawnAs["drawn"] | undefined;
+    had = {
+      get labels() {
+        return (labels ??= buildTextLabels([...atoms], as, tagged));
+      },
+      get drawn() {
+        return (drawn ??= buildAllPrimitives([...atoms], tagged, as, ZOOM, this.labels));
+      },
+    };
+    of.as.set(as, had);
+  }
+  return had;
+}
+const drawnBefore = new WeakMap<readonly Atom[], { bonds: readonly Bond[]; as: Map<LayoutOptions, DrawnAs> }>();
+
 /** The same of a drawing as the page has it - `atoms` and `bonds` as it gives them to be drawn, at its own scale -, drawn as `as` says: the rest as `labelsLanding`. */
 export function labelsLandingIn(
   atoms: readonly Atom[],
@@ -63,9 +89,7 @@ export function labelsLandingIn(
   of?: ReadonlySet<number>,
   onLabels = LANDS_WITHIN,
 ): Set<string> {
-  const tagged = bonds.map((b, k) => ({ ...b, color: tag(k) }));
-  const labels = buildTextLabels([...atoms], as, tagged);
-  const drawn = buildAllPrimitives([...atoms], tagged, as, ZOOM, labels);
+  const { labels, drawn } = drawnIn(atoms, bonds, as);
   return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a1, b.a2] as const])), id, within, of, onLabels, as);
 }
 
@@ -111,7 +135,7 @@ export function labelsReadingOn(atoms: readonly Atom[], bonds: readonly Bond[], 
   const out = new Set<string>();
   const set = labelSetOf(as);
   const font = as.fontPx / NOMINAL_BOND_LENGTH;
-  const labels = buildTextLabels([...atoms], as, [...bonds]).flatMap((t) => (t.atom == null || t.beside ? [] : [{ atom: t.atom, lines: linesOf(t, as, set) }]));
+  const labels = drawnIn(atoms, bonds, as).labels.flatMap((t) => (t.atom == null || t.beside ? [] : [{ atom: t.atom, lines: linesOf(t, as, set) }]));
   const bound = new Set(bonds.flatMap((b) => [`${b.a1} ${b.a2}`, `${b.a2} ${b.a1}`]));
   const near = font * WORDS_APART;
   const high = font * labelFont(set.fontFamily).capHeight * (1 - LINES_SHARE);

@@ -12,7 +12,7 @@ import { pairingDrawn } from "../../../../lib/chem/arrangement";
 import type { Atom as Drawn, Bond as DrawnBond, LayoutOptions } from "../../../../lib/chem/layout2d";
 import { STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
 import { segmentsCross } from "../../../../lib/layout/geometry";
-import { LABEL_CLEARANCE, labelsLandingIn, labelsReadingOn, LANDS_WITHIN } from "../../../../lib/layout/labelsRead";
+import { LABEL_CLEARANCE, labelsLandingIn, labelsReadingOn } from "../../../../lib/layout/labelsRead";
 import { hydrogenSpot, isName, rowSideFree, type LabelSide } from "../../../../lib/layout/names";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
@@ -62,6 +62,49 @@ export const labelsClearAtMetals = (m: Model, style?: DrawingStyle, still = fals
 export function* labelsClearing(m: Model, style?: DrawingStyle, still = false): Steps<Model> {
   const metals = new Set(m.atoms.flatMap((a, i) => (isMetal(readAs(a)) ? [i] : [])));
   if (!metals.size) return m;
+  // (the same drawing cleared before, whatever its atoms are numbered: a complex put down is laid out once whole and once more as the key lays it out)
+  const place = new Map(m.atoms.map((a, i) => [a.id, i]));
+  const text = JSON.stringify([
+    m.atoms.map((a) => ({ ...a, id: 0 })),
+    m.bonds.map((b) => ({ ...b, id: 0, a: place.get(b.a), b: place.get(b.b), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => place.get(e)) } : {}) })),
+    style ?? null,
+    still,
+  ]);
+  let clear = cleared.get(text);
+  cleared.delete(text);
+  if (clear === undefined) {
+    const now = yield* clearing(m, metals, style, still);
+    clear = now === m ? null : now.atoms.map((a, i) => (a === m.atoms[i] ? null : { x: a.x, y: a.y, ...(a.reads ? { reads: a.reads } : {}) }));
+  }
+  cleared.set(text, clear);
+  for (const k of cleared.keys()) if (cleared.size > CLEARED_KEPT) cleared.delete(k);
+  if (!clear) return m;
+  return {
+    ...m,
+    atoms: m.atoms.map((a, i) => {
+      if (!clear[i]) return a;
+      const { reads: _reads, ...rest } = a;
+      return { ...rest, ...clear[i] };
+    }),
+  };
+}
+
+/**
+ * How near something else a label at a metal may come, in bond lengths, before the two read as joined: a pixel at the size a drawing
+ * prints, where a bond is 19 of them (14.4 points, 96 pixels to the inch) - DavePhos Pd G2's Cl, 0.027 from a corner of a cyclohexyl,
+ * read as bonded to it there.
+ */
+export const JOINED_WITHIN = 0.05;
+
+/** What the drawings cleared last came to, by all they are (`labelsClearing`): each atom that was moved or put to read another way, or null, none. */
+const cleared = new Map<string, readonly ({ x: number; y: number; reads?: LabelSide } | null)[] | null>();
+/** How many of them are kept: those of one complex put down. */
+const CLEARED_KEPT = 16;
+/** Lets go of them. */
+export const forgetCleared = (): void => cleared.clear();
+
+/** `labelsClearing` of a drawing with metals (`metals`, by their places), worked out. */
+function* clearing(m: Model, metals: ReadonlySet<number>, style: DrawingStyle | undefined, still: boolean): Steps<Model> {
   const place = new Map(m.atoms.map((a, i) => [a.id, i]));
   const next = m.atoms.map(() => [] as number[]);
   const join = (p: number, q: number) => {
@@ -90,7 +133,7 @@ export function* labelsClearing(m: Model, style?: DrawingStyle, still = false): 
   const near = (at: Placed, within: number, as: LayoutOptions): Lies[] => ours(at, labelsLandingIn(at, bonds, as, String, within, undefined, within));
   const readOn = (at: Placed, as: LayoutOptions): Lies[] => ours(at, labelsReadingOn(at, bonds, as));
   const lies = function* (at: Placed, as: LayoutOptions): Steps<Lies[]> {
-    const close = near(at, LANDS_WITHIN, as);
+    const close = near(at, JOINED_WITHIN, as);
     yield;
     return [...close, ...readOn(at, as)];
   };
@@ -149,7 +192,7 @@ export function* labelsClearing(m: Model, style?: DrawingStyle, still = false): 
       const close = near(at, LABEL_CLEARANCE, as).length;
       n += close;
       yield;
-      if (close && n < most) n += near(at, LANDS_WITHIN, as).length;
+      if (close && n < most) n += near(at, JOINED_WITHIN, as).length;
       if (n >= most) break;
     }
     return n;

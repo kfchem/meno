@@ -1784,7 +1784,11 @@ export async function cleanUp(
       const now = store.getState().model;
       const put = await inPageTurns(making, signal);
       const ahead = put.anew && put.anew.change.atoms.length >= WAY_LEAST ? store.getState().relayoutAhead?.(put.anew) : undefined;
-      if (ahead) await inPageTurns(ahead, signal);
+      if (ahead) {
+        await inPageTurns(ahead, signal);
+        // (put on in a turn of its own, not at the end of the last one of these)
+        await breath();
+      }
       await watched.free();
       if (signal.aborted) throw over();
       if (store.getState().model === now) return put;

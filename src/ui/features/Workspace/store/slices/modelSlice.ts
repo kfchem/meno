@@ -790,7 +790,7 @@ export const createModelSlice = (
     const { labels } = laid;
     const { model: before, sel } = get();
     const ready = madeAhead.get(laid);
-    const edited = doc.edit("clean up", (d) => (ready?.on === d ? ready.out : relaid(d, laid)));
+    const edited = ready?.on === doc.getState() ? doc.edit("clean up", () => ready.out, { settled: true }) : doc.edit("clean up", (d) => relaid(d, laid));
     if (!edited) return;
     if (labels.length) forgetDeleted(set);
     // (what it draws anew on what is selected, an H to carry a wedge, selected with it)
@@ -808,9 +808,12 @@ export const createModelSlice = (
     if (isWatched(doc)) {
       const model = yield* keepingAhead(on.model, made.model);
       if (model !== made.model) copy.edit("clean up", (d) => ({ ...d, model }), { joinTop: true, onto: made });
-      tellKept(on.model, copy.getState().model);
     }
-    const out = copy.getState();
+    yield;
+    // (settled as one edit of the page as it is, so that nothing is left to settle as it is put on)
+    const whole = doc.fork();
+    const out = doc.getState() === on && whole.edit("clean up", () => copy.getState()) ? whole.getState() : copy.getState();
+    if (isWatched(doc)) tellKept(on.model, out.model);
     yield;
     // (and as the page will draw it: utils/drawnAhead)
     const draw = drawnAheadOf(doc);

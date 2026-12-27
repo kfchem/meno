@@ -1528,7 +1528,10 @@ It is drawn out, its atoms and bonds, never left as a label (document
 - **With nothing selected, the group is put down at the pointer** as the
   molecule it makes with a hydrogen where it would be attached: Ph is
   benzene, *Ph · C6H6*; OMe methanol; *\*C(=O)C* acetaldehyde - laid out,
-  never over what is on the page, and selected, as a SMILES drawn is. A
+  never over what is on the page, and selected, as a SMILES drawn is. One
+  whose short name alone means another compound is that one, by its name:
+  TMS is tetramethylsilane, the reference of an NMR spectrum
+  (*tetramethylsilane · C4H12Si*); TES, TBS and TIPS are the silanes. A
   text that reads as a molecule too - a SMILES, CN; a name, DMF - is that
   molecule there, and an element's symbol alone is read as a SMILES, as
   before.
@@ -1875,8 +1878,9 @@ field, and what it reads a text as, are the same.
   among them, set apart by spaces or commas (`plainlyWords`); and a group's
   ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- (`ionOfGroup`) -,
   whose atom at the bond would have an electron unpaired nobody wrote. Another
-  group typed there is drawn whole, an H where its bond was: Ph benzene, TMS
-  trimethylsilane (`utils/grow` `groupRead`). A name with a
+  group typed there is drawn whole, an H where its bond was: Ph benzene, TES
+  triethylsilane - but TMS tetramethylsilane, which it means alone
+  (`utils/grow` `groupRead`). A name with a
   slip in it, and a SMILES with one, are said to be so, as ever.
 - Written as words typed on the page are (Settings, *Write words on the
   page as they are meant*): 60dc is 60 °C.
@@ -3637,7 +3641,12 @@ All hover-based, as above.
   hand put it, in a circle or plain. Beside the label it stands as near its
   atom, the way its bonds leave most room, as it is clear of the letters
   there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
-  of NMe3+ Cl- alike, whatever else the label says. One of more is plain in a label too:
+  of NMe3+ Cl- alike, whatever else the label says. Nor does it stand on
+  another atom's charge or letters: two atoms near each other may each send
+  theirs to one place - the two N+'s of Selectfluor, a cage drawn in space,
+  one before the other - and one of the two then goes where it is clear
+  (`chargesApart`), the first of them from the left, whatever the atoms are
+  numbered; one put by hand stays, and the others go round it. One of more is plain in a label too:
   SO42-, SO4 2-, PO3(2-), [SiF6]2- - and it, as the sign of an ion beside
   the group, is of the label's letters: a bond stops short of it, and it
   is not taken hold of. Of ions side by side - NMe3+ Cl- - each single charge
@@ -5712,6 +5721,13 @@ All hover-based, as above.
     deep), that corner stops on the head's edge. A head reaching back past
     the line's last corner takes the line's end at that corner. On the
     canvas, in a picture and in an Office copy alike.
+  - **Where a line turns**, any kind, dashed too: it is one width all the
+    way, however sharp the corner, and a double arrow's two lines are as
+    far apart. The corner is joined as the page's bonds are: round in a
+    style with round ends; in one with square ends mitred, and cut off
+    where it is sharper than 29 degrees (a mitre's point more than four
+    half widths out). Round the outside of a corner that sharp a double
+    arrow's outer line goes straight across, as far off as beside the arms.
   - **Dashed**, any kind - a line with a half head from a dash that runs
     into the head to a dash at its other end, so that no gap comes beside
     the head; **thin, regular or thick** - six tenths and

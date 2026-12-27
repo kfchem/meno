@@ -3,7 +3,7 @@ import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening
 import { useEditorStoreIfAny } from "../store";
 import { chipCopy, chipEnergies, chipSeen, isSingle, type ChipFacts } from "../utils/chipSaid";
 import { CHIP, CHIP_SHUT } from "../pageGl/chips";
-import { barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
+import { barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
 import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
 import type { PageView } from "../pageGl/PagePlaced";
 import { PAGE_PX } from "../utils/pageScale";
@@ -69,7 +69,7 @@ export function useFramesChip({
   on: HitHandlers;
   raised: boolean;
   zoomed: boolean;
-  /** How tall it is now, in page px: what goes under it on the page is that far down. */
+  /** How far down it reaches now from where it hangs, in page px: what goes under it on the page is that far down. */
   heightPx: number;
   /** In use: pointed at, opened, or its lines still going as it shuts - a single geometry's while it lingers too. */
   active: boolean;
@@ -192,10 +192,17 @@ export function useFramesChip({
     raised,
     seen: shown,
   };
-  const heightPx = says ? chipHeights(state).height : 0;
+  // (the room round it as it opens, which it keeps till it is shut: it stays by its molecule as the view moves)
+  const room = useRef<{ under: number; over: number } | null>(null);
+  if (!opened && !(read.grown > 0)) room.current = null;
+  if (room.current) state.room = room.current;
+  const heightPx = says ? chipHeights(state).height - chipRise(state) : 0;
   // (where it was last drawn: its bars and slider, for what a pointer over them or a drag along them is at)
   const last = useRef<LiveDrawn | null>(null);
-  const draw = (at: { x: number; y: number }, view: PageView) => (last.current = liveChip(state, at, view));
+  const draw = (at: { x: number; y: number }, view: PageView) => {
+    if (opened && !room.current && view.seen) state.room = room.current = { under: at.y - view.seen.y0, over: view.seen.y1 - at.y };
+    return (last.current = liveChip(state, at, view));
+  };
   const barsFrame = (x: number) => {
     const b = last.current?.bars;
     return b ? frameAtBars(b.laid, (x - b.left) / PAGE_PX) : null;

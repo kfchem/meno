@@ -645,7 +645,8 @@ describe("where a reaction arrow's line meets its head", () => {
     for (const [weight, inset] of [["thin", 0.2], [undefined, 0], [undefined, 0.2], [undefined, 0.5], ["thick", 0.2]] as const)
       for (let share = 0.1; share < 1.3; share += 0.05)
         for (const side of [1, -1]) {
-          const m = { ...meno, inset };
+          // (in a style of square ends, whose corner is a sharp one)
+          const m = { ...meno, inset, round: false };
           const s = sizes({ weight }, m, L);
           const form: ArrowForm = { kind: "equilibrium", weight, corners: [{ along: 1, across: side * share * s.h }] };
           const path = arrowPath(tail, point, form.corners);
@@ -681,6 +682,138 @@ describe("where a reaction arrow's line meets its head", () => {
           }
         }
     expect(tried).toBeGreaterThan(150);
+  });
+});
+
+describe("an arrow's line where it turns", () => {
+  const measures = { ...arrowMeasures(MENO, 1.8), inset: 0.2 };
+  const t = measures.thickness / 2;
+  const ARM = 9;
+  const inked = (pieces: P[][], p: P) => pieces.some((o) => inside(o, p));
+  const way = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+  /** Along x, then turned back on itself but for `angle` degrees between its arms, to the left or the right; and with two corners, on along x again. */
+  const bent = (angle: number, side: 1 | -1, two: boolean): P[] => {
+    const u = way(side * (180 - angle));
+    const corner = { x: ARM, y: 0 };
+    const second = { x: corner.x + u.x * ARM, y: corner.y + u.y * ARM };
+    return [{ x: 0, y: 0 }, corner, second, ...(two ? [{ x: second.x + ARM, y: second.y }] : [])];
+  };
+  const drawn = (path: P[], form: ArrowForm, m: ArrowMeasures) =>
+    arrowPieces(path[0], path[path.length - 1], { ...form, corners: path.slice(1, -1).map((c) => cornerAt(path[0], path[path.length - 1], c)) }, m);
+  const ANGLES = [10, 25, 45, 90, 135];
+  const SHAPES = ANGLES.flatMap((angle) => ([1, -1] as const).flatMap((side) => [false, true].map((two) => ({ angle, side, two }))));
+  /** How far `p` is from the line through `path`, and how far from its nearest corner. */
+  const off = (path: P[], p: P) => {
+    const d = path.slice(1).map((b, i) => {
+      const a = path[i];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      const s = Math.min(l, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l));
+      return Math.hypot(p.x - a.x - ((b.x - a.x) * s) / l, p.y - a.y - ((b.y - a.y) * s) / l);
+    });
+    return { line: Math.min(...d), corner: Math.min(...path.slice(1, -1).map((c) => Math.hypot(p.x - c.x, p.y - c.y))) };
+  };
+  /** Points beside each stretch of `path`, `cs` off its middle, from its start to its end but for `clear` of the arrow's own ends. */
+  const beside = (path: P[], cs: number[], clear: number) =>
+    path.slice(1).flatMap((b, i) => {
+      const a = path[i];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      const u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+      const [from, to] = [i ? 0 : clear, i < path.length - 2 ? l : l - clear];
+      return Array.from({ length: 60 }, (_, k) => from + ((to - from) * (k + 0.5)) / 60).flatMap((s) => cs.map((c) => ({ x: a.x + u.x * s - u.y * c, y: a.y + u.y * s + u.x * c })));
+    });
+  const ACROSS = [-3, -1.5, -1.05, -0.95, -0.5, 0, 0.5, 0.95, 1.05, 1.5, 3];
+
+  it.each(SHAPES)("is one width all the way at $angle degrees (side $side, two corners: $two), its corners round or sharp as its style's lines meet", ({ angle, side, two }) => {
+    const path = bent(angle, side, two);
+    for (const round of [true, false])
+      for (const form of [{}, { heads: 2 }, { heads: 0 }, { kind: "noReaction" }, { kind: "dipole" }] as ArrowForm[]) {
+        const pieces = drawn(path, form, { ...measures, round });
+        for (const p of beside(path, ACROSS.map((c) => c * t), 1.4)) {
+          const d = off(path, p);
+          // (a sharp corner's point is ink further out, and the cross of an arrow crossed out its own)
+          if (d.line > t && (form.kind === "noReaction" || (!round && d.corner < 4 * t))) continue;
+          expect(inked(pieces, p), JSON.stringify({ round, form, p })).toBe(d.line < t);
+        }
+      }
+  });
+
+  it.each(SHAPES)("is round about each corner where the page's lines meet round, at $angle degrees (side $side, two corners: $two), a dash that turns there too", ({ angle, side, two }) => {
+    const path = bent(angle, side, two);
+    const about = (c: P, r: number) => Array.from({ length: 72 }, (_, k) => ({ x: c.x + r * way(k * 5).x, y: c.y + r * way(k * 5).y }));
+    let turned = 0;
+    for (const start of [null, 0, 0.03, 0.06, 0.1, 0.14, 0.2]) {
+      const at = [{ x: -(start ?? 0), y: 0 }, ...path.slice(1)];
+      const pieces = drawn(at, start === null ? {} : { dash: true }, measures);
+      for (const [k, c] of at.slice(1, -1).entries()) {
+        // (a dash turns there: four and a half times the line's width long, three from the next)
+        const u = way(side * (180 - angle));
+        const [into, out] = k ? [u, way(0)] : [way(0), u];
+        const along = (((start ?? 0) + (k + 1) * ARM) / (2 * t)) % 7.5;
+        if (start !== null && (along < 0.1 || along > 4.4)) continue;
+        turned++;
+        for (const p of about(c, 1.05 * t)) if (off(at, p).line > 1.02 * t) expect(inked(pieces, p)).toBe(false);
+        // (all round it, but for what lies off the end of a dash that ends there)
+        const past = (p: P, v: P, sign: number) => ((p.x - c.x) * v.x + (p.y - c.y) * v.y) * sign > 0;
+        for (const p of about(c, 0.95 * t)) if (past(p, into, 1) && past(p, out, -1)) expect(inked(pieces, p), JSON.stringify({ start, c, p })).toBe(true);
+      }
+    }
+    expect(turned).toBeGreaterThan(two ? 3 : 1);
+  });
+
+  it.each(SHAPES)("is as wide in each of its dashes at $angle degrees (side $side, two corners: $two)", ({ angle, side, two }) => {
+    const path = bent(angle, side, two);
+    for (const start of [0, 0.03, 0.06, 0.1, 0.14, 0.2]) {
+      // (the first stretch a little longer each time, so that a dash turns at the corner at another place of it)
+      const at = [{ x: -start, y: 0 }, ...path.slice(1)];
+      const pieces = drawn(at, { dash: true }, measures);
+      for (const p of beside(at, ACROSS.filter((c) => Math.abs(c) > 1).map((c) => c * t), 1.4)) if (off(at, p).line > t) expect(inked(pieces, p)).toBe(false);
+      // (a place is in a dash of its own stretch where the line is ink near its outer edge, which the other arm does not reach but at the corner)
+      const outer = (i: number) => (two && i >= 90 ? side : -side);
+      const edges = beside(at, [-0.95 * t, 0.95 * t], 1.4);
+      let dashes = 0;
+      for (const [i, c] of beside(at, [0], 1.4).entries()) {
+        const arm = i < 60 || i >= 120 ? way(0) : way(side * (180 - angle));
+        const half = 0.9 * t * outer(i);
+        const at = (s: number) => inked(pieces, { x: c.x + arm.x * s - arm.y * half, y: c.y + arm.y * s + arm.x * half });
+        if (off(path, c).corner < 1.5 * t || !at(-0.02) || !at(0.02)) continue;
+        dashes++;
+        expect([inked(pieces, edges[2 * i]), inked(pieces, edges[2 * i + 1])], JSON.stringify({ start, c })).toEqual([true, true]);
+      }
+      expect(dashes).toBeGreaterThan(20);
+    }
+  });
+
+  it.each(SHAPES)("runs its two lines as far apart all the way at $angle degrees (side $side, two corners: $two)", ({ angle, side, two }) => {
+    const path = bent(angle, side, two);
+    const w = measures.headWidth / 2;
+    const apart = { equilibrium: Math.max(1.3 * w, 5 * t) / 2, retrosynthetic: Math.max(1.8 * w, 5 * t) / 2 };
+    for (const kind of ["equilibrium", "retrosynthetic"] as const) {
+      const g = apart[kind];
+      const pieces = drawn(path, { kind }, measures);
+      const cs = [g, -g].flatMap((c) => [-1.5, -0.9, 0, 0.9, 1.5].map((k) => c + k * t));
+      for (const p of beside(path, cs, 1.6)) {
+        const d = off(path, p);
+        // (beside its own stretch, not by the corner, where the lines go round it, nor where the other arm's lines are)
+        if (d.corner < 1.2 * (g + 2 * t) * (1 + 1 / Math.tan((angle * Math.PI) / 360))) continue;
+        expect(inked(pieces, p), JSON.stringify({ kind, p })).toBe(Math.abs(d.line - g) < t);
+      }
+    }
+  });
+
+  it("goes round a sharp corner no nearer than along its arms, and cuts a sharp line's corner off where a bond's is", () => {
+    const g = Math.max(1.3 * (measures.headWidth / 2), 5 * t) / 2;
+    const path = bent(10, 1, false);
+    const pieces = drawn(path, { kind: "equilibrium" }, measures);
+    // (from the corner straight out: nothing before the outer line, as far off as beside the arms, and nothing much beyond it)
+    const out = way(-5);
+    const ink = Array.from({ length: 400 }, (_, i) => i * 0.01 * g).filter((s) => inked(pieces, { x: ARM + out.x * s, y: out.y * s }));
+    expect(ink.length).toBeGreaterThan(5);
+    expect(Math.min(...ink)).toBeGreaterThan(g - 1.1 * t);
+    expect(Math.max(...ink)).toBeLessThan(g + 1.1 * t);
+    // (square ends: a point four half widths off at 29 degrees, none at 28)
+    const reach = (angle: number) => Math.max(...drawn(bent(angle, 1, false), { heads: 0 }, { ...measures, round: false }).flat().map((p) => Math.hypot(p.x - ARM, p.y) * Number(p.x > ARM))) / t;
+    expect(reach(29)).toBeCloseTo(1 / Math.sin((14.5 * Math.PI) / 180), 6);
+    expect(reach(28)).toBeCloseTo(1, 6);
   });
 });
 
