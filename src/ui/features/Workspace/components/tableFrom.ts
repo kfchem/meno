@@ -18,7 +18,8 @@ type Keys = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boo
  * until a click puts it down - and lined up with what is near it, as
  * anything moved is (utils/guiding; docs/PRESENTING.md, *Guides*). Put down,
  * it is one step, and is written in at once, the caret in its first cell;
- * Escape, or another button, lets it go.
+ * Escape, or another button, lets it go - Escape once it is down too, as
+ * long as there is no letter in it (`put`: ./CaptionTyping2D).
  */
 export function tableFrom(
   store: EditorStore,
@@ -83,13 +84,13 @@ export function tableFrom(
     st.setTableDraft(null);
     st.suppressDoubleClick(DOUBLE_CLICK_MS);
     if (!at) return;
-    const id = st.addCaption(NEW_TABLE, at.x, at.y, undefined, undefined, undefined, undefined, { grid: {} });
+    const id = st.addCaption(NEW_TABLE, at.x, at.y, undefined, undefined, undefined, undefined, { grid: {}, put: true });
     st.clearSel();
     st.selectCaptions([id]);
     // (written in from its first cell, as if pressed there)
     const laid = tableLaid(table(), wordsFontPx({}, opts), set);
     const first = { x: at.x - laid.w / 2 + laid.xs[1] / 2, y: at.y + laid.h / 2 + laid.ys[1] / 2 };
-    st.setCaptionEdit({ id, at, press: { at: first, client: { x: last?.clientX ?? from.x, y: last?.clientY ?? from.y }, t: performance.now(), drag: false } });
+    st.setCaptionEdit({ id, at, put: true, press: { at: first, client: { x: last?.clientX ?? from.x, y: last?.clientY ?? from.y }, t: performance.now(), drag: false } });
   };
   const onMove = (ev: PointerEvent) => {
     if (phase === "put" || (phase === "carried" && ev.buttons !== 0)) return;

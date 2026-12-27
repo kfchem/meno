@@ -1,5 +1,6 @@
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
+import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
 import { structureInPicture } from "../picture";
@@ -9,6 +10,7 @@ import { drawnOf, processFileContent } from "../utils/io";
 import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
+import { templateDrawing, templateNamed } from "../utils/templates";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
@@ -29,7 +31,8 @@ import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
  * - plain text, read as what it is (lib/io/kinds) - an RXN, MOL, SD or XYZ
  *   file, a calculation's output, Meno's own record - or else as a SMILES,
  *   but for a compound chemists write so (./resolve `compoundBeforeSmiles`),
- *   or a molecule the dictionary has by that name (./resolve `wholeByName`).
+ *   or a molecule the dictionary has by that name (./resolve `wholeByName`) -
+ *   a common compound's the chemist has a template by, that template.
  * Null when there is nothing that reads as a structure. A SMILES comes laid
  * out, the stereo it leaves open still to be asked (`Arrived.opens`); what
  * is worked out for it is dropped with `signal`, and `laying` told as its
@@ -92,6 +95,10 @@ async function structureIn(
   // (no SMILES: what Quick Add's field makes of it - a molecule of the dictionary's by its name, drawn as the field draws it; its other
   //  words for one - THF, K2CO3 - words, as they came; and a name rather than a SMILES with a slip in it said as the field says it)
   const byName = async (label: string) => {
+    // (a template of the chemist's own by a common compound's name before that compound, as in the field)
+    const own = isCommonCompound(label) ? templateNamed(text) : null;
+    const kept = own && templateDrawing(own.template);
+    if (kept) return kept;
     laying?.();
     const drawn = await namedArriving(label, style ?? styleOf(DEFAULT_STYLE_CHOICE), signal);
     return { ...drawn, opens: opensDrawn(drawn) };

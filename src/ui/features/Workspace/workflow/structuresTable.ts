@@ -162,6 +162,19 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
   return { ...seen, columns, rows, left };
 }
 
+/**
+ * `structuresAsTable`'s table as it is read in the column, with what tells something there alone: no state of a structure that has none to
+ * tell - finished, though no step says so (`told`) -, no column of states where no row has one, and which structure a row is only where that
+ * is not its place, which the first column of the table gives. What takes the table whole - a chart - has both.
+ */
+export function structuresTableSeen(table: Table, told: (k: number) => boolean): Table {
+  const state = table.columns.findIndex((c) => c.name === STATE_COLUMN);
+  const which = table.columns.findIndex((c) => c.name === STRUCTURE_COLUMN);
+  const rows = table.rows.map((r, k) => r.map((cell, i) => (i === state && cell === FINISHED && !told(k) ? null : cell)));
+  const shown = (i: number) => (i === state ? rows.some((r) => r[i] != null) : i !== which || rows.some((r, k) => r[i] !== k + 1));
+  return { ...table, columns: table.columns.filter((_, i) => shown(i)), rows: rows.map((r) => r.filter((_, i) => shown(i))) };
+}
+
 /** How many unfinished rows a refusal names, before it says how many more (`notFinishedRows`). */
 const NAMED = 5;
 

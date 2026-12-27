@@ -7,12 +7,13 @@ import { MARK_MIDDLE, MARK_RADIUS, MARK_WIDTH, SUB_DROP, SUB_SCALE, SUP_RISE, ty
  * at the drawing's size, drop and rise for them - not a font's own
  * subscript digits, which some fonts lack - a descriptor's R and S and a t-
  * in italics. A molecular formula (`counts`) is read as one, each of its
- * numbers a count: C6H5, not the label Ph's other name. A label as it is
+ * numbers a count: C6H5, not the label Ph's other name - but its charge at
+ * its end, "+2" as it is written there, which stands above the line as 2+. A label as it is
  * put on the page in a style that circles charges (`circled`) has its charge
  * of one in a circle there too: BF4-, NMe3+.
  */
 export function FormulaText({ text, counts = false, circled = false }: { text: string; counts?: boolean; circled?: boolean }) {
-  const runs: TextRun[] = counts ? text.split(/(\d+)/).filter(Boolean).map((t) => (/^\d/.test(t) ? { text: t, sub: true } : { text: t })) : circled ? circledRuns(text) : labelRuns(text);
+  const runs: TextRun[] = counts ? countedRuns(text) : circled ? circledRuns(text) : labelRuns(text);
   return (
     <>
       {runs.map((r, i) =>
@@ -30,6 +31,12 @@ export function FormulaText({ text, counts = false, circled = false }: { text: s
       )}
     </>
   );
+}
+
+/** A molecular formula's runs: its counts low, its charge high. */
+function countedRuns(text: string): TextRun[] {
+  const [, formula, sign, many] = /^(.*?)(?:([+-])(\d*))?$/s.exec(text)!;
+  return [...formula.split(/(\d+)/).filter(Boolean).map((t): TextRun => (/^\d/.test(t) ? { text: t, sub: true } : { text: t })), ...(sign ? [{ text: `${many}${sign === "-" ? "\u2212" : sign}`, sup: true } as TextRun] : [])];
 }
 
 /** How thick a sign's lines and its circle's are, in the raised letters' ems: the drawing's, a little lighter than a bond's line (lib/chem/layout2d `labelMarks`). */

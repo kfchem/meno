@@ -22,7 +22,7 @@ import { substitutedAryl } from "./substitutedAryl";
 import { anionStructure, condensedStructure, anionsOnMetal, metalSaltStructure } from "./condensed";
 import { chainGroup, chainsInward, type GroupsAt } from "./chain";
 import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, takesTert, type GroupStructure } from "./ligands";
-import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
+import { isCommonCompound, precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
 import { kekuleOrders } from "./kekulize";
 import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
@@ -1067,6 +1067,16 @@ export function customAbbreviations(): readonly CustomAbbreviation[] {
   return customList;
 }
 
+/** Whether a label, as it is written, is one of the user's own. */
+export const isOwnLabel = (label: string): boolean => custom.has(label);
+
+/** The label of the user's own that a common compound's name (./commonCompounds) spells in other capitals, and which goes before it: Menthol, of menthol. None where the name as it is written is one of theirs. */
+export function ownForCompound(name: string): string | undefined {
+  if (!custom.size || custom.has(name) || !isCommonCompound(name)) return undefined;
+  const small = name.toLowerCase();
+  return [...custom.keys()].find((l) => l.toLowerCase() === small);
+}
+
 /**
  * Why a label cannot be one of the user's own, or null if it can: it must
  * be written without spaces, and be neither an element's symbol nor a label
@@ -1088,7 +1098,8 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
  * the user's own - an abbreviation (`labelProblem`), or a template by its
  * name (Workspace/utils/templates): an element's symbol, a generic one, one
  * of the user's own abbreviations but `except`, or a label the dictionary or
- * its grammar has. Null where it means nothing.
+ * its grammar has. Null where it means nothing, and for a common compound's
+ * name (./commonCompounds): menthol may be the user's own, which goes first.
  */
 export function labelTaken(l: string, except?: CustomAbbreviation): string | null {
   if (ELEMENTS.has(l)) return `${l} is an element's symbol.`;
@@ -1097,7 +1108,7 @@ export function labelTaken(l: string, except?: CustomAbbreviation): string | nul
   if (own && own !== except) return `${l} is already one of yours: ${own.name || own.label}.`;
   if (!own) {
     const known = BY_LABEL.get(l) ?? NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l);
-    if (known) return `${l} already means ${known.name}.`;
+    if (known && !(known.kind === "reagent" && isCommonCompound(l))) return `${l} already means ${known.name}.`;
   }
   return null;
 }

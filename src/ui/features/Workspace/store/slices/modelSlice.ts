@@ -1610,7 +1610,8 @@ export const createModelSlice = (
     const run = doc.history().undoLabel === "expand abbreviation" ? (doc.getState().expanded ?? []) : [];
     // (drawn out at true size, and shown as large as its structure: utils/trueSize)
     doc.edit("expand abbreviation", (d) => {
-      const out = editAtTrueSize(d, (t) => ops.expandAbbreviation(t, id), id);
+      // (at a chain's end it goes on in the chain's zigzag, as one typed there does)
+      const out = editAtTrueSize(d, (t) => ops.expandAbbreviation(t, id, undefined, undefined, undefined, true), id);
       return out === d ? d : { ...out, expanded: [...run, ...(out.expanded ?? [])] };
     });
   },

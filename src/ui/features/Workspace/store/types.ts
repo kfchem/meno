@@ -2464,7 +2464,7 @@ export type EditorState = {
    * caret and what can be undone of them. `begun`, the letter typed with
    * an arrow chosen that opened new ones: in them already, typed on after.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; begun?: string; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; begun?: string; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; put?: true; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;
@@ -2481,7 +2481,9 @@ export type EditorState = {
   /** The caption's own words drawn again: what was written no longer drawn over them. */
   captionShown: (id: number) => void;
   /** Words added, as one step - taken out of a PDF, where they came from, as wide as their lines were and lying as they did; their id. */
-  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"]; grid?: WordsGrid }) => number;
+  addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; of?: CaptionOf; branch?: Caption["branch"]; grid?: WordsGrid; put?: true }) => number;
+  /** The table `id`, put down just now and written in at once (`put`, of `addCaption` and of `captionEdit`), let go with no letter in it: its step taken back as if it had never been. False where something was done since, and the table stays. */
+  letGoTable: (id: number) => boolean;
   /**
    * Words changed - written anew, moved, put over an arrow or taken from
    * one (`arrow` null), made as wide as something or as their words

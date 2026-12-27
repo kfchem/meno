@@ -2118,7 +2118,9 @@ page's tip over them says both whole (pageGl/frameParts `tabInside`).
   how many in their frame, as they did; they are drawn one at a time by a
   later change.
 
-*Open as a table*, on the set's menu or in the line of its tab, reads them in
+*Open as a table*, on the set's menu or in the line of its tab - and on the
+menu of two compounds or more chosen, all drawn or all in 3D, under *Use as
+input*, whose set it makes in the same press (`tableOfFrame`) -, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
 set is (2026-10-21) - of a small set laid out on the page as of one held
 off it. The column opens as wide as the table's columns are, up to three
@@ -4097,6 +4099,14 @@ input's name is in.
   names, it turns in the room there is, 12 px at least (`WORD_TURN`); a
   step's result is put that much further out where the names under its exit
   are longer than the usual gap leaves room for (`gapPast`).
+- **Nor does one run on the line above it** (look `underGiven`). Where the
+  set an exit gives stands beside the card, a wire out of an exit under it
+  to a card past that set goes under the set, turning down short of the
+  names, however tall the set: up, it had only the narrow room between the
+  names and the set, where that set's own line turns, and the two read as
+  joined. Where the way under would run on that line too - past a name as
+  short as a *Repeat*'s *Out*, or out of an exit with a name under it - it
+  goes as it would without the set's line.
 - Dragged nearer than that, and for any other wire that crosses there, the
   wire passes under the name: a piece of the page as long and as high as its
   letters lies between them (`nameBacks`), and the wire is whole again past
@@ -4528,6 +4538,9 @@ page could not be read after one run.
   everything is always clear, so a set never lies over another. Under the
   card of a step set to ask it keeps clear of the room its questions may
   take, asked yet or not (place `askedRoom`): they would else come over it.
+  Beside its own step's questions it stands where it would without them,
+  8 px from their card (askedCard `ASKED_W`), however far down it reaches:
+  a run that takes up an answer leaves it beside its step.
   - **In its step's column**: where the next step's card in the same row
     is close, its structures lie in rows no wider than the room before
     it (`columnWidth`), the set growing down, not across the steps after
@@ -4598,7 +4611,14 @@ page could not be read after one run.
     going round to the curve, a wire changes shape once, and the drawing
     eases that (`DURATION.move`). Into a card that names its inputs, a
     wire comes in level for as long as the input's name, with the count
-    of its wires where several come in, under both.
+    of its wires where several come in, under both - and from short of any
+    other input's longer name it would run through (workflow/inputNames).
+    Where it leaves less than half a bond short of the names, it turns up
+    or down in the room there is, 12 px at least (`WORD_TURN`), as one
+    past an exit's name does, not round the card. From nearer still it
+    turns in that much beside where it leaves, and passes behind a name
+    that stands there: a piece of the page as long as its letters lies
+    under each input's name, over the wires alone (`inputBacks`).
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in
@@ -5227,7 +5247,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   (`structure`): the number its record carries where every one carries
   one (an *Enumerate*'s), else its place from 1, never the two mixed - what
   a chart takes across to plot a value for each structure, a value a
-  record holds by that name said apart as `structure (record)` (2026-11-06); its SMILES as the step that made it
+  record holds by that name said apart as `structure (record)` (2026-11-06),
+  and in the column on the page a column only where any row's is not its
+  place; its SMILES as the step that made it
   gave it (`SMILES (record)`, `smiles` on its record, its stereo with it),
   where any did; its SMILES as Meno writes it from the drawing (`SMILES
   (drawing)`: Kekulé; a label that stands for a group written as the
@@ -5296,7 +5318,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   since: its properties were for the structure before the edit", or "read
   otherwise since: as C10H10Fe now, C10H12Fe then" where an earlier version
   worked a value of it out of another reading of it (`Property.anew`), never
-  finished then (`drawnAsEntry`, the record's `stale`); why it was set
+  finished then (`drawnAsEntry`, the record's `stale`). In the column on
+  the page a structure no step made or judged has no state to tell - its
+  cell is empty, and where that is so of every row there is no such column
+  (`structuresTableSeen`), as an SD file's record says no `State` then; a
+  chart and a Filter take it as finished. Then why it was set
   aside, where any was; then each value its record holds, under its own
   name, a number's with its unit - those of the structure it was made
   from as named (`made_from.nll`), an *Enumerate*'s `number` and

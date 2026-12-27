@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Model, Molecule3D } from "../store/types";
 import type { Frame } from "./entries";
-import { selectionInSet } from "./selectionSet";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { selectionInSet, tableOfFrame } from "./selectionSet";
 
 // (ethane drawn about (1, 0); a molecule in 3D at (20, 0), another at (40, 0); a set round the first molecule alone)
 const model = {
@@ -30,5 +31,15 @@ describe("the selection, where it lies in a set", () => {
     expect(selectionInSet(page, new Set(), new Set([7]), [])).toBe(false);
     // (the structure in a set by its middle: one atom of it chosen is in it too)
     expect(selectionInSet(page, new Set([1]), new Set(), [{ x0: -1, x1: 3, y0: -1, y1: 1 }])).toBe(true);
+  });
+});
+
+describe("what is chosen, as a table", () => {
+  const wide: Frame = { x0: -100, x1: 100, y0: -100, y1: 100 };
+  const drawn = (smiles: string) => ({ model: drawnFromSmiles(smiles), molecules3d: [] });
+
+  it("is of two compounds or more, a salt's ions one of them, all drawn or all in 3D", () => {
+    expect([drawn("CCO.CCN"), drawn("CCO"), drawn("CC(=O)[O-].[Na+]"), drawn("CCO.CC(=O)[O-].[Na+]")].map((p) => tableOfFrame(p, wide))).toEqual([true, false, false, true]);
+    expect([tableOfFrame({ ...page, model: { atoms: [], bonds: [] } }, wide), tableOfFrame({ ...page, model: { atoms: [], bonds: [] } }, set), tableOfFrame(page, wide)]).toEqual([true, false, false]);
   });
 });

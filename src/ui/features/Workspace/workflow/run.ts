@@ -48,7 +48,7 @@ import { rmsd } from "../../../../lib/chem/rigidFit";
 import { countIn, drawnModel, heldByExit, keptByExit, resultsByExit, runHolds } from "./runGave";
 import { placePictures } from "./renderStep";
 import { recordsWithRoles } from "./schemeRoles";
-import { notFinishedRows, structuresAsTable } from "./structuresTable";
+import { notFinishedRows, structuresAsTable, structuresTableSeen } from "./structuresTable";
 import { diagramNeeds } from "./diagramOptions";
 import type { ConstitutionOf, NumberValue, Table } from "../../../../lib/table";
 import { addedSet, numberOf } from "./addStep";
@@ -596,7 +596,14 @@ export function setStructures(doc: Pick<WorkspaceDocument, "model" | "molecules3
 
 /** A set of structures drawn as a table (structuresTable): every structure it holds (`setStructures`), each row's id the set's and its place. */
 export function setStructuresTable(doc: Pick<WorkspaceDocument, "model" | "molecules3d" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>, set: WorkflowSet, constitutionOf?: ConstitutionOf): Table {
-  return structuresAsTable(setStructures(doc, set), (k) => `structure:${set.id}#${k}`, constitutionOf);
+  return tableOf(setStructures(doc, set), set, constitutionOf);
+}
+const tableOf = (entries: readonly DrawnEntry[], set: WorkflowSet, constitutionOf?: ConstitutionOf): Table => structuresAsTable(entries, (k) => `structure:${set.id}#${k}`, constitutionOf);
+
+/** A set's table as the column shows it (structuresTable `structuresTableSeen`): a structure's state told where a step gave the set, or the record says one. */
+export function setStructuresSeen(doc: Parameters<typeof setStructures>[0], set: WorkflowSet, constitutionOf?: ConstitutionOf): Table {
+  const entries = setStructures(doc, set);
+  return structuresTableSeen(tableOf(entries, set, constitutionOf), (k) => !!set.made || entries[k].record?.status != null);
 }
 
 /** What a step's result sets hold now, every one of its exits', as a run kept keeps it (runGave `heldByExit`); none, where they hold nothing it made. */

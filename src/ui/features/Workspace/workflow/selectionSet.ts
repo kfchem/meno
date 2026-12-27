@@ -9,7 +9,7 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { labelBox, labelSetOf, labelWritten, pxToWorld, type LabelBox, type LabelSet, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
-import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
+import { framesOf, inside, lyingTogether, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
 import { symmetryAsKnown } from "./forms";
 import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_ROW, CHIP_SIDES } from "./look";
 import { chipsBox, chipsPlace, drawnIn } from "../utils/chipsPlace";
@@ -183,6 +183,15 @@ export function selectionFrame(
   }
   if (!xs.length) return null;
   return { x0: least(xs), x1: greatest(xs), y0: least(ys), y1: greatest(ys) + SET_TOP - SET_PAD };
+}
+
+/**
+ * Whether a set made of the selection's `frame` (`selectionFrame`) reads as a table of it: two compounds or more - a salt's ions one -,
+ * all of them drawn or all in 3D. Of both together the table would have those drawn alone, so none is offered.
+ */
+export function tableOfFrame(page: Page, frame: Frame): boolean {
+  const { structures, molecules } = lyingTogether(page, frame);
+  return structures.length && molecules.length ? false : structures.length + molecules.length >= 2;
 }
 
 /**

@@ -406,6 +406,7 @@ export default function PartMenu({
   setCleanUp,
   setHoldsOwn,
   onUseAsInput,
+  onSelectionAsTable,
   onJoinConformers,
   onSuperpose,
   superposition,
@@ -629,6 +630,8 @@ export default function PartMenu({
   setHoldsOwn?: string;
   /** The selection made a set, a workflow's input; unset, where it holds no whole structure or molecule in 3D. */
   onUseAsInput?: () => void;
+  /** That set made and read as a table in the column, in one: where the selection is two compounds or more (workflow/selectionSet `tableOfFrame`). */
+  onSelectionAsTable?: () => void;
   /** *Join as conformers*, on the page beside the molecules selected: they, one compound, made one set (utils/asConformers `joinOffered`). */
   onJoinConformers?: () => void;
   /** *Superpose*, on the page beside the molecules selected: laid on the first of them (utils/superposeOffered); and the superposition selected there. */
@@ -1834,6 +1837,7 @@ export default function PartMenu({
         ]),
         ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
+        ...(onSelectionAsTable ? [{ name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
         ...(drawing
           ? [
               { name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput },
