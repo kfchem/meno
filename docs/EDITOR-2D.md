@@ -6610,6 +6610,18 @@ All hover-based, as above.
       bracket, a formula read as that ion, a metal with ligands not stated
       (SO₄ ²⁻, Fe(³⁺), PdL₂ ²⁺) - and stays on its formula's line; C++ and
       a step's 2+ are words.
+    - A SMILES is no formula: a word that reads as one by Meno's own reader,
+      two atoms or more, is set as it is typed, its numbers a ring's and no
+      counts (`lib/chem/smilesWords`, the one place that tells it, for words,
+      a table's cells, a compound's words and their copy; its slashes are
+      its own, and part no words) - CN1C=NC2=C1C(=O)N(C(=O)N2C)C, C1CC1,
+      [NH4+].[Cl-]. The reader itself refuses what reads like a formula
+      (C6H12O6, C6F6, CF2=CF2, C6F5C6F5). A word that is both is the formula
+      where chemists write it so: every number in it, from 2 up, on an
+      oxygen (O₂NNO₂, O₂CCO₂), or in brackets that hold neither a charge nor
+      a hand ([13CH₃]I); and [NH₄+] alone, one atom. A count of one is never
+      written, so that a ring's 1 is always a SMILES's. An atom's own label
+      is a group's, and read by its rules (above).
     - The rule cannot tell some: a locant written as a formula is (C7-H,
       C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
       count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
