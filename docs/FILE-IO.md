@@ -1554,7 +1554,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     0.48 pt." - the style's own sizes times the factor, and the smallest
     letters on the page where some are smaller than the labels
     (`fileActions.ts` `pictureDrawn` measures them, by the layout the file is
-    made from). A column of the page has a width of its own, which *Width*
+    made from). Of a drawing narrower than the width asked it says its own
+    width, and that the other is the most it may be: "As drawn: 63.8 mm
+    wide. 84 mm is the most." A column of the page has a width of its own, which *Width*
     says with nothing to choose (docs/PRESENTING.md, *A column*).
     - An SVG so made is the one *As drawn* writes but for the width and
       height it says (`sizedSvg`): its view and everything in it are the

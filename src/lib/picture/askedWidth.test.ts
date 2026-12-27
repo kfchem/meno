@@ -39,8 +39,10 @@ describe("what is said of the width before a file is written", () => {
   it("names what the bonds, letters and lines come to, where the drawing is made smaller", () => {
     expect(widthSaid(wide(184), null)).toBe("As drawn: 184 mm wide.");
     expect(widthSaid(wide(184), 178)).toBe("184 mm made 178 mm: bonds 13.9 pt, letters 5.8 pt, lines 0.48 pt.");
-    // (wider than the drawing: at its own size, no sizes named)
-    expect(widthSaid(wide(60), 84)).toBe("As drawn: 60 mm wide.");
+    // (wider than the drawing: at its own size, no sizes named, and the width asked the most it may be - unless it is that wide)
+    expect(widthSaid(wide(63.8), 84)).toBe("As drawn: 63.8 mm wide. 84 mm is the most.");
+    expect(widthSaid(wide(63.8), 114.3)).toBe("As drawn: 63.8 mm wide. 114.3 mm is the most.");
+    expect([84, 83.98].map((mm) => widthSaid(wide(mm), 84))).toEqual(["As drawn: 84 mm wide.", "As drawn: 84 mm wide."]);
   });
 
   it("names the smallest letters too, where some are smaller than the labels, and nothing the drawing has not", () => {
