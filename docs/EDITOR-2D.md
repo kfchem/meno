@@ -5717,8 +5717,15 @@ All hover-based, as above.
       line - more than a bond to a side of it, or past an end - the row
       eases shut, all where it was. One structure alone does so, with its
       own words; one of the arrow's own compounds is moved as ever. The room
-      is worked out once, as the arrow is come upon, and every frame is an
-      edit of the drag's own step: Escape and one undo take back all.
+      is worked out once, on the page as it is when the arrow is come upon,
+      and what is dragged is not held back for it: it is done a piece at a
+      time (`utils/stepRows` `roomWorked`), a few milliseconds of it in a
+      frame, the half of the arrow under the pointer first, so that the
+      arrow is lit at once and the row begins to open some frames after;
+      the other half follows as it opens. What is read of the page whatever
+      the arrow is read as the pointer comes near one, and kept along the
+      drag. Every frame is an edit of the drag's own step: Escape and one
+      undo take back all.
     - A structure pasted with the pointer over an arrow's line is put in
       the same way, on the half it is over; and so is one typed - a SMILES,
       a name, a template's name - after Space pressed twice with the pointer

@@ -24,9 +24,9 @@ const nameOf = (t: Thing) => `${t.kind} ${t.id}`;
 
 /** The page's things that hold their place: its documents and cards, whole; the pictures and tables among `things` are added to them. */
 function documents(st: EditorState): Standings["stays"] {
-  const page = { ...st, style: st.docStyle } as unknown as Parameters<typeof thingBoxes>[0];
+  const page = { model: { atoms: [], bonds: [] }, pdfs: st.pdfs, texts: st.texts, style: st.docStyle } as unknown as Parameters<typeof thingBoxes>[0];
   return [
-    ...thingBoxes({ ...page, model: { atoms: [], bonds: [] } } as never, (kind) => kind === "pdf" || kind === "text").map(({ kind, box }) => ({ box, called: kind === "pdf" ? "a PDF" : "a sheet of text" })),
+    ...thingBoxes(page).map(({ kind, box }) => ({ box, called: kind === "pdf" ? "a PDF" : "a sheet of text" })),
     ...st.steps.map((s) => ({ box: stepBox(s), called: "a card" })),
     ...st.conversations.flatMap((c) => {
       const box = c.wholePage ? null : cardRect(c);

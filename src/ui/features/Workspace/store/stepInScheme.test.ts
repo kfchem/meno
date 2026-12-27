@@ -615,6 +615,30 @@ describe("what the longer row runs into", () => {
       expect({ model, captions, arrows, shapes }).toEqual({ model: was.model, captions: was.captions, arrows: was.arrows, shapes: was.shapes });
     });
 
+  it("stays, and is named, where an arrow of it would then be read otherwise", () => {
+    // (4 with an arrow on to nothing, 2.7 under the row, goes down by 2.0; 5, 10.3 under that arrow, is too far to be what it gives, and at 8.3 it would be)
+    for (const [y, goes] of [[-13, false], [-15, true]] as const) {
+      const p = beside([[33, -2.7], [44, y]], [line([36.5, -2.7], [40.5, -2.7])]);
+      const { st } = p;
+      words(p, 200, 27, 1, "over it");
+      const [four, five, arrow] = [middle(st(), 3), middle(st(), 4), st().arrows[2]];
+      const its = () => {
+        const { reactants, heads } = headSides(st().model, st().arrows.find((a) => a.id === arrow.id)!, st().pluses, st().arrows, st().cycles);
+        return [reactants.length, heads.flatMap((h) => h.products).length];
+      };
+      expect(its()).toEqual([1, 0]);
+      WAYS["the menu"](p);
+      expect(its()).toEqual([1, 0]);
+      expect(middle(st(), 4)).toEqual(five);
+      const by = st().arrows.find((a) => a.id === arrow.id)!.y - arrow.y;
+      expect(middle(st(), 3)).toEqual([four[0], expect.closeTo(four[1] + by, 6)]);
+      // (nor do the words over the row, run into too)
+      expect([by < -1.8, by === 0, word(st(), 200)[1] > 1]).toEqual([goes, !goes, goes]);
+      expect(said()).toEqual(goes ? [] : ["The scheme now lies over another scheme and words."]);
+      useNotices.setState({ notices: [] });
+    }
+  });
+
   it("goes up over the row, and words alone as a scheme does", () => {
     const p = beside();
     words(p, 200, 33, 1, "over it");

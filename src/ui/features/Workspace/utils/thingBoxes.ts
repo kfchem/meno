@@ -1,4 +1,4 @@
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
@@ -9,7 +9,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { Molecule3D } from "../store/types";
+import type { Caption, Molecule3D } from "../store/types";
 import { arrowsAsLaid, wordsAsLaid } from "./arrowWords";
 import { freeOrbitalBox } from "./orbitals";
 import { structuresHeld, type OrderedKind } from "./pageOrder";
@@ -35,6 +35,12 @@ type Page = Pick<WorkspaceDocument, "model" | "shapes" | "captions" | "arrows" |
 /** One thing on the page and the box round it: its kind and id, a structure's its first atom's. */
 export type BoxedThing = { kind: OrderedKind; id: number; box: Box };
 
+/** The box round words as they are laid (./arrowWords `wordsAsLaid`). */
+export function captionBox(c: Caption, opts: LayoutOptions): Box {
+  const set = wordsSet(c, opts, labelSetOf(opts));
+  return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
+}
+
 /**
  * The box round each of the page's things, about as it is drawn: what tells
  * which lie over which (utils/pageOrder). A structure's is its atoms', half
@@ -59,10 +65,7 @@ export function thingBoxes(doc: Page, only?: (kind: OrderedKind, id: number) => 
     }
   each("shape", doc.shapes, (s) => shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0));
   each("orbital", doc.relations && freeOrbitals(doc.relations), freeOrbitalBox);
-  each("caption", doc.captions && wordsAsLaid(doc, opts), (c) => {
-    const set = wordsSet(c, opts, labelSetOf(opts));
-    return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
-  });
+  each("caption", doc.captions && wordsAsLaid(doc, opts), (c) => captionBox(c, opts));
   each("arrow", doc.arrows && arrowsAsLaid(doc, opts), (a) => roundPoints(arrowPoints(a), opts.fontPx * 0.25));
   each("plus", doc.pluses, (p) => roundPoints([p], opts.fontPx / 2));
   each("cycle", doc.cycles, (c) => roundPoints([c], c.r));
