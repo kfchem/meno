@@ -1050,7 +1050,7 @@ export type PdfLens = { id: number; sha256: string; label: string; word: { left:
  * PDF*): Meno's drawing of it (SVG, its size in the drawing's units), where
  * it lay in the window when it was pressed, where it was pressed, when it
  * set off, where the pointer is and whether over the canvas, and how it
- * ends - put down on the page, or gone back.
+ * ends - put down on the page, as a picture is (`by`), or gone back.
  */
 export type StructureFlight = {
   svg: string;
@@ -1059,7 +1059,7 @@ export type StructureFlight = {
   from: { left: number; top: number; width: number; height: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
 };
 export type PdfSelection = { id: number; anchor: WordPlace; focus: WordPlace };
 
@@ -3010,7 +3010,7 @@ export type EditorState = {
   /** A group joined to an atom by a new bond and drawn out as its atoms and bonds - typed in Quick Add's field with the atom selected (../document `joinGroup`) - as one undo step (`GROUP_STEP`), at true size. */
   joinGroup: (atomId: number, group: GroupStructure) => void;
   /** A move's end: a mark between two bonds it has left apart - one with an atom among `atoms`, those it moved - taken away, in the move's own step (chem/crossings `crossingsApart`). */
-  settleMove: (gesture: string, atoms: Iterable<number>) => void;
+  settleMove: (gesture: string, atoms: Iterable<number>, byHand?: boolean) => void;
   /** A move or a turn made with moveAtoms (`gesture`) let go of by Escape: taken back, nothing left to redo. */
   dropMoveAtoms: (gesture: string) => void;
   /** A drag's own run of edits, named as its slice names it (`arrow:<id>:<gesture>`, `caption:<id>:<gesture>`, a 3D move's `gesture`), taken back as the copy key turns the drag into a copy (utils/dragCopy `copyTakesOver`): nothing left to redo. */

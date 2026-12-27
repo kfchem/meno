@@ -6,12 +6,11 @@ import { enterDoes, fieldRows } from "./quickAddSmiles";
 const field = (typed: string, lookable: boolean) => fieldRows(resolve(typed, "molecule").readings, lookable && typed.trim().length > 0);
 
 describe("Quick Add's field, where a plugin looks names up", () => {
-  it('"CO": methanol as a SMILES first, the lookup after it - Enter draws methanol, nothing sent (Meno\'s dictionary has no CO)', () => {
+  it('"CO": methanol as a SMILES first, carbon monoxide second, the lookup after them - Enter draws methanol, nothing sent', () => {
     const rows = field("CO", true);
-    expect(rows.offered.map((r) => r.as)).toEqual(["smiles"]);
-    expect(rows.rows).toBe(2);
-    expect(enterDoes(rows, 0, false)).toBe("smiles");
-    expect(enterDoes(rows, 1, false)).toBe("look up");
+    expect(rows.offered.map((r) => r.as)).toEqual(["smiles", "label"]);
+    expect(rows.rows).toBe(3);
+    expect([0, 1, 2].map((c) => enterDoes(rows, c, false))).toEqual(["smiles", "named", "look up"]);
   });
 
   it('"NBS": the SMILES first, N-bromosuccinimide the dictionary\'s second, the lookup third - never chosen silently', () => {

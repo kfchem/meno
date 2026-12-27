@@ -496,7 +496,7 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
     const gesture = `conversation-move-${++moves}`;
     // (and the H's drawn at a double bond it moves an end of, as a drag leads them: configuration/doubleHydrogens)
     calls.moveAtoms(withDoubleHydrogens(before.model, p.places!), gesture);
-    calls.settleMove(gesture, moving);
+    calls.settleMove(gesture, moving, false);
   }
   const put = d();
   if (flow || p.orbitals ? put === before : put.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };

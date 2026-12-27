@@ -12,6 +12,7 @@
  */
 
 import { abbreviationOf, GENERIC_SYMBOLS, NAMED_WHOLE } from "../../../../lib/chem/abbreviations";
+import { isotopeMass } from "../../../../lib/chem/isotopes";
 import { writesGroup } from "../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { reagentOf } from "../../../../lib/chem/reagents";
@@ -69,8 +70,8 @@ export function labelReading(label: string): Reading {
 }
 
 /**
- * What a typed label says of its atom. An element's symbol, with an
- * isotope's mass number before it, its H after it and a charge last - 13C,
+ * What a typed label says of its atom. An element's symbol, with the
+ * mass number of an isotope it has (lib/chem/isotopes) before it, its H after it and a charge last - 13C,
  * NH3+, O-, Fe2+, Fe+2, N++ - is that element with that charge (the H the
  * drawing works out for itself, as it does for any atom; an element it
  * works out none for - CuH, SnH3 - is a label with its H). A charge alone -
@@ -113,8 +114,10 @@ function elementRead(text: string, isElement: (s: string) => boolean): ReadLabel
   const m = new RegExp(`^(\\d{1,3})?([A-Z][a-z]?)(H\\d*)?((?:${SIGN}|\\d)*)$`).exec(t);
   if (m && isElement(m[2])) {
     const charge = readCharge(m[4]);
-    if (charge != null) {
-      return { kind: "element", el: m[2], charge, ...(m[1] ? { isotope: Number.parseInt(m[1]) } : {}) };
+    const isotope = m[1] ? Number.parseInt(m[1]) : null;
+    // (a mass number the element has: 80C and 24h are a temperature and a time)
+    if (charge != null && (isotope == null || isotopeMass(m[2], isotope) != null)) {
+      return { kind: "element", el: m[2], charge, ...(isotope != null ? { isotope } : {}) };
     }
   }
   return { kind: "text", el: t };

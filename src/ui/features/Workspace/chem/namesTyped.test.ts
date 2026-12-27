@@ -166,7 +166,6 @@ const ON_ATOM: Record<string, string> = {
   nacl: "NaCl", naoh: "NaOH", et3n: "Et3N", k2co3: "K2CO3", nabh4: "NaBH4", lda: "LDA", nah: "NaH", hcl: "HCl", tfa: "Tfa", koh: "KOH", kf: "KF", cui: "CuI",
   hno3: "HNO3", tbscl: "TBSCl", tmsotf: "TMSOTf", nbs: "NBS",
   // (a carbon with a mass number typed before it)
-  "80C": "C",
   // (words too, and groups first there: nitroso, indium, S-OMe, S-Et, O-MEM)
   no: "NO", on: "NO", in: "In", some: "SOMe", set: "SEt", memo: "OMEM",
 };

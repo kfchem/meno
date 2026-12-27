@@ -380,7 +380,9 @@ its sign (OTf-, BF4-) is that ion, bonded to nothing.
 
 A label bonded to nothing is the molecule its name is, or its group with an
 H where it would be attached. NO and NO2 are nitric oxide and nitrogen
-dioxide there, each with one electron unpaired and no H; NO2 with a charge,
+dioxide there, each with one electron unpaired and no H; CO, CO2, SO2, SO3,
+N2O, N2 and O2 are those molecules, SO2 a sulfonyl and CO a carbonyl on their
+bonds only (`lib/chem/labelOnBonds` `moleculeAlone`); NO2 with a charge,
 and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
 its pair its own and no H on that carbon.
 

@@ -1720,11 +1720,14 @@ DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
 (ET3N) is not, its elements' case being what it says; or a compound by its
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
-tetrahydrofuran, which is THF) - is drawn from the
+tetrahydrofuran, which is THF); or a small molecule whose formula is a
+group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2
+(`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
+says that it is a formula - is drawn from the
 dictionary, as the canvas draws its label out, with no plugin asked; its
 name - or, for a formula, its label - and formula are said under the
 field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too - NBS,
-BrCN - both are offered there, the SMILES first (the field is for
+BrCN, CO (methanol, and carbon monoxide) - both are offered there, the SMILES first (the field is for
 SMILES), and Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
 shown. A SMILES alone is drawn as before, nothing said under it. A word -
@@ -3474,7 +3477,8 @@ All hover-based, as above.
   Circled or plain, and a charged carbon's C, are the style's. Set by
   typing - N+, NH3+, O-, Fe2+, 13C, or a charge alone - by + and - over
   an atom, or from its menu, which also gives or takes an unpaired
-  electron.)
+  electron. A number before a symbol is a mass number where the element has
+  that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -7576,7 +7580,13 @@ lipids each have their own way of being drawn, which it should know.
        a centre and an axis what they said, and turned over once more all
        is as it was. Turned over, a group that says it in none of the ways a
        drag tries is tried in the turns between them too, by 15 degrees:
-       refused, the part is not turned over at all.
+       refused, the part is not turned over at all. A drag's or a turn's
+       frame that a group could say in no place is not drawn: the drawing
+       stays as the frame before left it, and let go there, a notice says so
+       once, in the turn over's words - "Not moved there", "Not turned so
+       far" (`heldFrom`, the store's `settleMove`); an atom dragged alone
+       stays where it was and says the same. A conversation is told in its
+       answer.
      - Where a move leaves the page showing no side of a double bond at
        a label's group - a bond in line with it, within 10 degrees, or
        both groups of an end on one side of it - every reader has it as

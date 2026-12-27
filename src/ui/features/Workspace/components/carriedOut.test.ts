@@ -1,15 +1,20 @@
-// A picture and words carried out of a PDF and let go by a conversation's frame (docs/PDF.md, *Taking things out*): whole in it where it has
+// A picture, words and a structure carried out of a PDF and let go by a conversation's frame (docs/PDF.md, *Taking things out*): whole in it where it has
 // room and the pointer is in it, else outside, never across its side; where no frame is by, just where they are let go.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as B } from "../../../../lib/chem/acs";
 import { pointOf } from "../../../../lib/pdf/layout";
 import type { PageText } from "../../../../lib/pdf/text";
+import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
+import { editorLayoutOptions } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { PdfSelection } from "../store/types";
 import { arrivedRoom } from "../utils/arrivalView";
-import type { Box } from "../utils/extent";
+import { captionBox, type Box } from "../utils/extent";
+import { around } from "../utils/guiding";
+import type { PageStructure } from "../utils/pageStructures";
 import { dragBox } from "./boxDrag";
+import { dragStructure } from "./structureDrag";
 import { dragWords, setCanvasPlace } from "./wordsDrag";
 
 const WORDS = "to a stirred solution of the made-up ketone in dry solvent";
@@ -25,6 +30,7 @@ vi.mock("../../../../lib/pdf/reader", async (original) => ({
 vi.mock("../../../../lib/picture/held", async (original) => ({ ...(await original<typeof import("../../../../lib/picture/held")>()), holdPicture: async () => ({ sha256: "b".repeat(64) }) }));
 vi.mock("../../../../lib/binary/png", async (original) => ({ ...(await original<typeof import("../../../../lib/binary/png")>()), withDpi: (png: Uint8Array) => png }));
 vi.mock("../../../../lib/pdf/text", async (original) => ({ ...(await original<typeof import("../../../../lib/pdf/text")>()), textOf: async () => letters(WORDS) }));
+vi.mock("../utils/compoundIndex", async (original) => ({ ...(await original<typeof import("../utils/compoundIndex")>()), ownNumberIn: () => "4" }));
 vi.mock("../utils/pdfSelection", async (original) => ({ ...(await original<typeof import("../utils/pdfSelection")>()), selectedWords: async () => WORDS }));
 
 /** The window's pixels a unit of the page is shown in, on the canvas and on the PDF alike. */
@@ -78,6 +84,18 @@ async function wordsTo(p: Page, at: { x: number; y: number }) {
   const c = p.st().captions[0];
   return { room: arrivedRoom(was, p.st())!, by, x: c.x, y: c.y };
 }
+const PROPANOL = { atoms: [0, 1, 2, 3].map((i) => ({ id: i + 1, x: (i - 1.5) * 0.866 * B, y: (i % 2 ? 0.25 : -0.25) * B, r: 0.9, el: i === 3 ? "O" : "C" })), bonds: [1, 2, 3].map((i) => ({ id: 10 + i, a: i, b: i + 1, order: 1 as const })) };
+/** A structure of the PDF's page, numbered 4 there, let go with the pointer at `at`: its middle comes under it. */
+async function structureTo(p: Page, at: { x: number; y: number }) {
+  const was = p.st();
+  const read = { figure: 0, key: "0:0", box: [100, 100, 130, 110], atoms: [], read: { model: PROPANOL } } as unknown as PageStructure;
+  dragStructure(p.store, p.pdf, 0, read, { x: 115 * p.k, y: 105 * p.k }, p.screen);
+  letGo(at);
+  const by = p.st().pdfStructureFlight!.now.end!.by!;
+  const [first, last] = [p.st().model.atoms[0], p.st().model.atoms[3]];
+  expect(p.st().captions.map((c) => c.text)).toEqual(["4"]);
+  return { room: around([arrivedRoom(was, p.st())!, ...p.st().captions.map((c) => captionBox(c, editorLayoutOptions(styleOf(p.st().docStyle))))])!, by, x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 };
+}
 const inside = (f: Box, r: Box) => r.x0 >= f.x0 && r.x1 <= f.x1 && r.y0 >= f.y0 && r.y1 <= f.y1;
 const apart = (f: Box, r: Box) => r.x0 >= f.x1 || r.x1 <= f.x0 || r.y0 >= f.y1 || r.y1 <= f.y0;
 
@@ -85,6 +103,7 @@ describe("carried out of a PDF, let go by a conversation's frame", () => {
   const WAYS: [string, (p: Page, at: { x: number; y: number }) => ReturnType<typeof wordsTo>][] = [
     ["a picture", (p, at) => boxTo(p, 120, 60, at)],
     ["words", wordsTo],
+    ["a structure", structureTo],
   ];
 
   it.each(WAYS)("%s across its side, the pointer in it: whole in it, and the flight goes on there; one step to undo", async (_, go) => {
@@ -95,7 +114,7 @@ describe("carried out of a PDF, let go by a conversation's frame", () => {
     expect(by.x).toBeGreaterThan(0);
     expect([at.x + by.x, at.y + by.y]).toEqual([expect.closeTo(x, 6), expect.closeTo(y, 6)]);
     p.doc.undo();
-    expect([p.st().pictures.length, p.st().captions.length]).toEqual([0, 0]);
+    expect([p.st().pictures.length, p.st().captions.length, p.st().model.atoms.length]).toEqual([0, 0, 0]);
   });
 
   it.each(WAYS)("%s let go in one too small for it, or beside one: outside, clear of it", async (_, go) => {
@@ -112,6 +131,14 @@ describe("carried out of a PDF, let go by a conversation's frame", () => {
       const { x, y, by } = await go(p, at);
       expect([x, y, by]).toEqual([expect.closeTo(at.x, 6), expect.closeTo(at.y, 6), { x: 0, y: 0 }]);
     }
+  });
+
+  it("a structure goes with the number it has in the PDF: moved up where that alone would cross the frame's side", async () => {
+    const p = page(140, 60);
+    const { room, by } = await structureTo(p, { x: -20 * B, y: p.frame().y0 + 0.9 * B });
+    expect(by.y).toBeGreaterThan(0);
+    // (to the side itself, but for rounding)
+    expect(room.y0).toBeGreaterThan(p.frame().y0 - 1e-6);
   });
 
   it("a picture held by its edge goes by the pointer: in the frame where that is in it, though its middle is not", async () => {

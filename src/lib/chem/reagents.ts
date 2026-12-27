@@ -197,6 +197,7 @@ export const REAGENTS: Reagent[] = [
   { label: "Proton-Sponge", also: ["proton sponge", "DMAN"], use: "base", smiles: "CN(C)c1cccc2cccc(N(C)C)c12", name: "1,8-bis(dimethylamino)naphthalene" },
   { label: "TMG", use: "base", smiles: "CN(C)C(=N)N(C)C", name: "1,1,3,3-tetramethylguanidine" },
   { label: "imidazole", use: "base", smiles: "c1c[nH]cn1", name: "imidazole" },
+  { label: "NH4OH", use: "base", smiles: "[NH4+].[OH-]", name: "ammonium hydroxide", formula: true },
   { label: "LDA", use: "base", smiles: "[Li+].CC(C)[N-]C(C)C", name: "lithium diisopropylamide" },
   { label: "LiHMDS", also: ["LHMDS"], use: "base", smiles: `[Li+].${HMDS}`, name: "lithium bis(trimethylsilyl)amide" },
   { label: "NaHMDS", use: "base", smiles: `[Na+].${HMDS}`, name: "sodium bis(trimethylsilyl)amide" },
@@ -223,6 +224,7 @@ export const REAGENTS: Reagent[] = [
   { label: "HBF4", use: "acid", smiles: `[H+].${BF4}`, name: "tetrafluoroboric acid", formula: true },
   { label: "HPF6", use: "acid", smiles: `[H+].${PF6}`, name: "hexafluorophosphoric acid", formula: true },
   { label: "NH4Cl", use: "acid", smiles: "[NH4+].[Cl-]", name: "ammonium chloride", formula: true },
+  { label: "NH4OAc", also: ["AcONH4"], use: "acid", smiles: "[NH4+].CC(=O)[O-]", name: "ammonium acetate", formula: true },
 
   // --- coupling, condensation and the Mitsunobu reaction -----------------------
   { label: "DCC", use: "coupling", smiles: "C(=NC1CCCCC1)=NC1CCCCC1", name: "N,N'-dicyclohexylcarbodiimide" },
@@ -285,6 +287,7 @@ export const REAGENTS: Reagent[] = [
   { label: "Hu reagent", also: ["Hu Reagent", "2-PySO2CF2H"], use: "halogenation", smiles: "FC(F)S(=O)(=O)c1ccccn1", name: "difluoromethyl 2-pyridyl sulfone" },
   { label: "PhSO2CF2H", use: "halogenation", smiles: "FC(F)S(=O)(=O)c1ccccc1", name: "difluoromethyl phenyl sulfone", formula: true },
   { label: "SOCl2", use: "halogenation", smiles: "O=S(Cl)Cl", name: "thionyl chloride", formula: true },
+  { label: "SO2Cl2", use: "halogenation", smiles: "O=S(=O)(Cl)Cl", name: "sulfuryl chloride", formula: true },
   { label: "Ghosez's reagent", also: ["Ghosez reagent"], use: "halogenation", smiles: "CC(C)=C(Cl)N(C)C", name: "1-chloro-N,N,2-trimethyl-1-propenylamine" },
   { label: "POCl3", use: "halogenation", smiles: "O=P(Cl)(Cl)Cl", name: "phosphoryl chloride", formula: true },
   { label: "PCl5", use: "halogenation", smiles: "ClP(Cl)(Cl)(Cl)Cl", name: "phosphorus pentachloride", formula: true },

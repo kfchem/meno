@@ -81,6 +81,23 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["n-BuLi", "n-butyllithium", "butyllithium"],
   ["Br2", "bromine"],
   ["I2", "iodine"],
+  ["Cl2", "chlorine"],
+  ["H2", "hydrogen", "dihydrogen"],
+  ["N2", "nitrogen", "dinitrogen"],
+  ["O2", "oxygen", "dioxygen"],
+  ["CO", "carbon monoxide"],
+  ["CO2", "carbon dioxide"],
+  ["SO2", "sulfur dioxide", "sulphur dioxide"],
+  ["SO3", "sulfur trioxide", "sulphur trioxide"],
+  ["NO", "nitric oxide", "nitrogen monoxide"],
+  ["NO2", "nitrogen dioxide"],
+  ["N2O", "nitrous oxide", "dinitrogen monoxide"],
+  ["H2S", "hydrogen sulfide", "hydrogen sulphide"],
+  ["PCl3", "phosphorus trichloride"],
+  ["SO2Cl2", "sulphuryl chloride"],
+  ["CaCl2", "calcium chloride"],
+  ["NaNO2", "sodium nitrite"],
+  ["AgNO3", "silver nitrate"],
 ];
 
 /** A name as it is looked up: its case, its dashes and its spaces aside. */

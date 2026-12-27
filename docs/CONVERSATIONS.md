@@ -147,9 +147,9 @@ The same holds for the exchange as it is saved and opened again.
     within the frame, or goes outside, whole, as a structure typed there
     does (`utils/freePlace` `pointedPlace`), and the view eases to it. Put
     down beside a frame, it stands just there unless it would reach into
-    the frame; then it goes in the nearest free room clear of it. A picture or
-    words carried out of a PDF (`utils/putRows` `carriedTo`) go by the same
-    rule: in the frame where the pointer is in it as they are let go, wherever
+    the frame; then it goes in the nearest free room clear of it. A picture,
+    words or a structure, its number under it with it, carried out of a PDF
+    (`utils/putRows` `carriedTo`) go by the same rule: in the frame where the pointer is in it as they are let go, wherever
     they are held by, and their flight goes on to where they stand. A card let go there
     with a wire goes in too - the exits' sets of a card put in either way go
     outside (workflow/model `withExits`) - and what the conversation itself puts down, its steps'

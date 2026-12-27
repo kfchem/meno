@@ -7,15 +7,19 @@
  * one step; let go anywhere else, it goes back. One not read whole says why,
  * and nothing is taken.
  */
-import { styleOf } from "../../../../lib/chem/style";
+import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { DURATION } from "../../../theme/motion";
 import type { ImportedScheme } from "../document";
 import type { EditorStore } from "../store";
-import type { Model, PdfItem, PdfStructurePick } from "../store/types";
+import type { Caption, Model, PdfItem, PdfStructurePick } from "../store/types";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { drawingSvg, exportPxPerWorld } from "../fileActions";
 import { ownNumberIn } from "../utils/compoundIndex";
+import { paperNumbered } from "../utils/compoundNumbers";
+import type { Box } from "../utils/extent";
+import { drawnFoot } from "../utils/freePlace";
 import type { PageStructure } from "../utils/pageStructures";
+import { carriedTo } from "../utils/putRows";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
 
@@ -61,7 +65,8 @@ export const BACK_MS = DURATION.move * 1000;
  * A structure of a PDF's page carried out from where the pointer pressed it
  * (`at`, in the window's pixels): Meno's drawing of it following the
  * pointer, put down on the canvas where it is let go - its middle under the
- * pointer - or gone back. One that was not read whole is not carried: why
+ * pointer, but never across a conversation's frame's side (utils/putRows
+ * `carriedTo`) - or gone back. One that was not read whole is not carried: why
  * is said.
  */
 export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha256">, page: number, s: PageStructure, at: { x: number; y: number }, screen: OnScreen): void {
@@ -100,14 +105,24 @@ export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha
   const onUp = (e: PointerEvent) => {
     stop();
     const world = putDownAt(store, pdf.id, e);
-    set({ x: e.clientX, y: e.clientY, end: { to: world ? "page" : "back", start: performance.now() } });
-    // (put down: its middle where the pointer let go, one step, selected - and its flight drawn over it a moment, then gone)
-    if (world) store.getState().putRead(movedTo(model, world), numbersOf([{ sha256: pdf.sha256, page, key: s.key, model }]));
+    // (put down: its middle where the pointer let go, one step, selected - and its flight drawn over it a moment, then gone; in a
+    //  conversation's frame where it has room there, its number with it, else outside: as a picture carried out)
+    const scheme = numbersOf([{ sha256: pdf.sha256, page, key: s.key, model }]);
+    const to = world && carriedTo(store, readRoom(model, scheme, store.getState().docStyle), world, world).to;
+    set({ x: e.clientX, y: e.clientY, end: { to: to ? "page" : "back", start: performance.now(), ...(to ? { by: { x: to.x - world.x, y: to.y - world.y } } : {}) } });
+    if (to) store.getState().putRead(movedTo(model, to), scheme);
     window.setTimeout(() => store.getState().setPdfStructureFlight(null), world ? HANDOVER_MS : BACK_MS);
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onUp, true);
+}
+
+/** The room a structure read takes about its middle, its PDF's number under it with it. */
+function readRoom(model: Model, scheme: Pick<ImportedScheme, "numbers">, choice: StyleChoice): Box {
+  const numbers = (scheme.numbers ?? []).map(({ at, ...paper }) => ({ ...paper, atom: model.atoms[at].id }));
+  const { captions } = paperNumbered({ model, arrows: [], pluses: [], captions: [] as Caption[], style: choice }, numbers);
+  return drawnFoot({ ...model, captions }, { x: 0, y: 0 }, styleOf(choice));
 }
 
 /** What structures read bring of their PDF's numbers, put down together in this order (utils/compoundIndex `ownNumberIn`). */

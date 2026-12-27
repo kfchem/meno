@@ -72,7 +72,7 @@ Turning over is looking at the molecule from its other side: the same compound, 
 1. Choose the structures: press and hold one to choose it whole.
 2. Right-click it and choose *Turn over left to right* or *Turn over top to bottom*.
 
-The drawing is mirrored, and every wedge becomes hashed and every hashed wedge a wedge, so each stereocentre keeps its configuration, and R stays R. With one atom or one bond chosen, right-click empty space beside it: the whole structure it is in turns over. Turned over in part, a centre keeps its configuration too, where its wedges can say it; where they cannot, or for a double bond turned in part, the note says what changed. A part that a label's group keeps from being turned over stays as it is, and a notice names the label: *Expand abbreviation* on it draws the group out, and the part can then be turned over.
+The drawing is mirrored, and every wedge becomes hashed and every hashed wedge a wedge, so each stereocentre keeps its configuration, and R stays R. With one atom or one bond chosen, right-click empty space beside it: the whole structure it is in turns over. Turned over in part, a centre keeps its configuration too, where its wedges can say it; where they cannot, or for a double bond turned in part, the note says what changed. A part that a label's group keeps from being turned over stays as it is, and a notice names the label: *Expand abbreviation* on it draws the group out, and the part can then be turned over. A part dragged or turned to such a place stops before it, with the same notice when you let go.
 
 ## Making 3D from an open drawing {#which-stereoisomer}
 

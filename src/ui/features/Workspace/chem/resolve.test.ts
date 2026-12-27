@@ -26,7 +26,8 @@ const TABLE: [string, Where, string[]][] = [
   ["CC(=O)O", "molecule", ["smiles CC(=O)O C2H4O2"]],
   ["c1ccccc1", "molecule", ["smiles c1ccccc1 C6H6"]],
   ["c1ccncc1", "molecule", ["smiles c1ccncc1 C5H5N"]],
-  ["CO", "molecule", ["smiles CO CH4O"]],
+  // (methanol, and carbon monoxide)
+  ["CO", "molecule", ["smiles CO CH4O", "label CO CO"]],
   // (and after it the peptide its one-letter symbols write)
   ["DMF", "molecule", ["label DMF C3H7NO", "peptide H-Asp-Met-Phe-OH C18H25N3O6S"]],
   ["dmf", "molecule", ["label DMF C3H7NO"]],
