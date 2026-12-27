@@ -40,7 +40,7 @@ describe("the complexes kept", () => {
     });
     expect(wrong, RUN).toEqual([]);
     expect(kept.size, RUN).toBe(new Set(all.map(({ s }) => complexKey(s))).size);
-  });
+  }, measured(510));
 
   // (one laid out as the dictionary's own drawing is; one no name makes better; three with names, each of its own kind)
   it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2", "GPhos Pd G4", "P(OPh)3 Pd G3", "icosane"])("%s is as it would be drawn now", async (name) => {
@@ -56,7 +56,7 @@ describe("the complexes kept", () => {
     // (the H of a ring fusion, 8 and 9, stands inside the ring beside it, as in every drawing of a steroid)
     const steroids = ["cholesterol", "testosterone", "estradiol"];
     expect(lying.sort()).toEqual([...complexes, ...others, ...steroids].sort());
-  });
+  }, measured(260));
 });
 
 it("the complexes kept have an unpaired electron on no atom", async () => {

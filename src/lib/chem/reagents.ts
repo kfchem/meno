@@ -567,6 +567,9 @@ export function reagentOf(label: string): { reagent: Reagent; descriptor: string
   return { reagent: named, descriptor: d.descriptor };
 }
 
+/** Whether a label is a common compound's name (./commonCompounds): one that a name of the chemist's own goes before, whatever it was given to. */
+export const isCommonCompound = (label: string): boolean => reagentOf(label)?.reagent.use === "compound";
+
 /**
  * The reagents' labels that are names, not formulas: each read as one unit
  * of a label, its digits not counts (T3P, not T, 3, P; XPhos Pd G3). Other

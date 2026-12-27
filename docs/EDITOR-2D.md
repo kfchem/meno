@@ -1683,6 +1683,9 @@ or beside what is there, selected, as one undo step.
   template named "ph" never stands before phenyl: Ph is a group by its
   capitals. Nothing else read, it is offered in any capitals. A letter of
   the other width, from an input method, is the same letter.
+- Before a common compound of that name (docs/CTFILE.md, *Common compounds*)
+  it comes in any capitals: "cholesterol" is the chemist's Cholesterol, then
+  Meno's.
 - With an atom or a bond selected, or under the pointer, it is put down on
   its own too, as a molecule's name typed there is, and nothing is refused:
   a template says nowhere which of its atoms would be joined.
@@ -3187,7 +3190,9 @@ V, as everywhere, and the same from the menus.
   on the clipboard by the program it comes from, it is drawn.
   One line that is no SMILES and is a molecule of the dictionary's by its name
   in full is drawn from the dictionary, as Quick Add's field draws it, both by
-  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. What
+  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. A
+  common compound's name that is a template's of the chemist's own is that
+  template, put down as it was laid. What
   else is written for a reagent - THF, dmf, K2CO3 -, a number with its unit or
   none, a short word such as rt, and a peptide's line (Boc-Ala-OH; Ac-Phe-OMe
   too, whose letters are a name's) are words on the page.
@@ -5769,7 +5774,8 @@ All hover-based, as above.
   - Its name may have spaces, up to 80 characters. What means something
     already is refused, and said, as for an abbreviation's label
     (lib/chem/abbreviations `labelTaken`): an element's symbol, a label of
-    Meno's, of its grammar or of one's own; and a ring's size, an orbital's
+    Meno's, of its grammar or of one's own - but a common compound's name
+    may be given, and one's own goes first; and a ring's size, an orbital's
     name ("p orbital"), and another template's name in any capitals. In turn
     no abbreviation takes a template's name. A name that reads as a SMILES
     as well may be given. A name only a database knows is not asked after:

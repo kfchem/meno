@@ -639,7 +639,11 @@ has (oleic acid is Z). A name of one enantiomer is that one - menthol is
 (`plain`) -, and one of either or both has no configuration until a
 descriptor says which: ibuprofen, (S)-ibuprofen; alanine, L-alanine. A name
 that means several compounds is not in it: glucose, a chain or either of two
-rings; cresol, whose three have their own; benzoquinone. To add one: its row,
+rings; cresol, whose three have their own; benzoquinone. A name of the
+chemist's own goes before all of these, in the field, pasted and on an
+atom's label: a template's, in any capitals, and an abbreviation's, where
+smart labels read it (menthol, of their Menthol: `ownForCompound`). So any of
+these names may be given to either. To add one: its row,
 and in `chem/commonCompounds.test.ts` its formula and each centre's R or S
 and double bond's E or Z, written by hand and read back from its drawing.
 
@@ -835,9 +839,10 @@ A group on a canvas can be saved as one too: selected, *Save as
 abbreviation…* in its menu takes its structure (written by Meno's own
 SMILES writer, `writeSmiles`), and shows the atoms as the new label unless
 asked not to. A label of one's own may not be an element's symbol, nor one
-that already means something - Meno's, one put together by rule, or
-another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
-name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
+that already means something - Meno's but a common compound's name, one put
+together by rule, or another of one's own - as IUPAC (GR-2.2) does not accept
+either; nor the name of a template of one's own (docs/EDITOR-2D.md,
+*Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
 ester as a group does, wherever its "*" is written: CC[C@H](*)C is read
 there from its "*". One whose configuration no SMILES from there says (an

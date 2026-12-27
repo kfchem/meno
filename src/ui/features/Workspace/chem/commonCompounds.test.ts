@@ -3,10 +3,14 @@
  * Add's field draws it, and read back from the drawing - its formula, the R or S of its centres and the E or Z of its double bonds,
  * all written here by hand.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { labelProblem, setCustomAbbreviations } from "../../../../lib/chem/abbreviations";
 import { COMMON_COMPOUNDS } from "../../../../lib/chem/commonCompounds";
+import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { measured } from "../../../../testing/timeouts";
+import { enterDoes, fieldReadings, fieldRows, readingSaid } from "../quickAddSmiles";
+import { labelReading } from "../utils/labelTyping";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { cipMarksOf } from "./cipMarks";
 import { formulaOfDrawn, formulaWritten } from "./nameLookup";
@@ -240,5 +244,37 @@ describe("a compound by its common name", () => {
         expect([name, first?.as === "label" && first.name]).toEqual([name, c.name]);
       }
     for (const name of ["glucose", "cresol", "citral", "benzoquinone", "naphthol", "stilbene"]) expect([name, resolve(name, "molecule").readings]).toEqual([name, []]);
+  }, measured(1_400));
+});
+
+describe("an abbreviation of the chemist's own by a common compound's name", () => {
+  afterEach(() => setCustomAbbreviations([]));
+  /** What the field offers for `text`, aimed at a point or at an atom, and what Enter does. */
+  const field = (text: string, on: "point" | "atom") => {
+    const { readings, group } = fieldReadings(text, true, { on, draw: () => {} });
+    const rows = fieldRows(readings, false, group);
+    return [...rows.offered.map(readingSaid), enterDoes(rows, 0, false, group)];
+  };
+
+  it("is their group, in their capitals or in small letters, in the field and on an atom", () => {
+    const before = field("thymine", "point");
+    expect(before).toEqual(["thymine \u00b7 C5H6N2O2", "named"]);
+    for (const label of ["thymine", "Thymine"]) {
+      setCustomAbbreviations([{ label, smiles: "*N1C=C(C)C(=O)NC1=O", name: "thymin-1-yl" }]);
+      for (const text of new Set(["thymine", label])) {
+        expect([label, text, field(text, "point")]).toEqual([label, text, [`${label} \u00b7 C5H6N2O2`, "group"]]);
+        expect([label, text, field(text, "atom")]).toEqual([label, text, ["thymin-1-yl \u00b7 C5H5N2O2", "group"]]);
+        expect([label, text, keptLabel(text, labelReading), liveLabel(text, labelReading)]).toEqual([label, text, label, label]);
+      }
+      // (another common compound as ever)
+      expect(field("menthol", "point")).toEqual(["menthol \u00b7 C10H20O", "named"]);
+    }
+    setCustomAbbreviations([]);
+    expect(field("thymine", "point")).toEqual(before);
+  });
+
+  it("may be given that name, as none the dictionary had before may", () => {
+    expect(COMMON_COMPOUNDS.map((c) => c.label).filter((l) => /^[a-z]\S*$/i.test(l) && l.length <= 24 && labelProblem(l) !== null)).toEqual([]);
+    expect(labelProblem("proline")).toBe("proline already means proline.");
   });
 });

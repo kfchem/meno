@@ -63,12 +63,15 @@
  *    and Er, bath no B, At and H, home no HOMe. What is a group in small
  *    letters is one, whatever word it spells: come is COMe, set SEt; and a
  *    formula chemists write so is it, nacl, meoh.
+ * 9. A common compound's name (./commonCompounds) that is a label of the
+ *    chemist's own but for its capitals is that label: menthol, with a
+ *    Menthol of theirs.
  *
  * As a label is typed only letters' case changes (`liveLabel`): the same
  * letters, where they were typed, so that the caret stays where it is;
  * rules 3 and 4 are applied as it is kept (`keptLabel`).
  */
-import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, readsAsResidue, writtenFromBond } from "./abbreviations";
+import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, ownForCompound, readsAsResidue, writtenFromBond } from "./abbreviations";
 import { wordOnAtom } from "./compoundNames";
 import { ELEMENTS } from "./elements";
 import { ionsFromBond } from "./labelOnBonds";
@@ -541,6 +544,9 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   // (an element's symbol in another case: that element - rule 1)
   const symbol = symbolInAnyCase(typed, reads);
   if (symbol) return { shown: symbol, kept: symbol };
+  // (a common compound's name that is a label of the chemist's own but for its capitals: theirs)
+  const theirs = ownForCompound(typed);
+  if (theirs && reads(theirs)) return { shown: theirs, kept: theirs };
   const own = reads(typed);
   // (pro and ado: what they are with no residue's symbol among the readings, OPr and OAd)
   const after = residueAfterGroup(typed);

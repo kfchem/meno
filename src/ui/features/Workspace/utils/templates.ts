@@ -135,8 +135,8 @@ export function templateNamed(text: string, templates: readonly SavedTemplate[] 
 /**
  * Why a template cannot have this name, or null if it can: it must not mean
  * something already, as an abbreviation's label must not
- * (lib/chem/abbreviations `labelTaken`), nor be a ring's size, an orbital's
- * name or another template's. `except`, the id of the one being renamed,
+ * (lib/chem/abbreviations `labelTaken`: a common compound's name it may be),
+ * nor be a ring's size, an orbital's name or another template's. `except`, the id of the one being renamed,
  * may keep its own.
  */
 export function templateNameProblem(name: string, except?: string): string | null {
