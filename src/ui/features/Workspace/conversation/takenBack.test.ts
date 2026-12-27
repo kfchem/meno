@@ -54,9 +54,9 @@ const ETHANOL = (d: WorkspaceDocument): WorkspaceDocument => ({
   ...d,
   model: {
     atoms: [
-      { id: 901, el: "C", x: -40, y: 0 },
-      { id: 902, el: "C", x: -27, y: 7.5 },
-      { id: 903, el: "O", x: -14, y: 0 },
+      { id: 901, el: "C", x: -40, y: 0, r: 0.3 },
+      { id: 902, el: "C", x: -27, y: 7.5, r: 0.3 },
+      { id: 903, el: "O", x: -14, y: 0, r: 0.3 },
     ],
     bonds: [
       { id: 904, a: 901, b: 902, order: 1 },
@@ -149,7 +149,7 @@ describe("Discard, with another conversation at work on the page", () => {
       "moved out of the frame": (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.x < 200 ? { ...a, y: a.y + 900 } : a)) } }),
       "another thing in the frame": (d) => ({ ...d, pluses: [...d.pluses, { id: 7, x: 0, y: -50 }], nextPlusId: 8 }),
       "a shape reaching into it": (d) => ({ ...d, shapes: [{ id: 1, kind: "rect", x0: 90, y0: 50, x1: 250, y1: 250 }], nextShapeId: 2 }) as unknown as WorkspaceDocument,
-      "a bond to an atom outside": (d) => ({ ...d, model: { atoms: [...d.model.atoms, { id: 5000, el: "C", x: 240, y: 200 }], bonds: [...d.model.bonds, { id: 5001, a: inA(d)[0].id, b: 5000, order: 1 }] }, nextId: 5002 }),
+      "a bond to an atom outside": (d) => ({ ...d, model: { atoms: [...d.model.atoms, { id: 5000, el: "C", x: 240, y: 200, r: 0.3 }], bonds: [...d.model.bonds, { id: 5001, a: inA(d)[0].id, b: 5000, order: 1 }] }, nextId: 5002 }),
       "words outside that belong to it": (d) => ({ ...d, captions: [{ id: 70, x: 0, y: 300, text: "1a", of: { atom: inA(d)[0].id } }], nextCaptionId: 71 }) as WorkspaceDocument,
     };
     for (const [what, edit] of Object.entries(since)) {

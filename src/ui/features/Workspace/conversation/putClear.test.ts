@@ -26,10 +26,10 @@ const LABELS: Record<string, Partial<Atom>> = {
 
 const drawn = (label: Partial<Atom>): Model => ({
   atoms: [
-    { id: 1, el: "C", x: 0, y: 0, ...label },
-    { id: 2, el: "C", x: 1.3, y: 0.75 },
-    { id: 3, el: "C", x: 2.6, y: 0 },
-    { id: 4, el: "C", x: 3.9, y: 0.75, ...label },
+    { id: 1, el: "C", x: 0, y: 0, r: 0.3, ...label },
+    { id: 2, el: "C", x: 1.3, y: 0.75, r: 0.3 },
+    { id: 3, el: "C", x: 2.6, y: 0, r: 0.3 },
+    { id: 4, el: "C", x: 3.9, y: 0.75, r: 0.3, ...label },
   ],
   bonds: [
     { id: 5, a: 1, b: 2, order: 1 },
