@@ -18,6 +18,7 @@ import type { RunGoing } from "../workflow/runOrder";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
 import type { WholeStacks } from "../utils/stacks";
+import type { Steps } from "../utils/inTurns";
 import type { EntryAim } from "../utils/entryTyped";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
@@ -2918,6 +2919,12 @@ export type EditorState = {
    * where the layout needs them.
    */
   relayout: (laid: LaidAnew) => void;
+  /**
+   * `laid` made ready to be put on the page as it now is, in steps (utils/inTurns): the page as `relayout` leaves it, what its structures
+   * state kept with it (configuration/keptAhead), and its drawing (utils/drawnAhead). Nothing of the page changes. `relayout` takes it
+   * where the page is still the one it was made for.
+   */
+  relayoutAhead: (laid: LaidAnew) => Steps<void>;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;

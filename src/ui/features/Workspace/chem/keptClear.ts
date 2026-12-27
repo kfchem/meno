@@ -1,0 +1,177 @@
+/**
+ * Structures cleaned up together kept off one another (docs/EDITOR-2D.md, *Clean up*): each is laid out about its own middle, so that a
+ * long one that stood at a slant between its neighbours comes to lie level - across them. Where two that did not touch before would touch
+ * after, one of them is moved aside, the smaller, by the least way that leaves it clear of all there is: as far off each as it stood
+ * before, up to a bond. The rest stay about their middles, and what touched before may touch after.
+ */
+import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { centreOf, magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
+import type { DrawingStyle } from "../../../../lib/chem/style";
+import type { Model } from "../store/types";
+import type { Steps } from "../utils/inTurns";
+import { labelBoxes } from "../utils/labelBoxes";
+
+type Pt = { x: number; y: number };
+
+/** Two structures touch where a line or a label of the one is nearer than this to one of the other. */
+export const TOUCH = L / 3;
+/** How far off its neighbours, at most, one moved aside is set: a bond. */
+export const CLEAR = L;
+/** The ways aside that are tried, evenly round, and how far apart the places tried along each are. */
+const WAYS = 16;
+const STEP = L / 2;
+
+/** What of a page a Clean-up was asked about: one structure, or a few that stand together (`ionsBeside`), as it was and as it would be; `stays`, not to be moved: left as drawn, or only a part of it cleaned up. */
+export type Stood = { was: readonly Model[]; now: readonly Model[]; stays?: boolean };
+
+/** What a structure's lines and labels take of the page: each a line, from and to, and the box round them all. */
+type Ink = { lines: Float64Array; x0: number; y0: number; x1: number; y1: number };
+
+function inkOf(models: readonly Model[], style: DrawingStyle, frames?: readonly { c: Pt; k: number }[]): Ink {
+  const out: number[] = [];
+  models.forEach((m, i) => {
+    const { c, k } = frames?.[i] ?? { c: { x: 0, y: 0 }, k: 1 };
+    const line = (x1: number, y1: number, x2: number, y2: number) => out.push(c.x + (x1 - c.x) * k, c.y + (y1 - c.y) * k, c.x + (x2 - c.x) * k, c.y + (y2 - c.y) * k);
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const bonded = new Set<number>();
+    for (const b of m.bonds) {
+      const [p, q] = [at.get(b.a), at.get(b.b)];
+      if (!p || !q) continue;
+      bonded.add(b.a).add(b.b);
+      line(p.x, p.y, q.x, q.y);
+    }
+    for (const a of m.atoms) if (!bonded.has(a.id)) line(a.x, a.y, a.x, a.y);
+    // (a label: its box's edges, and across it - what lies within it is near one of them)
+    for (const b of labelBoxes(m, style)) {
+      line(b.x0, b.y0, b.x1, b.y0);
+      line(b.x0, b.y1, b.x1, b.y1);
+      line(b.x0, b.y0, b.x0, b.y1);
+      line(b.x1, b.y0, b.x1, b.y1);
+      line(b.x0, b.y0, b.x1, b.y1);
+      line(b.x0, b.y1, b.x1, b.y0);
+    }
+  });
+  return boxed(Float64Array.from(out));
+}
+
+function boxed(lines: Float64Array): Ink {
+  const ink = { lines, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (let i = 0; i < lines.length; i += 2) {
+    ink.x0 = Math.min(ink.x0, lines[i]);
+    ink.x1 = Math.max(ink.x1, lines[i]);
+    ink.y0 = Math.min(ink.y0, lines[i + 1]);
+    ink.y1 = Math.max(ink.y1, lines[i + 1]);
+  }
+  return ink;
+}
+
+/** How far the point (x, y) is from the line from (x1, y1) to (x2, y2), squared. */
+function offLine(x: number, y: number, x1: number, y1: number, x2: number, y2: number): number {
+  const [dx, dy] = [x2 - x1, y2 - y1];
+  const d = dx * dx + dy * dy;
+  const t = d > 0 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / d)) : 0;
+  return (x - x1 - t * dx) ** 2 + (y - y1 - t * dy) ** 2;
+}
+
+/** How far apart `a`, moved by `by`, and `b` are, up to `most`: 0 where they cross. */
+function apart(a: Ink, b: Ink, most: number, by: Pt = { x: 0, y: 0 }): number {
+  const gap = (p: number, q: number, r: number, s: number) => Math.max(0, r - q, p - s);
+  if (Math.hypot(gap(a.x0 + by.x, a.x1 + by.x, b.x0, b.x1), gap(a.y0 + by.y, a.y1 + by.y, b.y0, b.y1)) >= most) return most;
+  let least = most * most;
+  const [p, q] = [a.lines, b.lines];
+  for (let i = 0; i < p.length; i += 4) {
+    const [x1, y1, x2, y2] = [p[i] + by.x, p[i + 1] + by.y, p[i + 2] + by.x, p[i + 3] + by.y];
+    const [l, r, d, u] = [Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2)];
+    // (nothing of the other near this line)
+    if (gap(l, r, b.x0, b.x1) ** 2 + gap(d, u, b.y0, b.y1) ** 2 >= least) continue;
+    for (let j = 0; j < q.length; j += 4) {
+      const [x3, y3, x4, y4] = [q[j], q[j + 1], q[j + 2], q[j + 3]];
+      const gx = x3 < x4 ? gap(l, r, x3, x4) : gap(l, r, x4, x3);
+      const gy = y3 < y4 ? gap(d, u, y3, y4) : gap(d, u, y4, y3);
+      if (gx * gx + gy * gy >= least) continue;
+      const side = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 && side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0) return 0;
+      least = Math.min(least, offLine(x1, y1, x3, y3, x4, y4), offLine(x2, y2, x3, y3, x4, y4), offLine(x3, y3, x1, y1, x2, y2), offLine(x4, y4, x1, y1, x2, y2));
+    }
+  }
+  return Math.sqrt(least);
+}
+
+/** About where, and how many times as large as laid out, a structure is shown (lib/chem/magnified2d): the page's own atoms given at their true size. */
+const frameOf = (was: Model) => ({ c: centreOf(was.atoms), k: was.atoms.length ? magnifiedOfAtom(was.atoms[0]) : 1 });
+
+/**
+ * How far each of `cleaned` is to be moved, as it is laid out - null, not at all - so that none touches another it did not touch before.
+ * `others`, the page's other structures, and `lines`, its arrows and plus signs, each a line from and to: nothing is moved for them, and
+ * nothing onto them.
+ */
+export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Model[], lines: readonly (readonly [Pt, Pt])[], style: DrawingStyle): Steps<(Pt | null)[]> {
+  const out: (Pt | null)[] = cleaned.map(() => null);
+  if (cleaned.length < 2) return out;
+  const was: Ink[] = [];
+  const now: Ink[] = [];
+  const frames = cleaned.map((c) => c.was.map(frameOf));
+  for (const [i, c] of cleaned.entries()) {
+    was.push(inkOf(c.was, style, frames[i]));
+    now.push(inkOf(c.now, style, frames[i]));
+    yield;
+  }
+  // (how near to each other two may come: as they stood before, up to a bond - and those that touched before, as they will)
+  const stood = new Map<number, number>();
+  const before = (i: number, j: number): number => {
+    const key = Math.min(i, j) * cleaned.length + Math.max(i, j);
+    let d = stood.get(key);
+    if (d === undefined) stood.set(key, (d = apart(was[i], was[j], CLEAR)));
+    return d;
+  };
+  /** Those that touch the `i`th now and did not. */
+  const across = (i: number) => cleaned.flatMap((_, j) => (j !== i && apart(now[i], now[j], TOUCH) < TOUCH && before(i, j) >= TOUCH ? [j] : []));
+  // (the smaller is moved first, clear of all there is: the larger then has none across it, and stays)
+  const order = cleaned.map((_, i) => i).sort((p, q) => now[p].lines.length - now[q].lines.length || q - p);
+  let rest: Ink[] | null = null;
+  for (const i of order) {
+    yield;
+    if (cleaned[i].stays || !across(i).length) continue;
+    rest ??= [...others.map((m) => inkOf([m], style, [frameOf(m)])), ...lines.map(([p, q]) => boxed(Float64Array.of(p.x, p.y, q.x, q.y)))];
+    // (each it is to keep off, and by how much: no more than it is off them as it lies, where they do not touch)
+    const off = [
+      ...cleaned.flatMap((_, j) => {
+        if (j === i) return [];
+        const d = apart(now[i], now[j], CLEAR);
+        return [{ ink: now[j], least: d < TOUCH ? (before(i, j) < TOUCH ? 0 : before(i, j)) : Math.min(d, before(i, j)) }];
+      }),
+      ...rest.map((ink) => ({ ink, least: Math.min(TOUCH, apart(now[i], ink, TOUCH)) })),
+    ].filter((o) => o.least > 0);
+    const clear = (by: Pt) => off.every(({ ink, least }) => apart(now[i], ink, least, by) >= least);
+    let best: { by: Pt; far: number } | null = null;
+    // (far enough for any page: past everything on it)
+    const all = [...now, ...rest];
+    const most = Math.max(...all.map((k) => k.x1)) - Math.min(...all.map((k) => k.x0)) + Math.max(...all.map((k) => k.y1)) - Math.min(...all.map((k) => k.y0)) + 2 * CLEAR;
+    for (let w = 0; w < WAYS; w++) {
+      // (straight up, down and to the sides first: another way only where it is nearer)
+      const turn = ((w < 4 ? 4 * w : w - 3 + Math.floor((w - 4) / 3)) * 2 * Math.PI) / WAYS;
+      const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
+      const at = (far: number): Pt => ({ x: ux * far, y: uy * far });
+      let far = STEP;
+      const until: number = best ? best.far - STEP / 2 : most;
+      while (far < until && !clear(at(far))) far += STEP;
+      if (far >= until) continue;
+      // (and back to where it is only just clear)
+      let near = far - STEP;
+      for (let k = 0; k < 6; k++) {
+        const mid = (near + far) / 2;
+        if (clear(at(mid))) far = mid;
+        else near = mid;
+      }
+      best = { by: at(far), far };
+      yield;
+    }
+    if (!best) continue;
+    const { by } = best;
+    now[i] = boxed(now[i].lines.map((v, k) => v + (k % 2 ? by.y : by.x)));
+    // (moved as it is shown; as it is laid out, by as much less as it is shown larger)
+    const { k } = frames[i][0] ?? { k: 1 };
+    out[i] = { x: by.x / k, y: by.y / k };
+  }
+  return out;
+}

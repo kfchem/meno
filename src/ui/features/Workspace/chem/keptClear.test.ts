@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { styleOf } from "../../../../lib/chem/style";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Model } from "../store/types";
+import { atOnce } from "../utils/inTurns";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { cleanUp } from "./cleanUp";
+import { CLEAR, clearOfEachOther, type Stood } from "./keptClear";
+
+// Structures cleaned up together that did not touch before do not touch after: the smaller is moved aside by the least way, the rest stay.
+
+const style = styleOf(createWorkspaceDocument().getState().style);
+let next = 1;
+/** A straight line of `n` bonds about (x, y), `turn` degrees round. */
+function rod(n: number, x: number, y: number, turn: number, first = (next += 100)): Model {
+  const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  return {
+    atoms: Array.from({ length: n + 1 }, (_, i) => ({ id: first + i, x: x + (i - n / 2) * L * c, y: y + (i - n / 2) * L * s, r: 0.9, el: "C" })),
+    bonds: Array.from({ length: n }, (_, i) => ({ id: first + 50 + i, a: first + i, b: first + i + 1, order: 1 as const })),
+  };
+}
+/** A rod that stood upright, level now, about the same middle. */
+const levelled = (n: number, x: number, y: number): Stood => {
+  const was = rod(n, x, y, 90);
+  return { was: [was], now: [rod(n, x, y, 0, was.atoms[0].id)] };
+};
+const asides = (cleaned: Stood[], others: Model[] = [], lines: [{ x: number; y: number }, { x: number; y: number }][] = []) => atOnce(clearOfEachOther(cleaned, others, lines, style));
+
+describe("structures cleaned up together", () => {
+  it("that would lie end over end are set a bond apart, the smaller moved by the least way", () => {
+    // (ten bonds and eight, their middles eight bonds apart: level, they lie over each other by one bond - along the line it is two bonds
+    //  to a gap of one; straight up, one)
+    const [long, short] = asides([levelled(10, 0, 0), levelled(8, 8 * L, 0)]);
+    expect(long).toBeNull();
+    expect(Math.abs(short!.x)).toBeLessThan(1e-6);
+    expect(Math.abs(short!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
+    expect(Math.abs(short!.y)).toBeLessThan(CLEAR + 0.02 * L);
+    // (a fifth of a bond higher to begin with: four fifths are enough)
+    const higher = asides([levelled(10, 0, 0), levelled(8, 8 * L, 0.2 * L)])[1]!;
+    expect(higher.y).toBeGreaterThanOrEqual(0.8 * L - 1e-6);
+    expect(higher.y).toBeLessThan(0.82 * L);
+  });
+
+  it("clear of each other all stay", () => {
+    expect(asides([levelled(6, 0, 0), levelled(6, 8 * L, 0), levelled(6, 0, 8 * L)])).toEqual([null, null, null]);
+  });
+
+  it("that lay across each other before may do so after", () => {
+    const cross: Stood = { was: [rod(8, 0, 0, 90)], now: [rod(8, 0, 0, 0)] };
+    expect(asides([cross, { was: [rod(8, 0, L, 0)], now: [rod(8, L, 0, 45)] }])).toEqual([null, null]);
+  });
+
+  it("left as drawn is not moved: the one laid out goes, be it the larger", () => {
+    const [stays, goes] = asides([{ ...levelled(8, 8 * L, 0), stays: true }, levelled(10, 0, 0)]);
+    expect(stays).toBeNull();
+    expect(goes).not.toBeNull();
+  });
+
+  it("goes neither onto another structure of the page nor onto an arrow", () => {
+    // (what stands above and below the two takes the least way up and down)
+    const pair = () => [levelled(10, 0, 0), levelled(8, 8 * L, 0)];
+    const free = asides(pair())[1]!;
+    const up = free.y > 0;
+    const blocked = asides(pair(), [rod(12, 8 * L, (up ? 1 : -1) * 1.2 * L, 0)])[1]!;
+    expect(Math.sign(blocked.y)).toBe(up ? -1 : 1);
+    const line = (y: number): [{ x: number; y: number }, { x: number; y: number }] => [{ x: 2 * L, y }, { x: 14 * L, y }];
+    const both = asides(pair(), [], [line(1.2 * L), line(-1.2 * L)])[1]!;
+    expect(Math.hypot(both.x, both.y)).toBeGreaterThan(CLEAR + 0.1 * L);
+    expect(Math.abs(Math.abs(both.y) - 1.2 * L)).toBeGreaterThanOrEqual(L / 3 - 1e-6);
+  });
+
+  it("shown larger is kept clear as it is shown, and moved by as much less as it is laid out smaller", () => {
+    const large = (s: Stood): Stood => ({ was: s.was.map((m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, magnified: 2 })) })), now: s.now });
+    // (alone at twice its size, six bonds reach six bonds to each side, onto one that reaches from seven less three)
+    expect(asides([levelled(8, 0, 0), levelled(6, 7.5 * L, 0)])).toEqual([null, null]);
+    const [, by] = asides([levelled(8, 0, 0), large(levelled(6, 7.5 * L, 0))]);
+    expect(2 * Math.hypot(by!.x, by!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
+    expect(2 * Math.hypot(by!.x, by!.y)).toBeLessThan(1.3 * CLEAR);
+  });
+});
+
+describe("Clean up of a page of chains at a slant", () => {
+  it("lays them level, none across another, with the words of the one moved going along, in one step", async () => {
+    // (three dodecanes upright, five bonds apart: level, each is some ten bonds long)
+    const one = drawnFromSmiles("CCCCCCCCCCCC");
+    const mid = { x: one.atoms.reduce((t, a) => t + a.x, 0) / 12, y: one.atoms.reduce((t, a) => t + a.y, 0) / 12 };
+    const wide = Math.max(...one.atoms.map((a) => a.x)) - Math.min(...one.atoms.map((a) => a.x));
+    const tall = Math.max(...one.atoms.map((a) => a.y)) - Math.min(...one.atoms.map((a) => a.y));
+    const upright = wide > tall ? (a: { x: number; y: number }) => ({ x: -(a.y - mid.y), y: a.x - mid.x }) : (a: { x: number; y: number }) => ({ x: a.x - mid.x, y: a.y - mid.y });
+    const chains = [0, 1, 2].map((n) => ({
+      atoms: one.atoms.map((a) => ({ ...a, ...{ x: upright(a).x + 5 * n * L, y: upright(a).y }, id: 100 * n + a.id })),
+      bonds: one.bonds.map((b) => ({ ...b, id: 100 * n + b.id, a: 100 * n + b.a, b: 100 * n + b.b })),
+    }));
+    const doc = createWorkspaceDocument();
+    const under = (n: number) => ({ id: 900 + n, x: 5 * n * L, y: -8 * L, text: `chain ${n}`, of: { atom: 100 * n + one.atoms[0].id } });
+    doc.reset({ ...doc.getState(), model: { atoms: chains.flatMap((c) => c.atoms), bonds: chains.flatMap((c) => c.bonds) }, captions: [0, 1, 2].map(under), nextId: 1000 } as never);
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const before = doc.history().undoDepth;
+    await cleanUp(store, null);
+    expect(doc.history().undoDepth).toBe(before + 1);
+    const { model, captions } = store.getState();
+    const boxes = [0, 1, 2].map((n) => {
+      const its = model.atoms.filter((a) => Math.floor(a.id / 100) === n);
+      const [xs, ys] = [its.map((a) => a.x), its.map((a) => a.y)];
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    });
+    // (level, and no two over each other)
+    for (const b of boxes) expect(b.x1 - b.x0).toBeGreaterThan(9 * L * 0.8);
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(Math.max(boxes[j].x0 - boxes[i].x1, boxes[i].x0 - boxes[j].x1, boxes[j].y0 - boxes[i].y1, boxes[i].y0 - boxes[j].y1)).toBeGreaterThan(0.3 * L);
+    // (one of them still about its own middle, and each one's words as far under it as any other's)
+    const middles = boxes.map((b, n) => Math.hypot((b.x0 + b.x1) / 2 - 5 * n * L, (b.y0 + b.y1) / 2));
+    expect(Math.min(...middles)).toBeLessThan(0.3 * L);
+    const drop = captions.map((c, n) => boxes[n].y0 - c.y);
+    for (const d of drop) expect(Math.abs(d - drop[0])).toBeLessThan(0.05 * L);
+    for (const [n, c] of captions.entries()) expect(Math.abs(c.x - (boxes[n].x0 + boxes[n].x1) / 2)).toBeLessThan(0.5 * L);
+  });
+});

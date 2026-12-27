@@ -17,48 +17,25 @@
  * two or more - is one note: its mirror image. No DOM, no store: identity's answers it asks are kept by chem/identityOff.
  */
 import type { ConfigurationUnit } from "../../../../lib/chem/perception/stereo/compare";
-import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
-import { unreadWhy } from "../../../../lib/layout/drawn";
-import { readStereo } from "../../../../lib/layout/drawn";
-import { drawingOf } from "../chem/drawing";
-import { stereoOf, unreadWedges } from "../chem/engineLayout";
+import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { fragmentsHolding } from "../chem/cleanUp";
 import { candidatesDrawn } from "../chem/candidatesDrawn";
 import { identityText } from "../../../../lib/chem/identity";
 import { comparedTo, type Shape } from "../../../../lib/chem/perception/polyhedral";
 import { identityInputOf } from "../chem/identityOf";
-import { shapesOfDrawing } from "../chem/shapesOfDrawing";
 import { keepsAny, keptFrom, keptReading, type KeptOf } from "./kept";
-import type { Bond, Model } from "../store/types";
+import type { Atom, Bond, Model } from "../store/types";
 import { placeNames } from "./names";
+import { readingOf, type Reading } from "./readings";
 import { ringsReadOnlyIn, ringsTurnedWords, type RingsTurned } from "./ringsTurned";
+
+export { readingOf, type Reading } from "./readings";
 
 /** How a unit's configuration changed, as it is said. */
 export type ChangeHow = "inverted" | "opened" | "unknown" | "unread" | "read" | "rearranged" | "mirror" | "ringsRead" | "ringsUnread";
 
 /** A change said at a unit: how, for `unread` the reader's words why its marks say nothing, and for rings read by a turn, or no longer, what is said of them - at the first of their centres. */
 export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why?: string; rings?: RingsTurned };
-
-/** A drawing's reading of configuration, by atom id: what it states, each atom whose marks it cannot read, with why, and how the donors of each centre of five or six stand, where it states that (chem/shapesOfDrawing). */
-export type Reading = { said: Said; unread: Map<number, string>; open: Set<number>; about: Map<number, { shape: Shape; sites: number[] }> };
-
-/** What `part` states (`stereoOf`), the atoms whose wedges say nothing readable (`unreadWedges`, with `unreadWhy`'s words), and those a wavy bond or an "either" double bond leaves not known. */
-export function readingOf(part: Model): Reading {
-  const said = stereoOf(part);
-  const drawing = drawingOf(part);
-  const stereo = readStereo(drawing.atoms, drawing.bonds);
-  const unread = new Map(unreadWedges(drawing, stereo).map((i) => [part.atoms[i].id, unreadWhy(drawing.atoms, drawing.bonds, i)]));
-  const open = new Set<number>();
-  for (const b of part.bonds) {
-    if (b.stereo !== "wavy" && b.stereo !== "either") continue;
-    open.add(b.a);
-    open.add(b.b);
-  }
-  const ids = part.atoms.map((a) => a.id);
-  const about = new Map(shapesOfDrawing(part, drawing, true).map((x) => [ids[x.metal], { shape: x.shape, sites: x.sites.map((d) => ids[d]) }]));
-  for (const at of about.keys()) unread.delete(at);
-  return { said, unread, open, about };
-}
 
 /** The atoms whose own fields, or whose bonds, differ between `before` and `after` - and those only in one of them. */
 export function touchedAtoms(before: Model, after: Model): Set<number> {
@@ -67,7 +44,9 @@ export function touchedAtoms(before: Model, after: Model): Set<number> {
   const was = new Map(before.atoms.map((a) => [a.id, a]));
   const now = new Map(after.atoms.map((a) => [a.id, a]));
   const same = <T>(p: T, q: T) => p === q || JSON.stringify(p) === JSON.stringify(q);
-  for (const [id, a] of now) if (!same(a, was.get(id))) out.add(id);
+  // (one put elsewhere is told by its place, the cheapest to look at: a page cleaned up is thousands of them)
+  const moved = (p: Atom, q: Atom | undefined) => !q || p.x !== q.x || p.y !== q.y;
+  for (const [id, a] of now) if (moved(a, was.get(id)) || !same(a, was.get(id))) out.add(id);
   for (const id of was.keys()) if (!now.has(id)) out.add(id);
   const bondsWas = new Map(before.bonds.map((b) => [b.id, b]));
   const bondsNow = new Map(after.bonds.map((b) => [b.id, b]));

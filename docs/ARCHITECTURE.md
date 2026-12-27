@@ -743,6 +743,19 @@ moves together, in the same time and the same way.
   steps at once (`atOnce`), to the same drawing. The configuration a
   drawing shows, asked for some ten times in one Clean up, is read once
   for one drawing (`lib/layout/drawnOnce`).
+  What a Clean up of 150 atoms or more puts on the page is made ready
+  first, in the same turns and on a copy of the document (store
+  `relayoutAhead`): the edit and all that settles with it, what its
+  structures state (`configuration/keptAhead`), and the page as it will be
+  drawn - laid out, with the way there (`utils/drawnAhead`, which
+  `components/DrawnLayout` answers). `relayout` then takes it as it is, and
+  the move starts at once and goes evenly. Made for the page as it was: one
+  edited in the meantime has it made again, twice at most and then at once.
+  What a drawing states is read a structure at a time and kept while its
+  atoms and bonds are the same objects, up to 40,000 atoms of the
+  structures read last (`configuration/readings`), so that a change of one
+  structure reads that one. What need not be there at once waits until the
+  page's move is over (`utils/pageMoving` `onceStill`), two seconds at most.
 
 ## Pointers
 

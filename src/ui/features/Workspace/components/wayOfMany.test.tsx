@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { createWorkspaceDocument, type LaidAnew } from "../document";
+import { pageMoving } from "../utils/pageMoving";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import type { Drawn } from "../store/types";
@@ -13,6 +14,13 @@ const laid = vi.hoisted(() => ({ out: 0 }));
 vi.mock("../../../../lib/chem/layout2d", async (original) => {
   const real = await original<typeof import("../../../../lib/chem/layout2d")>();
   return { ...real, layoutMolecule: (...of: Parameters<typeof real.layoutMolecule>) => (laid.out++, real.layoutMolecule(...of)) };
+});
+
+/** How often the way between two drawings was found at once. */
+const ways = vi.hoisted(() => ({ found: 0 }));
+vi.mock("../utils/layoutOnWay", async (original) => {
+  const real = await original<typeof import("../utils/layoutOnWay")>();
+  return { ...real, wayBetween: (...of: Parameters<typeof real.wayBetween>) => (ways.found++, real.wayBetween(...of)) };
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,6 +126,42 @@ describe("many structures on their way at once", () => {
     // (and there: the lines at the atoms where the model has them)
     const { atoms } = now();
     for (const l of now().layout.lines) expect(Math.min(...atoms.map((a) => Math.hypot(a.x - l.x1, a.y - l.y1)))).toBeLessThan(0.6);
+  });
+
+  it("made ready before they are put on, are not laid out again as they are, nor on the way; and the page says that it moves, till it is there", async () => {
+    const { doc, frame, now } = await page(24);
+    const store = storeOf(doc);
+    const before = places(now());
+    const at = (id: number) => doc.getState().model.atoms.find((a) => a.id === id)!;
+    const laidAnew: LaidAnew = { change: { atoms: doc.getState().model.atoms.map((a) => { const f = at(a.id - ((a.id - 1) % 7)); return { id: a.id, x: f.x - (a.y - f.y) + 5, y: f.y + (a.x - f.x) }; }), bonds: [] }, labels: [], drawnOut: [] };
+    laid.out = 0;
+    const steps = store.getState().relayoutAhead(laidAnew);
+    // (a structure a step, no more, and nothing seen of it)
+    for (let was = laid.out; !steps.next().done; was = laid.out) expect(laid.out - was).toBeLessThanOrEqual(1);
+    expect(laid.out).toBe(24);
+    expect(places(now())).toEqual(before);
+    expect(pageMoving(store)).toBe(false);
+    laid.out = 0;
+    ways.found = 0;
+    await act(async () => store.getState().relayout(laidAnew));
+    expect(farthest(places(now()), before)).toBeLessThan(1e-9);
+    expect(pageMoving(store)).toBe(true);
+    let last = before;
+    for (let i = 0; i < 20; i++) {
+      await frame();
+      expect(farthest(places(now()), last)).toBeLessThan(4);
+      last = places(now());
+    }
+    expect(pageMoving(store)).toBe(false);
+    expect([laid.out, ways.found]).toEqual([0, 0]);
+    // (and there: as laid out from the beginning)
+    const { atoms } = now();
+    expect(atoms.map((a) => [a.x, a.y])).toEqual(doc.getState().model.atoms.map((a) => [a.x, a.y]));
+    for (const l of now().layout.lines) expect(Math.min(...atoms.map((a) => Math.hypot(a.x - l.x1, a.y - l.y1)))).toBeLessThan(0.6);
+    // (moved on by hand from there, each is laid out where it then is)
+    await act(async () => doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id < 8 ? { ...a, x: a.x + 9 } : a)) } })));
+    for (let i = 0; i < 20; i++) await frame();
+    expect(laid.out).toBeGreaterThan(0);
   });
 
   it("go on from where they are drawn, sent back on the way", async () => {

@@ -28,10 +28,13 @@ import { gestureUnderWay } from "../store/gesture";
 import type { Model } from "../store/types";
 import { atomNamesAsked, cipMarksAsked } from "../chem/cipRun";
 import type { CipMarks } from "../chem/cipMarks";
-import { gapsLetGo } from "../chem/crossings";
-import { changedCentres, changeWords, changesAgainstKept, partsTouched, readingOf, unitAtoms, type ConfigurationChange } from "./changes";
-import { keptFrom, marksOnly, withKept } from "./kept";
+import { changeWords, changesAgainstKept, partsTouched, unitAtoms, type ConfigurationChange } from "./changes";
+import { marksOnly } from "./kept";
+import { isKept, keptAfter, tellWatched } from "./keptAhead";
+import { readingAhead } from "./readings";
 import { notesAfter, tiedToStructures, type NotesSeen } from "../utils/configurationNotes";
+import { stepsInTurns, type Steps } from "../utils/inTurns";
+import { onceStill } from "../utils/pageMoving";
 
 /**
  * Meno's own moves, by the name of the step each makes (docs/EDITOR-2D.md): each keeps every configuration as it was, and says so where it
@@ -113,6 +116,12 @@ let nextNote = 1;
  */
 export const NOTES_KEPT = 100;
 
+/**
+ * From so many atoms on the page the look after a change is made ready in turns, once nothing on the page is on its way: hundreds of
+ * structures read in one go stood in the way of the move they made. Fewer are looked at in one go.
+ */
+export const LOOK_IN_TURNS = 150;
+
 /** The longest the step after a change waits for the page to be idle, in milliseconds. */
 const IDLE_WITHIN_MS = 400;
 
@@ -147,24 +156,48 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   const keepNow = (step: Step) => {
     if (step.kept || doc.getState() !== step.state || doc.history().undoDepth === 0) return;
     step.kept = true;
-    const parts = partsTouched(step.before, step.after);
-    if (!parts) return;
-    const ids = new Set(parts.now.atoms.map((a) => a.id));
-    const model = doc.getState().model;
-    const kept = keptFrom(parts.now, readingOf(parts.now));
-    // (and where the step changed the configuration at a crossing, the gap Clean-up laid there from it goes with it: chem/crossings `gapsLetGo`)
-    const changed = parts.now.bonds.some((b) => b.behindLaid) ? changedCentres(step.before, step.after) : new Set<number>();
-    const now = (m: Model) => gapsLetGo(withKept(m, ids, kept), changed, step.before);
-    if (now(model) === model) return;
+    // (made ready with it before it was put on the page: ./keptAhead)
+    if (isKept(step.before, step.after)) return;
+    const { model } = doc.getState();
+    const now = keptAfter(step.before, model);
+    if (now === model) return;
     keeping = true;
     try {
       // (joined to the step that made the change, a click's as much as a drag's: one undo takes back the change and what it keeps)
-      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now(d.model) }), { joinTop: true, onto: step.state });
+      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state });
     } finally {
       keeping = false;
     }
     step.state = doc.getState();
     step.after = step.state.model;
+  };
+  /** What `run` will ask of every step made since the last look, read a structure at a time - and of those made meanwhile. */
+  function* reading(): Steps<void> {
+    for (let taken = steps, k = 0; steps === taken && k < taken.length; k++) {
+      const { before, after, label } = taken[k];
+      if (before === after || (label != null && OWN_TURNS.has(label))) continue;
+      const parts = partsTouched(before, after);
+      yield;
+      if (!parts) continue;
+      yield* readingAhead(parts.now);
+      yield* readingAhead(parts.was);
+    }
+  }
+  /** The look, at once - or, on a page of many atoms, once its move is over and what it reads is read in turns. */
+  const look = () => {
+    timer = null;
+    if (gestureUnderWay(store.getState()) || doc.getState().model.atoms.length < LOOK_IN_TURNS) return run();
+    let stopped = false;
+    const still = onceStill(store, () => {
+      // (read, or let go of as the watch ends)
+      const read = stepsInTurns(reading(), { stopped: () => stopped });
+      void read.then(() => !stopped && run());
+    });
+    // (already going, where nothing moved: `onceStill` calls at once)
+    timer = () => {
+      stopped = true;
+      still();
+    };
   };
   const run = () => {
     timer = null;
@@ -225,20 +258,21 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   const later = () => {
     if (timer != null) return;
     if (typeof requestIdleCallback === "function") {
-      const asked = requestIdleCallback(run, { timeout: IDLE_WITHIN_MS });
+      const asked = requestIdleCallback(look, { timeout: IDLE_WITHIN_MS });
       timer = () => cancelIdleCallback(asked);
     } else if (typeof requestAnimationFrame === "function") {
       let inner: ReturnType<typeof setTimeout> | null = null;
-      const frame = requestAnimationFrame(() => (inner = setTimeout(run, 0)));
+      const frame = requestAnimationFrame(() => (inner = setTimeout(look, 0)));
       timer = () => {
         cancelAnimationFrame(frame);
         if (inner != null) clearTimeout(inner);
       };
     } else {
-      const asked = setTimeout(run, 0);
+      const asked = setTimeout(look, 0);
       timer = () => clearTimeout(asked);
     }
   };
+  tellWatched(doc, true);
   const offDoc = doc.subscribe(() => {
     if (keeping) return;
     const state = doc.getState();
@@ -281,6 +315,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     if (waiting) later();
   });
   return () => {
+    tellWatched(doc, false);
     offDoc();
     offStore();
     wording.abort();

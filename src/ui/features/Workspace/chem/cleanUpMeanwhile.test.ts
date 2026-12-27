@@ -197,3 +197,51 @@ describe("a Clean-up with something else edited meanwhile", () => {
     expect(on(now, rings[0])).not.toEqual(on(made, rings[0]));
   });
 });
+
+describe("what a Clean-up of many structures puts on the page", () => {
+  /** Thirteen crooked chains, three across, their ids from 1, 101, 201... on; each time it is made ready, `during` called in the middle of it. */
+  function many(during: (time: number, change: (id: number, el: string) => void) => void) {
+    const parts = Array.from({ length: 13 }, (_, n) => crooked("CCCCCCCCCCCCO", 40 * (n % 3), 15 * Math.floor(n / 3), 100 * n + 1));
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...emptyWorkspaceDocument(), model: { atoms: parts.flatMap((p) => p.atoms), bonds: parts.flatMap((p) => p.bonds) }, nextId: 5000 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const own = store.getState().relayoutAhead;
+    let made = 0;
+    store.setState({
+      relayoutAhead: function* (laid) {
+        const time = ++made;
+        const steps = own(laid);
+        steps.next();
+        during(time, (id, el) => void doc.edit("change atom", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === id ? { ...a, el } : a)) } })));
+        yield* steps;
+      },
+    });
+    return { doc, store, made: () => made };
+  }
+
+  it("is made ready first, once, and is one step", async () => {
+    const p = many(() => undefined);
+    const depth = p.doc.history().undoDepth;
+    await cleanUp(p.store, null);
+    expect(p.made()).toBe(1);
+    expect(p.doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("is made anew for the page as it is then where a structure is edited as it is made ready: that one stays the chemist's", async () => {
+    const [p, plain] = [many((time, change) => time === 1 && change(213, "S")), many(() => undefined)];
+    const was = atomsOf(p.store.getState().model, 2);
+    await Promise.all([cleanUp(p.store, null), cleanUp(plain.store, null)]);
+    expect(p.made()).toBe(2);
+    expect(atomsOf(p.store.getState().model, 2)).toEqual(was.map((a) => (a.id === 213 ? { ...a, el: "S" } : a)));
+    for (const n of [0, 1, 3, 11]) expect(atomsOf(p.store.getState().model, n)).toEqual(atomsOf(plain.store.getState().model, n));
+  });
+
+  it("is not waited for for ever by one who edits it each time it is made ready", async () => {
+    const p = many((time, change) => change(213, time % 2 ? "S" : "O"));
+    await cleanUp(p.store, null);
+    expect(p.made()).toBe(2);
+    expect(p.store.getState().model.atoms.find((a) => a.id === 213)?.el).toBe("O");
+    expect(p.doc.history().undoLabel).toBe("clean up");
+  });
+});

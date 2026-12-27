@@ -13,7 +13,7 @@ import { same } from "../utils/samePage";
  * a conversation plans on (conversation/cleanUp), which does not, the call kept to be made in its change set.
  */
 export type CleanUpPage = {
-  getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations" | "structureMaps" | "ringFills" | "aromaticRings"> & Partial<Pick<EditorState, "cycles">>;
+  getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations" | "structureMaps" | "ringFills" | "aromaticRings"> & Partial<Pick<EditorState, "cycles" | "relayoutAhead">>;
   subscribe?: undefined;
 } | { getState(): EditorState; subscribe(told: (now: EditorState) => void): () => void };
 
