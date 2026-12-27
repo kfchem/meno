@@ -8,7 +8,7 @@
 import { groupFormula, resolve, ringReading, RING_LEAST, RING_MOST, spiroReading, type Reading } from "../chem/resolve";
 import { wordNoFormula } from "../../../../lib/chem/compoundNames";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
-import { smilesGroup } from "../../../../lib/chem/abbreviations";
+import { nameAlone } from "../../../../lib/chem/labelOnBonds";
 import { structureFormula, type GroupStructure } from "../../../../lib/chem/ligands";
 import { joinRefused, ringOnAtom, ringOnBond, ringThroughAtom, type RingJoined } from "./ringBySize";
 import { ringGraph } from "./ringsByHand";
@@ -55,7 +55,7 @@ export const RING_STEP = "draw ring";
  * spiro only where that atom is in a ring already (`inRing`: `inRingAlready`); else, on an atom, a group read as an R group is (chem/resolve, `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or at a point, the same but
  * an element's symbol, only where the text reads as no molecule (`others`): at a point, drawn whole, an H where its bond out was (Ph,
  * benzene; TES, triethylsilane), by its label and formula - a group's name is not the molecule's -, or the compound its short name means
- * alone, by its own name (`ALONE`: TMS, tetramethylsilane). None there for a group bonded by an
+ * alone, by its own name (lib/chem/labelOnBonds `nameAlone`: TMS, tetramethylsilane). None there for a group bonded by an
  * atom that has the charge written in it - NMe3+, N2+, NMe3+ Cl- -: with no bond that atom would have an electron unpaired that nobody
  * wrote, and with an H it is another ion; such a text is words there (./wordsTyped). Why a SMILES with a "*" cannot be read, wherever it is
  * typed (`problem`); none for any other text, nor for one that reads as a molecule all the same.
@@ -75,18 +75,12 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   if (on !== "atom" && r.as === "label" && wordNoFormula(text, r.label)) return null;
   const g = r.as === "element" ? elementGroup(r) : r;
   if (on !== "point" || g.as === "ring" || g.as === "peptide") return g;
-  const compound = g.as === "label" ? ALONE[g.label] : undefined;
-  const whole = compound ? { ...smilesGroup(compound.smiles), attach: [] } : wholeAtPoint(g.group, g.as === "smiles");
+  const compound = g.as === "label" ? nameAlone(g.label) : null;
+  const whole = compound ? compound.group : wholeAtPoint(g.group, g.as === "smiles");
   if (!whole) return null;
   if (compound) return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole), name: compound.name };
   return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
 }
-
-/**
- * What a group's short name means alone where that is another compound than the group with an H: TMS, the reference of an NMR spectrum,
- * is tetramethylsilane. (TES, TBS and TIPS alone are the silanes: triethylsilane, tert-butyldimethylsilane, triisopropylsilane.)
- */
-const ALONE: Readonly<Record<string, { smiles: string; name: string }>> = { TMS: { smiles: "C[Si](C)(C)C", name: "tetramethylsilane" } };
 
 /**
  * A group drawn whole: an H where its bond out was, on an atom whose H are counted for it as on any other. Null where that atom has a

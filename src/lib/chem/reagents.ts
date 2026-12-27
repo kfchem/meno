@@ -167,6 +167,7 @@ export const REAGENTS: Reagent[] = [
   { label: "9-BBN", also: ["9-BBN-H"], use: "reduction", smiles: "[BH]1C2CCCC1CCC2", name: "9-borabicyclo[3.3.1]nonane" },
   { label: "HBcat", also: ["catecholborane"], use: "reduction", smiles: "[BH]1Oc2ccccc2O1", name: "catecholborane" },
   { label: "B2pin2", use: "reduction", smiles: "CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C", name: "bis(pinacolato)diboron", formula: true },
+  { label: "TIS", use: "reduction", smiles: "CC(C)[SiH](C(C)C)C(C)C", name: "triisopropylsilane" },
   { label: "TTMSS", also: ["(Me3Si)3SiH"], use: "reduction", smiles: "C[Si](C)(C)[SiH]([Si](C)(C)C)[Si](C)(C)C", name: "tris(trimethylsilyl)silane" },
   { label: "N2H4·H2O", also: ["N2H4.H2O", "N2H4•H2O", "NH2NH2·H2O", "NH2NH2.H2O", "H2NNH2·H2O", "H2NNH2.H2O"], use: "reduction", smiles: "NN.O", name: "hydrazine hydrate", formula: true },
   { label: "HEH", also: ["Hantzsch ester"], use: "reduction", smiles: "CCOC(=O)C1=C(C)NC(C)=C(C(=O)OCC)C1", name: "diethyl 1,4-dihydro-2,6-dimethylpyridine-3,5-dicarboxylate (Hantzsch ester)" },
@@ -323,6 +324,7 @@ export const REAGENTS: Reagent[] = [
   { label: "Schwartz's reagent", also: ["Schwartz reagent"], use: "organometallic", complex: "Cp2ZrHCl", name: "zirconocene chloride hydride" },
   { label: "Stryker's reagent", also: ["Stryker reagent"], use: "organometallic", complex: "[CuH(PPh3)]6", name: "hexa(μ-hydrido)hexakis(triphenylphosphine)hexacopper" },
   { label: "Me2CuLi", also: ["LiCuMe2"], use: "organometallic", smiles: "[Li+].C[Cu-]C", name: "lithium dimethylcuprate (Gilman reagent)", formula: true },
+  { label: "ferrocene", use: "organometallic", complex: "FeCp2", name: "bis(cyclopentadienyl)iron(II)" },
 
   // --- metal catalysts -----------------------------------------------------------
   { label: "Grubbs I", also: ["Grubbs-I", "G-I", "GI", "Grubbs 1st"], use: "catalyst", complex: "RuCl2(=CHPh)(PCy3)2", name: "first-generation Grubbs catalyst" },
@@ -339,6 +341,8 @@ export const REAGENTS: Reagent[] = [
     name: "Schrock's molybdenum alkylidene",
   },
   { label: "Wilkinson's catalyst", also: ["Wilkinson catalyst", "Wilkinson's cat."], use: "catalyst", complex: "RhCl(PPh3)3", name: "chloridotris(triphenylphosphine)rhodium(I)" },
+  // (its two phosphines across from each other, so the chloride from the carbon monoxide)
+  { label: "Vaska's complex", also: ["Vaska complex"], use: "catalyst", complex: "IrCl(CO)(PPh3)2", across: [[1, 2], [3, 4]], name: "trans-carbonylchloridobis(triphenylphosphine)iridium(I)" },
   { label: "Crabtree's catalyst", also: ["Crabtree catalyst", "Crabtree's cat."], use: "catalyst", complex: "[Ir(cod)(PCy3)(py)]PF6", name: "(1,5-cyclooctadiene)(pyridine)(tricyclohexylphosphine)iridium(I) hexafluorophosphate" },
   {
     label: "PEPPSI-IPr",
@@ -482,6 +486,29 @@ export const REAGENTS: Reagent[] = [
   { label: "styrene", use: "other", smiles: "C=Cc1ccccc1", name: "styrene" },
   { label: "urea", use: "other", smiles: "NC(N)=O", name: "urea" },
   { label: "Burgess reagent", also: ["Burgess' reagent"], use: "other", smiles: "CC[N+](CC)(CC)S(=O)(=O)[N-]C(=O)OC", name: "methyl N-(triethylammoniosulfonyl)carbamate" },
+  // (platinum(II), square: which donors are across from each other is what tells cisplatin from transplatin; a chelate's two are side by side)
+  { label: "cisplatin", use: "other", complex: "PtCl2(NH3)2", across: [[1, 3], [2, 4]], name: "cis-diamminedichloridoplatinum(II)" },
+  { label: "transplatin", use: "other", complex: "PtCl2(NH3)2", across: [[1, 2], [3, 4]], name: "trans-diamminedichloridoplatinum(II)" },
+  {
+    label: "carboplatin",
+    use: "other",
+    complex: "Pt(cbdca)(NH3)2",
+    across: [[1, 3], [2, 4]],
+    ligands: { cbdca: { label: "cbdca", smiles: "[O:1]C(=O)C9(CCC9)C(=O)[O:2]", anionic: [1, 2], name: "cyclobutane-1,1-dicarboxylate" } },
+    name: "cis-diammine(cyclobutane-1,1-dicarboxylato)platinum(II)",
+  },
+  {
+    label: "oxaliplatin",
+    use: "other",
+    complex: "Pt(oxalate)(dach)",
+    across: [[1, 3], [2, 4]],
+    ligands: {
+      oxalate: { label: "oxalate", smiles: "[O:1]C(=O)C(=O)[O:2]", anionic: [1, 2], name: "oxalate" },
+      dach: { label: "dach", smiles: "[NH2:1][C@@H]9CCCC[C@H]9[NH2:2]", enantiomers: { as: [], mirror: [], plain: true }, name: "(1R,2R)-cyclohexane-1,2-diamine" },
+    },
+    enantiomers: { as: [], mirror: [], plain: true },
+    name: "[(1R,2R)-cyclohexane-1,2-diamine](oxalato)platinum(II)",
+  },
   {
     label: "Martin sulfurane",
     also: ["Martin's sulfurane"],

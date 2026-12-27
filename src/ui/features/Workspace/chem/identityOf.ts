@@ -25,7 +25,7 @@ import { allylEndsOpen, allylsBound } from "../../../../lib/chem/perception/ally
 import { elementOf } from "../../../../lib/chem/perception/chalcogenEnds";
 import { metal as anyMetal, transitionMetal } from "../../../../lib/chem/perception/elements";
 import { allylEndsDrawn } from "./allylEnds";
-import { boundByName, boundLigandStructure } from "../../../../lib/chem/boundLigand";
+import { elementBeside } from "../../../../lib/chem/labelOnBonds";
 import { roundRing } from "../../../../lib/chem/perception/faceHands";
 import { byMiddles, linedFaceOn } from "./faceOnDrawn";
 import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
@@ -203,7 +203,7 @@ function withCharge<T extends { charge?: number }>(a: T, charge: number): T {
  */
 export function structureInputOf(part: Model, faces = true): { input: IdentityInput; unread: number[] } {
   const written = unitsWritten(part);
-  const drawn = labelsDrawnOut("why" in written ? part : written.model, undefined, false, faces);
+  const drawn = labelsDrawnOut("why" in written ? part : written.model);
   const { input, unread } = faces ? faceOnInputOf(drawn) : identityInputOf(drawn);
   const asked = withGroups(input, drawn, faces);
   if ("why" in written) return { input: { ...asked, unstated: repeatState(written.why) }, unread };
@@ -326,12 +326,12 @@ function withFaces(input: IdentityInput, part: Model): IdentityInput {
  * were made with (utils/arrangementsSettled), which had every bond of a
  * label at one atom; or, "each bond its own", as its files and Copy as
  * SMILES had it, each bond at the atom it leaves by (./labelsSince).
- * `onMetals`: a label that names a ligand bound to a metal face-on - Cp,
- * Cp*, allyl, cod - written out as bound so, as the 3D has it (./etaBound),
- * and not as the group it names elsewhere: for what says which structures
- * are the same (`structureInputOf`).
+ * A label that names a ligand bound to a metal face-on - Cp, Cp*, allyl,
+ * cod - is written out as bound so (lib/chem/ligands `ligandByFace`), by
+ * each of its C=C where it has several, and not as the group it names
+ * elsewhere; not `before`, where it was that group.
  */
-export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false, onMetals = false): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
   let next = -2;
@@ -354,13 +354,10 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
         continue;
       }
     }
-    // (one bonded to a metal by its one bond, that names a ligand bound face-on: as bound, where it is asked so)
-    const metal = onMetals && beside.length === 1 ? part.bonds.flatMap((b) => (b.a === a.id ? [b.b] : b.b === a.id ? [b.a] : []))[0] : undefined;
-    const on = metal == null ? undefined : (part.atoms.find((x) => x.id === metal) ?? a);
-    const onMetal = !!on && isMetal(readAs(on));
-    const ligand = on && !a.abbrev && boundByName(a, readAs(on)) ? boundLigandStructure(a, beside[0]) : null;
+    // (what it is bonded to by its one bond, where that is a metal, or a label whose first atom is one: Mn(CO)3)
+    const metal = !before && beside.length === 1 && isMetal(elementBeside(beside[0]) ?? "") ? beside[0].id : undefined;
     // (a label Meno knows by name, read on its bonds; `before`, by its name alone, as it was)
-    const named = ligand?.haptic?.length ? ligand : a.abbrev
+    const named = a.abbrev
       ? before
         ? a.abbrev
         : heldAsItLies(a.abbrev, beside[0])
@@ -371,7 +368,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
           : // (one of several metals that does not say what holds them is counted, though it is never drawn out: lib/chem/ligands `untold`)
             (placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH) ?? unplacedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null)));
     // (a ligand bound face-on, its odd electron the one it shares with the metal, as a ring drawn there has it: none said of it)
-    const bound = onMetal && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
+    const bound = metal != null && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
     const s = bound ?? named;
     if (!s?.atoms.length) {
       atoms.push(a);
@@ -395,7 +392,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       //  (and one named, Cp*, on a metal by its middle: else the carbon whose electron the metal has would be one H too many)
       //  (on a metal's sign too - M, PdL2 - where it is bound by one ring or C=C: Cp*, not cod)
       const far = part.atoms.find((x) => x.id === at) ?? a;
-      const onIt = bound || anyMetal.has(readAs(far)) || (s.haptic?.length === 1 && !far.abbrev && metalSign(far.el));
+      const onIt = bound || anyMetal.has(elementBeside({ to: far }) ?? "") || (s.haptic?.length === 1 && !far.abbrev && metalSign(far.el));
       const pi = s.atoms[by].el === "*" && !onIt ? undefined : s.haptic?.find((h) => h.star === by);
       if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }
@@ -411,7 +408,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     }
     // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
-      atoms.push({ ...(k === head && !before && named !== ligand ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
+      atoms.push({ ...(k === head && !before ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
       if (a.abbrev ? arrangementOpen : !s.arranged?.includes(k)) untold.add(ids[k]);
     });
     for (const b of s.bonds) {

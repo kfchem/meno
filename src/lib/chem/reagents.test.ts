@@ -56,6 +56,8 @@ describe("the reagents", () => {
     "Stryker's reagent": "C108H96Cu6P6", Me2CuLi: "C2H6CuLi",
     "Grubbs I": "C43H72Cl2P2Ru", "Grubbs II": "C46H65Cl2N2PRu", "Grubbs III": "C38H42Cl2N4Ru", "HG-I": "C28H45Cl2OPRu",
     "HG-II": "C31H38Cl2N2ORu", "Zhan catalyst-1B": "C33H43Cl2N3O3RuS", "Schrock's catalyst": "C30H35F12MoNO2", "Wilkinson's catalyst": "C54H45ClP3Rh",
+    "Vaska's complex": "C37H30ClIrOP2", ferrocene: "C10H10Fe", cisplatin: "Cl2H6N2Pt", transplatin: "Cl2H6N2Pt", carboplatin: "C6H12N2O4Pt",
+    oxaliplatin: "C8H14N2O4Pt", TIS: "C9H22Si",
     "Crabtree's catalyst": "C31H50F6IrNP2", "PEPPSI-IPr": "C32H40Cl3N3Pd", "Jacobsen's catalyst": "C36H52ClMnN2O2",
     "Karstedt's catalyst": "C24H54O3Pt2Si6", "Krische's catalyst": "C48H36IrNO8P2",
     proline: "C5H9NO2", "MacMillan's catalyst I": "C13H18N2O", "MacMillan's catalyst II": "C15H22N2O",

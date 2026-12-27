@@ -601,18 +601,22 @@ drawing of a large complex is crowded.
 solvents written over reaction arrows are known by their labels, each the
 whole molecule it is, so that a scheme's conditions are structures too:
 oxidants (DMP, IBX, PIDA, TEMPO, PCC, TPAP, NMO, mCPBA, DDQ, Oxone, OsO4
-...), reductants (LAH, STAB, DIBAL, L-Selectride, 9-BBN, B2pin2 ...),
+...), reductants (LAH, STAB, DIBAL, L-Selectride, 9-BBN, B2pin2, TIS ...),
 bases (DBU, DMAP, DIPEA, TEA, LDA, LiHMDS ...), acids (TFA, PTSA,
 CSA, PPTS), coupling reagents (DCC, EDC, HATU, COMU, PyBOP, T3P, DPPA, DEAD
 ...), halogenating and fluorinating ones (NBS, Selectfluor, NFSI, DAST,
 Togni I and II ...), electrophiles (TFAA, Comins' reagent, Meerwein's salt
 ...), organometallic reagents and metal catalysts (Tebbe, Petasis,
 Schwartz, Stryker; Grubbs I to III, Hoveyda–Grubbs I and II, Schrock,
-Wilkinson, Crabtree, PEPPSI-IPr, Jacobsen, Karstedt and Krische's
-π-allyliridium C,O-benzoate), organocatalysts and chiral reagents (proline,
+Wilkinson, Vaska, Crabtree, PEPPSI-IPr, Jacobsen, Karstedt and Krische's
+π-allyliridium C,O-benzoate; ferrocene), organocatalysts and chiral reagents (proline,
 MacMillan's, Hayashi–Jørgensen, CBS, Shi's ketone), solvents (DMF, DMSO,
 NMP, DCM, dioxane, toluene ...) and named reagents (Burgess, Martin's
-sulfurane, Lawesson's, Bestmann–Ohira, TBAF). Each is written in SMILES - a
+sulfurane, Lawesson's, Bestmann–Ohira, TBAF) and platinum's drugs
+(cisplatin, carboplatin, oxaliplatin; transplatin beside them). Where a
+name says which donors lie across a metal - cisplatin's chlorides side by
+side, transplatin's and Vaska's phosphines across - the complex has it
+(`across`). Each is written in SMILES - a
 salt as its ions after dots - or, a metal's complex, as its formula, read
 as complexes are, from Meno's ligands and any of its own (Hoveyda's
 chelating benzylidene; Krische's 3-nitrobenzoate, as the catalyst is sold,

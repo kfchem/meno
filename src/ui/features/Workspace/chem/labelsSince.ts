@@ -7,7 +7,8 @@
 import { abbreviationOf, abbreviationStructure, reversedLabel, RING_TOO } from "../../../../lib/chem/abbreviations";
 import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { constitutionKey } from "../../../../lib/chem/identity";
-import { readAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { elementBeside, readAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { ligandByFace } from "../../../../lib/chem/ligands";
 import { notMetal } from "../../../../lib/chem/perception/elements";
 import { bondsFromRight } from "../../../../lib/layout/names";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -69,6 +70,8 @@ export function labelsReadOtherwise(model: Pick<Model, "atoms" | "bonds">): (a: 
     // (what is beside it by its element alone: a label there is asked of itself)
     const bare = (x: Atom): Atom => ({ id: x.id, x: x.x, y: x.y, r: x.r, el: isElementSymbol(x.el) && !x.abbrev ? x.el : "C", ...(x.charge ? { charge: x.charge } : {}) });
     const beside = own.flatMap((b) => atoms.get(b.a === a.id ? b.b : b.a) ?? []);
+    // (a ligand named on its metal, Cp or allyl on iron: bound by its ring or chain in that version's files too, whatever its page made of it)
+    if (own.length === 1 && ligandByFace(a.el, elementBeside({ to: beside[0] }) ?? "")) return false;
     const fromRight = bondsFromRight(beside.map((x) => ({ x: x.x - a.x, y: x.y - a.y })));
     if (NAMED_OTHERWISE.test(a.el) || TURNED.test(a.el) || (fromRight && TURNED.test(reversedLabel(a.el))) || (!own.length && SALT_ALONE.test(a.el))) return true;
     const part: Model = {

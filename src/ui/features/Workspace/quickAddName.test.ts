@@ -65,6 +65,6 @@ describe("Quick Add's field, where a plugin looks names up", () => {
       expect([smiles, rows.offered.map((r) => r.as), rows.rows, enterDoes(rows, 0, false)]).toEqual([smiles, ["smiles"], 2, "smiles"]);
     }
     // (a name still goes where it went: the lookup, alone)
-    expect(field("cisplatin", true)).toMatchObject({ offered: [], lookup: true, rows: 1 });
+    expect(field("nedaplatin", true)).toMatchObject({ offered: [], lookup: true, rows: 1 });
   });
 });

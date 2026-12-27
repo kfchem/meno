@@ -7,7 +7,7 @@ import { chargeText } from "./molecule";
 import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
 import { readSmiles, type MarkedArrangement, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
-import { coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
+import { bindsRingNamed, coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
 import { movedAtom, movedBond } from "./structureBonds";
 
 /**
@@ -342,6 +342,34 @@ export function namedLigand(label: string, inComplex = false): { ligand: Ligand;
   const named = d && ligandOf(d.rest, inComplex);
   if (!d || !named || !withConfiguration([], named.enantiomers, d.descriptor)) return undefined;
   return { ligand: named, descriptor: d.descriptor };
+}
+
+/**
+ * Whether a label on a `metal` that names a ligand only in a complex names it there: on a transition metal any; on a metal of groups 1 and 2
+ * cyclopentadienyl alone (perception/elements `bindsRingNamed`), as Cp* is bound on any metal - an allyl on magnesium is the group.
+ */
+export const boundByName = (label: string, metal: string): boolean => drawnRoundMetal.has(metal) || (bindsRingNamed.has(metal) && namedLigand(label.trim(), true)?.ligand.label === "Cp");
+
+/**
+ * The ligand `label` names, as it is bound on a `metal` by its ring, its chain or its C=C (`boundByName`): Cp, allyl, cod. Neutral, as a label
+ * on a metal is drawn: whoever counts electrons counts the ring's charge. Null for any other label, and where the name does not say it is bound
+ * so - Cp on tin, an allyl on magnesium -: there it is the group, by one bond. The one rule for every reader of a label on its bond
+ * (./labelOnBonds `readOnBonds`), so that a label drawn out, written in a file, counted or compared is one compound.
+ */
+export function ligandByFace(label: string, metal: string): GroupStructure | null {
+  const named = boundByName(label, metal) ? namedLigand(label.trim(), true) : undefined;
+  const s = named && ligandAsBound(named);
+  return s?.haptic?.length && s.haptic.some((h) => h.star === s.attach[0]) ? s : null;
+}
+
+/** A ligand named as it is bound in a complex, neutral where its binding atoms' charge is its anion's (Cp's), each neutral donor lending its pair. */
+export function ligandAsBound({ ligand, descriptor }: { ligand: Ligand; descriptor: string | null }): GroupStructure {
+  const { anionic, double, ...s } = ligandStructure(ligand, descriptor);
+  const net = s.atoms.reduce((q, x) => q + (x.charge ?? 0), 0);
+  const atoms = net ? s.atoms.map(({ charge: _charge, ...atom }) => atom) : s.atoms;
+  const pi = new Set((s.haptic ?? []).map((h) => h.star));
+  const lends = s.attach.map((at, k) => !anionic[k] && !double[k] && !pi.has(at));
+  return { ...s, atoms, ...(lends.some(Boolean) ? { lends } : {}) };
 }
 
 /** The ligands' labels that are names, not formulas: each read as one unit of a label (dppf, not d, p, p, f). */

@@ -202,7 +202,7 @@ describe("Cp* typed on a metal of the main group", () => {
   it.each(["Li", "Na", "Mg", "Sn"])("%s: bound by its ring's five carbons, as one drawn to its middle is, C10H15 each", (el) => {
     const twice = typed(el, ["Cp*", "Cp*"]);
     one({ typed: twice, drawn: metallocene(el, "middle", { methyls: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]] }) });
-    const whole = labelsDrawnOut(twice, undefined, false, true);
+    const whole = labelsDrawnOut(twice);
     expect(whole.bonds.filter((b) => b.endpoints).map((b) => b.endpoints!.length)).toEqual([5, 5]);
     expect(drawingOf(whole).atoms.reduce((h, a) => h + (a.hs ?? 0), 0)).toBe(30);
   });
