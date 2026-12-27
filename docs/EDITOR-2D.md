@@ -7016,7 +7016,10 @@ All hover-based, as above.
     column*; utils/tableMenu), about the cell right-clicked. Each is one step,
     and the top left corner stays where it is. Letters keep their styles, a
     number its compound, a column its width; the head's line stays under what
-    it was under. The only row, or column, is not deleted.
+    it was under. The only row, or column, is not deleted. *First row as
+    heading* there puts the head's line under the first row, and *No heading*
+    takes it back (`tableHeading`), one step each; offered where that line is
+    drawn (*Lines*, *Three*) and there is a row beneath.
   - *A column's width* (components/TableEdges2D, utils/tableEdge): the edge at
     its right, seen only while the pointer is on it, is dragged. Its words
     break in the width it is given, the columns after it go along, and the
@@ -7066,9 +7069,12 @@ All hover-based, as above.
     in no more than 4,000,000 letters; else the text is read, as it is where
     there is no HTML. *Copy as text*, last under *Table* in its menu, puts
     out tabbed text - a cell in quotes where a line is broken in it or it
-    begins with one - and an HTML table with letters as they are seen; pasted
-    back it is an equal table, but for its lines, widths, colours, typefaces
-    and what its numbers are tied to, its head told anew (above). *Copy* puts out what it does of words.
+    begins with one - and an HTML table with letters as they are seen, its
+    head's rows said to be that (`thead`), its cells no other than the rest;
+    pasted back it is an equal table, but for its lines, widths, colours,
+    typefaces and what its numbers are tied to. The head an HTML table says is
+    the head it has here; where it says none, or the text comes alone - tabbed
+    text has no word for one -, the head is told anew (above). *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
     they are to be at once (`MOST_EASED`). Its letters are set about one place

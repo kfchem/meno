@@ -116,6 +116,16 @@ describe("HTML from outside", () => {
     expect(rowsOf('<table><tr><td>a<span style="display:none">x</span><span style="mso-hide:all">y</span></td><td style="display: none !important">z</td><td>b</td></tr><tr style="display:none"><td></td><td></td><td></td></tr></table>')).toEqual([["a", "b"]]);
   });
 
+  it("says how many of its first rows it says are its head: none where it says so of none, of all, or of one further down", () => {
+    const head = (rows: string) => htmlTable(`<table>${rows}</table>`, 2000)!.head;
+    const [a, b, c] = ["a", "b", "c"].map((w) => `<tr><td>${w}</td><td>1</td></tr>`);
+    expect([head(`<thead>${a}</thead><tbody>${b}${c}</tbody>`), head(`<thead>${a}${b}<tbody>${c}`), head(`<tbody>${a}${b}</tbody>`)]).toEqual([1, 2, undefined]);
+    expect([head(`<thead>${a}${b}</thead>`), head(`<tbody>${a}</tbody><thead>${b}</thead><tbody>${c}</tbody>`)]).toEqual([undefined, undefined]);
+    // (a table in a cell has a head of its own, not this one's; and a piece begun in the middle of one)
+    expect(head(`<tr><td><table><thead>${a}</thead><tbody>${b}</tbody></table></td></tr>${c}`)).toBeUndefined();
+    expect(htmlTable(`<table><thead>${a}<!--StartFragment-->${b}</thead><tbody>${c}</tbody></table><!--EndFragment-->`, 2000)).toMatchObject({ rows: 2, head: 1 });
+  });
+
   it("is counted, and not given, with more places than were asked for; and longer than is read, or nested too deep, holds none", () => {
     const many = `<table>${"<tr><td>a</td><td>b</td></tr>".repeat(5)}</table>`;
     expect(htmlTable(many, 10)).toMatchObject({ rows: 5, columns: 2, cells: { length: 10 } });

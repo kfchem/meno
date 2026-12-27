@@ -225,7 +225,7 @@ import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
-import { changeTable, tableCellAt, tableRowsAndColumns } from "./utils/tableMenu";
+import { changeTable, tableCellAt, tableHeading, tableRowsAndColumns } from "./utils/tableMenu";
 import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -3208,7 +3208,8 @@ function WorkspaceContent({
               closeMenu();
               void clip.copyTable(id);
             };
-            return [...changes, { name: "Copy as text", run: asText }];
+            const heading = tableHeading(store, id);
+            return [...changes, ...(heading ? [heading] : []), { name: "Copy as text", run: asText }];
           })()}
           words={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;

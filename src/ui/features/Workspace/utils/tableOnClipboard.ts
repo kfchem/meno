@@ -3,7 +3,7 @@
  * written as tabbed text and HTML, cells in the one and a table in the other.
  */
 import { captionRuns, marksOf, stylesOf, type Words, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
-import { CELL_BREAK, cellsOf, joined } from "../../../../lib/chem/tableWords";
+import { CELL_BREAK, cellsOf, headOf, joined, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { htmlTable } from "../../../../lib/htmlTable";
 import type { ClipItem } from "../../../../lib/clipboard";
 
@@ -38,15 +38,15 @@ function onlySaid(text: string, styles: readonly Style[]): Style[] {
   });
 }
 
-/** The table in `html`, as words with a grid are; how many rows and columns it has where they are more than `most` places; none, where it holds no table, or one cell alone, which is words. */
-export function tableOfHtml(html: string, most: number): { text: string; marks: WordsMark[] } | { rows: number; columns: number } | null {
+/** The table in `html`, as words with a grid are, with how many of its first rows it says are its head, where it says; how many rows and columns it has where they are more than `most` places; none, where it holds no table, or one cell alone, which is words. */
+export function tableOfHtml(html: string, most: number): { text: string; marks: WordsMark[]; head?: number } | { rows: number; columns: number } | null {
   const read = htmlTable(html, most);
   if (!read || read.rows * read.columns < 2) return null;
   if (read.rows * read.columns > most) return { rows: read.rows, columns: read.columns };
   const rows = Array.from({ length: read.rows }, () => Array.from({ length: read.columns }, (): { text: string; styles: readonly Style[] } => ({ text: "", styles: [] })));
   for (const c of read.cells) rows[c.row][c.column] = { text: c.text, styles: onlySaid(c.text, c.styles) };
   const { text, styles } = joined(rows);
-  return { text, marks: marksOf(styles) };
+  return { text, marks: marksOf(styles), ...(read.head ? { head: read.head } : {}) };
 }
 
 /** A cell as tabbed text has it: in quotes where a line ends in it, or where it begins with one, as a spreadsheet reads them (lib/table `records`). */
@@ -72,13 +72,15 @@ function htmlCell(text: string, styles: readonly Style[]): string {
   return `<td${/^\s|\s$| {2}|\u2028 | \u2028/.test(text) ? ' style="white-space:pre-wrap"' : ""}>${said}</td>`;
 }
 
-/** What *Copy as text* puts on the clipboard of a table: an HTML table, its letters raised, lowered, bold and in italics as they are seen, and tabbed text. */
-export function tableAsText(c: Pick<Words, "text" | "marks">): ClipItem[] {
+/** What *Copy as text* puts on the clipboard of a table: an HTML table, its letters raised, lowered, bold and in italics as they are seen, its head said to be one, its cells no other than the rest; and tabbed text, which has no word for a head. */
+export function tableAsText(c: Pick<Words, "text" | "marks"> & { grid?: WordsGrid }): ClipItem[] {
   const styles = stylesOf(c.text.length, c.marks);
   const cells = cellsOf(c.text);
-  const html = cells.map((r) => `<tr>${r.map(({ from, to }) => htmlCell(c.text.slice(from, to), styles.slice(from, to))).join("")}</tr>`).join("");
+  const rows = cells.map((r) => `<tr>${r.map(({ from, to }) => htmlCell(c.text.slice(from, to), styles.slice(from, to))).join("")}</tr>`);
+  const head = headOf(c.grid, rows.length);
+  const html = `${head ? `<thead>${rows.slice(0, head).join("")}</thead>` : ""}<tbody>${rows.slice(head).join("")}</tbody>`;
   return [
-    { flavor: "html", text: `<table><tbody>${html}</tbody></table>` },
+    { flavor: "html", text: `<table>${html}</table>` },
     { flavor: "text", text: cells.map((r) => r.map(({ from, to }) => quoted(c.text.slice(from, to))).join("\t")).join("\n") },
   ];
 }
