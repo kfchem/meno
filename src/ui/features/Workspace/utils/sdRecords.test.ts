@@ -115,6 +115,21 @@ describe("the names of an SD file's records", () => {
     expect(titled(page([], ["CCO", "CCN"]).written())).toEqual(["five"]);
   });
 
+  it("are the names a list pasted gave its structures, whatever a step numbered them; one without a name goes by the count, one edited since too - and the stack opened from it reads them", () => {
+    const { store, doc, written } = page([["CCO", "CCN", "CCCl", "CCC"]]);
+    const drawn = drawnIn(store.getState().model).map((s) => s.ids);
+    const named = (ids: number[], name: string, of = store.getState().model) => ({ of: drawnHash(of, ids)!, properties: { name: { value: name, unit: "none", status: "computed" as const } } });
+    const [ethanol, amine, chloride, propane] = drawn;
+    const numbered = numberedRecord(7, "R1 = Cl");
+    const members = [structureMember(ethanol, named(ethanol, "ethanol")), structureMember(amine), structureMember(chloride, { ...numbered, properties: { ...numbered.properties, ...named(chloride, "ethyl chloride").properties } }), structureMember(propane, named(propane, "propane"))];
+    doc.edit("record", (d) => ({ ...d, sets: d.sets!.map((b) => ({ ...b, members })) }));
+    expect(titled(written())).toEqual(["ethanol", "five 2", "ethyl chloride", "propane"]);
+    const { records } = readStructures("sdf", "five.sdf", written());
+    expect(records!.map((r) => r.title)).toEqual(["ethanol", "five 2", "ethyl chloride", "propane"]);
+    store.getState().stepCharge(propane[0], -1);
+    expect(titled(written())).toEqual(["ethanol", "five 2", "ethyl chloride", "five 4"]);
+  });
+
   it("are a record's own where it has one, and never the same twice: a place that is another's number goes by the file's name, then on from the last", () => {
     expect(recordTitles("a", [undefined, "b", undefined])).toEqual(["a 1", "b", "a 3"]);
     expect(recordTitles("a", [undefined, undefined, "a 1", "a 2"])).toEqual(["a", "a 5", "a 1", "a 2"]);

@@ -408,6 +408,12 @@ export function recordNumber(r: DrawnRecord | undefined): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
+/** The name a record gives its structure - a list pasted gave it, or a file -, where it has one: a value of its own, none a step marked as of another structure. */
+export function recordName(r: DrawnRecord | undefined): string | undefined {
+  const p = r?.properties?.name;
+  return p?.status === "computed" && typeof p.value === "string" && p.value.trim() ? p.value.trim() : undefined;
+}
+
 /** How a record says its structure was made (`numberedRecord`), where it says. */
 export function recordHow(r: DrawnRecord | undefined): string | undefined {
   const v = r?.properties?.["made.how"]?.value;
