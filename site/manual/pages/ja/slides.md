@@ -156,7 +156,7 @@
 
 「Dipole」を選ぶと、始点側に横線が入り「+」のように見える双極子の矢印になります。分子や結合の横に配置して使います。この矢印は、どちらの端が負かを示しません。双極子の矢印には向きが逆の2つの慣習があるため、どちらに従うかを本文などに書いてください。この矢印は反応としては読み取られません。
 
-キャンバスの空白部分をダブルクリックして表示される項目から「Scheme」を選ぶと、「Plus」「Electron-pushing arrow」「Arrow between atoms」「Orbital」（[軌道](drawing#orbitals)）「Table」「Catalytic cycle」「Slide」「Print frame」「Column print frame」が表示されます。「Plus」を選ぶと、ダブルクリックした位置に「+」が配置されます。「Electron-pushing arrow」では、まず矢印の始点となる原子か結合をクリックします。ボタンを離したままポインターを動かすと、矢印がポインターに追従します。終点となる原子か結合、または結合が生じる2つの原子の間をクリックすると、矢印が配置されます。キャンバスの空白部分をクリックするかEscapeを押すと、取り消されます。
+キャンバスの空白部分をダブルクリックして表示される項目から「Scheme」を選ぶと、「Plus」「Electron-pushing arrow」「Arrow between atoms」「Orbital」（[軌道を描く](drawing#orbitals)）「Table」「Catalytic cycle」「Slide」「Print frame」「Column print frame」が表示されます。「Plus」を選ぶと、ダブルクリックした位置に「+」が配置されます。「Electron-pushing arrow」では、まず矢印の始点となる原子か結合をクリックします。ボタンを離したままポインターを動かすと、矢印がポインターに追従します。終点となる原子か結合、または結合が生じる2つの原子の間をクリックすると、矢印が配置されます。キャンバスの空白部分をクリックするかEscapeを押すと、取り消されます。
 
 触媒サイクルは、「Scheme」の「Catalytic cycle」で作成します。触媒サイクルは、テキストを配置した円環状の矢印です。円周の線を右クリックすると、「Arrow coming in」と「Arrow going out」（選ぶとすぐにテキストを入力します）、「Turn clockwise」か「Turn anticlockwise」、サイクル上のテキストと矢印の間隔「Arrows」（「Close」から「Well apart」まで）を選べます。円周上には構造式も配置できます。2つの構造式の間の矢印では、[原子を対応づける](3d#linked)こともできます。「Number compounds」を選んで最初の番号を入力すると、円周上の構造式に、一番上からサイクルの向きに沿って順に番号が付きます。開いたファイルや、ステップの結果のセットは、サイクルと重ならない位置に配置されます。円周上や円の内側に入力したり、貼り付けたり、ドロップしたりした要素は、その位置に配置されます。
 
