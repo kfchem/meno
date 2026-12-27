@@ -614,7 +614,12 @@ they hang from.
   (chlorophyll's ring E) is set
   at the bottom, by the lower right corner; with none, the square stands
   with the weight of the groups off its rings at the bottom (heme's two
-  propionic acids hang down). A metal given as an ion of its own
+  propionic acids hang down), and of the ways as low, seen from either
+  face, as its groups read clockwise from the left place of the upper left
+  pyrrole: at the first place where two ways differ, the one with the
+  lighter group there. So haem b, a coproporphyrin and a uroporphyrin have
+  pyrroles A, B, C and D in turn clockwise, as they are numbered, A's own
+  position 2 at the left. A metal given as an ion of its own
   (chlorophyll's Mg2+, heme's Fe2+) is set at the middle of the four N,
   and no bond is added to it. A side of six atoms or more off its rings,
   with no ring of its own (chlorophyll's phytyl ester), is laid along its
@@ -628,7 +633,30 @@ they hang from.
   each way, and with two of the four N bound or more: the same square, the
   metal at its middle, each bond along its diagonal, 1.51 bonds long
   (`metalInSquare.ts`; a silicon or a phosphorus bound to all four, the
-  same). What else the metal holds is drawn so (2026-12-27):
+  same).
+
+  *One drawing of one compound* (2026-12-27, `tetrapyrroleForm.ts`). The
+  double bonds of such a ring can be written in several ways - a haem's in
+  twelve, on any two of its four N - and texts and files have now one, now
+  another. The layout reads one of them whichever it is given, so the
+  drawing is the same; its bonds stay as they were given, and where the ring
+  is alike all round (porphine) they are in one place in it whatever order
+  the atoms came in. Whether a label
+  inside the ring has room is asked with the ring's bonds single, for the
+  same reason.
+
+  *What hangs from the square* (`tetrapyrroleGroups.ts`) - a haem's acids and
+  vinyls, a uroporphyrin's eight acids; a group of six atoms in a row or more
+  is a long chain (above) - can lie two ways, turned over in the bond that
+  holds it, and which is chosen for all of them together: first nothing
+  within 1.5 bonds of anything else, the H of a label counted; then two alike
+  either side of a link each other's mirror image; then as far apart as they
+  go. So haem b's two acids turn away from each other, over the methyls beside
+  them. Then every acid's or amide's C=O at a group's end is the upper of its
+  two, as an acid's is elsewhere, and set back only where its OH or NH2 would
+  lie nearer something than it did: one of the eight in uroporphyrin III.
+
+  What else the metal holds is drawn so (2026-12-27):
   - *Inside the square* where it has room there: straight up from the
     metal, and a second across from it, straight down, on a metal's bond
     of 1.4. What has the room is what the page's reading of the labels finds

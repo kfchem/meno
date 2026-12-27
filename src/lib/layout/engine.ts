@@ -45,6 +45,8 @@ import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { metalInSquare } from "./metalInSquare";
 import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
+import { placesAsGiven, tetrapyrrolesInOneForm } from "./tetrapyrroleForm";
+import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -166,7 +168,7 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     laidOutBefore.set(key, laid);
     return finished(input, given, laid, to);
   }
-  const round = metalInSquare(own, layout2D, (out) => labelsNear(own, perceive(own), out, LABEL_CLEARANCE, readingsOf(own, perceive(own), out)));
+  const round = metalInSquare(own, layout2D, (of, out) => labelsNear(of, perceive(of), out, LABEL_CLEARANCE, readingsOf(of, perceive(of), out)));
   if (round) {
     kept(key, round);
     return finished(input, given, round, to);
@@ -496,11 +498,12 @@ function carbonylsLaidOut(own: LayoutInput, drawn: Layout2D, again: () => Layout
   return laid;
 }
 
-/** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
+/** `input` with its atoms in the molecule's own order (`layout2D`), a tetrapyrrole's double bonds in one form (./tetrapyrroleForm): the order, the molecule so, and it written as a key. */
 function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: string } {
-  const to = walkOrder(input, canonicalOrderRanks(input));
-  const own = reordered(input, to);
-  return { to, own, key: JSON.stringify(own) };
+  const { form, ways } = tetrapyrrolesInOneForm(input);
+  const to = walkOrder(form, canonicalOrderRanks(form));
+  const own = reordered(form, to);
+  return { to: ways.length > 1 ? placesAsGiven(input, ways, to) : to, own, key: JSON.stringify(own) };
 }
 
 /**
@@ -2644,6 +2647,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
       }
       tetrapyrroleChains(mol, piece, best.pos, middle);
+      // (and each shorter group the way it reads, `tetrapyrroleGroups`)
+      if (!piece.some((a) => solid[a])) tetrapyrroleGroups(mol, piece, tetrapyrrole, best.pos, middle, TETRAPYRROLE_CHAIN);
     }
     // a crown stood on a mirror line, and a bare ring of twelve or fourteen as its preferred outline stands (`ringStood`)
     const stood = lift || fixed(piece) ? null : ringStood(mol, piece, (a) => best.pos.get(a)!);

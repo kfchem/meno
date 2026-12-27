@@ -71,6 +71,17 @@ function expectOneDrawing(a: Model, b: Model, of: string) {
   expect(off, of).toBeLessThan(0.01);
 }
 
+/** One drawing to look at: the same distances between the same elements - of two groups alike, two pyridines on one cobalt, either may be the upper one. */
+function expectLooksAlike(a: Model, b: Model, of: string) {
+  const distances = (m: Model) => {
+    const all = m.atoms.flatMap((p, i) => m.atoms.slice(0, i).map((q) => ({ of: [p.el, q.el].sort().join(), d: Math.hypot(p.x - q.x, p.y - q.y) })));
+    return all.sort((p, q) => (p.of < q.of ? -1 : p.of > q.of ? 1 : p.d - q.d));
+  };
+  const [was, now] = [distances(a), distances(b)];
+  expect(now.map((p) => p.of), of).toEqual(was.map((p) => p.of));
+  expect(Math.max(...was.map((p, i) => Math.abs(p.d - now[i].d))), of).toBeLessThan(0.01);
+}
+
 const put: Record<string, Model> = {};
 beforeAll(async () => {
   for (const [name, smiles] of Object.entries(TEXTS)) put[name] = withoutStereoOpen(await structureFromSmiles(smiles, STYLE)) as Model;
@@ -122,7 +133,7 @@ describe("a corrole and a corrin on the page", () => {
         wholeWithoutH: true,
       };
       const { model } = await formulaOf(async () => null, solid as never, 0, STYLE);
-      expectOneDrawing(m, { ...model, atoms: as(model.atoms) } as Model, `${name}, from 3D`);
+      expectLooksAlike(m, model as Model, `${name}, from 3D`);
     }
   }, measured(600));
 

@@ -200,6 +200,9 @@ describe("a haem's imidazole on its propionic acid's chain", () => {
 
   it("stays as it hangs in the free compound where no way of folding it serves: one on the far end of a phenyl", () => {
     const d = laid("C1=CC2=C(c9ccc(OCCCn8ccn->%15c8)cc9)C3=CC=C(N3%10)C(c9ccccc9)=C4C=CC(=N4->%12)C(c9ccccc9)=C5C=CC(N5%11)=C(c9ccccc9)C1=N2->%13.[Fe]%10%11%12%13%15");
-    for (const a of d.rest) expect(between(d.at(a), d.at(d.donor)), `${a}`).toBeCloseTo(between(d.freeAt.get(a)!, d.freeAt.get(d.donor)!), 4);
+    // (each distance from the donor; the ring's two halves are alike, so either may be the left one)
+    const from = (place: (a: number) => Place) => d.rest.map((a) => between(place(a), place(d.donor))).sort((p, q) => p - q);
+    const free = from((a) => d.freeAt.get(a)!);
+    from(d.at).forEach((v, i) => expect(v, `${i}`).toBeCloseTo(free[i], 4));
   });
 });

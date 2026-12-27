@@ -11,6 +11,7 @@
  */
 import type { Point } from "./geometry";
 import { metal as anyMetal } from "../chem/perception/elements";
+import { canonicalText } from "../chem/perception/symmetry";
 import { perceive, type LayoutInput, type Molecule } from "./perceive";
 import * as ownMath from "../ownMath";
 
@@ -184,13 +185,21 @@ export function tetrapyrroleIn(mol: Molecule, atoms: ReadonlySet<number>): Tetra
   return null;
 }
 
+/** Every tetrapyrrole of a molecule. */
+export function tetrapyrrolesOf(mol: Molecule): Tetrapyrrole[] {
+  return mol.rings.flatMap((ring) => {
+    const read = readTetrapyrrole(mol, ring, mol.rings);
+    return read ? [foundOn(ring, read)] : [];
+  });
+}
+
 /**
- * The metal bound to the N of a tetrapyrrole, and the ring with its links, or null: a zinc porphyrin's Zn, however its bonds are drawn - plain,
+ * The metal bound to the N of a tetrapyrrole, and the ring with its links and all its `own` atoms, or null: a zinc porphyrin's Zn, however its bonds are drawn - plain,
  * lent (`->`), or some each way - and with two of the four N drawn bound or more, the rest being its donors all the same. Any other atom
  * bound to all four N (a silicon phthalocyanine's Si, a phosphorus porphyrin's P) is taken as one. None where the metal is bound to another
  * atom of the ring as well, or to the N of a second tetrapyrrole (two rings face to face on one cerium). Of several, the first by its place.
  */
-export function metalOfTetrapyrrole(input: LayoutInput): (Tetrapyrrole & { metal: number; links: number[] }) | null {
+export function metalOfTetrapyrrole(input: LayoutInput): (Tetrapyrrole & { metal: number; links: number[]; own: Set<number> }) | null {
   const near = input.atoms.map(() => [] as number[]);
   for (const { a, b } of input.bonds) {
     near[a].push(b);
@@ -207,11 +216,11 @@ export function metalOfTetrapyrrole(input: LayoutInput): (Tetrapyrrole & { metal
       if (!read) return [];
       const found = foundOn(ring, read);
       const own = new Set(read.pyrroles.flatMap((p) => p.ring).concat(read.links));
-      return near[metal].some((a) => own.has(a)) ? [{ ...found, links: read.links, only: near[metal].every((a) => !own.has(a) || found.ns.includes(a)) }] : [];
+      return near[metal].some((a) => own.has(a)) ? [{ ...found, links: read.links, own, only: near[metal].every((a) => !own.has(a) || found.ns.includes(a)) }] : [];
     });
     if (on.length !== 1 || !on[0].only || on[0].ns.filter((a) => donors.includes(a)).length < least) continue;
-    const { ring, ns, joined, links } = on[0];
-    return { metal, ring, ns, joined, links };
+    const { ring, ns, joined, links, own } = on[0];
+    return { metal, ring, ns, joined, links, own };
   }
   return null;
 }
@@ -219,9 +228,9 @@ export function metalOfTetrapyrrole(input: LayoutInput): (Tetrapyrrole & { metal
 /**
  * The turn (radians, counterclockwise) that stands a laid tetrapyrrole upright about the middle of its four N: its N on the
  * diagonals, and of the four ways that puts them, a ring fused on at a link at the bottom (and a little to the right, by the
- * lower right corner), else the rest of its piece's atoms outside rings as low as they go (heme's acids hang down), else the
- * least turn. One with a short side has it at the left, a corrin (its two carbons there saturated) whatever hangs from it, as vitamin B12
- * is drawn; a corrole on whichever side leaves all that hangs from its ring lowest, the left where that is none's.
+ * lower right corner), else as its groups have it (`standing`): heme's acids hang down. One with a short side has it at the left, a corrin
+ * (its two carbons there saturated) whatever hangs from it, as vitamin B12 is drawn; a corrole on whichever side leaves all that hangs
+ * from its ring lowest, the left where that is none's.
  */
 export function tetrapyrroleUpright(mol: Molecule, piece: readonly number[], found: Tetrapyrrole, at: (a: number) => Point): number {
   const { ns, joined } = found;
@@ -233,9 +242,9 @@ export function tetrapyrroleUpright(mol: Molecule, piece: readonly number[], fou
     const turns = (isCorrin(mol, joined) ? [Math.PI] : [Math.PI, Math.PI / 2, -Math.PI / 2, 0]).map((side) => ownMath.atan2(ownMath.sin(side - way), ownMath.cos(side - way)));
     return turns.reduce((best, turn) => (down(turn) > down(best) + LOWER ? turn : best));
   }
-  const t0 = ownMath.atan2(at(ns[0]).y - middle.y, at(ns[0]).x - middle.x);
   const fusedOn = fusedOnAtoms(mol, found);
-  const chains = piece.filter((a) => !mol.ringsOf[a].length && mol.el[a] !== "H");
+  if (!fusedOn.length) return standing(mol, found, at)[0].turn;
+  const t0 = ownMath.atan2(at(ns[0]).y - middle.y, at(ns[0]).x - middle.x);
   let best = 0;
   let bestScore = -Infinity;
   for (let k = 0; k < 4; k++) {
@@ -243,12 +252,100 @@ export function tetrapyrroleUpright(mol: Molecule, piece: readonly number[], fou
     const [c, s] = [ownMath.cos(turn), ownMath.sin(turn)];
     const xOf = (a: number) => c * (at(a).x - middle.x) - s * (at(a).y - middle.y);
     const yOf = (a: number) => s * (at(a).x - middle.x) + c * (at(a).y - middle.y);
-    const score = fusedOn.length
-      ? fusedOn.reduce((sum, a) => sum - yOf(a) + 0.3 * xOf(a), 0)
-      : chains.reduce((sum, a) => sum - yOf(a), 0) - 1e-3 * Math.abs(turn);
+    const score = fusedOn.reduce((sum, a) => sum - yOf(a) + 0.3 * xOf(a), 0);
     if (score > bestScore + 1e-9) [bestScore, best] = [score, turn];
   }
   return best;
+}
+
+/** One of the places round a tetrapyrrole's square where a group can be, a pyrrole's outer carbon or a link: its atom, and what hangs there but H. */
+type Place = { atom: number; atoms: number[]; roots: number[] };
+
+/** The ring's own atoms: those of the ring of sixteen or fifteen and of its pyrroles. */
+export function ownAtoms(mol: Molecule, found: Tetrapyrrole): Set<number> {
+  return new Set([...found.ring, ...found.ns.flatMap((a) => mol.ringsOf[a].map((k) => mol.rings[k]).filter((r) => r.length === 5).flat())]);
+}
+
+/** The twelve places round a square, in order along its ring: of each pyrrole its two outer carbons, then the link after it. */
+export function placesRound(mol: Molecule, found: Tetrapyrrole): Place[] {
+  const { ring, ns } = found;
+  const own = ownAtoms(mol, found);
+  const after = (a: number, by: number) => ring[(ring.indexOf(a) + by + ring.length) % ring.length];
+  const outer = (alpha: number) => mol.neighbours[alpha].find((b) => own.has(b) && !ring.includes(b))!;
+  return ns.flatMap((n) => [outer(after(n, -1)), outer(after(n, 1)), after(n, 2)]).map((atom) => {
+    const roots = mol.neighbours[atom].filter((b) => !own.has(b) && mol.el[b] !== "H");
+    const seen = new Set(roots);
+    for (const a of seen) for (const b of mol.neighbours[a]) if (!own.has(b) && mol.el[b] !== "H") seen.add(b);
+    return { atom, atoms: [...seen], roots };
+  });
+}
+
+/** How much further along its group each atom is than the one before it, on the way from the ring: a zigzag's step. */
+const STEP_OUT = 0.87;
+
+/** Two sums over what hangs from a ring that differ by less are the same. */
+const AS_LOW = 1e-6;
+
+/**
+ * The ways a square with no ring fused on at a link can stand as it lies, not turned over: four, the best first. `low` is how high all that
+ * hangs from it and is in no ring lies, summed over its atoms, each as far out from its place as it is bonds from it: the lowest is
+ * best (heme's two acids at the bottom). Then `reads`, what hangs at each place, read clockwise from the left one of the upper left pyrrole:
+ * at the first place where two ways differ, the one with less there - so a porphyrin of nature has its pyrroles A, B, C and D in turn
+ * clockwise, a methyl of A at the left, as it is numbered. All of it by the structure, not by how the groups happen to lie.
+ */
+function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point): { turn: number; low: number; reads: Reads[] }[] {
+  const { ns } = found;
+  const middle = nsMiddle(ns, at);
+  const angle = (p: Point) => ownMath.atan2(p.y, p.x);
+  const from = (a: number) => ({ x: at(a).x - middle.x, y: at(a).y - middle.y });
+  const [first, second] = [angle(from(ns[0])), angle(from(ns[1]))];
+  const clockwise = ownMath.sin(second - first) < 0;
+  const places = placesRound(mol, found);
+  const own = ownAtoms(mol, found);
+  const seen = places.map(({ atom, atoms, roots }) => {
+    // (the way out from the place, away from the two of the ring beside it)
+    const p = from(atom);
+    const beside = mol.neighbours[atom].filter((b) => own.has(b)).map(from);
+    const out = angle(beside.reduce((s, q) => ({ x: s.x + p.x - q.x, y: s.y + p.y - q.y }), { x: 0, y: 0 }));
+    const depth = new Map(roots.map((a) => [a, 1]));
+    for (const [a, d] of depth) for (const b of mol.neighbours[a]) if (!own.has(b) && !depth.has(b)) depth.set(b, d + 1);
+    const chain = atoms.filter((a) => !mol.ringsOf[a].length).map((a) => depth.get(a)!);
+    return {
+      low: (turn: number) => chain.reduce((sum, d) => sum + ownMath.hypot(p.x, p.y) * ownMath.sin(angle(p) + turn) + STEP_OUT * d * ownMath.sin(out + turn), 0),
+      reads: { size: atoms.length, said: groupSaid(mol, atom, atoms) },
+    };
+  });
+  return [0, 1, 2, 3]
+    .map((k) => {
+      const turned = (3 * Math.PI) / 4 - angle(from(ns[k]));
+      const turn = ownMath.atan2(ownMath.sin(turned), ownMath.cos(turned));
+      // (clockwise as it lies: along the ring from the pyrrole's first outer carbon, or back along it from its second)
+      const read = seen.map((_, i) => seen[clockwise ? (3 * k + i) % 12 : (3 * k + 1 - i + 12) % 12].reads);
+      return { turn, low: seen.reduce((sum, place) => sum + place.low(turn), 0), reads: read };
+    })
+    .sort(byStanding);
+}
+
+/** What hangs at a place, as two are told apart: how many atoms, and which group. */
+type Reads = { size: number; said: string };
+
+/** Two ways of standing (`standing`), the better first. */
+function byStanding(p: { low: number; reads: Reads[] }, q: { low: number; reads: Reads[] }): number {
+  if (Math.abs(p.low - q.low) > AS_LOW) return p.low - q.low;
+  const first = (differ: (a: Reads, b: Reads) => number) => p.reads.reduce((found, a, i) => found || differ(a, q.reads[i]), 0);
+  const words = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return first((a, b) => a.size - b.size) || first((a, b) => words(a.said, b.said));
+}
+
+/** A group on a ring's atom as a text, the same for the same group wherever it is: its atoms and bonds, the ring's atom written as a star. */
+function groupSaid(mol: Molecule, on: number, atoms: readonly number[]): string {
+  if (!atoms.length) return "";
+  const all = [on, ...atoms];
+  const place = new Map(all.map((a, i) => [a, i]));
+  return canonicalText({
+    atoms: all.map((a) => (a === on ? { el: "*" } : { el: mol.el[a], charge: mol.charge[a], hs: mol.hs[a] })),
+    bonds: mol.bonds.flatMap(({ a, b, order }) => (place.has(a) && place.has(b) ? [{ a: place.get(a)!, b: place.get(b)!, order }] : [])),
+  });
 }
 
 /** By how much, summed over what hangs from a corrole, one side is lower than another to count. */
@@ -264,7 +361,7 @@ const isCorrin = (mol: Molecule, joined: readonly [number, number]): boolean => 
 
 /** All of a piece that hangs from a tetrapyrrole's ring and its pyrroles, but H. */
 function hangingFrom(mol: Molecule, piece: readonly number[], found: Tetrapyrrole): number[] {
-  const own = new Set([...found.ring, ...found.ns.flatMap((a) => mol.ringsOf[a].map((k) => mol.rings[k]).filter((r) => r.length === 5).flat())]);
+  const own = ownAtoms(mol, found);
   return piece.filter((a) => !own.has(a) && mol.el[a] !== "H");
 }
 
@@ -280,8 +377,8 @@ function fusedOnAtoms(mol: Molecule, found: Tetrapyrrole): number[] {
 
 /**
  * Whether a tetrapyrrole stood upright has the ring fused on it (chlorophyll's ring E) left of its middle - the frame set down the
- * other way round from the way it is drawn, ring E by the lower right corner, the pyrroles in turn clockwise from the upper left. One
- * with a short side: whether that stands at the right, or at the left the other way up - of the two carbons joined directly the one that
+ * other way round from the way it is drawn, ring E by the lower right corner, the pyrroles in turn clockwise from the upper left. One with
+ * none fused on: whether it stands better turned over (`standing`). One with a short side: whether that stands at the right, or at the left the other way up - of the two carbons joined directly the one that
  * carries more groups below the other (vitamin B12's C1, with its methyl, is above C19), or, alike in that, more of what hangs from the
  * ring above the middle than below.
  */
@@ -296,7 +393,7 @@ export function tetrapyrroleMirrored(mol: Molecule, piece: readonly number[], fo
     return groups !== others ? groups > others !== p > q : hangingFrom(mol, piece, found).reduce((s, a) => s + at(a).y - middle.y, 0) > LOWER;
   }
   const fusedOn = fusedOnAtoms(mol, found);
-  if (!fusedOn.length) return false;
+  if (!fusedOn.length) return byStanding(standing(mol, found, (a) => ({ x: -at(a).x, y: at(a).y }))[0], standing(mol, found, at)[0]) < 0;
   return fusedOn.reduce((s, a) => s + at(a).x, 0) / fusedOn.length < nsMiddle(found.ns, at).x;
 }
 
