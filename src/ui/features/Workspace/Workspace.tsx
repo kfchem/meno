@@ -116,6 +116,7 @@ import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
+import { canStop } from "./workflow/leaves";
 import { ranBy, shownAfterRun, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
 import { wholeFlow } from "./workflow/wholeFlow";
@@ -2425,7 +2426,7 @@ function WorkspaceContent({
     ...(steps.length
       ? [
           { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
-          ...(steps.some((x) => x.running) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
+          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
   ];
@@ -3043,8 +3044,8 @@ function WorkspaceContent({
             // (a step deleted while its jobs were being started, and back by an undo: those it started went with it - no log or files to show)
             const jobs = !!(s.running?.jobs.length || (s.ran?.jobs?.length && st.jobsKept(s)));
             return {
-              // (its jobs under way, or Meno's own working in turns: Stop)
-              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
+              // (its jobs under way or being asked for, Meno's own working in turns, a Repeat going round: Stop)
+              ...(canStop(st, s.id) ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)

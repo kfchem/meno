@@ -5,6 +5,7 @@
  * it says which, and what they gave, before it is pressed.
  */
 import type { StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
+import { passSaid, type PassUnderWay } from "./cardState";
 import { allToRun, resultsOf, stepsAfter, stepsRun, type Flow } from "./flow";
 import { kindInfo } from "./kinds";
 import { dropsOnRun, standing } from "./run";
@@ -47,6 +48,17 @@ export function resultsFrom(doc: Flow, step: WorkflowStep, now = Date.now()): st
   if (!of || !resultsOf(doc, step.id).some(holdsAny)) return undefined;
   if (of.stopped && of.kind !== "repeat") return "earlier results";
   return `results from ${namesOf([step.ran!, ...step.runs!].map((r) => r.at), now)[1 + step.runs!.indexOf(of)]}`;
+}
+
+/**
+ * What the head of a Repeat's *Out* says while the Repeat goes round: the pass it is in - and, where it `holds` anything, whose that is: the
+ * run's before, till the passes under way have ended and what they gave takes its place.
+ */
+export function outGoingRound(step: WorkflowStep, pass: PassUnderWay, holds: boolean, now = Date.now()): string {
+  const { ran } = step;
+  const of = !holds ? undefined : ran && !ran.nothing && (ran.ok || ran.took != null) ? ran : standing(step);
+  const at = of && namesOf([...(ran ? [ran.at] : []), ...(step.runs ?? []).map((r) => r.at)], now)[of === ran ? 0 : (ran ? 1 : 0) + step.runs!.indexOf(of as StepRunKept)];
+  return [passSaid({ ...pass, stopping: undefined }), ...(at ? [`results from ${at}`] : [])].join(" \u00b7 ");
 }
 
 /** The most runs named one by one; the rest are counted. */

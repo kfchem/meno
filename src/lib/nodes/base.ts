@@ -44,7 +44,7 @@ export function numberIn(e: Entry, name: string, unit: Unit | "none"): { value: 
   // (not a number to compare or add: NaN, or an infinity, as a plugin may write one)
   if (!Number.isFinite(p!.value)) return { why: `its ${propertyWords(name)} is not a finite number` };
   if (p!.unit === "none" || unit === "none") {
-    if (p!.unit !== unit) return { why: `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, not ${unitLabel(unit)}` };
+    if (p!.unit !== unit) return { why: unit === "none" ? `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, where a number without a unit is asked for` : `its ${propertyWords(name)} has no unit, where one in ${unitLabel(unit)} is asked for` };
     return { value: p!.value };
   }
   if (!sameDimension(p!.unit, unit)) return { why: `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, which does not convert to ${unitLabel(unit)}` };

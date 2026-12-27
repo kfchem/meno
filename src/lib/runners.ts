@@ -34,7 +34,25 @@ export type Runner = {
   clearFinished(): Promise<number>;
 };
 
-/** This computer's runner: Meno's executable, started apart from Meno for each job, in Meno's own jobs folder. */
+/** The jobs asked to stop in this turn, told to the runner together: those of a step of many entries end at once, not one after another. */
+let stopping: { ids: string[]; asked: Promise<Record<string, string>> } | null = null;
+
+function stopTogether(id: string): Promise<void> {
+  if (!stopping) {
+    const ids: string[] = [];
+    const asked = Promise.resolve().then(() => {
+      stopping = null;
+      return invoke<Record<string, string>>("jobs_stop", { ids });
+    });
+    stopping = { ids, asked };
+  }
+  stopping.ids.push(id);
+  return stopping.asked.then((not) => {
+    if (not?.[id] != null) throw not[id];
+  });
+}
+
+/** This computer's runner: Meno's executable, started apart from Meno for each job as its turn nears, in Meno's own jobs folder. */
 export const THIS_COMPUTER: Runner = {
   id: "this-computer",
   name: "This computer",
@@ -46,7 +64,7 @@ export const THIS_COMPUTER: Runner = {
   read: (id, name) => invoke<string>("job_read", { id, name }),
   digest: (id) => invoke<string>("job_digest", { id }),
   folder: (id) => invoke<string>("job_folder", { id }),
-  stop: (id) => invoke<void>("job_stop", { id }),
+  stop: stopTogether,
   stopAlone: (id) => invoke<void>("job_stop_alone", { id }),
   remove: (id) => invoke<void>("job_remove", { id }),
   clearFinished: () => invoke<number>("jobs_clear_finished"),

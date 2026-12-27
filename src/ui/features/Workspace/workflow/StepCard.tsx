@@ -11,7 +11,7 @@ import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
 import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
 import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
-import { cardState, runningFor, type CardState } from "./cardState";
+import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
 import { useSeconds } from "../../../controls/seconds";
 import { renderWords } from "../render/renders";
 import { COPYABLE } from "../hooks/useKeepUnselected";
@@ -106,7 +106,7 @@ export function Port({
  * their place among those waiting; where they run, since when, how many of
  * how many have ended, and what the log says last.
  */
-export type RunView = { place?: number; since?: number; ended: number; total: number; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
+export type RunView = { place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
 
 /**
  * How far a run's jobs are, as a share - where a running one says how far

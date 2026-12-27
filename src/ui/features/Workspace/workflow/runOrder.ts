@@ -8,7 +8,7 @@
 import type { WorkspaceDocument } from "../document";
 import type { WorkflowStep } from "../store/types";
 import { byOf } from "./doers";
-import { allWiresInto, chainTo, findSet, landing, stateOf, stepOf, stepsAfter, type Flow, type StepState } from "./flow";
+import { allWiresInto, chainTo, findSet, landing, repeatHolding, stateOf, stepOf, stepsAfter, type Flow, type StepState } from "./flow";
 import { withStepRuns } from "./model";
 import { answeredSince } from "./run";
 
@@ -18,8 +18,11 @@ const before = (d: WorkspaceDocument, id: number) => {
   return [...ids].flatMap((k) => stepOf(d, k) ?? []);
 };
 
-/** A run under way: the steps it is of; and of those that had been stopped before it began, when. */
-export type RunGoing = { steps: ReadonlySet<number>; stoppedAt: ReadonlyMap<number, number> };
+/** A run under way: the steps it is of; of those that had been stopped before it began, when; and when it began. */
+export type RunGoing = { steps: ReadonlySet<number>; stoppedAt: ReadonlyMap<number, number>; since?: number };
+
+/** The pass a Repeat is in: the steps inside whose turn in it is still to come, and whether it stops. */
+type PassGoing = { left?: readonly number[]; stopping?: true };
 
 /** Whether a step of a run under way was stopped in it: all of it stays as it is then, till the chemist runs it. */
 const stoppedIn = (d: Flow, { steps, stoppedAt }: RunGoing): boolean =>
@@ -28,9 +31,20 @@ const stoppedIn = (d: Flow, { steps, stoppedAt }: RunGoing): boolean =>
 /**
  * What a step's card says it is (workflow/flow `stateOf`), with the runs under way: one answered since it ran, whose run is one of them
  * and takes the answer up once all of it has ended, waits for that - it has not changed so that the chemist is to run it again.
+ * A Repeat runs from its first pass to its last (`passes`: those going round, by step), and a step it holds waits till its turn in the
+ * pass comes, whatever the pass before left it as; one whose run is under way, the steps before it not done yet, waits, and those it holds.
  */
-export function stateInRuns(doc: Flow, step: WorkflowStep, by: string, going: readonly RunGoing[]): StepState {
+export function stateInRuns(doc: Flow, step: WorkflowStep, by: string, going: readonly RunGoing[], passes: Readonly<Record<number, PassGoing>> = {}): StepState {
   const state = stateOf(doc, step, by);
+  if (step.running) return state;
+  const repeat = step.kind === "repeat" ? step.id : repeatHolding(doc, step.id);
+  if (repeat != null) {
+    const pass = passes[repeat];
+    if (pass && repeat === step.id) return "running";
+    if (pass && !pass.stopping && pass.left?.includes(step.id)) return "waiting";
+    const round = stepOf(doc, repeat);
+    if (!pass && round && going.some((r) => r.since != null && r.steps.has(repeat) && !stoppedIn(doc, r) && !(round.ran && round.ran.at >= r.since))) return "waiting";
+  }
   return state === "changed" && going.some((r) => r.steps.has(step.id) && !stoppedIn(doc, r)) && answeredSince(doc, step, by) ? "waiting" : state;
 }
 
@@ -53,7 +67,7 @@ export function runsInOrder({ page, begun, ended, runOnce, amend, going }: Runs)
     const d = page();
     const wanted = new Set<number>();
     for (const t of targets) for (const id of chainTo(d, t)) wanted.add(id);
-    const run: RunGoing = { steps: wanted, stoppedAt: new Map([...wanted].flatMap((id) => { const ran = stepOf(d, id)?.ran; return ran?.stopped ? [[id, ran.at] as const] : []; })) };
+    const run: RunGoing = { steps: wanted, stoppedAt: new Map([...wanted].flatMap((id) => { const ran = stepOf(d, id)?.ran; return ran?.stopped ? [[id, ran.at] as const] : []; })), since: Date.now() };
     going(run, true);
     try {
       await runAll(run);

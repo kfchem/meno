@@ -77,7 +77,8 @@ export type NumberOption = OptionBase & {
   unset?: number;
 };
 /** `unit`: the unit a number typed in it is in, where it is one (a strength's) - Meno's units table's name or label - so that one taken from a property is converted to it. */
-export type TextOption = OptionBase & { type: "text"; default: string; from?: Known; unit?: string };
+/** `example`: what stands in its field, pale, while it is empty - how what it takes is written. */
+export type TextOption = OptionBase & { type: "text"; default: string; from?: Known; unit?: string; example?: string };
 export type SwitchOption = OptionBase & { type: "switch"; default: boolean };
 /**
  * Lines of text, one item to a line - Meno's own kinds' alone: a plugin's

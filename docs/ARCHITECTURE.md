@@ -1249,6 +1249,24 @@ closes*).
   process group of its own (detached, on Windows), in the jobs' folder -
   never Meno's own, which it would hold, nor its job's, which is taken away
   as soon as the job is over - and nothing of Meno's waits on it.
+- **A runner is started only as a job's turn nears.** However many jobs
+  are asked for, and by whatever step, there are never more runners than
+  jobs can run at once and a few whose turn is next (`most_runners`: one
+  for each core, and as many again, 2 to 8 of them). Every other job is
+  its folder and an empty file in a line, `jobs/.waiting/`, named for its
+  place in it: no process, and nothing that looks at anything. One
+  function starts runners (`start_next`), under the queue's lock, the
+  first in line first: as a job is asked for, and as each runner leaves,
+  its own job over - so the line goes on with Meno closed. Before, each
+  job asked for had its runner at once, and each of those waiting read
+  every other's folder: a step of 1,260 entries was 1,260 processes, and
+  the computer did little else. A runner holds a shared lock on
+  `jobs/.runners.lock` while it is there; a job in line where nobody
+  holds it has none left to start it - the computer restarted - and reads
+  as *gone*. A runner started and not yet at its job's record counts for a
+  few seconds as there (`runner-started`). *Stop* of many is one call
+  (`jobs_stop`): those in line are recorded stopped under the one lock,
+  before any of them could be started, and the others told.
 - **Jobs wait their turn.** A runner takes its turn under `jobs/.queue.lock`
   (`File::lock`): the earliest asked for among those waiting starts where
   its cores and memory (`JobSpec.cores`, `.memory`) fit beside those of
@@ -2054,7 +2072,7 @@ closing quits Meno once they have been asked to stop.
 | `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
 | `job_state`, `jobs_list` | `lib/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
 | `job_log`, `job_files`, `job_read`, `job_folder` | `lib/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
-| `job_stop`, `job_remove`, `jobs_clear_finished` | `lib/jobs.ts` | A job asked to stop; a finished job's folder taken away, or every finished one's. |
+| `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
 | `job_trim`, `jobs_finished_bytes` | `lib/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
 
 Events: `uv:log`, `uv:err` (plain strings); `ext:stdout`, `ext:stderr`,

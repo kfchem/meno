@@ -570,7 +570,20 @@ they hang from.
   image, a bond on its way to its first ring turned over or drawn longer
   as untangling may, and the one that clears the rest best kept; the
   drawing is then turned with that line upright, the parts above, unless
-  turning puts a label on something. A large ring (twelve or more) the
+  turning puts a label on something. **A long chain's lie comes first**
+  (`longChains`: eight carbons or more in no ring, one after another;
+  where there are none, eight heavy atoms, as in a polyether). A molecule
+  with one whose two parts are drawn as each other's image already, by
+  mirror or half turn, is left as it is: a level zigzag of an even number
+  of carbons is its own copy turned half round, never its own mirror image,
+  which would fold it at its middle - hexadecane, its 1,16-diol, squalane,
+  a dialkyl disulfide - and two chains level side by side (a
+  1,2-dialkylbenzene) are not stood on end. Which O of an acid is its =O is
+  not asked there: a diacid keeps both its C=O up. Where the parts are not
+  drawn so yet and either image can be had, the half turn is taken if each
+  long chain lies level in it (1,20-diphenylicosane, the ends of a long
+  diol's two silyl ethers), else the mirror image (squalene, whose chain
+  bends). A large ring (twelve or more) the
   same all round - gramicidin S's two halves, valinomycin's, enniatin B's
   and beauvericin's three repeats - whose ring is already drawn the same
   at each turn or mirror the molecule allows has the groups hung on it
@@ -1365,10 +1378,10 @@ they hang from.
   chain with double bonds too is left as it was. Nor is it one chain where
   a ceramide's or a glyceride's two lie side by side, or where a chain
   hangs on a ring by its end, as a prostaglandin's. Three chains as long as
-  each other on one carbon (trioctylmethanol) have no main one. And two
-  halves alike of eight heavy atoms or more are drawn as each other's mirror
-  image all the same (*Symmetry made plain*, above): squalane, a shallow V
-  about its middle bond. A triple bond runs straight, and so
+  each other on one carbon (trioctylmethanol) have no main one. A chain of
+  two halves alike lies level too, its own copy turned half round about its
+  middle bond (*Symmetry made plain*, above): squalane, hexadecane, a long
+  diacid. A triple bond runs straight, and so
   do two double bonds on an atom bonded to nothing else that they leave with
   no lone pair - its valence electrons, less its charge, less the four the
   two double bonds take, none: two places about it and no lone pair, linear
@@ -4219,12 +4232,14 @@ drawn anew.
   where a way round is asked for besides.
 - **A fatty acid read from its carboxyl.** Oleic acid lies level but for the
   step at its double bond, its tail the lower part, and folds from there with
-  its carboxyl under its tail. A fatty acid with one double bond in its chain,
-  and nothing on the chain, is then turned over as a whole, which costs
+  its carboxyl under its tail. A fatty acid with one double bond in its chain
+  or two (linoleic acid), and nothing on the chain, and the methyl ester of
+  one (methyl oleate), is then turned over as a whole, which costs
   nothing, and has its C=O and its OH the way about that puts the C=O up: the
   carboxyl above the tail, as *A chain folded back on itself* has it. An
   upright U, its ends side by side, stays, and so does one whose way round is
-  asked for besides. Other acids and esters lie as their folds leave them.
+  asked for besides. Other acids and esters lie as their folds leave them: a
+  saturated acid too, its carboxyl under its tail.
 - **What is never taken.** A drawing with a crossing, an overlap, a label on
   a bond, a misshapen ring or a crowded label more than the drawing came
   with (`measureLaidOut`, the benchmark's own measure), with two atoms

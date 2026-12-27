@@ -518,12 +518,12 @@ describe("a Filter, run again from its card", () => {
 
   it("one compound drawn twice: one of the two taken out, the other keeps its own step", async () => {
     const twice = [drawn("CCO"), drawn("CCO")].map((m, k) => ({ atoms: m.atoms.map((a) => ({ ...a, id: a.id + 10 * k, x: a.x + 20 * k - 10 })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + 10 * k, a: b.a + 10 * k, b: b.b + 10 * k })) }));
-    const e = await filtered({ model: { atoms: twice.flatMap((m) => m.atoms), bonds: twice.flatMap((m) => m.bonds) } }, "score \u2265 1");
+    const e = await filtered({ model: { atoms: twice.flatMap((m) => m.atoms), bonds: twice.flatMap((m) => m.bonds) } }, "state = finished");
     const was = e.named();
     expect(was.length).toBe(2);
     e.state().setSel({ atoms: new Set([1, 2, 3]), bonds: new Set() });
     e.state().deleteSelection();
-    await e.run("score \u2265 1");
+    await e.run("state = finished");
     expect(e.gave().length).toBe(1);
     andBack(e, was, [e.gave()]);
     // (the second step's: the first was on the one taken out)

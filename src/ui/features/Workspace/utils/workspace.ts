@@ -22,7 +22,7 @@ import { fillsAmong } from "./rings";
 import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { POINT, pointFor } from "../../../../lib/pdf/layout";
 import { acceptWorkspace3d, type Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
-import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, PictureKept, TextOf, WorkflowStep } from "../store/types";
+import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, PictureKept, TextOf, WorkflowSet, WorkflowStep } from "../store/types";
 import { collectionHash, setMembers, structuresOf } from "../workflow/entries";
 import { conversationsNumbered } from "../workflow/asked";
 import { shownIn } from "../workflow/heldView";
@@ -196,7 +196,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   // (the atoms a step put on the page, of those written: one not written - a set kept out of the file - could be another's once the file is opened and numbering goes on)
   const written = new Set((state.fullModel ?? state.model).atoms.map((a) => a.id));
   // (a held set's molecules' ids on the page this session are its own: not written - workflow/held)
-  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, heldIds: _held, shown: _shown, ...set }) => {
+  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, turned, heldIds: _held, shown: _shown, ...set }) => {
     const putWritten = put?.filter((id) => written.has(id));
     const b = putWritten?.length ? { ...set, put: putWritten } : set;
     if (b.keep === false && b.made) return { ...b, notKept: { count: collection?.length ?? (members?.length ?? 0) + (drawnCollection?.length ?? 0), hash: collectionHash(page, { ...b, members, collection, drawnCollection }) } };
@@ -208,8 +208,10 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       if ("molecule" in m) return moleculeAt.has(m.molecule) ? [{ molecule: moleculeAt.get(m.molecule)! }] : [];
       return pictureAt.has(m.picture) ? [{ picture: pictureAt.get(m.picture)! }] : [];
     });
+    // (how its molecules in 3D were turned as it was laid out for them: each by its place, as its members are)
+    const turns = Object.entries(turned ?? {}).flatMap(([id, turn]) => (moleculeAt.has(Number(id)) ? [[moleculeAt.get(Number(id))!, turn] as const] : []));
     // (structures drawn it holds off the page - those it does not show - each as it holds it, beside those on the page among its members)
-    return { ...(members ? { ...b, members: saved } : b), ...(drawnCollection ? { drawnCollection } : {}) };
+    return { ...(members ? { ...b, members: saved } : b), ...(turns.length ? { turned: Object.fromEntries(turns) } : {}), ...(drawnCollection ? { drawnCollection } : {}) };
   });
   const molecules3d = carriedOf(state).map((m) => outputKept(m, kept));
   const pdfShown = state.textsOpen && state.pdfShown != null ? (state.pdfs?.findIndex((p) => p.id === state.pdfShown) ?? -1) : -1;
@@ -639,7 +641,9 @@ function readWorkspaceNoting(text: string): Workspace | null {
     return k < 0 ? (leftOut("member"), []) : [{ picture: k + 1 }];
   };
   // (a set saved with none - in a file of the first form - has them found from its frame as it opens: store/slices/modelSlice `openWorkspace`)
-  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened) } : b)) } : read;
+  // (and how its molecules were turned as it was laid out, by the same ids: none of one not read)
+  const turnedAsOpened = (turned: NonNullable<WorkflowSet["turned"]>) => Object.fromEntries(Object.entries(turned).flatMap(([at, turn]) => (places.molecules3d.includes(Number(at)) ? [[places.molecules3d.indexOf(Number(at)) + 1, turn]] : [])));
+  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened), ...(b.turned ? { turned: turnedAsOpened(b.turned) } : {}) } : b)) } : read;
   const texts: SavedText[] = [];
   // (each text by its place in the file's list: the one shown is said by it - never another's, where one before it does not read)
   const textAt = new Map<number, number>();

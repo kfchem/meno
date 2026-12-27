@@ -5,7 +5,7 @@
  * own.
  */
 import { CHECK_OPTIONS } from "./checkStructures";
-import { STEREO_OPTIONS } from "./stereoisomers";
+import { STEREO_OPTIONS, stereoisomersHow } from "./stereoisomers";
 import { deltaOf, levelsTyped, propertiesTyped } from "../../../../lib/energyDiagram";
 import { MOST_PAIRS } from "./mostPairs";
 import { cardHigh } from "./look";
@@ -20,7 +20,7 @@ import { joinHow, joinNeeds } from "./joinStep";
 import { barrierHow, barrierNeeds, FREE_ENERGY } from "./barrierStep";
 import { addHow, addNeeds, numberHow, numberNeeds } from "./addStep";
 import { ensembleHow, ensembleNeeds } from "./ensembleStep";
-import { conditionsIn, conditionText, filterNeeds } from "../../../../lib/nodes/filter";
+import { conditionsIn, conditionsText, filterNeeds, settled, type Named } from "../../../../lib/nodes/filter";
 import { tagNeeds } from "../../../../lib/nodes/tag";
 import { measurementName, measurementsTyped } from "../../../../lib/steps/measure";
 import { atomsFromOne } from "../../../../lib/steps/compareBonding";
@@ -382,7 +382,7 @@ export const KINDS: readonly KindInfo[] = [
     made: "Filtered",
     others: [{ id: "rest", name: "The rest", gives: "same", of: "rest" }],
     options: [
-      { id: "conditions", label: "Conditions", type: "text", default: "" },
+      { id: "conditions", label: "Conditions", type: "text", default: "", example: "MW < 500 and logP < 5" },
       {
         id: "match",
         label: "Kept where",
@@ -395,7 +395,7 @@ export const KINDS: readonly KindInfo[] = [
       },
     ],
     how: (v) => filterHow(String(v.conditions ?? ""), v.match === "any" ? "any" : "all"),
-    needs: (v) => filterNeeds(String(v.conditions ?? "")),
+    needs: (v) => filterNeeds(String(v.conditions ?? ""), v.match === "any" ? "any" : "all"),
   },
   {
     // (entries ordered by a value they carry and the first N kept - in each group, each value of a property, or of all - lib/nodes/rank; the rest saying their place)
@@ -527,6 +527,7 @@ export const KINDS: readonly KindInfo[] = [
     made: "Stereoisomers",
     others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
     options: STEREO_OPTIONS,
+    how: stereoisomersHow,
   },
   // (each structure drawn, or each molecule in 3D, with numbers worked out of it - its molecular weight, logP and the like - on its
   //  record or among its properties, the same values either way: a plugin's, worked out in its worker at once)
@@ -1558,12 +1559,13 @@ export function measureHow(text: string): string {
   return "why" in typed ? typed.why : typed.atoms.map(measurementName).join(", ");
 }
 
-/** How a Filter step does its work, in a line: its conditions as read, and whether all or any - or why they do not read, or that there are none. */
-export function filterHow(text: string, match: "all" | "any"): string {
-  const needs = filterNeeds(text);
-  const read = conditionsIn(text);
+/** How a Filter step does its work, in a line: its conditions as read - by the names and units of what comes in, where that is known (`there`) - and whether all or any; or why they do not read, or that there are none. */
+export function filterHow(text: string, match: "all" | "any", there?: Named, sometimes?: readonly string[]): string {
+  const needs = filterNeeds(text, match);
+  const read = conditionsIn(text, match);
   if (needs != null || "why" in read) return needs ?? "";
-  return read.conditions.map(conditionText).join(match === "any" ? " or " : " and ");
+  const asked = there ? settled(read.conditions, there, sometimes) : read;
+  return conditionsText(("why" in asked ? read : asked).conditions, match);
 }
 
 /** What a Rank step's run says where how many it keeps is none it can keep (lib/nodes/rank): said on its card first, never a number that is none. */

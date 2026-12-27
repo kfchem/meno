@@ -183,6 +183,15 @@ describe("what a set's table shows of its entries' properties", () => {
     expect(foundIn([water(1, 0), water(2, 5)])).toEqual({ columns: [], left: [] });
   });
 
+  it("heads a property a program keys under the name a chemist writes, its key still the column's own", () => {
+    const { columns } = foundIn([
+      water(1, 0, 0, undefined, { properties: [{ mw: value(206.28, "g/mol"), logp: value(3.97), tpsa: value(37.3, "\u00c52"), hbd: value(1), hba: value(2), rotatable: value(4), nonesuch: value(1) }] }),
+    ]);
+    expect(columns.map(([head]) => head)).toEqual(["MW (g/mol)", "logP", "TPSA (\u00c5\u00b2)", "H-bond donors", "H-bond acceptors", "rotatable bonds", "nonesuch"]);
+    // (the key is the column's own, as a file keeps it and a step reads it)
+    expect(foundColumns(tableRows([water(1, 0, 0, undefined, { properties: [{ logp: value(3.97) }] })], "molecules")).columns.map((c) => c.key)).toEqual(["logp"]);
+  });
+
   it("says how a run converged and what it held - of the geometry it ended at alone, and of none that failed", () => {
     const at = (m: Molecule3D) => frameXyz(m, 0);
     const [a, b, c, d] = [water(1, 0), water(2, 5), water(3, 9), water(4, 12)];

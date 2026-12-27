@@ -329,7 +329,8 @@ pointer does; put back by an undo, they glide back.
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
   its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included - and half a bond about
+  chip below it included, a molecule in 3D of a step's result set turned
+  as the set was laid out for it (*Results*) - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
   it, as a conversation's frame is - the pointer over an edge says so, and
@@ -1519,17 +1520,35 @@ any option can name - *Options from a property*).
   (`pass`), its count of times round and its variable's value; then the
   steps it holds run, each after those inside it takes from; then what
   landed on *Done* goes to *Out*, and what landed on *Again* starts the
-  next pass as *Each pass starts* says. Its tab says the pass under way
-  ("pass 2 of 3").
+  next pass as *Each pass starts* says. From its first pass to its last
+  its card says the pass it is in, *Running · pass 2 of 3*, as its tab
+  does ("pass 2 of 3"); a step inside says *Waiting* till its turn in the
+  pass comes, whatever the pass before left it as; and the head of *Out*
+  says the pass too - with whose results stand in it meanwhile, where a
+  run before left any: *pass 2 of 3 · results from 14:02* (`stateInRuns`,
+  `earlierRuns.ts` `outGoingRound`).
+- **What goes round goes entry by entry.** A set wired to *Again* goes
+  round as the entries it holds, as every step takes them: of a conformer
+  set, each conformer (*Compound sets and conformer sets*). A step inside
+  that makes a job for each entry so makes one for each conformer the pass
+  before gave - a conformer search whose own conformers go round makes
+  many, which run as many at once as fit (*Several at once*).
 - **It ends** with its last pass - as many as it makes, or, until none goes
   again, the first with nothing on *Again*, or its cap. What is still
   going round then leaves by *Out*, marked (`passes ran out`), and its line
   says so: "2 passes · 0 done · 2 still going round, out by Out".
-- **Stop** on its tab or card: the steps running finish, no next pass
-  starts, and its tab says so at once ("Stopping after the jobs running").
-  Between two steps inside, Stop is looked at before the next one starts.
-  A Repeat stopped reads as not run well ("Stopped after 2 passes"), so
-  nothing after it runs on from it.
+- **Stop** on its tab, in its card's menu, or in that of a step inside
+  whose turn in the pass has not come: the steps running finish, no next
+  pass starts, and its tab and card say so at once ("Stopping after the
+  jobs running"). Between two steps inside, Stop is looked at before the
+  next one starts. A Repeat stopped reads as not run well ("Stopped after
+  2 passes"), so nothing after it runs on from it.
+- **A step inside stopped**, as it runs, stops the Repeat with it: the
+  Repeat has not failed, and says which pass it was in ("Stopped in pass
+  2"). Stopped either way before any pass gave *Out* anything, nothing
+  comes in, as of any step stopped: what the run before gave stays in
+  *Out*, and the card says whose it is ("Stopped in pass 1 · results from
+  14:02").
 - **A step inside that fails** ends the passes, and the Repeat fails with
   it, saying which and in which pass ("Filter failed in pass 1: ...").
   Mended, the Repeat runs again: neither its own steps' failure (what they
@@ -1782,8 +1801,8 @@ no step after it would have anything to work on.
 | State | Icon and colour | What the card says |
 | --- | --- | --- |
 | Ready | none, grey words | *Ready* |
-| Waiting | a clock, grey | *Waiting · 2nd* - its place in the queue |
-| Running | turning, the base colour | *Running 1:12*, going on by the second, or *Running · 7 of 81*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
+| Waiting | a clock, grey | *Waiting · 2nd* - its place in the queue. A step whose jobs are being readied and asked for says *Waiting* from the moment it is run, and can be stopped (`stepsReadying`); so does a Repeat, and a step inside one, whose turn has not come (*Repeat*) |
+| Running | turning, the base colour | *Running 1:12*, going on by the second, or *Running · 7 of 81 · 62 waiting* - how many jobs have ended, and how many wait their turn still, where any do; of a Repeat, the pass, *Running · pass 2 of 3*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
 | Done | a tick, the base colour | *2:03 · E −42.108710 Eh* (its electronic energy), or *81 of 81*, or *23 kept* - how long, and the number the step is for |
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
@@ -2522,6 +2541,11 @@ is not held to one.
   the computer - more cores or memory than it
   has - is refused, saying so, never started to swap or fail inside its
   program.
+- **However many are asked for, those waiting cost nothing**: only as
+  many jobs as could run at once, and a few whose turn is next, have a
+  process of their own; the rest are a line in the jobs' folder, from
+  which each is started as one before it ends (ARCHITECTURE.md, *Jobs*).
+  *Stop* takes those in line at once, with those running.
 - **A step on many entries makes one job for each** (decided), queued as
   above - each with its own log, a failure its own, several at once
   where Settings allows.
@@ -2556,7 +2580,8 @@ is not held to one.
   nor by *Restart now*: the notice and Settings say it waits, and for how
   many jobs. It goes in at a quit with none, downloaded again after Meno
   next starts. On a Mac a runner goes on from the Meno it was started
-  from, and an update goes in as Meno quits.
+  from, and an update goes in as Meno quits; the runners the line starts
+  after it are the new Meno's.
 - **Opened again**, a workspace looks at its jobs: done - their results
   come in, as if Meno had been open; still running - shown running, with
   the time since they started; gone without finishing (the computer was
@@ -3467,7 +3492,17 @@ Results a step passed through, their atoms where they were - a
 each came from is (run `viewKept`): a water seen face-on in what came in
 is seen face-on in the step's set, never edge-on as if its geometry had
 changed. Its room in the set is made for it so turned, and copies of
-one molecule are each turned as their own source was. A molecule a step
+one molecule are each turned as their own source was. The set keeps how
+each was turned as it was laid out (`WorkflowSet.turned`, saved with
+it), and its frame is fitted to them so turned at every edit after
+(workflow/fitFrames `memberBoxes`): no molecule lies on the set's name.
+Turned by hand, a molecule moves nothing, then or later: the set is laid
+out for it as it is turned then when its step runs again, or as a larger
+look or size lays the set out again (run `fitResultSets`). A room for
+every turn - the ball about the molecule's middle - would make a set of
+one long molecule two to five times as high (a decane's three), so the
+turn is kept instead. A set saved before sets kept their turns opens as
+it was saved, and stays so until it is laid out again. A molecule a step
 moved or made with nothing to lay it over - a conformer search's, one
 made from structures drawn - is first seen as a molecule opened from a
 file is, by the one rule *Reset turn* gives back (utils/firstTurn): one
@@ -3638,7 +3673,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   conformer's energy and population); a set made from the selection is
   made round what is drawn, labels included (an OH reaches past its O); a
   result set is as large as its molecules reach, each in any of its
-  frames as it is turned, with room for its frames chip below it - as
+  frames as it was turned when the set was laid out (*Results*), with
+  room for its frames chip below it - as
   wide as all it says, of every frame: why its energy is not given ("no frame
   finished", "which frames finished is not known") and what it says after it - why it
   failed, its imaginary frequencies, its warnings (2026-10-31: a saddle
@@ -3971,6 +4007,9 @@ of the direct wiring the maintainer asked for (2026-10-31).
 - **Only those that set aside**: a step's first exit is shown as it was,
   *Not run yet* until it runs, and so is a later exit that is no one's
   rest - an Atom map's *Bond changes*.
+  A set says *Not run yet* while it holds nothing: one holding what a run
+  gave - a step copied with its input and its results, whose exit a paste
+  carries - says what it holds, as it shows it (`countSaid`).
 - **Given anything, laid out** as any result set: where its frame was,
   where that is clear - kept under its step's first exit's while it was
   drawn nowhere, as it is while shown (run `keepExitsUnder`) - else
@@ -4885,6 +4924,11 @@ those left open, *Generate*'s, and a SMILES pasted.
   it is set aside alone - a camphor's take some 10 s, its bridgeheads
   left open, so 30 s is three of those; up to ten minutes, the most a
   step on structures drawn waits at once.
+- Its card's line says what it does with stereo left open and what each
+  of its two numbers bounds ("Stereo left open: Every stereoisomer · at
+  most 32 stereoisomers of one · 30 s to look at one"; `stereoisomersHow`):
+  a bare number at the end of the line says of itself neither how many
+  stereoisomers nor how long.
 - **AND and OR groups** (foundation part 7, 2026-11-16): centres a
   drawing puts in an AND group (V3000's STERACn: both ways are present, a
   racemate) or an OR group (STERELn: one of the two, not known which) are
@@ -5523,6 +5567,11 @@ structures drawn, and gives back what it took: the same set, every entry as
 it came, with the six numbers among its properties, which *Filter* reads by
 name as it reads a structure drawn's record.
 
+- **Under the names a chemist writes.** A table's head of one of the six
+  is the name a chemist writes - MW, logP, TPSA, H-bond donors, H-bond
+  acceptors, rotatable bonds - and not the key the plugin gives it
+  (`lib/propertyHeads`). The key is the column's own, and what a file keeps
+  and a step reads; *Filter* reads either (*Filter*).
 - **The same values either way.** None of the six is read from where the
   atoms stand, so a molecule in 3D is given what the same molecule drawn is
   given, value, unit and method alike; every conformer of a set is given its
@@ -5563,15 +5612,44 @@ nodes*): the first proof of a generative workflow - structures a model
 generates, made 3D, filtered on the model's NLL and 2D properties - needs
 it.
 
-- **Its conditions are typed**, one to a line or each after a semicolon
-  (one inside double quotes is a text's): a property, a comparison (< ≤ >
+- **Its conditions are typed**, one to a line, or each after a semicolon,
+  a comma, or *and* - *or* where any is to be met (one inside double
+  quotes is a text's): a property, a comparison (< ≤ >
   ≥ = ≠, or <= >= != as typed), and a value - a number with its unit where
   the property has one ("nll < 30", "energy ≤ -76.4 Eh", "gap > 40
   kcal/mol"), true or false, or a text. *Kept where* is all of them met,
-  or any. Its card says them as read ("nll < 30 and mw ≤ 500"), or why one
-  does not read - a unit Meno does not know, no comparison, one read whole
-  that is none (=<, ≥≥), a quote not closed - and it does not run until
-  they do.
+  or any; *or* typed where all are, and *and* where any is, is refused,
+  saying which to choose. Its card says them as read ("nll < 30 and mw ≤
+  500"), or why one does not read - a unit Meno does not know, no
+  comparison, one read whole that is none (=<, ≥≥), a quote not closed -
+  and it does not run until they do. Its field, empty, shows how they are
+  written ("MW < 500 and logP < 5").
+- **The sentence its card writes is read again** (`conditionsText`,
+  `conditionsIn`). A line is cut into conditions only between two
+  comparisons - after a number at the first place it can be, after a text
+  at the last - so that a text with a comma or *and* in it stays one
+  ("name = salt and pepper"), and a comma between two digits is a
+  number's. Where the sentence would not read as itself again - a property
+  named "donors and acceptors" after a text - the card writes semicolons.
+  A unit is read as it is written ("Å²", "cm⁻¹"), as Meno names it
+  ("Å2", "cm-1"), and as a keyboard gives it: a power after a caret or
+  bare ("A^2", "A2", "Ang^2", "angstrom^2", "cm^-1"), the ångström as A,
+  Ang or angstrom (`unitNamed`).
+- **Read by what comes into it** (`settled`, workflow/filterAsks). A
+  property's name is read whatever its capitals, and as a chemist writes
+  it where its name in the files is a program's key ("logP" for logp, "MW"
+  for mw, "H-bond donors" for hbd: lib/propertyHeads), where one name
+  alone fits; where two differ by their capitals alone, neither is
+  guessed, and it says so. A number typed without a unit is taken in the
+  unit that property's numbers come in ("tpsa < 50" as 50 Å²), and the
+  card then says that unit; where they come in two units, which is meant
+  is not guessed. A condition that names a property no entry coming in has
+  says so on the card, before the run, with the names there are, twelve of
+  them and how many more - and the step does not run. Nothing is said of
+  the names while nothing comes in yet, or while a step before it is to
+  run again: what will come in is not known then. A name of Meno's own
+  that says something where no entry has one - a second imaginary
+  frequency, why one failed - is never refused so.
 - **A property against another of the same entry** (2026-10-30): "its"
   and a property's name, in place of a value, is that entry's own ("last
   end = its product": a saddle point kept where its path came down at the

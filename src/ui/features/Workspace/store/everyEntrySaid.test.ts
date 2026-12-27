@@ -47,7 +47,8 @@ function page(drawings: boolean) {
 /** What a kind needs to be told before it runs, so that the walk runs it. */
 const TOLD: Partial<Record<StepKind, OptionValues>> = {
   "energy-window": { window: 3 },
-  filter: { conditions: "energy < 0" },
+  // (none meets it: every entry in The rest)
+  filter: { conditions: "state = failed" },
   "take-frames": { which: "last" },
   tag: { name: "tag" },
   species: { charge: "0" },

@@ -11,6 +11,9 @@ import { setMolecules } from "../workflow/entries";
 import { PASS, RAN_OUT, TIMES_ROUND } from "../workflow/repeatRun";
 import { offeredSteps } from "../workflow/offered";
 import { inputKey } from "../workflow/flow";
+import { stateInRuns } from "../workflow/runOrder";
+import { canStop } from "../workflow/leaves";
+import { outGoingRound, resultsFrom } from "../workflow/earlierRuns";
 import { repeatBox } from "../workflow/repeat";
 import { cardHighOf } from "../workflow/kinds";
 import { CARD_W, GAP } from "../workflow/look";
@@ -164,6 +167,86 @@ describe("a Repeat run pass by pass", () => {
     off();
     expect(seen).toEqual(["1 of 3", "2 of 3", "3 of 3"]);
     expect(st().repeatPasses[r]).toBeUndefined();
+  });
+
+  /** What the Repeat and the step it holds say they are, Out's head, and whether both can be stopped, as the page draws them while the Repeat runs - after each turn that changes them, not in the midst of one: each said once in a row. */
+  const saidAsItRuns = async (p: ReturnType<typeof page>) => {
+    const seen: string[] = [];
+    const now = Date.now();
+    const draw = () => {
+      const s = p.st();
+      const pass = s.repeatPasses[p.r];
+      const of = (id: number) => stateInRuns(s, s.steps.find((x) => x.id === id)!, "meno", s.runsGoing, s.repeatPasses);
+      const head = pass ? outGoingRound(s.steps.find((x) => x.id === p.r)!, pass, setMolecules(s, s.sets.find((b) => b.id === p.exit(p.r, "reached"))!).length > 0, now) : "";
+      const said = [of(p.r), of(p.f), head, canStop(s, p.r) && canStop(s, p.f)].join(", ");
+      if (s.runsGoing.length && seen[seen.length - 1] !== said) seen.push(said);
+    };
+    const off = p.store.subscribe(() => queueMicrotask(draw));
+    await p.st().runStep(p.r);
+    off();
+    return seen;
+  };
+
+  it("runs from its first moment to its last, its step waiting till its turn in each pass and Out saying the pass - never Ready, nor Changed", async () => {
+    const p = page({ repeat: "times", times: 2 });
+    // (each step's turn taken off those to come as it has had it)
+    const left: number[] = [];
+    const off = p.store.subscribe((s) => {
+      const n = s.repeatPasses[p.r]?.left?.length;
+      if (n != null && left[left.length - 1] !== n) left.push(n);
+    });
+    expect(await saidAsItRuns(p)).toEqual(["running, waiting, pass 1 of 2, true", "running, waiting, pass 2 of 2, true", "done, done, , false"]);
+    off();
+    expect(left).toEqual([1, 0, 1, 0]);
+    // (run again, with an option of the step inside changed: Out says whose what it holds is)
+    p.st().updateStep(p.f, { options: { conditions: "pass < 2" } });
+    const again = await saidAsItRuns(p);
+    expect(again.map((x) => x.replace(/\d\d:\d\d(:\d\d)?/, "14:02"))).toEqual([
+      "running, waiting, pass 1 of 2 \u00b7 results from 14:02, true",
+      "running, waiting, pass 2 of 2 \u00b7 results from 14:02, true",
+      "done, done, , false",
+    ]);
+  });
+
+  it("waits, and the step it holds, while the steps before it in its run go - not before the run, nor once it has had its turn", async () => {
+    const { st, r, f } = page({ repeat: "times", times: 1 });
+    const states = (going: Parameters<typeof stateInRuns>[3], passes: Parameters<typeof stateInRuns>[4] = {}) => [r, f].map((id) => stateInRuns(st(), st().steps.find((s) => s.id === id)!, "meno", going, passes));
+    const run = { steps: new Set([1000, r]), stoppedAt: new Map(), since: Date.now() };
+    expect(states([])).toEqual(["ready", "ready"]);
+    expect(states([run])).toEqual(["waiting", "waiting"]);
+    // (its step's turn in the pass had: what it did; stopping, no turn is to come)
+    await st().runStep(r);
+    expect(states([run])).toEqual(["done", "done"]);
+    expect(states([run], { [r]: { left: [] } })).toEqual(["running", "done"]);
+    expect(states([run], { [r]: { left: [f] } })).toEqual(["running", "waiting"]);
+    expect(states([run], { [r]: { left: [f], stopping: true } })).toEqual(["running", "done"]);
+  });
+
+  it("stopped in its first pass, by its own Stop or the step's still waiting inside, brings nothing in: what stood in Out stays, and it says whose", async () => {
+    for (const which of ["r", "f"] as const) {
+      const p = page({ repeat: "times", times: 2 });
+      const { st, r, exit } = p;
+      await st().runStep(r);
+      const out = () => setMolecules(st(), st().sets.find((b) => b.id === exit(r, "reached"))!).map((m) => m.id);
+      const had = out();
+      expect(had).toHaveLength(2);
+      let pressed = false;
+      const off = p.store.subscribe((now) => {
+        if (!now.repeatPasses[r] || pressed) return;
+        pressed = true;
+        st().stopStep(p[which]);
+        expect(st().repeatPasses[r].stopping).toBe(true);
+      });
+      await st().runStep(r);
+      off();
+      const step = () => st().steps.find((s) => s.id === r)!;
+      expect(step().ran).toMatchObject({ ok: false, stopped: true, nothing: true, said: "Stopped after 1 pass" });
+      expect(out()).toEqual(had);
+      expect(resultsFrom(st(), step())).toMatch(/^results from \d\d:\d\d(:\d\d)?$/);
+      // (and run again, it makes its passes)
+      await st().runStep(r);
+      expect(step().ran).toMatchObject({ ok: true, said: "2 passes \u00b7 0 done \u00b7 2 still going round, out by Out" });
+    }
   });
 
   it("stopped as a pass begins: says it is stopping at once, makes no pass after it, and says how many it made", async () => {

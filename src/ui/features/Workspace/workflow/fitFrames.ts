@@ -24,7 +24,7 @@
  * inside the room (`setSized`); one dragged back to it is the room's again.
  */
 import { moveMolecules3d, type WorkspaceDocument } from "../document";
-import type { Atom, Bond, Model, Molecule3D, PictureItem, SetSized, WorkflowSet } from "../store/types";
+import type { Atom, Bond, Model, Molecule3D, PictureItem, SetSized, Turn3D, WorkflowSet } from "../store/types";
 import type { Side } from "../pageGl/hits";
 import { drawnBox } from "../../../../utils/importers";
 import { noteRoom } from "../utils/figureNotes";
@@ -119,9 +119,9 @@ export function structureBox(model: Model, byId: ReadonlyMap<number, Atom>, ids:
   return box;
 }
 
-/** A molecule's room on the page where it is: its reach, and its frames chip below it. */
-function moleculeBox(m: Molecule3D, extentOf: Reach): Frame {
-  const r = roomOf(m, extentOf(m));
+/** A molecule's room on the page where it is: its reach, turned as `turn` says - as its coordinates have it, where it says nothing - and its frames chip below it. */
+function moleculeBox(m: Molecule3D, extentOf: Reach, turn?: Turn3D): Frame {
+  const r = roomOf(m, extentOf(m, turn));
   return { x0: m.at.x + r.x0, x1: m.at.x + r.x1, y0: m.at.y + r.y0 - r.chip, y1: m.at.y + r.y1 };
 }
 
@@ -134,7 +134,7 @@ function pictureBox(p: Pick<PictureItem, "x" | "y" | "w" | "h" | "turn">): Frame
 }
 
 /** What a page holds, each as a box: by atom id (the first of its structure's), molecule id, picture id. */
-type Boxes = { structure: (ids: readonly number[]) => Frame; note: (ids: readonly number[]) => { note?: number }; molecule: (m: Molecule3D) => Frame; picture: (p: PictureItem) => Frame };
+type Boxes = { structure: (ids: readonly number[]) => Frame; note: (ids: readonly number[]) => { note?: number }; molecule: (m: Molecule3D, turn?: Turn3D) => Frame; picture: (p: PictureItem) => Frame };
 
 function boxesOn(doc: WorkspaceDocument, extentOf: Reach): Boxes {
   let byId: Map<number, Atom> | undefined;
@@ -142,7 +142,7 @@ function boxesOn(doc: WorkspaceDocument, extentOf: Reach): Boxes {
   return {
     structure: (ids) => structureBox(doc.model, atomOf(), ids),
     note: (ids) => noteRoom(ids.map((id) => atomOf().get(id)!)),
-    molecule: (m) => moleculeBox(m, extentOf),
+    molecule: (m, turn) => moleculeBox(m, extentOf, turn),
     picture: pictureBox,
   };
 }
@@ -163,7 +163,8 @@ export function memberBoxes(doc: WorkspaceDocument, set: WorkflowSet, extentOf: 
       const b: Boxed = set.made ? on.structure(ids) : { ...on.structure(ids), ...on.note(ids) };
       return recordNumber(held.records[i]) != null ? { ...b, y0: b.y0 - NUMBER_ROOM } : b;
     }),
-    ...held.molecules.flatMap((id) => (molecules.has(id) ? [on.molecule(molecules.get(id)!)] : [])),
+    // (a step's results turned as the set was laid out for them, so that no edit moves its frame off what it was made round: `WorkflowSet.turned`)
+    ...held.molecules.flatMap((id) => (molecules.has(id) ? [on.molecule(molecules.get(id)!, set.turned?.[id])] : [])),
     ...held.pictures.flatMap((id) => (pictures.has(id) ? [on.picture(pictures.get(id)!)] : [])),
   ];
   return boxes.length ? boxes : null;
