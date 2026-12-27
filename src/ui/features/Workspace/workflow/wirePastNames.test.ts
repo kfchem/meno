@@ -65,7 +65,7 @@ describe("a wire into a card that names its inputs", () => {
       expect(at.y + PORT_STEP - backs[k].y1).toBeGreaterThan(2 * PX);
     });
     const page = readFileSync(new URL("../components/Workflow2D.tsx", import.meta.url), "utf8");
-    expect(page).toMatch(/<PageLayer shapes=\{inputBacks\(steps, wiresAt\)\} order=\{NAMES_ORDER\} \/>/);
+    expect(page).toMatch(/<PageLayer shapes=\{inputBacks\(steps, wiresAt\)\} texts=\{\[\]\} order=\{NAMES_ORDER\} \/>/);
     expect(page).toMatch(/const NAMES_ORDER = WIRES_ORDER \+ 0\.5;/);
   });
 });

@@ -1850,7 +1850,7 @@ export default function Workflow2D() {
       })}
       {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} />}
       {/* a piece of the page under each input's name, over the wires alone: one with no room to turn short of it passes behind it */}
-      <PageLayer shapes={inputBacks(steps, wiresAt)} order={NAMES_ORDER} />
+      <PageLayer shapes={inputBacks(steps, wiresAt)} texts={[]} order={NAMES_ORDER} />
 
       {/* the marks of what joined a set or left it, positions numbered, structures numbered: by WebGL, under the frames (MARKS_ORDER) */}
       <PageLayer shapes={marks.shapes} texts={marks.texts} regions={marks.regions} on={onMarks} tip={marks.tip} order={MARKS_ORDER} />
