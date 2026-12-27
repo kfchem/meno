@@ -26,6 +26,13 @@ describe("a label in a line of the interface", () => {
     expect(words(html("BF4-"))).toBe("BF4\u2212");
   });
 
+  it("is a molecular formula's: each count below the line, its charge at the end above it", () => {
+    const runs = (text: string) => [...renderToStaticMarkup(<FormulaText text={text} counts />).matchAll(/<span([^>]*)>([^<]*)</g)].map(([, a, t]) => [t, /top:-/.test(a) ? "high" : /top:/.test(a) ? "low" : ""]);
+    expect(runs("C2H3NaO2")).toEqual([["C", ""], ["2", "low"], ["H", ""], ["3", "low"], ["NaO", ""], ["2", "low"]]);
+    expect(runs("C2O4-2")).toEqual([["C", ""], ["2", "low"], ["O", ""], ["4", "low"], ["2\u2212", "high"]]);
+    expect([runs("Na+"), runs("")]).toEqual([[["Na", ""], ["+", "high"]], []]);
+  });
+
   it("has the circle the drawing has: as large for its letters, and as high over their line", () => {
     const opts = acsWorldOptions([], [], { units: "world" });
     const [t] = buildTextLabels([{ id: 1, x: 0, y: 0, el: "BF4-" } as Atom], opts, []);

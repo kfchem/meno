@@ -103,7 +103,7 @@ describe("a list of SMILES pasted on the page", () => {
     await p.paste("CCO\tethanol\nCC(=O)[O-].[Na+]\tsodium acetate\nc1ccccc1\nC1CC\tbroken\nCCN\tethylamine");
     // (nothing yet but the card: every line, the one that does not read unticked, and said)
     expect([p.doc.getState().model.atoms.length, p.sets().length, p.said]).toEqual([0, 0, []]);
-    expect(p.all("input").map((i) => propsOf(i).value)).toEqual(["ethanol", "sodium acetate", "", "broken", "ethylamine"]);
+    expect(p.all("input").map((i) => propsOf(i).value)).toEqual(["ethanol", "sodium acetate", "", "broken", "C1CC", "ethylamine"]);
     expect(p.all("button").filter((b) => propsOf(b).role === "checkbox").map((b) => propsOf(b)["aria-checked"])).toEqual([true, true, true, false, true]);
     expect(p.button("Place")!.textContent).toBe("Place 4");
     await p.press("Place");
@@ -194,6 +194,40 @@ describe("the card of a list of SMILES", () => {
     expect(of(["a", "b", "c", "d"], 1)).toEqual(["Other columns are left out: a, b, c and 2 more."]);
     expect([of([], 1), of([], 2)]).toEqual([["1 other column is left out."], ["2 other columns are left out."]]);
     expect(of([], 0, "I made these:")).toEqual(["The first line is left out as a heading: I made these."]);
+  });
+
+  it("has a line that does not read put right on it: its SMILES a field, read again as it is typed, ticked as it reads and placed so", async () => {
+    const p = await page();
+    await p.paste("CCO\tethanol\nC1CC\tring\nCCN\tethylamine");
+    const field = () => p.all("input").filter((i) => propsOf(i)["aria-label"] === "SMILES");
+    const type = (value: string) => act(async () => propsOf(field()[0]).onChange!({ target: { value } }));
+    const ticks = () => p.all("button").filter((b) => propsOf(b).role === "checkbox").map((b) => propsOf(b)["aria-checked"]);
+    // (the lines that read are words: only the one with the slip is open to the hand)
+    expect(field().map((i) => propsOf(i).value)).toEqual(["C1CC"]);
+    expect([p.button("Place")!.textContent, ticks()]).toEqual(["Place 2", [true, false, true]]);
+    const words = () => p.all("p").map((x) => x.textContent);
+    expect(words()).toEqual(["1 of 3 lines does not read as a SMILES."]);
+    await type("C1CC(");
+    expect(ticks()).toEqual([true, false, true]);
+    await type(" C1CC1 ");
+    expect([p.button("Place")!.textContent, ticks(), words()]).toEqual(["Place 3", [true, true, true], []]);
+    // (its tick taken away stays so while it reads, and it is no line of words again)
+    await p.tick(1);
+    await type("C1CCC1");
+    expect([ticks(), field().length]).toEqual([[true, false, true], 1]);
+    await p.tick(1);
+    await p.press("Place");
+    await p.placed();
+    expect(p.held()).toEqual([["C2H6O", "ethanol"], ["C4H8", "ring"], ["C2H7N", "ethylamine"]]);
+  });
+
+  it("says in an empty name's field that a name goes there, and sets the formulas' counts low", async () => {
+    const p = await page();
+    await p.paste("CC(=O)[O-].[Na+]\nCCN ethylamine\n[O-]C(=O)C(=O)[O-]");
+    expect(p.all("input").map((i) => [propsOf(i).value, propsOf(i).placeholder])).toEqual([["", "Name"], ["ethylamine", "Name"], ["", "Name"]]);
+    // (each run of a formula: its letters, or a count below the line, or its charge above it)
+    const runs = (p.all("span") as (FakeNode & { style?: { top?: string } })[]).flatMap((s) => (s.all("span").length || !/^\d+\u2212?$/.test(s.textContent) ? [] : [s.textContent]));
+    expect(runs).toEqual(["2", "3", "2", "2", "7", "2", "4", "2\u2212"]);
   });
 
   it("has the focus on Place as it opens", async () => {

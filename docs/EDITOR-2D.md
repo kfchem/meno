@@ -3211,8 +3211,10 @@ V, as everywhere, and the same from the menus.
   before anything is put down, as coordinates are (docs/FILE-IO.md,
   *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
   card's one, `FoundCard`). Each line is a row: its name, which can be
-  changed, its formula, and its SMILES; one that does not read is there too,
-  unticked, with why. *Place*, which has the focus, puts those ticked on the
+  changed - a line without one says *Name* in its empty field -, its formula,
+  its counts low, and its SMILES; one that does not read is there too,
+  unticked, with why, and its SMILES is a field: put right there it is read as
+  it is typed, and ticked once it reads (`listedAgain`). *Place*, which has the focus, puts those ticked on the
   page; *Paste as text* puts the whole text there as other text goes, words or
   a table; *Cancel*, or Escape, neither. Enter is *Place* on both cards
   wherever in the card the focus is - a name being changed, a tick, which
