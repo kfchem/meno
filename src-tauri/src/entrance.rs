@@ -3799,10 +3799,15 @@ mod tests {
             drop(p);
             a.quit();
             assert!(soon(|| fs::symlink_metadata(r.socket()).is_err()));
-            // (a socket left by a Meno that ended, the lock let go: replaced)
+            // (a socket left by a Meno that ended: replaced once the lock is let go, a moment after its own socket went)
             drop(UnixListener::bind(r.socket()).unwrap());
             let stale = fs::symlink_metadata(r.socket()).unwrap().ino();
-            let b_code = code(&b, 2).unwrap();
+            let mut b_code = Err(String::new());
+            assert!(soon(|| {
+                b_code = code(&b, 2);
+                b_code.is_ok()
+            }));
+            let b_code = b_code.unwrap();
             assert_ne!(fs::symlink_metadata(r.socket()).unwrap().ino(), stale);
             assert_eq!(mode(&r.socket()), 0o600);
             let mut p = Program::connect(&r.socket());
