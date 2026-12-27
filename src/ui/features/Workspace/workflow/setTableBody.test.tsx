@@ -199,6 +199,44 @@ const trackPx = (track: string) => {
   return sum(t);
 };
 
+describe("the numbers of forms in a set's table", () => {
+  /** The table of one compound of three conformers, as `more` has them: its column of forms, its heads' tips. */
+  const drawn = (more: Partial<Molecule3D>) => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    doc.edit("run", (d) => {
+      const s = addStep(d, "duplicates", 0, 0, {}, "meno");
+      return placeResults(s, s.steps![0], { molecules: [{ ...conformers(3), ...more } as Omit<Molecule3D, "id" | "at">], rest: [], holds: "conformers" }, { extentOf });
+    });
+    Object.assign(store.getInitialState(), store.getState());
+    const html = renderToString(
+      <EditorProvider tabId="t" document={doc}>
+        <SetTableBody set={store.getState().sets[0]} />
+      </EditorProvider>,
+    ).replace(/&#x27;/g, "'");
+    const at = headsOf(html).indexOf("Alike");
+    return { alike: at < 0 ? null : rowsOf(html).map((r) => r[at]), html };
+  };
+  const BESIDE = "Equal forms of it, beside the others of its compound: by its symmetry, and with its mirror image where that is counted in";
+
+  it("say how many each has beside the others, or as its search counted them", () => {
+    const own = drawn({ degeneracies: [1, 2, 2], symmetryNumbers: [2, 1, 2] });
+    expect(own.alike).toEqual(["1", "4", "2"]);
+    expect(own.html).toContain(BESIDE);
+    const search = drawn({ degeneracies: [2, 4, 6], countsFrom: "search" });
+    expect(search.alike).toEqual(["2", "4", "6"]);
+    expect(search.html).toContain("How many forms of it its search found alike");
+  });
+
+  it("keep their column, empty, while the conformers' symmetry is measured - and have none where each has as many", () => {
+    expect(drawn({ degeneracies: [1, 2, 2] }).alike).toEqual(["", "", ""]);
+    expect(drawn({ symmetryNumbers: [1, 1, 1] }).alike).toBeNull();
+    // (kept as two, the straight one of two ways beside the others of one)
+    expect(drawn({ symmetryNumbers: [2, 1, 1] }).alike).toEqual(["1", "2", "2"]);
+  });
+});
+
 describe("how wide a conformer set's table opens", () => {
   it("as wide as its columns are, so that the last is seen beside the page - more than a table's least", () => {
     const doc = createWorkspaceDocument();

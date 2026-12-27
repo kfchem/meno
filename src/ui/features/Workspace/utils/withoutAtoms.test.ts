@@ -35,7 +35,7 @@ const full = {
   energies: [-1.5],
   converged: ["yes"],
   imaginary: [[-300]],
-  zero: -1.5,
+  zero: { energy: -1.5, by: "" },
   calc: { readers: [] },
 } as unknown as Molecule3D;
 

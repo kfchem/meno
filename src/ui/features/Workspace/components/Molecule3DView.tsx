@@ -1,4 +1,5 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
+import { lowestElsewhere } from "../utils/lowest";
 import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
@@ -696,10 +697,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // a conformer set's shares, as its chip shows them
   const shares = useMemo(
     () => {
-      const shares = sharesOf({ frames: m.frames, shares: m.shares, conformerSet: m.conformerSet, partOf: m.partOf, partsAlone: m.partsAlone, mayHoldCopies: m.mayHoldCopies, energies: m.energies, degeneracies: m.degeneracies, failed: m.failed, imaginary: m.imaginary, numbers: m.numbers, marksUnread: m.marksUnread });
+      const shares = sharesOf({ frames: m.frames, shares: m.shares, conformerSet: m.conformerSet, partOf: m.partOf, partsAlone: m.partsAlone, mayHoldCopies: m.mayHoldCopies, energies: m.energies, degeneracies: m.degeneracies, countsFrom: m.countsFrom, symmetryNumbers: m.symmetryNumbers, failed: m.failed, imaginary: m.imaginary, numbers: m.numbers, marksUnread: m.marksUnread });
       return shares?.length === solid.frames.length ? shares : undefined;
     },
-    [m.frames, m.shares, m.conformerSet, m.partOf, m.partsAlone, m.mayHoldCopies, m.energies, m.degeneracies, m.failed, m.imaginary, m.numbers, m.marksUnread, solid.frames.length],
+    [m.frames, m.shares, m.conformerSet, m.partOf, m.partsAlone, m.mayHoldCopies, m.energies, m.degeneracies, m.countsFrom, m.symmetryNumbers, m.failed, m.imaginary, m.numbers, m.marksUnread, solid.frames.length],
   );
   // where the frame shown is centred, in ångströms: what a surface on it is placed about
   const shownFrame = frameOf(solid, frame);
@@ -2013,7 +2014,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       count,
       frame: 0,
       energies: m.energies?.length === count ? m.energies : undefined,
-      ...(m.zero != null ? { zero: m.zero } : {}),
+      ...(lowestElsewhere(m) ? { zero: lowestElsewhere(m) } : {}),
       numbers: m.numbers?.length === count ? m.numbers : undefined,
       title: named3d(m) ? m.title : undefined,
       names: m.frameNames?.length === count && m.frameNames.some(Boolean) ? m.frameNames : undefined,

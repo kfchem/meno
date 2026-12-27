@@ -14,8 +14,13 @@
  * step that would weigh it first does (`copiesThere`), by one measure: that
  * of *Remove duplicates* (./sameConformer). Copies there: the mark is true;
  * none: it goes. Until then no share is given, and nothing said of copies.
+ *
+ * With it is measured in how many ways each of them lies on itself, its
+ * rotational symmetry number (./forms), which its share counts by: by the
+ * same limit, of the same frames, asked and kept as one answer.
  */
 import { SAME_CONFORMER, Sameness } from "./sameConformer";
+import { numbersOf, symmetrySaid, symmetryToAsk, type Counted } from "./forms";
 
 /** A molecule's, or an entry's, mark: copies of one conformer are among its set's - or whether they are is still to be asked. */
 export type MayHoldCopies = { mayHoldCopies?: true | "ask" };
@@ -25,8 +30,10 @@ export const COPIES_WHY = "copies of one conformer are among these: shares come 
 /** The same, said alone: a chip's tip, a step's line. */
 export const COPIES_SAID = COPIES_WHY.charAt(0).toUpperCase() + COPIES_WHY.slice(1);
 
-/** The mark of a geometry new to the page: whether it is a copy of another of its set is to be asked. */
+/** The mark of a set whose geometries are new to the page: whether copies of one conformer are among them is to be asked. */
 export const ASK_COPIES: MayHoldCopies = { mayHoldCopies: "ask" };
+/** The same of a step's entry given a geometry of its own: and in how many ways it lies on itself is to be measured anew (./forms). */
+export const NEW_GEOMETRY: MayHoldCopies & { symmetryNumber?: undefined } = { ...ASK_COPIES, symmetryNumber: undefined };
 
 /** The mark of a set of `n` conformers put together of these: to be asked, where one of them has a mark - copies may have been left behind; none of one conformer alone, which has no copy beside it. */
 export const copiesOf = (of: readonly MayHoldCopies[], n: number): MayHoldCopies => (n > 1 && of.some((m) => m.mayHoldCopies) ? ASK_COPIES : {});
@@ -42,10 +49,9 @@ export type Geometries = { atoms: Atoms; bonds: Bonds; frames: readonly (readonl
  * side in the order of their mean distance, which differs by no more than the
  * bound does: so thousands take little longer than they are many.
  */
-export function copiesAmong({ atoms, bonds, frames }: Geometries): boolean {
+export function copiesAmong({ atoms, bonds, frames }: Geometries, same = new Sameness(atoms, bonds, frames[0])): boolean {
   if (frames.length < 2) return false;
   const reach = SAME_CONFORMER + 1e-9;
-  const same = new Sameness(atoms, bonds, frames[0]);
   const by = frames
     .map((xyz) => {
       const sig = same.signature(xyz);
@@ -57,25 +63,40 @@ export function copiesAmong({ atoms, bonds, frames }: Geometries): boolean {
   return false;
 }
 
+/** What is measured of a compound's conformers: whether copies of one are among them - and, where none are, in how many ways each lies on itself (./forms). */
+export type Measured = { copies: boolean; symmetry?: number[] };
+export function measuredOf(of: Geometries): Measured {
+  const same = new Sameness(of.atoms, of.bonds, of.frames[0]);
+  return copiesAmong(of, same) ? { copies: true } : { copies: false, symmetry: numbersOf(same, of.frames) };
+}
+
 /** What has been measured, by the frames themselves: an answer holds as long as they are the same ones. */
-const measured = new WeakMap<object, boolean>();
-type Framed = MayHoldCopies & { frames?: readonly (readonly number[])[] };
-export const copiesMeasured = (frames: object, are: boolean) => void measured.set(frames, are);
+const measured = new WeakMap<object, Measured>();
+type Framed = MayHoldCopies & Counted & { frames?: readonly (readonly number[])[] };
+export const copiesMeasured = (frames: object, are: Measured) => void measured.set(frames, are);
 
 /** A molecule's mark as far as it is known now: one still to be asked, answered where its frames have been measured. */
 export function copiesMark(m: Framed): MayHoldCopies["mayHoldCopies"] {
   if (m.mayHoldCopies !== "ask") return m.mayHoldCopies;
   if (!m.frames?.length) return undefined;
   const are = measured.get(m.frames);
-  return are === undefined ? "ask" : are || undefined;
+  return are === undefined ? "ask" : are.copies || undefined;
 }
 
-/** A molecule with its mark as far as it is known (`copiesMark`): itself, where nothing is new. */
+/** A molecule's symmetry numbers as far as they are known now: its own, else those measured of its frames. */
+export const symmetryMark = (m: Framed): readonly number[] | undefined => symmetrySaid(m) ?? (symmetryToAsk(m) ? measured.get(m.frames!)?.symmetry : undefined);
+
+/** Whether something of a molecule's frames is still to be measured before its conformers are weighed. */
+export const toMeasure = (m: Framed): boolean => copiesMark(m) === "ask" || (copiesMark(m) === undefined && symmetryToAsk(m) && !measured.has(m.frames!));
+
+/** A molecule with what is known of its frames by now (`copiesMark`, `symmetryMark`): itself, where nothing is new. */
 export function withCopiesKnown<M extends Framed>(m: M): M {
-  const mark = copiesMark(m);
-  if (mark === m.mayHoldCopies) return m;
+  // (one with no mark, whose symmetry was asked for and copies were met with: marked with them, as they are there)
+  const mark = copiesMark(m) ?? (symmetryToAsk(m) && measured.get(m.frames!)?.copies ? true : undefined);
+  const symmetry = symmetryMark(m);
+  if (mark === m.mayHoldCopies && (!symmetry || symmetry === m.symmetryNumbers)) return m;
   const { mayHoldCopies: _asked, ...rest } = m;
-  return (mark ? { ...rest, mayHoldCopies: mark } : rest) as M;
+  return { ...rest, ...(mark ? { mayHoldCopies: mark } : {}), ...(symmetry ? { symmetryNumbers: symmetry } : {}) } as M;
 }
 
 type Weighed = MayHoldCopies & { compound: number; atoms: Atoms; bonds: Bonds; xyz: readonly number[] };

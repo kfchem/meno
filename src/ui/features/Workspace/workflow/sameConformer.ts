@@ -17,6 +17,11 @@
  * atoms are taken in their own order alone. A molecule with fewer than three
  * other atoms not in a line - water, ethyne - has nothing to lay over by
  * them: the ways of all its atoms are tried instead.
+ *
+ * In how many ways one conformer can be turned to lie as it lay, its
+ * rotational symmetry number (`ontoItself`), is by the same limit, but asks
+ * for no ways listed: the few turns there can be are found from where its
+ * atoms stand (`turnsOf`), so that a molecule of any number of ways is told.
  */
 import { canonicalSearched, symmetryClasses } from "../../../../lib/layout/canonical";
 import { BOND_REACH, bondingDistance, bondRadii, pairsInReach, REACH_FLOOR } from "../../../../utils/structureParsers";
@@ -26,7 +31,7 @@ import { bestTurn, rmsd } from "../../../../lib/chem/rigidFit";
 /** The most two geometries of one conformer lie apart, in ångströms: all atoms, hydrogens included (the maintainer, 2026-10-21: keeps OH and NH rotamers apart). */
 export const SAME_CONFORMER = 0.01;
 /**
- * The most ways of mapping a molecule onto itself tried; past it, fewer atoms are mapped, or none. Each way tried
+ * The most ways of mapping a molecule onto itself tried as two geometries are laid over each other; past it, fewer atoms are mapped, or none. Each way tried
  * costs some 6 µs a pair of conformers laid every way (tetraphenylmethane, 384 ways, 2.5 ms a pair; Apple M4,
  * 2026-11-01), so a pair costs some 6 ms at most here, and most pairs are told apart by the bound before any.
  */
@@ -43,6 +48,11 @@ export const cappedSaid = (n: number) =>
 type Atom = { el: string; charge?: number; isotope?: number };
 type Bond = { a1: number; a2: number; order: number };
 
+/** How far off one line an atom of a molecule's core stands at least, in ångströms, for the core to say how the whole is turned about it (`ontoItself`). */
+const OFF_LINE = 0.1;
+/** How far, in ångströms, an atom turned onto another may lie from it by a turn that two atoms alone say (`turnsOf`): about half of what two atoms of one kind stand apart. What it is taken to is then laid over as a whole, and held to `SAME_CONFORMER`. */
+const TURNED_ONTO = 0.8;
+
 /** What two geometries are, laid over each other at their best: their RMSD, and where each atom of the first is taken in the second. */
 export type Laid = { rmsd: number; to: number[] };
 
@@ -50,6 +60,9 @@ export class Sameness {
   readonly n: number;
   private readonly core: number[];
   private readonly ways: number[][];
+  /** Each core atom's kind - an atom is only ever taken to one of its kind - and its bonds within the core, by their order (`waysOf`), both by its place there. */
+  private readonly kind: readonly string[];
+  private readonly near: readonly ReadonlyMap<number, number>[];
   /** What hangs on each atom of the core, by its kind: element, charge, isotope and bond. */
   private readonly hanging: Map<number, Map<string, number[]>>;
   /** Each element's atoms: the bound sorts their distances from the centre. */
@@ -58,8 +71,16 @@ export class Sameness {
   readonly capped: boolean;
   /** `ways`, those that move the fewest atoms first: put in order when first asked for (`onto`). */
   private fewestMoved?: number[][];
+  /** The ways of all its atoms, for a geometry whose core stands in a line: worked out when first asked for (`ontoItself`). */
+  private ofAll?: Sameness;
 
-  constructor(atoms: readonly Atom[], bonds: readonly Bond[], first?: readonly number[]) {
+  constructor(
+    private readonly atoms: readonly Atom[],
+    private readonly bonds: readonly Bond[],
+    first?: readonly number[],
+    /** Every atom's ways, those of the hydrogens too. */
+    all = false,
+  ) {
     const n = atoms.length;
     this.n = n;
     const near: number[][] = atoms.map(() => []);
@@ -79,12 +100,14 @@ export class Sameness {
         hung = ends;
       }
     }
-    if (found.core.length < 3 || (first && !spread(first, found.core))) {
+    if (all || found.core.length < 3 || (first && !spread(first, found.core))) {
       found = waysOf(atoms, bonds, new Set());
       hung = new Set();
     }
     this.capped = !found.complete;
     this.core = found.core;
+    this.kind = found.kind;
+    this.near = found.near;
     this.ways = this.capped ? [found.core.map((_, k) => k)] : found.ways;
     this.hanging = new Map();
     for (const i of hung) {
@@ -124,8 +147,8 @@ export class Sameness {
     return Math.sqrt(sum / this.n);
   }
 
-  /** Geometry `a` laid over `b` at its least over the ways tried - or null, where no way could bring it within `most`. */
-  apart(a: readonly number[], b: readonly number[], most = SAME_CONFORMER): Laid | null {
+  /** Geometry `a` laid over `b` at its least over the ways tried - all of them, or `ways` alone - or null, where no way could bring it within `most`. */
+  apart(a: readonly number[], b: readonly number[], most = SAME_CONFORMER, ways: readonly number[][] = this.ways): Laid | null {
     const m = this.core.length;
     const ca = centreOf(a, this.n, this.core);
     const P = new Float64Array(3 * m);
@@ -137,7 +160,7 @@ export class Sameness {
       }
     });
     // (each way: its core's RMSD, turned and moved, over all n atoms - a bound on the whole - least first)
-    const tried = this.ways.map((w) => {
+    const tried = ways.map((w) => {
       const to = w.map((k) => this.core[k]);
       const cb = centreOf(b, this.n, to);
       const Q = new Float64Array(3 * m);
@@ -184,6 +207,127 @@ export class Sameness {
       a.map((v, k) => (k % 3 === 0 ? -v : v)),
       b,
     );
+  }
+
+  /**
+   * The ways that lay geometry `xyz` on itself by turning it alone, within
+   * `SAME_CONFORMER` - each as where its atoms are taken, its atoms as they
+   * are the first: as many as its rotational symmetry number, methane 12,
+   * benzene 12, a molecule without symmetry 1. A way that takes reflecting is
+   * none of them, but a flat molecule's, and a linear one's, that turning
+   * comes to as well.
+   *
+   * Those of a geometry not quite symmetric could be some of a symmetry's
+   * and not others - two of three twofold axes, whose turns one after the
+   * other come to one that is not within reach: taken are those that lie
+   * nearest first, with all they come to one after another, so that what is
+   * counted is always a symmetry's own number.
+   */
+  ontoItself(xyz: readonly number[]): number[][] {
+    // (its core in a line: how the rest is turned about it is said by the rest alone)
+    if (this.hanging.size && !spread(xyz, this.core, OFF_LINE)) return (this.ofAll ??= new Sameness(this.atoms, this.bonds, xyz, true)).ontoItself(xyz);
+    const c = centreOf(xyz, this.n, this.core);
+    const far = this.core.map((i) => Math.hypot(xyz[3 * i] - c[0], xyz[3 * i + 1] - c[1], xyz[3 * i + 2] - c[2]));
+    const most = this.n * SAME_CONFORMER ** 2;
+    const found: Laid[] = [];
+    for (const w of this.turnsOf(xyz)) {
+      // (each atom taken to one as far from the middle, or it cannot lie there)
+      let off = 0;
+      for (let k = 0; k < w.length && off <= most; k++) off += (far[k] - far[w[k]]) ** 2;
+      if (off > most) continue;
+      const laid = this.apart(xyz, xyz, SAME_CONFORMER, [w]);
+      if (laid) found.push(laid);
+    }
+    return turnsTogether(found.sort((p, q) => p.rmsd - q.rmsd).map((l) => l.to), this.n);
+  }
+
+  /**
+   * The ways of the core that turning geometry `xyz` about its middle could lay it on itself by, found from where its atoms stand.
+   *
+   * A turn is said by where it takes two atoms that stand on no line with the middle. Of a turn that lays the whole within
+   * `SAME_CONFORMER`, no atom lies further off than `most`, were all the difference in that one: so each of the two goes to an atom of its
+   * kind as far from the middle, and the two as far from each other. The two chosen are those with the fewest such atoms: of a molecule
+   * without symmetry often themselves alone. Each turn so said is laid over all the core's atoms, each taken to the nearest of its kind
+   * there, and is a way where every atom is taken once and every bond onto one of its order.
+   *
+   * The two stand at least a third as far out as any, along and across, so that what they lie off by puts no other atom more than some 4.5
+   * times as far off: within `TURNED_ONTO` for certain up to some 300 atoms. Of a larger one a turn could be missed only where one of the
+   * two themselves lies 0.2 A off in a whole that lies within 0.01.
+   */
+  private turnsOf(xyz: readonly number[]): number[][] {
+    const m = this.core.length;
+    const c = centreOf(xyz, this.n, this.core);
+    const at = this.core.map((i): V3 => [xyz[3 * i] - c[0], xyz[3 * i + 1] - c[1], xyz[3 * i + 2] - c[2]]);
+    const far = at.map((p) => Math.hypot(...p));
+    const most = SAME_CONFORMER * Math.sqrt(this.n) + 1e-9;
+    const byKind = new Map<string, number[]>();
+    this.kind.forEach((kind, k) => byKind.set(kind, [...(byKind.get(kind) ?? []), k]));
+    for (const g of byKind.values()) g.sort((p, q) => far[p] - far[q]);
+    /** Where atom `k` could go: those of its kind as far from the middle. */
+    const alike = (k: number): number[] => {
+      const g = byKind.get(this.kind[k])!;
+      const first = (least: number) => {
+        let [lo, hi] = [0, g.length];
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (far[g[mid]] < least) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      };
+      return g.slice(first(far[k] - most), first(far[k] + most + 1e-9));
+    };
+    const goes = at.map((_, k) => alike(k));
+    const found = new Map<string, number[]>();
+    /** A turn: each atom, where `turned` puts it, taken to the nearest it could go to - a way, where every one has one there of its own, and every bond too. */
+    const tried = (turned: (p: V3) => V3): void => {
+      work.turns++;
+      const to: number[] = [];
+      for (let k = 0; k < m; k++) {
+        const p = turned(at[k]);
+        let least = TURNED_ONTO;
+        let on = -1;
+        for (const j of goes[k]) {
+          const d = Math.hypot(p[0] - at[j][0], p[1] - at[j][1], p[2] - at[j][2]);
+          if (d <= least) [least, on] = [d, j];
+        }
+        if (on < 0) return;
+        to.push(on);
+      }
+      if (new Set(to).size === m && this.keepsBonds(to)) found.set(to.join(), to);
+    };
+    const outmost = far.reduce((w, r) => Math.max(w, r), 0);
+    const [first] = fewest(at.map((_, k) => k).filter((k) => far[k] >= outmost / 3), goes);
+    const off = (k: number, on: number) => (far[on] ? Math.hypot(...crossed(at[k], at[on])) / far[on] : 0);
+    const widest = first == null ? 0 : at.reduce((w, _, k) => Math.max(w, off(k, first)), 0);
+    // (all in a line, or nearly: as it stands, or its ends changed)
+    if (widest < 3 * OFF_LINE) for (const way of [1, -1]) tried((p) => [way * p[0], way * p[1], way * p[2]]);
+    if (widest < 1e-3) return [...found.values()];
+    const [second] = fewest(at.map((_, k) => k).filter((k) => off(k, first) >= widest / 3), goes);
+    const apart = (p: number, q: number) => Math.hypot(at[p][0] - at[q][0], at[p][1] - at[q][1], at[p][2] - at[q][2]);
+    const from = axesOf(at[first], at[second]);
+    const between = apart(first, second);
+    for (const p of goes[first])
+      for (const q of goes[second]) {
+        if (p === q || Math.abs(apart(p, q) - between) > Math.SQRT2 * most) continue;
+        const onto = axesOf(at[p], at[q]);
+        if (!onto) continue;
+        tried((v) => {
+          const [x, y, z] = from!.map((axis) => axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2]);
+          return [0, 1, 2].map((d) => x * onto[0][d] + y * onto[1][d] + z * onto[2][d]) as V3;
+        });
+      }
+    return [...found.values()];
+  }
+
+  /** Whether taking each core atom to the one `to` says takes every bond of the core onto one of its order, and none from elsewhere. */
+  private keepsBonds(to: readonly number[]): boolean {
+    return this.near.every((mine, k) => {
+      const theirs = this.near[to[k]];
+      if (theirs.size !== mine.size) return false;
+      for (const [j, order] of mine) if (theirs.get(to[j]) !== order) return false;
+      return true;
+    });
   }
 
   /**
@@ -271,6 +415,43 @@ export class Sameness {
     }
     return true;
   }
+}
+
+type V3 = [number, number, number];
+const crossed = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+/** Three axes at right angles that two places from the middle say: towards the first, towards the second across it, and across both; none, where the two are in a line with the middle. */
+function axesOf(p: V3, q: V3): [V3, V3, V3] | null {
+  const across = crossed(p, q);
+  const [long, wide] = [Math.hypot(...p), Math.hypot(...across)];
+  if (long < 1e-6 || wide / long < 1e-6) return null;
+  const x = p.map((v) => v / long) as V3;
+  const z = across.map((v) => v / wide) as V3;
+  return [x, crossed(z, x), z];
+}
+/** Of atoms `among`, the one with the fewest it could go to (`goes`), the first of several alike. */
+const fewest = (among: readonly number[], goes: readonly (readonly number[])[]): number[] => (among.length ? [among.reduce((b, k) => (goes[k].length < goes[b].length ? k : b))] : []);
+
+/** Of ways of taking a molecule's `n` atoms onto each other, its atoms as they are and those that come to one another: each taken in its turn with all that it and those taken come to, where every one of these is among them. */
+export function turnsTogether(ways: readonly number[][], n: number): number[][] {
+  const among = new Set(ways.map(String));
+  let group = [Array.from({ length: n }, (_, i) => i)];
+  for (const w of ways) {
+    if (group.some((g) => String(g) === String(w))) continue;
+    const grown = [...group, w];
+    const keys = new Set(grown.map(String));
+    let whole = true;
+    for (let i = 0; whole && i < grown.length; i++)
+      for (let j = 0; whole && j < grown.length; j++) {
+        const both = grown[j].map((to) => grown[i][to]);
+        const key = String(both);
+        if (keys.has(key)) continue;
+        if (!(whole = among.has(key))) break;
+        keys.add(key);
+        grown.push(both);
+      }
+    if (whole) group = grown;
+  }
+  return group;
 }
 
 /** Every order in which what hangs on one atom (`mine`, by its kind) can be taken onto what hangs on another (`theirs`), each to one of its kind, as pairs of atoms; none, where the two do not hang alike. */
@@ -449,8 +630,8 @@ export class AlikeWhereTheyStand {
  * M4, 2026-11-01).
  */
 export const WAY_STEPS = 200_000;
-/** The steps the searches for ways have taken - counted so that a test can tell work bounded by `ALIKE_WAYS` from work that is not, which time on a busy machine cannot. */
-export const work = { steps: 0 };
+/** The steps the searches for ways have taken, and the turns tried of conformers laid on themselves (`turnsOf`) - counted so that a test can tell bounded work from work that is not, which time on a busy machine cannot. */
+export const work = { steps: 0, turns: 0 };
 
 /**
  * The ways a molecule without `hangs` maps onto itself (each a way's k-th
@@ -463,7 +644,7 @@ export const work = { steps: 0 };
  * The class only spares the search tries: the bonds checked both ways make
  * each way taken one of the molecule's own without it.
  */
-function waysOf(atoms: readonly Atom[], bonds: readonly Bond[], hangs: ReadonlySet<number>): { core: number[]; ways: number[][]; complete: boolean } {
+function waysOf(atoms: readonly Atom[], bonds: readonly Bond[], hangs: ReadonlySet<number>): { core: number[]; ways: number[][]; complete: boolean; kind: string[]; near: Map<number, number>[] } {
   const core = atoms.flatMap((_, i) => (hangs.has(i) ? [] : [i]));
   const place = new Map(core.map((i, k) => [i, k]));
   const n = core.length;
@@ -514,31 +695,36 @@ function waysOf(atoms: readonly Atom[], bonds: readonly Bond[], hangs: ReadonlyS
     for (const u of near[t].keys()) if (taken[u] >= 0 && !near[a].has(taken[u])) return false;
     return true;
   };
-  const extend = (k: number) => {
-    if (k === n) {
-      ways.push([...image]);
-      return;
-    }
-    const a = sequence[k];
-    const among = from[a] >= 0 ? near[image[from[a]]].keys() : kind.keys();
-    for (const t of among) {
-      if (cut || ways.length > ALIKE_WAYS) return;
-      if (taken[t] >= 0) continue;
-      if (++steps > WAY_STEPS) {
-        cut = true;
-        return;
-      }
-      if (!fits(a, t)) continue;
-      image[a] = t;
-      taken[t] = a;
-      extend(k + 1);
+  // (the atoms in turn, each with those still to be tried as its image; one with none left gives the one before it back. In a list of
+  //  its own, not a function calling itself: a protein has more atoms than calls go deep)
+  const amongOf = (a: number) => (from[a] >= 0 ? near[image[from[a]]].keys() : kind.keys());
+  const left: IterableIterator<number>[] = n ? [amongOf(sequence[0])] : [];
+  if (!n) ways.push([]);
+  while (left.length && !cut && ways.length <= ALIKE_WAYS) {
+    const a = sequence[left.length - 1];
+    if (image[a] >= 0) {
+      taken[image[a]] = -1;
       image[a] = -1;
-      taken[t] = -1;
     }
-  };
-  extend(0);
+    const next = left[left.length - 1].next();
+    if (next.done) {
+      left.pop();
+      continue;
+    }
+    const t = next.value;
+    if (taken[t] >= 0) continue;
+    if (++steps > WAY_STEPS) {
+      cut = true;
+      break;
+    }
+    if (!fits(a, t)) continue;
+    image[a] = t;
+    taken[t] = a;
+    if (left.length === n) ways.push([...image]);
+    else left.push(amongOf(sequence[left.length]));
+  }
   work.steps += steps;
-  return { core, ways, complete: !cut && ways.length <= ALIKE_WAYS };
+  return { core, ways, complete: !cut && ways.length <= ALIKE_WAYS, kind, near };
 }
 
 const pairKey = (x: number, y: number) => (x < y ? `${x},${y}` : `${y},${x}`);
@@ -548,7 +734,7 @@ const IN_TURN = 1.5;
 /** A bond's order where it lies on a Hückel ring (`huckelBonds`, the aromatic form for geometry), as the symmetry classes take it: 4, as both aromatic forms give it. */
 const AROMATIC = 4;
 /** Whether `atoms` of a geometry lie other than in a line: else they could be turned about that line and lay over all the same. */
-function spread(xyz: readonly number[], atoms: readonly number[]): boolean {
+function spread(xyz: readonly number[], atoms: readonly number[], least = 1e-3): boolean {
   const c = centreOf(xyz, xyz.length / 3, atoms);
   const v = atoms.map((i) => [xyz[3 * i] - c[0], xyz[3 * i + 1] - c[1], xyz[3 * i + 2] - c[2]]);
   const far = v.reduce((m, p) => (Math.hypot(...p) > Math.hypot(...m) ? p : m), [0, 0, 0]);
@@ -558,7 +744,7 @@ function spread(xyz: readonly number[], atoms: readonly number[]): boolean {
   // (any atom off the line through the centre along the farthest)
   return v.some((p) => {
     const along = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
-    return Math.hypot(p[0] - along * u[0], p[1] - along * u[1], p[2] - along * u[2]) > 1e-3;
+    return Math.hypot(p[0] - along * u[0], p[1] - along * u[1], p[2] - along * u[2]) > least;
   });
 }
 

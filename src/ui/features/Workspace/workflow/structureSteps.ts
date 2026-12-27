@@ -33,8 +33,8 @@ import { mapOnto, type BondChangeRow } from "../../../../lib/chem/reactionMap";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
-import { ASK_COPIES } from "./copies";
-import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
+import { NEW_GEOMETRY } from "./copies";
+import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, toldTogether, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
 import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
 import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
@@ -199,7 +199,8 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
   const name = property.trim();
   if (keep === "one" && !name) return { ok: false, said: "Name the property to keep one of each" };
   const past = first.reduce((n, e) => Math.max(n, e.compound + 1), 0);
-  const all = [...first, ...second.map((e) => ({ ...e, compound: e.compound + past }))];
+  // (one compound's conformers in both: each told from the lowest of the two - entries `toldTogether`)
+  const all = toldTogether([...first, ...second.map((e) => ({ ...e, compound: e.compound + past }))]);
   const asEntry = (i: number) => entryOfSet(all[i], String(i));
   const out = merge(
     [first.map((_, i) => asEntry(i)), second.map((_, k) => asEntry(first.length + k))],
@@ -987,7 +988,7 @@ export function displacedSet(entries: readonly SetEntry[], holds: Holds3D, o: { 
     }
     if (r.said) notes.add(r.said);
     const made = setEntryOfEntry(r.entry, { compound: e.compound, number: e.number }, e);
-    if (made) kept.push({ ...made, ...ASK_COPIES });
+    if (made) kept.push({ ...made, ...NEW_GEOMETRY });
   });
   const line = [`${holds === "conformers" ? plural(kept.length, "frame") : plural(kept.length, "entry", "entries")} displaced`];
   if (aside.length) line.push(`${aside.length} not displaced`);

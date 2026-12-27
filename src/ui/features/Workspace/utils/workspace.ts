@@ -135,7 +135,8 @@ export function carriedOf(state: Pick<Saved, "molecules3d" | "turns3d" | "frames
       ...(m.stack && !m.stack.spread && !hidden.has(id) ? { shown: true as const } : {}),
       ...(m.calc && open ? { calc: calcShowing(m.calc, open.list, open.row) } : {}),
       ...(state.turns3d[id] ? { turn: state.turns3d[id] } : {}),
-      ...(state.frames3d[id] ? { frame: state.frames3d[id] } : {}),
+      // (a conformer set's first said too: one that says none shows its lowest - utils/firstTurn `frameUntold`)
+      ...(state.frames3d[id] || (m.conformerSet && m.frames?.length) ? { frame: state.frames3d[id] ?? 0 } : {}),
       ...(open ? { list: { id: open.list, row: open.row, ...(open.iso != null ? { iso: open.iso } : {}) } } : {}),
       // (its search still going on: what it has brought so far, said cut short where it was - never resumed)
       ...(state.growing3d?.[id] && m.made ? { made: cutShort(m.made) } : {}),

@@ -961,7 +961,7 @@ function WorkspaceContent({
         // (each stereoisomer's search goes on, in turn: what it brings shown as it lands, over what the page holds - the view's
         //  until it ends, then written into the document once - docs/WORKSPACE.md, *As its search goes on*)
         const idsOf = (g: (typeof growths)[number]) => g.growth.first.map((_, k) => ids[g.from + k]);
-        const grownOf = (m: Omit<Molecule3D, "id" | "at">): Grown3D => ({ atoms: m.atoms, frames: m.frames, energies: m.energies, made: m.made });
+        const grownOf = (m: Omit<Molecule3D, "id" | "at">): Grown3D => ({ atoms: m.atoms, frames: m.frames, energies: m.energies, made: m.made, symmetryNumbers: m.symmetryNumbers });
         for (const g of growths) idsOf(g).forEach((id, k) => store.getState().startGrowing3d(id, grownOf(made[g.from + k].m), key));
         gone = () => growths.every((g) => idsOf(g).every((id) => !store.getState().growing3d[id]));
         setWorking3d("Searching for more conformers…");

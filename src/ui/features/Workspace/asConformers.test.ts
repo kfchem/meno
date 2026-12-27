@@ -8,10 +8,11 @@ import { connectStoreToDocument, createEditorStore } from "./store";
 import * as ops from "./document";
 import { createWorkspaceDocument } from "./document";
 import { readStructures } from "../../../lib/io/structures";
-import { conformersOffered, framesAlike, joinable, joined, joinKnownNot, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
+import { conformersOffered, framesAlike, joinable, joined, joinKnownNot, joinOffered, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
+import { lowestFrame } from "./utils/barsAbove";
 import { setEntries } from "./workflow/entries";
 import { runMeno } from "./workflow/meno";
-import { copiesAmong, copiesMeasured, withCopiesKnown } from "./workflow/copies";
+import { copiesMeasured, measuredOf, withCopiesKnown } from "./workflow/copies";
 import { frameXyz } from "./workflow/entries";
 import { byShareOffered, sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { processFileContent } from "./utils/io";
@@ -51,7 +52,7 @@ function editor() {
 
 /** A set as the page has it once it has measured whether copies of one conformer are in it (workflow/copiesWatch): its shares come then. */
 function measured<M extends Parameters<typeof withCopiesKnown>[0] & Parameters<typeof frameXyz>[0] & { bonds: { a1: number; a2: number; order: number }[] }>(m: M): M {
-  copiesMeasured(m.frames!, copiesAmong({ atoms: m.atoms, bonds: m.bonds, frames: [frameXyz(m, 0), ...m.frames!] }));
+  copiesMeasured(m.frames!, measuredOf({ atoms: m.atoms, bonds: m.bonds, frames: [frameXyz(m, 0), ...m.frames!] }));
   return withCopiesKnown(m);
 }
 
@@ -65,7 +66,7 @@ describe("frames taken as conformers, on purpose", () => {
   });
 
   it("offers their paleness by share while a set's conformers are shown together: not one at a time, nor of a file's frames, a set without every energy, or one conformer", () => {
-    const set = { ...fromFile(alike), conformerSet: true };
+    const set = measured({ ...fromFile(alike), conformerSet: true });
     expect(sharesOf(set)).toHaveLength(3);
     expect(byShareOffered(set, true)).toBe(true);
     expect(byShareOffered(set, false)).toBe(false);

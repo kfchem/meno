@@ -24,6 +24,10 @@ export const heldViewId = (set: number, index: number): number => -(HELD_VIEWS *
 /** Whether `id` is a held view's (`heldViewId`), not a molecule of the page. */
 export const isHeldView = (id: number): boolean => id <= -HELD_VIEWS;
 
+/** What the set of the view `id` holds at its place, of `sets`: none, where that set is gone or holds as many no more. */
+export const heldAt = (sets: readonly Pick<WorkflowSet, "id" | "collection">[], id: number) =>
+  isHeldView(id) ? sets.find((b) => b.id === Math.floor(-id / HELD_VIEWS) - 1)?.collection?.[-id % HELD_VIEWS] : undefined;
+
 /** Whether a set shows its molecules one at a time: it holds more than a page lays out. */
 export const showsOneAtATime = (b: Pick<WorkflowSet, "collection">): boolean => (b.collection?.length ?? 0) > LARGE_SET;
 

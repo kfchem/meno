@@ -421,7 +421,11 @@ describe("a conformer search", () => {
     const counted = conformersWorked(WATER, { ...out, degeneracies: [1, 2] }, []);
     if (isFailure(counted)) throw new Error(counted.why);
     expect(counted.map((w) => w.degeneracy)).toEqual([1, 2]);
-    expect(resultsOf({ ok: true, holds: "conformers", kept: counted, aside: [], said: "" }, "conformers").molecules[0].degeneracies).toEqual([1, 2]);
+    expect(resultsOf({ ok: true, holds: "conformers", kept: counted, aside: [], said: "" }, "conformers").molecules[0]).toMatchObject({ degeneracies: [1, 2], countsFrom: "search" });
+    // (what the molecule searched counted before, or whose symmetry it said, is none of what the search made)
+    const anew = conformersWorked({ ...WATER, degeneracy: 2, mirror: [0, 2, 1], countsFrom: "search", symmetryNumber: 2 }, out, []);
+    if (isFailure(anew)) throw new Error(anew.why);
+    expect(anew.map((w) => [w.degeneracy, w.mirror, w.countsFrom, w.symmetryNumber])).toEqual([[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, undefined]]);
     // (all one, or not a whole number for each: none kept)
     expect(resultsOf({ ok: true, holds: "conformers", kept: made, aside: [], said: "" }, "conformers").molecules[0].degeneracies).toBeUndefined();
     const odd = conformersWorked(WATER, { ...out, degeneracies: [1, 1.5] }, []);

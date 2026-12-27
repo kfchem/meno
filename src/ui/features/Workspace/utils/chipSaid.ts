@@ -7,6 +7,7 @@ import { aboveText, chipLine, isMarked, resultsOn, unitsHeld, valueText, type Re
 import { imaginaryWords } from "../../../../lib/calc/output";
 import { cardGroupsOf, readerNameOf } from "../../../../lib/calc/sources";
 import { barsAbove, noneSaid } from "./barsAbove";
+import { elsewhereSaid, type Lowest } from "./lowest";
 import { FAILURE_WORDS, failureSaid, WARNING_WORDS, WHY_SHUT, type Failure, type Warning } from "../workflow/failures";
 import type { CardGroups } from "../components/PointedCard3D";
 
@@ -28,8 +29,8 @@ export type SetChip = {
   count: number;
   frame: number;
   energies?: readonly number[];
-  /** What its energies above are counted from, where the step that put it out said (Molecule3D `zero`); none, its own lowest. */
-  zero?: number;
+  /** The lowest its energies are told from, where it is none of its own frames (utils/lowest `lowestElsewhere`); none, its own lowest. */
+  zero?: Lowest;
   numbers?: readonly number[];
   title?: string;
   /** Each frame's own name (Molecule3D `frameNames`): said in place of its title, for the frame told that has one. */
@@ -63,7 +64,7 @@ export function chipMarks(c: Pick<SetChip, "failed" | "imaginary" | "warnings">,
  */
 export function setChipRuns(c: SetChip): SaidRun[] {
   const told = c.frame;
-  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero) : null;
+  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy) : null;
   const above = bars?.above;
   const marks = chipMarks(c, told);
   const runs: SaidRun[] = [];
@@ -200,10 +201,10 @@ export function chipCopy(c: ChipFacts, told: number): string {
  */
 export function chipEnergies(c: ChipFacts): string | null {
   if (!c.energies || c.energies.length !== c.count) return null;
-  const bars = barsAbove(c.energies, c.failed, c.marksUnread, c.zero);
+  const bars = barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy);
   const shares = c.populations?.length === c.count;
   const named = c.names?.length === c.count && c.names.some(Boolean);
-  const head = ["Frame", ...(named ? ["Name"] : []), "Energy (Eh)", c.fromStart ? "From its start (kcal/mol)" : "Above the lowest (kcal/mol)", ...(shares ? ["Share (%)"] : [])];
+  const head = ["Frame", ...(named ? ["Name"] : []), "Energy (Eh)", c.fromStart ? "From its start (kcal/mol)" : `Above the lowest${c.zero ? `, ${elsewhereSaid(c.zero)}` : ""} (kcal/mol)`, ...(shares ? ["Share (%)"] : [])];
   const rows = c.energies.map((e, i) => {
     const at = bars.above[i];
     const above = at == null ? "" : c.fromStart ? (bars.above[0] != null ? (at - bars.above[0]).toFixed(2) : "") : at.toFixed(2);

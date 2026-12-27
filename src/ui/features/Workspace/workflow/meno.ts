@@ -15,7 +15,7 @@ import { structureInputOf } from "../chem/identityOf";
 import { identity, type Identity } from "../../../../lib/chem/identity";
 import { LetGo } from "../../../../lib/work/keptWorker";
 import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
-import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
+import { alikeIn, entries as countEntries, PROPERTY, symmetryHeld, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
 import { matchAsks, type Asking, type LeftAsked } from "./matchAsked";
@@ -33,13 +33,14 @@ import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
 import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type StepKind } from "./kinds";
 import { rmsd } from "../../../../lib/chem/rigidFit";
-import { ASK_COPIES } from "./copies";
+import { NEW_GEOMETRY } from "./copies";
+import { entryWeights, weighedSaid, withSymmetry } from "./forms";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
 import { MirrorImages } from "./mirrorImage";
 import { least } from "../../../../lib/chem/lists";
 import { inTurns, type Turns } from "../utils/inTurns";
 import { drained } from "../../../../lib/turns";
-import { boltzmann } from "../../../../lib/boltzmann";
+import { boltzmann, type Formed } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 import { imaginaryWords, levelOf, type CalcInfo } from "../../../../lib/calc/output";
 import { numberText } from "../../../../lib/calc/results";
@@ -377,7 +378,7 @@ function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean, 
     const unlike = unlikeMade(one.entries);
     if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
     for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
-    kept.push(...one.entries.map((e, i) => ({ ...e, ...ASK_COPIES, compound, number: i + 1 })));
+    kept.push(...one.entries.map((e, i) => ({ ...e, ...NEW_GEOMETRY, compound, number: i + 1 })));
   }
   const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
   return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
@@ -565,7 +566,13 @@ export const hasEnergy = (e: SetEntry): boolean => e.energy != null && Number.is
  * else the energy each carries (`energiesWords`), and, where any had a G,
  * why not it. Said either way: which it was.
  */
-export type Basis = { energy: (e: SetEntry) => number | undefined; free: boolean; words: string };
+export type Basis = {
+  energy: (e: SetEntry) => number | undefined;
+  /** The rotational symmetry number that energy has in it (lib/boltzmann `Formed`): a free energy's, as its program said it. */
+  held: (e: SetEntry) => NonNullable<Formed["held"]>;
+  free: boolean;
+  words: string;
+};
 
 /**
  * What an entry's energy is, in the words Meno says it in elsewhere: where
@@ -590,6 +597,7 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   const name = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
   const electronic = (why?: string): Basis => ({
     energy: (e) => (hasEnergy(e) ? e.energy : undefined),
+    held: () => 1,
     free: false,
     words: `${energiesWords(entries)}${why ? ` (not free energies: ${why})` : ""}`,
   });
@@ -615,23 +623,10 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   // (G given with nothing said of how - no temperature, program, method...: said so, never read as of known conditions)
   const unsaid = entries.every((e) => workedOutAs(g.get(e)!).every(([, v]) => v === "not stated" || v === "unknown"));
   const words = `free energies (G${kelvin == null && same && at != null ? `, ${at} K` : ""})${unsaid ? ", conditions not stated" : ""}`;
-  return { energy: (e) => g.get(e)!.value as number, free: true, words };
+  // (asked of an entry that is one of these, its symmetry number told since: read of it as it is)
+  const of = (e: SetEntry) => g.get(e) ?? freeEnergyOf(e)!;
+  return { energy: (e) => of(e).value as number, held: (e) => symmetryHeld(PROPERTY.freeEnergy, of(e)), free: true, words };
 }
-
-/**
- * Each compound's zero (docs/WORKFLOWS.md, *One zero*): the lowest energy of
- * its conformers among `given`, those a step was given - of the energy each
- * carries, which its chip counts above. None of a compound none of whose
- * has one.
- */
-export function zerosOf(given: readonly SetEntry[]): Map<number, number> {
-  const zeros = new Map<number, number>();
-  for (const e of given) if (hasEnergy(e) && !e.failed) zeros.set(e.compound, Math.min(zeros.get(e.compound) ?? Infinity, e.energy!));
-  return zeros;
-}
-
-/** An entry a step puts out with its compound's zero (`zerosOf`), where it has one - of a conformer set's alone: a molecule of its own is its own compound. */
-const withZero = (zeros: ReadonlyMap<number, number>, holds: Holds3D) => (e: SetEntry): SetEntry => (holds === "conformers" && zeros.has(e.compound) ? { ...e, zero: zeros.get(e.compound)! } : e);
 
 /** Entries as a part of their compound's conformers (`SetEntry.partOf`). */
 const asPart = (g: readonly SetEntry[]): SetEntry[] => g.map((e) => (e.partOf ? e : { ...e, partOf: true as const }));
@@ -663,9 +658,7 @@ function energyWindow(entries: readonly SetEntry[], kcal: number, holds: Holds3D
     kept.push(...(out.length ? asPart(within) : within));
     aside.push(...asPart(out));
   }
-  // (each with its compound's zero, kept and outside alike: a conformer reads one energy above in both)
-  const zero = withZero(zerosOf(entries), "conformers");
-  return { ok: true, holds: "conformers", kept: kept.map(zero), aside: aside.map(zero), said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
+  return { ok: true, holds: "conformers", kept, aside, said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
 }
 
 const NO_WINDOW: Outcome3D = { ok: false, said: "The window must be 0 kcal/mol or more" };
@@ -736,10 +729,8 @@ function energyWindowByValue(entries: readonly SetEntry[], holds: Holds3D, kcal:
   const outOf = new Set(entries.filter((e) => why.has(e)).map((e) => e.compound));
   const inOf = new Set(kept.map((e) => e.compound));
   const part = (e: SetEntry): SetEntry => (holds === "conformers" && outOf.has(e.compound) && inOf.has(e.compound) ? { ...e, partOf: true as const } : e);
-  // (each with its compound's zero, kept and outside alike, as over compounds)
-  const zero = withZero(zerosOf(entries), holds);
-  const keptOut = entries.filter((e) => !why.has(e)).map((e) => zero(part(e)));
-  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(zero(part(e)), SET_ASIDE, why.get(e)!));
+  const keptOut = entries.filter((e) => !why.has(e)).map(part);
+  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(part(e), SET_ASIDE, why.get(e)!));
   const counts = new Map<string, number>();
   for (const w of why.values()) {
     const k = /kcal\/mol above/.test(w) ? "outside the window" : w;
@@ -836,7 +827,9 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   const notMinimum = energies && !by ? notAllMinima(entries) : null;
   if (notMinimum) return { ok: false, said: notMinimum };
   // (each kept: whether it lies over its own mirror image, and what that is of it (./mirrorImage) - and, where that came too, the atoms it swaps and how many forms it stood for)
+  // (and in how many ways it lies on itself, by the ways its compound's conformers are compared by: ./forms)
   const kept = new Map<SetEntry, { itself?: boolean; image?: number[] | "another" | null; came?: { to: number[]; forms: number } }>();
+  const symmetry = new Map<SetEntry, Pick<SetEntry, "symmetryNumber">>();
   let done = 0;
   // (compounds with too many ways onto themselves to try, taken atom against atom: a duplicate of one could be missed - said)
   let capped = 0;
@@ -913,6 +906,7 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
         const itself = mirrorTo(e, e) != null;
         kept.set(e, itself ? { itself } : { image: imageOf(e) });
       } else kept.set(e, {});
+      if (!by && holds === "conformers" && e.symmetryNumber == null && !e.countsFrom) symmetry.set(e, { symmetryNumber: same.ontoItself(e.xyz).length });
       here.push({ e, sig });
     }
     for (const { e } of here) if (chiral.has(stereoIdentity(e.stereo))) kept.set(e, { image: "another" });
@@ -928,7 +922,8 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   if (by) for (const e of entries) values.set(e.compound, (values.get(e.compound) ?? new Set()).add(valueOf.get(e)));
   const keptOnes = entries.filter((e) => kept.has(e)).map((e) => {
     const { mayHoldCopies: _copies, ...once } = e;
-    const one: SetEntry = e.mayHoldCopies && (values.get(e.compound)?.size ?? 1) === 1 ? once : e;
+    const asCameIn: SetEntry = e.mayHoldCopies && (values.get(e.compound)?.size ?? 1) === 1 ? once : e;
+    const one = symmetry.has(e) ? { ...asCameIn, ...symmetry.get(e) } : asCameIn;
     if (mirrors !== "counted") return one;
     const { itself, image, came } = kept.get(e)!;
     const { mirror: was, ...alone } = one;
@@ -1141,7 +1136,8 @@ export function notResults(entries: readonly SetEntry[], name: (k: number) => st
  * Of a part of a search's conformers (`partOf`), shares over those given,
  * and it says so: they are not the compound's populations.
  */
-function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
+function populations(given: readonly SetEntry[], kelvin: number): Outcome3D {
+  let entries = given;
   // (at 0 K or below there are no shares to give: all would be 0/0, or the highest energy the most - and none at no number of kelvins, or infinitely many)
   if (!(kelvin > 0 && Number.isFinite(kelvin))) return { ok: false, said: "The temperature must be above 0 K" };
   const basis = basisOf(entries, kelvin);
@@ -1153,10 +1149,12 @@ function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
   // (a saddle point's energy weighed as a minimum's would be a population of nothing: refused, naming it)
   const saddle = notAllMinima(entries);
   if (saddle) return { ok: false, said: saddle };
+  entries = withSymmetry(entries);
   const shares = new Map<SetEntry, number>();
   for (const g of byCompound(entries)) {
-    // (each counted as many times as its conformer search found it alike, where it said: as a search's own populations count it)
-    const w = boltzmann(g.map((e) => basis.energy(e)!), kelvin, g.every((e) => e.degeneracy != null) ? g.map((e) => e.degeneracy!) : undefined);
+    // (each by how much it counts: its forms, its own symmetry, and that its energy has in it already - or as many times as its
+    //  conformer search found it alike, where it said: as a search's own populations count it)
+    const w = boltzmann(g.map((e) => basis.energy(e)!), kelvin, entryWeights(g, basis.held));
     g.forEach((e, i) => shares.set(e, w[i]));
   }
   const groups = byCompound(entries);
@@ -1174,7 +1172,7 @@ function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
     aside: [],
     shares: entries.map((e) => shares.get(e)!),
     // (which energy they are of - free energies, or electronic ones and why not free: said, so that the one is never read as the other)
-    said: `${plural(groups.length, "compound")} at ${kelvin} K, from ${basis.words}${onesSaid(entries)}${over}`,
+    said: `${plural(groups.length, "compound")} at ${kelvin} K, from ${basis.words}${onesSaid(entries)}${over}${weighedSaid(entries, basis.held)}`,
   };
 }
 

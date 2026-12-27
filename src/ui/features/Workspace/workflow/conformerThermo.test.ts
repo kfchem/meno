@@ -189,13 +189,14 @@ describe("Populations and Energy window on a conformer set with free energies", 
     const { entries } = frequencied();
     const onG = runMeno("populations", entries, "conformers", { temperature: 298.15 });
     if (!onG.ok) throw new Error(onG.said);
-    expect(onG.said).toBe("1 compound at 298.15 K, from free energies (G)");
+    // (its program gave no symmetry number: G is weighed as it is, and that is said)
+    expect(onG.said).toBe("1 compound at 298.15 K, from free energies (G) · G's symmetry number not stated: taken as each conformer's own");
     expect(onG.shares).toEqual(boltzmann([-5.05, -5.0505, -5.0508], 298.15));
-    // (the same conformers with no free energies: E's shares, the other way round, and said)
+    // (the same conformers with no free energies: E's shares, the other way round, and said - the two whose O-H are alike, to 0.01 A, lie on themselves in two ways)
     const onE = runMeno("populations", entries.map(withoutCarried), "conformers", { temperature: 298.15 });
     if (!onE.ok) throw new Error(onE.said);
     expect(onE.said).toBe("1 compound at 298.15 K, from electronic energies");
-    expect(onE.shares).toEqual(boltzmann([-5.07, -5.069, -5.068], 298.15));
+    expect(onE.shares).toEqual(boltzmann([-5.07, -5.069, -5.068], 298.15, [1 / 2, 1 / 2, 1]));
     expect(onG.shares![2]).toBeGreaterThan(onG.shares![0]);
     expect(onE.shares![0]).toBeGreaterThan(onE.shares![2]);
   });
@@ -227,7 +228,7 @@ describe("Populations and Energy window on a conformer set with free energies", 
     expect(win.ok && win.said).toBe("1 of 3 kept, on electronic energies (not free energies: a #2 has none)");
     const pop = runMeno("populations", one, "conformers", { temperature: 298.15 });
     expect(pop.ok && pop.said).toBe("1 compound at 298.15 K, from electronic energies (not free energies: a #2 has none)");
-    expect(pop.ok && pop.shares).toEqual(boltzmann([-5.07, -5.069, -5.068], 298.15));
+    expect(pop.ok && pop.shares).toEqual(boltzmann([-5.07, -5.069, -5.068], 298.15, [1 / 2, 1 / 2, 1]));
     // (a saddle point's G is no minimum's: the window on G refuses it, naming it)
     const { entries: saddle } = frequencied(undefined, undefined, undefined, [[], [-85.3], []]);
     expect(runMeno("energy-window", saddle, "conformers", { window: 3 })).toMatchObject({ ok: false, said: expect.stringContaining("a #2 has") });

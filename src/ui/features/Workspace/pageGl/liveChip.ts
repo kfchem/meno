@@ -10,6 +10,7 @@
 import { colourHex, colourMix, COLORS } from "../../../theme/colors";
 import { barsAbove, NO_LOWEST, NOT_FINISHED } from "../utils/barsAbove";
 import { chipWidthOf } from "../utils/chipWidth";
+import { elsewhereSaid } from "../utils/lowest";
 import { aboutLine, chipDetails, isSingle, LOWER_FOUND, OUT_OF_WINDOW, setChipRuns, singleChipRuns, type ChipFacts, type SaidRun } from "../utils/chipSaid";
 import { failureSaid, UNREAD_SAID } from "../workflow/failures";
 import { greatest } from "../../../../lib/chem/lists";
@@ -187,7 +188,7 @@ export function chipMeasures(c: ChipFacts, told: number): ChipMeasures {
   const longest = !single && c.names?.length ? c.names.reduce((a, b) => (b.length > a.length ? b : a), "") : "";
   const said = longest ? Math.max(said0, chipLine(setChipRuns({ ...c, frame: told, names: c.names!.map(() => longest) })).width) : said0;
   const details = detailsLaid(chipDetails(c, told));
-  const above = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero).above : null;
+  const above = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy).above : null;
   const under = single ? [] : c.about ? wrapText(aboutLine(c, told), CHIP.size, width) : above && c.made?.energies ? wrapText(`Energies from ${c.made.energies}`, CHIP.size, width) : [];
   return { single, width, runs, lines, said, details, under };
 }
@@ -269,6 +270,10 @@ export function frameAtSlider(count: number, width: number, x: number): number {
   return Math.min(count - 1, Math.max(0, Math.round(along * (count - 1))));
 }
 
+/** What a set's bars say they are: each one's energy above the lowest - and which that is, where it is none of them (utils/lowest), in no more than the bars' width. */
+export const barsName = (c: Pick<ChipFacts, "conformers" | "zero">): string =>
+  c.zero ? `Above the lowest, ${elsewhereSaid(c.zero)}` : `Energy above the lowest, each ${c.conformers ? "conformer" : "frame"}`;
+
 /**
  * How tall a chip's parts are, in page px - a set's bars and slider, and its
  * details, whole; its words - and the chip, as far as each has opened: what
@@ -306,7 +311,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
   const widths = { shut: s.widths.shut, open: s.widths.open, details: s.widths.details, made: m.details.made ? m.details.made.width + 2 * LIVE.detailsSide : 0, grown: s.read.grown, madeGrown: s.made.grown };
   const width = chipWidthOf(widths);
   // (how tall each part is, as far as it has opened)
-  const above = !m.single && c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero) : null;
+  const above = !m.single && c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy) : null;
   const { barsH, saidH, height } = chipHeights(s);
   const made = m.details.made;
   const cx = at.x;
@@ -331,7 +336,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
     const left = -m.width / 2;
     let by = y;
     if (above) {
-      text("barsName", left, by + 4, LIVE.barsNameLine, `Energy above the lowest, each ${c.conformers ? "conformer" : "frame"}`, LIVE.groupSize, COLORS.quiet, shown);
+      text("barsName", left, by + 4, LIVE.barsNameLine, barsName(c), LIVE.groupSize, COLORS.quiet, shown);
       by += 4 + LIVE.barsNameLine + 2;
       const laid = barsLaid(c.count, m.width, P(1) * view.zoom * view.dpr);
       barsAt = { left: cx + P(left), foot: top - P(by + LIVE.bars), laid };

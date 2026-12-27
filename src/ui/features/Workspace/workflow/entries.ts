@@ -6,7 +6,7 @@
  * it.
  */
 import { structuresOf } from "../chem/pieces";
-import { copiesMark, copiesThere, COPIES_SAID } from "./copies";
+import { copiesMark, copiesThere, COPIES_SAID, symmetryMark } from "./copies";
 import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./failures";
 import { convergedOf, type Converged } from "./converged";
 import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../../lib/chem/molecule";
@@ -14,6 +14,7 @@ import type { CalcInfo } from "../../../../lib/calc/output";
 import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
+import { lowestKnown, lowestOf, type Lowest } from "../utils/lowest";
 import type { Identity } from "../../../../lib/chem/identity";
 import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
@@ -780,8 +781,8 @@ export type SetEntry = {
   xyz: readonly number[];
   /** In hartrees, where it has one. */
   energy?: number;
-  /** The energy, in hartrees, its energy above is counted from, where a step put it out with one (Molecule3D `zero`): its compound's lowest of those the step was given. */
-  zero?: number;
+  /** The lowest its energy above is told from (utils/lowest): its compound's, of those the step was given and of those split from them before. */
+  zero?: Lowest;
   /**
    * Its charge and spin multiplicity, where the calculation it was read
    * from said them: the state it was in, which a step given it keeps -
@@ -789,8 +790,12 @@ export type SetEntry = {
    */
   charge?: number;
   multiplicity?: number;
-  /** How many forms of it a conformer search found alike - its rotamers - where it said: its Boltzmann weight counts each. */
+  /** How many forms of it it stands for: 2 with its mirror image counted in - or those a conformer search found alike, its rotamers, where it said (`countsFrom`): its Boltzmann weight counts each. */
   degeneracy?: number;
+  /** Its degeneracy is its search's own count, which stands as it is: its symmetry is in it (./forms). */
+  countsFrom?: "search";
+  /** In how many ways its geometry lies on itself, turned alone - its rotational symmetry number - as Meno found it (./forms), or that it cannot be told; none, where it has not been asked for yet. */
+  symmetryNumber?: number;
   /**
    * Where its mirror image was counted in (Duplicates, its degeneracy
    * counting both): the atoms the mirror image swaps - its atom i plays the
@@ -1168,6 +1173,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
       ...(Number.isInteger(m.calc?.multiplicity) && m.calc!.multiplicity! > 0 ? { multiplicity: m.calc!.multiplicity! } : {}),
     };
     const degeneracies = m.degeneracies?.length === n ? m.degeneracies : undefined;
+    const symmetry = symmetryMark(m);
     const properties = m.properties?.length === n ? m.properties : undefined;
     // (a skeleton, its hydrogens not there: each frame of it one; and what it knows of its orders, kept with it)
     const whole = {
@@ -1176,6 +1182,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
       ...(m.wholeWithoutH ? { wholeWithoutH: true as const } : {}),
     };
     const keep = keptOf(m);
+    const lowest = holds === "conformers" ? lowestKnown(m) : undefined;
     // (what its calculation read is of one geometry - its last: an earlier frame carries the calculation without it)
     const copies = copiesMark(m);
     const calcBefore = m.calc ? (({ results: _r, imaginary: _i, ...rest }) => rest)(m.calc) : undefined;
@@ -1193,8 +1200,11 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
         ...(stereo ? { stereo } : {}),
         // (an energy that is no number - NaN, or infinite - is none)
         ...(energies && Number.isFinite(energies[f]) ? { energy: energies[f] } : {}),
+        ...(energies && lowest ? { zero: lowest } : {}),
         ...state,
         ...(degeneracies ? { degeneracy: degeneracies[f] } : {}),
+        ...(m.countsFrom ? { countsFrom: m.countsFrom } : {}),
+        ...(symmetry?.length === n ? { symmetryNumber: symmetry[f] } : {}),
         ...whole,
         ...(m.mirrors?.length === n && m.mirrors[f] ? { mirror: m.mirrors[f]! } : {}),
         // (its frame's own name, where it has one: an XYZ file's comment line's)
@@ -1217,7 +1227,34 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
       });
     }
   });
-  return out;
+  return holds === "conformers" ? toldTogether(out) : out;
+}
+
+/**
+ * Entries of conformer sets beside one another, those of one compound told
+ * from the lowest of them all (docs/WORKFLOWS.md, *One lowest*): sets made
+ * of one structure drawn, of one stereoisomer, by one calculation - two
+ * branches' of a workflow, come into one step. Which of another set's
+ * conformers that is, its number does not say: only its energy goes on.
+ */
+export function toldTogether(entries: SetEntry[]): SetEntry[] {
+  const firsts = new Map<number, SetEntry>();
+  for (const e of entries) if (!firsts.has(e.compound)) firsts.set(e.compound, e);
+  const drawn = new Map<string, SetEntry[]>();
+  for (const e of firsts.values()) {
+    if (!e.zero?.by || !e.keep?.drawnFrom || !e.keep.drawnAs) continue;
+    const key = [e.keep.drawnFrom.join(), e.atoms.map((a) => a.el).join()].join("|");
+    drawn.set(key, [...(drawn.get(key) ?? []), e]);
+  }
+  const from = new Map<number, Lowest>();
+  for (const g of drawn.values()) {
+    for (const e of g) {
+      const alike = g.filter((o) => o === e || (signedAlike([o.keep?.drawnAs, e.keep?.drawnAs]) !== undefined && !howUnlike([o, e])));
+      const lowest = lowestOf(alike.map((o) => o.zero), e.zero!.by)!;
+      if (lowest.energy < e.zero!.energy) from.set(e.compound, { energy: lowest.energy, by: lowest.by });
+    }
+  }
+  return from.size ? entries.map((e) => (from.has(e.compound) ? { ...e, zero: from.get(e.compound)! } : e)) : entries;
 }
 
 /** A compound's letter, by its place among a set's: a to z, then aa, ab... (lib/nodes `groupLetter`, one rule for both). */

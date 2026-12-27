@@ -39,6 +39,15 @@ describe("a structure's conformers, as the page shows them", () => {
     expect(alone.how!.map((r) => r.label)).toEqual([...one.how!.map((r) => r.label), "The same within"]);
   });
 
+  it("says in how many ways each lies on itself: hexachloroosmate's octahedron in 24, methylcyclohexane's and butan-2-ol's in one", () => {
+    // (an octahedron's turns: 24; a chair with one methyl has a mirror plane at most, butan-2-ol is chiral with no axis)
+    expect(asThePageShows(made("hexachloroosmate")).symmetryNumbers).toEqual([24]);
+    for (const name of ["butan-2-ol", "methylcyclohexane"]) {
+      const shown = asThePageShows(made(name));
+      expect(shown.symmetryNumbers).toEqual(shown.frames.map(() => 1));
+    }
+  });
+
   it("lays each over the first by its heavy atoms, and keeps every CH2's hydrogens on the side they have in the first", () => {
     for (const name of ["butan-2-ol", "methylcyclohexane"]) {
       const shown = asThePageShows(made(name));

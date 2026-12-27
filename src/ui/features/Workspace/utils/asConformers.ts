@@ -12,6 +12,7 @@ import type { Molecule3D } from "../store/types";
 import type { Biopolymer } from "../../../../lib/chem/biopolymer";
 import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { ASK_COPIES } from "../workflow/copies";
+import { energiesFrom, lowestKept, lowestKnown, ownLowest } from "./lowest";
 import { frameBondsOf } from "./molecule3d";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
@@ -37,13 +38,6 @@ export function framesAlike(m: Framed): boolean {
 
 /** Whether *Frames are conformers* is offered on its menu: it has several frames, each alike (`framesAlike`). */
 export const conformersOffered = (m: Framed): boolean => (m.frames?.length ?? 0) > 0 && framesAlike(m);
-
-/** The frame of the lowest energy, where every frame has one; else none - the frame shown stays. */
-export function lowestFrame(m: Pick<Molecule3D, "frames" | "energies">): number | null {
-  const n = 1 + (m.frames?.length ?? 0);
-  if (m.energies?.length !== n || !m.energies.every(Number.isFinite)) return null;
-  return m.energies.reduce((lo, e, k) => (e < m.energies![lo] ? k : lo), 0);
-}
 
 /**
  * The same atoms in the same order: each atom the same element - and isotope - at the same place in the list, and the same
@@ -189,7 +183,11 @@ export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: stri
     return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
   };
   // (whether one of them is another's copy is asked: workflow/copies)
-  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const, ...ASK_COPIES };
+  const set: Molecule3D = { ...framesJoined(ms, asFirst), conformerSet: true, ...ASK_COPIES };
+  // (their energies told from the lowest any of them was, where that is none of these: utils/lowest - its number was among other conformers)
+  const by = energiesFrom(set);
+  const zero = lowestKept([...ms.flatMap((m) => (m.conformerSet ? [{ zero: lowestKnown(m) }] : [])), { energy: ownLowest(set)?.energy }], by);
+  if (zero) set.zero = { energy: zero.energy, by };
   if (why != null) return { why: `${JOIN_REFUSED.atoms} ${why}.` };
   const { moved } = matched;
   const said = [...(moved ? [`atoms of ${moved} ${moved === 1 ? "frame" : "frames"} put in the first's order`] : []), ...matchedSaid(matched, "frame", "frames")];
@@ -238,6 +236,8 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     numbers: _numbers,
     shares: _shares,
     degeneracies: _degeneracies,
+    countsFrom: _countsFrom,
+    symmetryNumbers: _symmetryNumbers,
     properties: _properties,
     imaginary: _imaginary,
     converged: _converged,

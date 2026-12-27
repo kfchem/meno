@@ -172,6 +172,13 @@ describe("making a drawn structure in 3D", () => {
     expect(m.made).toEqual({ how: [], energies: "KF1" });
     // (none named - "none" - or no energies: nothing said of them, and nothing kept where the plugin says nothing else)
     expect(moleculeOf({ ...answer, field: "none" }, blocksOf(ethanol, [11])[0]).made).toBeUndefined();
+    // (each one's symmetry number, where it has one for each: not of parts searched alone, nor where the drawing says more of its atoms than the answer does)
+    const block = blocksOf(ethanol, [11])[0];
+    const numbers = answer.frames.map(() => 1);
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers }, block).symmetryNumbers).toEqual(numbers);
+    expect(moleculeOf({ ...answer, symmetryNumbers: [...numbers, 1] }, block).symmetryNumbers).toBeUndefined();
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers, partsAlone: true }, block).symmetryNumbers).toBeUndefined();
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers }, { ...block, coordination: [0] }).symmetryNumbers).toBeUndefined();
     expect(moleculeOf({ ...answer, energies: undefined }, blocksOf(ethanol, [11])[0]).made).toBeUndefined();
     const how = [{ label: "Optimised", text: "KF1, at most 300 steps" }];
     expect(moleculeOf({ ...answer, how }, blocksOf(ethanol, [11])[0]).made).toEqual({ how, energies: "KF1" });
@@ -468,6 +475,9 @@ describe("withinWindow", () => {
       { label: "Embedded", text: "ETKDG v3" },
       { label: "Energy window", text: "within 30 kcal/mol of the lowest, 2 above it set aside" },
     ]);
+    // (each one's symmetry number with it; those of other frames than its own, none of its)
+    expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3, 4] }, 30).symmetryNumbers).toEqual([2, 1]);
+    expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3] }, 66).symmetryNumbers).toBeUndefined();
     // (wide enough: none set aside, the window still said)
     const all = withinWindow(made(four), 100);
     expect(all.frames).toHaveLength(4);

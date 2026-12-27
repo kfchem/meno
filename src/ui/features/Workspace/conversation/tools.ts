@@ -33,6 +33,7 @@ import type { WorkspaceDocument } from "../document";
 import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D, WorkflowStep } from "../store/types";
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
+import { lowestElsewhere } from "../utils/lowest";
 import { stylesOf } from "../../../../lib/chem/captions";
 import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
@@ -508,6 +509,12 @@ export function measureRead(xyz: readonly number[], atoms: readonly number[]): R
   return { [kind]: Number.isFinite(v) ? Math.round(v * places) / places + 0 : null };
 }
 
+/** Beside a molecule's energies, the lowest they are told from on the page where that is none of its frames (utils/lowest): its energy, its number among its compound's conformers where it has one. */
+const lowestRead = (m: Molecule3D) => {
+  const z = lowestElsewhere(m);
+  return z ? { lowest: { value: z.energy, ...(z.number != null ? { conformer: z.number } : {}), among: false } } : {};
+};
+
 /** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope: words over an arrow seen with it. A molecule in 3D as `view` shows it. */
 export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number, view?: View3D): unknown {
   if (kind === "caption" ? !wordsSeen(d, s, id) : !s[kind].includes(id)) return undefined;
@@ -529,7 +536,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
         frames: framesIn(m),
         ...(m.measures?.length ? { measures: m.measures.map((x) => ({ atoms: x.atoms.map((a) => a + 1), ...measureRead(placesOf(m, frameShownOf(m, view)), x.atoms) })) } : {}),
         ...(m.forming?.length ? { forming: m.forming.map((pair) => pair.map((a) => a + 1)) } : {}),
-        ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree" } } : {}),
+        ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree", ...lowestRead(m) } } : {}),
         ...(m.calc
           ? {
               calculation: {

@@ -97,6 +97,7 @@ describe("a conformer that does not read", () => {
     numbers: [1, 2, 3, 4],
     shares: [0.4, 0.3, 0.2, 0.1],
     degeneracies: [1, 2, 1, 2],
+    symmetryNumbers: [2, 1, 3, 1],
     failed: [null, null, { kind: "program", why: "it stopped" }, { kind: "program", why: "it did not converge" }],
     imaginary: [null, [-42], [-310], null],
     calc: {
@@ -117,6 +118,18 @@ describe("a conformer that does not read", () => {
     expect(m.numbers).toEqual([1, 2, 4]);
     expect(m.shares).toEqual([0.4, 0.3, 0.1]);
     expect(m.degeneracies).toEqual([1, 2, 2]);
+    expect(m.symmetryNumbers).toEqual([2, 1, 1]);
+  });
+
+  it("keeps whose count it is; symmetry numbers that do not read, or say they could not be told, are none, to be measured again, and nothing is said", () => {
+    const whole = (more: object) => readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, ...more })] }))!;
+    const of = (more: object) => whole(more).drawn.molecules3d![0];
+    expect(of({ degeneracies: [1, 2], countsFrom: "search" }).countsFrom).toBe("search");
+    expect(of({ countsFrom: "elsewhere" }).countsFrom).toBeUndefined();
+    for (const symmetryNumbers of ["unknown", [1], [1, 0], [1, 1.5], "many", 2]) {
+      expect(of({ symmetryNumbers }).symmetryNumbers).toBeUndefined();
+      expect(whole({ symmetryNumbers }).leftOut ?? {}).toEqual({});
+    }
   });
 
   it("takes why it failed and its imaginary frequencies with it", () => {
@@ -166,7 +179,9 @@ describe("a conformer that does not read", () => {
     expect(sharesOf(m2)).toBeUndefined();
     // (nor, a file being read, before copies are looked for among them)
     expect(sharesOf({ ...m2, marksUnread: undefined })).toBeUndefined();
-    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined })).toHaveLength(2);
+    // (nor before in how many ways each lies on itself is known)
+    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined })).toBeUndefined();
+    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined, symmetryNumbers: [1, 1] })).toHaveLength(2);
   });
 
   it("is counted with the frames its file left out, and said", () => {

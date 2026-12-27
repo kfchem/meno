@@ -1330,7 +1330,7 @@ export const createModelSlice = (
     const frames3d = { ...get().frames3d };
     carried.forEach((m, i) => {
       if (m.turn) turns3d[ids[i]] = m.turn;
-      if (m.frame) frames3d[ids[i]] = m.frame;
+      if (m.frame != null) frames3d[ids[i]] = m.frame;
     });
     // (a stack of them pasted showing the one it showed: utils/stacks)
     const showing = new Set(ids.filter((_, i) => carried[i].shown));

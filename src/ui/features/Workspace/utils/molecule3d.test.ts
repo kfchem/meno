@@ -700,7 +700,7 @@ describe("coveredLength", () => {
 
 describe("the shares a conformer set's chip shows", () => {
   const frame = [0, 0, 0];
-  const set = { atoms: [], frames: [frame], energies: [-0.5, -0.5], degeneracies: [1, 3], conformerSet: true };
+  const set = { atoms: [], frames: [frame], energies: [-0.5, -0.5], degeneracies: [1, 3], countsFrom: "search" as const, conformerSet: true };
   it("are by Boltzmann where none were worked out - each counted as often as its search found it - or those a Populations step worked out", () => {
     // (two of one energy, the second found three times: 1 and 3 of 4)
     expect(sharesOf(set)).toEqual([0.25, 0.75]);

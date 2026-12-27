@@ -526,9 +526,11 @@ function tableText(t: Table): string {
 /**
  * What a molecule in 3D adds to a step's key, as text: worked out once for
  * each molecule - a molecule changed is a new one - since every step's key
- * is asked on every edit, and a trajectory's frames are many. That copies of
- * one conformer may be in it (`mayHoldCopies`) is no part of it: it says of
- * the same frames only whether they may be weighed yet.
+ * is asked on every edit, and a trajectory's frames are many. What Meno
+ * measures of its frames is no part of it: that copies of one conformer may
+ * be in it (`mayHoldCopies`), in how many ways each lies on itself
+ * (`symmetryNumbers`) - the same frames have the same answers, whenever they
+ * come.
  */
 const keyed = new WeakMap<Molecule3D, readonly string[]>();
 function keyTexts(m: Molecule3D): readonly string[] {

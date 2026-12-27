@@ -424,6 +424,10 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
   const renumbered = (r: Record<string, string> | undefined, at: Map<number, number>) =>
     Object.fromEntries(Object.entries(r ?? {}).flatMap(([k, v]) => (at.has(Number(k)) ? [[String(at.get(Number(k))), v]] : [])));
   const chosen = { atoms: renumbered(c.chosen.atoms, atomAt), bonds: renumbered(c.chosen.bonds, bondAt) };
+  // (each one's own symmetry, as found of the plugin's atoms and bonds: none where what is drawn says more of them than those do - an
+  //  isotope, a coordination bond, a star that is no atom - which the page then measures of the molecule itself: workflow/copiesWatch)
+  const asAnswered = !stars.size && !isotopes.some(Boolean) && !block.coordination?.length && !block.quadruple?.length;
+  const symmetry = asAnswered && !c.partsAlone && c.symmetryNumbers?.length === c.frames.length ? c.symmetryNumbers : undefined;
   // (its energies the force field's the plugin named - none where it used none)
   const energiesFrom = c.energies?.length && c.field && c.field !== "none" ? c.field : undefined;
   return {
@@ -454,6 +458,7 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
     drawnFrom: kept.map((i) => block.atoms[i] ?? null),
     drawnAs: signatureOf(block.drawn ?? block.part, block.atoms),
     conformerSet: true,
+    ...(symmetry ? { symmetryNumbers: symmetry } : {}),
     // (a structure of several parts, each searched alone: no shares of the whole - chem/partsAlone)
     ...(c.partsAlone ? { partsAlone: true as const } : {}),
     // (made from a drawing shown magnified: shown as large - docs/WORKSPACE.md, *Magnified display*)
@@ -1325,7 +1330,9 @@ export function withinWindow(c: Conformers, kcal: number): Conformers {
   const keep = energies.map((e) => !Number.isFinite(e) || (e - lowest) * KCAL_PER_HARTREE <= kcal + 1e-9);
   const aside = keep.filter((k) => !k).length;
   const said = { label: "Energy window", text: `within ${kcal} kcal/mol of the lowest${aside ? `, ${aside} above it set aside` : ""}` };
-  return { ...c, frames: c.frames.filter((_, i) => keep[i]), energies: energies.filter((_, i) => keep[i]), how: [...(c.how ?? []), said] };
+  // (each one's symmetry number with it; a list of another length is of other frames, and none)
+  const symmetryNumbers = c.symmetryNumbers?.length === keep.length ? c.symmetryNumbers.filter((_, i) => keep[i]) : undefined;
+  return { ...c, frames: c.frames.filter((_, i) => keep[i]), energies: energies.filter((_, i) => keep[i]), ...(c.symmetryNumbers ? { symmetryNumbers } : {}), how: [...(c.how ?? []), said] };
 }
 
 /**

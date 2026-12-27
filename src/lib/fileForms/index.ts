@@ -12,6 +12,7 @@ import { arrangementsUntold, savedUnmarked } from "./arrangementsUntold";
 import { arrowsDrawnOut } from "./arrowsDrawnOut";
 import { cageCentresMarked } from "./cageCentresMarked";
 import { conformersAsked } from "./conformersAsked";
+import { conformersShownAsSaved } from "./conformersShownAsSaved";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { electronsOfMetals } from "./electronsOfMetals";
@@ -51,8 +52,8 @@ const ELECTRONS_MARKED: Step = [electronsAsRelations, savedUnmarked];
  */
 const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals];
 
-/** Each arrow's atom map of its own structures, each arrow as long as its words drew it, and each set of conformers copies may be in: marked, for the page that opens it. */
-const MARKED_TO_READ: Step = [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked];
+/** Each arrow's atom map of its own structures, each arrow as long as its words drew it, each set of conformers copies may be in: marked, for the page that opens it. And a set that says no frame, said to be at its first. */
+const MARKED_TO_READ: Step = [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked, conformersShownAsSaved];
 
 /**
  * Each kind's forms: the first a file of it may be in - a file that says no form is in it - and the converters, in order, each step from
@@ -69,7 +70,7 @@ export const FORMS: Readonly<Record<SavedKind, { readonly first: number; readonl
     // 6 to 7: what the file leaves unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H
     // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form); 7 to 8: each
     // arrow's atom map of its own structures, each arrow as long as it is drawn, and whether copies of one
-    // conformer are in a set of them
+    // conformer are in a set of them, and that one which says no frame is at its first
     converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, MARKED_TO_READ],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4, from what version 0.1.37 wrote: a cage's

@@ -1923,8 +1923,8 @@ work.meno (zip)
     *Choose one*'s two exits, *Energy window*'s rest, *As conformers*) and
     rows of a set's table taken out (workflow/entries `marksOf`).
   - **Nothing more is left out than what does not read.** A conformer or
-    frame that does not read is left out with its own energy, number, share
-    and degeneracy. Every other frame keeps its own, and its results of
+    frame that does not read is left out with its own energy, number, share,
+    degeneracy and symmetry number. Every other frame keeps its own, and its results of
     frames stay its own; a row of a list of a frame left out is of none.
     It is counted with the frames its file left out (`framesLeftOut`). An
     R/S or E/Z label of an atom or bond the molecule does not have is
@@ -2007,7 +2007,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 5 | 6 | and a pair lent to a metal, kept as a plain bond where a SMILES with its arrow was put down, made a coordination bond, drawn as the same line (`pairsLentToMetals`, below) |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
-  | Workspace | 7 | 8 | whether copies of one conformer are in a set of conformers (`mayHoldCopies`): each such set, on the page, held by a set off it, or given by a run kept of a step, marked to be asked of, and measured by the page that opens it (docs/WORKFLOWS.md, *No shares while copies are there*); its shares come where there are none. And nothing else in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
+  | Workspace | 7 | 8 | whether copies of one conformer are in a set of conformers (`mayHoldCopies`): each such set, on the page, held by a set off it, or given by a run kept of a step, marked to be asked of, and measured by the page that opens it (docs/WORKFLOWS.md, *No shares while copies are there*); its shares come where there are none. With it the page measures in how many ways each conformer lies on itself (`symmetryNumbers`), which its share counts by (docs/WORKFLOWS.md, *How much a conformer counts*) - as it does for any set that does not say it. A count of forms that was a search's own, and not of a mirror image counted in, which leaves the atoms it swaps (`mirrors`), is said to be so (`countsFrom`: "search"). The lowest a set's energies above are told from (`zero`) says with its energy which conformer it is and what worked it out (docs/WORKFLOWS.md, *One lowest*); a number alone, as the form before kept it, is read as that energy, of what worked the set's own out. A part of a sum that is an ensemble's value says over how many members that is (`ensemble`; docs/WORKFLOWS.md, *Ensemble energy*); one that says nothing is read as before. Each such set on the page that says no frame, said to be at its first (`conformersShownAsSaved`): saying none meant so, and one that says none now shows its lowest. And nothing else in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |

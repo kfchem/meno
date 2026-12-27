@@ -40,6 +40,7 @@ import { workedOutDiffer } from "../../../../lib/nodes/base";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { geometryKey } from "../../../../lib/entry";
 import { copiesThere, COPIES_WHY } from "./copies";
+import { entryWeights, weighedSaid, withSymmetry } from "./forms";
 import { calcLevel, entryOfSet, entryState, FINISHED, freeEnergyOf, madeWords, structureLineage, type DrawnEntry, type SetEntry } from "./entries";
 import { basisOf, hasEnergy, notAllMinima, type DrawnOutcome } from "./meno";
 import { convergedOf, heldAt } from "./converged";
@@ -194,7 +195,8 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
       for (const k of members) properties[k][IN_3D.share] = notWorked(why);
       continue;
     }
-    const w = boltzmann(all.map((e) => basis.energy(e)!), kelvin, all.every((e) => e.degeneracy != null) ? all.map((e) => e.degeneracy!) : undefined);
+    const counted = withSymmetry(all);
+    const w = boltzmann(all.map((e) => basis.energy(e)!), kelvin, entryWeights(counted, basis.held));
     let at = 0;
     for (const k of members) {
       const of = done[k].length;
@@ -209,7 +211,7 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
       };
       at += of;
     }
-    sharesSaid.push(basis.words);
+    sharesSaid.push(`${basis.words}${weighedSaid(counted, basis.held)}`);
   }
   // (one with nothing finished, or none in the set: no share - said in its place, never 0)
   rows.forEach((_, k) => {

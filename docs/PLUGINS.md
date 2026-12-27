@@ -1579,7 +1579,15 @@ The same for every plugin and for Meno's own parts:
     once, in its worker, with no job: the entries it kept, by their
     place. `holds` says whether they came as a conformer set or a
     compound set, and an entry given carries its `degeneracy`, where it
-    has one. None may fill one of Meno's judgements (the manifest's
+    has one: its count as it stands, a mirror image counted in or its
+    search's own. Of a conformer set each carries its `forms` besides: how
+    many equal forms of it there are beside the others of its compound that
+    came in, in the smallest whole numbers (*Alike* in the set's table) - its
+    count over its rotational symmetry number, or its search's own count,
+    which has the symmetry in it. So `forms` x exp(-E/RT) weighs a conformer
+    by an electronic energy, a force field's or an enthalpy; a free energy
+    that has a symmetry number in it already is weighed by `degeneracy`
+    (WORKFLOWS.md, *How much a conformer counts*). None may fill one of Meno's judgements (the manifest's
     `steps`);
   - **values worked out of each entry** (`run` with `holds` "molecules" or
     "conformers", of a kind Meno marks so - `workflow/kinds`
