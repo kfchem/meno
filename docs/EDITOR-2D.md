@@ -6476,6 +6476,18 @@ All hover-based, as above.
     with the caret, and back when they are let go of, as for a label
     (*Labels typed in place*, above). Over words selected alone - where a click writes them
     - the pointer is the system's text pointer; over the others, the page's.
+  - New words by an arrow stand where they will be kept - over it or under
+    it, clear of its line, beyond the words it has - from the first: the
+    caret, before any is typed; and while an input method composes them.
+    Nothing moves at Enter. The same by an arrow that slants, stands
+    upright or turns, by one with several heads, and for words written
+    anew. (Until 2026-12-27 new ones stood on the line itself, where they
+    were asked for, until they were kept or went into two lines.) As they
+    go into other lines there - a line started, words too long for the
+    arrow, below - each word goes over from where it is drawn, eased, and
+    the caret and the light round them with them
+    (`components/wordsOnWay`); written on within their lines, they are
+    there at once.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input

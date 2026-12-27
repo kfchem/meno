@@ -6,15 +6,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
-import { _roots, createRoot, extend } from "@react-three/fiber";
+import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { wordsSet } from "../../../../lib/chem/captions";
-import { headLines, wordsHead } from "../../../../lib/chem/arrowBranches";
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { arrowLines, headLines, wordsHead, wordsLines } from "../../../../lib/chem/arrowBranches";
+import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
+import { CARET } from "../../../theme/colors";
 import { pageEvents } from "../utils/pageEvents";
 import { wordsAsLaid } from "../utils/arrowWords";
 import { openedOver } from "../utils/wordsTyped";
@@ -30,8 +31,17 @@ const moved = vi.hoisted(() => {
   vi.stubGlobal("window", { addEventListener: (type: string, f: (e: unknown) => void) => void (type === "pointermove" && heard.push(f)), removeEventListener: () => undefined, navigator: { userAgent: "", platform: "", maxTouchPoints: 0 } });
   return (clientX: number, clientY: number) => heard.forEach((f) => f({ clientX, clientY }));
 });
-// (the letters as they are drawn: not what is tried)
-vi.mock("./Labels2D", () => ({ WholeTexts2D: () => null }));
+// (what is set, where it is drawn: told drawn at once)
+vi.mock("./Labels2D", async () => {
+  const { useLayoutEffect, createElement } = await import("react");
+  return {
+    WholeTexts2D: ({ texts, onDrawn }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void }) => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
+      useLayoutEffect(() => onDrawn?.(texts), [JSON.stringify(texts)]);
+      return createElement("group", { userData: { texts } });
+    },
+  };
+});
 
 extend(THREE as never);
 const acts = (on: boolean) => void ((globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = on);
@@ -133,7 +143,32 @@ async function page() {
     );
   });
   gone.push(() => act(async () => void root.unmount()));
-  const cam = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { camera: THREE.OrthographicCamera } } }>).get(el)!.store.getState().camera;
+  const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(el)!.store.getState();
+  const cam = three.camera as THREE.OrthographicCamera;
+  let t = 0;
+  const frame = () => act(async () => three.advance((t += 1 / 60), true));
+  const placeOf = (o: THREE.Object3D) => {
+    const p = { x: 0, y: 0 };
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) [p.x, p.y] = [p.x + q.position.x, p.y + q.position.y];
+    return p;
+  };
+  /** Each word written, as it is drawn: a line set whole, by its first. */
+  const drawn = () => {
+    const out: { text: string; x: number; y: number }[] = [];
+    three.scene.traverse((o) => {
+      const p = o.userData.texts && placeOf(o);
+      for (const i of (o.userData.texts as TextItem[] | undefined) ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y });
+    });
+    return out;
+  };
+  /** Where the caret is drawn. */
+  const caret = () => {
+    let at: { x: number; y: number } | null = null;
+    three.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.renderOrder === 32 && (o.material as THREE.MeshBasicMaterial).color.equals(new THREE.Color(CARET.color))) at = placeOf(o);
+    });
+    return at!;
+  };
   /** One key, the page's own microtasks run before it writes - as a browser runs them after each listener -: heard by what has the keys, then written by what has them. */
   const pressed = async (key: string, more: Record<string, unknown> = {}) => {
     const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : "";
@@ -148,7 +183,15 @@ async function page() {
     for (const k of text) await key(k);
   };
   const boxes = () => wordsAsLaid(st(), opts).map((c) => ({ ...c, ...wordsSet(c, opts, labelSetOf(opts)) }));
-  return { doc, store, st, arrow, cam, key, keys, pressed, boxes, steps: () => doc.history().undoDepth, does: (f: () => void) => act(async () => f()) };
+  /** The room lit round the words. */
+  const light = () => {
+    let room: number[] = [];
+    three.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.renderOrder === 5) room = [placeOf(o).x, placeOf(o).y, (o.geometry as THREE.PlaneGeometry).parameters.width, (o.geometry as THREE.PlaneGeometry).parameters.height];
+    });
+    return room;
+  };
+  return { doc, store, st, arrow, cam, frame, drawn, caret, light, key, keys, pressed, boxes, steps: () => doc.history().undoDepth, does: (f: () => void) => act(async () => f()) };
 }
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -331,5 +374,267 @@ describe("with a reaction arrow chosen, as before", () => {
     has = new Area(window as never, null);
     expect(await does(w, "r")).toEqual(NOTHING);
     expect(has.value).toBe("r");
+  });
+});
+
+describe("words over an arrow as they are being written", () => {
+  /** How far words clear of an arrow are from its line, in ems, whichever way it runs - half an em, a caret drawn a little lower than its line -, and the middle of a line over a level one. */
+  const CLEAR = 0.45;
+  const LEVEL = 0.94;
+  /** Arrows of every form words go over, by what is made of a level one. */
+  const FORMS: Record<string, (w: Page) => void> = {
+    level: () => undefined,
+    slanted: (w) => w.st().updateArrow(w.arrow, { angle: 0.5 }),
+    "slanted the other way": (w) => w.st().updateArrow(w.arrow, { angle: Math.PI - 0.4 }),
+    upright: (w) => w.st().updateArrow(w.arrow, { angle: Math.PI / 2 }),
+    "with a corner": (w) => w.st().updateArrow(w.arrow, { length: 8, corners: [{ along: 0.6, across: 2 }] }),
+    "with two heads": (w) => w.st().addArrowHead(w.arrow),
+  };
+  /** Words opened over it, none typed: as its menu's *Add text* does, clicked where its words go by. */
+  const opened = (w: Page) => w.does(() => w.st().setCaptionEdit({ id: null, at: openedOver(w.st(), w.st().arrows[0], wordsLines(w.st().arrows[0])[0]) }));
+  /** How far a point is from the arrow's line, in ems. */
+  const offLine = (w: Page, p: { x: number; y: number }) => {
+    const { line, branches } = arrowLines(w.st().arrows[0]);
+    let least = Infinity;
+    for (const l of [line, ...branches])
+      l.slice(1).forEach((b, i) => {
+        const a = l[i];
+        const k = Math.min(1, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / Math.hypot(b.x - a.x, b.y - a.y) ** 2));
+        least = Math.min(least, Math.hypot(p.x - a.x - k * (b.x - a.x), p.y - a.y - k * (b.y - a.y)));
+      });
+    return least / opts.fontPx;
+  };
+  const settled = async (w: Page) => {
+    for (let i = 0; i < 60; i++) await w.frame();
+  };
+  /** What an input method has composed so far, `value` what the field then holds. */
+  const composed = (value: string) =>
+    act(async () => {
+      has!.value = value;
+      has!.selectionStart = has!.selectionEnd = value.length;
+      has!.dispatchEvent(pageEvent("input", {}));
+    });
+  const composition = (type: "start" | "end") => act(async () => void has!.dispatchEvent(pageEvent(`composition${type}`, {})));
+  const RT = "\u5BA4\u6E29\u3067\u4E00\u6669";
+  const near = (all: { text: string; x: number; y: number }[]) => all.map((d) => ({ text: d.text, x: expect.closeTo(d.x, 6), y: expect.closeTo(d.y, 6) }));
+
+  it("stand clear of its line from the first letter, the caret there before any, and where they are kept by Enter, whichever way it runs", async () => {
+    for (const [form, make] of Object.entries(FORMS))
+      for (const text of ["K", "K2CO3", "K2CO3, DMF"]) {
+        const w = await page();
+        await w.does(() => make(w));
+        await opened(w);
+        expect(offLine(w, w.caret()), form).toBeGreaterThan(CLEAR);
+        await w.keys(text);
+        const [there] = w.drawn();
+        expect([there.text, offLine(w, there) > CLEAR, offLine(w, w.caret()) > CLEAR], form).toEqual([text, true, true]);
+        await w.key("Enter");
+        expect(w.drawn(), form).toEqual(near([there]));
+        // (as its words are drawn from then on)
+        const [kept] = w.boxes();
+        expect({ x: kept.items[0].x, y: kept.items[0].y }, form).toEqual({ x: expect.closeTo(there.x, 6), y: expect.closeTo(there.y, 6) });
+      }
+  });
+
+  it("begun by a letter typed with it chosen, stand there too; and beyond the words it has", async () => {
+    const w = await page();
+    await w.keys("r");
+    expect(offLine(w, w.drawn()[0])).toBeGreaterThan(CLEAR);
+    const other = await page();
+    await other.does(() => other.st().addCaption("PCC", 0, opts.fontPx, other.arrow));
+    await other.keys("r");
+    expect(other.drawn()[0].y).toBeGreaterThan(w.drawn()[0].y + opts.fontPx);
+  });
+
+  it("stand there while an input method composes them, the first of them too", async () => {
+    for (const make of [FORMS.level, FORMS.slanted]) {
+      const w = await page();
+      await w.does(() => make(w));
+      await opened(w);
+      await composition("start");
+      for (let i = 1; i <= RT.length; i++) {
+        await composed(RT.slice(0, i));
+        expect([w.drawn()[0].text, offLine(w, w.drawn()[0]) > CLEAR, offLine(w, w.caret()) > CLEAR]).toEqual([RT.slice(0, i), true, true]);
+      }
+      const there = w.drawn();
+      await composition("end");
+      expect(w.drawn()).toEqual(near(there));
+      await w.key("Enter");
+      expect(w.drawn()).toEqual(near(there));
+      // (and opened again, some composed at their end)
+      const [kept] = w.st().captions;
+      await w.does(() => w.st().captionShown(kept.id));
+      await w.does(() => w.st().setCaptionEdit({ id: kept.id, at: kept }));
+      await w.does(() => has!.setSelectionRange(RT.length, RT.length));
+      await composition("start");
+      await composed(RT + RT);
+      const on = w.drawn();
+      await composition("end");
+      expect(w.drawn()).toEqual(near(on));
+    }
+  });
+
+  it("keep the field on their line, for an input method's own window, while what it composes goes under the arrow", async () => {
+    const w = await page();
+    await w.keys("Pd(PPh3)4, K2CO3, ");
+    expect(w.drawn()).toHaveLength(1);
+    const { top } = has!.style;
+    await composition("start");
+    await composed(`Pd(PPh3)4, K2CO3, ${RT}${RT}`);
+    await settled(w);
+    expect(w.drawn().map((d) => d.y > 0)).toEqual([true, false]);
+    expect(w.caret().y).toBeLessThan(0);
+    expect(has!.style.top).toBe(top);
+  });
+
+  it("opened again and written on, stand where they will be kept", async () => {
+    for (const [form, make] of Object.entries(FORMS)) {
+      const w = await page();
+      await w.does(() => make(w));
+      await opened(w);
+      await w.keys("K2CO3");
+      await w.key("Enter");
+      const [kept] = w.st().captions;
+      const lay = w.drawn();
+      // (drawn as the page's words are)
+      await w.does(() => w.st().captionShown(kept.id));
+      await w.does(() => w.st().setCaptionEdit({ id: kept.id, at: kept }));
+      expect(w.drawn(), form).toEqual(near(lay));
+      await w.does(() => has!.setSelectionRange(5, 5));
+      await w.keys(", DMF");
+      const there = w.drawn();
+      expect(offLine(w, there[0]), form).toBeGreaterThan(CLEAR);
+      await w.key("Enter");
+      expect(w.drawn(), form).toEqual(near(there));
+    }
+  });
+
+  it("go over into two lines as they come to be too long for one, each word from where it was, the caret with the word it is in, and stay there at Enter", async () => {
+    const text = "Pd(PPh3)4, K2CO3, dioxane, H2O, reflux, 12 h";
+    const w = await page();
+    let one: { text: string; x: number; y: number }[] = [];
+    let [at, lit] = [0, w.light()];
+    for (; at < text.length; at++) {
+      await w.key(text[at]);
+      if (w.drawn().length > 1) break;
+      [one, lit] = [w.drawn(), w.light()];
+      expect(one[0].y).toBeGreaterThan(opts.fontPx * LEVEL);
+    }
+    expect(at).toBeGreaterThan(20);
+    // (all on their one line as the letter comes, a word where it began)
+    const line = one[0].y;
+    const words = w.drawn();
+    expect(words.map((d) => d.y)).toEqual(words.map(() => expect.closeTo(line, 6)));
+    expect(words[0].x).toBeCloseTo(one[0].x, 6);
+    expect(w.light()).toEqual(lit.map((v) => expect.closeTo(v, 6)));
+    const [last, from] = [words.length - 1, w.caret()];
+    expect(from.x).toBeGreaterThan(words[last].x);
+    const past = { x: from.x - words[last].x, y: from.y - words[last].y };
+    const ys: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      await w.frame();
+      const now = w.drawn();
+      const end = now[now.length - 1];
+      ys.push(end.y);
+      // (the words in lines set whole, once there)
+      if (now.length === words.length) expect([w.caret().x - end.x, w.caret().y - end.y]).toEqual([expect.closeTo(past.x, 6), expect.closeTo(past.y, 6)]);
+    }
+    // (eased: no more than half the way at one frame, never back, and under the arrow at last)
+    const to = ys[ys.length - 1];
+    expect(to).toBeLessThan(-LEVEL * opts.fontPx);
+    ys.forEach((y, i) => expect(y).toBeLessThanOrEqual((i ? ys[i - 1] : line) + 1e-9));
+    expect(line - ys[0]).toBeLessThan((line - to) / 2);
+    expect(line - ys[0]).toBeGreaterThan(0);
+    expect(w.caret().y).toBeLessThan(0);
+    const there = w.drawn();
+    expect(there).toHaveLength(2);
+    expect(w.light()[1]).toBeCloseTo((there[0].y + there[1].y) / 2, 6);
+    await w.key("Enter");
+    expect(w.drawn()).toEqual(near(there));
+    expect(w.st().captions.map((c) => c.text)).toEqual([text.slice(0, at + 1).trim()]);
+  });
+
+  it("make room for a line started by Shift+Enter, eased, all over it", async () => {
+    const w = await page();
+    await w.keys("rt");
+    const [rt] = w.drawn();
+    const yOf = (word: string) => w.drawn().find((d) => d.text === word)!.y;
+    const caret = w.caret();
+    await w.key("Enter", { shiftKey: true });
+    expect(w.caret()).toEqual({ x: expect.closeTo(caret.x, 6), y: expect.closeTo(caret.y, 6) });
+    await w.keys("2");
+    expect([yOf("rt"), yOf("2")]).toEqual([expect.closeTo(rt.y, 6), expect.closeTo(rt.y, 6)]);
+    await w.frame();
+    const y = yOf("rt");
+    expect(y).toBeGreaterThan(rt.y);
+    // (a third while they are on their way: on from where each is)
+    await w.key("Enter", { shiftKey: true });
+    await w.keys("3");
+    expect(yOf("rt")).toBeCloseTo(y, 6);
+    for (let i = 0; i < 60; i++) {
+      await w.frame();
+      expect(Math.min(...w.drawn().map((d) => d.y))).toBeGreaterThan(LEVEL * opts.fontPx);
+    }
+    const there = w.drawn();
+    expect(there.map((d) => d.text)).toEqual(["rt", "2", "3"]);
+    expect(there[0].y).toBeGreaterThan(y);
+    // (two of them made one again: each word from the line it was on)
+    await w.does(() => has!.setSelectionRange(2, 3));
+    await w.keys(" ");
+    expect(["rt", "2", "3"].map(yOf)).toEqual(there.map((d) => expect.closeTo(d.y, 6)));
+    await settled(w);
+    const joined = w.drawn();
+    expect(joined.map((d) => d.text)).toEqual(["rt 2", "3"]);
+    await w.key("Enter");
+    expect(w.drawn()).toEqual(near(joined));
+  });
+
+  it("typed with no arrow by them, are where they were opened, and in their lines at once", async () => {
+    const w = await page();
+    await w.does(() => w.st().setCaptionEdit({ id: null, at: { x: 0, y: 9 } }));
+    await w.keys("rt");
+    expect(w.drawn()[0].y).toBeCloseTo(9, 9);
+    await w.key("Enter", { shiftKey: true });
+    await w.keys("2");
+    const there = w.drawn();
+    await settled(w);
+    expect(w.drawn()).toEqual(there);
+    expect((there[0].y + there[1].y) / 2).toBeCloseTo(9, 9);
+  });
+
+  it("written long by an arrow that turns, are laid by its arms with no word leaping as a letter is typed", async () => {
+    const w = await page();
+    await w.does(() => w.st().updateArrow(w.arrow, { length: 8, corners: [{ along: 0.35, across: 3 }, { along: 0.65, across: 3 }] }));
+    await opened(w);
+    const by = new Set<string | undefined>();
+    let was: { x: number; y: number } | null = null;
+    for (const k of "Pd(PPh3)4, K2CO3, dioxane, H2O, reflux, 12 h") {
+      await w.key(k);
+      const [now] = w.drawn();
+      // (a letter at the most, as they are kept about their middle and clear of a slanting arm)
+      if (was) expect(Math.hypot(now.x - was.x, now.y - was.y)).toBeLessThan(opts.fontPx);
+      by.add(wordsAsLaid({ ...w.st(), captions: [w.st().wordsWriting!.words] }, opts)[0].by);
+      await settled(w);
+      [was] = w.drawn();
+    }
+    // (laid by an arm in more ways than one)
+    expect(by.size).toBeGreaterThan(1);
+  });
+
+  it("typed a little out of an arrow's reach, go over it from where they were as a second line has them reach it", async () => {
+    const w = await page();
+    await w.does(() => w.st().setCaptionEdit({ id: null, at: { x: 0, y: 3.2 * opts.fontPx } }));
+    await w.keys("rt");
+    const [rt] = w.drawn();
+    expect(rt.y).toBeCloseTo(3.2 * opts.fontPx, 6);
+    await w.key("Enter", { shiftKey: true });
+    await w.keys("2");
+    expect(w.drawn().find((d) => d.text === "rt")).toEqual(near([rt])[0]);
+    await settled(w);
+    const there = w.drawn();
+    expect(there.map((d) => d.y < rt.y)).toEqual([true, true]);
+    await w.key("Enter");
+    expect(w.drawn()).toEqual(near(there));
+    expect(w.st().captions[0].arrow).toBe(w.arrow);
   });
 });
