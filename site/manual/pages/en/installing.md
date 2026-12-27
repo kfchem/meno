@@ -25,7 +25,7 @@ If Meno says that it was started from inside another app, such as a terminal in 
 ## The first time on a Mac {#mac}
 
 1. Open the disk image and drag Meno into Applications. On an account that is not an administrator's, macOS asks for an administrator's name and password to put it there.
-2. Open Meno from Applications. The first time, macOS says it could not verify that Meno is free of malware, and does not open it. Close the message with *Done*; do not move Meno to the Bin.
+2. Open Meno from Applications. The first time, macOS says it could not verify that Meno is free of malware, and does not open it. Close the message with *Done*; do not move Meno to the Trash.
 3. Open System Settings, then *Privacy & Security*. Under *Security*, choose *Open Anyway* beside the line about Meno, and give your password when asked.
 4. Open Meno again. If macOS asks once more, choose *Open Anyway*. It remembers this, so you do it once.
 
@@ -70,4 +70,4 @@ Your own files are wherever you saved them.
 ## Uninstalling {#uninstalling}
 
 - On Windows: Settings, *Apps*, *Installed apps* (*Apps & features* on Windows 10), Meno, *Uninstall*. The uninstaller offers to delete Meno's data as well.
-- On a Mac: drag Meno from Applications to the Bin. To remove its data too, delete the two folders [above](#files).
+- On a Mac: drag Meno from Applications to the Trash. To remove its data too, delete the two folders [above](#files).
