@@ -116,6 +116,18 @@ describe("a set of conformers shows its lowest until one is picked", () => {
     expect(readCarried3D(none)!.frame).toBe(1);
   });
 
+  it("a page of an earlier version, whose set says no frame, opens at its first, as it was drawn; at the one it says, where it says one", () => {
+    const a = page(butane(GAUCHE_FIRST));
+    const now = JSON.parse(workspaceText(a.st()));
+    for (const frame of [undefined, 2]) {
+      const [{ frame: _shown, mayHoldCopies: _asked, ...set }] = now.molecules3d;
+      const old = { ...now, version: 5, molecules3d: [{ ...set, ...(frame ? { frame } : {}) }] };
+      const b = page(butane(GAUCHE_FIRST));
+      b.st().openWorkspace(readWorkspace(JSON.stringify(old))!, true);
+      expect(b.shown(b.st().molecules3d[0].id)).toBe(frame ?? 0);
+    }
+  });
+
   it("never one that failed, nor any but the first where which is the lowest is not known, or it is no set of conformers", () => {
     const failed = [null, { kind: "died" }, null];
     const shownOf = (m: Partial<Molecule3D>) => {

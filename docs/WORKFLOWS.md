@@ -3344,8 +3344,8 @@ has no energy, or which finished is not known, the first is shown. A
 conformer picked - by the chip, the keys, a row of the set's table -
 stays, in the set it was picked in: through any edit, undone and redone,
 copied, saved and opened (a conformer set's record says its `frame`, 0
-too; one of an earlier version that says none shows the lowest). A
-set that shows its molecules one at a time does the same for each.
+too; one of an earlier version that says none was at its first, and
+opens so: lib/fileForms `conformersShownAsSaved`). A set that shows its molecules one at a time does the same for each.
 
 - **By the view's turn**, not by turning the coordinates, which would
   part them from the output they were read from (its vibrations, the
