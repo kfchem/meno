@@ -7009,8 +7009,11 @@ All hover-based, as above.
     rows of three cells come along under the pointer, lined up with what is
     near, by a drag from the icon or with the button up until a click. Put down,
     it is one step, and is written in at once, the caret in its first cell;
-    Escape lets it go. A table with no letter in it stays as it was put down,
-    on the page and in a file; written in, it keeps the rows it had.
+    Escape lets it go, before it is put down and after, as long as there is no
+    letter in it: nothing on the page, and no step. Left another way - a click
+    elsewhere, or a save - a table with no letter in it stays as it was put down,
+    on the page and in a file, and Escape in it later leaves it there; written
+    in, it keeps the rows it had.
   - *Rows and columns*: *Table* in its menu, a row that opens in place (*Row
     above*, *Row below*, *Column left*, *Column right*, *Delete row*, *Delete
     column*; utils/tableMenu), about the cell right-clicked. Each is one step,

@@ -21,6 +21,9 @@ function asWritten(d: WorkspaceDocument, id: number, patch: CaptionPatch): Capti
   return { ...patch, number: writtenAsNumber(d, c.of.atom, patch.text!, id, !!c.number) };
 }
 
+/** The step that put the table `id` down, by the key it is taken back by (`letGoTable`). */
+const tablePut = (id: number) => `table-put:${id}`;
+
 /**
  * Words on the page (lib/chem/captions): edits to the document, so that
  * undo takes them back and Save keeps them; which are under the pointer,
@@ -53,7 +56,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     captionShown: (id: number) => set((prev: EditorState) => (prev.captionLeft?.id === id ? { ...prev, captionLeft: null } : prev)),
     setTableDraft: (tableDraft: EditorState["tableDraft"]) => set({ tableDraft }),
     setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
-    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"]; grid?: Caption["grid"] }) => {
+    addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"]; grid?: Caption["grid"]; put?: true }) => {
       const id = doc.getState().nextCaptionId ?? 1;
       doc.edit(more?.grid ? "add table" : "add text", (d) =>
         ops.addCaption(d, {
@@ -76,9 +79,11 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
           // (the words of a cycle's arrow - never over an arrow, nor a structure's, as well)
           ...(more?.branch && arrow == null && !more.of ? { branch: more.branch } : {}),
         }),
+        more?.put ? gestureStep(tablePut(id)) : undefined,
       );
       return id;
     },
+    letGoTable: (id: number) => doc.drop(tablePut(id)),
     // (words each given their own patch, one step: a menu's item reaching the words selected - docs/EDITOR-2D.md, *Selecting*)
     updateCaptions: (patches: readonly (readonly [number, Parameters<EditorState["updateCaption"]>[1]])[], label: string) => {
       if (patches.length) doc.edit(label, (d) => patches.reduce((acc, [id, patch]) => ops.updateCaption(acc, id, asWritten(acc, id, patch)), d));

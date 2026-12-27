@@ -745,6 +745,53 @@ describe("a table typed in", () => {
     expect(p.table().text).toBe("Entry\t\t\n\t\t\n\t\t");
   });
 
+  it("just put down, is let go by Escape with no letter in it: nothing on the page, no step - and stays once written in, changed, saved or left", async () => {
+    const EMPTY = [["", "", ""], ["", "", ""], ["", "", ""]];
+    /** A table put down as Quick Add puts one, the caret in it: what it was before, and its field. */
+    const put = async () => {
+      const p = await page([["a", "b"]]);
+      const [was, steps] = [p.doc.getState(), p.doc.history().undoDepth];
+      let id = 0;
+      await act(async () => {
+        id = p.st().addCaption(tableText(EMPTY), 4, -3, undefined, undefined, undefined, undefined, { grid: {}, put: true });
+        p.st().selectCaptions([id]);
+        p.st().setCaptionEdit({ id, at: { x: 4, y: -3 }, put: true });
+      });
+      const letGo = () => act(async () => p.field().letGo());
+      return { ...p, id, was, letGo, ed: () => p.field().ed, there: () => p.st().captions.some((c) => c.id === id), steps: () => p.doc.history().undoDepth - steps };
+    };
+    const p = await put();
+    expect([p.there(), p.steps()]).toEqual([true, 1]);
+    await p.letGo();
+    expect([p.there(), p.steps(), p.st().captionEdit, [...p.st().selCaptions]]).toEqual([false, 0, null, []]);
+    expect(p.doc.getState()).toBe(p.was);
+    expect(p.doc.history().redoDepth).toBe(0);
+    // (a letter in the caret's cell goes with Escape, and the table with it; one in a cell before keeps both)
+    const typed = await put();
+    await act(async () => typed.ed().replaceSelection("Entry"));
+    await typed.letGo();
+    expect([typed.there(), typed.steps()]).toEqual([false, 0]);
+    const kept = await put();
+    await act(async () => (kept.ed().replaceSelection("Entry"), kept.ed().indent(1)));
+    await kept.letGo();
+    expect([kept.there(), kept.steps()]).toEqual([true, 2]);
+    // (its lines changed while it was open: the chemist's own step, on a table that stays)
+    const lined = await put();
+    await act(async () => lined.st().updateCaption(lined.id, { grid: { lines: "all" } }));
+    await lined.letGo();
+    expect([lined.there(), lined.steps()]).toEqual([true, 2]);
+    // (saved meanwhile, it is in the file; and one left empty before, opened again, is no new one)
+    const saved = await put();
+    await act(async () => saved.field().saved());
+    await saved.letGo();
+    expect([saved.there(), saved.steps()]).toEqual([true, 1]);
+    const left = await put();
+    await act(async () => left.field().keep());
+    await act(async () => left.st().setCaptionEdit({ id: left.id, at: { x: 4, y: -3 } }));
+    await left.letGo();
+    expect([left.there(), left.steps()]).toEqual([true, 1]);
+  });
+
   it("keeps its top left corner as it grows, and goes where every cell is empty", async () => {
     const p = await opened();
     const corner = () => p.texts().find((t) => t.text === "a")!;
