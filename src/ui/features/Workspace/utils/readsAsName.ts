@@ -20,6 +20,9 @@ export function readsAsName(text: string): boolean {
   return 2 * letters(runs.filter(isWord)) > letters(runs);
 }
 
+/** What is said of such a text, typed or pasted, that no compound Meno has is named so. */
+export const noCompoundSaid = (name: string): string => `Meno has no compound by the name “${name}”.`;
+
 function isWord(run: string): boolean {
   if (run.length < 3) return false;
   const others = notAtoms(run);

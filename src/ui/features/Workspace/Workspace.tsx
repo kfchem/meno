@@ -66,7 +66,7 @@ import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf, partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
-import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
+import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
@@ -98,7 +98,7 @@ import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
 import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
-import { CornerPill, InCorner } from "../../CornerStack";
+import { CornerPill, InCorner, phraseOf, PillWords } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import AboveGuide from "../../layouts/AboveGuide";
 import NameDialog from "../../layouts/NameDialog";
@@ -2219,7 +2219,7 @@ function WorkspaceContent({
   const alerts = canvasAlerts({
     import: importError ? { text: importError.text, dismiss: dismissImportError } : null,
     files: { text: files.error, dismiss: files.dismissError },
-    failed: { text: failed, dismiss: dismissFailed },
+    failed: { said: failed, dismiss: dismissFailed },
     chem: {
       text: chemShown,
       tells: chemTells,
@@ -2411,6 +2411,9 @@ function WorkspaceContent({
 
   // (whether the pill at the bottom right says something is under way)
   const working = chem.state === "setting-up" || chem.state === "starting" || !!working3d || !!copyingShown || !!checkingFiles;
+  // (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles)
+  const workingSaid =
+    chem.state === "setting-up" || chem.state === "starting" ? `${chemistryStep(chem, chemShare, undefined, chemFetched)}…` : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`);
 
   return (
     <div
@@ -2510,11 +2513,9 @@ function WorkspaceContent({
         <AnimatePresence>
           {active && atomMaps.mapping && (
             <CornerPill key="mapping" said={atomMaps.mapping.phase} className="pl-3 pr-1.5 py-1">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={atomMaps.mapping.phase} {...FADE} className="block">
-                  {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
-                </motion.span>
-              </AnimatePresence>
+              <PillWords>
+                {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
+              </PillWords>
               <Elapsed since={atomMaps.mapping.since} />
               <button
                 onClick={atomMaps.stopMapping}
@@ -2533,17 +2534,10 @@ function WorkspaceContent({
           {active && working && (
             <CornerPill
               key="working"
-              said={`${chem.state}:${working3d}:${copyingShown}:${checkingFiles}:${making3d != null}`}
+              said={`${workingSaid}:${making3d != null}`}
               className={making3d != null && working3d ? "pl-3 pr-1.5 py-1" : undefined}
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
-                  {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
-                  {chem.state === "setting-up" || chem.state === "starting"
-                    ? `${chemistryStep(chem, chemShare, undefined, chemFetched)}…`
-                    : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
-                </motion.span>
-              </AnimatePresence>
+              <PillWords of={phraseOf(workingSaid)}>{workingSaid}</PillWords>
               {/* (making in 3D: how long, and stopped as the atom map is) */}
               {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
                 <>

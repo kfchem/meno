@@ -6,7 +6,7 @@ import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
-import { readsAsName } from "./utils/readsAsName";
+import { noCompoundSaid, readsAsName } from "./utils/readsAsName";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
@@ -29,7 +29,7 @@ export async function readSmiles(smiles: string, onSmiles: (smiles: string) => P
     return null;
   } catch (err) {
     const said = notDrawnSaid(err, where, plugin);
-    if (err instanceof SmilesNotRead && where === "SMILES" && readsAsName(smiles)) return { ...said, error: `Meno has no compound by the name “${smiles}”.` };
+    if (err instanceof SmilesNotRead && where === "SMILES" && readsAsName(smiles)) return { ...said, error: noCompoundSaid(smiles) };
     return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
 }

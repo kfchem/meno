@@ -30,7 +30,7 @@ Choose *Open…*, or drop files on the window: each goes where it belongs.
 - PDFs, and pictures in PNG or JPEG, are put on the page too.
 - Texts - .txt, .csv, .tsv, .json, .log and the like, and shell and job scripts (.sh, .bash, .slurm, .pbs, .sge) - open in the column of texts on the right. A CSV or TSV table can go on the page with *Put on the page as a table*, on its right-click menu.
 - A calculation's output - ORCA's, Gaussian's, xTB's and others' - is read by a plugin, cclib among them, added in Settings, *Plugins*. Where none added reads it, Meno says so in the corner, with *List the plugins online*; once the list is here, the same notice names the plugin that would read it, with a button to add it.
-- A file that cannot be read is named, with why. That line goes with the next thing you open, drop, paste or type in. A line that says a save, a copy or a print failed stays until the same works, or until you click its ×.
+- A file that cannot be read is named, with why. That line goes with the next thing you open, drop, paste or type in. A line that says a save, a copy or a print failed stays until the same works, or until you click its ×. If several fail, each has its own line, the newest at the top.
 
 ## Writing other formats {#export}
 

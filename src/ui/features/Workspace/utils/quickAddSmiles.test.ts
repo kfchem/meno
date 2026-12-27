@@ -187,8 +187,8 @@ describe("a SMILES typed in Quick Add where a conversation's frame is", () => {
   /** The atoms of what was put down last: ethanol's three. */
   const last = (st: () => EditorState) => boxOfAtoms(st().model.atoms.slice(-3));
   /** As Space pressed twice opens it: its field at `at`, the middle of the view, the pointer at `pointer` - or nowhere on the page. */
-  const spaced = (st: () => EditorState, at: { x: number; y: number }, pointer?: { x: number; y: number }, given?: string) => {
-    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, ...(pointer ? { aim: { at: pointer } } : {}), ...(given ? { given } : {}) });
+  const spaced = (st: () => EditorState, at: { x: number; y: number }, pointer?: { x: number; y: number }) => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, ...(pointer ? { aim: { at: pointer } } : {}) });
     return st().quickAdd!;
   };
 
@@ -226,10 +226,35 @@ describe("a SMILES typed in Quick Add where a conversation's frame is", () => {
     expect(within(last(st), { x0: frame.x0 - 10, y0: frame.y0 - 10, x1: frame.x1 + 10, y1: frame.y1 + 10 })).toBe(true);
   });
 
-  it("stays out where the pointer was not in the frame: the middle of the view in it alone, or words drawn beside a text - the conversation holds nothing more", () => {
+  /** As *Draw as structure* opens it on words whose middle is `words`: beside them, at `at`. */
+  const besideWords = (st: () => EditorState, words: { x: number; y: number }, at: { x: number; y: number }) => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, given: "CCO", wordsAt: words, aim: { at } });
+    return st().quickAdd!;
+  };
+
+  it("drawn of words that lie in the frame, goes in beside them, by the frame's side too; of words outside it, stays out; with no room, outside", () => {
+    const { doc, store, st, frame } = framed();
+    const words = { x: frame.x0 + 6, y: frame.y1 - 8 };
+    putDownSmiles(store, besideWords(st, words, { x: words.x + 6, y: words.y }), ethanol());
+    near(middle(last(st)), { x: words.x + 6, y: words.y });
+    expect(inScope(doc.getState(), { frame }).structure).toHaveLength(1);
+    doc.undo();
+    expect(inScope(doc.getState(), { frame }).structure).toEqual([]);
+    // (beside the words lies the card, or the frame's side: in the frame still, whole)
+    putDownSmiles(store, besideWords(st, { x: cardRect(frame)!.x0 - 2, y: words.y }, { x: frame.x1 + 1, y: words.y }), ethanol());
+    expect([within(last(st), frame), last(st).x1 <= cardRect(frame)!.x0 + 1e-9]).toEqual([true, true]);
+    // (the words outside, the place beside them in the frame)
+    putDownSmiles(store, besideWords(st, { x: frame.x0 - 2, y: words.y }, { x: frame.x0 + 4, y: words.y - 6 }), ethanol());
+    expect(overlap(last(st), frame)).toBe(false);
+    doc.edit("full", (d) => ({ ...d, pictures: [{ id: 1, name: "a.png", mime: "image/png", data: "", x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2, w: frame.x1 - frame.x0 - 1, h: frame.y1 - frame.y0 - 1 }] }) as never);
+    putDownSmiles(store, besideWords(st, words, { x: words.x + 6, y: words.y }), ethanol());
+    expect(overlap(last(st), frame)).toBe(false);
+  });
+
+  it("stays out where the pointer was not in the frame: the middle of the view in it alone - the conversation holds nothing more", () => {
     const { doc, store, st, frame } = framed();
     const before = inScope(doc.getState(), { frame });
-    for (const asked of [() => spaced(st, middle(frame)), () => spaced(st, middle(frame), { x: frame.x0 - 5, y: 0 }), () => spaced(st, middle(frame), middle(frame), "CCO")]) {
+    for (const asked of [() => spaced(st, middle(frame)), () => spaced(st, middle(frame), { x: frame.x0 - 5, y: 0 })]) {
       putDownSmiles(store, asked(), ethanol());
       expect(overlap(last(st), frame)).toBe(false);
       expect(inScope(doc.getState(), { frame })).toEqual(before);

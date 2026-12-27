@@ -1,5 +1,6 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
 import { putAndShown, putPointed } from "./utils/arrivalView";
+import { putPictures, putWords } from "./utils/putRows";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -382,7 +383,7 @@ export function useClipboardActions(
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = shown(() => st.addCaption(words.text, at.x, at.y, undefined, undefined, undefined, words.grid ? undefined : "left", { grid: words.grid, marks: words.marks }));
+            const id = putWords(store, words, unpointed ? place : at, unpointed);
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -392,7 +393,7 @@ export function useClipboardActions(
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
           if (picture) {
             pastes.current = now;
-            shown(() => store.getState().addPictures([picture], at));
+            putPictures(store, [picture], unpointed ? place : at, unpointed);
             return;
           }
           if (put && "text" in put) return onPage(put);

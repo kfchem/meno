@@ -1113,7 +1113,9 @@ stereoisomer is meant, and only of the structures that leave something open.
   question. R and S are not shown. Its drawing pressed, the view goes to the structure
   on the page. Where more than three wait, one row answers them all, saying
   how many structures *Every stereoisomer* would make. What is put on the
-  page keeps clear of the card (workflow/place).
+  page keeps clear of the card (workflow/place), and wires go round it as
+  round the other cards (`wiresPass`; *A wire goes round*, below): it stands
+  as they stand, its rows closed.
 - **The card is drawn with the page**, by WebGL, as a conversation's card is
   (pageGl/questionCard, by `PageLayer`; WORKSPACE.md, *Drawn by WebGL*), each
   row's structure by the drawing's own layers, no larger than its place holds
@@ -3768,9 +3770,8 @@ wired on, not one frame for every result.
   large set's tab says it in ("Failed · 3 molecules") - in a chip as
   a molecule's frames chip is drawn, but whole: it stands on the port's
   wire (workflow/exitNames `exitChip`, by WebGL). Nothing where it holds
-  nothing. Its step's exit names go while it is said; a first name cut
-  short is read whole there. The port tells the store
-  (`exitPortHovered`), as a click on it does (`exitPortClicked`),
+  nothing. Its step's exit names go while it is said. The port tells the
+  store (`exitPortHovered`), as a click on it does (`exitPortClicked`),
   whatever draws the port.
 
 ### Exits that set aside (2026-11-05)
@@ -3854,9 +3855,12 @@ set put below or beside, passes under it: a piece of the page as long and
 as high as its letters lies between them (`nameBacks`), and the wire is
 whole again past it.
 
-- **The first is cut** with an ellipsis short of where its set's frame
-  would stand (`GAP` out from the card): a wire leaves its port level
-  there. Those under it are whole.
+- **None is cut.** The first is on the lines it needs, each short of where
+  its set's frame, or the next step's card, would stand (`GAP` out from the
+  card; `nameLines`): broken at its spaces and after a hyphen, and a word
+  wider than a line where it goes on ("Stereo-", "isomers"). Its last line
+  stands just above its port, the others over it, where no port is. Those
+  under it are each on one line.
 - **Drawn by WebGL** (pageGl `PageTexts`), placed as the page's other
   words drawn so are (`usePlaced`): gone where the page's words are too
   small to read, and while a talk is given.
@@ -4286,8 +4290,11 @@ page could not be read after one run.
     across, and into its input from a bond to its left. Each way up or
     down is stepped aside past what stands in it, or kept short of it,
     between it and its end, where that leaves half a bond either side or
-    the frame lies across the line in or out. Of these, the way over
-    least, then the shortest; where every way is over something, each is
+    the frame lies across the line in or out. The card of a set's rows to
+    check, folded, is one of those it goes round: it stands so close under
+    the set's ports that a wire out of either to what lies level or lower
+    goes level over that card first, and on from its right side. Of these,
+    the way over least, then the shortest; where every way is over something, each is
     tried again round that too, and of those the one over least as far
     along it - to within half a bond, ways over alike - then the shortest:
     where every way must pass a gap narrower than a bond beside a frame,
@@ -4313,7 +4320,10 @@ page could not be read after one run.
     however near its ends. Its turns are a bond wide, on the page, so they
     are arcs at any zoom; two turns closer than that both shrink alike.
     It keeps half a bond from every other frame's line (docs/LOOK.md,
-    *Room*), but beside its ends. Moved past where it turns over from
+    *Room*), but beside its ends - and but where what it would run behind
+    stands nearer than that to what it comes into, as the card of a step's
+    questions does to the set the step gives beside it: there it goes down
+    between the two, midway, not round them both. Moved past where it turns over from
     going round to the curve, a wire changes shape once, and the drawing
     eases that (`DURATION.move`). Into a card that names its inputs, a
     wire comes in level for as long as the input's name, under it.

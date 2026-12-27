@@ -1298,7 +1298,8 @@ a conversation's frame and a file opened use (utils/freePlace
 (`requestShow`). In a conversation's frame it goes only where the
 chemist's own pointer was in it: where Quick Add was double-clicked open
 there, or, from Space's field, where the pointer and the place it goes to
-both lie in it - what lies inside may be sent to the conversation's model
+both lie in it, or where the words it is drawn of lie in it (*Draw as
+structure*) - what lies inside may be sent to the conversation's model
 (CONVERSATIONS.md, *The frame is its scope*, which says what else goes in
 so, and where in the frame). Any other time the frame is taken whole, the
 point asked inside it or not: never inside one, nor half. So are a set's
@@ -1684,7 +1685,9 @@ on an atom that keeps no configuration ("an N of three neighbours keeps no
 configuration of its own"). A text that is a name with a slip in it more
 than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
 `utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
-by the name “benzaldehide”." - and nothing in it is selected: more than
+by the name “benzaldehide”." - and nothing in it is selected; so is one
+pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but one
+the dictionary has: more than
 half of its letters are in words, in which some letter is no atom's, and it
 has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
@@ -5710,7 +5713,13 @@ All hover-based, as above.
       before its own first arrow, and passes on in turn what it has no room
       for; else a row is opened under this one, as far from it as the rows
       of the frame are apart, a bond at least and six at the most, two
-      where there is no other. The scheme's own rows below go down by as
+      where there is no other. Where it would lie so over what stays in its place
+      (a table, a picture, a PDF, a sheet of text, a card, a conversation's
+      frame), it is opened at the nearest height in the frame that is a bond
+      clear of that, past it or nearer the row above; so is a row there that
+      goes down or takes a step in. Only where the frame has no such place,
+      or an arrow would be read otherwise from there, does it lie over it,
+      said as above. The scheme's own rows below go down by as
       much as the rows over them grew; words, a sign or a mark by a compound
       that goes to another row go with that. All else that lies below stays
       where it is, and gives way only to what then runs into it, as above:
@@ -6421,8 +6430,9 @@ All hover-based, as above.
     there with that row chosen, and goes out on the chemist's Enter alone;
     what cannot be read is said under the field in its own words, the words
     in it to be put right. Drawn just right of the words, or in the free
-    room nearest there, over nothing. The words stay as they are, and one
-    undo takes the drawing back.
+    room nearest there, over nothing; of words that lie in a conversation's
+    frame, in that frame, and outside it only where it has no room. The
+    words stay as they are, and one undo takes the drawing back.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
@@ -7641,7 +7651,7 @@ hundred some minutes, so a layout a person asked for has ten
   same two. A Clean-up and *Draw flat*, whose drawing stands on the page
   meanwhile, are said there from a second on: "Cleaning up…", "Drawing
   flat…" (`chem/useCleanUpUnderWay.ts`). As its words change, the line eases
-  to their width (`components/LayingPill`). One line a kind, and nothing twice:
+  to their width, as the other lines there do (`ui/CornerStack` `PillWords`). One line a kind, and nothing twice:
   what the field or a look-up's own card says is not said again
   (`layingOut.ts`).
 - *Stop lets it go, and says nothing more.* The page is as it was; a

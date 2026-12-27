@@ -200,15 +200,17 @@ export function useTiedSaying(
   return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, asked, about: shown && "ids" in tied ? (tied.lit ?? tied.ids) : NO_ATOMS, tells: telling != null };
 }
 
+/** One thing that failed: what was done (`at`: "save", "print"), and what is said of it. */
+export type FailedSaid = { at: string; text: string };
+
 /**
- * What Meno itself, or a program it runs, failed at last - a save, a print, a render, a copy -, in a line of its own (utils/alerts): it
- * stays, whatever is asked or said meanwhile, until the same (`at`: "save", "print") is done again and works (`works`), or its X puts it
- * away (`dismiss`).
+ * What Meno itself, or a program it runs, failed at - a save, a print, a render, a copy -, each in a line of its own (utils/alerts), the
+ * newest first: it stays, whatever is asked or said or fails meanwhile, until the same (`at`) is done again and works (`works`) - or fails
+ * again, its new words in its place - or its X puts it away (`dismiss`).
  */
-export function useFailedSaying(): { failed: string | null; sayFailed: (at: string, text: string) => void; works: (at: string) => void; dismiss: () => void } {
-  const [failed, setFailed] = useState<{ at: string; text: string } | null>(null);
-  const sayFailed = useCallback((at: string, text: string) => setFailed({ at, text }), []);
-  const works = useCallback((at: string) => setFailed((f) => (f?.at === at ? null : f)), []);
-  const dismiss = useCallback(() => setFailed(null), []);
-  return { failed: failed?.text ?? null, sayFailed, works, dismiss };
+export function useFailedSaying(): { failed: readonly FailedSaid[]; sayFailed: (at: string, text: string) => void; works: (at: string) => void; dismiss: (at: string) => void } {
+  const [failed, setFailed] = useState<readonly FailedSaid[]>([]);
+  const sayFailed = useCallback((at: string, text: string) => setFailed((all) => [{ at, text }, ...all.filter((f) => f.at !== at)]), []);
+  const works = useCallback((at: string) => setFailed((all) => (all.some((f) => f.at === at) ? all.filter((f) => f.at !== at) : all)), []);
+  return { failed, sayFailed, works, dismiss: works };
 }

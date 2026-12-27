@@ -5,6 +5,9 @@ import type { Drawn } from "../store/types";
 import { readRecord } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
 import { joinedSmiles, looksLikeSmiles } from "../utils/looksLikeSmiles";
+import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
+import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
+import { resolve } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
@@ -80,7 +83,11 @@ async function structureIn(
   const kind = (await kindOfFile("", text)) ?? (item.flavor === "mol" ? MENO_KINDS.mol : null);
   if (kind) return asKind(text, kind, "clipboard");
   const smiles = looksLikeSmiles(text) ? text.trim() : joinedSmiles(text);
-  return smiles ? arriving(smiles) : null;
+  if (!smiles) return null;
+  // (a name rather than a SMILES with a slip in it: said as Quick Add's field says it - but never of a name that field reads)
+  return arriving(smiles).catch((e: unknown) => {
+    throw e instanceof SmilesNotRead && readsAsName(smiles) && !resolve(smiles, "molecule").readings.length ? new Error(noCompoundSaid(smiles)) : e;
+  });
 }
 
 /** A calculation's output in a text (lib/calc/probe `outputKindIn`) - pasted, or a text's in the column - read as a file of its kind opened is, named as where it came from is (`from`: "Pasted text", the text's own name): its reader's, or, where only a plugin not added reads it, failing with what says which, by that name. */

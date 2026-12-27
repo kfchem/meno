@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { PillWords } from "../../../CornerStack";
 import { ArrivingPill, LayingSaid } from "./LayingPill";
 
 // Structures to come onto the page, said at its bottom right with the rest of what is under way (../../../CornerStack): in the one stack
@@ -18,9 +19,9 @@ describe("structures to come, said in the page corner's stack", () => {
   });
 
   it("eases to the width of new words: they are in the line as it is measured, the old taken out of it, in the pill they fade over", () => {
-    const [words] = (LayingSaid({ line }) as ReactElement<{ children: ReactElement<{ mode?: string; children: ReactElement }>[] }>).props.children;
-    expect(words.props.mode).toBe("popLayout");
-    expect(words.props.children.key).toBe(line.said);
+    const [words] = (LayingSaid({ line }) as ReactElement<{ children: ReactElement<{ children: string }>[] }>).props.children;
+    // (its words as every pill's are: ../../../CornerStack `PillWords`, whose own test holds how they change)
+    expect([words.type, words.props]).toEqual([PillWords, { children: line.said }]);
     expect(renderToString(<ArrivingPill line={line} />)).toMatch(/role="status" class="[^"]*\brelative\b/);
   });
 

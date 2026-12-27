@@ -30,7 +30,7 @@ const KINDS: Record<Kind, { goes: [by: string, back: string | null][]; stays: st
   // (of what was asked and could not be done: till the next thing is asked)
   asked: { goes: [["ask next", null], ["dismiss", null]], stays: ["undo", "delete", "edit elsewhere"] },
   // (of what Meno or a program failed at: till the same works)
-  failed: { goes: [["the same works", null], ["dismiss", null]], stays: ["ask next", "another works", "undo", "delete", "edit elsewhere", "say another"] },
+  failed: { goes: [["the same works", null], ["dismiss", null]], stays: ["ask next", "another works", "undo", "delete", "edit elsewhere", "say another", "another fails"] },
 };
 
 const PAGE = "Workspace.tsx";
@@ -103,7 +103,7 @@ async function page(kind: Kind) {
     now.tied = useTiedSaying(doc, said, setSaid);
     now.failing = useFailedSaying();
     now.put = setSaid;
-    now.lines = canvasAlerts({ failed: { text: now.failing.failed, dismiss: now.failing.dismiss }, chem: { text: now.tied.shown, dismiss: () => setSaid(null) } }).map((a) => a.text);
+    now.lines = canvasAlerts({ failed: { said: now.failing.failed, dismiss: now.failing.dismiss }, chem: { text: now.tied.shown, dismiss: () => setSaid(null) } }).map((a) => a.text);
     return null;
   }
   const none = () => undefined;
@@ -134,8 +134,9 @@ async function page(kind: Kind) {
     "ask next": () => now.tied!.asked(),
     "the same works": () => now.failing!.works("this"),
     "another works": () => now.failing!.works("that"),
+    "another fails": () => now.failing!.sayFailed("that", "Printing failed: no printer."),
     "say another": () => now.put!("Nothing in Pasted text reads as a structure."),
-    dismiss: () => (kind === "failed" ? now.failing!.dismiss() : now.put!(null)),
+    dismiss: () => (kind === "failed" ? now.failing!.dismiss("this") : now.put!(null)),
   };
   return { now, say, run: (name: string) => act(async () => acts[name]()) };
 }
@@ -169,6 +170,22 @@ describe("every notice goes with what it was said of", () => {
   it.each(NOTICES)("%s (%s)", async (words, kind, says, file = PAGE) => {
     expect(codeOf(file)).toContain(says);
     expect(await walk(words, kind)).toEqual([]);
+  });
+
+  it("two that failed are both said while both hold, the newer first: each goes as the same works, or by its own X, and failing again it has its new words alone", async () => {
+    const p = await page("failed");
+    const at = (act: (f: ReturnType<typeof useFailedSaying>) => void) => act(p.now.failing!);
+    const does = (f: Parameters<typeof at>[0]) => act(async () => at(f));
+    await does((f) => f.sayFailed("save a", "Save failed: the disk is full"));
+    await does((f) => f.sayFailed("copy", "Copy failed: refused"));
+    expect(p.now.lines).toEqual(["Copy failed: refused", "Save failed: the disk is full"]);
+    await does((f) => f.sayFailed("save a", "Save failed: no such folder"));
+    expect(p.now.lines).toEqual(["Save failed: no such folder", "Copy failed: refused"]);
+    await does((f) => f.works("copy"));
+    expect(p.now.lines).toEqual(["Save failed: no such folder"]);
+    await does((f) => f.sayFailed("print", "Printing failed: no printer"));
+    await does((f) => f.dismiss("save a"));
+    expect(p.now.lines).toEqual(["Printing failed: no printer"]);
   });
 
   it("the page says no words of another kind: each left untied is one of those above that go with the next thing asked", () => {

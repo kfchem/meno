@@ -20,7 +20,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { boxOfFrame, isColumn } from "../presenting/printFrames";
 import type { Arrow, Atom, Bond, Caption, EditorState, Slide } from "../store/types";
 import { arrowsAsLaid, wordsAsLaid } from "./arrowWords";
-import { clearedFor, isIn } from "./stepClear";
+import { clearedFor, isIn, keepsPlace } from "./stepClear";
 import { boxGap, middleOf, movedOn, partOf, stepPlace, within, type MovedOn, type Part, type StepPlace, type Thing } from "./stepGoing";
 import { captionBox } from "./thingBoxes";
 import { drawnStructureBox, neighbours, structureOf } from "./tiedCaptions";
@@ -111,10 +111,14 @@ export function roomWorked(st: EditorState, place: StepPlace, put: PutIn, { leve
     const edge = frame && pastEdge(frame, place, side, plain, moved, boxes);
     yield;
     if (frame && edge) {
-      // (what lies under the rows and is not of the scheme keeps its place, but for what they run into; as far under them as it was, where an arrow would be read otherwise then)
-      for (const asFar of [false, true]) {
-        const inThem = yield* inRows(st, frame, place, side, put, plain, moved, boxes, opts, asFar);
+      // (what lies under the rows and is not of the scheme keeps its place, but for what they run into; as far under them as it was, where an arrow would be read otherwise then;
+      //  and where it would be so either way with the rows clear of what stays, they stand over that)
+      let held = true;
+      for (const [asFar, clear] of [[false, true], [true, true], [false, false], [true, false]]) {
+        if (!clear && !held) break;
+        const inThem = yield* inRows(st, frame, place, side, put, plain, moved, boxes, opts, asFar, clear);
         yield;
+        if (clear) held = !!inThem?.held;
         const rows = inThem && (yield* cleared(inThem));
         if (rows && (yield* readAsBefore(st, place, put, rows, moved))) laid.set(side, rows);
         if (!rows || laid.has(side)) break;
@@ -215,10 +219,13 @@ const mayBreak = (st: EditorState, place: StepPlace, { parted, read }: MovedOn) 
 /**
  * The step put in with what no longer fits the frame on to the next row
  * (lib/chem/schemeRows `rowsFilled`): null where the row may not be broken so.
+ * `clear`: each row filled stands where it lies over nothing that keeps its
+ * place (./stepClear `keepsPlace`), in the frame, where it has such a place;
+ * `held`: whether there is anything that does.
  * `asFar`: all that lies below in the frame goes down by what the rows over it
  * grew, not the scheme's own rows alone.
  */
-function* inRows(st: EditorState, frame: Slide, place: StepPlace, side: Side, put: PutIn, plain: Laid, moved: MovedOn, boxes: Boxes, opts: LayoutOptions, asFar: boolean): Pieces<Laid | null> {
+function* inRows(st: EditorState, frame: Slide, place: StepPlace, side: Side, put: PutIn, plain: Laid, moved: MovedOn, boxes: Boxes, opts: LayoutOptions, asFar: boolean, clear: boolean): Pieces<(Laid & { held: boolean }) | null> {
   if (!mayBreak(st, place, moved)) return null;
   const { read } = moved;
   const { arrow, straight, row } = place;
@@ -292,7 +299,9 @@ function* inRows(st: EditorState, frame: Slide, place: StepPlace, side: Side, pu
   const between = rows.length > 1 ? whole.y0 - rows[1].top : hasRow(beneath) ? last.bottom - Math.max(...beneath.map((t) => boxes(t).y1)) : hasRow(over) ? Math.min(...over.map((t) => boxes(t).y0)) - whole.y1 : APART * NOMINAL_BOND_LENGTH;
   const gap = Math.min(Math.max(between, LEAST_GAP), MOST_APART * NOMINAL_BOND_LENGTH);
 
-  const filled = rowsFilled(rows, f.x1, gap, begun ? 0 : 1);
+  const floor = areaOf(st, frame).y0;
+  const stays = clear ? keepsPlace(st, place, moved, mine, boxes) : [];
+  const filled = rowsFilled(rows, f.x1, gap, begun ? 0 : 1, { stays, floor });
   if (!filled) return null;
   const [first, second] = [filled.steps[0][0], sum(plain.second, filled.steps[0][1])];
   const to: Laid["to"] = new Map();
@@ -307,10 +316,9 @@ function* inRows(st: EditorState, frame: Slide, place: StepPlace, side: Side, pu
     if (by.x || by.y) to.set(name(t.key), { thing: t.key, by });
   }
   const compound = shifted(plain.compound, first);
-  const floor = areaOf(st, frame).y0;
   const low = (b: RoomBox) => b.y0 < floor - EPS;
   const full = low(compound) || [...to.values()].some(({ thing, by }) => !low(boxOf(thing)) && low(shifted(boxOf(thing), by)));
-  return { to, first, second, compound, said: full ? [`The scheme now goes on below the ${isColumn(frame.paper) ? "column, over the frame under it" : `lower edge of the ${frameSaid(frame)}`}.`] : [] };
+  return { to, first, second, compound, held: stays.length > 0, said: full ? [`The scheme now goes on below the ${isColumn(frame.paper) ? "column, over the frame under it" : `lower edge of the ${frameSaid(frame)}`}.`] : [] };
 }
 
 /**

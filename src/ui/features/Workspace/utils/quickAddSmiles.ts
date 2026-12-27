@@ -31,7 +31,7 @@ import { templateDrawing, templateFormula, templateNamed } from "./templates";
  * near a catalytic cycle's line, it is put on the line, as one let go there
  * is (lib/chem/cycle). Never over what is there: where something is, in
  * the free room nearest; in a conversation's frame only where the pointer
- * was in it too (`pointerOf`; ./freePlace `freeRoomFor`) - and, put further off, brought into view where it is not
+ * was in it too, or the words it is drawn of lie in it (`askedBy`; ./freePlace `freeRoomFor`) - and, put further off, brought into view where it is not
  * seen whole. One step to undo, named `step`.
  * Whether it was put down.
  */
@@ -40,7 +40,7 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);
   if (inScheme(store, asked, drawn)) return true;
-  const shown = placedAt(st, asked.at, drawn, step, pointerOf(asked));
+  const shown = placedAt(st, asked.at, drawn, step, askedBy(asked));
   // (put further off, it is brought into view where it is not seen whole, as a conversation's frame is)
   if (shown) st.requestShow(shown);
   return true;
@@ -117,33 +117,41 @@ function arrivedAt(store: FoundStore, at: { x: number; y: number }, drawn: Model
  * `drawn` put down centred at `at`, as one step to undo: on a catalytic
  * cycle's line, where by it; over nothing - where something is there
  * already, in the free room nearest, in a conversation's frame only where
- * the chemist's `pointer` was in it too (./freePlace).
+ * the points the chemist asked for it by lie in it too (`by`; ./freePlace).
  * The box it went to, where that is not `at`, for the view to show it.
  */
-function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, step?: string, pointer: Pt | null = null) {
-  const { placed, shown } = placeFor(st, at, drawn, pointer);
+function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, step?: string, by: AskedBy = null) {
+  const { placed, shown } = placeFor(st, at, drawn, by);
   st.pasteModel(placed, step);
   return shown;
 }
 
 type Pt = { x: number; y: number };
 
+/** By what of the chemist's own a structure is asked for, which puts it in a conversation's frame that holds it: the pointer - and the place asked, too - or the words on the page it is drawn of, wherever beside them it would lie. */
+type AskedBy = { pointer: Pt } | { words: Pt } | null;
+
 /**
  * Where on the page the chemist had the pointer as `asked` was opened: where it was double-clicked; by Space pressed twice, the point
- * aimed at. None, where the pointer was not over the page, or over what it is aimed at - nor beside a text's words drawn (`given`).
+ * aimed at. Opened with a text's words, the middle of those (*Draw as structure*). None, where the pointer was not over the page, or
+ * over what it is aimed at.
  */
-const pointerOf = (asked: NonNullable<EditorState["quickAdd"]>): Pt | null => (asked.given !== undefined ? null : !asked.typed ? asked.at : asked.aim && "at" in asked.aim ? asked.aim.at : null);
+function askedBy(asked: NonNullable<EditorState["quickAdd"]>): AskedBy {
+  if (asked.given !== undefined) return asked.wordsAt ? { words: asked.wordsAt } : null;
+  if (!asked.typed) return { pointer: asked.at };
+  return asked.aim && "at" in asked.aim ? { pointer: asked.aim.at } : null;
+}
 
 /** Where `drawn` goes, put down centred at `at` (`placedAt`), and the box it goes to where that is not `at` - nothing put down. */
-function placeFor<D extends Drawn>(st: EditorState, at: { x: number; y: number }, drawn: D, pointer: Pt | null): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
+function placeFor<D extends Drawn>(st: EditorState, at: { x: number; y: number }, drawn: D, by: AskedBy): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
   const style = styleOf(st.docStyle);
   let placed = centredAt(drawn, at);
   const [thing] = st.cycles.length ? cycleThings(placed, [], style) : [];
-  const by = thing ? snapToCycles(st.cycles, thing.box) : null;
-  const target = by ? { x: at.x + by.x, y: at.y + by.y } : at;
-  if (by) placed = centredAt(drawn, target);
+  const line = thing ? snapToCycles(st.cycles, thing.box) : null;
+  const target = line ? { x: at.x + line.x, y: at.y + line.y } : at;
+  if (line) placed = centredAt(drawn, target);
   const foot = drawnFoot(placed, target, style);
-  const free = freeRoomFor(st, foot, target, style, pointer);
+  const free = freeRoomFor(st, foot, target, style, !by ? [] : "words" in by ? [by.words] : [target, by.pointer]);
   const moved = free.x !== target.x || free.y !== target.y;
   if (moved) placed = centredAt(drawn, free);
   return { placed, shown: moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null };
@@ -244,7 +252,7 @@ export function putDownGroup(store: { getState(): EditorState }, asked: EditorSt
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)
     const put = (drawn: Model) => {
       const now = store.getState();
-      const { placed, shown } = placeFor(now, aim.at, drawn, pointerOf(asked));
+      const { placed, shown } = placeFor(now, aim.at, drawn, askedBy(asked));
       now.pasteModel(placed, r.as === "ring" ? RING_STEP : GROUP_STEP);
       if (shown) now.requestShow(shown);
     };
@@ -300,7 +308,7 @@ export function putDownTemplate(store: { getState(): EditorState }, asked: Edito
   const aim = aimOf(asked);
   st.setQuickAdd(null);
   if (asked.over && inScheme(store, asked, drawing)) return true;
-  const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing, pointerOf(asked));
+  const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing, askedBy(asked));
   // (converted to this page's style where it was saved in another, as a paste is)
   st.pasteModel(placed, TEMPLATE_STEP);
   if (shown) st.requestShow(shown);

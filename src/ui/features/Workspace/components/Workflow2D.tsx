@@ -59,7 +59,7 @@ import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, resultsFrom } from "../workflow/earlierRuns";
 import { cardHighOf, exitsOf, howOf, inputsOf, kindInfo, optionsOf, optionsTaking } from "../workflow/kinds";
-import { cardFrameOf, exitStart } from "../workflow/place";
+import { cardFrameOf, exitStart, wiresPass } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
@@ -1774,7 +1774,8 @@ export default function Workflow2D() {
   // the wires: each drawn, and each step's to the set it made - each going round what it leaves and comes into, where it comes back (a step's card as it stands shut: where wires join it, look `wireCurve`)
   const cardFrame = (s: WorkflowStep): Frame => cardFrameOf(s);
   // (each set where the document has it, not where it is drawn on its way there: look `goneRound`)
-  const around: Frame[] = [...onPage, ...steps.map(cardFrame)];
+  // (and the cards of the questions steps left waiting, each under its step's card as it is drawn, and of sets' rows to check: workflow/place `wiresPass`)
+  const around: Frame[] = wiresPass(onPage, steps, new Map(askedList.map((q) => [q.step, q.y])), onPage.filter((b) => checks.get(b.id)?.waiting.length));
 
   // (each wire with the sets and cards near it, which it may go round, but the set `own` it leaves or comes into, and those as one number: worked out again only where it or they moved - look `goneRound`, `wireKey`)
   const endsNear = (p: Pt, q: Pt, e: Ends, own?: WorkflowSet): Ends => {

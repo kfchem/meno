@@ -10,19 +10,19 @@
  * itself as those do (./tiedSaying).
  */
 
-export type CanvasAlert = { key: "import" | "files" | "failed" | "chem"; text: string; tells?: true; dismiss: () => void };
+export type CanvasAlert = { key: "import" | "files" | `failed:${string}` | "chem"; text: string; tells?: true; dismiss: () => void };
 
-/** The lines to show, in this order: opening's, the file actions', what failed, the chemistry's - each that has something to say. */
+/** The lines to show, in this order: opening's, the file actions', what failed - each thing that did, as it is given: the newest first -, the chemistry's - each that has something to say. */
 export function canvasAlerts(said: {
   import?: { text: string; dismiss: () => void } | null;
   files?: { text: string | null; dismiss: () => void };
-  failed?: { text: string | null; dismiss: () => void };
+  failed?: { said: readonly { at: string; text: string }[]; dismiss: (at: string) => void };
   chem?: { text: string | null; tells?: boolean; dismiss: () => void };
 }): CanvasAlert[] {
   const out: CanvasAlert[] = [];
   if (said.import) out.push({ key: "import", ...said.import });
   if (said.files?.text) out.push({ key: "files", text: said.files.text, dismiss: said.files.dismiss });
-  if (said.failed?.text) out.push({ key: "failed", text: said.failed.text, dismiss: said.failed.dismiss });
+  for (const f of said.failed?.said ?? []) out.push({ key: `failed:${f.at}`, text: f.text, dismiss: () => said.failed!.dismiss(f.at) });
   if (said.chem?.text) out.push({ key: "chem", text: said.chem.text, ...(said.chem.tells ? { tells: true as const } : {}), dismiss: said.chem.dismiss });
   return out;
 }

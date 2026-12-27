@@ -119,7 +119,8 @@ The same holds for the exchange as it is saved and opened again.
     an arrow, a "+", a catalytic cycle, a chair, a Haworth ring, a Newman
     projection) and a step's card go in there. So does what is typed in
     Space's field, where the pointer and the place it goes to both lie in
-    the frame. It goes just there - or is moved the least that keeps the
+    the frame, and what *Draw as structure* makes of words that lie in the
+    frame, beside them. It goes just there - or is moved the least that keeps the
     whole of it in the frame, off the card, and clear of what is there
     (`utils/freePlace` `roomInFrame`). Where the frame has no room for it,
     it goes outside. The frame never grows by it.
@@ -139,11 +140,14 @@ The same holds for the exchange as it is saved and opened again.
     the person draws it or lets it go: a chain, a shape, an arrow led by a
     drag, an orbital, a table, brackets, an arrow between atoms or an
     electron-pushing one, and the pen's writing. A drop, or a paste with the pointer
-    in the frame, is the person's own and goes in. A structure so put stands
-    just where the pointer is, over what is there too, where the whole of it
-    then lies in the frame and off its card; else it is moved within the
-    frame, or goes outside, as one typed there does (`utils/freePlace`
-    `pointedPlace`), and the view eases to it. A card let go there
+    in the frame, is the person's own and goes in. What is so put - a
+    structure, words, a table, pictures, PDFs, texts (`utils/putRows`) - stands
+    just where the pointer is, where the whole of it then lies in the frame
+    and off its card, a structure over what is there too; else it is moved
+    within the frame, or goes outside, whole, as a structure typed there
+    does (`utils/freePlace` `pointedPlace`), and the view eases to it. Put
+    down beside a frame, it stands just there unless it would reach into
+    the frame; then it goes in the nearest free room clear of it. A card let go there
     with a wire goes in too - the exits' sets of a card put in either way go
     outside (workflow/model `withExits`) - and what the conversation itself puts down, its steps'
     exits with them. A step's result set that lies in or over a frame already

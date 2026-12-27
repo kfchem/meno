@@ -2435,7 +2435,7 @@ to be able to work with nothing going out at all.
   the page's (`ui/pageCorner.ts`), and what stands there is one stack
   (`ui/CornerStack.tsx`): at the bottom what a workspace says is under way
   - a structure made in 3D, atoms mapped, a copy made (`InCorner`,
-  `CornerPill`) - over it the notices and the network's cards, 8 px apart,
+  `CornerPill`, whose width eases as its words change: `PillWords`) - over it the notices and the network's cards, 8 px apart,
   each moving along as one under it comes or goes. A notice about one
   workspace (`ui/notices.ts` `of`, its tab) is shown while that is in
   front, and gone as it is closed. *Two kinds of notice*: what only tells -
@@ -2458,8 +2458,9 @@ to be able to work with nothing going out at all.
   a pasted text not read, no coordinates in a selection: the next paste,
   drop, file opened or structure typed or named lets go of it (`asked`), and
   nothing brings it back. (c) What Meno or a program it runs failed at - a
-  save, a print, a copy: in a line of its own, over which nothing else is
-  said, until the same works (`useFailedSaying`). `utils/noticeKinds.test`
+  save, a print, a copy: each in a line of its own, the newest first, over
+  which nothing else is said, until the same works, or fails again and is
+  said in its new words (`useFailedSaying`). `utils/noticeKinds.test`
   has every one by its kind. Nothing is placed there
   at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style

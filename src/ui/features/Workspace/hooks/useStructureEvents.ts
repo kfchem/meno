@@ -12,6 +12,7 @@ import { editorModelOf, openedPlace, processFileContent, type ProcessedFileResul
 import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
+import { putPdfs, putPictures, putSheets } from "../utils/putRows";
 import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
@@ -31,7 +32,6 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { styleOf } from "../../../../lib/chem/style";
 import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../utils/freePlace";
-import { textsPlace } from "../utils/textsPlace";
 import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
@@ -467,7 +467,7 @@ export function useStructureEvents(
     if (read.kind === "pdf") {
       // (held where it can be: refused, named with why)
       const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-      if (held.length) store.getState().addPdfs(held, at);
+      if (held.length) putPdfs(store, held, at);
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
@@ -477,7 +477,7 @@ export function useStructureEvents(
       try {
         const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
         if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
-        store.getState().addPictures([held], at);
+        putPictures(store, [held], at);
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);
@@ -521,11 +521,11 @@ export function useStructureEvents(
     }
   };
 
-  /** Texts held in the workspace, their sheets on the page about `at`, in clear room there (utils/textsPlace; `opened`: `at` the middle of the view), the last shown in its column - and said where no plugin added tells what they are. */
+  /** Texts held in the workspace, their sheets on the page about `at`, in clear room there (utils/putRows `putSheets`; `opened`: `at` the middle of the view), the last shown in its column - and said where no plugin added tells what they are. */
   const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void, opened = false) => {
     if (!texts.length) return;
     const held = texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) }));
-    store.getState().addTexts(held, textsPlace(store.getState(), held, at, opened));
+    putSheets(store, held, at, opened);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
     const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
