@@ -1,3 +1,5 @@
+import type { EditorState } from "./store/types";
+
 /**
  * Every card the canvas shows, by the name the Workspace keeps it under, and
  * whether it holds the view a menu moved for (menuRoom): one a menu's row
@@ -30,3 +32,9 @@ export type CardKind = keyof typeof cardsHoldView;
 export function holdingCardOpen(cards: Record<CardKind, unknown>): boolean {
   return (Object.keys(cardsHoldView) as CardKind[]).some((k) => cardsHoldView[k] && !!cards[k]);
 }
+
+/**
+ * Whether a menu open is shut for what is being written: an atom's label - a letter typed over the atom right-clicked -, or words a
+ * key began over the arrow right-clicked. The menu would stay open over them, its keys and theirs at odds.
+ */
+export const writingShutsMenu = (s: Pick<EditorState, "labelEdit" | "captionEdit">): boolean => s.labelEdit.active || s.captionEdit?.begun != null;

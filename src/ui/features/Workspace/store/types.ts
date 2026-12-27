@@ -2461,9 +2461,10 @@ export type EditorState = {
    * clear of it and of `clear` (lib/chem/cycle `wordsBeyond`) - the words,
    * kept, those of the cycle's arrow `branch`. `words`, words saved as they
    * were being written (Ctrl/Cmd+S) and written on: what they hold, their
-   * caret and what can be undone of them.
+   * caret and what can be undone of them. `begun`, the letter typed with
+   * an arrow chosen that opened new ones: in them already, typed on after.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; begun?: string; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;

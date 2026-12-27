@@ -38,6 +38,28 @@ export function labelKey(e: KeyLike): string | null {
   return null;
 }
 
+/** The signs on a key of their own wherever an input method for Chinese, Japanese or Korean is used, by the key. */
+const SIGN_KEYS: Readonly<Record<string, string>> = { Minus: "-", Comma: ",", Period: ".", Slash: "/", NumpadSubtract: "-", NumpadAdd: "+", NumpadDecimal: ".", NumpadDivide: "/", NumpadMultiply: "*" };
+
+/**
+ * What a key pressed with a reaction arrow chosen starts its words with (./wordsTyped `begunOver`), or null: the letter a label
+ * would start with (`labelKey`), or any other letter, a digit or a sign - never a space. An input method's key is again the one
+ * the hand pressed: a letter, a capital with Shift; a digit or a sign by its key - with Shift, where keyboards differ, by what it
+ * gives, if that is a sign.
+ */
+export function wordsKey(e: KeyLike & { shiftKey?: boolean }): string | null {
+  const ime = e.isComposing || e.keyCode === 229;
+  const letter = labelKey(e);
+  if (letter) return ime && e.shiftKey ? letter.toUpperCase() : letter;
+  const one = e.key && [...e.key].length === 1 ? e.key : "";
+  if (!ime) return /[\p{L}\p{N}\p{P}\p{S}]/u.test(one) ? one : null;
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code ?? "")?.[1];
+  if (!e.shiftKey && (digit || SIGN_KEYS[e.code ?? ""])) return digit ?? SIGN_KEYS[e.code!];
+  // (a full-width sign as the ordinary one)
+  const given = one.normalize("NFKC");
+  return /^[!-/:-@[-`{-~]$/.test(given) ? given : null;
+}
+
 /**
  * What a label reads as (lib/chem/smartLabel `Reading`): an element - with
  * its H, its charge, its mass number - or a charge alone, an Rgroup, or

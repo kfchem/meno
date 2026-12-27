@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelKey, labelReading, labelTextOf, readLabel } from "./labelTyping";
+import { labelKey, labelReading, labelTextOf, readLabel, wordsKey } from "./labelTyping";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { ELEMENTS } from "../../../../lib/chem/elements";
 
@@ -19,6 +19,24 @@ describe("labelKey", () => {
     expect(labelKey({ key: "1", code: "Digit1", keyCode: 49 })).toBeNull();
     expect(labelKey({ key: "Enter", code: "Enter", keyCode: 13 })).toBeNull();
     expect(labelKey({ key: "Process", code: "Digit1", keyCode: 229 })).toBeNull();
+  });
+});
+
+describe("wordsKey", () => {
+  it("starts words with a letter, a digit or a sign, as typed - with no space and no key that writes nothing", () => {
+    for (const key of ["r", "K", "8", "1", "(", "-", "+", "\u03b1", "\u00b0", "\u00e9", "\u5BA4"]) expect(wordsKey({ key, keyCode: 65 })).toBe(key);
+    for (const key of [" ", "\u3000", "", "Enter", "Delete", "Dead", "F5", "Process"]) expect(wordsKey({ key, keyCode: 65 })).toBeNull();
+  });
+
+  it("takes the key pressed with an input method on: a letter, a capital with Shift, a digit, a sign with a key of its own", () => {
+    const ime = (code: string, key = "Process", shiftKey = false) => wordsKey({ key, code, shiftKey, keyCode: 229 });
+    expect([ime("KeyR"), ime("KeyK", "Process", true), ime("KeyA", "\u3042")]).toEqual(["r", "K", "a"]);
+    expect([ime("Digit8"), ime("Numpad0"), ime("Digit1", "\u306c")]).toEqual(["8", "0", "1"]);
+    expect([ime("Minus", "\u30fc"), ime("Comma"), ime("NumpadSubtract")]).toEqual(["-", ",", "-"]);
+    // (with Shift, by what it gives: where a bracket is differs from keyboard to keyboard)
+    expect([ime("Digit8", "\uff08", true), ime("Digit9", "(", true), ime("Digit8", "Process", true)]).toEqual(["(", "(", null]);
+    expect([ime("Space", "\u3000"), ime("Enter"), ime("ArrowLeft")]).toEqual([null, null, null]);
+    expect(wordsKey({ key: "Process", code: "Digit8", isComposing: true })).toBe("8");
   });
 });
 

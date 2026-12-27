@@ -1913,6 +1913,28 @@ field, and what it reads a text as, are the same.
   page as they are meant*): 60dc is 60 °C.
 - *Add text*, on the arrow's own menu under *Add a head* and *Add a
   reaction step*, opens the caret over it.
+- **Typed with the arrow chosen** (the maintainer, 2026-12-27; `begunOver`),
+  as a letter typed with an atom chosen is its label: with one reaction
+  arrow chosen and nothing else, a letter, a digit or a sign opens the words
+  *Add text* opens, what was typed in them already, and they are written on,
+  kept and let go as those are. New words, then, beyond any the arrow has on
+  that side, never on them nor on in them (`captionPlace`); of several
+  heads, by the rule above, the pointer's place read as the key is pressed.
+  Begun past the canvas's edge, the view eases to their caret, as for a
+  label. The key is heard where a label's is (`LabelTyping2D`), and read as
+  a label's is with an input method on, by the key pressed (`wordsKey`): R
+  is r, a capital with Shift, and a digit or a sign that has a key of its
+  own is that; one typed with Shift is what the input method gives, and
+  where it says nothing, nothing.
+  Keys with a meaning of their own keep it: Space, twice for the field;
+  Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or Alt;
+  with the pointer on an atom, a letter, which is that atom's label, and
+  + and -, its charge; with it on an atom or a bond, 1, 2 and 3 (*Bond
+  keys*). A key held down begins words once. Nothing is begun with
+  more than the arrow chosen, nor over a dipole arrow, which is drawn by a
+  molecule, an electron-pushing arrow or one between atoms; nor with a
+  field or Quick Add open, the pen in hand, a gesture under way, or in a
+  talk, whose keys are its own. A menu open shuts, as for a label.
 
 **The hydrogens an atom carries that are not drawn** are counted by the
 lowest valence its element takes at or above its bonds to non-metals, as
@@ -3810,7 +3832,9 @@ All hover-based, as above.
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take
-    it - bonds, words or a picture selected with them have none - and the
+    it - bonds, words or a picture selected with them have none; with a
+    reaction arrow chosen alone and the pointer on no atom, what is typed is
+    words over the arrow (*Words typed in the field*) - and the
     keys that already mean something - Delete, + and -, the bond keys - mean
     it still. A bond selected alone is not its atoms selected (*Selecting*),
     and a letter typed never goes to a bond's two atoms (the maintainer,

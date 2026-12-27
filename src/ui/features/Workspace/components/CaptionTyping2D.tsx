@@ -8,7 +8,8 @@
  * column's texts are typed through (TextEditor/typingField), kept out of
  * sight and laid at the caret, so that the IME's candidates show there.
  *
- * Where they stand - or, new, where Quick Add or the menu was opened. A
+ * Where they stand - or, new, where Quick Add or the menu was opened, or
+ * over the arrow chosen as a letter was typed (LabelTyping2D). A
  * click among them puts the caret, two select a word, three a line, a drag
  * selects on - the click or the drag that opened them counted among those.
  * Enter keeps them, Shift+Enter starts another line - in a list, its next
@@ -108,6 +109,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (saved as they were being written: written on as they were)
     const e = edit.words ?? new (caption?.grid ? TableEditor : WordsEditor)(caption?.text ?? "", caption?.marks);
     e.smart = () => useAppSettings.getState().words.smart;
+    // (begun by a key pressed with an arrow chosen: what it gave typed in them already - utils/wordsTyped `begunOver`)
+    if (edit.begun) e.replaceSelection(edit.begun);
     return e;
   });
   const field = useRef<TypingField | null>(null);
@@ -217,8 +220,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     measure: (t: string) => measured(font, t),
   };
 
-  // (written past the canvas's edge: the view eased along - and back, let go)
-  const toWrite = useRoomToWrite(ed, !left);
+  // (written past the canvas's edge, or begun there by a key: the view eased along - and back, let go)
+  const toWrite = useRoomToWrite(ed, !left, edit.begun != null);
 
   /** Kept, or let go - once: drawn on as their caption now is, until its own are drawn. */
   const finish = (keep: boolean) => {

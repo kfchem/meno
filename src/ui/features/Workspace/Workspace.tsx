@@ -17,7 +17,7 @@ import { Canvas } from "@react-three/fiber";
 import { Vector3 } from "three";
 import type { MenuAnchor } from "./useMenuAt";
 import { menuHolds } from "./menuRoom";
-import { holdingCardOpen } from "./menuCards";
+import { holdingCardOpen, writingShutsMenu } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
 import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
 import { anySelected, selectedOf } from "./store/slices/selectionSlice";
@@ -1558,12 +1558,11 @@ function WorkspaceContent({
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
   }, [talking, letChainsGo]);
-  // (a label begun - a letter typed over the atom right-clicked - shuts the menu: the label is
-  // being written, and the menu would stay open over it, its keys and the label's at odds)
-  const labelBegun = useEditor((s) => s.labelEdit.active);
+  // (a label, or words over an arrow, begun by a letter typed shuts the menu: ./menuCards)
+  const writingBegun = useEditor(writingShutsMenu);
   useEffect(() => {
-    if (labelBegun) setMenu(null);
-  }, [labelBegun]);
+    if (writingBegun) setMenu(null);
+  }, [writingBegun]);
   // and what a double-click on empty space can put down there (QuickAdd)
   const quickAdd = useEditor((s) => s.quickAdd);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
