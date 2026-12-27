@@ -6,6 +6,7 @@ import type { Model } from "../store/types";
 import { CORE_MOST_ATOMS_OFF } from "../../../../lib/layout/morph";
 import { sharedAsked, sharedIn } from "./atomsShared";
 import { drawnFromSmiles } from "./smilesDrawn";
+import { measured } from "../../../../testing/timeouts";
 
 const bench = JSON.parse(readFileSync("scripts/layout/molecules.json", "utf8")).molecules as { name: string; smiles?: string }[];
 const known = (name: string) => bench.find((m) => m.name === name)!.smiles!;
@@ -77,7 +78,7 @@ describe("a step of a synthesis on a large molecule", () => {
     const [a, b] = [drawnFromSmiles(from), drawnFromSmiles(to)];
     const other = { atoms: by.atoms, broken: by.made, made: by.broken };
     expect([seen(a, b), seen(a, turned(b)), seen(b, a), seen(turned(b), a)]).toEqual([by, by, other, other]);
-  }, 30_000);
+  }, measured(2200));
 
   it("a copy with a group taken off, turned by a right angle: every atom left is itself, a ring's too", () => {
     for (const [smiles, of] of [
