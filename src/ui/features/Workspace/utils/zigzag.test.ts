@@ -3,7 +3,8 @@
  * way the chain lies. Known answer: in a zigzag each atom's bond on lies on the other side of the bond before it from the one that came to it.
  */
 import { describe, expect, it } from "vitest";
-import { emptyWorkspaceDocument, joinGroup, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, emptyWorkspaceDocument, joinGroup, type WorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import { abbreviationStructure, smilesGroup } from "../../../../lib/chem/abbreviations";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identityOfDrawn } from "../chem/identityOf";
@@ -64,5 +65,37 @@ describe("a group typed on the end of a chain", () => {
     const other = key(drawnFromSmiles("CCCCN[C@H](C)C(=O)O") as Model);
     expect(known).not.toBe(other);
     for (const { end, up, turn } of ENDS) expect(key(joinGroup(docOf(chain(4, up, turn)), end, smilesGroup("*N[C@@H](C)C(=O)O") as Group).model), `${end} ${up} ${turn}`).toBe(known);
+  });
+});
+
+/** `m` with the label `text` on a bond going on from its end atom `end` in the zigzag, drawn out by *Expand abbreviation*: the label's atom is 9. */
+function drawnOut(m: Model, end: number, text: string): Model {
+  const [from, before] = [end, end === 1 ? 2 : 3].map((id) => m.atoms.find((a) => a.id === id)!);
+  const far = m.atoms.find((a) => a.id === (end === 1 ? 3 : 2))!;
+  // (as far on as the bond before the end's is: the zigzag's own next corner)
+  const at = { x: from.x + before.x - far.x, y: from.y + before.y - far.y };
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  store.getState().replaceModel({ atoms: [...m.atoms, { id: 9, ...at, r: 0.9, el: text }], bonds: [...m.bonds, { id: 30, a: end, b: 9, order: 1, stereo: "none" }] });
+  store.getState().expandAbbreviation(9);
+  return store.getState().model;
+}
+
+describe("a label on the end of a chain, drawn out by its menu", () => {
+  it.each([["OMe", "C"], ["OEt", "C"], ["NHMe", "C"], ["SMe", "C"], ["CO2Me", "O"], ["CO2Et", "O"], ["OTBS", "Si"], ["Ac", "C"]])("%s goes on in its zigzag as it does typed there, at both ends, up and down, each way round", (text, on) => {
+    for (const { end, up, turn } of ENDS) {
+      const out = drawnOut(chain(4, up, turn), end, text);
+      const said = `${text} at ${end}, ${up ? "up" : "down"}, ${turn}`;
+      const beyond = nextTo(out, 9).filter((x) => x !== end && out.atoms.find((a) => a.id === x)!.el === on);
+      const next = beyond.find((x) => nextTo(out, x).length > 1) ?? beyond[0];
+      const [before, after] = [side(out, end, 9, end === 1 ? 2 : 3), side(out, end, 9, next)];
+      expect(Math.abs(after), said).toBeGreaterThan(0.7);
+      expect(Math.sign(after), said).toBe(-Math.sign(before));
+    }
+  });
+
+  it("is as it was laid out where no chain of its own leads on: CF3, NMe2, phenyl", () => {
+    for (const [text, bonds] of [["CF3", 4], ["NMe2", 3], ["Ph", 3]] as const) expect(nextTo(drawnOut(chain(4, true), 4, text), 9).length, text).toBe(bonds);
   });
 });

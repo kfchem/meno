@@ -167,3 +167,20 @@ describe("what molecules in 3D made from drawings keep clear of", () => {
     expect(below.at.map((ps) => ps[0].y < 0)).toEqual([true, true]);
   });
 });
+
+describe("a drawing's labels measured by the part of it they need", () => {
+  it("reach as they do in the whole of it: CHPh in a chain, in two lines by the bonds two atoms off", () => {
+    const L = NOMINAL_BOND_LENGTH;
+    const model = {
+      atoms: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, x: i * L * Math.cos(Math.PI / 6), y: (i % 2) * (L / 2), r: 0.9, el: i === 2 ? "CHPh" : "C" })),
+      bonds: [0, 1, 2, 3, 4, 5].map((i) => ({ id: 20 + i, a: i + 1, b: i + 2, order: 1 as const, stereo: "none" as const })),
+    };
+    const style = styleOf({ preset: "meno", changes: {} });
+    const [box] = labelBoxes(model, style);
+    // (its second line is under the first)
+    expect(box.y0).toBeLessThan(-0.5 * L);
+    expect(labelBoxes(labelledPart(model), style)).toEqual([box]);
+    // (and not the whole chain is taken)
+    expect(labelledPart(model).atoms.map((a) => a.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+});

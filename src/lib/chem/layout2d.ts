@@ -17,7 +17,7 @@ import {
 } from "./molecule";
 import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { chargeWritten, ionsBeside } from "./chargeWritten";
-import { chargedEnd, ionsFromBond, minusBeyond, readsFromFirst } from "./labelOnBonds";
+import { chargedEnd, ionsFromBond, minusBeyond, readBetween, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2878,12 +2878,14 @@ function withoutCharge(units: readonly string[], sign: string): string[] {
 /** A charge as `labelRuns` sets it: the sign raised, a minus as the minus sign. */
 const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), sup: true });
 
-/** How far from a bond's middle line a label's charge is kept: half the line's width and a little, a double or triple bond's other lines besides, a bold near edge's own width. */
-function chargeRoom(opts: LayoutOptions, w: { order: number; bold?: boolean }): number {
-  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
+/** How far a bond's ink reaches from its middle line: half the line's width, a double or triple bond's other lines besides, a bold near edge's own width. */
+function lineReach(opts: LayoutOptions, w: { order: number; bold?: boolean }): number {
   const more = w.order >= 3 ? outermost({ order: 3, quadruple: w.order > 3 }) * (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0;
-  return gap + more + (w.bold ? Math.max(0, (opts.boldWidthPx ?? (opts.wedgeWidthPx * 2) / 3) - opts.lineWidthPx) / 2 : 0);
+  return opts.lineWidthPx * 0.5 + more + (w.bold ? Math.max(0, (opts.boldWidthPx ?? (opts.wedgeWidthPx * 2) / 3) - opts.lineWidthPx) / 2 : 0);
 }
+
+/** How far from a bond's middle line a label's charge is kept: as far as its ink reaches (`lineReach`), and a little. */
+const chargeRoom = (opts: LayoutOptions, w: { order: number; bold?: boolean }): number => lineReach(opts, w) + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
 
 /** A bond near an atom that is none of its own - a ring's edge its label's charge would run into - from end to end. */
 type OtherBond = { p: Vec2; q: Vec2; order: number; bold: boolean };
@@ -3196,6 +3198,22 @@ function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[
   return out;
 }
 
+/** The element a label is written from, where more follows it: the C of CHPh and CO2Me, the N of NiPr, the Si of SiMe2; null for a name of its own (Boc, Ph). */
+function symbolFirst(el: string): string | null {
+  if (readsAsResidue(el)) return null;
+  const first = (readUnits(el) ?? labelUnits(el))[0];
+  return first !== el && ELEMENT_SYMBOLS.has(first) ? first : null;
+}
+
+/** Whether a line from `p` to `q` comes within `room` of a letter's convex outline `hull`, or runs over it. */
+function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): boolean {
+  if (offLetter(p, hull) < room || offLetter(q, hull) < room || hull.some((c) => offLine(c, p, q) < room)) return true;
+  const side = hull.map((c) => vcross(vsub(q, p), vsub(c, p)));
+  const along = hull.map((c) => vdot(vsub(q, p), vsub(c, p)));
+  // (across it from edge to edge, no corner near: its corners on both sides of the line, between the line's ends)
+  return side.some((v) => v > 0) && side.some((v) => v < 0) && along.some((v) => v > 0) && along.some((v) => v < vdot(vsub(q, p), vsub(q, p)));
+}
+
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
 
@@ -3241,8 +3259,8 @@ export function buildTextLabels(
   // and which have a bond leaving close to straight out to the side
   const straightLeft = new Set<number>();
   const straightRight = new Set<number>();
-  // each bond out of each atom, as a direction and a length
-  const ways = new Map<number, { dir: Vec2; len: number; order: number }[]>();
+  // each bond out of each atom, as a direction and a length, and the atom it leads to
+  const ways = new Map<number, { dir: Vec2; len: number; order: number; to: number }[]>();
   const note = (i: number, j: number, order: number) => {
     bonded.add(i);
     const from = atoms[i];
@@ -3251,7 +3269,7 @@ export function buildTextLabels(
     // (asked only of an atom something is written at: its label, or its charge or radical beside it)
     if (!from.charge && !from.radical && !showsLabel(from, opts)) return;
     const d = vnorm(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y }));
-    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order };
+    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order, to: j };
     const here = ways.get(i);
     if (here) here.push(way);
     else ways.set(i, [way]);
@@ -3319,6 +3337,52 @@ export function buildTextLabels(
       );
   // (as far as a charge set beside a label of a few letters can reach)
   const othersOf = otherBondsOf(atoms, bonds, 4 * opts.fontPx);
+  /** The line of its own a label between bonds on both sides of it has beside its symbol: over it or under it, on the side further from every bond; where neither is, as the bonds lean. */
+  const lineBetween = (i: number): "above" | "below" => {
+    const rise = Math.max(...(ways.get(i) ?? []).map((w) => w.dir.y));
+    const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
+    return rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : (away.get(i)?.y ?? 0) >= 0 ? "below" : "above";
+  };
+  // (each atom's bonds, read the first time a label asks for them)
+  let bondsAt: Map<number, Bond[]> | null = null;
+  /**
+   * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - between bonds on both sides of it: its row where that lies clear of
+   * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
+   * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
+   */
+  const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
+    const here = ways.get(i) ?? [];
+    if (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || sideOf(a, i) || rowClearer(here.map((w) => w.dir))) return row;
+    const symbol = symbolFirst(a.el);
+    const [runs, k] = [row.runs!, row.anchorRun!];
+    const first = runs[k];
+    if (!symbol || !first.text.startsWith(symbol) || (first.text === symbol && k === runs.length - 1)) return row;
+    if (readBetween(a, here.map((w) => ({ ...w.dir, order: w.order, to: atoms[w.to] })))) return row;
+    bondsAt ??= bondsByAtom(bonds);
+    const at = bondsAt;
+    // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far half of what is always seen)
+    const lines = here.flatMap((w): OtherBond[] => {
+      const to = atoms[w.to];
+      const seen = (w.len * BOND_SEEN_LEAST) / 2;
+      const on = at.get(w.to)!.filter((b) => b.a1 !== i && b.a2 !== i && atoms[b.a1] && atoms[b.a2]);
+      return [
+        { p: { x: to.x - w.dir.x * seen, y: to.y - w.dir.y * seen }, q: to, order: w.order, bold: false },
+        ...on.map((b) => ({ p: atoms[b.a1], q: atoms[b.a2], order: b.order ?? 1, bold: b.display === "bold" || b.display === "wedge" })),
+      ];
+    });
+    const set = labelSetOf(opts);
+    const met = (t: TextItem) => {
+      const hulls = labelHulls(t, opts.fontPx, set, false);
+      // (a row alike at a peak and in a valley, though a count hangs lower than its letters rise: the CF2 of a chain)
+      const letters = (t.stack ? [1] : [1, -1]).flatMap((up) => hulls.map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + up * p.y }))));
+      return lines.filter((l) => letters.some((hull) => lineOnLetter(l.p, l.q, hull, lineReach(opts, l)))).length;
+    };
+    const onRow = met(row);
+    if (!onRow) return row;
+    const rest = first.text.slice(symbol.length);
+    const stacked: TextItem = { ...row, runs: [...runs.slice(0, k), { ...first, text: symbol }, ...(rest ? [{ ...first, text: rest }] : []), ...runs.slice(k + 1)], stack: lineBetween(i), ...centred };
+    return met(stacked) < onRow ? stacked : row;
+  };
   let out: TextItem[] = [];
   const charged: Charged[] = [];
   for (let i = 0; i < atoms.length; i++) {
@@ -3424,6 +3488,8 @@ export function buildTextLabels(
       (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const circles = opts.circleCharges !== false;
+    const centreSymbol =
+      (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
     const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
     if (special) {
       // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, or plain where the style has none,
@@ -3435,7 +3501,7 @@ export function buildTextLabels(
       const own = written.filter((_, k) => ofAtom(k));
       const at = special.chargeAt ?? written.length;
       const runs = [...(at ? [] : tail), ...head, ...written.slice(0, at), ...(at ? tail : []), ...written.slice(at)];
-      push({
+      const row: TextItem = {
         x: a.x,
         y: a.y,
         text: runs.map((r) => r.text).join(""),
@@ -3443,12 +3509,11 @@ export function buildTextLabels(
         runs,
         anchorRun: head.length + special.anchor + (at <= special.anchor ? tail.length : 0),
         atom: i,
-      }, [...tail, ...own]);
+      };
+      push(offTheBonds(row, a, i, centreSymbol), [...tail, ...own]);
       continue;
     }
     const h = hydrogensAt(a, i);
-    const centreSymbol =
-      (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
     if (h <= 0) {
       const runs = [...head, { text: a.el }, ...tail];
       push({
@@ -3489,9 +3554,7 @@ export function buildTextLabels(
     const setStack = side === "above" || side === "below" ? side : undefined;
     const setRow = side === "left" || side === "right";
     if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {
-      const rise = Math.max(...(ways.get(i) ?? []).map((w) => w.dir.y));
-      const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
-      const stack = setStack ?? (rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : toward.y >= 0 ? "below" : "above");
+      const stack = setStack ?? lineBetween(i);
       const runs = [...head, { text: a.el }, ...tail, ...hydrogens];
       push({
         x: a.x,

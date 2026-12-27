@@ -2827,8 +2827,19 @@ where its N is at the bond and it shows an isocyanide, the atom is unsure
 and says it may be one. ONO2 left of its bond is read outward from it,
 O-O-N=O, and the atom says it may be a nitrate (written on that side, a
 nitrate is O2NO). A file's alias is a name, not its display,
-and is read as written on either side. On a bond within 35
-degrees of upright it may be read either way, and is read the way with
+and is read as written on either side. An atom written with what it
+carries - CHPh, CMe2, NBoc, SO2 - between bonds on both sides of it, whose
+row would lie over a bond of the atoms beside it, is drawn in two lines, as
+a CH2's H are (IUPAC GR-2.1.7): the symbol on its atom, the rest under it
+in a valley and over it at a peak (`lib/chem/layout2d` `offTheBonds`),
+measured by the letters of the style it is drawn in. Its atom and its bonds
+stay where they are, and a row that lies on none stays a row, as NMe does
+in a chain and NBoc at a ring's foot. The layout reckons the row where it
+lays such a label; Clean-up draws most of them out. A piece of a chain,
+OCH2O or CONH, is always a row: its last atom has the bond at the row's
+end, so that only its two neighbours moved apart, or the piece drawn out,
+as Clean-up does, keeps its letters off the bonds. On a bond within 35
+degrees of upright a name may be read either way, and is read the way with
 more room - a chemist writes taxol's C4 acetate OAc or AcO under the ring
 as there is space - the usual way where both have as much; the drawing
 reads it as the layout reckoned it. Its letters running into an atom, a
