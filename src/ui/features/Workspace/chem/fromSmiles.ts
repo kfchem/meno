@@ -277,6 +277,8 @@ export type StereoOpen = {
   ends?: number;
   /** The stereocentres, by their place in the structure's atoms (the plugin's block lists them in the order of the drawing's own). */
   at?: readonly number[];
+  /** Of several structures counted together, those that leave any open, by their places among them (utils/smilesListDrawn). */
+  of?: readonly number[];
 };
 
 /**

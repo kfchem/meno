@@ -46,7 +46,7 @@ import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState } from "./store/types";
 import type { Property } from "../../../lib/entry";
-import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordNumber, structureInputOf } from "./workflow/entries";
+import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordName, recordNumber, structureInputOf } from "./workflow/entries";
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { sayOfWorkspace } from "../../notices";
@@ -331,10 +331,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const ids = "ids" in r ? new Set(r.ids) : null;
     const one = "model" in r ? r.model : { ...loose, atoms: loose.atoms.filter((a) => ids!.has(a.id)), bonds: loose.bonds.filter((b) => ids!.has(b.a) && ids!.has(b.b)) };
     const number = recordNumber(r.record);
-    // (a structure a step numbered titled with that number; a PDF's compound with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
+    // (a structure with a name of its own - a list pasted gave it - titled with it; one a step numbered, with that number; a PDF's compound with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
     const sources = r.record.sources;
     const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
-    return { own: sources?.length ? compoundTitle(sources) : number == null ? undefined : `${title} ${number}`, as: (title) => writeMolfile(forFlatReaders(one), { title, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n" };
+    return { own: sources?.length ? compoundTitle(sources) : (recordName(r.record) ?? (number == null ? undefined : `${title} ${number}`)), as: (title) => writeMolfile(forFlatReaders(one), { title, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n" };
   });
   const ofOwn = own.map((ids): Written => ({ as: (title) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n" }));
   const all: Written[] = [

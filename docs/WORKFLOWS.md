@@ -2118,7 +2118,9 @@ page's tip over them says both whole (pageGl/frameParts `tabInside`).
   how many in their frame, as they did; they are drawn one at a time by a
   later change.
 
-*Open as a table*, on the set's menu or in the line of its tab, reads them in
+*Open as a table*, on the set's menu or in the line of its tab - and on the
+menu of two compounds or more chosen, all drawn or all in 3D, under *Use as
+input*, whose set it makes in the same press (`tableOfFrame`) -, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
 set is (2026-10-21) - of a small set laid out on the page as of one held
 off it. The column opens as wide as the table's columns are, up to three
@@ -5245,7 +5247,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   (`structure`): the number its record carries where every one carries
   one (an *Enumerate*'s), else its place from 1, never the two mixed - what
   a chart takes across to plot a value for each structure, a value a
-  record holds by that name said apart as `structure (record)` (2026-11-06); its SMILES as the step that made it
+  record holds by that name said apart as `structure (record)` (2026-11-06),
+  and in the column on the page a column only where any row's is not its
+  place; its SMILES as the step that made it
   gave it (`SMILES (record)`, `smiles` on its record, its stereo with it),
   where any did; its SMILES as Meno writes it from the drawing (`SMILES
   (drawing)`: Kekulé; a label that stands for a group written as the
@@ -5314,7 +5318,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   since: its properties were for the structure before the edit", or "read
   otherwise since: as C10H10Fe now, C10H12Fe then" where an earlier version
   worked a value of it out of another reading of it (`Property.anew`), never
-  finished then (`drawnAsEntry`, the record's `stale`); why it was set
+  finished then (`drawnAsEntry`, the record's `stale`). In the column on
+  the page a structure no step made or judged has no state to tell - its
+  cell is empty, and where that is so of every row there is no such column
+  (`structuresTableSeen`), as an SD file's record says no `State` then; a
+  chart and a Filter take it as finished. Then why it was set
   aside, where any was; then each value its record holds, under its own
   name, a number's with its unit - those of the structure it was made
   from as named (`made_from.nll`), an *Enumerate*'s `number` and

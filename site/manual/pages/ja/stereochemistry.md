@@ -46,7 +46,7 @@ R・S、E・Zの表示を選んでも記号が決まらない原子や二重結�
 - 「No R or S: the structure is too large to work it out.」
 - 「No R or S: it was not worked out in time.」：時間内に決まらなかった場合です。構造式を変更すると、もう一度調べます。
 
-名称で配置した構造式や、SMILESを入力または貼り付けて読み込んだ構造式に未指定の立体配置がある場合は、キャンバス（ワークスペースの作業領域）に配置された後に「1 stereocentre not specified」のような通知が表示されます。構造式の配置を取り消すか、構造式を削除または変更すると、通知は消えます。非常に大きな構造式では、「Whether it leaves any stereochemistry open was not worked out.」と表示されることがあります。その場合は、未指定の立体配置がないかをご自身で確認してください。
+名称で配置した構造式や、SMILESを入力または貼り付けて読み込んだ構造式に未指定の立体配置がある場合は、キャンバス（ワークスペースの作業領域）に配置された後に「1 stereocentre not specified」のような通知が表示されます。一覧を貼り付けた場合は、該当する構造式の名前（名前がなければセットの中での番号）も示されます。構造式の配置を取り消すか、構造式を削除または変更すると、通知は消えます。非常に大きな構造式では、「Whether it leaves any stereochemistry open was not worked out.」と表示されることがあります。その場合は、未指定の立体配置がないかをご自身で確認してください。
 
 鏡像でEとZが入れ替わる二重結合では、ポインターを合わせるとその旨が「This Z becomes E in the mirror image: the two groups at one of its ends are mirror images of each other.」と表示されます。
 

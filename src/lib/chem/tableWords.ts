@@ -291,6 +291,12 @@ export function tableLaid(c: Pick<Words, "text" | "marks" | "align" | "lines"> &
   return laid;
 }
 
+/** How many of a table's `rows` are its head, a line under them: one unless it says, none where it has no row beneath. */
+export function headOf(grid: WordsGrid | undefined, rows: number): number {
+  const head = grid?.head ?? 1;
+  return head < rows ? head : 0;
+}
+
 /** The lines of a table whose columns' and rows' edges are `xs` and `ys`. */
 function rulesOf(xs: readonly number[], ys: readonly number[], grid: WordsGrid): Rule[] {
   const lines = grid.lines ?? DEFAULT_TABLE_LINES;
@@ -298,8 +304,8 @@ function rulesOf(xs: readonly number[], ys: readonly number[], grid: WordsGrid):
   const [rows, right, foot] = [ys.length - 1, xs[xs.length - 1], ys[ys.length - 1]];
   const across = (y: number, key: string): Rule => ({ x1: 0, y1: y, x2: right, y2: y, key });
   if (lines === "all") return [...ys.map((y, i) => across(y, i === rows ? "foot" : `row-${i}`)), ...xs.map((x, k) => ({ x1: x, y1: 0, x2: x, y2: foot, key: `column-${k}` }))];
-  const head = Math.min(grid.head ?? 1, rows);
-  return [across(0, "row-0"), ...(head > 0 && head < rows ? [across(ys[head], `row-${head}`)] : []), across(foot, "foot")];
+  const head = headOf(grid, rows);
+  return [across(0, "row-0"), ...(head ? [across(ys[head], `row-${head}`)] : []), across(foot, "foot")];
 }
 
 /** Moved by (`x`, `y`). */

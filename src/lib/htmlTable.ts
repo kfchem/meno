@@ -19,8 +19,8 @@ const TALLEST = 65534;
 
 /** A cell with a letter in it: its place, its words - a line break in them `CELL_BREAK` -, and how each letter is set. */
 export type HtmlCell = { row: number; column: number; text: string; styles: (WordsStyle | undefined)[] };
-/** A table read: how many rows it has, and columns that a cell begins in; and its cells - none, where there are more places than were asked for. */
-export type HtmlTable = { rows: number; columns: number; cells: HtmlCell[] };
+/** A table read: how many rows it has, and columns that a cell begins in; its cells - none, where there are more places than were asked for; and how many of its rows it says are its head (`thead`), where it says so of the first and not of all. */
+export type HtmlTable = { rows: number; columns: number; cells: HtmlCell[]; head?: number };
 
 /** What an element says of the letters in it: only what it says. */
 type Look = { bold?: boolean; italic?: boolean; script?: "sup" | "sub"; typed?: boolean; hidden?: true };
@@ -238,6 +238,8 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
   /** The row cells go in now, whether one of its own has begun it, and the next place in it. */
   let [row, begun, next] = [-1, false, 0];
   let [rows, columns, over] = [0, 0, false];
+  /** Whether the rows that begin now are the table's head, and how many of its first are. */
+  let [heading, head] = [false, 0];
   /** By column, the row a cell merged down from above no longer reaches. */
   let taken: number[] = [];
 
@@ -247,6 +249,7 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
   const beginHere = () => {
     [tables, beside, cells, taken, over] = [depth ? 1 : 0, false, [], [], false];
     [row, begun, next, rows, columns] = cell ? [0, true, 1, 1, 1] : [-1, false, 0, 0, 0];
+    head = cell && heading ? 1 : 0;
     if (cell) cell = { row: 0, column: 0, text: "", styles: [], waits: null, typed: cell.typed };
   };
 
@@ -304,6 +307,7 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
       begun = false;
       return;
     }
+    if (depth === 1 && tag === "thead") heading = false;
     if (tag === "table") depth--;
     if (BLOCKS.has(tag)) lineEnds();
   };
@@ -325,6 +329,7 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
     const wide = spanOf(tag.said.colspan, WIDEST);
     next += wide;
     rows = row + 1;
+    if (heading && head === row) head = rows;
     columns = Math.max(columns, column + 1);
     over ||= rows * columns > most;
     cell = { row, column, text: "", styles: [], waits: null, typed };
@@ -357,14 +362,15 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
           putWaiting(false);
           put(CELL_BREAK, st.style);
         }
-      } else if (ROWS.has(name) && depth === 1) begun = false;
+      } else if (name === "thead" && depth === 1) heading = true;
+      else if (ROWS.has(name) && depth === 1) begun = false;
       else if (CELLS.has(name) && depth === 1) beginCell(tag, st.typed);
       else if (CELLS.has(name) && cell && depth > 1) {
         if (cell.text && !cell.waits && !cell.text.endsWith(CELL_BREAK)) cell.waits = { style: undefined };
       } else if (BLOCKS.has(name)) lineEnds();
       if (name === "table" && depth++ === 0) {
         tables++;
-        [row, begun, next, taken] = [-1, false, 0, []];
+        [row, begun, next, taken, heading, head] = [-1, false, 0, [], false, 0];
       }
     }
     if (!EMPTY.has(name)) open.push({ tag: name, state: st });
@@ -406,5 +412,5 @@ export function htmlTable(html: string, most: number): HtmlTable | null {
     }
   }
   endFrom(0);
-  return tables === 1 && !beside && rows > 0 ? { rows, columns, cells: rows * columns > most ? [] : cells } : null;
+  return tables === 1 && !beside && rows > 0 ? { rows, columns, cells: rows * columns > most ? [] : cells, ...(head && head < rows ? { head } : {}) } : null;
 }

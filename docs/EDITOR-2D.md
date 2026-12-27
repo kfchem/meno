@@ -1683,6 +1683,9 @@ or beside what is there, selected, as one undo step.
   template named "ph" never stands before phenyl: Ph is a group by its
   capitals. Nothing else read, it is offered in any capitals. A letter of
   the other width, from an input method, is the same letter.
+- Before a common compound of that name (docs/CTFILE.md, *Common compounds*)
+  it comes in any capitals: "cholesterol" is the chemist's Cholesterol, then
+  Meno's.
 - With an atom or a bond selected, or under the pointer, it is put down on
   its own too, as a molecule's name typed there is, and nothing is refused:
   a template says nowhere which of its atoms would be joined.
@@ -1806,7 +1809,8 @@ DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
 (ET3N) is not, its elements' case being what it says; or a compound by its
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
-tetrahydrofuran, which is THF; the plain alkanes, methane to icosane); or a small molecule whose formula is a
+tetrahydrofuran, which is THF; the plain alkanes, methane to icosane; and
+the common compounds of docs/CTFILE.md, oleic acid, menthol, caffeine); or a small molecule whose formula is a
 group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
 CS2, N2H4, NH2OH, and NH2NH2, H2NNH2, H2NOH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
 says that it is a formula - is drawn from the
@@ -2828,7 +2832,7 @@ interface does under the press, its wider shadow drawn in to half.
     after the thing's own icons, and under a line its listed items, each where
     it applies: *Copy as SMILES*, *Export…* (what is selected written),
     *Render…*, *Line up*, *Turn over left to right*, *Turn over top to bottom*, *Slide
-    around these*, *Box around these*, *Use as input*, *Save as
+    around these*, *Box around these*, *Use as input*, *Open as a table*, *Save as
     abbreviation…*.
   - On empty space beside a selection of several kinds, the page's menu, the selection kept: its first line counts it, and the selection's own are
     added - *Cut*, *Copy*, *Clean up these structures*, *3D structures*,
@@ -3186,7 +3190,9 @@ V, as everywhere, and the same from the menus.
   on the clipboard by the program it comes from, it is drawn.
   One line that is no SMILES and is a molecule of the dictionary's by its name
   in full is drawn from the dictionary, as Quick Add's field draws it, both by
-  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. What
+  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. A
+  common compound's name that is a template's of the chemist's own is that
+  template, put down as it was laid. What
   else is written for a reagent - THF, dmf, K2CO3 -, a number with its unit or
   none, a short word such as rt, and a peptide's line (Boc-Ala-OH; Ac-Phe-OMe
   too, whose letters are a name's) are words on the page.
@@ -3211,8 +3217,10 @@ V, as everywhere, and the same from the menus.
   before anything is put down, as coordinates are (docs/FILE-IO.md,
   *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
   card's one, `FoundCard`). Each line is a row: its name, which can be
-  changed, its formula, and its SMILES; one that does not read is there too,
-  unticked, with why. *Place*, which has the focus, puts those ticked on the
+  changed - a line without one says *Name* in its empty field -, its formula,
+  its counts low, and its SMILES; one that does not read is there too,
+  unticked, with why, and its SMILES is a field: put right there it is read as
+  it is typed, and ticked once it reads (`listedAgain`). *Place*, which has the focus, puts those ticked on the
   page; *Paste as text* puts the whole text there as other text goes, words or
   a table; *Cancel*, or Escape, neither. Enter is *Place* on both cards
   wherever in the card the focus is - a name being changed, a tick, which
@@ -3229,7 +3237,10 @@ V, as everywhere, and the same from the menus.
     step to undo. While they are laid out the page says so, with *Stop*
     ("Laying out 12 structures…"), and an undo meanwhile takes the paste back,
     as it does one structure's. One that cannot be laid out is left out, and
-    said; the stereo they leave open is counted together. As many lines are
+    said; the stereo they leave open is counted together, and said with the
+    structures that leave it - each by its name, one without by its place in
+    the set, the first three of more: "ibuprofen: 1 stereocentre not
+    specified". As many lines are
     taken as there are, as every record of a file is; of a long list, the card
     draws the rows in view.
   - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
@@ -5763,7 +5774,8 @@ All hover-based, as above.
   - Its name may have spaces, up to 80 characters. What means something
     already is refused, and said, as for an abbreviation's label
     (lib/chem/abbreviations `labelTaken`): an element's symbol, a label of
-    Meno's, of its grammar or of one's own; and a ring's size, an orbital's
+    Meno's, of its grammar or of one's own - but a common compound's name
+    may be given, and one's own goes first; and a ring's size, an orbital's
     name ("p orbital"), and another template's name in any capitals. In turn
     no abbreviation takes a template's name. A name that reads as a SMILES
     as well may be given. A name only a database knows is not asked after:
@@ -7004,14 +7016,20 @@ All hover-based, as above.
     rows of three cells come along under the pointer, lined up with what is
     near, by a drag from the icon or with the button up until a click. Put down,
     it is one step, and is written in at once, the caret in its first cell;
-    Escape lets it go. A table with no letter in it stays as it was put down,
-    on the page and in a file; written in, it keeps the rows it had.
+    Escape lets it go, before it is put down and after, as long as there is no
+    letter in it: nothing on the page, and no step. Left another way - a click
+    elsewhere, or a save - a table with no letter in it stays as it was put down,
+    on the page and in a file, and Escape in it later leaves it there; written
+    in, it keeps the rows it had.
   - *Rows and columns*: *Table* in its menu, a row that opens in place (*Row
     above*, *Row below*, *Column left*, *Column right*, *Delete row*, *Delete
     column*; utils/tableMenu), about the cell right-clicked. Each is one step,
     and the top left corner stays where it is. Letters keep their styles, a
     number its compound, a column its width; the head's line stays under what
-    it was under. The only row, or column, is not deleted.
+    it was under. The only row, or column, is not deleted. *First row as
+    heading* there puts the head's line under the first row, and *No heading*
+    takes it back (`tableHeading`), one step each; offered where that line is
+    drawn (*Lines*, *Three*) and there is a row beneath.
   - *A column's width* (components/TableEdges2D, utils/tableEdge): the edge at
     its right, seen only while the pointer is on it, is dragged. Its words
     break in the width it is given, the columns after it go along, and the
@@ -7061,9 +7079,12 @@ All hover-based, as above.
     in no more than 4,000,000 letters; else the text is read, as it is where
     there is no HTML. *Copy as text*, last under *Table* in its menu, puts
     out tabbed text - a cell in quotes where a line is broken in it or it
-    begins with one - and an HTML table with letters as they are seen; pasted
-    back it is an equal table, but for its lines, widths, colours, typefaces
-    and what its numbers are tied to, its head told anew (above). *Copy* puts out what it does of words.
+    begins with one - and an HTML table with letters as they are seen, its
+    head's rows said to be that (`thead`), its cells no other than the rest;
+    pasted back it is an equal table, but for its lines, widths, colours,
+    typefaces and what its numbers are tied to. The head an HTML table says is
+    the head it has here; where it says none, or the text comes alone - tabbed
+    text has no word for one -, the head is told anew (above). *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
     they are to be at once (`MOST_EASED`). Its letters are set about one place

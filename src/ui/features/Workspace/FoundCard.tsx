@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FormulaText } from "../../abbreviations/FormulaText";
 import Checkbox from "../../controls/Checkbox";
 import { enterGoesOn } from "../../controls/keys";
 import { useCardEscape } from "../../controls/useCardEscape";
@@ -74,6 +75,7 @@ export default function FoundCard({
       <h2 id={`${id}-title`} className="font-semibold mb-2">
         {title}
       </h2>
+      {/* (each row ends short of the list's right side, where a system draws its scroll bar over what is there) */}
       <ul
         className="max-h-[50vh] overflow-y-auto -mx-1 mb-2"
         aria-label="Structures found"
@@ -81,7 +83,7 @@ export default function FoundCard({
       >
         {first > 0 && <li aria-hidden style={{ height: first * rowPx! }} />}
         {Array.from({ length: last - first }, (_, k) => (
-          <li key={first + k} aria-setsize={some ? rows : undefined} aria-posinset={some ? first + k + 1 : undefined} className="flex items-start gap-2 px-1 py-1 rounded-md hover:bg-gh-base" style={rowPx ? { height: rowPx } : undefined}>
+          <li key={first + k} aria-setsize={some ? rows : undefined} aria-posinset={some ? first + k + 1 : undefined} className="flex items-start gap-2 pl-1 pr-4 py-1 rounded-md hover:bg-gh-base" style={rowPx ? { height: rowPx } : undefined}>
             {row(first + k)}
           </li>
         ))}
@@ -113,16 +115,17 @@ export default function FoundCard({
 /** What stands under a card's rows, small. */
 export const FoundNote = ({ children }: { children: ReactNode }) => <p className="text-xs text-gh-gray mb-2">{children}</p>;
 
-/** A row of the card: its tick - none to be put where it cannot be placed -, its name to be changed, what stands right of it (`beside`), and what is said under them. */
-export function FoundRow({ name, called = name, ticked, placeless, onTick, onName, beside, children }: { name: string; called?: string; ticked: boolean; placeless: boolean; onTick: (on: boolean) => void; onName: (name: string) => void; beside: ReactNode; children?: ReactNode }) {
+/** A row of the card: its tick - none to be put where it cannot be placed -, its name to be changed, in an empty field what it goes by without one (`unnamed`: else that a name goes there), what stands right of it (`beside`), and what is said under them. */
+export function FoundRow({ name, unnamed = "Name", called = name, ticked, placeless, onTick, onName, beside, children }: { name: string; unnamed?: string; called?: string; ticked: boolean; placeless: boolean; onTick: (on: boolean) => void; onName: (name: string) => void; beside: ReactNode; children?: ReactNode }) {
   return (
     <>
       <Checkbox label={`Place ${called}`} checked={ticked && !placeless} disabled={placeless} onChange={onTick} className="mt-1.5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <input
-            className="min-w-0 flex-1 bg-transparent rounded px-1 -mx-1 py-0.5 outline-none focus:bg-white focus:ring-1 focus:ring-gh-line truncate"
+            className="min-w-0 flex-1 bg-transparent rounded px-1 -mx-1 py-0.5 outline-none focus:bg-white focus:ring-1 focus:ring-gh-line placeholder:text-gh-gray truncate"
             aria-label="Name"
+            placeholder={unnamed}
             value={name}
             onChange={(e) => onName(e.target.value)}
           />
@@ -134,8 +137,12 @@ export function FoundRow({ name, called = name, ticked, placeless, onTick, onNam
   );
 }
 
-/** A formula, at the right of a row. */
-export const FoundFormula = ({ children }: { children: ReactNode }) => <span className="shrink-0 w-28 text-right text-gh-gray truncate">{children}</span>;
+/** A formula, at the right of a row: none where there is none yet. */
+export const FoundFormula = ({ formula = "" }: { formula?: string }) => (
+  <span className="shrink-0 w-28 text-right text-gh-gray truncate">
+    <FormulaText text={formula} counts />
+  </span>
+);
 
 /** The rows' ticks and names as the person changes them: each `[value, change]`, by the row. */
 export function useFoundRows(found: readonly { ticked: boolean; name: string }[]) {

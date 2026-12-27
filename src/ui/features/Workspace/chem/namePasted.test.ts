@@ -1,9 +1,12 @@
 // A line of text pasted: a molecule the dictionary has, by its name in full, is drawn as Quick Add's field draws it; what else is
 // written for one stays words; and a text that is neither is said to be what it was (docs/EDITOR-2D.md, *Copy, cut and paste*).
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeClipboard } from "../../../../lib/clipboard";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { namedArriving } from "../utils/quickAddSmiles";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { saveTemplate } from "../utils/templates";
 import { structureOnClipboard } from "./fromClipboard";
 import { withoutStereoOpen, type Arrived } from "./fromSmiles";
 import { identityOfStructure } from "./identityOf";
@@ -30,6 +33,9 @@ async function pasted(text: string): Promise<string> {
 const NO_NAME = "Meno has no compound";
 const NOT_READ = "This SMILES could not be read";
 
+afterEach(() => useAppSettings.getState().setTemplates([]));
+afterEach(() => useAppSettings.getState().setAbbreviations([]));
+
 describe("a line of text pasted", () => {
   it.each([
     // (a name the dictionary has)
@@ -43,6 +49,7 @@ describe("a line of text pasted", () => {
     ["Dess-Martin periodinane", "22 atoms"],
     ["hexanes", "6 atoms"],
     ["ethyl acetate", "6 atoms"],
+    ["aspirin", "13 atoms"],
     [" toluene\n", "7 atoms"],
     // (what else is written for a reagent)
     ["THF", "words"],
@@ -62,7 +69,7 @@ describe("a line of text pasted", () => {
     ["toluene and hexane", "words"],
     ["toluene\nhexane", "words"],
     // (names the dictionary has not)
-    ["aspirin", NO_NAME],
+    ["quinine", NO_NAME],
     ["benzaldehide", NO_NAME],
     // (a word of a scheme's conditions)
     ["overnight", "words"],
@@ -94,5 +101,24 @@ describe("a line of text pasted", () => {
     const typed = await namedArriving("toluene", style);
     expect(withoutStereoOpen(found).atoms).toEqual(typed.atoms);
     expect(identityOfStructure(withoutStereoOpen(found)).text).toBe(identityOfStructure(typed).text);
+  });
+
+  it("that is a common compound's name and a template's of the chemist's own is their template, in any capitals; another compound's name is that compound", async () => {
+    const theirs = { ...drawnFromSmiles("C1CCC1"), captions: [] };
+    saveTemplate("Cholesterol", theirs);
+    saveTemplate("Toluene", theirs);
+    for (const text of ["cholesterol", "Cholesterol", "CHOLESTEROL"]) expect([text, await pasted(text)]).toEqual([text, "4 atoms"]);
+    expect(await pasted("menthol")).toBe("11 atoms");
+    // (a name the dictionary had before: its own first, as in the field)
+    expect(await pasted("toluene")).toBe("7 atoms");
+    await writeClipboard([{ flavor: "text", text: "cholesterol" }]);
+    const found = (await structureOnClipboard(style))!;
+    expect(found.atoms.map((a) => [a.x, a.y])).toEqual(theirs.atoms.map((a) => [a.x, a.y]));
+  });
+
+  it("that is an abbreviation of the chemist's own is no common compound", async () => {
+    useAppSettings.getState().setAbbreviations([{ label: "Menthol", smiles: "*OC1CC(C)CCC1C(C)C", name: "menthyloxy" }]);
+    for (const text of ["menthol", "Menthol"]) expect([text, await pasted(text)]).toEqual([text, NO_NAME]);
+    expect(await pasted("camphor")).toBe("11 atoms");
   });
 });

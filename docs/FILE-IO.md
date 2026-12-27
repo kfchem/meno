@@ -1526,7 +1526,9 @@ As this part of step 5 was built (#155, from main beside step 3):
   - **The names of its records** (`utils/sdRecords` `recordTitles`). A
     record with a name of its own is titled with it: a molecule in 3D's, a
     frame's, the title a stack's record was read with, the numbers a PDF
-    gives a compound, the number a step gave a structure. The rest are
+    gives a compound, the name a list of SMILES pasted gave a structure
+    (its record's value `name`, an item of the record as well), the number a
+    step gave a structure. The rest are
     named in one count over the whole file, first to last, by the place
     each has in it - the loose structures, the sets', the stacks' and the
     molecules in 3D's alike ("five 1" to "five 6") - so that the file

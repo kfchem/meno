@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { wordsFontPx, wordsLabelSet, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
-import { tablePlaces } from "../../../../lib/chem/tableWords";
+import { tableLaid, tablePlaces, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { createWorkspaceDocument } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
 import { tableChoice } from "../menuChoices";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { changeTable, tableCellAt, tableRowsAndColumns } from "./tableMenu";
+import { changeTable, tableCellAt, tableHeading, tableRowsAndColumns } from "./tableMenu";
 
 // A table's rows and columns from its menu, at the cell right-clicked (docs/EDITOR-2D.md, *A table*).
 
@@ -23,6 +23,9 @@ function page(text = "a\tb\nc\td") {
   const cells = () => tablePlaces({ ...table(), grid: table().grid! }, wordsFontPx(table(), opts), wordsLabelSet(table(), labelSetOf(opts)), { x: corner()[0], y: corner()[1] }).cells!;
   return { doc, store, id, table, corner, cells };
 }
+
+/** Which lines a table is drawn with. */
+const tablePlacesRules = (c: { text: string; grid?: WordsGrid }) => tableLaid({ text: c.text, grid: c.grid! }, 10).rules.map((r) => r.key);
 
 describe("a table's menu", () => {
   it("knows the cell right-clicked", () => {
@@ -42,6 +45,36 @@ describe("a table's menu", () => {
     p.doc.undo();
     p.doc.undo();
     expect(p.table()).toEqual(was);
+  });
+
+  it("makes the first row a heading, a line under it, and takes that back, each one step, nothing moved", () => {
+    const p = page("10\t20\n1\t2\n3\t4");
+    const rules = () => tablePlacesRules(p.table());
+    const [corner, steps] = [p.corner(), p.doc.history().undoDepth];
+    expect([tableHeading(p.store, p.id)!.name, rules()]).toEqual(["No heading", ["row-0", "row-1", "foot"]]);
+    tableHeading(p.store, p.id)!.run();
+    expect([tableHeading(p.store, p.id)!.name, rules()]).toEqual(["First row as heading", ["row-0", "foot"]]);
+    tableHeading(p.store, p.id)!.run();
+    expect([p.table().grid, rules()]).toEqual([{}, ["row-0", "row-1", "foot"]]);
+    expect(p.doc.history().undoDepth - steps).toBe(2);
+    p.corner().forEach((v, i) => expect(v).toBeCloseTo(corner[i], 9));
+    p.doc.undo();
+    expect(p.table().grid).toEqual({ head: 0 });
+    // (two rows of heading, a row put in above the first: both taken back)
+    p.store.getState().updateCaption(p.id, { grid: { head: 2 } });
+    tableHeading(p.store, p.id)!.run();
+    expect(p.table().grid).toEqual({ head: 0 });
+  });
+
+  it("offers no heading where none would be seen: one row alone, lines round every cell, none", () => {
+    expect(tableHeading(page("a\tb").store, 1)).toBeNull();
+    const p = page();
+    for (const lines of ["all", "none"] as const) {
+      p.store.getState().updateCaption(p.id, { grid: { lines } });
+      expect(tableHeading(p.store, p.id)).toBeNull();
+    }
+    p.store.getState().updateCaption(p.id, { grid: { lines: "three", head: 0 } });
+    expect(tableHeading(p.store, p.id)!.name).toBe("First row as heading");
   });
 
   it("offers all six in one row, but not the only row's going, nor the only column's", () => {

@@ -5,7 +5,7 @@
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { captionPlaceAt, wordsFontPx, wordsLabelSet } from "../../../../lib/chem/captions";
-import { cellsOf, tableChanged, tableLaid, tablePlaces, type TableChange, type TableLaid, type WordsGrid } from "../../../../lib/chem/tableWords";
+import { cellsOf, DEFAULT_TABLE_LINES, headOf, tableChanged, tableLaid, tablePlaces, type TableChange, type TableLaid, type WordsGrid } from "../../../../lib/chem/tableWords";
 import type { EditorStore } from "../store";
 import type { Caption } from "../store/types";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -58,6 +58,19 @@ export function changeTable(store: EditorStore, id: number, what: TableChange, a
   const { text, marks, grid } = next;
   store.getState().updateCaption(id, { text, marks, grid, ...cornerKept(t, { ...t.c, text, marks, grid }) });
   return next.at;
+}
+
+/**
+ * What the menu offers of the table `id`'s head, by its name there: its first row made one, or, where it has one, that taken back to be a
+ * row as any - none where no line would tell: one row alone, or lines round every cell or none.
+ */
+export function tableHeading(store: EditorStore, id: number): { name: string; run: () => void } | null {
+  const c = store.getState().captions.find((x) => x.id === id);
+  const rows = cellsOf(c?.text ?? "").length;
+  if (!c?.grid || rows < 2 || (c.grid.lines ?? DEFAULT_TABLE_LINES) !== "three") return null;
+  const { head: _was, ...rest } = c.grid;
+  const has = headOf(c.grid, rows) > 0;
+  return { name: has ? "No heading" : "First row as heading", run: () => store.getState().updateCaption(id, { grid: has ? { ...rest, head: 0 } : rest }) };
 }
 
 /** What the menu offers for the table `id`: its only row, and its only column, are not deleted. */

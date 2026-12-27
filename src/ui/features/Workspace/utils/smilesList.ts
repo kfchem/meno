@@ -55,8 +55,21 @@ function reader(): Reader {
 }
 
 function readCell(cell: string): Cell {
-  if (!cell) return { is: "other", why: "There is no SMILES on this line." };
-  if (/\s/.test(cell) || namesByArrows(cell)) return { is: "other", why: "This is not a SMILES." };
+  const alone = readAlone(cell);
+  return "formula" in alone ? { is: "smiles", ...alone } : { is: alone.slip && slipped(cell) ? "slip" : "other", why: alone.why };
+}
+
+/** A line of the list with its SMILES put right by hand, read again: its formula, or why it does not read still. */
+export function listedAgain(line: ListedSmiles, smiles: string): ListedSmiles {
+  const { formula: _formula, why: _why, ...rest } = line;
+  const alone = readAlone(smiles.trim());
+  return { ...rest, smiles, ...("formula" in alone ? { formula: alone.formula } : { why: alone.why }) };
+}
+
+/** A cell read as a SMILES: its formula, and whether it is plainly one - or why it does not read, and whether it may be one with a slip in it. */
+function readAlone(cell: string): { plain: () => boolean; formula: string } | { why: string; slip?: true } {
+  if (!cell) return { why: "There is no SMILES on this line." };
+  if (/\s/.test(cell) || namesByArrows(cell)) return { why: "This is not a SMILES." };
   try {
     const s = readSmiles(cell);
     const counts = new Map<string, number>();
@@ -68,10 +81,10 @@ function readCell(cell: string): Cell {
       charge += a.charge ?? 0;
     });
     let plainly: boolean | undefined;
-    return { is: "smiles", plain: () => (plainly ??= plain(cell, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
+    return { plain: () => (plainly ??= plain(cell, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
-    return { is: slipped(cell) ? "slip" : "other", why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
+    return { slip: true, why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
   }
 }
 
