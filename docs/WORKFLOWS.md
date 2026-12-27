@@ -5263,7 +5263,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   SMILES has no mark for, an octahedron in plain lines whose groups across
   tell something and whose mirror image is another compound (Co(gly)3), a
   plain X at a metal not surely square planar, which a tetrahedral one is
-  drawn as too, centres drawn in an AND
+  drawn as too (but none where one ring holds its four donors, a haem's or
+  a cyclam's: their order round the ring says which lie across), centres
+  drawn in an AND
   or OR group (a SMILES would state one configuration of them), wedges
   that do not read, the face of such a ring drawn with a charge or a double
   bond out of it, and a centre or double bond the text cannot state

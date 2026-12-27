@@ -8,6 +8,7 @@ import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../
 import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { metal } from "../../../../lib/chem/perception/elements";
+import { smallestRings } from "../../../../lib/chem/perception/rings";
 import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
 import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -151,7 +152,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and the bonds of
   //  each axis and odd cumulene not written; a bond within a label by the label's atom)
   const saysStanding = (m: number) => !!atoms[m].stands && !written.unwritten.centres.includes(m);
-  const standingLeft = tells.filter((m) => !saysStanding(m));
+  const standingLeft = tells.filter((m) => !saysStanding(m) && !fourInOneRing(input, m));
   // (a square drawn with two wedges and two hashes, which state no configuration but how its groups stand: read, where that is written)
   const notRead = unread.filter((id) => !saysStanding(index.get(id)!));
   const leftAtoms = new Set<number>([
@@ -240,6 +241,17 @@ function standings(input: IdentityInput, square: (metal: number) => boolean): { 
     tells: each.flatMap(({ atoms, said }) => said.tells.map((m) => atoms[m])),
     stands: new Map(each.flatMap(({ atoms, said }) => [...said.stands].map(([m, x]) => [atoms[m], standingAt(x, atoms)] as const))),
   };
+}
+
+/**
+ * Whether metal `m`'s four donors are all of one ring that holds it, a porphyrin's N or a cyclam's: the ring says which lie across, and a
+ * plain cross there is no tetrahedral metal's drawing, as it may be at any other (./identityOf `squareStated`) - nothing is left unsaid.
+ */
+function fourInOneRing(input: IdentityInput, m: number): boolean {
+  const donors = input.arrangements?.find((x) => x.metal === m)?.pairs.flat() ?? [];
+  if (donors.length !== 4) return false;
+  const rings = smallestRings(input.atoms.length, input.bonds.flatMap(({ a, b }) => (metal.has(input.atoms[a].el) || metal.has(input.atoms[b].el) ? [] : [[a, b] as const])));
+  return rings.some((ring) => donors.every((d) => ring.includes(d)));
 }
 
 /** The metals of `input` whose donors' places it states, each once. */
