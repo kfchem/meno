@@ -22,6 +22,7 @@ const CHARGE = "charge";
 /** The longest name tried: longer than any is written. */
 const LONGEST_NAME = 32;
 const SYMBOLS: ReadonlySet<string> = new Set([...ELEMENTS.map((e) => e.symbol), "D"]);
+const TRIFLUOROACETATE: Atoms = new Map([["C", 2], ["F", 3], ["O", 2]]);
 /** What a formula says of how a part is bound, or of how its parts lie: no atom. */
 const HOW_BOUND = /^(?:(?:[μηκ]\d*|mu\d*)-|(?:trans|cis|fac|mer)-)/;
 
@@ -155,6 +156,8 @@ export function holdsFormula(label: string, s: GroupStructure, groupOf: GroupOf)
       }
       for (let len = Math.min(t.length - i, LONGEST_NAME); len > 0; len--) {
         const part = t.slice(i, i + len);
+        // (TFA on a metal is its trifluoroacetate, not the acid: ./ligands)
+        if (part === "TFA") yield* counted(i + len, TRIFLUOROACETATE);
         const name = nameHolds(part, groupOf);
         if (name) yield* counted(i + len, name);
         if (!SYMBOLS.has(part)) continue;

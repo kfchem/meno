@@ -20,6 +20,9 @@ const USUAL_STATES: Record<string, readonly number[]> = {
   Fe: [0, 2, 3], Ru: [0, 2, 3, 4], Os: [0, 2, 3, 4], Co: [0, 1, 2, 3], Rh: [1, 2, 3], Ir: [1, 3, 5],
   Ni: [0, 2], Pd: [0, 2, 4], Pt: [0, 2, 4], Cu: [1, 2], Ag: [1], Au: [1, 3], Zn: [2], Cd: [2], Hg: [1, 2],
 };
+/** The oxidation states usual in a metal's compounds; none for an element that is no metal. */
+export const usualStates = (el: string): readonly number[] => USUAL_STATES[el] ?? [];
+
 /** States a metal has with few donors round it, or with many: at most, or at least, so many. A flat square's metal of four chlorides is no platinum(IV), nor an octahedron's of two a platinum(II). */
 const HELD: Record<string, { state: number; least?: number; most?: number }[]> = {
   Pt: [{ state: 2, most: 5 }, { state: 4, least: 6 }], Pd: [{ state: 2, most: 5 }, { state: 4, least: 6 }],

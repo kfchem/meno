@@ -1,6 +1,7 @@
 import { anionOf, partsOf, VALENCE, type Part } from "./formula";
-import { structureFormula, type GroupStructure, type StructureBond } from "./ligands";
+import { apartAnion, structureFormula, type GroupStructure, type StructureBond } from "./ligands";
 import type { SmilesAtom } from "./smiles";
+import { usualStates } from "./metalStates";
 import { alwaysIonic } from "./perception/elements";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 
@@ -21,7 +22,7 @@ import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
  * metal of group 2, but beryllium, where halides alone are on it, two of them (CaCl2, Ca²⁺ and
  * two Cl⁻), or a group twice by an atom that is no carbon (Mg(OTf)2), two hydroxides (Ca(OH)2), or an oxide (MgO);
  * BeCl2 and MeMgBr have their bonds, and on a bond MgBr2 has (`anionsOnMetal`). Tin has two halides as
- * it has four (SnCl2). A label
+ * it has four (SnCl2), and so have germanium and lead (GeCl2, PbI2). A label
  * with a free valence (OMe, NMe2, CH2Br) makes no molecule, and is no such
  * formula: it stays the group it is.
  *
@@ -64,6 +65,8 @@ export function anionStructure(
 /** The metals of group 2 that are ions beside their anions - beryllium, whose bonds are covalent, is none -; the halogens; and the elements an anion of two charges is of alone. */
 const GROUP_2: ReadonlySet<string> = new Set(["Mg", "Ca", "Sr", "Ba"]);
 const HALOGENS: ReadonlySet<string> = new Set(["F", "Cl", "Br", "I"]);
+/** The elements of group 14 whose dihalides are compounds of their own, two bonds and a lone pair: GeCl2, SnCl2, PbCl2. */
+const LOWER_VALENT: ReadonlySet<string> = new Set(["Ge", "Sn", "Pb"]);
 const CHALCOGENS: ReadonlySet<string> = new Set(["O", "S", "Se", "Te"]);
 
 /**
@@ -82,12 +85,17 @@ export function anionsOnMetal(s: GroupStructure): GroupStructure | null {
 }
 
 /**
- * A group 2 metal with an oxide or a sulfide (MgO, CaS), or with two hydroxides (Mg(OH)2), as its ions; null for any other parts. Read
- * as they are written, the metal first.
+ * A group 2 metal with an oxide or a sulfide (MgO, CaS), or with two hydroxides (Mg(OH)2), as its ions - beryllium's hydroxide with its
+ * bonds, as BeCl2 has; null for any other parts. Read as they are written, the metal first.
  */
 function groupTwoSalt([metal, ...rest]: Part[]): (GroupStructure & { name: string }) | null {
-  if (metal.kind !== "element" || !GROUP_2.has(metal.el)) return null;
+  if (metal.kind !== "element") return null;
   const said = rest.map((p) => (p.kind === "element" ? p.el : "?"));
+  if (metal.el === "Be" && said.join(" ") === "O H O H") {
+    const s: GroupStructure = { atoms: [{ el: "Be", hs: 0 }, { el: "O", hs: 1 }, { el: "O", hs: 1 }], bonds: [1, 2].map((a2) => ({ a1: 0, a2, order: 1 })), attach: [] };
+    return { ...s, name: structureFormula(s) };
+  }
+  if (!GROUP_2.has(metal.el)) return null;
   const anions: SmilesAtom[] | null =
     said.length === 1 && CHALCOGENS.has(said[0]) ? [{ el: said[0], hs: 0, charge: -2 }] : said.join(" ") === "O H O H" ? [0, 1].map(() => ({ el: "O", hs: 1, charge: -1 })) : null;
   if (!anions) return null;
@@ -98,14 +106,14 @@ function groupTwoSalt([metal, ...rest]: Part[]): (GroupStructure & { name: strin
 /** Parts as one molecule: a centre and its valence's parts, or two univalent parts. */
 function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const valence = (p: Part) => (p.kind === "element" ? VALENCE[p.el] : 1);
-  const isTin = (p: Part) => p.kind === "element" && p.el === "Sn";
+  const holdsTwo = (p: Part) => p.kind === "element" && LOWER_VALENT.has(p.el);
   const isHalide = (p: Part) => p.kind === "element" && HALOGENS.has(p.el);
   const centres = parts.filter((p) => valence(p) > 1);
   const others = parts.filter((p) => valence(p) === 1);
   if (centres.length > 1) return null;
-  // (tin has two halides as well as four: SnCl2)
-  const tin = centres.length === 1 && others.length === 2 && isTin(centres[0]) && others.every(isHalide);
-  if (centres.length === 1 ? others.length !== valence(centres[0]) && !tin : others.length !== 2) return null;
+  // (tin has two halides as well as four, SnCl2, and germanium and lead with it)
+  const dihalide = centres.length === 1 && others.length === 2 && holdsTwo(centres[0]) && others.every(isHalide);
+  if (centres.length === 1 ? others.length !== valence(centres[0]) && !dihalide : others.length !== 2) return null;
 
   const atoms: SmilesAtom[] = [];
   const bonds: StructureBond[] = [];
@@ -174,7 +182,8 @@ const SALT_METALS: ReadonlySet<string> = new Set([
 /**
  * A metal's salt of one oxoanion, as its formula writes it - the metal and its count, then the anion, in brackets with its count or bare:
  * AgNO3, Cu(NO3)2, Mg(ClO4)2, CuSO4, Ag2CO3, Fe2(SO4)3 - read as its ions: the anion of the least charge its formula makes (`anionOf`:
- * NO3 and ClO4 one, SO4 and CO3 two, PO4 three), and the metal's as many as balance them, one to four. Null for any other label: a
+ * NO3 and ClO4 one, SO4 and CO3 two, PO4 three), and the metal's as many as balance them, one to four. So is its salt of an anion no
+ * metal binds (./ligands `apartAnion`), its charge one the metal has: AgBF4, Cu(BF4)2, AgSbF6. Null for any other label: a
  * halide, a group by one bond (OTf, OAc) - a complex's - and the alkali metals' salts, which a condensed formula reads. "unread" for
  * a label no reader is to read: one Hg+ alone (HgNO3).
  */
@@ -185,13 +194,14 @@ export function metalSaltStructure(label: string, groupOf: (label: string) => Gr
   const metals = m[2] ? Number(m[2]) : 1;
   const anions = m[4] ? Number(m[4]) : 1;
   // (an oxoanion's elements alone, read as elements: no group a complex binds by one bond)
-  const parts = partsOf(text, () => undefined, groupOf);
-  if (!parts || parts.some((p) => p.kind !== "element") || !parts.some((p) => p.kind === "element" && p.el === "O")) return null;
-  for (let charge = 1; charge <= 3; charge++) {
-    const ion = anionOf(parts, charge);
+  const apart = apartAnion(text, groupOf);
+  const parts = apart ? [] : partsOf(text, () => undefined, groupOf);
+  if (!apart && (!parts || parts.some((p) => p.kind !== "element") || !parts.some((p) => p.kind === "element" && p.el === "O"))) return null;
+  for (let charge = 1; charge <= (apart ? 1 : 3); charge++) {
+    const ion = apart ?? anionOf(parts!, charge);
     if (!ion) continue;
     const q = (anions * charge) / metals;
-    if (!Number.isInteger(q) || q < 1 || q > 4) return null;
+    if (!Number.isInteger(q) || q < 1 || q > 4 || (apart && !usualStates(m[1]).includes(q))) return null;
     // (one Hg+ alone is no ion: mercury(I) is the Hg2 2+ pair, and HgNO3, its empirical formula, does not say the pair - left unread, by
     // this reader and the readers after it)
     if (m[1] === "Hg" && metals === 1 && q === 1) return "unread";

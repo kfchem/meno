@@ -20,7 +20,6 @@ import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
-import { allylChain } from "./eta";
 import { givenKept } from "./givenKept";
 import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
@@ -53,6 +52,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrangedCentre } from "../../../../lib/chem/arrangement";
 import { renumbered } from "../../../../lib/chem/perception/polyhedral";
 import { isMetal } from "../../../../lib/layout/perceive";
+import { metal } from "../../../../lib/chem/perception/elements";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -1936,35 +1936,38 @@ export async function laidOut(
  * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
  * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
  * (`laidOut`) where that lies on itself at fewer places; and the labels at its metal clear of each other and of the other ligands' bonds, as
- * Clean-up has them (./labelsAtMetals). One with an allyl on a metal, or with its six donors placed by its name, is set as the key sets
- * it: the allyl, and each donor, as far out as the metal's label needs in `style` (`setForLabels`). Dropped with `signal`.
+ * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  const placed = await complexSettled(drawn, style, signal);
-  return style && setForLabels(placed) ? eachAgain(placed, { ...PLACED, labels: "kept" }, style, signal) : placed;
-}
-
-/** Whether a drawing has an allyl on a metal ([Pd(allyl)Cl]2), or a metal whose six donors lie across from each other as its name says (trans-[Co(en)2Cl2]+): how far out they are, the metal's label says. */
-function setForLabels(m: Model): boolean {
-  if (m.bonds.some((b) => allylChain(b, m.bonds))) return true;
-  const arranged = arrangedByName(m);
-  return m.atoms.some((a) => arranged.has(a.id) && m.bonds.filter((b) => b.a === a.id || b.b === a.id).length === 6);
-}
-
-/** The metals of a drawing from the dictionary whose donors lie across from each other as its name says: those a drawing nobody arranged would be marked at, and this one is not. */
-function arrangedByName(drawn: Model): Set<number> {
-  const open = arrangementsMarked(drawn).atoms;
-  return new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
-}
-
-/** `complexPlaced`, before its allyls and donors are set as far out as a style asks. */
-async function complexSettled(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   if (!complexToLay(drawn)) return inPageTurns(labelsClearing(drawn, style), signal);
   const laid = await laidOut(drawn, style, undefined, undefined, true, arrangedByName(drawn), undefined, signal).catch((e: unknown) => {
     if (signal?.aborted) throw e;
     return drawn;
   });
   return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : inPageTurns(labelsClearing(drawn, style), signal);
+}
+
+/**
+ * A salt or a complex typed (utils/quickAddSmiles `namedArriving`), its drawing by the dictionary `placed` (`complexPlaced`), as the key
+ * lays it out: once more through the door, as a SMILES' drawing is (`laidOutOnce`) - its groups drawn out where the key writes their names,
+ * the bonds at its metals as long as `style`'s letters need, four of them the upright cross or the X - so that the key, pressed on it,
+ * writes its labels and moves nothing else. One with groups by name keeps them. As it was, where the key refuses it, or where it would lie on
+ * itself at more places so (Pd(OAc)2(PPh3)2, whose key writes PPh3). Any other compound -
+ * no metal in it, nor germanium, and no charge - is `placed` itself. Dropped with `signal`.
+ */
+export async function asKeyLays(placed: Model, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  if (!placed.bonds.length || !placed.atoms.some((a) => a.charge || metal.has(readAs(a)) || readAs(a) === "Ge")) return placed;
+  const laid = await eachAgain(placed, placed.atoms.some(labelJudged) ? { ...PLACED, labels: "kept" } : PLACED, style, signal).catch((e: unknown) => {
+    if (signal?.aborted) throw e;
+    return placed;
+  });
+  return liesOnItself(laid).length > liesOnItself(placed).length ? placed : laid;
+}
+
+/** The metals of a drawing from the dictionary whose donors lie across from each other as its name says: those a drawing nobody arranged would be marked at, and this one is not. */
+function arrangedByName(drawn: Model): Set<number> {
+  const open = arrangementsMarked(drawn).atoms;
+  return new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
 }
 
 /** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */

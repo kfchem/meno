@@ -272,7 +272,10 @@ Taken on 2026-10-03:
       drag on one does - and on a touch screen seemed to do nothing.) A
       drag on a molecule itself still turns it in 3D;
     - selected with a drawing, everything in the page's plane, the
-      molecules carried round and turned with it;
+      molecules carried round and turned with it, in one step: the depth
+      worked out for a ring in perspective drawn with none
+      (docs/EDITOR-2D.md, *Drawn in perspective*) is stored in that step
+      too, and undo and Escape take it back with the rest;
     - with Shift, each molecule about its own centre, the drawing staying.
 
     Every turn by the handle is one undo step, Shift's and one molecule's

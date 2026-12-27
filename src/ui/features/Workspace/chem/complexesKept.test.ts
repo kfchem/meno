@@ -7,7 +7,7 @@ import { structureFormula } from "../../../../lib/chem/ligands";
 import { MENO, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
 import type { Model } from "../store/types";
 import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
-import { complexPlaced, partFormula } from "./cleanUp";
+import { asKeyLays, complexPlaced, partFormula } from "./cleanUp";
 import { complexesKept, complexKey, lettersTakeMore, packed, unpacked, type KeptComplex } from "./complexesKept";
 import { labelsDrawnOut } from "./identityOf";
 import * as layOut from "./layOut";
@@ -67,13 +67,42 @@ describe("a complex put down by its name", () => {
     expect(laying).not.toHaveBeenCalled();
   });
 
-  it("not kept, is laid out off the page's thread, and drawn as the dictionary draws it", async () => {
-    for (const name of ["PdBr2(PPh3)2", "PdCl2", "DMF"]) {
+  it("not kept, is laid out off the page's thread: a complex as the key lays it out, any other compound as the dictionary draws it", async () => {
+    for (const name of ["PdBr2(PPh3)2", "PdCl2"]) {
       laying.mockClear();
-      expect(await namedArriving(name, MENO)).toEqual(namedDrawn(name));
-      expect([name, laying.mock.calls.length]).toEqual([name, 1]);
+      const put = await namedArriving(name, MENO);
+      expect(laying, name).toHaveBeenCalled();
+      expect(put, name).toEqual(await asKeyLays(await complexPlaced(namedDrawn(name), MENO), MENO));
     }
+    laying.mockClear();
+    expect(await namedArriving("DMF", MENO)).toEqual(namedDrawn("DMF"));
+    expect(laying).toHaveBeenCalledTimes(1);
   });
+
+  it("written by its formula, is as the key lays it out now: PdCl2(PPh3)2", async () => {
+    const k = (await complexesKept()).get(complexKey(labelRead("PdCl2(PPh3)2", [])!))!;
+    const placed = await asKeyLays(await complexPlaced(namedDrawn("PdCl2(PPh3)2"), MENO), MENO);
+    expect({ laid: k.laid, atoms: k.atoms, bonds: k.bonds }, RUN).toEqual({ laid: 2, ...packed(placed) });
+    // (and in a style whose letters take more room, where that puts its two PPh3 above and below its Pd as well)
+    const [here, there] = [await namedArriving("PdCl2(PPh3)2", large), await asKeyLays(await complexPlaced(namedDrawn("PdCl2(PPh3)2"), large), large)];
+    const upright = (m: Model) => {
+      const [p, q] = m.atoms.filter((a) => a.el === "P");
+      return Math.abs(p.y - q.y) > Math.abs(p.x - q.x);
+    };
+    expect([upright(unpacked(k)), upright(here), upright(there)]).toEqual([true, true, true]);
+  }, 60000);
+
+  it("is left as it came where the key would lay it over itself, and keeps the names it came with: Pd(OAc)2(PPh3)2, Pd(dppf)2", async () => {
+    const placed = await complexPlaced(namedDrawn("Pd(OAc)2(PPh3)2"), MENO);
+    expect(await asKeyLays(placed, MENO)).toBe(placed);
+    const dppf = await complexPlaced(namedDrawn("Pd(dppf)2"), MENO);
+    const names = (m: Model) => m.atoms.map((a) => a.el).filter((el) => el === "Ph").length;
+    expect([names(dppf), names(await asKeyLays(dppf, MENO))]).toEqual([8, 8]);
+    // (laid out with them again, in the room larger letters take)
+    const [here, there] = [await namedArriving("Pd(dppf)2", MENO), await namedArriving("Pd(dppf)2", large)];
+    expect(names(there)).toBe(8);
+    expect(there.atoms.some((a, i) => Math.hypot(a.x - here.atoms[i].x, a.y - here.atoms[i].y) > 0.1)).toBe(true);
+  }, 60000);
 
   it("is as it was made in each of Meno's styles, and laid out once more where a style's letters take more room", async () => {
     const made = await namedArriving("PPh3 Pd G3", MENO);

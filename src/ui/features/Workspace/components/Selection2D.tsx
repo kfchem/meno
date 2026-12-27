@@ -430,7 +430,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const a0 = Math.atan2(p0.y - about.y, p0.x - about.x);
     const gesture = `turn-${performance.now()}`;
     // (a ring in perspective with no depth: its depth stored as the turn begins, so the turn keeps the compound - chem/depthHeld)
-    if (turning.size) store.getState().holdRecognisedDepth(turning, gesture);
+    if (turning.size) store.getState().holdRecognisedDepth(turning, gesture, carried.length > 0);
     // (the steps are the drawing's own: from the direction of a bond of it; and it stops where any bond of it stands upright or level)
     const stops = turnStops(st.model, turning);
     let pause: number | null = null;

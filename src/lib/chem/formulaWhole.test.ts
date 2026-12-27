@@ -34,8 +34,13 @@ const DRAWN: [string, string][] = [
   ["Na2PtCl6", "Cl6 Na2 Pt"], ["Li2CuCl4", "Cl4 Cu Li2"], ["H2PtCl6", "Cl6 H2 Pt"], ["NH4PF6", "F6 H4 N P"], ["[NH4][PF6]", "F6 H4 N P"],
   ["[NBu4][PF6]", "C16 F6 H36 N P"], ["NBu4PF6", "C16 F6 H36 N P"], ["[NEt4]BF4", "B C8 F4 H20 N"], ["LiPF6", "F6 Li P"], ["NaBArF", "B C32 F24 H12 Na"],
   ["KMnO4", "K Mn O4"], ["K2Cr2O7", "Cr2 K2 O7"], ["Na3AlF6", "Al F6 Na3"], ["Sc(OTf)3", "C3 F9 O9 S3 Sc"],
+  // (with no brackets about their ions)
+  ["Cu(MeCN)4PF6", "C8 Cu F6 H12 N4 P"], ["[Cu(MeCN)4]OTf", "C9 Cu F3 H12 N4 O3 S"], ["Pd(MeCN)4(BF4)2", "B2 C8 F8 H12 N4 Pd"], ["Rh(cod)2BF4", "B C16 F4 H24 Rh"],
+  ["[Au(PPh3)]NTf2", "Au C20 F6 H15 N O4 P S2"], ["Ph3CBF4", "B C19 F4 H15"], ["Pd(TFA)2", "C4 F6 O4 Pd"], ["[Rh(cod)2]BArF24", "B C48 F24 H36 Rh"],
+  // (by hand: two ammoniums, a cerium(IV) and six nitrates; two potassiums and an osmium with two oxo and four hydroxides)
+  ["(NH4)2[Ce(NO3)6]", "Ce H8 N8 O18"], ["K2[OsO2(OH)4]", "H4 K2 O6 Os"],
 ];
-const WORDS = ["Cu(MeCN)4PF6", "[Cu(MeCN)4]OTf", "Pd(MeCN)4(BF4)2", "Rh(cod)2BF4", "[Au(PPh3)]NTf2", "(NH4)2[Ce(NO3)6]", "K2[OsO2(OH)4]", "Ph3CBF4", "[Cu(py)4(ClO4)2]", "[RuH(BH4)(PPh3)3]", "[Pd(PPh3)2[Cl]2]", "[Rh(cod)(BF4)]2"];
+const WORDS = ["[Cu(phen)(NO3)2]", "[Cu(py)4(ClO4)2]", "[RuH(BH4)(PPh3)3]", "[Pd(PPh3)2[Cl]2]", "[Rh(cod)(BF4)]2"];
 
 describe("a formula of a catalyst or a salt", () => {
   it.each(DRAWN)("%s is drawn as all of it", (label, atoms) => {
@@ -123,7 +128,7 @@ describe("an ion in brackets, and a salt of ions", () => {
   });
 
   it("says no more than its words do: a cis one of six places, a chelate with two unlike ends, a charge its cations do not leave even", () => {
-    for (const label of ["cis-[Co(en)2Cl2]+", "trans-[IrCl2(ppy)2]-", "fac-[Ir(ppy)3]", "trans-PtCl2(NH3)2"]) expect(abbreviationStructure(label)?.untold, label).toBe(true);
+    for (const label of ["cis-[Co(en)2Cl2]+", "trans-[IrCl2(ppy)2]-", "fac-[Ir(ppy)3]", "trans-PtCl(NH3)3"]) expect(abbreviationStructure(label)?.untold, label).toBe(true);
     for (const label of ["[MnO4]4-", "[VO4]-", "[BF4]2-", "[NH4]2+", "[NH3]+", "[NEt3]+", "K3[PF6]2", "[NBu4]2[PF6]", "[Cr2O7]-"]) expect(abbreviationOf(label), label).toBeUndefined();
   });
 });

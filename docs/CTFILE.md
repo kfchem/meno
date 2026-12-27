@@ -438,8 +438,8 @@ parentheses or not, halides, hydrides and groups bound by one bond (OAc,
 OTf, Me), a part in brackets made as many times as its count, and the
 counter-anions after it, each leaving a positive charge on the part's
 metal: read by rule as a salt's anion is (BF4, PF6, SbF6, AsF6, BPh4,
-ClO4; see below), or BArF, which names its aryl groups by no formula, from
-a list. A part in brackets with its charge behind them is that ion alone:
+ClO4, NO3; see below), or BArF (BArF24, BArF4), which names its aryl groups by no
+formula, from a list. A part in brackets with its charge behind them is that ion alone:
 [Ru(bpy)3]2+, [PtCl4]2-, [Rh(cod)2]+, the charge typed as 2+, ^2+ or +2
 (`src/lib/chem/formula.ts` `chargedBrackets`) and left on the metal, where
 a counter-ion leaves it. An ion of several metals, [Re2Cl8]2-, stays a
@@ -448,17 +448,44 @@ does not say. A counter-anion may stand in the brackets with the rest, or in
 brackets of its own: [Cu(MeCN)4(PF6)] and [Cu(MeCN)4][PF6] are
 [Cu(MeCN)4]PF6, where the anion is one that stands apart from a metal - a
 centre with fluorines or aryls alone round it (BF4, PF6, SbF6, BPh4,
-BArF). Another anion in the brackets, a perchlorate or a borohydride, may be
-bound to the metal: the formula stays a label, its atoms known. What is
-written before a formula of how its ligands lie is kept where it says all of
+BArF). Another anion in the brackets, a perchlorate, a nitrate or a
+borohydride, may be bound to the metal: the formula stays a label, its atoms
+known ([Cu(phen)(NO3)2]); behind them it is an ion ([Cu(py)4](NO3)2). A
+hydroxide in a transition metal's brackets is on the metal, K2[OsO2(OH)4],
+[Pt(OH)6]2-, and bridges two as a methoxide does ([Rh(cod)(OH)]2); with no
+brackets written, Cu(OH)2, the formula does not say, and is not read. An
+anion with its charge left out, [AlCl4], is no neutral compound: it stays
+words.
+
+As it stands on a bottle, a formula has no brackets about its ion. An anion
+that stands apart from a metal makes what is written before it an ion all the
+same: Cu(MeCN)4PF6, Rh(cod)2BF4 and Pd(MeCN)4(BF4)2 are [Cu(MeCN)4]PF6,
+[Rh(cod)2]BF4 and [Pd(MeCN)4](BF4)2, where a ligand is on the one metal and
+the anions are no more than the charge the metal may have (`usualStates`).
+Behind brackets, a triflate, a sulfonate like it or a triflimide is a
+counter-anion as a halide is ([Cu(MeCN)4]OTf, [Rh(cod)2]OTf); with none
+written it is bonded to the metal, as it may be (Cu(MeCN)4OTf), and so it is
+where the metal in the brackets has a single donor: [Au(PPh3)]NTf2 is
+Au(PPh3)NTf2, gold(I) with two. TFA on a metal is its trifluoroacetate, not
+the acid: Pd(TFA)2, bonded as Pd(OAc)2 is.
+
+What is written before a formula of how its ligands lie is kept where it says all of
 it - trans-[Co(en)2Cl2]+, two alike with two chelates each the same from
-either end - and else the formula stays a label (cis-[Co(en)2Cl2]+ is two
-mirror images; trans-PtCl2(NH3)2 a drawing from a formula does not lay out).
+either end; and cis or trans of four donors, each a ligand of its own, two of
+them alike, which the word is of: cis-PtCl2(NH3)2, trans-IrCl(CO)(PPh3)2 -
+and else the formula stays a label (cis-[Co(en)2Cl2]+ is two mirror images;
+trans-PtCl(NH3)3 says nothing). The dictionary's layout, to which four such
+ligands are alike, has two of them change places where it set them otherwise,
+each turned about the metal with all it carries
+(`src/lib/chem/abbreviationPlace.ts` `donorsSetAcross`); from there on the
+drawing says its isomer as one of a SMILES with @SP1 or @SP2 does.
 
 Any other ion in brackets with its charge behind them (`src/lib/chem/ions.ts`)
 is read by the rules a salt's anion is: [BF4]-, [PF6]-, [AlCl4]-, [SiF6]2-;
 an ammonium, a phosphonium, an oxonium or a sulfonium with as many hydrogens
-and groups as it takes, [NH4]+, [NBu4]+; and a metal's oxoanion, MO4 with one
+and groups as it takes, [NH4]+, [NBu4]+, its centre written first or last
+([Bu4N]+); a carbon with three aryls, [Ph3C]+; nitrosonium and nitronium,
+[NO]+ and [NO2]+; and a metal's oxoanion, MO4 with one
 O- for each charge, no metal past its highest oxidation state ([MnO4]-,
 [RuO4]-, [CrO4]2-), and M2O7 of chromium, molybdenum and tungsten, its two
 MO3 joined by an O ([Cr2O7]2-). A salt with its cations first - alkali
@@ -466,7 +493,9 @@ metals and such ammoniums, in brackets, in parentheses or bare - is those
 ions, its anion of the charge the cations leave it: [NBu4][PF6], K2[PtCl4],
 K4[Fe(CN)6], K3[Fe(CN)6], NH4PF6, K2Cr2O7; of a complex anion with no
 brackets about it only where one metal has halides or cyanides alone
-(Na2PdCl4, K2PtCl4). Where the charges do not come out even, nothing is read.
+(Na2PdCl4, K2PtCl4). One of the cations of one charge beside an anion that is
+never bound needs no brackets at all: Bu4NPF6, Ph3CBF4, NOBF4 (`cationApart`).
+Where the charges do not come out even, nothing is read.
 
 Nothing of a formula is left out of what it is read as. Every reading made by
 rule - a complex, a salt, an adduct, a condensed formula - is counted against
@@ -593,8 +622,9 @@ Read by rule, besides, as whole molecules:
   hydroxides (Mg(OH)2, Ca(OH)2), or with an oxide or a sulfide (MgO, CaO). On
   a bond (MgBr2 or Mg(OTf)2 on a ketone's O) it has its anions on it
   (`anionsOnMetal`). KHF2 is K⁺, F⁻ and the HF that the fluoride holds.
-  BeCl2, MeMgBr, and any other metal's halide (ZnCl2, AlCl3, FeCl3, CuI, and
-  tin's of two and of four, SnCl2 and SnCl4), have their bonds. Ca(Cl)Cl
+  BeCl2, Be(OH)2, MeMgBr, and any other metal's halide (ZnCl2, AlCl3, FeCl3,
+  CuI, and tin's of two and of four, SnCl2 and SnCl4), have their bonds;
+  germanium and lead have two halides as tin has (GeCl2, PbI2). Ca(Cl)Cl
   drawn with its bonds stays drawn so, and is another compound to *Duplicates*
   than the ions, as Na-Cl drawn is than NaCl. A label with a bond
   left free (OMe, NMe2, CH2Br) is no such formula, and stays a group;
@@ -617,7 +647,9 @@ Read by rule, besides, as whole molecules:
   Fe2(SO4)3, Ag2CO3, Ca3(PO4)2 - is read as its ions, before a
   complex's formula would read its oxygens across: the anion of the least
   charge its formula makes (NO3⁻, ClO4⁻, SO4²⁻, CO3²⁻, PO4³⁻), and the
-  metal's charge as many as balance them, one to four
+  metal's charge as many as balance them, one to four; and so is a metal's
+  salt of an anion no metal binds, where the charge is one the metal has:
+  AgBF4, AgSbF6, Cu(BF4)2, but no MgBF4
   (`metalSaltStructure`, `src/lib/chem/condensed.ts`). Mercury(I) is the
   Hg2²⁺ ion, its two Hg bonded, each +1 (Hg2(NO3)2, Hg2SO4); Hg(NO3)2 is
   Hg²⁺. HgNO3, mercury(I)'s empirical formula, is left unread: one Hg⁺

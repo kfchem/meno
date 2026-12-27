@@ -72,9 +72,12 @@ describe("a metal's salt written on a bond", () => {
     expect(on("SnCl2", "CC(C)=O.[Mg]", true)).toEqual(["C3H6Cl2OSn", 6, 0]);
   });
 
-  it("SnCl2 between two carbons is the tin of Bu2SnCl2, and on one is not read: a bond short", () => {
+  it("SnCl2 between two carbons is the tin of Bu2SnCl2, and on one is not read, a bond short; nor is PbCl2", () => {
     expect(on("SnCl2", "CC[Mg]CC")).toEqual(["C4H10Cl2Sn", 6, 0]);
     expect(on("SnCl2", "CC[Mg]")).toEqual(["C2H5SnCl2", 2, 0]);
+    // (lead's dihalide is its molecule alone, never a lead with two bonds of its own and two more)
+    expect(on("PbCl2", "CC[Mg]")).toEqual(["C2H5PbCl2", 2, 0]);
+    expect(on("PbCl2", "CC(C)=O.[Mg]", true)).toEqual(["C3H6Cl2OPb", 6, 0]);
   });
 });
 

@@ -7,7 +7,8 @@ import { movedAtom, movedBond } from "./structureBonds";
 /**
  * Ions written in square brackets, and the salts written of them: [BF4]-, [NH4]+, [MnO4]-, [SiF6]2-, each with its charge behind the
  * brackets; and a salt with its cations first, [NBu4][PF6], K2[PtCl4], K4[Fe(CN)6] - or with none about its anion, Na2PdCl4, K2Cr2O7 -
- * whose anion has the charge its cations leave it. A complex in the brackets is read as every complex is (./ligands `complexStructure`).
+ * whose anion has the charge its cations leave it; and an organic cation beside an anion that is never bound, with no brackets at all,
+ * Bu4NPF6, Ph3CBF4, NOBF4. A complex in the brackets is read as every complex is (./ligands `complexStructure`).
  */
 
 type GroupOf = (label: string) => GroupStructure | null;
@@ -47,15 +48,36 @@ function metallate(text: string, charge: number): GroupStructure | null {
 /** The centres that take one part more than their valence, as a cation of one charge: ammonium, phosphonium, oxonium, sulfonium. */
 const ONIUM: Readonly<Record<string, number>> = { N: 4, P: 4, As: 4, O: 3, S: 3 };
 
-/** A cation of one charge: one of `ONIUM`'s atoms with as many hydrogens and groups bound by one bond as it takes so - NH4, NBu4, PPh4, SMe3 - or null. */
-function oniumOf(parts: readonly Part[]): GroupStructure | null {
+/** The oxides of nitrogen that are cations of one charge: nitrosonium and nitronium. */
+const NITROGEN_OXIDES: Readonly<Record<string, GroupStructure>> = {
+  NO: { atoms: [{ el: "N", hs: 0 }, { el: "O", hs: 0, charge: 1 }], bonds: [{ a1: 0, a2: 1, order: 3 }], attach: [] },
+  NO2: { atoms: [{ el: "N", hs: 0, charge: 1 }, { el: "O", hs: 0 }, { el: "O", hs: 0 }], bonds: [1, 2].map((a2) => ({ a1: 0, a2, order: 2 })), attach: [] },
+};
+
+/** Whether a group is an aryl: bound by a carbon of its ring, a double bond at it. */
+function isAryl({ atoms, bonds, attach: [at] }: GroupStructure): boolean {
+  const on = bonds.filter((b) => b.a1 === at || b.a2 === at);
+  return atoms[at].el === "C" && on.length === 2 && on.some((b) => b.order === 2);
+}
+
+/** The parts of a cation's formula about each atom that may be its centre, that atom first, wherever in the formula it stands: PPh4, Bu4N, Et3NH, Ph3C. */
+function* aboutCentre(text: string, groupOf: GroupOf): Generator<Part[]> {
+  for (const m of text.matchAll(/As|[NPOSC]/g)) {
+    const sides = [text.slice(0, m.index), text.slice(m.index + m[0].length)];
+    if (/^[a-z\d]/.test(sides[1])) continue;
+    const [before, after] = sides.map((t) => (t ? partsOf(t, longestGroup(groupOf), groupOf) : []));
+    if (before && after) yield [{ kind: "element", el: m[0] }, ...before, ...after];
+  }
+}
+
+/** A cation of one charge: one of `ONIUM`'s atoms with as many hydrogens and groups bound by one bond as it takes so - NH4, NBu4, PPh4, SMe3 -, or a carbon with three aryls, Ph3C; or null. */
+function oniumOf([centre, ...on]: readonly Part[]): GroupStructure | null {
   const isH = (p: Part) => p.kind === "element" && p.el === "H";
-  const centres = parts.filter((p) => p.kind === "element" && p.el in ONIUM);
-  const [centre] = centres;
-  if (centres.length !== 1 || centre.kind !== "element" || parts.length !== ONIUM[centre.el] + 1) return null;
-  const rest = parts.filter((p) => p !== centre && !isH(p));
+  if (centre.kind !== "element" || on.length !== (centre.el === "C" ? 3 : ONIUM[centre.el])) return null;
+  const rest = on.filter((p) => !isH(p));
   if (rest.some((p) => p.kind === "element" || p.s.atoms[p.s.attach[0]].el !== "C")) return null;
-  const atoms: SmilesAtom[] = [{ el: centre.el, hs: parts.length - 1 - rest.length, charge: 1 }];
+  if (centre.el === "C" && !(rest.length === 3 && rest.every((p) => p.kind === "group" && isAryl(p.s)))) return null;
+  const atoms: SmilesAtom[] = [{ el: centre.el, hs: on.length - rest.length, charge: 1 }];
   const bonds: GroupStructure["bonds"] = [];
   for (const p of rest) {
     if (p.kind === "element") continue;
@@ -70,12 +92,21 @@ function oniumOf(parts: readonly Part[]): GroupStructure | null {
 function ionOf(text: string, charge: number, groupOf: GroupOf): GroupStructure | null {
   const listed = charge === -1 ? counterIonStructure(text) : null;
   if (listed) return listed;
-  const metal = charge < 0 ? metallate(text, -charge) : null;
+  if (charge > 0) {
+    if (charge > 1) return null;
+    if (Object.prototype.hasOwnProperty.call(NITROGEN_OXIDES, text)) return NITROGEN_OXIDES[text];
+    for (const parts of aboutCentre(text, groupOf)) {
+      const ion = oniumOf(parts);
+      if (ion) return ion;
+    }
+    return null;
+  }
+  const metal = metallate(text, -charge);
   if (metal) return metal;
   // (its elements first: NO3 is no three nitroso)
   for (const group of [() => undefined, longestGroup(groupOf)]) {
     const parts = partsOf(text, group, groupOf);
-    const ion = parts && parts.length > 1 ? (charge < 0 ? anionOf(parts, -charge) : charge === 1 ? oniumOf(parts) : null) : null;
+    const ion = parts && parts.length > 1 ? anionOf(parts, -charge) : null;
     if (ion) return ion;
   }
   return null;
@@ -118,6 +149,16 @@ function cationsFirst(label: string, groupOf: GroupOf): { cations: GroupStructur
   return cations.length && rest ? { cations, rest } : null;
 }
 
+/** An anion that is never bound, at the end of a salt with no brackets about its cation: the BF4 of Ph3CBF4. */
+const APART_LAST = /[[(]?(BF4|PF6|AsF6|SbF6|BPh4|BArF(?:24|4)?)[\])]?$/;
+
+/** The cation and the anion of a salt of one each, neither's charge written, its anion one never bound: Bu4NPF6, Ph3CBF4, NOBF4. Null of any other text. */
+function cationApart(label: string, groupOf: GroupOf): { cations: GroupStructure[]; rest: string } | null {
+  const last = APART_LAST.exec(label);
+  const cation = last && ionOf(label.slice(0, last.index), 1, groupOf);
+  return cation && { cations: [cation], rest: last[1] };
+}
+
 /** A complex anion written with no brackets about it in a salt of alkali metals: one metal with halides or cyanides alone (PtCl4, Fe(CN)6). */
 const BARE_COMPLEX = /^([A-Z][a-z]?)(?:(?:F|Cl|Br|I)\d*|\(CN\)\d*)$/;
 
@@ -132,7 +173,7 @@ export function ionsWritten(label: string, groupOf: GroupOf): (GroupStructure & 
     const ion = ionOf(one.body.slice(1, -1), one.charge, groupOf);
     return ion && { ...ion, name: label };
   }
-  const first = cationsFirst(label, groupOf);
+  const first = cationsFirst(label, groupOf) ?? cationApart(label, groupOf);
   if (!first) return null;
   const { cations, rest } = first;
   const end = /^[[(]/.test(rest) ? closing(rest) : -1;

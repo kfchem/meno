@@ -714,11 +714,12 @@ function cycleOf(atoms: readonly number[], neighbours: number[][]): number[] | n
  * that they leave with no lone pair (an allene's middle, a ketene's, CO2's,
  * an azide's N+, O=Si=O's Si), the core's rule (`linearMiddle`), so that
  * SO2's S, SeO2's Se or a sulfur diimide's S, which keep a lone pair, are
- * bent as a chain is; or as asked (`LayoutAtom.linear`).
+ * bent as a chain is; beryllium's two single bonds, which leave it no lone
+ * pair either (BeCl2), in no ring; or as asked (`LayoutAtom.linear`).
  */
 export function straightThrough(mol: Molecule, a: number): boolean {
   if (mol.neighbours[a].length !== 2) return false;
-  if (mol.straight.has(a)) return true;
+  if (mol.straight.has(a) || (mol.el[a] === "Be" && !mol.ringsOf[a].length)) return true;
   const orders = mol.neighbours[a].map((v) => orderOf(mol, a, v));
   return orders.includes(3) || linearMiddle({ el: mol.el[a], charge: mol.charge[a] }, orders);
 }

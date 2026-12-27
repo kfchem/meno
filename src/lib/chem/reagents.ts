@@ -140,6 +140,7 @@ export const REAGENTS: Reagent[] = [
   { label: "CrO3", use: "oxidation", smiles: "O=[Cr](=O)=O", name: "chromium trioxide", formula: true },
   {
     label: "CAN",
+    also: ["(NH4)2[Ce(NO3)6]", "(NH4)2Ce(NO3)6"],
     use: "oxidation",
     smiles: "[NH4+].[NH4+].[Ce+4].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-]",
     name: "ceric ammonium nitrate",
@@ -167,6 +168,7 @@ export const REAGENTS: Reagent[] = [
   { label: "HBcat", also: ["catecholborane"], use: "reduction", smiles: "[BH]1Oc2ccccc2O1", name: "catecholborane" },
   { label: "B2pin2", use: "reduction", smiles: "CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C", name: "bis(pinacolato)diboron", formula: true },
   { label: "TTMSS", also: ["(Me3Si)3SiH"], use: "reduction", smiles: "C[Si](C)(C)[SiH]([Si](C)(C)C)[Si](C)(C)C", name: "tris(trimethylsilyl)silane" },
+  { label: "N2H4·H2O", also: ["N2H4.H2O", "N2H4•H2O", "NH2NH2·H2O", "NH2NH2.H2O", "H2NNH2·H2O", "H2NNH2.H2O"], use: "reduction", smiles: "NN.O", name: "hydrazine hydrate", formula: true },
   { label: "HEH", also: ["Hantzsch ester"], use: "reduction", smiles: "CCOC(=O)C1=C(C)NC(C)=C(C(=O)OCC)C1", name: "diethyl 1,4-dihydro-2,6-dimethylpyridine-3,5-dicarboxylate (Hantzsch ester)" },
 
   // --- bases -------------------------------------------------------------------

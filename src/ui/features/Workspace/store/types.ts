@@ -3042,8 +3042,8 @@ export type EditorState = {
    * each relation an end of which went (document `structureRewritten`): a conversation's `rewrite`, one step. Whether it changed anything.
    */
   rewriteStructure: (edit: StructureEdit) => boolean;
-  /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
-  holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
+  /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. `with3d`: molecules in 3D are turned with it (`turnMolecules3d`), whose step it is. */
+  holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string, with3d?: boolean) => void;
   /** The selection deleted, as one undo step. */
   /** All that is selected deleted, in one step, asked about first where it holds what a Delete does not take at once (`askDelete`) - or, given `asked`, what was asked about, whatever is selected now. */
   deleteSelection: (asked?: SelectionHeld) => void;

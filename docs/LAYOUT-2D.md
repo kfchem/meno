@@ -1591,6 +1591,8 @@ they hang from.
   bond, where no ring holds it, till that third is seen clear of both
   symbols (Workspace/chem/engineLayout `roomForLabels`), as they do for a
   label at a chain's end. A bond as drawn by hand is not touched.
+- **Straight through, beryllium of two bonds**: BeCl2, in no ring, is one
+  line, as ZnCl2 is: its two bonds leave it no lone pair (`straightThrough`).
 - **Straight through, as asked**: an atom given `linear` (`perceive.ts`;
   Clean-up gives it to the end of a double bond drawn straight, its
   configuration not given - IUPAC 2006 ST-4.4) is drawn straight through,
@@ -3229,12 +3231,20 @@ round, as elements either).
 - **A complex ion typed with its charge behind the brackets** -
   [Ru(bpy)3]2+, [PtCl4]2- - is laid out as the same ion written as a
   SMILES is, and as it is beside its counter-ions (docs/CTFILE.md).
-- **A complex typed by its formula with an allyl on a metal**, or with its
-  six donors placed by its name (trans-[Co(en)2Cl2]+), is set as Clean up
-  sets it: the allyl, and each donor, as far out as its metal's label needs
-  (EDITOR-2D.md, *An η3-allyl*; `chem/cleanUp` `complexPlaced`,
-  `setForLabels`). Typing and Clean up give one drawing. A finished drawing
-  that is kept (`chem/complexesKept`) is put down as it is.
+- **A salt or a complex typed by its formula** - NaOTf, PdCl2(PPh3)2,
+  [Pd(allyl)Cl]2, K2Cr2O7, SnCl2 - is put down as Clean up lays it out
+  (`chem/cleanUp` `asKeyLays`): the dictionary's drawing goes through the
+  door once more, as one of a SMILES does, its groups drawn out where the
+  key writes their names, an allyl and each donor as far out as its metal's
+  label needs, a metal's four bonds the cross or the X. So Clean up, pressed
+  on it, writes its names (CF3, PPh3) and moves nothing else. Two are left as
+  they came: one the key refuses, and one that would lie on itself so
+  (Pd(OAc)2(PPh3)2). And where the groups drawn out have no room where the
+  names stand (RhCl(PPh3)3, RuCl2(dppe)2), the two differ, as they do for a
+  SMILES (*One door*). The finished drawings kept (`chem/complexesKept`) are
+  so made for complexes written by a formula; those with a name of their own
+  (HG-II, XPhos Pd G3) are put down as they are kept, and so is any compound
+  without a metal, germanium or a charge.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its

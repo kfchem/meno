@@ -436,10 +436,14 @@ export const createModelSlice = (
     doc.drop(coalesceKey);
   },
 
-  holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => {
+  holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string, with3d = false) => {
     // (a ring in perspective with no depth, about to be turned: its worked-out depth stored first, in the same step - chem/depthHeld)
     const held = recognisedDepthOf(get().model, atoms);
-    if (held.size) doc.edit(gestureLabel(gesture), (d) => depthStored(d, held), gestureStep(`move-atoms:${gesture}`));
+    if (!held.size) return;
+    const before = doc.getState();
+    doc.edit(gestureLabel(gesture), (d) => depthStored(d, held), gestureStep(with3d ? gesture : `move-atoms:${gesture}`));
+    // (turned with molecules in 3D, the step is theirs - `turnMolecules3d` -, and begins here: an undo of it puts their turns back too)
+    if (with3d) noteTurns(doc, gesture, before, doc.getState(), {}, {});
   },
 
   settleMove: (gesture: string, atoms: Iterable<number>, byHand = true) => {

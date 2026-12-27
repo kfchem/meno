@@ -273,14 +273,47 @@ function arrangedAsSaid(s: GroupStructure, laid: Layout2D): number[] {
   });
 }
 
+/**
+ * `laid` with the donors of each metal of four across from each other as its name says (`GroupStructure.arrangements`), where the layout, to
+ * which four ligands of a donor each are alike, has set them otherwise: two of them change places, each turned about the metal with all it
+ * carries, so that every mark on it says what it said. As it is where a donor to be moved is not a ligand's one donor: a chelate's.
+ */
+function donorsSetAcross(s: GroupStructure, laid: Layout2D): Layout2D {
+  for (const { metal: at, pairs } of s.arrangements ?? []) {
+    if (pairs.length !== 2) continue;
+    const donors = pairs.flat();
+    const partner = pairingDrawn(donors.map((d) => ownMath.atan2(laid.y[d] - laid.y[at], laid.x[d] - laid.x[at])));
+    // (the first's own is the second: what is across from the first now changes places with it)
+    if (!partner || partner[0] === 1) continue;
+    const branch = (d: number): number[] => {
+      const all = [d];
+      for (const i of all) for (const b of s.bonds) for (const [p, q] of [[b.a1, b.a2], [b.a2, b.a1]]) if (p === i && q !== at && !all.includes(q)) all.push(q);
+      return all;
+    };
+    const [p, q] = [donors[1], donors[partner[0]]];
+    const [mine, other] = [branch(p), branch(q)];
+    if ([mine, other].some((atoms) => donors.filter((d) => atoms.includes(d)).length !== 1)) continue;
+    const by = ownMath.atan2(laid.y[q] - laid.y[at], laid.x[q] - laid.x[at]) - ownMath.atan2(laid.y[p] - laid.y[at], laid.x[p] - laid.x[at]);
+    const turned = (v: P, turn: number): P => {
+      const [x, y] = [v.x - laid.x[at], v.y - laid.y[at]];
+      return { x: laid.x[at] + x * ownMath.cos(turn) - y * ownMath.sin(turn), y: laid.y[at] + x * ownMath.sin(turn) + y * ownMath.cos(turn) };
+    };
+    const turnOf = (i: number) => (mine.includes(i) ? by : other.includes(i) ? -by : 0);
+    const to = Array.from(laid.x, (x, i) => turned({ x, y: laid.y[i] }, turnOf(i)));
+    laid = { ...laid, x: to.map((v) => v.x), y: to.map((v) => v.y), hydrogens: laid.hydrogens.map((h) => ({ ...h, at: turned(h.at, turnOf(h.on)) })) };
+  }
+  return laid;
+}
+
 /** A structure placed as `placedStructure` places it, from the engine's layout of it (`inputFor`). */
 function placedFrom(
   given: GroupStructure,
   s: ReturnType<typeof drawnAsSaid>,
-  laid: Layout2D,
+  asLaid: Layout2D,
   neighbour: P | readonly P[] | null,
   bondLength: number,
 ): AbbreviationStructure {
+  const laid = donorsSetAcross(s, asLaid);
   const around = waysOf(neighbour).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
