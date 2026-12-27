@@ -176,10 +176,10 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const steps = new Map((doc.steps ?? []).map((s) => [s.id, s]));
   const takes = (s: { x: number; y: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => stepTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
   // (into a card that names its inputs: in level under the name, as Workflow2D draws it)
-  const lead = (s: { kind: Parameters<typeof inputsOf>[0] }, port: string) => {
+  const lead = (s: { id: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => {
     const inputs = inputsOf(s.kind);
     const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
-    return name ? { lead: inputLead(name) } : {};
+    return name ? { lead: inputLead(name, (doc.wires ?? []).filter((w) => w.to.step === s.id && w.to.port === port).length) } : {};
   };
   // (a set drawn nowhere lies nowhere: held off the page, or an exit's for what its step sets aside, holding nothing - workflow/held)
   const unseen = unseenSets(doc);

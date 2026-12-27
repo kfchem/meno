@@ -10,7 +10,7 @@ import { PORT_STEP, portDown, PX } from "./look";
 const step = (kind: StepKind): WorkflowStep => ({ id: 1, kind, x: 0, y: 0, options: {} }) as WorkflowStep;
 
 /** A step's card, its inputs named beside their ports. */
-function card(s: WorkflowStep): string {
+function card(s: WorkflowStep, wires?: number): string {
   const info = kindInfo(s.kind);
   const noop = () => {};
   return renderToString(
@@ -21,7 +21,7 @@ function card(s: WorkflowStep): string {
       how=""
       state="ready"
       open={false}
-      inputs={inputsOf(s.kind).map((p) => ({ id: p.id, name: p.name, look: "plain" as const }))}
+      inputs={inputsOf(s.kind).map((p) => ({ id: p.id, name: p.name, look: "plain" as const, wires }))}
       optionList={info.options ?? []}
       options={optionsOf(info.options ?? [], s.options)}
       kinds={[]}
@@ -51,5 +51,12 @@ describe("a card's inputs, named beside their ports", () => {
     for (const n of names) for (let j = 0; j < inputs.length; j++) expect(Math.abs(n.at - portDown(j) / PX)).toBeGreaterThanOrEqual(5);
     // (and each is its own port's: half a port's step above it)
     names.forEach((n, k) => expect(n.at).toBeCloseTo((portDown(k) - PORT_STEP / 2) / PX, 6));
+  });
+
+  it("each name stands clear of the count of its wires, as on the shut card: the count 8 px off the card, the name past it", () => {
+    const out = (html: string) => [...html.matchAll(/right:\s*calc\(100% \+ ([\d.]+)px\)[^>]*>([^<]+)</g)].map((m) => [m[2], Number(m[1])]);
+    expect(out(card(step("energy-diagram")))).toEqual([["Levels", 8], ["Connects", 8]]);
+    expect(out(card(step("energy-diagram"), 1))).toEqual([["Levels", 8], ["Connects", 8]]);
+    expect(out(card(step("energy-diagram"), 3))).toEqual([["Levels", 17], ["Connects", 17], ["3", 8], ["3", 8]]);
   });
 });

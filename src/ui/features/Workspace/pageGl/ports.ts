@@ -9,15 +9,15 @@
  * 12 screen pixels about its middle, however small it is drawn.
  */
 import { colourMix, COLORS } from "../../../theme/colors";
-import { PORT_PAGE_PX, PORT_SHARE, PX } from "../workflow/look";
+import { COUNT_PX, INPUT_NAME_OUT, PORT_PAGE_PX, PORT_SHARE, PORT_STEP, PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { Ring } from "./shapes";
 import type { PageText } from "./texts";
 import type { Control } from "./units";
 import type { WireEnd } from "../store/types";
 
-/** A port where it stands on the page; what it is on, how tall (page px); what it is called - for the page's tip and a screen reader, which say it from part 9 of drawing the page by WebGL: nothing reads it yet; whether it takes the pointer. */
-export type PortAt = { key: string; x: number; y: number; ofPx?: number; label: string; noHits?: true };
+/** A port where it stands on the page; what it is on, how tall (page px); what it is called - for the page's tip and a screen reader, which say it from part 9 of drawing the page by WebGL: nothing reads it yet; whether it takes the pointer; whether its name is written beside it (cardFace, a card's of more than one input). */
+export type PortAt = { key: string; x: number; y: number; ofPx?: number; label: string; noHits?: true; named?: true };
 
 /** The page pixels a port is drawn at, and the screen pixels it is taken hold of over. */
 export const PORT_PX = { drawn: PORT_PAGE_PX, taken: 12 } as const;
@@ -46,22 +46,29 @@ export function portParts(p: PortAt, tone: number, opacity = 1): { ring: Ring; r
   };
 }
 
-/** How far up and to the left of a port's middle a count of the wires into it stands (page units: 6 page px), where they come in. */
+/** How far up and to the left of a port's middle a count of the wires into it stands (page units: 6 page px), where they come in and no name is there. */
 const COUNT_OFF = 6 * PX;
 
 /**
  * How many wires come into a step's input, where two or more do
  * (docs/WORKFLOWS.md, *Several wires into one input*): a small count beside
  * its port, up and to the left where they come in, 9 page px, in the
- * port's line's colour at `tone`. None for one wire or none.
+ * port's line's colour at `tone`. Beside a named input it ends the name's
+ * line, between the name and the card: the name stands that much further
+ * out (cardFace, look `countRoom`), and every wire into the card comes in
+ * level past both. None for one wire or none.
  */
 export function portCount(p: PortAt, count: number, tone: number, opacity = 1): PageText | null {
   if (count < 2) return null;
-  return { key: `${p.key}:count`, x: p.x - COUNT_OFF, y: p.y + COUNT_OFF, anchor: "end", text: String(count), sizePx: 9, color: portColours(tone).line, weight: 500, z: 5, opacity };
+  const at = p.named ? { x: p.x - INPUT_NAME_OUT * PX, y: p.y + PORT_STEP / 2, baseline: "middle" as const } : { x: p.x - COUNT_OFF, y: p.y + COUNT_OFF };
+  return { key: `${p.key}:count`, ...at, anchor: "end", text: String(count), sizePx: COUNT_PX, color: portColours(tone).line, weight: 500, z: 5, opacity };
 }
 
 /** What the page's tip says of an input several wires come into, pointed at: each set wired in, numbered in the order its entries are taken (flow `wiresInto`) - "1 Round 1 · 2 Round 2". */
 export const sourcesSaid = (names: readonly string[]): string => names.map((n, k) => `${k + 1} ${n}`).join(" \u00b7 ");
+
+/** A step's input's port's key. */
+export const takeKey = (step: number, port: string): string => `port:take:${step}:${port}`;
 
 /** The selection's port's key: what is selected, as an input. */
 export const SELECTION_PORT = "port:selection";

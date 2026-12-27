@@ -10,7 +10,7 @@ import { finished } from "../../../../lib/jobs";
 import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
 import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
-import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
+import { CARD_W, COUNT_PX, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, portSize, PX } from "./look";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
 import { useSeconds } from "../../../controls/seconds";
 import { renderWords } from "../render/renders";
@@ -166,8 +166,8 @@ export type StepCardProps = {
   open: boolean;
   /** Its options shut: by its Close, or Escape - as by a double-click on it; never by themselves, while the page is worked on. */
   onClose: () => void;
-  /** Its inputs, in the kind's order: named beside their ports down its left side, where there is more than one (the ports themselves are on the workflow's ports layer, Workflow2D). What it gives is its exits' sets, beside it, each from a port of its own down its right side, its set's (on the same layer). */
-  inputs: readonly { id: string; name: string; look: PortLook }[];
+  /** Its inputs, in the kind's order: named beside their ports down its left side, where there is more than one (the ports themselves are on the workflow's ports layer, Workflow2D), with how many wires come into it, where several do. What it gives is its exits' sets, beside it, each from a port of its own down its right side, its set's (on the same layer). */
+  inputs: readonly { id: string; name: string; look: PortLook; wires?: number }[];
   /** How its jobs are getting on, where it runs any. */
   run?: RunView;
   /** Why it cannot run as it is, said where *Ready* would be (doers `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
@@ -398,11 +398,24 @@ export default function StepCard(p: StepCardProps) {
           <div
             key={`n${input.id}`}
             className="pointer-events-none absolute select-none whitespace-nowrap text-right text-[10px] leading-none text-gh-gray"
-            style={{ right: `calc(100% + 8px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)" }}
+            style={{ right: `calc(100% + ${INPUT_NAME_OUT + countRoom(input.wires ?? 1)}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)" }}
           >
             {input.name}
           </div>
         ))}
+      {/* (and how many wires come into it, where several do: as its shut card has it, between the name and the card - pageGl/ports `portCount`) */}
+      {p.inputs.length > 1 &&
+        p.inputs.map((input, k) =>
+          (input.wires ?? 1) > 1 ? (
+            <div
+              key={`c${input.id}`}
+              className="pointer-events-none absolute select-none whitespace-nowrap text-right font-medium leading-none text-gh-gray"
+              style={{ right: `calc(100% + ${INPUT_NAME_OUT}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)", fontSize: COUNT_PX }}
+            >
+              {input.wires}
+            </div>
+          ) : null,
+        )}
     </div>
   );
 }
