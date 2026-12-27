@@ -65,6 +65,17 @@ const RESIDUES: Record<string, string> = {
 };
 const peptide = (letters: string) => `${[...letters].map((l) => RESIDUES[l]).join("")}O`;
 
+/** Semaglutide: thirty-one residues, an aminoisobutyric acid the second, a lysine with its linker and a C18 diacid. */
+const SEMAGLUTIDE = [
+  RESIDUES.H,
+  "NC(C)(C)C(=O)",
+  ...[..."EGTFTSDVSSYLEGQAA"].map((l) => RESIDUES[l]),
+  `N[C@@H](CCCCNC(=O)COCCOCCNC(=O)COCCOCCNC(=O)CC[C@@H](C(=O)O)NC(=O)${"C".repeat(16)}C(=O)O)C(=O)`,
+  ...[..."EFIAWLVRGRG"].map((l) => RESIDUES[l]),
+  "O",
+].join("");
+const CYCLOSPORIN = "CC[C@H]1C(=O)N(CC(=O)N([C@H](C(=O)N[C@H](C(=O)N([C@H](C(=O)N[C@H](C(=O)N[C@@H](C(=O)N([C@H](C(=O)N([C@H](C(=O)N([C@H](C(=O)N([C@H](C(=O)N1)[C@@H]([C@H](C)C/C=C/C)O)C)C(C)C)C)CC(C)C)C)CC(C)C)C)C)C)CC(C)C)C)C(C)C)CC(C)C)C)C";
+
 const drawn = (smiles: string) => {
   const input = fromSmiles(smiles);
   return { input, plain: layout2D(input) };
@@ -242,6 +253,26 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
       expect((quarter || letters.length === 4 ? -dy : dx) / Math.hypot(dx, dy), letters).toBeGreaterThan(0.8);
       if (quarter) expect(x[x.length - 1], letters).toBeGreaterThan(x[0]);
       else expect(y[y.length - 1], letters).toBeLessThan(y[0]);
+    }
+  });
+
+  it("folds a long peptide tall and square too, where the first folds put a label's H on another label: semaglutide, and two of twenty-five residues", () => {
+    // (turned a quarter, an amide's H and a side chain's OH that stood one over the other stand side by side; or an amide's H beside an H drawn at a centre)
+    for (const [smiles, shape] of [[SEMAGLUTIDE, TALL], [peptide("IGQYFVWGGFIHQRKRVDICNGTAV"), SQUARE], [peptide("CIKYCLEGHCTMDWWVGANKKRWRFKT"), TALL]] as const) {
+      const { input, plain, out } = folded(smiles, shape);
+      expect(ratio(plain)).toBeGreaterThan(4);
+      expect(out).not.toBeNull();
+      expect(Math.abs(Math.log((ratio(out!) * shape.h) / shape.w))).toBeLessThan(0.4);
+      expect(worse(input, plain, out!)).toEqual([]);
+    }
+  }, measured(20_000));
+
+  it("refuses cyclosporin A asked wide or tall: its ring is as wide as high, and what hangs from it does not change that", () => {
+    for (const shape of [WIDE, TALL]) {
+      const { plain, out } = folded(CYCLOSPORIN, shape);
+      expect(ratio(plain)).toBeGreaterThan(0.8);
+      expect(ratio(plain)).toBeLessThan(1.25);
+      expect(out).toBeNull();
     }
   });
 

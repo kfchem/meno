@@ -5,6 +5,7 @@
  * set that is; and its entries, each a structure with what has been found of
  * it.
  */
+import { structuresOf } from "../chem/pieces";
 import { copiesMark, copiesThere, COPIES_SAID } from "./copies";
 import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./failures";
 import { convergedOf, type Converged } from "./converged";
@@ -35,6 +36,8 @@ import { fragmentsOf } from "../../../../lib/chem/fragments";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { PATH_FRAME, REFINED_SAID, STARTED_SAID } from "../../../../lib/calc/paths";
 
+export { structuresOf } from "../chem/pieces";
+
 type Pt = { x: number; y: number };
 export type Frame = Pick<WorkflowSet, "x0" | "y0" | "x1" | "y1">;
 export type Page = {
@@ -48,61 +51,6 @@ export type Page = {
 
 /** Whether `p` is inside a frame. */
 export const inside = (b: Frame, p: Pt) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
-
-/**
- * The structures drawn on the page, each its atoms' ids, as their bonds join them - and a structure of several parts (`Atom.joined`) as
- * one, as Combine makes one entry of its parts. A hydrogen bond is no bond of a structure: what it alone joins - an enol and a water, a
- * salt's ion - is two structures, two entries (chem/make3d `blocksOf` likewise, CTFILE.md *Bonds*). `asDrawn`, it joins them, as the
- * pieces of ink they are: what moves a structure, or keeps clear of one, takes them together.
- */
-export function structuresOf(model: Model, asDrawn = false): number[][] {
-  const around = new Map<number, number[]>();
-  const near = (p: number, q: number) => {
-    const here = around.get(p);
-    if (here) here.push(q);
-    else around.set(p, [q]);
-  };
-  const join = (p: number, q: number) => {
-    near(p, q);
-    near(q, p);
-  };
-  for (const b of model.bonds) {
-    if (b.hydrogen && !asDrawn) continue;
-    join(b.a, b.b);
-    // (a haptic bond's ring with its metal and star, as fragmentOf has them:
-    // walked by its bonds alone, the metal and the star were a structure
-    // without the ring)
-    for (const e of b.endpoints ?? []) join(b.a, e);
-  }
-  // (a structure of several parts: each of its atoms joined to the first of them - chem/cleanUp `neighboursIn` likewise)
-  const first = new Map<number, number>();
-  for (const a of model.atoms) {
-    if (a.joined == null) continue;
-    const f = first.get(a.joined);
-    if (f == null) first.set(a.joined, a.id);
-    else join(f, a.id);
-  }
-  const seen = new Set<number>();
-  const out: number[][] = [];
-  for (const a of model.atoms) {
-    if (seen.has(a.id)) continue;
-    const part: number[] = [];
-    const todo = [a.id];
-    seen.add(a.id);
-    while (todo.length) {
-      const id = todo.pop()!;
-      part.push(id);
-      for (const n of around.get(id) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n);
-          todo.push(n);
-        }
-      }
-    }
-    out.push(part);
-  }
-  return out;
-}
 
 /** The middle of a structure's atoms, found in `byId`: the page's atoms by their ids. */
 export function middleOfAtoms(byId: ReadonlyMap<number, Pt>, ids: readonly number[]): Pt {

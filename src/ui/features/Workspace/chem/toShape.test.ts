@@ -232,6 +232,49 @@ describe("a structure folded with what is tied to it", () => {
 });
 
 describe("Shape with another option picked besides", () => {
+  it("sets a salt's ions beside each other as they stood, the largest where it was: calcium palmitate Square, and back by the key; one undo each; another structure on the page stays", async () => {
+    const PALMITATE = `${"C".repeat(15)}C(=O)[O-]`;
+    // (two palmitates and their calcium in a row, as a layout sets them down; and an uncharged one below)
+    const drawn = placed(PALMITATE, 1);
+    const laid = await cleaned({ ...drawn, atoms: drawn.atoms.map((a) => (a.id === 18 ? { ...a, charge: -1 } : a)) });
+    const wide = Math.max(...laid.atoms.map((a) => a.x)) - Math.min(...laid.atoms.map((a) => a.x));
+    const row = (gap: number) => {
+      const second = laid.atoms.map((a) => ({ ...a, id: a.id + 100, x: a.x + wide + gap }));
+      const bonds = laid.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }));
+      const right = Math.max(...second.map((a) => a.x));
+      return { atoms: [...laid.atoms, ...second, { id: 300, el: "Ca", charge: 2, x: right + gap, y: middle(laid).y }], bonds: [...laid.bonds, ...bonds] } as Model;
+    };
+    const salt = row(1.5 * L);
+    const beside = placed("CCCCCCCCCCCC", 500, 0, -30 * L);
+    const { store, doc } = canvas({ model: { atoms: [...salt.atoms, ...beside.atoms], bonds: [...salt.bonds, ...beside.bonds] } });
+    const before = store.getState().model;
+    const span = (m: Model, from: number, to: number, on: "x" | "y") => {
+      const of = only(m, from, to).atoms.map((a) => a[on]);
+      return [Math.min(...of), Math.max(...of)];
+    };
+    const gaps = (m: Model) => [span(m, 101, 200, "x")[0] - span(m, 1, 100, "x")[1], span(m, 300, 301, "x")[0] - span(m, 101, 200, "x")[1]].map((g) => g / L);
+    await cleanUp(store, null, asked({ shape: "square" }));
+    const square = store.getState().model;
+    for (const from of [1, 101]) expect(ratio(only(square, from, from + 99))).toBeLessThan(2);
+    expect(gaps(before)).toEqual([expect.closeTo(1.5, 6), expect.closeTo(1.5, 6)]);
+    expect(gaps(square)).toEqual([expect.closeTo(1.5, 6), expect.closeTo(1.5, 6)]);
+    // (the calcium level with the row it stands beside)
+    const [low, high] = span(square, 101, 200, "y");
+    expect(at(square, 300).y).toBeGreaterThan(low);
+    expect(at(square, 300).y).toBeLessThan(high);
+    expect(middle(only(square, 1, 100)).x).toBeCloseTo(middle(only(before, 1, 100)).x, 6);
+    expect(middle(only(square, 500, 600))).toEqual({ x: expect.closeTo(0, 6), y: expect.closeTo(-30 * L, 6) });
+    // (again: nothing moves; and the key's Clean-up, which unfolds them, lays none across another)
+    await cleanUp(store, null, asked({ shape: "square" }));
+    expect(store.getState().model.atoms.every((a) => Math.hypot(a.x - at(square, a.id).x, a.y - at(square, a.id).y) < 1e-6 * L)).toBe(true);
+    await cleanUp(store, null);
+    expect(gaps(store.getState().model)).toEqual([expect.closeTo(1.5, 6), expect.closeTo(1.5, 6)]);
+    doc.undo();
+    expect(store.getState().model.atoms.every((a) => Math.hypot(a.x - at(square, a.id).x, a.y - at(square, a.id).y) < 1e-6 * L)).toBe(true);
+    doc.undo();
+    expect(store.getState().model).toEqual(before);
+  });
+
   it("with Alike across the arrow: a structure that lies as the one before the arrow and has lost the shape by it is said so; one that keeps it, nothing", async () => {
     const run = async (smiles: string[], shared: number, options: Partial<CleanUpOptions>) => {
       const { model, arrows } = schemeOf(smiles, [shared], 20);

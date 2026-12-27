@@ -4093,6 +4093,16 @@ drawn anew.
   with (`measureLaidOut`, the benchmark's own measure), with two atoms
   nearer each other than a bond is long where none were, or in which a centre
   or a double bond reads otherwise than in the drawing it came from.
+- **Looked for once more.** Of the folds found, the best twenty-four are
+  finished and measured. In a long peptide they may all have one fault in
+  common: labels stay upright, so that a quarter turn puts an amide's H and
+  a side chain's OH, one over the other before, side by side, or an amide's
+  H runs into an H drawn at a centre. Where none of them can be taken, the
+  folds are looked for a second time, each H of a label that runs into
+  something weighed as much as two atoms too near each other, so that a
+  further fold clears it: semaglutide asked tall. The drawings left out for
+  such an H are told by where its label is written, before they are finished,
+  which saves most of the time the second search takes.
 - **When it is not folded.** A drawing within a fifth of the shape is left
   as it is. One within 1.4 times is taken as having it where nothing comes
   nearer by a fifth. So is one that lies the way asked already, more than a
@@ -4104,10 +4114,10 @@ drawn anew.
   does not fold to that shape."
 - **The same drawing** from every order of the atoms, and in every engine:
   the folding goes in the structure's own order (`canonical.ts`), and the
-  search is counted, never timed - at most two hundred thousand comparisons
-  of two atoms for each atom, and sixty million in all, after which the best
-  drawing found by then is taken: a fold of 100 atoms takes less than a
-  second beside the layout it folds. Asked again, the drawing is the same:
+  search is counted, never timed - each time at most two hundred thousand
+  comparisons of two atoms for each atom, and sixty million in all, after
+  which the best drawing found by then is taken: a fold of 100 atoms takes
+  less than a second beside the layout it folds. Asked again, the drawing is the same:
   it starts from the drawing Clean-up makes, not from what is on the page.
 - **Not done.** A large ring is not redrawn in another of its shapes: a
   macrocycle folds only at the bonds outside its ring.
@@ -4116,7 +4126,9 @@ Known answers (`foldToward.test.ts`): oleic acid asked square is one U, its
 carboxyl above its tail, its double bond cis; cholesterol asked tall and
 naphthalene asked tall are turned; cholesterol asked square has its side
 chain run up from its rings, C20's marks exchanged; benzene asked wide
-is refused; angiotensin (1-12) runs to the right, down and back; an ester's
+is refused, and so is cyclosporin A asked wide or tall, its ring as wide as
+high; semaglutide folds tall, and peptides of twenty-five residues square and
+tall; angiotensin (1-12) runs to the right, down and back; an ester's
 and an amide's own bond are trans in every fold; cocaine and two adamantanes
 on one chain, in perspective, are neither turned nor turned over; bornyl
 stearate under *Perspective* *Flat* folds, the bond in front still in front; a

@@ -3,12 +3,11 @@
  * several parts*): the atoms that share a number (`Atom.joined`) are one
  * structure, bonded or not - a salt, a complex, a map's side. The number is
  * all there is to it: every reader of bonds reads the bonds as they are, and
- * only what asks for a structure (chem/cleanUp `fragmentOf`,
- * `fragmentsHolding`; workflow/entries `structuresOf`) joins its parts.
+ * only what asks for a structure (chem/pieces `fragmentOf`,
+ * `fragmentsHolding`, `structuresOf`) joins its parts.
  */
-import { fragmentOf, fragmentsHolding } from "../chem/cleanUp";
+import { fragmentOf, fragmentsHolding, structuresOf } from "../chem/pieces";
 import type { Atom, Model } from "../store/types";
-import { structuresOf } from "../workflow/entries";
 
 /** A number no atom of `atoms` has: one past the highest. */
 export function freshJoined(atoms: readonly Pick<Atom, "joined">[]): number {

@@ -21,6 +21,7 @@ import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { clearAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
@@ -61,87 +62,11 @@ import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
+import { ionsBeside } from "./ionsBeside";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
 
-/**
- * An atom and every atom bonded to it, however far along - a haptic bond
- * joining a metal to every atom of its pi system (a Cp ring is one
- * structure with its metal) - and every atom of a structure of several parts
- * it is in (`Atom.joined`).
- */
-export function fragmentOf(model: Model, atomId: number): Set<number> {
-  return reached(neighboursIn(model), atomId);
-}
-
-/**
- * The atoms each atom is bonded to: through a haptic bond, every atom of the
- * pi system and its metal - and, `joined`, every atom that shares its
- * structure of several parts, bonded or not (docs/EDITOR-2D.md, *One
- * structure of several parts*).
- */
-function neighboursIn(model: Model, joined = true): Map<number, number[]> {
-  const next = new Map<number, number[]>();
-  const join = (u: number, v: number) => {
-    for (const [from, to] of [[u, v], [v, u]]) {
-      const here = next.get(from);
-      if (here) here.push(to);
-      else next.set(from, [to]);
-    }
-  };
-  for (const b of model.bonds) {
-    join(b.a, b.b);
-    for (const e of b.endpoints ?? []) join(b.a, e);
-  }
-  if (joined) {
-    // (each of a number's atoms to the first of it: enough for them to be reached from one another)
-    const first = new Map<number, number>();
-    for (const a of model.atoms) {
-      if (a.joined == null) continue;
-      const f = first.get(a.joined);
-      if (f == null) first.set(a.joined, a.id);
-      else join(f, a.id);
-    }
-  }
-  return next;
-}
-
-/**
- * The pieces of a drawing, by ids: atoms bonded together, a haptic bond's pi system with its star - as the core finds them
- * (lib/chem/perception/facts `pieces`), a lone atom a piece of its own. What Clean-up lays out: each piece as it is, the parts of a
- * structure of several parts keeping where they stand.
- */
-function piecesOf(model: Model): number[][] {
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const pi: number[][] = model.atoms.map(() => []);
-  const bonds: { a: number; b: number; order: number }[] = [];
-  for (const b of model.bonds) {
-    const [u, v] = [index.get(b.a), index.get(b.b)];
-    if (u == null || v == null) continue;
-    bonds.push({ a: u, b: v, order: b.order });
-    for (const e of b.endpoints ?? []) {
-      const w = index.get(e);
-      if (w != null) pi[u].push(w);
-    }
-  }
-  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: readAs(a), ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
-  return pieces.map((p) => p.map((i) => model.atoms[i].id));
-}
-
-/** An atom and every atom `next` leads to from it, however far along. */
-function reached(next: Map<number, number[]>, atomId: number): Set<number> {
-  const seen = new Set([atomId]);
-  const todo = [atomId];
-  while (todo.length) {
-    for (const n of next.get(todo.pop()!) ?? []) {
-      if (!seen.has(n)) {
-        seen.add(n);
-        todo.push(n);
-      }
-    }
-  }
-  return seen;
-}
+export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
 
 /**
  * The pieces a Clean-up of `around` takes - those holding it, or every one on the page - each as it is (`partOf`): each with a bond,
@@ -166,57 +91,6 @@ export function partOf(model: Model, ids: Set<number>): Model {
       bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
     }),
   );
-}
-
-/**
- * The structures on the canvas, each the atoms bonded together, a lone atom
- * not among them - or, `joined`, each structure of several parts as one, a
- * lone ion in one with the rest (Clean-up asks for the pieces).
- */
-export function fragmentsOf(model: Model, joined = true): Set<number>[] {
-  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
-  if (!joined) return piecesOf(model).flatMap((p) => (p.some((id) => bonded.has(id)) ? [new Set(p)] : []));
-  const seen = new Set<number>();
-  const out: Set<number>[] = [];
-  for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
-  // (the bonds gone over once for them all, not again for each: a thousand
-  // structures took 17 s)
-  const next = neighboursIn(model, joined);
-  for (const a of model.atoms) {
-    if (seen.has(a.id) || !bonded.has(a.id)) continue;
-    const f = reached(next, a.id);
-    f.forEach((id) => seen.add(id));
-    out.push(f);
-  }
-  return out;
-}
-
-/** The fragments that hold any of `atoms`, each once - a structure of several parts as one, unless not `joined` (Clean-up's pieces). */
-export function fragmentsHolding(model: Model, atoms: Iterable<number>, joined = true): Set<number>[] {
-  if (!joined) {
-    const pieceOf = new Map<number, Set<number>>();
-    for (const p of piecesOf(model)) {
-      const set = new Set(p);
-      for (const id of p) pieceOf.set(id, set);
-    }
-    const held = new Set<Set<number>>();
-    for (const id of atoms) {
-      const p = pieceOf.get(id);
-      if (p) held.add(p);
-    }
-    return [...held];
-  }
-  const out: Set<number>[] = [];
-  const next = neighboursIn(model, joined);
-  const there = new Set(model.atoms.map((a) => a.id));
-  const taken = new Set<number>();
-  for (const id of atoms) {
-    if (taken.has(id) || !there.has(id)) continue;
-    const f = reached(next, id);
-    f.forEach((x) => taken.add(x));
-    out.push(f);
-  }
-  return out;
 }
 
 /**
@@ -1679,7 +1553,18 @@ export async function cleanUp(
   const { settled, partSettled, laid, alike } = await work()
     .catch((e: unknown) => Promise.reject(signal.aborted ? over() : e))
     .finally(watched.end);
-  const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
+  const each = laid.map((c, i) => (c && alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c));
+  // (the ions of a salt beside each other as they stood, and an ion of one atom with them, where it was asked about: chem/ionsBeside)
+  const inParts = new Set(all.flatMap((part) => part.atoms.map((a) => a.id)));
+  const [lone, there] = [new Set(aroundIds ?? model.atoms.map((a) => a.id)), store.getState().model];
+  const alone = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => (a.charge || a.joined != null) && lone.has(a.id) && !inParts.has(a.id) && !model.bonds.some((b) => b.a === a.id || b.b === a.id || b.endpoints?.includes(a.id)));
+  const ions = ionsBeside(
+    [...wholes.map((part, i) => (stands(part) ? { part, laid: each[i] } : null)), ...alone.map((a) => ({ part: { atoms: [a], bonds: [] }, laid: null }))],
+    ratioAsked(options.shape) != null,
+    store.getState().pluses,
+  );
+  const cleaned = each.flatMap((c, i) => (c ? [{ ...c, change: ions[i] ?? c.change }] : []));
+  const ionsMoved = [...wholes.flatMap((_, i) => (each[i] ? [] : [ions[i]])), ...ions.slice(wholes.length)].filter((c): c is Relayout => !!c);
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
@@ -1699,7 +1584,7 @@ export async function cleanUp(
     store.getState().relayout(
       laidOnFreeIds(
         {
-          change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
+          change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]),
           labels: cleaned.flatMap((c) => c.labels),
           drawnOut: cleaned.flatMap((c) => c.drawnOut),
         },

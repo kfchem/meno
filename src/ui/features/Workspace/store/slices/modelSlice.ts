@@ -210,8 +210,10 @@ let drawnMoves = 0;
 /**
  * The atoms `turning` turned over, left to right (`vertical`) or top to bottom, with what `st` - the page, its selection the atoms
  * turned - carries (docs/EDITOR-2D.md, *Turn over*): one step, "turn over". The menu's Turn over and a conversation's both end here.
+ * Nothing is turned where a group under a label could then say what it said in no place: the labels of that structure's groups are given
+ * back - none where it is turned.
  */
-function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turning: Set<number>, axis: "vertical" | "horizontal") {
+function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turning: Set<number>, axis: "vertical" | "horizontal"): readonly string[] {
   const { model } = st;
   // (marks put by hand turned over with them)
   const markAts = marksAtOf(model, turning, (p) => (axis === "vertical" ? { x: -p.x, y: p.y } : { x: p.x, y: -p.y }));
@@ -241,15 +243,28 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
     // (a group whose label is turned over without all its neighbours, or they without it: its centres say what they said, as `keepingCentres`
     //  keeps those drawn, and a double bond what the page shows of it)
     const said = heldTurnedSaying(d.model, laid.model, { atoms: turning, axis });
-    return said && { ...laid, model: said };
+    return "heldBy" in said ? said : { ...laid, model: said };
   };
   // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
   // (where no place of a group can say it, nothing is turned over, as nothing is moved: `heldAsMoved`)
+  let heldBy: readonly string[] = [];
   doc.edit("turn over", (d) => {
     const to = turned(d);
-    return !to ? d : ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(to, { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis);
+    if ("heldBy" in to) {
+      heldBy = to.heldBy;
+      return d;
+    }
+    return ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(to, { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis);
   });
+  return heldBy;
 }
+
+/** Why part of a structure was not turned over from the menu, the groups under the labels `heldBy` in the way. */
+const notTurnedOver = (heldBy: readonly string[]) => {
+  const labels = [...new Set(heldBy)];
+  const [named, them] = labels.length > 1 ? [`${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`, "them"] : [labels[0], "it"];
+  return { id: "not-turned-over", title: "Not turned over", text: `With only this part turned over, a double bond or a centre at ${named} would no longer be what it is. Expand abbreviation on ${named} draws ${them} out; the part can then be turned over.` };
+};
 
 const UNDO = {
   drawn: "Undo takes the bond away.",
@@ -440,7 +455,8 @@ export const createModelSlice = (
     //  the selection kept as it is. Turned alone, an atom would not move and a bond would only swap its two atoms)
     const one = oneAtomOrBond(get());
     const turning = one == null ? taken : fragmentOf(model, one);
-    turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
+    const heldBy = turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
+    if (heldBy.length) useNotices.getState().show(notTurnedOver(heldBy));
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
