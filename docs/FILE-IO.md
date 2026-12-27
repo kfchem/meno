@@ -1488,7 +1488,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     has said anything of it: of a chemist's set of five compounds, five
     records. A salt is one structure of it, its ions in one record, as the
     set's own count has it (docs/WORKFLOWS.md, *A salt is one structure*;
-    `utils/sdRecords`). Each is titled with its number, or its place, and
+    `utils/sdRecords`). One a step numbered (*Enumerate*'s) is titled with
+    the file's name and that number, any other by its place in the file
+    (*The names of its records*, below), and
     what the set has of it (a step's products, what was worked out of
     them) follows as data items: `State` (finished, failed or set
     aside; or *read otherwise since*, and how, where a value of it was worked
@@ -1515,6 +1517,17 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **The names of its records** (`utils/sdRecords` `recordTitles`). A
+    record with a name of its own is titled with it: a molecule in 3D's, a
+    frame's, the title a stack's record was read with, the numbers a PDF
+    gives a compound, the number a step gave a structure. The rest are
+    named in one count over the whole file, first to last, by the place
+    each has in it - the loose structures, the sets', the stacks' and the
+    molecules in 3D's alike ("five 1" to "five 6") - so that the file
+    opened again as a stack reads "4 / 6 five 4". No two are named the
+    same by it: where a place is another record's own number, the file's
+    name stands alone, or, that taken too, the count goes on from the
+    last. A file of one record has the file's name.
   - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
     as a set*) - rows chosen in their table, in the table's order, or
     their set selected - has a record for each, as drawn, titled with the

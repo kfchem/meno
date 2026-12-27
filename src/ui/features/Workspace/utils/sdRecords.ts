@@ -71,6 +71,26 @@ export function looseApart(loose: Model, taken: ReadonlySet<number>, worded: Rea
 /** The atoms that text of their structure's own is tied to, which an SD file writes as its record's Caption. */
 export const wordedAtoms = (drawn: Pick<Drawn, "captions">): Set<number> => new Set((drawn.captions ?? []).flatMap((c) => (c.of && "atom" in c.of && c.text.trim() ? [c.of.atom] : [])));
 
+/**
+ * The title of each record of an SD file named `title`, first to last: the name of its own it has (`own`), and each that has none that of
+ * the file with its place in it - one count over all of them, so that the file opened again as a stack reads "4 / 6 name 4". Where another's
+ * own name is that already (a structure a step numbered 4), the file's name alone, and once that is taken too, counted on from the last. A
+ * file of one record has no count.
+ */
+export function recordTitles(title: string, own: readonly (string | undefined)[]): string[] {
+  const taken = new Set(own);
+  let last = own.length;
+  return own.map((name, k) => {
+    if (name !== undefined) return name;
+    if (own.length === 1) return title;
+    let named = `${title} ${k + 1}`;
+    if (taken.has(named)) named = title;
+    while (taken.has(named)) named = `${title} ${++last}`;
+    taken.add(named);
+    return named;
+  });
+}
+
 /** How many records an SD file has: of what is drawn, of structures a set holds off the page, and of molecules in 3D - in the frame each shows, or in every one; and how many structures drawn in no set are one record together. */
 type Counted = { drawn: number; held: number; shown: number; frames: number; together: number };
 const counted = new WeakMap<Drawn, Counted>();

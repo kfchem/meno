@@ -13,7 +13,7 @@ import type { Drawn, Model } from "../store/types";
 import { drawnHash, drawnIn, numberedRecord, structureMember } from "../workflow/entries";
 import { addSet } from "../workflow/model";
 import { partTaken } from "./partTaken";
-import { sdRecordsSaid } from "./sdRecords";
+import { recordTitles, sdRecordsSaid } from "./sdRecords";
 import { drawnFromSmiles } from "./smilesDrawn";
 
 /** TEMPO, benzyl alcohol, choline chloride, sodium acetate and potassium carbonate: how many atoms of each are drawn. */
@@ -98,6 +98,27 @@ describe("an SD file of a chemist's set", () => {
     // (the loose ones together, first; then each set's)
     expect(sizes(written())).toEqual([6, 3, 5, 6]);
     expect(sizes(page([], ["CCO", "CCN", "CCCl"]).written())).toEqual([9]);
+  });
+});
+
+describe("the names of an SD file's records", () => {
+  /** Each record's title line. */
+  const titled = (text: string) => text.split("$$$$\n").slice(0, -1).map((r) => r.split("\n")[0]);
+
+  it("are one count, first to last, over what lies in no set, the sets and molecules in 3D - and a file of one record has the file's name alone", () => {
+    const { written, chosen } = page([["CCO", "CC(=O)[O-].[Na+]"], ["c1ccccc1"]], ["CCN"]);
+    expect(titled(written())).toEqual(["five 1", "five 2", "five 3", "five 4"]);
+    const solid = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.96, y: 0, z: 0 }, { el: "H", x: -0.24, y: 0.93, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], at: { x: 0, y: 0 } };
+    const more = { ...chosen(), molecules3d: [{ ...solid, title: "water" }, solid] } as unknown as Drawn;
+    expect(titled(written(more))).toEqual(["five 1", "five 2", "five 3", "five 4", "water", "five 6"]);
+    expect(titled(page([["CCO"]]).written())).toEqual(["five"]);
+    expect(titled(page([], ["CCO", "CCN"]).written())).toEqual(["five"]);
+  });
+
+  it("are a record's own where it has one, and never the same twice: a place that is another's number goes by the file's name, then on from the last", () => {
+    expect(recordTitles("a", [undefined, "b", undefined])).toEqual(["a 1", "b", "a 3"]);
+    expect(recordTitles("a", [undefined, undefined, "a 1", "a 2"])).toEqual(["a", "a 5", "a 1", "a 2"]);
+    expect([recordTitles("a", [undefined]), recordTitles("a", ["b"])]).toEqual([["a"], ["b"]]);
   });
 });
 
