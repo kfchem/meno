@@ -38,7 +38,7 @@
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, reversedLabel, RING_TOO, smilesGroup, wholeIon, writtenFromBond } from "./abbreviations";
 import { chargeWritten, ionsBeside } from "./chargeWritten";
-import { ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
+import { ligandByFace, ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
 import { movedAtom, movedBond } from "./structureBonds";
 import type { AbbreviationStructure } from "./molecule";
@@ -176,6 +176,10 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   }
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
+  // (a ligand named on its metal, bound by its ring, its chain or its C=C: Cp, allyl - never the group the letters name elsewhere)
+  const metalThere = !charge && bonds.length === 1 && toMetal(bonds[0]) ? elementBeside(bonds[0]) : null;
+  const byFace = metalThere && ligandByFace(text, metalThere);
+  if (byFace) return { s: byFace, takes: null };
   const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? (GROUP_TOO[text] ?? ringToo(text, bonds)) : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
   const end = own || !charge ? null : chargedEnd(text, charge);
   if (end) return ordersOf(bonds) === 1 ? kept(smilesGroup(end.smiles), 1, bonds) : null;
@@ -318,7 +322,7 @@ export function misfit(read: OnBonds | null, bonds: readonly BondOut[]): { el: s
   // (an S+ three or five, a P+ four)
   const by = charge ? implicitHydrogens(el, 0, charge) - implicitHydrogens(el, 0) : 0;
   const takes = LABEL_VALENCES[el].map((v) => v + by).filter((v) => !by || v < Math.max(...LABEL_VALENCES[el]));
-  const out = ordersOf(bonds.filter((b) => !toMetal(b) && !takesPairGroup13.has(elementAt(b) ?? "")));
+  const out = ordersOf(bonds.filter((b) => !toMetal(b) && !takesPairGroup13.has(elementBeside(b) ?? "")));
   const valence = ownBonds(read.s, at) + (hs ?? 0) + out;
   return out > read.takes && !takes.includes(valence) ? { el, valence, takes } : null;
 }
@@ -388,12 +392,25 @@ export function moleculeAlone(text: string): { label: string; name: string; grou
   return known ? { label, name: known.name, group: { ...smilesGroup(known.smiles), attach: [] } } : null;
 }
 
+/**
+ * What a group's short name means alone where that is another compound than the group with an H: TMS, the reference of an NMR spectrum, is
+ * tetramethylsilane. (TES, TBS and TIPS alone are the silanes: triethylsilane, tert-butyldimethylsilane, triisopropylsilane.) Its
+ * silicon first: the atom the label is on, once drawn out.
+ */
+const NAME_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = new Map([["TMS", { smiles: "[Si](C)(C)(C)C", name: "tetramethylsilane" }]]);
+
+/** The compound a group's label means alone (`NAME_ALONE`), its name and structure: typed at a point in Quick Add, and as a label on the page with no bond. Null for any other. */
+export function nameAlone(label: string): { name: string; group: GroupStructure } | null {
+  const known = NAME_ALONE.get(label.trim());
+  return known ? { name: known.name, group: { ...smilesGroup(known.smiles), attach: [] } } : null;
+}
+
 /** Whether a text is a formula alone, never the SMILES its letters would be: NOCl is nitrosyl chloride, and no N-O-Cl, which is written ClON or [NH2]OCl. */
 export const formulaAlone = (text: string): boolean => /^NO(?:Cl|Br|F)$/.test(text.trim());
 
 /**
  * What a label stands for on no bond, or null for one that says nothing there (`bondsWantedAlone`): a group with an H where it would be
- * attached (./abbreviationPlace `drawnAsSaid`), a molecule, or one of `MOLECULE_ALONE`. One of those with a charge set at it is read only
+ * attached (./abbreviationPlace `drawnAsSaid`), the compound its short name means alone (`nameAlone`: TMS), a molecule, or one of `MOLECULE_ALONE`. One of those with a charge set at it is read only
  * where the charge leaves it no bond (NO with a -). So too a group's ion with the one beside it, a salt written whole: NMe3+ Cl- alone is
  * trimethylammonium chloride, as NH3+ alone is ammonium.
  */
@@ -401,8 +418,8 @@ export function readAlone(label: Labelled): GroupStructure | null {
   const text = (typeof label === "string" ? label : label.el).trim();
   if (bondsWantedAlone(text) != null) return null;
   const molecule = MOLECULE_ALONE.has(text) ? moleculeAlone(text) : null;
-  if (!molecule) return abbreviationStructure(text) ?? saltAlone(label);
   const charge = chargeOf(label);
+  if (!molecule) return (charge ? null : nameAlone(text)?.group) ?? abbreviationStructure(text) ?? saltAlone(label);
   if (!charge) return molecule.group;
   const ion = groupWith(text, charge);
   return ion && !ion.takes ? ion.s : null;
@@ -443,7 +460,7 @@ const ordersOf = (bonds: readonly BondOut[]) => bonds.reduce((sum, b) => sum + (
 /** Whether a bond is drawn as a pair lent, or a hydrogen bond: of no order. */
 export const drawnLent = (b: BondOut) => !!(b.dative || b.coordination || b.hydrogen);
 
-const toMetal = (b: BondOut) => metal.has(elementAt(b) ?? "");
+const toMetal = (b: BondOut) => metal.has(elementBeside(b) ?? "");
 
 /** Whether a bond goes to a sign for a metal, its ligands not said: M, [M], LnPd, PdL2. */
 const toMetalSign = (b: BondOut) => {
@@ -479,7 +496,7 @@ function bondsLeft(s: GroupStructure): number | null {
 }
 
 /** The element at a bond's other end: an atom's own, a label's first atom's. Null where none is said (M, a star, words). */
-function elementAt(b: BondOut): string | null {
+export function elementBeside(b: BondOut): string | null {
   if (!b.to) return null;
   if (!b.to.abbrev && (metal.has(b.to.el) || notMetal.has(b.to.el))) return b.to.el;
   const s = b.to.abbrev ?? abbreviationStructure(b.to.el) ?? structureWritten(b.to.el);
@@ -495,7 +512,7 @@ function structureWritten(text: string): GroupStructure | null {
 /** Whether a bond of an atom `el` is a pair lent, one way or the other: drawn so, or a plain line to an atom that takes one or lends one. `gives`, a ligand's atom, which lends one whatever it is: a carbene's C. */
 function lent(b: BondOut, el: string, gives = LENDS.has(el)): boolean {
   if (drawnLent(b)) return true;
-  const other = elementAt(b);
+  const other = elementBeside(b);
   // (nothing said at the other end - M, a star - is a metal's place: lib/chem/molWriter `takesLabelPair`)
   if (b.to && other == null) return true;
   if (other == null) return false;
@@ -523,7 +540,7 @@ function standsOnBonds(text: string, s: GroupStructure, bonds: readonly BondOut[
     if ((el === "Sn" || el === "Pb") && s.bonds.length === 2 && s.atoms.length === 3 && !bonds.every(drawnLent)) return false;
     const most = FORMULA_VALENCE[el];
     // (full - AlCl3, MgBr2 - it takes a pair, from an O or an N, and is bonded to nothing else)
-    return most == null || ownBonds(s, at) + (s.atoms[at].hs ?? 0) < most ? !charge || bonds.every((b) => lent(b, el)) : bonds.every((b) => b.dative || b.coordination || LENDS.has(elementAt(b) ?? ""));
+    return most == null || ownBonds(s, at) + (s.atoms[at].hs ?? 0) < most ? !charge || bonds.every((b) => lent(b, el)) : bonds.every((b) => b.dative || b.coordination || LENDS.has(elementBeside(b) ?? ""));
   }
   if (bonds.every((b) => lent(b, el, s.attach.length > 0 || LENDS.has(el)))) return s.attach.length > 0 || (bonds.length === 1 && (takesPairGroup13.has(el) ? !toMetal(bonds[0]) : LENDS.has(el) && s.atoms.filter((a) => LENDS.has(a.el)).length === 1));
   // (an ylide's: PPh3 or SMe2 on a double bond, its P or S with two bonds more than the molecule's)

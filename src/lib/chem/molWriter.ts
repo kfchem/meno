@@ -23,7 +23,9 @@ import { groupBrackets } from "./brackets";
 import { isMetal } from "../layout/perceive";
 import { openDoubleBonds } from "../layout/drawn";
 import { takesLentPair } from "./perception/elements";
-import { boundByName, boundLigandStructure } from "./boundLigand";
+import { boundLigandStructure } from "./boundLigand";
+import { elementBeside } from "./labelOnBonds";
+import { boundByName } from "./ligands";
 import { openInLine } from "./openAtLabel";
 import { atomParities } from "./ctfileParity";
 
@@ -196,7 +198,7 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     const toward = beside(a.id);
     const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && boundByName(a, byId.get(first.id)!.el) ? boundLigandStructure(a, first) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && boundByName(a.el, elementBeside(first) ?? "") ? boundLigandStructure(a, first) : null;
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
@@ -212,7 +214,7 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     // (a charge set at a label is in the group read on its bonds, on the atom it is of)
     if (!a.abbrev && first) delete at.charge;
     // (the odd electron of a ligand bound face-on - a typed Cp's - is the one it shares with the metal, as of a ring drawn there: none said of it)
-    const shared = !!structure.haptic?.length && !a.abbrev && touching.length === 1 && !!first && isMetal(byId.get(first.id)!.el);
+    const shared = !!structure.haptic?.length && !a.abbrev && touching.length === 1 && !!first && isMetal(elementBeside(first) ?? "");
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
       if (shared) delete chem.radical;
@@ -243,8 +245,8 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     });
     // (a ligand bound through more pi systems than it is drawn with bonds - cod, nbd: two C=C - bonded to a metal by one:
     // bound through each of them all the same, to that metal, a star left with no bond being no atom of anything)
-    const metal = touching.length === 1 ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
-    if (metal && isMetal(metal.el)) {
+    const metal = touching.length === 1 && first && isMetal(elementBeside(first) ?? "") ? byId.get(first.id) : undefined;
+    if (metal) {
       for (const at of structure.attach.slice(1)) {
         const pi = structure.haptic?.find((h) => h.star === at);
         if (!pi) continue;

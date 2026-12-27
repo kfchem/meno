@@ -553,10 +553,10 @@ describe("an abbreviation", () => {
         }
     });
 
-    it("bonded to nothing, as the molecule it makes with an H where it would be bonded - isobutane, trimethylsilane, CHF3, CHCl3 - its three ends 120 degrees apart", () => {
+    it("bonded to nothing, as the molecule it makes with an H where it would be bonded - isobutane, trimethylsilane, CHF3, CHCl3 - its three ends 120 degrees apart; TMS, which alone is tetramethylsilane, as the upright cross", () => {
       for (const label of labels) {
         const { d, id } = on("lone", label);
-        expect([label, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, [120, 120, 120]]);
+        expect([label, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, label === "TMS" ? [90, 90, 90, 90] : [120, 120, 120]]);
       }
     });
   });

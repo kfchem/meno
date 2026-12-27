@@ -4,6 +4,7 @@
  * writes groups by name, and the compound stays the one it was - as its stereochemistry does (./engineLayout `relayoutFrom`).
  */
 import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { elementBeside } from "../../../../lib/chem/labelOnBonds";
 import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
@@ -67,7 +68,7 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
     const k = on.get(id)!.indexOf(b);
     const by = s.attach[k] ?? s.attach[0] ?? 0;
     // (a ring a metal holds by its middle, Cp*: by its atoms, as it is drawn out)
-    const pi = metal.has(readAs(at.get(other)!)) ? s.haptic?.find((h) => h.star === by) : undefined;
+    const pi = metal.has(elementBeside({ to: at.get(other)! }) ?? "") ? s.haptic?.find((h) => h.star === by) : undefined;
     return { id: first.get(id)! + by, coordination: coordinatesDrawnOut(s, k, b, at.get(other)), pi: pi?.atoms.map((i) => first.get(id)! + i) };
   };
   const bonds = m.bonds.map((b) => {

@@ -6,7 +6,7 @@ import { pairingDrawn, pairsDrawnAcross } from "./arrangement";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { readAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { elementBeside, readAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
 import { placedBetween } from "./labelBetween";
 import { turnedOnBond } from "./labelTurned";
 import { metal, takesPairGroup13 } from "./perception/elements";
@@ -504,7 +504,7 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
   const pi = new Set((s.haptic ?? []).flatMap((h) => h.atoms));
   const onMetal = (star: number) =>
     s.bonds.some((b) => (b.a1 === star && metal.has(atoms[b.a2].el)) || (b.a2 === star && metal.has(atoms[b.a1].el))) ||
-    ways.some((b, k) => b.to && metal.has(b.to.el) && (s.attach[k] ?? s.attach[0]) === star);
+    ways.some((b, k) => metal.has(elementBeside(b) ?? "") && (s.attach[k] ?? s.attach[0]) === star);
   const toMetal = new Set((s.haptic ?? []).flatMap((h) => (onMetal(h.star) ? h.atoms : [])));
   // (what the label's bonds to metals take of it: a P or an S is lifted to a higher valence by none of those)
   const metals = ways.reduce((n, b) => n + (b.to && metal.has(b.to.el) && s.attach.length ? valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el) : 0), 0);

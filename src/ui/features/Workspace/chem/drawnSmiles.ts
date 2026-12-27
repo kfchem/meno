@@ -299,7 +299,7 @@ export type DrawnWritten = {
 
 /** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
 function ringsByAtoms(given: Model, from?: Map<number, number>) {
-  const stood = lentFormDrawn(labelsDrawnOut(given, from, false, true));
+  const stood = lentFormDrawn(labelsDrawnOut(given, from));
   const hs = undrawnHydrogens(stood);
   return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
 }

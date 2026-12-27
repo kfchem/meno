@@ -12,9 +12,10 @@ import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import type { Layout2D } from "../../../lib/layout/engine";
+import { isMetal } from "../../../lib/layout/perceive";
 import { openAtLabel } from "../../../lib/chem/openAtLabel";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
-import { ligandTyped } from "../../../lib/chem/labelOnBonds";
+import { elementBeside, ligandTyped } from "../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
@@ -22,6 +23,7 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn, turnsHeld } from "./utils/expandPlace";
+import { chainBefore, onInZigzag } from "./utils/zigzag";
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
 import { labelsMarked } from "./chem/arrangementsMarked";
@@ -1168,9 +1170,10 @@ const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weight ? { 
  * is attached by its number shown; all of them stay a part of the
  * structure the label was a part of. `alone`: the layout of a label
  * bonded to nothing, made already (lib/chem/abbreviationPlace
- * `aloneInput`).
+ * `aloneInput`). `onward`: on the end atom of a chain, the group goes on
+ * in the chain's zigzag, whichever way that is (utils/zigzag).
  */
-export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D): WorkspaceDocument {
+export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D, onward = false): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
@@ -1185,7 +1188,8 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
   // (one held as it was drawn, as it lies now: turned with its bond out)
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
+  const typed = group && placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
+  const s = typed ? (onward && all.length === 1 && out ? onInZigzag(typed, { x: a.x - out.x, y: a.y - out.y }, chainBefore(doc.model, out, id)) : typed) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
   if (!s || !s.atoms.length) return doc;
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
@@ -1257,6 +1261,12 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     const other = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
     return coordinatesDrawnOut(s, k, moved, other) ? { ...moved, coordination: true } : moved;
   });
+  // (a ligand of several C=C, cod, on the one bond it is drawn with: bound by each, as a file and its SMILES have it)
+  if (touching.length === 1 && isMetal(elementBeside(all[0]) ?? ""))
+    for (const at of s.attach.slice(1)) {
+      const pi = s.haptic?.find((h) => h.star === at);
+      if (pi) nextBonds.push({ id: nextId++, a: out!.id, b: ids[at], order: 1, stereo: "none", endpoints: pi.atoms.map((e) => ids[e]), attach: "all", coordination: true, ...look });
+    }
   for (const b of s.bonds) {
     nextBonds.push({
       id: nextId++,
@@ -1323,7 +1333,8 @@ export const GROUP_STEP = "draw group";
  * selected (utils/quickAddSmiles `putDownGroup`): the atom it is attached
  * by a bond out of `atomId` where there is room (utils/ringBySize
  * `bondOutOf`), the rest laid out on from that bond as an abbreviation
- * drawn out is (`expandAbbreviation`, one function for both). Where an atom
+ * drawn out is (`expandAbbreviation`, one function for both), a chain
+ * going on in its zigzag at either end of it. Where an atom
  * of it would lie on one drawn, and so read as bonded to it, that bond is
  * turned, as a ring's is (utils/ringBySize `waysOut`), the first way that
  * lays none so. The drawing as it was where there is no such atom.
@@ -1337,7 +1348,7 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
   const going = (way: number) => {
     const atom: Atom = { id, x: from.x + out.side * ownMath.cos(way), y: from.y + out.side * ownMath.sin(way), r: from.r, el: head.el };
     const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
-    return expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+    return expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group, undefined, undefined, true);
   };
   const clear = (d: WorkspaceDocument) => !onAnAtom(doc.model.atoms, d.model.atoms.filter((a) => a.id >= id), out.side);
   const first = going(out.ways[0]);

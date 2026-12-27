@@ -174,10 +174,15 @@ and in particular:
     reaches the centre itself, where the CTfile's star stands, as the bond
     is to the system as a whole (IUPAC GR-1.7); it is not stopped short at
     the ring's edge or its circle. A label on a metal - Cp, allyl - stays a
-    label, and written out it is this bond: on a transition metal every
-    name of a ligand bound so, Cp* on any metal, and Cp on the metals of
-    groups 1 and 2 too (CpLi, CpNa, Cp2Mg, Cp2Ca; `boundByName`), the one
-    rule for the page's identity, Copy as SMILES, a file and the 3D. An
+    label, through Clean-up too, and written out it is this bond: on a
+    transition metal every name of a ligand bound so, Cp* on any metal, and
+    Cp on the metals of groups 1 and 2 too (CpLi, CpNa, Cp2Mg, Cp2Ca), a
+    ligand of two C=C (cod, nbd) by one such bond to each. The one rule is
+    `ligandByFace` (lib/chem/ligands), asked where a label is read on its
+    bond (`readOnBonds`), so that *Expand abbreviation*, Clean-up with its
+    labels drawn out, the page's identity, Copy as SMILES, the formula, a
+    file and the 3D are one compound. The metal may be in a label itself,
+    its first atom: Mn(CO)3, PdCl. An
     allyl on magnesium is the group, bound by one carbon; so is Cp on
     beryllium and on a metal of groups 13 to 15, which binds it either way
     (Cp2Sn by its rings, CpSnMe3 by one carbon): the name alone does not
@@ -1513,7 +1518,12 @@ It is drawn out, its atoms and bonds, never left as a label (document
   single bond from the atom the group is attached by - the "*"'s neighbour,
   a label's first atom - the bond going where a ring's would
   (utils/ringBySize `bondOutOf`: 120 degrees from an end atom's one bond),
-  the group laid out on from it.
+  the group laid out on from it. On the end of a chain the group's own chain
+  goes on in the zigzag, at the right end as at the left, up or down
+  (utils/zigzag `onInZigzag`): an OMe's methyl, a CO2Me's O with its methyl
+  rather than its =O, an acetyl's methyl; where it was laid out the other
+  way it is turned over about the new bond, its configuration as it was. A
+  CF3, an NMe2 or a ring has no one chain and is as it is laid out.
   Where an atom of the group would then lie on one drawn, and so read as
   bonded to it, the bond is turned as a ring's is, the least that lays none
   so.
@@ -1879,8 +1889,11 @@ field, and what it reads a text as, are the same.
   ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- (`ionOfGroup`) -,
   whose atom at the bond would have an electron unpaired nobody wrote. Another
   group typed there is drawn whole, an H where its bond was: Ph benzene, TES
-  triethylsilane - but TMS tetramethylsilane, which it means alone
-  (`utils/grow` `groupRead`). A name with a
+  triethylsilane - but TMS tetramethylsilane, which it means alone, there
+  and as an atom's own label with no bond (`utils/grow` `groupRead`,
+  lib/chem/labelOnBonds `nameAlone`). TIS is triisopropylsilane first and
+  the peptide of those letters after it; TiS, a metal's formula as it is
+  written, is no name in other letters. A name with a
   slip in it, and a SMILES with one, are said to be so, as ever.
 - Written as words typed on the page are (Settings, *Write words on the
   page as they are meant*): 60dc is 60 °C.

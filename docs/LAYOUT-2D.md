@@ -3609,9 +3609,13 @@ writes them where a placement has the groups (`namesStanding`).
 - **What its drawing is held to.** The stereochemistry as it was drawn or
   given (`chem/engineLayout.ts`, `relayoutFrom`), and the atoms: as many of
   each element and of each isotope as before, an H drawn or not, a label as
-  the group it is drawn out as (`chem/atomsHeld.ts`, `sameAtomsHeld`). A
-  drawing that would not hold either is refused, the structure left as it
-  is and said so. The stereochemistry is looked at twice: by
+  the group it is drawn out as (`chem/atomsHeld.ts`, `sameAtomsHeld`). With
+  a metal in it, the compound too: which atoms are bound to which, as
+  identity has it (`chem/cleanUp.ts`, `sameOnMetal`), for a ring bound by
+  one carbon and the same ring bound by its face count the same atoms. A
+  drawing that would not hold one of these is refused, the structure left
+  as it is and said so - for the compound and the configuration, where it
+  does not hold them laid out once more with no label written either. The stereochemistry is looked at twice: by
   `relayoutFrom` on the structure with its labels already written, and
   once more, every label drawn out again, against the structure as it was
   before any of them (`chem/cleanUp.ts`, `configurationKept`) - what a

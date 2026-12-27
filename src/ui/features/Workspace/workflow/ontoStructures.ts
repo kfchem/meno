@@ -71,7 +71,7 @@ function drawnIsomerKey(m: Model): string {
   const counts = new Map<string, number>();
   let charge = 0;
   // (a ligand typed on a metal that is bound by the middle of a ring or a C=C, Cp* or cod, as so bound)
-  const whole = labelsDrawnOut(m, undefined, false, true);
+  const whole = labelsDrawnOut(m);
   // (that middle is no atom)
   const middles = new Set(whole.bonds.flatMap((b) => (b.endpoints?.length ? [b.a, b.b] : [])).filter((id) => whole.atoms.some((a) => a.id === id && a.el === "*")));
   for (const [k, a] of drawingOf(whole).atoms.entries()) {

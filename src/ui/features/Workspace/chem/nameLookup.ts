@@ -316,7 +316,10 @@ export function formulaOfDrawn(model: Model): Formula | null {
   const read = readIn(model);
   const counts = new Map<string, number>();
   let charge = 0;
+  // (the star at the middle of a ring or chain a metal binds by its face is no atom)
+  const middles = new Set(model.bonds.flatMap((b) => (b.endpoints?.length ? [b.a, b.b] : [])));
   for (const a of model.atoms) {
+    if (a.el === "*" && middles.has(a.id)) continue;
     const el = HYDROGEN_ISOTOPES.has(a.el) ? "H" : a.el;
     if (!isElementSymbol(el) || a.abbrev || (el === a.el && !isElementSymbol(read(a)))) return null;
     const times = units.times.get(a.id) ?? 1;

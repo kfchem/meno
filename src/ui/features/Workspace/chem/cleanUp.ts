@@ -38,6 +38,7 @@ import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../
 import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { HELD_NAME } from "../../../../lib/layout/names";
 import type { Relayout } from "../document";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -48,6 +49,9 @@ import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { formulaOf } from "../../../../lib/io/coordinates";
+import { constitutionKey } from "../../../../lib/chem/identity";
+import { elementBeside } from "../../../../lib/chem/labelOnBonds";
+import { metal as anyMetal } from "../../../../lib/chem/perception/elements";
 import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -58,7 +62,7 @@ import { ARRANGED, arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { withChelatePairs } from "./chelatePairs";
-import { labelsDrawnOut } from "./identityOf";
+import { labelsDrawnOut, structureInputOf } from "./identityOf";
 import { labelsClearing } from "./labelsAtMetals";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
@@ -774,7 +778,8 @@ function groupFrom(m: Model, at: number, on: number | null): Set<number> {
 async function drawnAsAsked(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   const was = configurationStated(part, from);
   const faces = facesStated(part, from);
-  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
+  const same = (done: Cleaned) => sameOnMetal(part, drawnModel(done));
+  const kept = (done: Cleaned) => same(done) && configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
   if (options.skeleton === "asItLies" && from.kind === "drawn" && style) {
     const done = await groupsLaid(part, from, options, style);
     if (done && !(sameAtomsHeld(part, drawnModel(done)) && kept(done))) throw new LayoutRefused(GROUPS_NOT_LAID, part);
@@ -784,6 +789,7 @@ async function drawnAsAsked(part: Model, from: From, options: CleanUpOptions, st
   // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
   if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
   if (!sameAtomsHeld(part, drawnModel(done))) throw new LayoutRefused(NOT_ITS_ATOMS, part);
+  if (!same(done)) throw new LayoutRefused(NOT_ITS_COMPOUND, part);
   if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
   return done;
 }
@@ -895,6 +901,24 @@ function labelsThatHold(m: Model, saying: ReadonlySet<number>): (cs: readonly Co
 
 /** The charge of a drawing, each label's group counted with the charges its atoms have. */
 const chargeHeld = (m: Model): number => labelsDrawnOut(m).atoms.reduce((t, a) => t + (a.charge ?? 0), 0);
+
+/**
+ * Whether two drawings of a structure with a metal are one compound, whatever its configuration: the same atoms bound to the same, each label's
+ * group as it is bound where its label stands (./identityOf `structureInputOf`) - a ring by its face or by one atom, which the count of its
+ * atoms (./atomsHeld) does not tell apart. A label Meno has no group for (L, X, Cp') is itself: a structure whose ligands are not stated is the
+ * same as no other to identity, and yet stays what it was here. Of drawings with no metal at an atom or a label's bond, true.
+ */
+function sameOnMetal(a: Model, b: Model): boolean {
+  if (![a, b].some((m) => m.atoms.some((x) => anyMetal.has(elementBeside({ to: x }) ?? "")))) return true;
+  const [was, now] = [a, b].map((m) => {
+    const { unstated: _count, ...input } = structureInputOf(m).input;
+    return constitutionKey({ ...input, atoms: input.atoms.map((x) => (x.el === "*" || isElementSymbol(x.el) ? x : { ...x, el: x.el + HELD_NAME })) });
+  });
+  return was === now;
+}
+
+/** Why a drawing laid out afresh is not taken where it would be another compound than the structure: a ligand bound otherwise to its metal. */
+export const NOT_ITS_COMPOUND = "the structure could not be laid out as the compound it is, so nothing was moved";
 
 /** Why a drawing laid out afresh is not taken where it would hold other atoms than the structure. */
 export const NOT_ITS_ATOMS = "the structure could not be laid out keeping all its atoms, so nothing was moved";

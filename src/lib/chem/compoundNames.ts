@@ -10,7 +10,7 @@
 import { GENERIC_SYMBOLS, labelUnitNames, labelUnits } from "./abbreviations";
 import { isConditionWord } from "./conditionWords";
 import { ligandOf, LIGANDS } from "./ligands";
-import { metal } from "./perception/elements";
+import { metal, notMetal } from "./perception/elements";
 import { reagentOf, REAGENTS } from "./reagents";
 
 /** A label the dictionary reads, and the names it is asked for by beside those the dictionary gives it. */
@@ -126,8 +126,20 @@ function names(): Map<string, { label: string; name: string }> {
   return known;
 }
 
-/** The compound a text names, in any case - Water, TOLUENE, tetrahydrofuran, tfa -: the dictionary's label of it, and its name. */
-export const compoundNamed = (text: string): { label: string; name: string } | null => names().get(key(text)) ?? null;
+/**
+ * The compound a text names, in any case - Water, TOLUENE, tetrahydrofuran, tfa -: the dictionary's label of it, and its name. Not one whose
+ * letters, as they are written, are a metal's formula: TiS is no TIS, NiS no NIS.
+ */
+export function compoundNamed(text: string): { label: string; name: string } | null {
+  const found = names().get(key(text)) ?? null;
+  return found && found.label !== text.trim() && formulaWithMetal(text.trim()) ? null : found;
+}
+
+/** Whether a text is element symbols alone, one of them a metal's of two letters: NiS. */
+function formulaWithMetal(text: string): boolean {
+  const symbols = text.match(/[A-Z][a-z]?/g) ?? [];
+  return symbols.join("") === text && symbols.every((s) => metal.has(s) || notMetal.has(s)) && symbols.some((s) => s.length === 2 && metal.has(s));
+}
 
 /** The labels the names above are of. */
 const NAMED_LABELS: ReadonlySet<string> = new Set(COMPOUND_NAMES.map(([label]) => label));
