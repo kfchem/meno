@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_HISTORY_LIMIT } from "../../../../lib/doc/document";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Talking } from "../store/slices/conversationsSlice";
 import { goneShown, type GoneShown } from "../components/conversationLit";
@@ -224,6 +224,27 @@ describe("a change neither kept nor discarded, the page changed otherwise since"
     expect(r.doc.getState().captions![0].text).toBe("rt");
     expect(r.discard("B")).toBe("dropped");
     expect(r.page()).toBe(was);
+  });
+
+  it("a molecule in 3D turned twice and its frame shown, the person's change between: Discard turns it back, and undo and redo turn it with the page", async () => {
+    const atoms = [0, 1.5].map((x) => ({ el: "C", x, y: 0, z: 0 }));
+    const r = await rig((d) => addMolecules3d(d, [{ atoms, bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 }, conformerSet: true, frames: [[0, 0, 0, 1.6, 0, 0]], energies: [-1, -0.9] }]));
+    const seen = () => JSON.stringify([r.store.getState().turns3d[1] ?? null, r.store.getState().frames3d[1] ?? 0]);
+    const start = seen();
+    await r.call("A", "change", { command: "set", id: "molecule:1", turn: { y: 90 } });
+    const once = seen();
+    await r.does("person");
+    await r.call("A", "change", { command: "set", id: "molecule:1", turn: { x: 90 } });
+    await r.call("A", "change", { command: "set", id: "molecule:1", show: 2 });
+    const twice = seen();
+    expect(new Set([start, once, twice]).size).toBe(3);
+    expect(waitingOf(r.talking("A"))).toHaveLength(2);
+    expect(r.discard("A")).toBe("dropped");
+    expect(seen()).toBe(start);
+    r.doc.undo();
+    expect(seen()).toBe(twice);
+    r.doc.redo();
+    expect(seen()).toBe(start);
   });
 
   it("three and more are counted together, by what each thing is, never a sentence for each", async () => {
