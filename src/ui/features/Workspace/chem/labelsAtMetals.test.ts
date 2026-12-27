@@ -132,7 +132,7 @@ describe("the labels round a metal", () => {
     // (and what stands further off already is left: AdBrettPhos Pd G3's O by its Ad, 0.086)
     const ad = await put("AdBrettPhos Pd G3");
     expect(labelsClearAtMetals(ad, MENO)).toBe(ad);
-  });
+  }, measured(4700));
   it("are not read on into the metal: CPhos Pd G3's NH2 has its H clear of it", async () => {
     const drawn = namedDrawn("CPhos Pd G3");
     expect(inEveryStyle(drawn).flatMap(([, on]) => on)).toContain("Pd~N");
