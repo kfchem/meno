@@ -314,6 +314,7 @@ export function bondsWantedAlone(label: string): number | null {
 /**
  * Labels that stand alone for a small molecule, by its SMILES and its name, and are a group or nothing on a bond: nitric oxide and nitrogen
  * dioxide, each with an electron unpaired, no HNO and no HNO2; sulfur dioxide, no sulfonyl; and the gases whose formula no group has.
+ * A nitrosyl halide is O=N-X, its halogen on the N, though its letters in a row are a SMILES of another compound (`formulaAlone`).
  */
 const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = new Map([
   ["NO", { smiles: "[N]=O", name: "nitric oxide" }],
@@ -326,6 +327,9 @@ const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = ne
   ["N2", { smiles: "N#N", name: "nitrogen" }],
   ["O2", { smiles: "O=O", name: "oxygen" }],
   ["CS2", { smiles: "S=C=S", name: "carbon disulfide" }],
+  ["NOCl", { smiles: "O=NCl", name: "nitrosyl chloride" }],
+  ["NOBr", { smiles: "O=NBr", name: "nitrosyl bromide" }],
+  ["NOF", { smiles: "O=NF", name: "nitrosyl fluoride" }],
   ["N2H4", { smiles: "NN", name: "hydrazine" }],
   ["NH2NH2", { smiles: "NN", name: "hydrazine" }],
   ["H2NNH2", { smiles: "NN", name: "hydrazine" }],
@@ -344,6 +348,9 @@ export function moleculeAlone(text: string): { label: string; name: string; grou
   const known = MOLECULE_ALONE.get(label);
   return known ? { label, name: known.name, group: { ...smilesGroup(known.smiles), attach: [] } } : null;
 }
+
+/** Whether a text is a formula alone, never the SMILES its letters would be: NOCl is nitrosyl chloride, and no N-O-Cl, which is written ClON or [NH2]OCl. */
+export const formulaAlone = (text: string): boolean => /^NO(?:Cl|Br|F)$/.test(text.trim());
 
 /**
  * What a label stands for on no bond, or null for one that says nothing there (`bondsWantedAlone`): a group with an H where it would be

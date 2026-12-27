@@ -33,12 +33,27 @@ const MOST_BOUND: Record<string, number> = {
   Ti: 4, Zr: 4, Hf: 4, V: 5, Nb: 5, Ta: 5, Cr: 5, Mo: 6, W: 6, Mn: 4, Tc: 6, Re: 7, Fe: 3, Ru: 6, Os: 6, Co: 3, Rh: 6, Ir: 6, Ni: 2, Pd: 4, Pt: 6, Cu: 2, Ag: 3, Au: 5,
 };
 /**
- * Whether `n` groups of one bond each on a metal `el` are a complex ion's, its charge left out of the formula: more than any compound of it
- * has (ZnCl4, AlF6) - or, with nothing else in the square brackets of an ion (`alone`), a number that no usual compound of it has, and four
- * on palladium or platinum, whose ion of two charges is written so ([PdCl4]).
+ * Numbers of chlorides, bromides, iodides, cyanides or thiocyanates, with nothing else on the metal, that only an ion of it has, where as many
+ * fluorides make a compound or as many would be an unusual state: PdF4, PtF6 and AuF5 are compounds, and [PdCl4]2-, [PtCl6]2-, [AuCl4]- and
+ * [Au(CN)2]- are ions.
  */
-export const chargeLeftOut = (el: string, n: number, alone: boolean): boolean =>
-  n > (MOST_BOUND[el] ?? Infinity) || (alone && (!usualStates(el).includes(n) || (n === 4 && (el === "Pd" || el === "Pt"))));
+const ONLY_AN_ION: Record<string, readonly number[]> = { Pd: [3, 4], Pt: [5, 6], Ag: [2, 3], Au: [2, 4, 5], Rh: [4, 5, 6], Ir: [5, 6], Ru: [5, 6], Os: [6], Mn: [4], Cr: [5] };
+/**
+ * Whether `n` groups of one bond each on a metal `el` are a complex ion's, its charge left out of the formula: more than any compound of it
+ * has (ZnCl4, AlF6); a number of halides or cyanides that is an ion's alone (`only` "halides": PdCl4) - or, with nothing else in the square
+ * brackets of an ion (`alone`), a number that no usual compound of it has, four on palladium or platinum, whose ion of two charges is
+ * written so ([PdCl4]), and on copper two of those halides or cyanides, or of groups bound by a carbon (`only` "carbons"), a cuprate(I)'s:
+ * [CuCl2], [Cu(CN)2], [CuMe2]; CuCl2 with no brackets is copper(II) chloride.
+ */
+export const chargeLeftOut = (el: string, n: number, alone: boolean, only: "halides" | "carbons" | null = null): boolean =>
+  n > (MOST_BOUND[el] ?? Infinity) ||
+  (only === "halides" && !!ONLY_AN_ION[el]?.includes(n)) ||
+  (alone && (!usualStates(el).includes(n) || (n === 4 && (el === "Pd" || el === "Pt")) || (n === 2 && el === "Cu" && only !== null)));
+
+/** The metals whose compounds in this state are flat squares of four donors, so that one with fewer round it has room for its halides: rhodium(I), iridium(I), palladium(II), platinum(II). */
+const SQUARE_STATE: Record<string, number> = { Rh: 1, Ir: 1, Pd: 2, Pt: 2 };
+/** Whether `n` halides written behind a metal `el` of `donors` neutral donors are on it, by the room it has for them: [Rh(cod)]Cl, [Rh(PPh3)3]Cl; and not [Rh(cod)2]Cl. */
+export const roomForHalides = (el: string, donors: number, n: number): boolean => SQUARE_STATE[el] === n && donors > 0 && donors + n <= 4;
 
 /** States a metal has with few donors round it, or with many: at most, or at least, so many. A flat square's metal of four chlorides is no platinum(IV), nor an octahedron's of two a platinum(II). */
 const HELD: Record<string, { state: number; least?: number; most?: number }[]> = {

@@ -383,7 +383,9 @@ H where it would be attached. NO and NO2 are nitric oxide and nitrogen
 dioxide there, each with one electron unpaired and no H; CO, CO2, SO2, SO3,
 N2O, N2, O2, CS2, N2H4 and NH2OH, and those two written NH2NH2, H2NNH2 and H2NOH, are those molecules, SO2 a sulfonyl and CO a carbonyl on their
 bonds only (`lib/chem/labelOnBonds` `moleculeAlone`); NO2 with a charge,
-and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
+and NO with a +, are words. NOCl, NOBr and NOF are the nitrosyl halides,
+O=N-X, and never what their letters in a row would be as a SMILES,
+H2N-O-X (`formulaAlone`). IMes, SIMes, IPr and SIPr are the free carbene,
 its pair its own and no H on that carbon.
 
 What does not fit is not written as something else. A label with fewer
@@ -463,10 +465,15 @@ words.
 So does a metal with more groups by one bond than any compound of it has
 (`src/lib/chem/metalStates.ts` `chargeLeftOut`): ZnCl4, [FeCl4], AlF6 and
 [Al(OMe)4] are each an ion's formula with the charge left out, not a neutral
-compound, and stay a label, their atoms known. In square brackets by itself,
-so does a metal with groups alone and of no usual state, and one of four on
-palladium or platinum, [PdCl4], [PtCl4]: PtCl4 with no brackets is the
-chloride. Written with the charge, or behind its cations, each is drawn
+compound, and stay a label, their atoms known. So does a metal with nothing
+on it but a number of chlorides, bromides, iodides, cyanides or thiocyanates
+that only an ion of it has, though as many fluorides may make a compound of
+it: PdCl4, PtCl6, IrCl6, AuCl4, Au(CN)2, AgCl2, where PdF4, PtF6 and PtCl4
+are compounds. In square brackets by itself,
+so does a metal with groups alone and of no usual state, one of four on
+palladium or platinum, [PdCl4], [PtCl4], and one of two halides, cyanides or
+groups bound by a carbon on copper, a cuprate(I)'s, [CuCl2], [Cu(CN)2],
+[CuMe2]: PtCl4 and CuCl2 with no brackets are the chlorides. Written with the charge, or behind its cations, each is drawn
 ([ZnCl4]2-, K2[PdCl4]). An ion of a metal and nitrates alone, [Ce(NO3)6]2-,
 is a label with its atoms and its charge known, for a nitrate may be bound by
 one O or by two; the cerium's ammonium salt is in the dictionary.
@@ -481,7 +488,14 @@ counter-anion as a halide is ([Cu(MeCN)4]OTf, [Rh(cod)2]OTf); with none
 written it is bonded to the metal, as it may be (Cu(MeCN)4OTf), and so it is
 where the metal in the brackets has a single donor: [Au(PPh3)]NTf2 is
 Au(PPh3)NTf2, gold(I) with two. A halide is too, where that donor is a
-ligand: [Au(PPh3)]Cl is AuCl(PPh3), and [Au(PPh3)]BF4 stays the two ions. TFA
+ligand: [Au(PPh3)]Cl is AuCl(PPh3), and [Au(PPh3)]BF4 stays the two ions.
+So are the halides behind a metal whose compounds are flat squares and that
+has room for them beside its neutral ligands, one on rhodium(I) and
+iridium(I), two on palladium(II) and platinum(II) (`metalStates`
+`roomForHalides`): [Rh(cod)]Cl is RhCl(cod), [Rh(PPh3)3]Cl is RhCl(PPh3)3 and
+[Pd(dppe)]Cl2 is PdCl2(dppe), while [Rh(cod)2]Cl and [Pt(NH3)4]Cl2, with four
+donors there, are salts. Where it does not say which isomer that is,
+[Pt(NH3)2]Cl2, the formula stays a label, its atoms known. TFA
 on a metal is its trifluoroacetate, not
 the acid: Pd(TFA)2, bonded as Pd(OAc)2 is; so is a carboxylate written from
 its O, Pd(O2CCF3)2, Cu(O2CMe)2. Dimethyl sulfoxide is on platinum by its S,

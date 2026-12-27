@@ -28,7 +28,7 @@
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { compoundNamed, wordNoFormula, writtenForCompound, writtenSmall } from "../../../../lib/chem/compoundNames";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
-import { moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
+import { formulaAlone, moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
 import { hyphened, peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
@@ -87,7 +87,7 @@ export function wholeByName(typed: string): { label: string; named: boolean } | 
 /** Whether a text that is a SMILES is before that a compound chemists write so - CO, NBS -: pasted alone, words, as another reagent's formula is (./fromClipboard, utils/textOnPage). */
 export const compoundBeforeSmiles = (typed: string): boolean => {
   const { readings } = resolve(typed, "molecule");
-  return readings[0]?.as === "label" && readings.some((r) => r.as === "smiles");
+  return readings[0]?.as === "label" && (readings.some((r) => r.as === "smiles") || formulaAlone(typed.normalize("NFKC")));
 };
 
 /** Whether a text is a peptide's line of residues' symbols - Boc-Ala-OH -, not of one-letter ones: words where words are read, as a reagent's. */
@@ -282,7 +282,8 @@ function asMolecule(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
   const readings: Reading[] = [];
   if (!text) return { readings };
-  const smiles = smilesMolecule(text);
+  // (NOCl is nitrosyl chloride alone: read as a SMILES it would be another compound nobody writes so)
+  const smiles = formulaAlone(text) ? null : smilesMolecule(text);
   if (smiles) readings.push({ typed, as: "smiles", label: text, group: smiles, formula: structureFormula(smiles) });
   const label = keptLabel(text, labelReading);
   const symbol = readsAsResidue(label) ? label.replace(/^-|-$/g, "") : residueAfterGroup(text);

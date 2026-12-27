@@ -1796,7 +1796,9 @@ field as it is typed (a label that is the formula itself, PdCl2, once). Where th
 first where chemists write it so (`lib/chem/compoundNames`
 `writtenForCompound`): CO and NO, the gases, before methanol and
 hydroxylamine; NBS, NCS, NIS, PCC, BOP, BOP-Cl and CBS, which the dictionary
-has; a cyanogen halide and two halogens (BrCN, ICl). Any other formula
+has; a cyanogen halide and two halogens (BrCN, ICl). NOCl, NOBr and NOF are
+the nitrosyl halides alone, the SMILES of their letters not offered
+(`lib/chem/labelOnBonds` `formulaAlone`). Any other formula
 read by rule comes after the SMILES (ClOI). Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
 shown. A SMILES alone is drawn as before, nothing said under it. A word -
