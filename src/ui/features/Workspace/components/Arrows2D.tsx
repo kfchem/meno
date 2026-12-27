@@ -23,6 +23,7 @@ import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
@@ -78,6 +79,7 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
 export default function Arrows2D() {
   // (the words' sizes, as they are drawn: whether they are still within an arrow's reach where it is put)
   const { opts } = useDrawnLayout();
+  const wayWith = useWayWith();
   const arrows = useArrowsAsLaid(opts);
   const madeArrows = useEditor((s) => s.arrows);
   const hoveredArrow = useEditor((s) => s.hoveredArrow);
@@ -586,6 +588,8 @@ export default function Arrows2D() {
         const { from, to } = arrowEnds(a);
         const { line: pts, branches } = arrowLines(a);
         const lines = [pts, ...branches];
+        // (one put down with a structure, coming into view as that does)
+        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
         const level = handleLevel.current.get(a.id) ?? 0;
         const shown = level > 0;
         const handle = (key: string, at: { x: number; y: number }, press: (e: { stopPropagation: () => void }) => void, share = 1) => (
@@ -620,7 +624,8 @@ export default function Arrows2D() {
         return (
           <ThingGroup key={a.id} thing={`arrow:${a.id}`}>
           <group
-            position={[0, 0, 0.02]}
+            position={[way?.at.x ?? 0, way?.at.y ?? 0, 0.02]}
+            scale={way ? [way.size, way.size, 1] : 1}
             userData={atLevel(a.level)}
             // (the arrow under the pointer is the one a right-click's menu is for - and, of several heads, the one whose own line it is)
             onPointerOver={(e) => store.getState().setHoveredArrow(a.id, several ? headBy(made, toWorld(e.nativeEvent.clientX, e.nativeEvent.clientY)) : null)}
@@ -628,7 +633,7 @@ export default function Arrows2D() {
             onPointerOut={() => store.getState().setHoveredArrow(null)}
             onPointerDown={(e) => startMove(a.id, e)}
           >
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} />
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
             {lines.map((points, k) => (
               <ArrowLight key={k} points={points} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             ))}

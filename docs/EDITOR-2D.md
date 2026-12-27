@@ -5593,6 +5593,13 @@ All hover-based, as above.
     structure stays where it was; under or above it, its middle across
     too; inside the box, its middle. Its words stay upright, as all words
     do, and it eases with the structure as an undo or redo takes it back.
+    Deleted with it, and brought back with it, it is as strong and as large
+    as the structure in every frame, shrunk to its own middle (`utils/appear`
+    `captionsLeft`, `broughtWith`) - as are the words over an arrow that
+    goes so. What is put down in one step with structures - a reaction's
+    arrows, "+" signs and words, pasted or brought back by an undo or a redo
+    - comes into view with the nearest of them; put down by itself, it is
+    there at once, and words fade in as words do.
     It is copied, cut, pasted and deleted with it - in a selection, on a
     slide, in a set - however far from it; dragged by itself it stays
     where it is put and still belongs to it (a long press takes it with its

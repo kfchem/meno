@@ -1,0 +1,283 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { act, useLayoutEffect } from "react";
+import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
+import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
+import { createWorkspaceDocument } from "../document";
+import { strengthOf } from "../utils/appear";
+import type { Caption } from "../store/types";
+import { DrawnLayoutProvider } from "./DrawnLayout";
+import { useDrawnLayout } from "./drawnLayoutContext";
+import Arrows2D from "./Arrows2D";
+import Captions2D from "./Captions2D";
+import Labels2D from "./Labels2D";
+import Pluses2D from "./Pluses2D";
+
+// What belongs to a structure, or came with it, comes and goes with it: in every frame drawn, the words under a structure, and the arrow,
+// the "+" and the words of a reaction, as strong and as large as the structure they are with (utils/appear `broughtWith`, `captionsLeft`).
+// Through the real provider and the real components; the batch that draws the letters tells what it is asked to draw.
+
+vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), useCutUrls: () => ({ "": "typeface-cut.woff" }), useTypefaces: () => 0, cutName: () => "", needsFallback: () => false }));
+type Run = { text: string; size: number; scale?: number };
+type Held = { item: unknown; runs: readonly Run[]; fillOpacity: number; set: boolean };
+const batches = vi.hoisted(() => ({ all: new Set<{ held: Map<string, Held>; sync(): void }>(), sets: [] as string[] }));
+vi.mock("./textBatch", async () => {
+  const THREE = await import("three");
+  const real = await vi.importActual<typeof import("./textBatch")>("./textBatch");
+  class TextBatch {
+    readonly root = new THREE.Group();
+    readonly held = new Map<string, Held>();
+    readonly told = new Set<() => void>();
+    constructor() {
+      batches.all.add(this);
+    }
+    has = (key: string, item: unknown) => this.held.get(key)?.item === item;
+    holds = (key: string) => this.held.has(key);
+    set(key: string, item: unknown, runs: readonly Run[], level: number) {
+      batches.sets.push(runs.map((r) => r.text).join(""));
+      const was = this.held.get(key);
+      this.held.set(key, { item, runs, fillOpacity: level, set: !!was?.set && was.runs.length === runs.length });
+    }
+    keepOnly(keep: ReadonlySet<string>) {
+      for (const k of [...this.held.keys()]) if (!keep.has(k)) this.held.delete(k);
+    }
+    shown = (key: string) => !!this.held.get(key)?.set;
+    members = () => this.held.values();
+    fadeKey(key: string, level: number) {
+      const h = this.held.get(key);
+      if (h) h.fillOpacity = level;
+    }
+    setting = () => [...this.held.values()].some((h) => !h.set);
+    onSynced(f: () => void) {
+      this.told.add(f);
+      return () => void this.told.delete(f);
+    }
+    sync() {
+      let any = false;
+      for (const h of this.held.values()) if (!h.set) any = h.set = true;
+      if (any) for (const f of [...this.told]) f();
+    }
+    dispose() {
+      batches.all.delete(this);
+    }
+  }
+  return { TextBatch, BOLD: 0, ITALIC_SLANT: 0, atSize: real.atSize };
+});
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE as never);
+
+/** A renderer that draws nothing: every call answered, `onFrame` told as it is asked to draw. */
+function nothingDrawn(onFrame: () => void): object {
+  const none = () => undefined;
+  const handler: ProxyHandler<object> = {
+    get(target, key) {
+      if (key === "then" || typeof key === "symbol") return undefined;
+      if (key in target) return (target as Record<string, unknown>)[key];
+      return new Proxy(none, handler);
+    },
+    apply: () => undefined,
+  };
+  const host = { style: {}, dataset: {}, clientWidth: 800, clientHeight: 600, addEventListener: none, removeEventListener: none, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
+  return new Proxy(
+    { render: onFrame, getPixelRatio: () => 1, capabilities: { isWebGL2: true }, domElement: { ...host, parentElement: host }, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } },
+    handler,
+  );
+}
+
+let clock = 0;
+let timers: { id: number; at: number; f: () => void }[] = [];
+const mounted: (() => Promise<void>)[] = [];
+beforeEach(() => {
+  const none = () => undefined;
+  let next = 1;
+  const setTimer = (f: () => void, ms = 0) => (timers.push({ id: next, at: clock + ms, f }), next++);
+  const clearTimer = (id: number) => void (timers = timers.filter((t) => t.id !== id));
+  vi.stubGlobal("window", { addEventListener: none, removeEventListener: none, setTimeout: setTimer, clearTimeout: clearTimer, requestAnimationFrame: () => 0, cancelAnimationFrame: none, devicePixelRatio: 1 });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("cancelAnimationFrame", none);
+  clock = 1000;
+  timers = [];
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
+});
+afterEach(async () => {
+  for (const unmount of mounted.splice(0)) await unmount();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  batches.all.clear();
+});
+
+/** HO-CH2-CH3, its first atom at `x`, numbered from `first`. */
+const chain = (x: number, first: number) => ({
+  atoms: [0, 1, 2].map((i) => ({ id: first + i, x: x + 1.3 * i, y: i % 2 ? 0.75 : 0, r: 0.9, el: i ? "C" : "O" })),
+  bonds: [0, 1].map((i) => ({ id: first + i, a: first + i, b: first + i + 1, order: 1 })),
+});
+const both = (a: ReturnType<typeof chain>, b: ReturnType<typeof chain>) => ({ atoms: [...a.atoms, ...b.atoms], bonds: [...a.bonds, ...b.bonds] });
+
+/** How something is drawn in a frame: its strength and its size, as shares of its own. */
+type Look = { strength: number; size: number };
+type Seen = { atoms: Map<number, Look>; words: Map<string, Look[]>; arrows: Look[]; pluses: Look[] };
+
+/** The size `o` is drawn at, with all that holds it. */
+const sizeOf = (o: THREE.Object3D | null): number => (o ? o.scale.x * sizeOf(o.parent) : 1);
+
+async function page() {
+  const doc = createWorkspaceDocument();
+  const store = storeOf(doc);
+  connectStoreToDocument(store, doc);
+  const st = () => store.getState();
+  const frames: Seen[] = [];
+  const drawn: { now: ReturnType<typeof useDrawnLayout> | null } = { now: null };
+  let scene: THREE.Object3D | null = null;
+  function Now() {
+    const now = useDrawnLayout();
+    useLayoutEffect(() => void (drawn.now = now));
+    return null;
+  }
+  const seen = (): Seen => {
+    const { atoms, growing, held } = drawn.now!;
+    const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), arrows: [], pluses: [] };
+    for (const b of batches.all) {
+      const root = (b as unknown as { root: THREE.Object3D }).root;
+      if (!root.parent?.visible) continue;
+      for (const h of b.held.values()) {
+        if (!h.set) continue;
+        const text = h.runs.map((r) => r.text).join("");
+        out.words.set(text, [...(out.words.get(text) ?? []), { strength: h.fillOpacity, size: sizeOf(root) }]);
+      }
+    }
+    scene?.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (m.geometry?.type !== "ShapeGeometry") return;
+      m.geometry.computeBoundingBox();
+      const wide = m.geometry.boundingBox!.max.x - m.geometry.boundingBox!.min.x;
+      (wide > 2 ? out.arrows : out.pluses).push({ strength: m.material.userData.inkNow as number, size: sizeOf(m) });
+    });
+    return out;
+  };
+  const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(canvas);
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn(() => void (drawn.now && frames.push(seen()))) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40, position: [0, 0, 100] } });
+    root.render(
+      <EditorProvider tabId="t" document={doc}>
+        <DrawnLayoutProvider>
+          <Labels2D />
+          <Arrows2D />
+          <Pluses2D />
+          <Captions2D />
+          <Now />
+        </DrawnLayoutProvider>
+      </EditorProvider>,
+    );
+  });
+  mounted.push(() => act(async () => void root.unmount()));
+  const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
+  scene = three.scene;
+  let t = 0;
+  const run = async (n: number) => {
+    for (let i = 0; i < n; i++) {
+      clock += 1000 / 60;
+      t += 1 / 60;
+      await act(async () => {
+        const due = timers.filter((x) => x.at <= clock);
+        timers = timers.filter((x) => x.at > clock);
+        for (const x of due) x.f();
+      });
+      await act(async () => three.advance(t, true));
+      await act(async () => batches.all.forEach((b) => b.sync()));
+    }
+  };
+  /** What each of the `n` frames after `edit` showed. */
+  const after = async (edit: () => void, n: number) => {
+    const from = frames.length;
+    await act(async () => edit());
+    await run(n);
+    return frames.slice(from);
+  };
+  const words = (captions: Partial<Caption>[]) => after(() => void doc.edit("words", (d) => ({ ...d, nextCaptionId: 9, captions: captions as Caption[] })), 60);
+  await run(60);
+  return { doc, st, after, words };
+}
+
+/** Where in `frames` what `of` gives of each is not one thing as strong and as large as atom `id`; let off, the first `late` frames that have none of it: letters are drawn a frame after they are asked for. */
+function offFrom(frames: readonly Seen[], id: number, of: (f: Seen) => readonly Look[], late = 0): string[] {
+  return frames.flatMap((f, n) => {
+    const s = f.atoms.get(id) ?? { strength: 0, size: 0 };
+    const got = of(f);
+    if (!got.length && (s.strength === 0 || n < late)) return [];
+    if (got.length === 1 && Math.abs(got[0].strength - s.strength) < 1e-6 && (s.strength === 0 || Math.abs(got[0].size - s.size) < 1e-6)) return [];
+    return [`frame ${n}: ${got.map((g) => `${g.strength.toFixed(2)} at ${g.size.toFixed(2)}`).join(" and ") || "none"}, its structure ${s.strength.toFixed(2)} at ${s.size.toFixed(2)}`];
+  });
+}
+
+describe("what belongs to a structure comes and goes with it", () => {
+  it("the words under it, deleted with it, undone and done again", async () => {
+    const { doc, st, after, words } = await page();
+    await after(() => st().putRead(chain(0, 0) as never), 60);
+    const ids = st().model.atoms.map((a) => a.id);
+    await words([{ id: 1, x: 1.3, y: -1.5, text: "4a", of: { atom: ids[0] } }]);
+    const off: Record<string, string[]> = {};
+    const look = (name: string, f: Seen[], late = 0) => void (off[name] = offFrom(f, ids[0], (s) => s.words.get("4a") ?? [], late));
+    look("deleted", await after(() => (st().setSel({ atoms: new Set(ids), bonds: new Set() }), st().deleteSelection()), 40));
+    expect(st().captions).toEqual([]);
+    look("undone", await after(() => void doc.undo(), 40), 2);
+    look("done again", await after(() => void doc.redo(), 40));
+    // (brought back while still going: from the strength it had, never at once)
+    await after(() => void doc.undo(), 40);
+    look("deleted, for a moment", await after(() => void doc.redo(), 6));
+    look("undone at once", await after(() => void doc.undo(), 40));
+    expect(off).toEqual({ deleted: [], undone: [], "done again": [], "deleted, for a moment": [], "undone at once": [] });
+  });
+
+  it("the arrow, the + and the words of a reaction put down, undone and done again", async () => {
+    const { doc, st, after } = await page();
+    const scheme = { arrows: [{ id: 1, x: 7, y: 0.4, angle: 0, length: 4 }], pluses: [{ id: 1, x: -2, y: 0.4 }], captions: [{ x: 7, y: 1.2, text: "Pd", arrow: 1 }, { x: 1, y: 6, text: "rt" }] };
+    const off: Record<string, string[]> = {};
+    let id = 0;
+    const look = (name: string, f: Seen[], what: ("arrow" | "plus" | "Pd" | "rt")[]) => {
+      for (const w of what) off[`${w} ${name}`] = offFrom(f, id, (s) => (w === "arrow" ? s.arrows : w === "plus" ? s.pluses : (s.words.get(w) ?? [])), w.length === 2 ? 3 : 0);
+    };
+    const came = await after(() => st().putRead(both(chain(0, 0), chain(11, 3)) as never, scheme as never), 60);
+    expect(st().captions.map((c) => [c.text, c.arrow])).toEqual([["Pd", st().arrows[0].id], ["rt", undefined]]);
+    id = st().model.atoms[0].id;
+    look("put down", came, ["arrow", "plus", "Pd", "rt"]);
+    look("undone", await after(() => void doc.undo(), 40), ["arrow", "Pd"]);
+    look("done again", await after(() => void doc.redo(), 40), ["arrow", "plus", "Pd", "rt"]);
+    expect(Object.fromEntries(Object.entries(off).filter(([, f]) => f.length))).toEqual({});
+  });
+
+  it("an arrow, a + and words put down by themselves are there at once, or come as words do", async () => {
+    const { doc, st, after } = await page();
+    await after(() => st().putRead(chain(0, 0) as never), 60);
+    const [first] = await after(() => void doc.edit("things", (d) => ({ ...d, arrows: [{ id: 1, x: 7, y: 0.4, angle: 0, length: 4 }], pluses: [{ id: 1, x: -2, y: 0.4 }] }) as never), 1);
+    expect([first.arrows, first.pluses]).toEqual([[{ strength: 1, size: 1 }], [{ strength: 1, size: 1 }]]);
+  });
+
+  it("an arrow and words that stayed as the structure they came with was deleted stay as they are as it comes back", async () => {
+    const { doc, st, after } = await page();
+    await after(() => st().putRead(both(chain(0, 0), chain(11, 3)) as never, { arrows: [{ id: 1, x: 6, y: 0.4, angle: 0, length: 4 }], pluses: [], captions: [{ x: 1, y: 6, text: "rt" }] } as never), 60);
+    // (the one of the two that both came with: the nearer)
+    const ids = st().model.atoms.slice(0, 3).map((a) => a.id);
+    const frames = [...(await after(() => (st().clearSel(), st().setSel({ atoms: new Set(ids), bonds: new Set() }), st().deleteSelection()), 40)), ...(await after(() => void doc.undo(), 40))];
+    expect(st().model.atoms).toHaveLength(6);
+    const whole = { strength: 1, size: 1 };
+    expect(frames.flatMap((f, n) => (JSON.stringify([f.arrows, f.words.get("rt")]) === JSON.stringify([[whole], [whole]]) ? [] : [n]))).toEqual([]);
+  });
+
+  it("on a page of forty with a number each, one deleted and undone sets no letters but its own", async () => {
+    const { doc, st, after, words } = await page();
+    const many = Array.from({ length: 40 }, (_, i) => chain(6 * (i % 8), 3 * i)).map((c, i) => ({ atoms: c.atoms.map((a) => ({ ...a, y: a.y - 5 * Math.floor(i / 8) })), bonds: c.bonds.map((b) => ({ ...b, id: 1000 + b.id })) }));
+    await after(() => st().putRead({ atoms: many.flatMap((m) => m.atoms), bonds: many.flatMap((m, i) => m.bonds.map((b, k) => ({ ...b, id: 2 * i + k }))) } as never), 60);
+    const { atoms } = st().model;
+    await words(many.map((_, i) => ({ id: i + 1, x: atoms[3 * i + 1].x, y: atoms[3 * i + 1].y - 2.5, text: `n${i + 1}`, of: { atom: atoms[3 * i].id } })));
+    batches.sets.length = 0;
+    const mine = atoms.slice(0, 3).map((a) => a.id);
+    await after(() => (st().setSel({ atoms: new Set(mine), bonds: new Set() }), st().deleteSelection()), 40);
+    const numbers = () => batches.sets.splice(0).filter((t) => /^n\d/.test(t));
+    expect(numbers()).toEqual([]);
+    await after(() => void doc.undo(), 40);
+    expect(st().captions).toHaveLength(40);
+    expect(numbers()).toEqual(["n1"]);
+  });
+});
