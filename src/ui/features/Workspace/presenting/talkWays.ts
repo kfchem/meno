@@ -14,8 +14,8 @@ type Way<W> = { m: Morph; made: W | null; of: readonly unknown[] };
 
 const alike = (a: unknown, b: unknown): boolean => a === b || (typeof a === "object" && typeof b === "object" && !!a && !!b && shallow(a, b));
 
-/** What a pair's two are on the page: a structure's atoms and bonds; anything else, as it lies there. */
-export function twoAsTheyAre(st: EditorState, { from, into }: Pick<Morph, "from" | "into">): readonly unknown[] {
+/** What a pair's two are on the page - each of several that become one together too -: a structure's atoms and bonds; anything else, as it lies there. */
+export function twoAsTheyAre(st: EditorState, { from, others, into }: Pick<Morph, "from" | "others" | "into">): readonly unknown[] {
   const own = (t: Thing): readonly unknown[] => {
     if (!("structure" in t)) {
       const all: readonly { id: number }[] = t.thing === "relation" ? st.relations : ON_PAGE[t.thing](st);
@@ -24,7 +24,7 @@ export function twoAsTheyAre(st: EditorState, { from, into }: Pick<Morph, "from"
     const part = partOfStructure(st.model, t.structure);
     return part ? [...part.atoms, ...part.bonds] : [];
   };
-  return [...own(from), null, ...own(into)];
+  return [...[from, ...(others ?? [])].flatMap(own), null, ...own(into)];
 }
 export class TalkWays<W> {
   private of: readonly unknown[] = [];

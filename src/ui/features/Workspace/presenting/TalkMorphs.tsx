@@ -27,7 +27,7 @@ import { pushesShown, type PushShown } from "../utils/pushesShown";
 import { curveMoved, oneCurve, oneForm, oneShape } from "./drawnBetween";
 import { InBetween, type Between, type CurveSeen } from "./InBetween";
 import { wayBetween, type WayOfTwo } from "./moleculesBetween";
-import { morphsNear, morphsOf, partOfStructure, partsOfPair, type Morph } from "./morphs";
+import { morphsNear, morphsOf, partOfStructure, structuresOfPair, type Morph } from "./morphs";
 import { placeOf } from "./placing";
 import { slideFit } from "./slides";
 import { stageOf } from "./stage";
@@ -50,9 +50,10 @@ type Made = { between: Between; as: "one" | "sides" } | { stand: [Becoming | nul
 type Drawer = { opts: LayoutOptions; laidAt: number; style: DrawingStyle; style3d: Style3D; curves: readonly PushShown[] };
 
 /** What a pair of one kind is drawn by on its way - two structures by the atoms they share (`of`, utils/atomsShared) -; none, where they are of two, or have none of their own. */
-function betweenOf(st: EditorState, { from, into, slides }: Morph, { opts, laidAt, style, curves }: Drawer, shared?: number[] | null): Extract<Made, { between: unknown }> | null {
+function betweenOf(st: EditorState, m: Morph, { opts, laidAt, style, curves }: Drawer, shared?: number[] | null): Extract<Made, { between: unknown }> | null {
+  const { from, into, slides } = m;
   if ("structure" in from || "structure" in into) {
-    const of = "structure" in from && "structure" in into && partsOfPair(st, from.structure, into.structure, slides);
+    const of = structuresOfPair(st, m);
     return of ? { between: { structure: becomingOf(of.a, of.b, opts, laidAt, of.said, shared) }, as: "one" } : null;
   }
   if (from.thing !== into.thing) return null;
@@ -110,7 +111,8 @@ function atomsOf(st: EditorState, { from, into, slides }: Pick<Morph, "from" | "
 /** How a pair of the talk becomes one another, each drawn as it is on the page. */
 function madeOf(st: EditorState, { m, of }: ToMake, by: Drawer): Made | null {
   const between = betweenOf(st, m, by, of);
-  if (between) return between;
+  // (several that become one together are drawn so, or not at all)
+  if (between || m.others) return between;
   if (!placeOf(st, m.from) || !placeOf(st, m.into)) return null;
   if (atomsOf(st, m, by.style3d)) return { stand: [null, null], as: "atoms" };
   const itself = (t: Thing): Becoming | null => {
@@ -121,8 +123,8 @@ function madeOf(st: EditorState, { m, of }: ToMake, by: Drawer): Made | null {
 }
 
 /** A pair's two structures as their atoms are matched; none, where they are not two structures. */
-function askedOf(st: EditorState, { from, into, slides }: Morph) {
-  const two = "structure" in from && "structure" in into && partsOfPair(st, from.structure, into.structure, slides);
+function askedOf(st: EditorState, m: Morph) {
+  const two = structuresOfPair(st, m);
   return two ? sharedAsked(two.a, two.b, two.said) : null;
 }
 
@@ -231,8 +233,8 @@ function OneTurn({ m, made, turns, style }: { m: Morph; made: Made; turns: TalkT
     },
     [turn, told],
   );
-  // (on the level of the page each of the two lies on; one drawing of both, on the higher, so that nothing under either comes over it)
-  const lies = [one, other].map((t) => levelOfThing(store.getState(), t));
+  // (on the level of the page each of the two lies on; one drawing of both - or of all -, on the highest, so that nothing under any comes over it)
+  const lies = [one, other, ...(m.others ?? [])].map((t) => levelOfThing(store.getState(), t));
   if ("between" in made && made.as === "one") {
     return (
       <Unseen level={Math.max(...lies)} put={(g) => void (turn.drawn = g)}>

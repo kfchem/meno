@@ -28,12 +28,12 @@ import type { EditorState, PairOf, Slide, SlideStep, StepStart, Thing } from "..
 import { useDrawingStyle } from "../useDrawingStyle";
 import { sharedOff } from "../utils/atomsSharedOff";
 import { around } from "../utils/guiding";
-import { pairSeen } from "./morphs";
+import { gathered, pairSeen } from "./morphs";
 import { morphOffered } from "./pairs";
 import { talkOf } from "./printFrames";
 import { movesOn, placeAmong } from "./rowDrag";
 import { boxOf } from "./slides";
-import { clicksOf, MORPH_INTO, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingsNamed } from "./slideSteps";
+import { clicksOf, MORPH_INTO, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingKeys, thingsNamed } from "./slideSteps";
 import { SlideNotes } from "./SlideNotes";
 import { matchedPictures, smallPicture, thingName } from "./stepPicture";
 import { oneSeenFor, seenFor } from "./stepsOnStacks";
@@ -91,22 +91,23 @@ const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; 
   );
 });
 
-/** One thing and the one it becomes, side by side - of two structures, what stays in Meno's colour: worked out once they are seen, each pair after the other, so that nothing waits for them. */
-const Matched = memo(function Matched({ from: first, into: second, page, before, slide }: PairOf<Thing> & { page: EditorState; before?: Slide; slide?: Slide }) {
-  const [from, into] = useMemo(() => [first, second].map(oneSeenFor(page)), [page, first, second]);
+/** One thing and the one it becomes, side by side - of two structures, what stays in Meno's colour, and where `others` become the same one with it, its own part of that: worked out once they are seen, each pair after the other, so that nothing waits for them. */
+const Matched = memo(function Matched({ from: first, into: second, others: rest, page, before, slide }: PairOf<Thing> & { others?: readonly Thing[]; page: EditorState; before?: Slide; slide?: Slide }) {
+  const [from, into, ...others] = useMemo(() => [first, second, ...(rest ?? [])].map(oneSeenFor(page)), [page, first, second, rest]);
+  const named = JSON.stringify(others);
   const style = useDrawingStyle();
   const [of, setOf] = useState<Awaited<ReturnType<typeof matchedPictures>>>(null);
   useEffect(() => {
     const left = new AbortController();
     const t = window.setTimeout(() => {
-      matchedPictures(page, from, into, style, (two) => sharedOff(two, left.signal), before && slide ? { from: before, to: slide } : undefined).then(
+      matchedPictures(page, from, into, style, (two) => sharedOff(two, left.signal), before && slide ? { from: before, to: slide } : undefined, JSON.parse(named)).then(
         (now) => !left.signal.aborted && setOf(now),
         // (not worked out in time: the two as they are, and nothing said of what they share)
         () => !left.signal.aborted && setOf(null),
       );
     }, 0);
     return () => (window.clearTimeout(t), left.abort());
-  }, [page, from, into, style, before, slide]);
+  }, [page, from, into, named, style, before, slide]);
   const plain = useMemo(() => [from, into].map((t) => smallPicture(page, t, style)), [page, from, into, style]);
   const [a, b] = [of?.from ?? plain[0], of?.into ?? plain[1]];
   const sideBox = clsx(a || b ? "h-16" : "h-8", "flex-1 min-w-0 flex items-center overflow-hidden");
@@ -125,7 +126,7 @@ const Matched = memo(function Matched({ from: first, into: second, page, before,
         <ArrowLongRightIcon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />
         {side(b, into)}
       </div>
-      {of && !of.alike && <div className="pb-1 text-gh-gray">Too different: one fades into the other</div>}
+      {of && !of.alike && <div className="pb-1 text-gh-gray">{others.length ? "Too different: they fade into the other" : "Too different: one fades into the other"}</div>}
     </div>
   );
 });
@@ -176,6 +177,18 @@ function Under({ open, name, children }: { open: boolean; name: string; children
         <ChoicesOpen value={{ open: choice, setOpen: setChoice }}>{children}</ChoicesOpen>
       </div>
     </ChoicesEasing>
+  );
+}
+
+/** How many things become one, in the words of a row. */
+const intoOne = (n: number) => `${n} into 1`;
+
+/** Takes one that becomes another off again. */
+function TakeOff({ onPress }: { onPress: () => void }) {
+  return (
+    <button aria-label="Delete morph" title="Delete morph" onClick={onPress} className="h-6 w-6 shrink-0 rounded flex items-center justify-center text-gh-gray hover:bg-gh-line">
+      <XMarkIcon aria-hidden className="h-3.5 w-3.5" />
+    </button>
   );
 }
 
@@ -239,20 +252,22 @@ export const StepRow = memo(function StepRow({ step, click, start, first, last, 
             {step.things.length > 1 && <span className="shrink-0 text-gh-gray">+{step.things.length - 1}</span>}
           </>
         )}
-        <span className="ml-auto whitespace-nowrap">{MOTION_SAID[step.motion]}</span>
+        <span className="ml-auto whitespace-nowrap">{step.into !== undefined && step.things.length > 1 ? intoOne(step.things.length) : MOTION_SAID[step.motion]}</span>
         <span className="w-9 shrink-0 text-right tabular-nums text-gh-gray">{seconds(step.seconds)}</span>
         <Chevron open={open} name="Step's choices" onPress={() => does.open(open ? null : `step-${step.id}`)} />
       </div>
       <Under open={open} name="Step">
-        {step.into !== undefined && (
-          <div className="px-3 pt-1 flex">
-            <Matched from={step.things[0]} into={step.into} page={page} />
-          </div>
-        )}
+        {step.into !== undefined &&
+          step.things.map((t) => (
+            <div key={JSON.stringify(t)} className="pl-3 pr-2 pt-1 flex items-center gap-2">
+              <Matched from={t} into={step.into!} others={step.things.filter((x) => x !== t)} page={page} />
+              {step.things.length > 1 && <TakeOff onPress={() => st.leaveMorph(step.id, t)} />}
+            </div>
+          ))}
         <MenuChoice set={{ name: "Starts", now: START_SAID[start], options: startsOffered(first).map((k) => ({ name: START_SAID[k], on: start === k, pick: () => st.changeSlideStep(step.id, { start: k }) })) }} />
         {offered && <MenuChoice set={{ name: "Motion", now: MOTION_SAID[step.motion], options: MOTIONS_OFFERED.map((k) => ({ name: MOTION_SAID[k], on: step.motion === k, pick: () => st.changeSlideStep(step.id, { motion: k }) })) }} />}
         <Length of="the step" value={step.seconds} onChange={(s) => st.changeSlideStep(step.id, { seconds: s })} />
-        {step.into !== undefined && <Does name="Swap the two" onPress={() => st.swapMorph(step.id)} />}
+        {step.into !== undefined && step.things.length === 1 && <Does name="Swap the two" onPress={() => st.swapMorph(step.id)} />}
         <Does name="Delete step" onPress={() => st.removeSlideStep(step.id)} />
       </Under>
     </div>
@@ -260,7 +275,7 @@ export const StepRow = memo(function StepRow({ step, click, start, first, last, 
 });
 
 /** Something of the slide before that becomes something of this one as the talk comes to it: the two drawings, pressed as a step's row is; and why not, where the talk cannot show it. */
-function PairRow({ pair, before, slide, seen, lit, page, onDelete, does }: { pair: PairOf<Thing>; before: Slide; slide: Slide; seen: boolean; lit: boolean; page: EditorState; onDelete: () => void; does: RowDoes }) {
+function PairRow({ pair, others, before, slide, seen, lit, page, onDelete, does }: { pair: PairOf<Thing>; others: readonly Thing[]; before: Slide; slide: Slide; seen: boolean; lit: boolean; page: EditorState; onDelete: () => void; does: RowDoes }) {
   const show = () => does.show([pair.from, pair.into]);
   return (
     <div role="listitem" className={clsx("pl-3 pr-2 flex items-center gap-2 transition-colors duration-150 ease-meno", lit && "bg-accel-lightbase/50")}>
@@ -280,13 +295,11 @@ function PairRow({ pair, before, slide, seen, lit, page, onDelete, does }: { pai
         className={clsx("flex-1 min-w-0 cursor-default outline-none rounded focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accel-base", !seen && "text-gh-gray")}
       >
         <div className={clsx("flex", !seen && "opacity-50")}>
-          <Matched from={pair.from} into={pair.into} page={page} before={before} slide={slide} />
+          <Matched from={pair.from} into={pair.into} others={others} page={page} before={before} slide={slide} />
         </div>
         {!seen && <div className="pb-1">Not on these two slides now</div>}
       </div>
-      <button aria-label="Delete morph" title="Delete morph" onClick={onDelete} className="h-6 w-6 shrink-0 rounded flex items-center justify-center text-gh-gray hover:bg-gh-line">
-        <XMarkIcon aria-hidden className="h-3.5 w-3.5" />
-      </button>
+      <TakeOff onPress={onDelete} />
     </div>
   );
 }
@@ -295,6 +308,10 @@ function PairRow({ pair, before, slide, seen, lit, page, onDelete, does }: { pai
 export function ChangeRow({ slide, before, n, open, lit, page, does }: { slide: Slide; before: Slide; n: number; open: boolean; lit: ReadonlySet<string>; page: EditorState; does: RowDoes }) {
   const st = useEditorStore().getState();
   const { fade, pairs } = slide.change ?? {};
+  // (those that become one together, one morph: what each is with, of those the talk sees)
+  const keyOf = (t: Thing) => thingKeys(page.model)(oneSeenFor(page)(t));
+  const morphs = gathered(pairs ?? [], keyOf);
+  const withIt = (p: PairOf<Thing>) => (pairSeen(page, p, before, slide) ? morphs.find((its) => its.includes(p))!.flatMap((x) => (x !== p && pairSeen(page, x, before, slide) ? [x.from] : [])) : []);
   const put = (to: number | undefined) => st.changeToSlide(slide.id, { ...(to ? { fade: to } : {}), ...(pairs ? { pairs } : {}) });
   return (
     <div className="border-t border-gh-line bg-white text-xs">
@@ -304,7 +321,7 @@ export function ChangeRow({ slide, before, n, open, lit, page, does }: { slide: 
           <ArrowDownIcon aria-hidden className="h-3.5 w-3.5" />
         </span>
         <span>To slide {n}</span>
-        {pairs && <span className="ml-auto whitespace-nowrap">{pairs.length === 1 ? "1 morph" : `${pairs.length} morphs`}</span>}
+        {pairs && <span className="ml-auto whitespace-nowrap">{morphs.length > 1 ? `${morphs.length} morphs` : pairs.length > 1 ? intoOne(pairs.length) : "1 morph"}</span>}
         <span className={clsx("text-gh-black", !pairs && "ml-auto")}>{fade ? "Fade" : "Move"}</span>
         <span className="w-9 shrink-0 text-right tabular-nums">{fade ? seconds(fade) : ""}</span>
         <Chevron open={open} name={`How the talk goes to slide ${n}`} onPress={() => does.open(open ? null : `change-${slide.id}`)} />
@@ -322,7 +339,7 @@ export function ChangeRow({ slide, before, n, open, lit, page, does }: { slide: 
         />
         {!!fade && <Length of="the change" value={fade} onChange={put} />}
         {pairs?.map((p, i) => (
-          <PairRow key={`${JSON.stringify(p.from)}-${JSON.stringify(p.into)}`} pair={p} before={before} slide={slide} seen={pairSeen(page, p, before, slide)} lit={lit.has(`${slide.id}-${i}`)} page={page} onDelete={() => st.removeSlidePair(slide.id, i)} does={does} />
+          <PairRow key={`${JSON.stringify(p.from)}-${JSON.stringify(p.into)}`} pair={p} others={withIt(p)} before={before} slide={slide} seen={pairSeen(page, p, before, slide)} lit={lit.has(`${slide.id}-${i}`)} page={page} onDelete={() => st.removeSlidePair(slide.id, i)} does={does} />
         ))}
       </Under>
     </div>

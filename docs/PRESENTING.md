@@ -415,13 +415,26 @@ the size and the place it has to the other's.
   going over into the later. What is lit under the pointer is what the click
   takes; where nothing is, the thing whose box the pointer is in. That is no mode: a click on nothing, Escape, or
   anything else done lets it go.
+- **Several that become one**: structures alone, as starting materials become
+  their product. One sent into a structure that another becomes already goes
+  into it together with that one: on their slide by the one step, from a slide
+  to the next each by a pair of its own. They go over at the same time, each to
+  its own part. One taken off leaves the others. From a slide to the next, a
+  thing goes into one other alone: sent into another, it leaves the first; and
+  anything but a structure takes the place of what became that other before.
 - **Several at once**, some on a slide and some on the next: each kind with
-  its own - words with words, arrows with arrows. Structures by how much they
+  its own - words with words, arrows with arrows. Structures that together make
+  up one of the next slide go into it first: two or three that have nine tenths
+  of its atoms, each at least two fifths of its own there and none of them
+  needless. Where one structure alone is chosen on the next slide, all those go
+  into it that have a part in it. Then structures by how much they
   share, each with one; the rest first with what is the same - the same
   words, the same picture, the same compound in 3D, an arrow of the same form
   -, then with what lies nearest to it on its slide. What is left over is not
   paired; one alone on each slide are a pair, whatever the two are. On one
-  slide, two of a kind are paired, and two of each of several kinds. All of
+  slide, two of a kind are paired, and two of each of several kinds; of three
+  structures or more, one that is the others put together, by its atoms, is
+  what they go into. All of
   it is one step to undo.
 - **A slide put beside its copy**: *Duplicate*, on a slide's menu, puts a copy
   of it, with all on it, beside it and next in the talk, comes to it by a
@@ -430,7 +443,9 @@ the size and the place it has to the other's.
   and holds what the first's steps leave there.
 - **Seen before the talk**: the row of such a step, opened, shows the two -
   of two structures, what stays in Meno's colour. *Swap the two* turns it
-  round. The row of a change of slide lists its pairs, drawn the same way: one
+  round. Of several that become one, the row says how many (*2 into 1*), and
+  shows each beside the product, with its own part of it in Meno's colour and
+  a button to take it off; these are not turned round. The row of a change of slide lists its pairs, drawn the same way: one
   pressed selects its two and brings them into view, and has a button to
   delete it.
 - **On the page**, while the list is shown, a dashed line joins the two of
@@ -462,7 +477,7 @@ It begins as the first and ends as the second, to the pixel where nothing
 else on the page changes. What lies over the one or under it on the page
 does so on its way too.
 
-**Two structures**:
+**Two structures**, or several and the one they become:
 
 - **Which atom is which**: what an atom map between the two says, where there
   is one; else Meno's match over the largest part they share
@@ -487,6 +502,15 @@ does so on its way too.
   epoxide's, an anhydride's: the other came with the nucleophile). An ester
   that becomes its acid alone keeps its O: the drawing does not say which
   bond broke. An atom map between the two puts a wrong match right.
+- **Which atom of several**: the atoms of all are matched to the product's at
+  once, no atom of it taken twice (`utils/atomsTogether.ts`): of all the ways
+  the most atoms, then the fewest bonds changed over all of them, as above. So
+  the four carbons of butadiene and the two of an acrylate close the ring; an
+  amide has the acid's C=O and the amine's N, and the acid's OH leaves; an ester
+  keeps the alcohol's O; a Suzuki coupling leaves the boron and the halogen
+  behind (`utils/becomingTogether.test.ts`). An atom map of the whole reaction
+  says it, or one of each of them by itself; those no map speaks of are put
+  beside. What is not in the product goes as what only the first has.
 - **Large molecules**: a side chain put on paclitaxel, a silyl ether taken off
   erythromycin or halichondrin B, a macrolactone closed, two halves of a
   peptide joined each keep every atom the two have, whichever comes first and
@@ -501,7 +525,10 @@ does so on its way too.
   last two fifths. A double bond's second line shrinks as what goes, and
   grows as what comes. So no moment shows an atom with more bonds than one of
   the two has there. It begins as the first drawing and ends as the second,
-  line for line. What lies the other way round in the second - a ring whose
+  line for line. Of several, each goes whole to its own part, turned the
+  shorter way round by itself, all at the same time; the bonds between them come
+  with what only the second has. One with no atom in the product goes where it
+  lies. What lies the other way round in the second - a ring whose
   groups go round it the other way - is seen to turn over, edge-on half way.
   What stands on the first and is none of its drawing - an arrow between
   atoms, an electron-pushing arrow, an orbital, a hydrogen bond - goes along
@@ -510,7 +537,9 @@ does so on its way too.
   into its own other instead, there all the way.
 - **Too different**: where the two share less than 60 % of the smaller's atoms
   other than hydrogens, and are not the same atoms joined alike, the one fades as it goes to the other's place, and the
-  other fades in on it. The list says so.
+  other fades in on it. The list says so. Several are counted together. Where
+  one of them is not there as they would set out - a step of its own took it
+  away -, all fade.
 
 **Two of any other kind** go in a straight line, their size, their weight and
 their colour going evenly from the one's to the other's, and what is turned
@@ -1057,9 +1086,15 @@ The talk to send round, hand in, or give from a machine without Meno.
 - `presenting/pairs.ts`, pure: what is paired with what (`pairingOf`), several
   of several kinds at once, a pair turned round or taken away, a slide put
   beside its copy. A pair of one slide is a step with `motion: "morph"` and
-  `into`; one of a change is in the later slide's `change.pairs`.
+  `into`; one of a change is in the later slide's `change.pairs`. Several that
+  become one are all the `things` of the one step, or as many pairs with one
+  `into`: a file says so in the same words as of two, and one that has only
+  pairs of two reads as it did.
 - `presenting/morphs.ts`, pure: which pairs the talk comes to next, and what
-  an atom map says of them. `TalkMorphs.tsx` works them out while the page
+  an atom map says of them. Several that become one are one pair here
+  (`gathered`), named by the keys of them all (`talkMotion` `togetherKey`), and
+  drawn by one drawing between, from the one `Part` they are together
+  (`utils/atomsShared` `together`), which says whose each atom is. `TalkMorphs.tsx` works them out while the page
   rests, the nearest first, and keeps the next ones drawn ahead, out of
   sight, their letters set. `talkTurns.ts` holds how far each is on its way,
   how it is drawn (`DrawnAs`: by one drawing between the two, by one for each
@@ -1088,8 +1123,12 @@ The talk to send round, hand in, or give from a machine without Meno.
   - Two structures, one of them of more than 500 atoms other than hydrogens
     (`CORE_MOST_ATOMS_OFF`), go over atom for atom only where what they share
     lies alike in both, as in an edited copy; turned besides, they fade.
+    Several that become one are counted together.
     Several structures paired at once by what they share are compared up to
-    120 atoms each; larger ones are paired by where they lie.
+    120 atoms each; larger ones are paired by where they lie, and with the
+    one structure they make up by their atoms alone.
+  - One structure that becomes two - an ester, its acid and its alcohol - goes
+    over into one of them; the other comes by a step of its own.
   - One not ready as it is come to - a talk clicked through faster than it is
     worked out - fades across.
   - Where two slides overlap on the page, and one of a pair lies on both, it

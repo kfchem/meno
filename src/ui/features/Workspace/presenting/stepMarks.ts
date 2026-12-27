@@ -118,7 +118,7 @@ export function lineBetween(a: Box, b: Box): { from: Pt; to: Pt } | null {
   return meet(a, b) ? null : joinOf(as(a), as(b));
 }
 
-/** The line from each thing of the talk to the one it goes over into, by a step or as the talk goes to the next slide, as they lie on the page; `h`, the height of the smaller of the slides it goes over on. One of a stack is what the stack shows; a pair the talk does not see (./morphs `pairSeen`) has none. */
+/** The line from each thing of the talk to the one it goes over into - of several that become it together, one each -, by a step or as the talk goes to the next slide, as they lie on the page; `h`, the height of the smaller of the slides it goes over on. One of a stack is what the stack shows; a pair the talk does not see (./morphs `pairSeen`) has none. */
 export function pairLines(st: EditorState, style: DrawingStyle): { key: string; from: Pt; to: Pt; h: number; things: [Thing, Thing] }[] {
   const seen = oneSeenFor(st);
   const line = (key: string, ...[first, second, h]: [Thing, Thing, number]) => {
@@ -130,6 +130,6 @@ export function pairLines(st: EditorState, style: DrawingStyle): { key: string; 
   const talk = talkOf(st.slides);
   return talk.flatMap((s, i) => [
     ...(i > 0 ? (s.change?.pairs ?? []) : []).flatMap((p, k) => (pairSeen(st, p, talk[i - 1], s) ? line(`change-${s.id}-${k}`, p.from, p.into, Math.min(s.h, talk[i - 1].h)) : [])),
-    ...(s.steps ?? []).flatMap((x) => (x.into !== undefined ? line(`step-${x.id}`, x.things[0], x.into, s.h) : [])),
+    ...(s.steps ?? []).flatMap((x) => (x.into !== undefined ? x.things.flatMap((t, k) => line(`step-${x.id}${k ? `-${k}` : ""}`, t, x.into!, s.h)) : [])),
   ]);
 }

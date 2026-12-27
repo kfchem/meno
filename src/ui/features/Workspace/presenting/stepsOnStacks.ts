@@ -81,7 +81,7 @@ export function oneSeenFor(page: StackedPage): (t: Thing) => Thing {
 
 /**
  * A slide's steps as the talk goes through them: a step on one of a stack is on what the stack shows and on all of it that is out of
- * sight, so that nothing of the stack is seen before its step, whichever is shown by then. A morph, which is of one thing into one, is
+ * sight, so that nothing of the stack is seen before its step, whichever is shown by then. A morph, each of whose things goes into one, is
  * of what is seen. The steps given, where none of them is on a stack.
  */
 export function stepsOnStacks(page: StackedPage): (steps: readonly SlideStep[]) => readonly SlideStep[] {

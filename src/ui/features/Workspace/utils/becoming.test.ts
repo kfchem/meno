@@ -8,7 +8,8 @@ import { easeInOut } from "../presenting/zoomPath";
 import { marksOf } from "../chem/marks";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
-import { atomsShared, type Part } from "./atomsShared";
+import { laidApart } from "../../../../test/laidApart";
+import { atomsShared, together, type Part } from "./atomsShared";
 import { becomingOf, drawnAt, inkAt, type Becoming } from "./becoming";
 import { drawnFromSmiles } from "./smilesDrawn";
 
@@ -17,6 +18,12 @@ const ZOOM = 40;
 const TENTHS = Array.from({ length: 11 }, (_, k) => k / 10);
 
 const drawn = (smiles: string): Model => drawnFromSmiles(smiles);
+/** The two of a reaction: its materials, one or several, and its product. */
+const two = (from: string | string[], to: string): [Part, Part] => {
+  if (typeof from === "string") return [drawn(from), drawn(to)];
+  const [b, ...materials] = laidApart(to, ...from);
+  return [together(materials), b];
+};
 /** Atoms of the second there are: the same as one of the first, and new; and of the first, those the second has none for. */
 const counts = (a: Part, b: Part) => {
   const of = atomsShared(a, b);
@@ -86,6 +93,15 @@ const REACTIONS: [string, string, string][] = [
   ["a ring closed", "OCCCCC(=O)O", "O=C1CCCCO1"],
   ["a lactone opened", "O=C1CCCCO1", "COC(=O)CCCCO"],
   ["an epoxide opened", "CC1CO1", "CC(OC)CO"],
+];
+
+/** Several that become one together. */
+const TOGETHER: [string, string[], string][] = [
+  ["a Diels-Alder reaction of two", ["C=CC=C", "C=CC(=O)OC"], "COC(=O)C1CCC=CC1"],
+  ["an endo adduct", ["C1=CC=CC1", "O=C1OC(=O)C=C1"], "O=C1OC(=O)[C@H]2[C@@H]1[C@H]1C=C[C@@H]2C1"],
+  ["an acid and an amine", ["OC(=O)c1ccccc1", "NCC"], "CCNC(=O)c1ccccc1"],
+  ["a halide and a boronic acid", ["Brc1ccc(OC)cc1", "OB(O)c1ccccc1"], "COc1ccc(cc1)-c1ccccc1"],
+  ["an acid chloride and an alcohol", ["ClC(=O)CC", "OCC"], "CCC(=O)OCC"],
 ];
 
 describe("one structure becoming another", () => {
@@ -227,8 +243,8 @@ describe("one structure becoming another", () => {
     expect(atomsShared(a, b, said)).toEqual([2, 1, 0]);
   });
 
-  it.each(REACTIONS)("%s: at the beginning the drawing is the first's, at the end the second's", (_, from, to) => {
-    const [a, b] = [drawn(from), drawn(to)];
+  it.each([...REACTIONS, ...TOGETHER])("%s: at the beginning the drawing is the first's, at the end the second's", (_, from, to) => {
+    const [a, b] = two(from, to);
     const w = becomingOf(a, b, OPTS, ZOOM);
     for (const [t, part] of [[0, a], [1, b]] as const) {
       const atoms = part.atoms.map((x) => layoutAtomOf(x));
@@ -244,8 +260,8 @@ describe("one structure becoming another", () => {
     }
   });
 
-  it.each(REACTIONS)("%s: at every tenth of the way no atom has more bonds than it can", (_, from, to) => {
-    const w = becomingOf(drawn(from), drawn(to), OPTS, ZOOM);
+  it.each([...REACTIONS, ...TOGETHER])("%s: at every tenth of the way no atom has more bonds than it can", (_, from, to) => {
+    const w = becomingOf(...two(from, to), OPTS, ZOOM);
     for (const t of TENTHS) {
       const model = readOff(w, t);
       expect([t, [...marksOf(model).valence].map(([id, p]) => `${model.atoms.find((x) => x.id === id)!.el} with ${p.valence}`)]).toEqual([t, []]);

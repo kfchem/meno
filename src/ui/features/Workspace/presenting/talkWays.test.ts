@@ -14,13 +14,13 @@ import { TalkWays } from "./talkWays";
 /** The second, by its key. */
 const B = "structure:3";
 
-/** A slide on which ethane becomes methanol by a click, in a second, and what ./TalkMorphs does of it: `at` a moment, how strongly the one between the two is seen, how far it is, and how strongly the second itself is there, and where. */
-function talk() {
+/** A slide on which ethane becomes methanol by a click, in a second, and what ./TalkMorphs does of it: `at` a moment, how strongly the one between the two is seen, how far it is, and how strongly the second itself is there, and where. `more`: what becomes it together with the ethane. */
+function talk(...more: Thing[]) {
   const doc = createWorkspaceDocument();
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const atom = (id: number, el: string, x: number) => ({ id, el, x, y: 0, r: 0.3 });
-  const steps = [{ id: 1, motion: "morph" as const, things: [{ structure: 1 } as Thing], into: { structure: 3 } as Thing, start: "click" as const, seconds: 1 }];
+  const steps = [{ id: 1, motion: "morph" as const, things: [{ structure: 1 } as Thing, ...more], into: { structure: 3 } as Thing, start: "click" as const, seconds: 1 }];
   doc.edit("page", (d) => ({
     ...d,
     model: { atoms: [atom(1, "C", 0), atom(2, "C", 1), atom(3, "C", 6), atom(4, "O", 7), atom(5, "N", -5)], bonds: [{ id: 1, a: 1, b: 2, order: 1 as const }, { id: 2, a: 3, b: 4, order: 1 as const }] },
@@ -96,6 +96,14 @@ describe("a page changed while one thing becomes another in a talk", () => {
     }
     expect(seen[2]).toMatchObject({ between: 0.5, it: 0.5, into: 7 });
     expect(seen[4]).toMatchObject({ between: 0, it: 1 });
+  });
+
+  it("another of those that become it together changed: the same", () => {
+    const e = talk({ structure: 5 });
+    e.at(1000);
+    expect(e.at(1500)).toEqual({ between: 1, at: 0.5, it: 0, into: 7 });
+    e.moved(5, -8);
+    expect([1500, 1625, 1750].map(e.at)).toMatchObject([{ between: 1, it: 0 }, { between: 0.5, it: 0.5 }, { between: 0, it: 1 }]);
   });
 
   it("changed again and again on its way: it still ends as the first change has it, and the next time it goes by what is there now", () => {

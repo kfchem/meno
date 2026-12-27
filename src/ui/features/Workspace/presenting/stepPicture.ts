@@ -13,7 +13,7 @@ import type { Drawn, EditorState, Slide, Thing } from "../store/types";
 import { sharedAsked, type SharedAsked } from "../utils/atomsShared";
 import { refPageOf } from "../utils/relations";
 import { drawingKey } from "../workflow/entries";
-import { partsOfPair } from "./morphs";
+import { structuresOfPair } from "./morphs";
 import { groupOfThings } from "./stepThings";
 
 type Page = Pick<EditorState, "model" | "arrows" | "pluses" | "captions" | "shapes" | "inks" | "cycles" | "relations" | "molecules3d" | "pictures" | "pdfs" | "texts" | "aromaticEnabled" | "aromaticRings">;
@@ -99,15 +99,17 @@ function inCommon(part: Drawn, atoms: ReadonlySet<number>, bonds: (a: number, b:
  * Two structures as small pictures, the atoms of each that are atoms of the other, and the bonds between them that both have, in
  * Meno's colour: what stays as the one becomes the other (utils/becoming). `alike` false, where they have too little in common and the
  * one only fades into the other. None, where either is not on the page, or is no structure. `slides`, those of a pair of a change;
+ * `others`, those that become the second together with the first: what the first alone has in common with it is shown, its own part.
  * `share`, which atoms two share (utils/atomsSharedOff).
  */
-export async function matchedPictures(page: Page & Pick<EditorState, "structureMaps">, from: Thing, into: Thing, style: DrawingStyle, share: (two: SharedAsked) => Promise<number[] | null>, slides?: { from: Slide; to: Slide }): Promise<{ from: string | null; into: string | null; alike: boolean } | null> {
+export async function matchedPictures(page: Page & Pick<EditorState, "structureMaps">, from: Thing, into: Thing, style: DrawingStyle, share: (two: SharedAsked) => Promise<number[] | null>, slides?: { from: Slide; to: Slide }, others?: readonly Thing[]): Promise<{ from: string | null; into: string | null; alike: boolean } | null> {
   const [a, b] = "structure" in from && "structure" in into ? [drawnOfThing(page, from), drawnOfThing(page, into)] : [null, null];
   if (!a || !b) return null;
-  const two = "structure" in from && "structure" in into ? partsOfPair(page, from.structure, into.structure, slides) : null;
+  const two = structuresOfPair(page, { from, others, into, slides });
   const of = two && (await share(sharedAsked(two.a, two.b, two.said)));
   // (each atom of the second that is one of the first, by id, and the other way round)
-  const inA = new Map((of ?? []).flatMap((i, j) => (i >= 0 ? [[two!.b.atoms[j].id, two!.a.atoms[i].id] as const] : [])));
+  const own = (i: number) => i >= 0 && !(two!.a.each?.[i] ?? 0);
+  const inA = new Map((of ?? []).flatMap((i, j) => (own(i) ? [[two!.b.atoms[j].id, two!.a.atoms[i].id] as const] : [])));
   const inB = new Map([...inA].map(([j, i]) => [i, j]));
   const joins = (part: Drawn) => {
     const all = new Set(part.bonds.flatMap((x) => [`${x.a} ${x.b}`, `${x.b} ${x.a}`]));

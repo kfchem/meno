@@ -13,7 +13,7 @@ import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
 import { besideItsCopy, besideSlide, endsWith, morphOffered, paired, pairingOf, turnedRound, unpaired } from "../../presenting/pairs";
-import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingLists, thingOpened } from "../../presenting/slideSteps";
+import { addSlideStep, changeSlideStep, changeToSlide, leaveSlideStep, orderSlideStep, removeSlideStep, thingLists, thingOpened } from "../../presenting/slideSteps";
 import { oneSeenFor, seenFor } from "../../presenting/stepsOnStacks";
 import { groupOfThings, stepTargets } from "../../presenting/stepThings";
 import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
@@ -150,6 +150,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     },
     dropMorph: () => set((prev: EditorState) => (prev.morphFrom ? { ...prev, morphFrom: null } : prev)),
     swapMorph: (step: number) => doc.edit("swap morph", (d) => turnedRound(d, step)),
+    leaveMorph: (step: number, thing: Thing) => doc.edit("delete morph", (d) => leaveSlideStep(d, step, thing)),
     removeSlidePair: (slide: number, at: number) => doc.edit("delete morph", (d) => unpaired(d, slide, at)),
     duplicateSlide: (id: number) => {
       const st = get();

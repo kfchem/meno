@@ -15,7 +15,7 @@ import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import type { Atom, Bond, SlideStep } from "../store/types";
-import { morphsOf, partsOfPair } from "../presenting/morphs";
+import { morphsOf, structuresOfPair } from "../presenting/morphs";
 import { talkAwayOf } from "../presenting/talkAway";
 import { talkFadesOf } from "../presenting/talkFades";
 import { fadingIn, roundAt, seenAt, type Part } from "../presenting/talkMotion";
@@ -103,9 +103,9 @@ const KINDS = [["an arrow between atoms", ARROW], ["an orbital", ORBITAL], ["a h
 /**
  * A talk whose structure 1 becomes 11, by a click (`steps`) or as the next slide comes (`fade`: by a fade, or by the view's move), and
  * on each an arrow between two of its atoms, an orbital, and a hydrogen bond to a structure that stays (21, 31): 1 to 3 on the first,
- * 11 to 13 on the second.
+ * 11 to 13 on the second. `others`: what becomes 11 together with it.
  */
-async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change"; steps?: Partial<SlideStep>[]; fade?: number }) {
+async function talk({ by = "click", steps = [], fade, others = [] }: { by?: "click" | "change"; steps?: Partial<SlideStep>[]; fade?: number; others?: number[] }) {
   const x = by === "click" ? BESIDE : ON_NEXT;
   const parts = [amine(1, 0), amine(11, x), small(21, 2.5, -1.5), small(31, x + 2.5, -1.5)];
   const model = { atoms: parts.flatMap((p) => p.atoms), bonds: parts.flatMap((p) => p.bonds) };
@@ -119,7 +119,7 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
   ];
   const slide = (id: number, at: number) => ({ id, x: at * L, y: 0, w: 32, h: 18 });
   const pair = { from: { structure: 1 }, into: { structure: 11 } };
-  const morph = { motion: "morph", things: [pair.from], into: pair.into };
+  const morph = { motion: "morph", things: [pair.from, ...others.map((structure) => ({ structure }))], into: pair.into };
   doc.edit("page", (d) => ({
     ...d,
     model,
@@ -132,7 +132,7 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
   const [fades, away, st] = [talkFadesOf(store), talkAwayOf(store), () => store.getState()];
   const drawn = laid(model);
   const [m] = morphsOf(st(), 0);
-  const of = partsOfPair(st(), pair.from.structure, pair.into.structure, m.slides)!;
+  const of = structuresOfPair(st(), m)!;
   const way = becomingOf(of.a, of.b, drawn.opts, 20, of.said);
   let now = 0;
   const turn = () => fades.turned(now).find((t) => t.a === m.a && t.b === m.b);
@@ -336,6 +336,14 @@ describe("what stands on a structure that becomes another", () => {
     await e.look(3100);
     await act(async () => e.st().presentBack());
     await both(4000, 4240, 30);
+  });
+
+  it("between two that become one together, goes with both of them, drawn once", async () => {
+    const e = await talk({ others: [21] });
+    await act(async () => e.st().presentOn());
+    expect((await e.look(2000)).get(HBOND)).toBeCloseTo(1, 6);
+    expect([ARROW, ORBITAL, HBOND].map(e.onWay)).toEqual([1, 1, 1]);
+    expect([await along(e, HBOND, 2000, 3000, 100)].flatMap((much) => [much[2], much[4], much[10]])).toEqual([expect.closeTo(0.5, 6), expect.closeTo(0, 6), expect.closeTo(0, 6)]);
   });
 
   it("between two that both become others, is drawn once; from the one to what the other becomes, never", async () => {

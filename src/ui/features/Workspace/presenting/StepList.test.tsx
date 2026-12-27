@@ -166,6 +166,32 @@ describe("the list of the slides' steps", () => {
     expect([...row.matchAll(/<svg[^>]*>.*?<\/svg>/gs)].filter(([svg]) => svg.includes("<text")).map(([svg]) => svg.replace(/<[^>]*>/g, "").replace(/[^NOS]/g, ""))).toEqual(["N", "S", "N", "S"]);
   });
 
+  it("has several that become one together as that: each with its own drawing beside the product's, to be taken off by itself, and none to be turned round", () => {
+    const structure = (id: number): Thing => ({ structure: id });
+    const { doc, st, shown } = page([]);
+    const [does, stepDoes] = [{ open: () => {}, show: () => {}, press: () => {}, dragged: () => false }, { open: () => {}, show: () => {}, press: () => {}, dragged: () => false }];
+    const of = step(1, { motion: "morph", things: [structure(1), structure(2)], into: structure(3), seconds: 1 });
+    const change = { pairs: [{ from: structure(1), into: structure(4) }, { from: structure(2), into: structure(4) }] };
+    const [first, second] = [slide(1, { steps: [of] }), slide(2, { change })];
+    doc.reset({ ...doc.getState(), model: { atoms: [["O", 0], ["N", 4], ["S", 8], ["P", 50], ["F", 54]].map(([el, x], i) => ({ id: i + 1, el: el as string, x: x as number, y: 4, r: 0.3 })), bonds: [] }, nextId: 6, slides: [first, second] });
+    const offs = (html: string) => html.split('aria-label="Delete morph"').length - 1;
+    const row = shown(<StepRow step={of} click={1} start="click" first last lit={false} open dy={null} page={st()} does={stepDoes} />);
+    expect(words(row)).toContain("2 into 1");
+    expect(words(row)).not.toContain("Swap the two");
+    expect(offs(row)).toBe(2);
+    const drawn = (html: string) => [...html.matchAll(/<svg[^>]*>.*?<\/svg>/gs)].filter(([svg]) => svg.includes("<text")).map(([svg]) => svg.replace(/<[^>]*>/g, "").replace(/[^ONSPF]/g, ""));
+    // (the first and the product on the row itself, then each and the product)
+    expect(drawn(row)).toEqual(["O", "S", "O", "S", "N", "S"]);
+    const come = (to: Slide) => shown(<ChangeRow slide={to} before={first} n={2} open lit={new Set()} page={st()} does={does} />);
+    expect(words(come(second))).toEqual(expect.arrayContaining(["2 into 1"]));
+    expect([offs(come(second)), drawn(come(second))]).toEqual([2, ["O", "P", "N", "P"]]);
+    // (one of them into another: two morphs; and with a third into the first's, still two)
+    const more = (...pairs: [number, number][]) => words(come({ ...second, change: { pairs: pairs.map(([a, b]) => ({ from: structure(a), into: structure(b) })) } }));
+    expect(more([1, 4], [2, 5])).toContain("2 morphs");
+    expect(more([1, 4], [2, 5], [3, 4])).toContain("2 morphs");
+    expect(more([1, 4])).toContain("1 morph");
+  });
+
   it("says so where the page has no slide", () => {
     expect(words(list([]))).toContain("No slides on the page");
   });

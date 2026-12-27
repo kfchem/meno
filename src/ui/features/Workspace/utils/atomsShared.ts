@@ -6,9 +6,14 @@ import { aromaticForm } from "../../../../lib/chem/perception/aromatic";
 import { readAs } from "../../../../lib/layout/drawingOf";
 import { changesOf, commonAtoms, CORE_LEAST_SHARE, CORE_MOST_ATOMS, CORE_MOST_STEPS, fitOnto, fitted, lessChanged, matchedAtoms, sameAtoms, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
 import type { Atom, Bond } from "../store/types";
+import { matchedTogether } from "./atomsTogether";
 
-/** A structure, or a few, as they are drawn. */
-export type Part = { atoms: readonly Atom[]; bonds: readonly Bond[] };
+/** A structure, or a few, as they are drawn. `each`, of several that become one together: which of them each atom is of, from 0. */
+export type Part = { atoms: readonly Atom[]; bonds: readonly Bond[]; each?: readonly number[] };
+
+/** Several structures as they become one together. */
+export const together = (parts: readonly Part[]): Part =>
+  parts.length === 1 ? parts[0] : { atoms: parts.flatMap((p) => p.atoms), bonds: parts.flatMap((p) => p.bonds), each: parts.flatMap((p, k) => p.atoms.map(() => k)) };
 
 export const drawing = (p: Part): MatchDrawing => {
   const at = new Map(p.atoms.map((a, i) => [a.id, i]));
@@ -48,6 +53,18 @@ export const fitOf = (a: MatchDrawing, b: MatchDrawing, of: readonly number[]): 
     pairs.map(([i]) => a.atoms[i]),
   );
 };
+
+/** What has no atom in the second goes nowhere. */
+const STAYS: Fit = { mirror: 1, cos: 1, sin: 0, from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, off: 0 };
+
+/** `fitOf`, of each of several structures (`each`) by itself: every one goes to its own part of the second its own way. */
+export const fitsOf = (a: MatchDrawing, b: MatchDrawing, of: readonly number[], each?: readonly number[]): Fit[] =>
+  each
+    ? [...new Set(each)].map((k) => {
+        const its = of.map((i) => (i >= 0 && each[i] === k ? i : -1));
+        return its.some((i) => i >= 0) ? fitOf(a, b, its) : STAYS;
+      })
+    : [fitOf(a, b, of)];
 
 /** Every bond of a drawing by its two atoms, either first: its order, one of a ring whose double bonds are drawn either way as such (lib/chem/identity `aromaticForm`). */
 export function ordersOf(d: MatchDrawing): Map<string, number> {
@@ -91,8 +108,8 @@ function asTheyLie(p: MatchDrawing, q: MatchDrawing): number[] | null {
   return best && best.of;
 }
 
-/** Two structures as their match reads them: each as it lies, and which atom of the first each of the second's is said to be, by their places, -1 for one of which nothing is said (`said`; null: of none). Plain data, as a worker is sent it. */
-export type SharedAsked = { p: MatchDrawing; q: MatchDrawing; said: number[] | null };
+/** Two structures as their match reads them: each as it lies, and which atom of the first each of the second's is said to be, by their places, -1 for one of which nothing is said (`said`; null: of none). The first may be several structures (`each`, as `Part` has it). Plain data, as a worker is sent it. */
+export type SharedAsked = { p: MatchDrawing; q: MatchDrawing; said: number[] | null; each?: readonly number[] };
 
 /** Two parts as they are matched: `said`, the atom of `a` an atom of `b` is, by id. */
 export function sharedAsked(a: Part, b: Part, said?: ReadonlyMap<number, number> | null): SharedAsked {
@@ -101,6 +118,7 @@ export function sharedAsked(a: Part, b: Part, said?: ReadonlyMap<number, number>
   return {
     p: drawing(a),
     q: drawing(b),
+    ...(a.each ? { each: a.each } : {}),
     said: said?.size
       ? b.atoms.map((x) => {
           const i = at.get(said.get(x.id) ?? NaN) ?? -1;
@@ -120,14 +138,16 @@ export function sharedAsked(a: Part, b: Part, said?: ReadonlyMap<number, number>
  * what lies in one place in both (`asTheyLie`) where that is as much and changes no more bonds, nothing of it moving. And from either an atom
  * on: beside two that are one, two of one element left over are one too - the O of a C=O and of the C-OH it becomes -, those nearest one
  * another first. And where a bond is broken, or made, between two atoms both have, it is the one the reaction breaks (`asReacts`).
+ * Of several that become one together, all their atoms are matched at once (./atomsTogether), and what they share is told as of one.
  */
 export const atomsShared = (a: Part, b: Part, said?: ReadonlyMap<number, number> | null): number[] | null => sharedIn(sharedAsked(a, b, said));
 
 /** `atomsShared`, of two as they are matched: a core looked for in structures of up to `most` atoms other than hydrogens, so many as there is time for where it is worked out. */
-export function sharedIn({ p, q, said }: SharedAsked, most = CORE_MOST_ATOMS): number[] | null {
+export function sharedIn({ p, q, said, each }: SharedAsked, most = CORE_MOST_ATOMS): number[] | null {
   const heavy = (d: MatchDrawing) => d.atoms.filter((x) => x.el !== "H").length;
   const least = Math.max(2, CORE_LEAST_SHARE * Math.min(heavy(p), heavy(q)));
   const enough = (of: number[] | null) => (of && of.filter((i) => i >= 0 && p.atoms[i].el !== "H").length >= least ? of : null);
+  if (each) return enough(matchedTogether(p, q, each, said ?? [], (of) => asReacts(p, q, withLeftOver(p, q, of, each), said ?? [], each), most));
   const told = enough(said);
   if (told) return asReacts(p, q, withLeftOver(p, q, told), told);
   const many = (of: number[] | null) => of?.filter((i) => i >= 0).length ?? 0;
@@ -155,10 +175,10 @@ export function sharedIn({ p, q, said }: SharedAsked, most = CORE_MOST_ATOMS): n
 }
 
 /** And what is left over beside those `of` that are one, of one element. */
-function withLeftOver(p: MatchDrawing, q: MatchDrawing, of: readonly number[]): number[] {
+function withLeftOver(p: MatchDrawing, q: MatchDrawing, of: readonly number[], each?: readonly number[]): number[] {
   const out = [...of];
   const [nearA, nearB] = [neighbours(p), neighbours(q)];
-  let fit: Fit | null = null;
+  let fits: Fit[] | null = null;
   const taken = new Set(out.filter((i) => i >= 0));
   for (let more = true; more; ) {
     more = false;
@@ -167,7 +187,7 @@ function withLeftOver(p: MatchDrawing, q: MatchDrawing, of: readonly number[]): 
       if (i0 < 0) return;
       for (const j of nearB[j0]) {
         if (out[j] >= 0 || !nearA[i0].some((i) => !taken.has(i))) continue;
-        const at = fitted((fit ??= fitOf(p, q, of)), q.atoms[j]);
+        const at = fitted((fits ??= fitsOf(p, q, of, each))[each?.[i0] ?? 0], q.atoms[j]);
         for (const i of nearA[i0]) if (!taken.has(i) && p.atoms[i].el === q.atoms[j].el) pairs.push({ i, j, off: Math.hypot(at.x - p.atoms[i].x, at.y - p.atoms[i].y) });
       }
     });
@@ -227,9 +247,9 @@ function parted(p: MatchDrawing, q: MatchDrawing, of: readonly number[], told: R
 }
 
 /** `of` as the reaction between the two has it, whichever way it is written (`parted`), and what is left over then beside those that are one; `told`: as it was said, which stays. */
-function asReacts(p: MatchDrawing, q: MatchDrawing, of: readonly number[], told: readonly number[] = []): number[] {
+function asReacts(p: MatchDrawing, q: MatchDrawing, of: readonly number[], told: readonly number[] = [], each?: readonly number[]): number[] {
   const saidOf = (all: readonly number[]) => new Set(all.filter((i) => i >= 0));
   const there = parted(p, q, of, saidOf(told));
   const back = parted(q, p, turned(there, p.atoms.length), saidOf(turned(told, p.atoms.length).filter((j) => j >= 0)));
-  return withLeftOver(p, q, turned(back, q.atoms.length));
+  return withLeftOver(p, q, turned(back, q.atoms.length), each);
 }

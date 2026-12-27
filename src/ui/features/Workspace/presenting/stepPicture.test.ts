@@ -44,6 +44,25 @@ describe("the drawings of one structure and the one it becomes", () => {
     expect([alike, coloured(from), coloured(into)]).toEqual([false, 0, 0]);
   });
 
+  it("of one of several that become it together, have its own part of it in that colour, and nothing of the others'", async () => {
+    // (phenol and methylamine, and the ring with both)
+    const amine = { atoms: [{ id: 60, el: "C", x: 0, y: 6, r: 0.3 }, { id: 61, el: "N", x: 1, y: 6, r: 0.3 }], bonds: [{ id: 62, a: 60, b: 61, order: 1 as const }] };
+    const both = ring(101, 10, "O", "C");
+    both.atoms.push({ id: 150, el: "N", x: 13, y: 3, r: 0.3 });
+    both.bonds.push({ id: 151, a: 108, b: 150, order: 1 });
+    const doc = createWorkspaceDocument();
+    const all = [ring(1, 0, "O"), amine, both];
+    doc.reset({ ...doc.getState(), model: { atoms: all.flatMap((m) => m.atoms), bonds: all.flatMap((m) => m.bonds) }, nextId: 200 });
+    const st = storeOf(doc).getState();
+    const [ofRing, ofAmine] = [await matchedPictures(st, the(1), the(101), ACS_1996, sharedOff, undefined, [the(60)]), await matchedPictures(st, the(60), the(101), ACS_1996, sharedOff, undefined, [the(1)])];
+    const black = (svg: string | null) => /#000|black/i.test(svg!);
+    expect([ofRing, ofAmine].map((x) => [x!.alike, black(x!.from), black(x!.into)])).toEqual([[true, false, true], [true, false, true]]);
+    const letters = (svg: string | null) => [...svg!.matchAll(/<text[^>]*>/g)].map(([t]) => t.toLowerCase().includes(COLORS.base.toLowerCase()));
+    // (the O is the phenol's, the N the amine's)
+    expect([letters(ofRing!.into).filter(Boolean).length, letters(ofAmine!.into).filter(Boolean).length].every((n) => n > 0)).toBe(true);
+    expect(coloured(ofRing!.into)).toBeGreaterThan(coloured(ofAmine!.into));
+  });
+
   it("drop the colours the structures have of their own, and are none for a thing that is no structure", async () => {
     const own = ring(1, 0, "O");
     own.atoms[6] = { ...own.atoms[6], color: "#cc0000", highlight: "#ffee00" };

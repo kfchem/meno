@@ -558,14 +558,14 @@ export type StepMotion = "in" | "out" | "morph";
 export type StepStart = "click" | "with" | "after" | "come";
 /**
  * One thing that happens on a slide while it is shown (docs/PRESENTING.md, *Steps*): what fades in or out together, or - a morph,
- * of one thing alone - goes over into another (`into`); what it waits for; and how long it takes, in seconds.
+ * of one thing alone, or of several structures that become one together - goes over into another (`into`); what it waits for; and how long it takes, in seconds.
  */
 export type StepOf<T> = { motion: StepMotion; things: readonly T[]; into?: T; start: StepStart; seconds: number };
 /** A slide's step, by an id of its own among all the slides' steps: the page's own, not saved. */
 export type SlideStep = StepOf<Thing> & { id: number };
 /**
  * How a talk comes to a slide from the one before it, where that is not the view's move as ever: a fade, and how long it takes, in
- * seconds; and the things of an earlier slide that go over into things of this one as it does.
+ * seconds; and the things of an earlier slide that go over into things of this one as it does - several structures into one, each a pair of its own.
  */
 export type ChangeOf<T> = { fade?: number; pairs?: readonly PairOf<T>[] };
 /** Two things, the one of which goes over into the other. */
@@ -2241,8 +2241,9 @@ export type EditorState = {
   /** The structure waiting paired with `into`, where the two can be; and let go of, with nothing done. */
   morphInto: (into: Thing, view: ShowBox | null) => void;
   dropMorph: () => void;
-  /** A step's two things the other way round; and a pair of the talk's coming to a slide taken away, by its place among them. */
+  /** A step's two things the other way round; one of several that become one by it taken off it; and a pair of the talk's coming to a slide taken away, by its place among them. */
   swapMorph: (step: number) => void;
+  leaveMorph: (step: number, thing: Thing) => void;
   removeSlidePair: (slide: number, at: number) => void;
   /** A copy of a slide, with what its steps leave on it, put beside it and next in the talk, each structure on it becoming its copy (presenting/pairs), as one step to undo; its id. */
   duplicateSlide: (id: number) => number | null;

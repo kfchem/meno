@@ -7,7 +7,7 @@ import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { COLORS } from "../../../theme/colors";
 import { thingKeys } from "../presenting/slideSteps";
-import type { Round } from "../presenting/talkMotion";
+import { keysOf, type Round } from "../presenting/talkMotion";
 import { useEditor } from "../store";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { standsAt, standsStrong, type Becoming } from "../utils/becoming";
@@ -29,7 +29,8 @@ type Props = { way: Becoming; a: string; b: string; from?: P; to?: P; t: number;
  * What stands on a structure on its way to being another and is none of its drawing (docs/PRESENTING.md, *One thing becoming another*):
  * its arrows between atoms, its electron-pushing arrows and its orbitals, `t` of the way with its atoms `u` of theirs. As the page lays
  * them, and going along with their atoms: the first's (`a`) go as what it alone has, the second's (`b`) come so - each as much there as
- * the page says besides (`round`), a step of its own or the structure at its other end coming or going meanwhile. `from`, `to`: where
+ * the page says besides (`round`), a step of its own or the structure at its other end coming or going meanwhile. Of several that
+ * become one together (`a` a key of them all), one between two of them goes with both. `from`, `to`: where
  * the drawing of each is laid from, the middles of their slides. Nothing of it takes the pointer.
  */
 export default function RelationsOnWay(props: Props) {
@@ -42,7 +43,8 @@ export default function RelationsOnWay(props: Props) {
     return relations.flatMap((r) => {
       const keys = [...new Set((relationAtoms(r, page) ?? []).map((structure) => keyOf({ structure })))];
       // (one on both is there with neither: the other of the two is not)
-      return keys.includes(a) === keys.includes(b) ? [] : [{ r, side: keys.includes(a) ? "a" : "b", keys }];
+      const first = keysOf(a).some((k) => keys.includes(k));
+      return first === keys.includes(b) ? [] : [{ r, side: first ? "a" : "b", keys }];
     });
   }, [relations, model, a, b]);
   return standing.length ? <Standing2D {...props} standing={standing} /> : null;
@@ -54,12 +56,12 @@ function strongAt({ r, side, keys }: Standing, { way, a, b, t, round }: Props): 
   // (on its way itself, it is drawn so)
   if (round.on.some((x) => x.a === key || x.b === key)) return 0;
   // (drawn between two: one moved whole is there itself, as much as the page says)
-  const pair = (k: string) => round.on.find((x) => x.way !== "mixed" && (x.a === k || x.b === k));
-  const own = side === "a" ? a : b;
+  const pair = (k: string) => round.on.find((x) => x.way !== "mixed" && (keysOf(x.a).includes(k) || x.b === k));
+  const own = keysOf(side === "a" ? a : b);
   // (between two on their way, drawn once: with the one it stands on first)
-  if ((keys.find(pair) ?? own) !== own) return 0;
-  if (keys.some((k) => k !== own && pair(k) && (side === "a" ? pair(k)!.a : pair(k)!.b) !== k)) return 0;
-  return standsStrong(way, side, t) * round.there([key, ...keys.filter((k) => k !== own && !pair(k))]);
+  if (!own.includes(keys.find(pair) ?? own[0])) return 0;
+  if (keys.some((k) => !own.includes(k) && pair(k) && !keysOf(side === "a" ? pair(k)!.a : pair(k)!.b).includes(k))) return 0;
+  return standsStrong(way, side, t) * round.there([key, ...keys.filter((k) => !own.includes(k) && !pair(k))]);
 }
 
 function Standing2D({ standing, ...props }: Props & { standing: readonly Standing[] }) {
