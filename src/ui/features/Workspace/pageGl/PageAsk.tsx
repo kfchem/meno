@@ -39,6 +39,7 @@ export default function PageAsk({
   onValue,
   running,
   noModel,
+  mayJoin,
   opacity,
   noHits,
   onAsk,
@@ -53,6 +54,8 @@ export default function PageAsk({
   onValue: (value: string) => void;
   running: boolean;
   noModel: boolean;
+  /** Where there is none: whether a session outside Meno can be joined instead. */
+  mayJoin?: boolean;
   opacity: number;
   noHits?: boolean;
   /** Enter, with something typed: ask it. Told what was typed; the field is then emptied. */
@@ -182,6 +185,7 @@ export default function PageAsk({
     caret: active ? caret : 0,
     running,
     noModel,
+    mayJoin,
     opacity,
   });
   const spot = caretSpot(value, area.lines, end, first.current, widthPx, area.heightPx);

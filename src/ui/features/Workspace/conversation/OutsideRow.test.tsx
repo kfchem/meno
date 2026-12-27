@@ -12,6 +12,8 @@ import ConversationBody from "./ConversationBody";
 import { OutsideRows } from "../../SettingsPanel/ConversationSettings";
 import { scriptedBackend } from "./scriptedBackend";
 import { NO_CONNECTION } from "./turn";
+import { TO_BEGIN } from "./outside";
+import { statusOf } from "./tabs";
 import { GIVES, LAST_SAID, registerOutside, setOutsideBackend, useOutside, type Outside } from "./outside";
 import { setTabsListed } from "../../../../lib/doc/savers";
 import type { Conversation } from "./types";
@@ -119,7 +121,15 @@ describe("the column while joined", () => {
   it("says no model plugin is added only where no code waits and no session is joined", async () => {
     const said = NO_CONNECTION.replace(/,/g, "");
     const text = (h: string) => h.replace(/<[^>]+>/g, "").replace(/,/g, "");
-    expect(text(await html(null, (x) => <ConversationBody conversation={x} />))).toContain(said);
+    const without = await html(null, (x) => <ConversationBody conversation={x} />, { plugin: null });
+    expect(text(without)).toContain(said);
+    expect(without).toContain('placeholder="Nothing is sent without a model plugin"');
+    // (where a session can be joined, nothing is missing: the two ways to begin, no warning sign)
+    const either = await html(null, (x) => <ConversationBody conversation={x} />);
+    expect(text(either)).toContain(TO_BEGIN.replace(/,/g, ""));
+    expect(text(either)).not.toContain(said);
+    expect(either).toContain('placeholder="Join a session, or add a model plugin"');
+    expect(statusOf(c(), false)).toBe("Sends nothing yet");
     expect(text(await html(joined(), (x) => <ConversationBody conversation={x} />))).not.toContain(said);
     expect(text(await html({ kind: "waiting", code: "K7Q2-M9XD", until: 0, scope: "frame" }, (x) => <ConversationBody conversation={x} />))).not.toContain(said);
   });

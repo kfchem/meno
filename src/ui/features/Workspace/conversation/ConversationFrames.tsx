@@ -21,7 +21,7 @@ import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { waitingSaid } from "./waiting";
 import { addPageIcon } from "../pageGl/icons";
-import { askFieldShown, tabOf, useOutside, type Outside } from "./outside";
+import { askFieldShown, outsidePlugin, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
 import { FADE_MS, fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
@@ -323,6 +323,7 @@ export default function ConversationFrames() {
           onValue={(v) => setUnsent(store, c.id, "card", v)}
           running={running}
           noModel={!connectionFor(c)}
+          mayJoin={!!outsidePlugin()}
           opacity={it.opacity * field}
           noHits={it.noHits || field < 1}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}

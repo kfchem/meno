@@ -188,7 +188,10 @@ The same holds for the exchange as it is saved and opened again.
   the column, eased - and its tab says where it may go: *May be sent to*
   the hosts its model plugin's manifest names - those its consent names
   and Meno holds it to - *Stays on this computer* for Meno's scripted
-  test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
+  test model, run here, or *Sends nothing: no model plugin* without one -
+  *Sends nothing yet* where a session outside Meno can be joined, nothing
+  being missing then: the card's field and the column say the two ways to
+  begin; its icon a cloud with an arrow
   out of it, or a computer - or, while a session outside Meno waits for its
   code or is joined, that alone (*A session outside Meno, on the page*). What
   it says, changed, fades in over what it said, never swapped at once.

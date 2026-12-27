@@ -641,6 +641,9 @@ export const SCOPE_LINE = { frame: "Works inside this frame.", page: "Works over
 /** Every pair this window holds, for Settings: where - the tab's id - which conversation, and its state. */
 export function pairsNow(tabs: Record<string, Record<number, Outside>>): { tab: string; conversation: number; s: Extract<Outside, { kind: "joined" }> }[] {
   return Object.entries(tabs).flatMap(([tab, byId]) =>
+/** What the column says of a conversation no model plugin is there for, where a session can be joined: the two ways to begin. */
+export const TO_BEGIN = "To begin, join a session below, or add a model plugin in Settings, Plugins.";
+
     Object.entries(byId).flatMap(([id, s]) => (s.kind === "joined" ? [{ tab, conversation: Number(id), s }] : [])),
   );
 }

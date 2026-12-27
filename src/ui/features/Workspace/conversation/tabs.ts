@@ -1,4 +1,4 @@
-import type { Outside } from "./outside";
+import { outsidePlugin, type Outside } from "./outside";
 import type { FrameTab } from "../pageGl/frameParts";
 import { connectionFor } from "./connections";
 import { THIS_COMPUTER } from "./turn";
@@ -16,7 +16,8 @@ export function statusOf(c: Conversation, talking: boolean, outside?: Outside): 
   if (outside?.kind === "waiting") return "Waiting for a session";
   if (outside?.kind === "joined") return `Joined to ${outside.client.slice(0, 40) || "a session"}`;
   const via = connectionFor(c);
-  if (!via) return "Sends nothing: no model plugin";
+  // (with a plugin for sessions outside Meno nothing is missing: one can be joined)
+  if (!via) return outsidePlugin() ? "Sends nothing yet" : "Sends nothing: no model plugin";
   if (via.to === THIS_COMPUTER) return talking ? "Talking… · stays on this computer" : "Stays on this computer";
   return talking ? `Talking… · sending to ${via.to}` : `May be sent to ${via.to}`;
 }
