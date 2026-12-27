@@ -66,6 +66,13 @@ describe("a large result set (docs/WORKFLOWS-FOUNDATION.md, *What a set shows*)"
     expect(setMembers(few, few.sets![0]).molecules).toHaveLength(3);
     expect(countOf(few, few.sets![0])).toEqual({ holds: "conformers", entries: 600, compounds: 3 });
     expect(countSaid(few.sets![0], countOf(few, few.sets![0]))).toBe("600 conformers of 3 compounds");
+    // (a step's exit that gives molecules, all of them a search's conformers - a Repeat's Out - says the same; with one that is none, what it gives)
+    const out = ran([conformers(0, 3), conformers(1, 3), conformers(2, 3)], "molecules");
+    expect(countSaid(out.sets![0], countOf(out, out.sets![0]))).toBe("9 conformers of 3 compounds");
+    const one = ran([conformers(0, 9)], "molecules");
+    expect(countSaid(one.sets![0], countOf(one, one.sets![0]))).toBe("9 conformers of 1 compound");
+    const mixed = ran([conformers(0, 3), water(4)], "molecules");
+    expect(countOf(mixed, mixed.sets![0]).holds).toBe("molecules");
     // (said as its exit's chip and its step's line say it: thousands grouped, one alone in the singular)
     const say = (holds: "conformers" | "molecules", entries: number, compounds: number) => countSaid({}, { holds, entries, compounds });
     expect(say("conformers", 1800, 3)).toBe("1,800 conformers of 3 compounds");

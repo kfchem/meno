@@ -1720,7 +1720,8 @@ Conformers go through a workflow as any set does (decided):
     of them.
 - **A set's count says what it holds**: a compound set of molecules in
   3D, its compounds (*2 compounds*); a conformer set, its compounds and
-  its conformers (*81 conformers of 2 compounds*); structures drawn, or a
+  its conformers (*81 conformers of 2 compounds*) - so too a Repeat's
+  *Out* whose molecules are all a search's conformers; structures drawn, or a
   Render step's pictures, how many (*3 structures*, *9 pictures*); a set
   with nothing in it, *Empty*; a step's exit whose step has not run, *Not
   run yet*. Its name is *Input* where the chemist made it, a second exit's

@@ -728,7 +728,9 @@ export function countOf(page: Page, set: WorkflowSet): { holds: SetHolds; entrie
   const frames = molecules.reduce((n, m) => n + entriesIn(m), 0);
   // (a large result set's structures drawn, held off the page, as many as it holds)
   const entries = structures.length + (set.drawnCollection?.length ?? 0) + frames;
-  return { holds, entries, compounds: holds === "conformers" ? molecules.length : entries };
+  // (a set of molecules every one of which is a conformer search's - a Repeat's *Out*, whose steps inside searched - counted as conformers)
+  const conformers = holds === "conformers" || (holds === "molecules" && molecules.length > 0 && molecules.every(conformersOfOne));
+  return { holds: conformers ? "conformers" : holds, entries, compounds: conformers ? molecules.length : entries };
 }
 
 /** A number as Meno writes one: an energy in kcal/mol as the chips write it ("1.89 kcal/mol"), else with all its digits and its unit. */
