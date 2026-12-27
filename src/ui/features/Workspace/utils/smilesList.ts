@@ -14,6 +14,7 @@ import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
+import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { records } from "../../../../lib/table";
 import { formulaWritten } from "../chem/nameLookup";
 import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "../chem/resolve";
@@ -67,7 +68,7 @@ function readCell(cell: string): Cell {
     return { is: "smiles", atoms: s.atoms.length, formula: formulaWritten({ counts, charge }) };
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
-    return { is: slipped(cell) ? "slip" : "other", why: e.message };
+    return { is: slipped(cell) ? "slip" : "other", why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
   }
 }
 

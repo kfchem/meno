@@ -157,7 +157,7 @@ describe("a list of SMILES in a text", () => {
   it("says each line's formula, its hydrogens and its charge with it, or why it does not read", () => {
     const rows = smilesListIn("CCO\nCC(=O)[O-].[Na+]\nC[NH3+]\n[2H]OC\nC1CC")!.rows;
     expect(rows.map((r) => r.formula)).toEqual(["C2H6O", "C2H3NaO2", "CH6N+", "CH4O", undefined]);
-    expect(rows.map((r) => !!r.why)).toEqual([false, false, false, false, true]);
+    expect(rows.map((r) => r.why)).toEqual([undefined, undefined, undefined, undefined, "A ring is left open: 1 is opened and not closed."]);
     expect(smilesListIn("SMILES,name\nCCO,ethanol\n,water\nCCN,ethylamine")!.rows[1].why).toBe("There is no SMILES on this line.");
   });
 
