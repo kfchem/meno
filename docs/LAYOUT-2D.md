@@ -3197,6 +3197,32 @@ round, as elements either).
   the outside, a metal's bond off so that the metal's label stays clear of
   it, its other ligands below (the second metal's the other way round, as
   [RuCl2(p-cymene)]2 is drawn). The metals and their rings are one system.
+- **Two metals held by four carboxylates** - Mo2(OAc)4, Rh2(OAc)4,
+  Cu2(OAc)4(H2O)2, whatever the bond between the metals, or none: the
+  metals one above the other; a carboxylate to the left and one to the
+  right in the page's plane; one before it, by the lower left corner, and
+  one behind, the same turned half round; what a metal carries besides at
+  its end, in line with the two (`src/lib/layout/hapto.ts`
+  `placeLantern`). The two that carry most are beside the metals, the
+  metal with more at its end is above, and the bonds that cross are
+  single ones (`lanternOrder`). Which is before and which behind shows by
+  depth alone: the further bond is broken where two cross, with no wedge
+  and nothing bold. The places keep every atom clear of every other and
+  of every bond, a tert-butyl on each carboxylate among them.
+- **Two metals held by two carboxylates** - the dimers of palladacycles,
+  [Pd(OAc)(ppy)]2, [Rh(OAc)(cod)]2, with no bond between the metals: a
+  ring of eight in the page's plane, the metals level, left and right, a
+  carboxylate above and one below with what it carries straight out, a
+  metal's bond from metal to O (`src/lib/layout/hapto.ts` `placeTwice`).
+  Each metal's own ligands go outside it, the second's the first's turned
+  half round; a palladacycle as it is laid out alone, its carbon above on
+  the left and below on the right, its two donors either side of the line
+  through the metals. Where one donor carries larger groups - the
+  phosphorus of cyclopalladated tris(o-tolyl)phosphine - the palladacycle
+  is turned 24 degrees about its metal, which takes those groups clear of
+  the carboxylate and leaves each donor plainly opposite an O. A third
+  ligand across the two metals, a bond between them, or a carboxylate in
+  another ring: drawn as before.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3617,7 +3643,9 @@ differ: a structure placed keeps every group drawn out.
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
   another or on a bond, two atoms not bound to each other nearer than half
   of the drawing's own middle bond, a label's letters on a bond as wide as
-  it is drawn) and shows
+  it is drawn, a label inside a ring it is no part of, be it clear of every
+  line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
+  bound by its face) and shows
   what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
@@ -3634,6 +3662,16 @@ differ: a structure placed keeps every group drawn out.
   itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
   from an allyl's end beside it reads as joined to it;
   the complexes that show well drawn out keep 0.51 and more.
+  *Several complexes in one text* are each laid out so alone - its groups by
+  name, its faults, its eight layouts its own - with those alike laid out
+  once, and then set beside each other as the engine sets a mixture's
+  pieces: the largest on the left, a bond and a half from ink to ink, their
+  middles on one line (`chem/complexesApart`). So each is drawn as it is
+  where it comes alone, and seven take as long as the seven do one after
+  another. What is no complex among them - ions, a solvent - is laid out
+  together, as a mixture is, and set beside them; a salt of one complex is
+  laid out as one, as before. The arrangement each one's SMILES marks is
+  checked against its own drawing alone too (`marksKept`).
   To find which go by name takes seconds and comes out the same each
   time, so the finished drawings of the dictionary's complexes of twenty
   atoms or more, of the precatalysts it reads by a phosphine and a
@@ -3663,6 +3701,10 @@ differ: a structure placed keeps every group drawn out.
     and a letter is 0.5 of it wide: a letter's gap, and half a letter more.
     Two symbols with a bond between them are parted by it; the H under or
     over one of them is not.
+  - *Nor inside a ring* (`chem/insideRings`): a label at the metal does not
+    stand within a ring of another ligand, nor a bond of the metal run
+    through one - an OMs written within a phosphine's cyclohexyl. Each counts
+    for more than any label that lies on something.
   - *First the label*: read to its other side, as a chemist writes it - OMs
     for MsO, on a bond near upright; an NH2's H over, under or to either
     side of its N where no bond goes, the side away from the metal before
@@ -3719,7 +3761,9 @@ differ: a structure placed keeps every group drawn out.
   draws in a ring of eight or more that the text neither states nor
   leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then
-  each of its pieces laid out where it stands, as the key lays each out.
+  each of its pieces laid out where it stands, as the key lays each out;
+  two complexes or more in it are each laid out alone (*A complex put
+  down*).
 - **A trial ahead.** Each trial of the groups to write by name is laid
   out on the drawing's worker; the trial that would follow it, should it
   hide anything, is laid out at the same time on a worker beside it, and
@@ -4049,6 +4093,16 @@ drawn anew.
   with (`measureLaidOut`, the benchmark's own measure), with two atoms
   nearer each other than a bond is long where none were, or in which a centre
   or a double bond reads otherwise than in the drawing it came from.
+- **Looked for once more.** Of the folds found, the best twenty-four are
+  finished and measured. In a long peptide they may all have one fault in
+  common: labels stay upright, so that a quarter turn puts an amide's H and
+  a side chain's OH, one over the other before, side by side, or an amide's
+  H runs into an H drawn at a centre. Where none of them can be taken, the
+  folds are looked for a second time, each H of a label that runs into
+  something weighed as much as two atoms too near each other, so that a
+  further fold clears it: semaglutide asked tall. The drawings left out for
+  such an H are told by where its label is written, before they are finished,
+  which saves most of the time the second search takes.
 - **When it is not folded.** A drawing within a fifth of the shape is left
   as it is. One within 1.4 times is taken as having it where nothing comes
   nearer by a fifth. So is one that lies the way asked already, more than a
@@ -4060,10 +4114,10 @@ drawn anew.
   does not fold to that shape."
 - **The same drawing** from every order of the atoms, and in every engine:
   the folding goes in the structure's own order (`canonical.ts`), and the
-  search is counted, never timed - at most two hundred thousand comparisons
-  of two atoms for each atom, and sixty million in all, after which the best
-  drawing found by then is taken: a fold of 100 atoms takes less than a
-  second beside the layout it folds. Asked again, the drawing is the same:
+  search is counted, never timed - each time at most two hundred thousand
+  comparisons of two atoms for each atom, and sixty million in all, after
+  which the best drawing found by then is taken: a fold of 100 atoms takes
+  less than a second beside the layout it folds. Asked again, the drawing is the same:
   it starts from the drawing Clean-up makes, not from what is on the page.
 - **Not done.** A large ring is not redrawn in another of its shapes: a
   macrocycle folds only at the bonds outside its ring.
@@ -4072,7 +4126,9 @@ Known answers (`foldToward.test.ts`): oleic acid asked square is one U, its
 carboxyl above its tail, its double bond cis; cholesterol asked tall and
 naphthalene asked tall are turned; cholesterol asked square has its side
 chain run up from its rings, C20's marks exchanged; benzene asked wide
-is refused; angiotensin (1-12) runs to the right, down and back; an ester's
+is refused, and so is cyclosporin A asked wide or tall, its ring as wide as
+high; semaglutide folds tall, and peptides of twenty-five residues square and
+tall; angiotensin (1-12) runs to the right, down and back; an ester's
 and an amide's own bond are trans in every fold; cocaine and two adamantanes
 on one chain, in perspective, are neither turned nor turned over; bornyl
 stearate under *Perspective* *Flat* folds, the bond in front still in front; a

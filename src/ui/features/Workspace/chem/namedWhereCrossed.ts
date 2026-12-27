@@ -16,6 +16,7 @@ import { middleBond, ON_EACH_OTHER, onEachOther } from "../utils/onEachOther";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { readAs } from "./drawing";
 import { segmentsCross } from "./engineLayout";
+import { closedRings, insideRings } from "./insideRings";
 
 /** What a layout is asked of the groups that have a name: those of `groups`, of `model`, to write by it, every other drawn out; null, the layout's own way with each drawn out. */
 export type NamedOf = (model: Model, groups: readonly WrittenAsLabel[]) => readonly WrittenAsLabel[] | null;
@@ -32,7 +33,8 @@ const TOO_NEAR = 0.5;
 
 /**
  * Where the drawing of `model` lies on itself, each place as the atoms it is of: two bonds that cross, an atom on another or on a bond
- * (utils/onEachOther), two atoms not bound to each other nearer than half a bond (`TOO_NEAR`), and a label's letters on a bond. A haptic bond and its star lie over their pi system by design: left out - and so
+ * (utils/onEachOther), two atoms not bound to each other nearer than half a bond (`TOO_NEAR`), a label's letters on a bond, and a label
+ * inside a ring it is no part of (./insideRings), be it clear of every line of it. A haptic bond and its star lie over their pi system by design: left out - and so
  * is a place of metals and the atoms bound to them alone: a cluster's own bonds, a diene's two double bonds seen in depth, a donor's H on
  * the bond beside it, which no group's name would change.
  */
@@ -63,6 +65,8 @@ export function liesOnItself(model: Model): number[][] {
     const ids = k.split(/[/~-]/).map((i) => model.atoms[Number(i)]);
     if (ids.every((a) => a.el !== "*")) out.push(ids.map((a) => a.id));
   }
+  const labelled = model.atoms.flatMap((a, i) => (a.el !== "C" && a.el !== "*" && a.z == null ? [i] : []));
+  for (const { atom, ring } of insideRings(model.atoms, labelled, closedRings(model))) out.push([atom, ...ring].map((i) => model.atoms[i].id));
   if (!out.length) return out;
   const metals = new Set(model.atoms.flatMap((a) => (isMetal(readAs(a)) ? [a.id] : [])));
   const bound = new Set(metals);

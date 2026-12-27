@@ -24,8 +24,8 @@ vi.mock("./engineLayout", async (own) => {
   const real = await own<typeof import("./engineLayout")>();
   return {
     ...real,
-    relayoutFrom: (...asked: Parameters<typeof real.relayoutFrom>) => {
-      const change = real.relayoutFrom(...asked);
+    relayingFrom: function* (...asked: Parameters<typeof real.relayingFrom>): ReturnType<typeof real.relayingFrom> {
+      const change = yield* real.relayingFrom(...asked);
       return wrong.lost ? { ...change, removed: [asked[1].atoms[asked[1].atoms.length - 1].id] } : change;
     },
   };

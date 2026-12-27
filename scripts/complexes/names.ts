@@ -7,7 +7,7 @@ import { isKept } from "../../src/ui/features/Workspace/chem/complexesKept";
 /** Complexes chemists write by their formula, which the dictionary reads by rule: to keep another, its formula goes here. */
 export const BY_FORMULA = [
   ...["Pd(PPh3)4", "PdCl2(PPh3)2", "Pd(OAc)2(PPh3)2", "PdCl2(dppf)", "PdCl2(dppe)", "PdCl2(PCy3)2", "PdCl2(P(o-tol)3)2"],
-  ...["Pd(P(o-tol)3)2", "Pd(PCy3)2", "Pd(P(t-Bu)3)2", "Pd(dppf)2", "Pd(dppe)2", "Pd2(dba)3"],
+  ...["Pd(P(o-tol)3)2", "Pd(PCy3)2", "Pd(P(t-Bu)3)2", "Pd(dppf)2", "Pd(dppe)2"],
   ...["Pt(PPh3)4", "Ni(PPh3)4", "NiCl2(PPh3)2", "NiCl2(dppp)", "CuI(PPh3)3", "AuCl(PPh3)"],
   ...["RhCl(PPh3)3", "RhH(CO)(PPh3)3", "IrCl(CO)(PPh3)2", "[Ir(cod)Cl]2", "RuCl2(PPh3)3"],
 ];

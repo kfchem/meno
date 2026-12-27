@@ -840,10 +840,20 @@ export type Layout = {
    * where the drawing was laid out whole.
    */
   parts?: LayoutPart[];
+  /** How strong each of these is drawn, 0 to 1, by its place in its list, where some are fainter than whole: of a drawing on its way from one shape to another, what only one of the two has (Workspace/utils/layoutOnWay). */
+  faint?: Partial<Record<"lines" | "polys" | "fills" | "circles" | "under", Float32Array>>;
 };
 
-/** A structure's part of a layout: its first atom - and all its atoms and bonds (`its`), where it is one of a drawing's -, by their places in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
-export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds: readonly number[] }; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
+/** A structure's part of a layout: its first atom - and all its atoms and bonds (`its`), where it is one of a drawing's, and whose of these each line and shape is (`whose`, by their places in `its`) -, by their places in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
+export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds: readonly number[] }; whose?: Readonly<Whose>; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
+
+/**
+ * Whose each line, shape and filled circle of a structure's layout is, in their order: a bond's, by its place `k`; an atom's - a join
+ * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's, a label's mark). What a drawing
+ * on its way from one shape to another finds each of them again by (Workspace/utils/layoutOnWay).
+ */
+export type Whose = { lines: number[]; polys: number[]; fills: number[] };
+export const NOBODY = 0x40000000;
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };
@@ -4517,9 +4527,11 @@ export function buildAllPrimitives(
   labels: TextItem[] = buildTextLabels(atoms, opts, bonds),
   hulls?: LabelHulls,
   turned?: TurnedBonds,
+  /** Filled with whose each of it is - not told of a Newman projection, some of whose bonds are drawn between points of its own. */
+  whose?: Whose,
 ): ReturnType<typeof primitivesOf> {
   const pairs = newmanPairs(atoms, bonds);
-  if (!pairs.length) return primitivesOf(atoms, bonds, opts, zoom, labels, hulls, turned);
+  if (!pairs.length) return primitivesOf(atoms, bonds, opts, zoom, labels, hulls, turned, whose);
   const ends = new Set(pairs.map((p) => p.bond));
   const backOf = new Map(pairs.map((p) => [p.back, p]));
   const drawnAtoms = [...atoms];
@@ -4561,6 +4573,7 @@ function primitivesOf(
   hulls: LabelHulls = hullsOf(toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts)),
   // (the drawing turned whole: its bonds as they were drawn before the turn, or where to note them)
   turned?: TurnedBonds,
+  whose?: Whose,
 ): {
   lines: LineSeg[];
   polys: Poly[];
@@ -4576,6 +4589,13 @@ function primitivesOf(
   const polys: Poly[] = [];
   const circles: Circle[] = [];
   const fills: Circle[] = [];
+  // (what was drawn since the last said to be `who`'s)
+  const said = (who: number) => {
+    if (!whose) return;
+    while (whose.lines.length < lines.length) whose.lines.push(who);
+    while (whose.polys.length < polys.length) whose.polys.push(who);
+    while (whose.fills.length < fills.length) whose.fills.push(who);
+  };
   const deg = degreeMap(bonds);
   // adjacency by index
   // Which side the second line of each double bond takes. Worked out for all
@@ -4644,8 +4664,10 @@ function primitivesOf(
       polys.push(
         ...mitreJoinPolys({ x: atoms[i].x, y: atoms[i].y }, dirs, rWorld).map((p) => (color ? { ...p, color } : p)),
       );
+      said(-1 - i);
     }
   }
+  said(NOBODY);
   // build lines/polys - each in its bond's colour, where it has one, the
   // ends and corners it leaves to be finished too
   const meets: (Meet & { color?: string })[] = [];
@@ -4718,7 +4740,17 @@ function primitivesOf(
   const breakWith = { zoom, round: roundJoins, raster: !opts.thinDrawn && (opts.minLinePx ?? 1) > 0 };
   // (of a bond broken behind another, the pieces kept: what its ends, meets and bends - and a join at its atom - are kept by)
   const brokenInk = new Map<Bond, { lines: LineSeg[]; polys: Poly[] }>();
-  for (const b of bonds) {
+  // (whose bond each meet, end and bend is: finished off below, once every bond is drawn)
+  const [meetOf, endOf, bendOf]: number[][] = [[], [], []];
+  const bondSaid = (k: number) => {
+    if (!whose || k < 0) return;
+    said(k);
+    while (meetOf.length < meets.length) meetOf.push(k);
+    while (endOf.length < freeEnds.length) endOf.push(k);
+    while (bendOf.length < bends.length) bendOf.push(k);
+  };
+  for (const [k, b] of bonds.entries()) {
+    bondSaid(k - 1);
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
     if (!b.color && behind.lines === r.lines && behind.polys === r.polys) {
@@ -4742,6 +4774,7 @@ function primitivesOf(
     freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
     bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
   }
+  bondSaid(bonds.length - 1);
   // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
   for (const i of roundJoins ? joins.caps : []) {
     const at = { x: atoms[i].x, y: atoms[i].y };
@@ -4749,10 +4782,12 @@ function primitivesOf(
     if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
     const color = joinColor(i);
     fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
+    said(-1 - i);
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
   pushAll(polys, perspectiveCorners(atoms, bonds, opts, zoom, deg, rWorld));
+  said(NOBODY);
   // Every end and corner the joins at atoms have not already seen to:
   // rounded all, or squared all. Two lines of neighbouring double bonds run
   // on to the same point, but a point is all they share, so the corner they
@@ -4763,6 +4798,7 @@ function primitivesOf(
     for (const m of meets) fills.push({ c: m.at, r: rWorld, ...colored(m.color) });
     for (const e of freeEnds) fills.push({ c: { x: e.x, y: e.y }, r: rWorld * ((e as FreeEnd).share ?? 1), ...colored(e.color) });
     for (const b of bends) fills.push({ c: b.at, r: rWorld, ...colored(b.color) });
+    if (whose) for (const of of [meetOf, endOf, bendOf]) pushAll(whose.fills, of);
   } else {
     const byPoint = new Map<string, { at: Vec2; dirs: Vec2[]; color?: string }>();
     for (const m of meets) {
@@ -6183,6 +6219,8 @@ export function layoutMolecule(
   held = false,
   /** The drawing turned whole, laid out at one place of the turn after another: the same layout, what the turn does not change taken as noted the first time. */
   turning?: Turning,
+  /** Filled with whose each line, shape and filled circle of it is. */
+  whose?: Whose,
 ): Layout {
   // (the page's stereocentres among the wedges' narrow ends, read once for the layout and only where asked: the wavy bond's side, the
   //  groups' labels)
@@ -6201,7 +6239,7 @@ export function layoutMolecule(
   });
   const hulls = hullsOf(toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts), noted?.hulls);
   const bondsDrawn: TurnedBonds | undefined = turning && { kept: noted?.drawn ?? [], anew: 0, ...(noted ? { motion: turning.motion } : {}) };
-  const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels, hulls, bondsDrawn);
+  const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels, hulls, bondsDrawn, whose);
   // what is said about bonds, atoms and whole structures (IUPAC GR-11)
   const groups =
     noted?.groups ??

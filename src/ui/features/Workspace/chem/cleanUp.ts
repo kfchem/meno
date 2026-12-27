@@ -17,9 +17,11 @@ import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
+import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
-import { clearAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
@@ -27,6 +29,7 @@ import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/dr
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
+import { stepsInTurns, type Steps } from "../utils/inTurns";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
@@ -52,7 +55,7 @@ import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { withChelatePairs } from "./chelatePairs";
 import { labelsDrawnOut } from "./identityOf";
-import { labelsClearAtMetals } from "./labelsAtMetals";
+import { labelsClearing } from "./labelsAtMetals";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
@@ -60,87 +63,11 @@ import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
+import { ionsBeside } from "./ionsBeside";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
 
-/**
- * An atom and every atom bonded to it, however far along - a haptic bond
- * joining a metal to every atom of its pi system (a Cp ring is one
- * structure with its metal) - and every atom of a structure of several parts
- * it is in (`Atom.joined`).
- */
-export function fragmentOf(model: Model, atomId: number): Set<number> {
-  return reached(neighboursIn(model), atomId);
-}
-
-/**
- * The atoms each atom is bonded to: through a haptic bond, every atom of the
- * pi system and its metal - and, `joined`, every atom that shares its
- * structure of several parts, bonded or not (docs/EDITOR-2D.md, *One
- * structure of several parts*).
- */
-function neighboursIn(model: Model, joined = true): Map<number, number[]> {
-  const next = new Map<number, number[]>();
-  const join = (u: number, v: number) => {
-    for (const [from, to] of [[u, v], [v, u]]) {
-      const here = next.get(from);
-      if (here) here.push(to);
-      else next.set(from, [to]);
-    }
-  };
-  for (const b of model.bonds) {
-    join(b.a, b.b);
-    for (const e of b.endpoints ?? []) join(b.a, e);
-  }
-  if (joined) {
-    // (each of a number's atoms to the first of it: enough for them to be reached from one another)
-    const first = new Map<number, number>();
-    for (const a of model.atoms) {
-      if (a.joined == null) continue;
-      const f = first.get(a.joined);
-      if (f == null) first.set(a.joined, a.id);
-      else join(f, a.id);
-    }
-  }
-  return next;
-}
-
-/**
- * The pieces of a drawing, by ids: atoms bonded together, a haptic bond's pi system with its star - as the core finds them
- * (lib/chem/perception/facts `pieces`), a lone atom a piece of its own. What Clean-up lays out: each piece as it is, the parts of a
- * structure of several parts keeping where they stand.
- */
-function piecesOf(model: Model): number[][] {
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const pi: number[][] = model.atoms.map(() => []);
-  const bonds: { a: number; b: number; order: number }[] = [];
-  for (const b of model.bonds) {
-    const [u, v] = [index.get(b.a), index.get(b.b)];
-    if (u == null || v == null) continue;
-    bonds.push({ a: u, b: v, order: b.order });
-    for (const e of b.endpoints ?? []) {
-      const w = index.get(e);
-      if (w != null) pi[u].push(w);
-    }
-  }
-  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: readAs(a), ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
-  return pieces.map((p) => p.map((i) => model.atoms[i].id));
-}
-
-/** An atom and every atom `next` leads to from it, however far along. */
-function reached(next: Map<number, number[]>, atomId: number): Set<number> {
-  const seen = new Set([atomId]);
-  const todo = [atomId];
-  while (todo.length) {
-    for (const n of next.get(todo.pop()!) ?? []) {
-      if (!seen.has(n)) {
-        seen.add(n);
-        todo.push(n);
-      }
-    }
-  }
-  return seen;
-}
+export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
 
 /**
  * The pieces a Clean-up of `around` takes - those holding it, or every one on the page - each as it is (`partOf`): each with a bond,
@@ -165,57 +92,6 @@ export function partOf(model: Model, ids: Set<number>): Model {
       bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
     }),
   );
-}
-
-/**
- * The structures on the canvas, each the atoms bonded together, a lone atom
- * not among them - or, `joined`, each structure of several parts as one, a
- * lone ion in one with the rest (Clean-up asks for the pieces).
- */
-export function fragmentsOf(model: Model, joined = true): Set<number>[] {
-  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
-  if (!joined) return piecesOf(model).flatMap((p) => (p.some((id) => bonded.has(id)) ? [new Set(p)] : []));
-  const seen = new Set<number>();
-  const out: Set<number>[] = [];
-  for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
-  // (the bonds gone over once for them all, not again for each: a thousand
-  // structures took 17 s)
-  const next = neighboursIn(model, joined);
-  for (const a of model.atoms) {
-    if (seen.has(a.id) || !bonded.has(a.id)) continue;
-    const f = reached(next, a.id);
-    f.forEach((id) => seen.add(id));
-    out.push(f);
-  }
-  return out;
-}
-
-/** The fragments that hold any of `atoms`, each once - a structure of several parts as one, unless not `joined` (Clean-up's pieces). */
-export function fragmentsHolding(model: Model, atoms: Iterable<number>, joined = true): Set<number>[] {
-  if (!joined) {
-    const pieceOf = new Map<number, Set<number>>();
-    for (const p of piecesOf(model)) {
-      const set = new Set(p);
-      for (const id of p) pieceOf.set(id, set);
-    }
-    const held = new Set<Set<number>>();
-    for (const id of atoms) {
-      const p = pieceOf.get(id);
-      if (p) held.add(p);
-    }
-    return [...held];
-  }
-  const out: Set<number>[] = [];
-  const next = neighboursIn(model, joined);
-  const there = new Set(model.atoms.map((a) => a.id));
-  const taken = new Set<number>();
-  for (const id of atoms) {
-    if (taken.has(id) || !there.has(id)) continue;
-    const f = reached(next, id);
-    f.forEach((x) => taken.add(x));
-    out.push(f);
-  }
-  return out;
 }
 
 /**
@@ -548,7 +424,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   if ("refused" in r) throw round ? new LayoutRefused(GROUPS_NOT_LAID, piece) : new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
   if (r.part.every((i) => !!at[i] && ownMath.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
-  const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
+  const change = await inPageTurns(relayingFrom(model, piece, job, r.layout, style, false, true), signal);
   // (nothing of the rest redrawn: what stays where it is takes no edit - its places exact, its depth, its wedges as drawn)
   const moving = new Set([...r.part, ...r.moved.flat()]);
   const flipped = new Set(r.flipped);
@@ -974,7 +850,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     const t = await trialLaying(m, [...byName], read, flat, layingNow, page.out)();
     await breathFor(signal);
     const same = writtenBack(t.labels, page.out);
-    return turned({ labels: t.labels.filter((l) => !same.has(l.at)), drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))), part: t.part, change: takenOn(await shaped(t), style, flat, placed) });
+    return turned({ labels: t.labels.filter((l) => !same.has(l.at)), drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))), part: t.part, change: await takenOn(await shaped(t), style, flat, placed, signal) });
   }
   let best: Trial | null = null;
   let bare: Trial | null = null;
@@ -994,7 +870,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     trial = trials.next(t.hidden);
   }
   await breathFor(signal);
-  const change = takenOn(await shaped(best!), style, flat, placed);
+  const change = await takenOn(await shaped(best!), style, flat, placed, signal);
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
     return turned({
@@ -1010,12 +886,12 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   //  across a bond)
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) {
     // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
-    if (m.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id)));
+    if (m.atoms.some((a) => isMetal(readAs(a)))) await inPageTurns(clearingAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id))), signal);
     return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   }
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(await shaped(whole), style, flat, placed) });
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: await takenOn(await shaped(whole), style, flat, placed, signal) });
 }
 
 /** `g` with no bond of it to stay drawn. */
@@ -1132,6 +1008,16 @@ async function breathFor(signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) throw new LetGo();
 }
 
+/** The longest turn a step of a Clean-up takes on the page's own thread, in milliseconds: a page of a hundred complexes has many at once, each its own turns, and none of them is to hold a frame up. */
+const PAGE_TURN_MOST_MS = 16;
+
+/** `steps` gone through in turns that let the page go on between them (utils/inTurns), and refused where nobody waits any more. */
+async function inPageTurns<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
+  const done = await stepsInTurns(steps, { most: PAGE_TURN_MOST_MS, stopped: () => !!signal?.aborted });
+  if (signal?.aborted) throw new LetGo();
+  return done as T;
+}
+
 /** A layout begun now (`layOut`) and given when asked for: where it fails, that is seen there, not before. */
 function layingNow(input: LayoutJob["input"], signal?: AbortSignal): () => Promise<Layout2D> {
   const laid = layOut(input, signal);
@@ -1210,11 +1096,12 @@ function sameTrial(p: readonly Contraction[], q: readonly Contraction[]): boolea
 }
 
 /** A trial's layout as edits to the structure it laid out; where they cannot be made, a `LayoutRefused` saying why. */
-function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean): Relayout {
+async function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean, signal?: AbortSignal): Promise<Relayout> {
   if (t.laid.notFlat) throw new LayoutRefused(NOT_DRAWN_FLAT[t.laid.notFlat], t.part, true);
   try {
-    return relayoutFrom(t.part, t.part, t.job, t.laid, style, flat);
+    return await inPageTurns(relayingFrom(t.part, t.part, t.job, t.laid, style, flat), signal);
   } catch (e) {
+    if (e instanceof LetGo) throw e;
     // (a structure placed, laid out with an atom on another and its stereochemistry kept: put down so, each such atom marked - the
     //  least-faulty drawing there is, rather than one nobody made, as it came. A drawing on the page is left as it is, as before)
     if (placed && e instanceof OverlapsRefused) return e.change;
@@ -1323,6 +1210,26 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
     ...(given.shaped ? { shaped: given.shaped.flatMap((x) => renumbered(x, atom) ?? []) } : {}),
     ...(given.ends ? { ends: given.ends.flatMap((x) => ((a) => (a ? [{ ...x, atoms: [a[0], a[1]] as const }] : []))(atoms(x.atoms))) } : {}),
   };
+}
+
+/** What `given` says of `part`, some whole pieces of `model`: `givenOnto`, and the faces of its rings bound to a metal. */
+function givenOfPart(given: Given, model: Model, part: Model): Given {
+  const at = placesIn(model.atoms, part.atoms);
+  const faces = given.faces?.flatMap((f) => (at(f.metal) == null ? [] : [{ ...f, metal: at(f.metal)!, ring: f.ring.map((i) => at(i)!) }]));
+  return { ...givenOnto(given, model, part), ...(faces?.length ? { faces } : {}) };
+}
+
+/** The double bonds `open` leaves open that are `part`'s, some whole pieces of `model`. */
+function openOfPart(open: OpenDoubles, model: Model, part: Model): OpenDoubles | undefined {
+  const [atom, bond] = [placesIn(model.atoms, part.atoms), placesIn(model.bonds, part.bonds)];
+  const mine = { straight: open.straight.flatMap((i) => atom(i) ?? []), either: open.either.flatMap((k) => bond(k) ?? []) };
+  return mine.straight.length || mine.either.length ? mine : undefined;
+}
+
+/** The place in `to` of what has a place in `from`, by its number; undefined where `to` does not have it. */
+function placesIn(from: readonly { id: number }[], to: readonly { id: number }[]): (i: number) => number | undefined {
+  const at = new Map(to.map((x, i) => [x.id, i]));
+  return (i) => at.get(from[i]?.id ?? NaN);
 }
 
 /**
@@ -1658,7 +1565,18 @@ export async function cleanUp(
   const { settled, partSettled, laid, alike } = await work()
     .catch((e: unknown) => Promise.reject(signal.aborted ? over() : e))
     .finally(watched.end);
-  const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
+  const each = laid.map((c, i) => (c && alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c));
+  // (the ions of a salt beside each other as they stood, and an ion of one atom with them, where it was asked about: chem/ionsBeside)
+  const inParts = new Set(all.flatMap((part) => part.atoms.map((a) => a.id)));
+  const [lone, there] = [new Set(aroundIds ?? model.atoms.map((a) => a.id)), store.getState().model];
+  const alone = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => (a.charge || a.joined != null) && lone.has(a.id) && !inParts.has(a.id) && !model.bonds.some((b) => b.a === a.id || b.b === a.id || b.endpoints?.includes(a.id)));
+  const ions = ionsBeside(
+    [...wholes.map((part, i) => (stands(part) ? { part, laid: each[i] } : null)), ...alone.map((a) => ({ part: { atoms: [a], bonds: [] }, laid: null }))],
+    ratioAsked(options.shape) != null,
+    store.getState().pluses,
+  );
+  const cleaned = each.flatMap((c, i) => (c ? [{ ...c, change: ions[i] ?? c.change }] : []));
+  const ionsMoved = [...wholes.flatMap((_, i) => (each[i] ? [] : [ions[i]])), ...ions.slice(wholes.length)].filter((c): c is Relayout => !!c);
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
@@ -1678,7 +1596,7 @@ export async function cleanUp(
     store.getState().relayout(
       laidOnFreeIds(
         {
-          change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
+          change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]),
           labels: cleaned.flatMap((c) => c.labels),
           drawnOut: cleaned.flatMap((c) => c.drawnOut),
         },
@@ -1940,7 +1858,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
  * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
  * form is known only from its first layout. `signal`: `From.signal`. A complex keeps by name those of its groups that drawn out would lie on
- * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`).
+ * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`). Two complexes
+ * or more in one model are each laid out so alone, and then set beside each other (./complexesApart): `shows` is asked of each.
  */
 export async function laidOut(
   model: Model,
@@ -1956,6 +1875,15 @@ export async function laidOut(
   if (!model.bonds.length) return model;
   const from: From = { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) };
   if (!model.atoms.some((a) => isMetal(readAs(a)))) return laidOutOnce(model, from, style);
+  // (several complexes at once: each alone, as it is drawn where it comes alone, and then set beside each other - ./complexesApart)
+  const units = unitsApart(model, piecesOf(model));
+  if (units) {
+    const parts = units.map(({ ids }) => {
+      const part = partOf(model, new Set(ids));
+      return { part, said: { given: given && givenOfPart(given, model, part), open: open && openOfPart(open, model, part) } };
+    });
+    return laidApart(model, parts, ({ part, said }) => laidOut(part, style, said.given, said.open, asNew, arranged, unplaced, signal, shows), style, { arranged, unplaced });
+  }
   return fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime);
 }
 
@@ -1966,7 +1894,7 @@ export async function laidOut(
  * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  if (!complexToLay(drawn)) return labelsClearAtMetals(drawn, style);
+  if (!complexToLay(drawn)) return inPageTurns(labelsClearing(drawn, style), signal);
   // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
   const open = arrangementsMarked(drawn).atoms;
   const arranged = new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
@@ -1974,7 +1902,7 @@ export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?:
     if (signal?.aborted) throw e;
     return drawn;
   });
-  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : labelsClearAtMetals(drawn, style);
+  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : inPageTurns(labelsClearing(drawn, style), signal);
 }
 
 /** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */

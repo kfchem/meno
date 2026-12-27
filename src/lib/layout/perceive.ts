@@ -225,7 +225,12 @@ export type DieneRing = {
  * their four-membered ring and each one's rings: `metal` the first, `pair`
  * the second and the bridging atoms. Or six metals in contact as an
  * octahedron (Stryker's reagent's Cu6), `cluster` its corners - `metal`
- * the first - and the atoms bridging its edges.
+ * the first - and the atoms bridging its edges. Or two metals held by four
+ * carboxylates, each O of one on another of the two (Rh2(OAc)4), `lantern`:
+ * the second metal, and each carboxylate by its O on `metal`, its C and its
+ * O on the second. Or two metals held by two carboxylates so, `twice`: the
+ * same of each, and the ring system each metal is in besides (a
+ * palladacycle), by its metal.
  */
 export type MetalUnit = {
   metal: number;
@@ -235,6 +240,8 @@ export type MetalUnit = {
   pair?: { metal: number; bridges: [number, number] };
   /** (`up`: which way is up as the cluster is seen, from the metals below its middle to those above - set when it is laid out) */
   cluster?: { metals: number[]; bridges: number[]; up?: { from: number[]; to: number[] } };
+  lantern?: { metal: number; held: [number, number, number][] };
+  twice?: { metal: number; held: [number, number, number][]; own: Map<number, RingSystem> };
   /**
    * The ring system a metal with a tub is in itself - a chelate's (acac,
    * dppe, bpy) or a diene's bound by two pi systems of its own (nbd) -
@@ -344,6 +351,60 @@ export function perceive(input: LayoutInput): Molecule {
     }
     for (const a of merged.atoms) systemOf[a] = index;
     units.push({ metal: m1, eta: own, dienes: tubs, system: index, pair: { metal: m2, bridges: [r[k + 1], r[(k + 3) % 4]] } });
+  });
+  // two metals and four carboxylates, each on both of them, nothing else in their system
+  systems.forEach((sys, i) => {
+    if (sys.atoms.length !== 14) return;
+    const metals = sys.atoms.filter((a) => drawnRoundMetal.has(input.atoms[a].el));
+    if (metals.length !== 2) return;
+    const [m1, m2] = metals;
+    const held = sys.atoms.flatMap((c): [number, number, number][] => {
+      if (input.atoms[c].el !== "C") return [];
+      const os = neighbours[c].filter((o) => input.atoms[o].el === "O" && neighbours[o].length === 2);
+      const on = (m: number) => os.filter((o) => neighbours[o].includes(m));
+      return os.length === 2 && on(m1).length === 1 && on(m2).length === 1 ? [[on(m1)[0], c, on(m2)[0]]] : [];
+    });
+    if (held.length === 4) units.push({ metal: m1, eta: [], dienes: [], system: i, lantern: { metal: m2, held } });
+  });
+  // two metals and two carboxylates, each on both of them: a ring of the eight, and outside it one ring system on a metal at most, on
+  // that metal alone; or its rings bound face-on, or by two C=C
+  systems.forEach((sys, i) => {
+    const eight = sys.rings.map((x) => rings[x]).filter((r) => r.length === 8 && r.filter((a) => drawnRoundMetal.has(input.atoms[a].el)).length === 2);
+    if (eight.length !== 1) return;
+    const r = eight[0];
+    const k = r.findIndex((a) => drawnRoundMetal.has(input.atoms[a].el));
+    const round = (j: number) => r[(k + j) % 8];
+    const is = (j: number, el: string) => input.atoms[round(j)].el === el;
+    if (!drawnRoundMetal.has(input.atoms[round(4)].el) || ![1, 3, 5, 7].every((j) => is(j, "O") && neighbours[round(j)].length === 2) || !is(2, "C") || !is(6, "C")) return;
+    const rest = new Set(sys.atoms.filter((a) => !r.includes(a)));
+    const metals = [round(0), round(4)].sort((p, q) => p - q);
+    const own = new Map<number, RingSystem>();
+    for (const m of metals) {
+      const atoms = [m];
+      for (let h = 0; h < atoms.length; h++) for (const b of neighbours[atoms[h]]) if (rest.delete(b)) atoms.push(b);
+      if (atoms.length > 1) own.set(m, { atoms, rings: sys.rings.filter((x) => rings[x] !== r && rings[x].every((a) => atoms.includes(a))) });
+    }
+    // (every other ring on one metal, and none on what a carboxylate carries)
+    if (rest.size || [...own.values()].reduce((n, s) => n + s.rings.length, 0) !== sys.rings.length - 1) return;
+    // (one ring system on a metal, not two that meet there)
+    const inside = new Set(r);
+    for (const [m, s] of own) {
+      const near = neighbours[m].filter((b) => !inside.has(b) && s.atoms.includes(b));
+      if (s.rings.some((x) => rings[x].includes(m) && !near.every((b) => rings[x].includes(b))) || eta.some((e) => e.metal === m) || dienes.some((d) => d.metal === m)) return;
+    }
+    const held = [[1, 2, 3], [7, 6, 5]].map((at): [number, number, number] => {
+      const [p, c, q] = at.map(round);
+      return round(0) === metals[0] ? [p, c, q] : [q, c, p];
+    });
+    const parts = [...eta, ...dienes].filter((e) => metals.includes(e.metal));
+    for (const e of parts) {
+      sys.atoms.push(...e.atoms);
+      sys.rings.push(...systems[e.system].rings);
+      systems[e.system] = { atoms: [], rings: [] };
+      e.system = i;
+      for (const a of e.atoms) systemOf[a] = i;
+    }
+    units.push({ metal: metals[0], eta: eta.filter((e) => metals.includes(e.metal)), dienes: dienes.filter((d) => metals.includes(d.metal)), system: i, twice: { metal: metals[1], held: held.sort((p, q) => p[1] - q[1]), own } });
   });
   // six metals each in contact with four of the others - an octahedron -
   // and atoms each bridging two of them, nothing else in their system

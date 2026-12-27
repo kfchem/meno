@@ -415,8 +415,8 @@ describe("a pi system bound to a metal that makes no ring", () => {
     }
   });
 
-  it("draws an alkene's C=C square to the metal's bond, a bond from the metal (Pd2(dba)3's)", () => {
-    const pd = laid("Pd2(dba)3");
+  it("draws an alkene's C=C square to the metal's bond, a bond from the metal (Pd(dba)2's)", () => {
+    const pd = laid("Pd(dba)2");
     const close = pd.bonds.filter((b) => b.endpoints && b.endpoints.length === 2 && dist(pd, b.a1, b.a2) < 1.2);
     expect(close.length).toBeGreaterThanOrEqual(2);
     for (const b of close) expect(angleAt(pd, b.a2, b.a1, b.endpoints![0])).toBeCloseTo(90, 0);

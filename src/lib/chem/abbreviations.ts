@@ -362,11 +362,13 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
     const bonds: GroupStructure["bonds"] = [];
     const names: string[] = [];
     const axes: NonNullable<GroupStructure["axes"]> = [];
+    let untold = false;
     const counted = countedPieces(pieces);
     if (!counted) return null;
     for (const { label: one, count } of counted) {
       const s = moleculeOf(one);
       if (!s) return null;
+      untold ||= !!s.untold;
       for (let k = 0; k < count; k++) {
         const at = atoms.length;
         atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at)));
@@ -377,7 +379,7 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
       }
       names.push(`${count === 1 ? "" : `${count} `}${abbreviationOf(one)?.name ?? one}`);
     }
-    return { atoms, bonds, attach: [], ...(axes.length ? { axes } : {}), name: names.join(" · ") };
+    return { atoms, bonds, attach: [], ...(axes.length ? { axes } : {}), ...(untold ? { untold } : {}), name: names.join(" · ") };
   }
   const ion = ionStructure(label);
   if (ion) return ion;

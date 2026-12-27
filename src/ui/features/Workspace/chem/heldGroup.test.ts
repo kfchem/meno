@@ -21,6 +21,7 @@ import { compoundNumbers } from "../utils/compoundNumbers";
 import { bondAs, readMarks } from "../utils/figures";
 import { EITHER_SAID } from "../utils/layoutMarks";
 import { drawnHash } from "../workflow/entries";
+import { useNotices } from "../../../notices";
 import { cleanUp, partOf } from "./cleanUp";
 import { unsureOf } from "./drawing";
 import { drawnSmiles } from "./drawnSmiles";
@@ -1452,6 +1453,71 @@ describe("an act and its opposite, on every kind of page with labels", () => {
     expect(made).toBeGreaterThan(140);
     expect(refused).toBeLessThan(made / 10);
   }, 60_000);
+});
+
+/** A part turned over that a group under a label could then not say what it said in any place (./heldGroup `heldTurnedSaying`): not made, and said. */
+describe("a part of a structure not turned over for a group under a label", () => {
+  const opens = async (smiles: string, groups: number[][]) => {
+    const drawn = drawnOf({ smiles });
+    const points = (inside: number[]) => {
+      const ids = new Set(inside.map((i) => drawn.atoms[i].id));
+      return inside.filter((i) => drawn.bonds.some((b) => ids.has(b.a) !== ids.has(b.b) && (b.a === drawn.atoms[i].id || b.b === drawn.atoms[i].id)));
+    };
+    return opened(blockOf(drawn, groups.map((inside, k) => ({ inside, label: `L${k}`, points: points(inside) })), { v3: true }));
+  };
+  const over = (m: Model, atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
+    const p = page(m);
+    useNotices.setState({ notices: [] });
+    p.store.setState({ sel: { atoms: new Set(atoms), bonds: new Set(m.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id)) } });
+    p.g().turnSelectionOver(axis);
+    return { p, told: useNotices.getState().notices };
+  };
+
+  it.each<[string, number[][], number, number]>([
+    ["CC/C(C)=C(/C)CC", [[2, 3]], 0, 8],
+    ["CC/C(C)=C(/C)CC", [[2, 3]], -4, 0],
+    ["CC/C(C)=C(/C)CC", [[2, 3], [4, 5]], 4, 13],
+    ["OCC/C=N/N=C/CCF", [[1, 2, 3], [4, 5], [6, 7, 8]], 4, 5],
+  ])("%s, %j under labels, left in line %d degrees off: at most %d turn-overs not made, each said, and made with the groups drawn out", async (smiles, groups, off, most) => {
+    const { model: held } = leftInLineOf(await opens(smiles, groups), off);
+    const ids = held.atoms.map((a) => a.id);
+    let not = 0;
+    for (let some = 1; some < (1 << ids.length) - 1; some++) {
+      const atoms = new Set(ids.filter((_, i) => some & (1 << i)));
+      if (atoms.size < 2) continue;
+      for (const axis of ["vertical", "horizontal"] as const) {
+        // (atoms one above another turned over left to right are where they were)
+        const on = held.atoms.flatMap((a) => (atoms.has(a.id) ? [axis === "vertical" ? a.x : a.y] : []));
+        if (Math.max(...on) - Math.min(...on) < 1e-6) continue;
+        const { p, told } = over(held, atoms, axis);
+        const what = `${[...atoms]} ${axis}`;
+        expect(told.map((n) => n.title), what).toEqual(p.model() === held ? ["Not turned over"] : []);
+        if (p.model() !== held) continue;
+        not++;
+        const labels = held.atoms.filter((a) => a.abbrev);
+        for (const l of labels) expect(told[0].text, what).toContain(l.el);
+        // (the way out it names)
+        for (const l of labels) p.g().expandAbbreviation(l.id);
+        const drawnOut = p.model();
+        expect(over(drawnOut, atoms, axis).p.model(), `${what}, drawn out`).not.toBe(drawnOut);
+      }
+    }
+    expect(not).toBeLessThanOrEqual(most);
+  });
+
+  it("names the labels, and a conversation's turn says nothing on the page", async () => {
+    const { model: held } = leftInLineOf(await opens("CC/C(C)=C(/C)CC", [[2, 3], [4, 5]]), 4);
+    const [l0, l1] = held.atoms.filter((a) => a.abbrev).map((a) => a.id);
+    const { p, told } = over(held, new Set([held.atoms[1].id, l0, l1]), "horizontal");
+    expect(p.model()).toBe(held);
+    expect(told.map((n) => n.text)).toEqual([
+      "With only this part turned over, a double bond or a centre at L0 and L1 would no longer be what it is. Expand abbreviation on L0 and L1 draws them out; the part can then be turned over.",
+    ]);
+    useNotices.setState({ notices: [] });
+    p.g().turnOver(new Set([held.atoms[1].id, l0, l1]), "horizontal");
+    expect(p.model()).toBe(held);
+    expect(useNotices.getState().notices).toEqual([]);
+  });
 });
 
 /** What a move leaves on a double bond in line with a neighbour (./heldGroup `inLineMarked`): how long it stays, what it says and to whom. */

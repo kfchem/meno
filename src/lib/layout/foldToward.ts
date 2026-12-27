@@ -10,8 +10,8 @@
 import { canonicalRanks, reordered, restored, walkOrder } from "./canonical";
 import { measureLaidOut, withLabelsRead, type Layout2D } from "./engine";
 import type { Point } from "./geometry";
-import { SCORE_WEIGHTS, type LayoutMetrics } from "./metrics";
-import { isName, nameBox } from "./names";
+import { hydrogenRunsInto, hydrogensMeet, hydrogenWritten, pointToSegment, SCORE_WEIGHTS, type LayoutMetrics } from "./metrics";
+import { hydrogenSpot, isName, nameBox } from "./names";
 import { isMetal, key, perceive, type LayoutInput, type Molecule } from "./perceive";
 import { readStereo, sameConfiguration } from "./drawn";
 import { drawnOf, turnedDoubleBonds } from "./readBack";
@@ -64,6 +64,8 @@ const WORK = 200_000;
 const WORK_MOST = 60e6;
 /** How many of the best drawings are measured as finished drawings. */
 const MEASURED = 24;
+/** And, looked for a second time, how many of them without a fault are chosen among: the time a second search takes is saved here. */
+const CHOSEN_AMONG = 6;
 
 /** The natural logarithm, by plain arithmetic: the same in every engine. */
 function ln(v: number): number {
@@ -160,25 +162,29 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
   //  which may still be turned in its plane, as nothing else of these is)
   const held = kept.map((k, a) => k || inDepth(a));
   const stands = inSpace(laid) || kept.some((k) => k);
-  const search = searchOf(mol, beside.map((h) => h.on), x, y, held, stands, asked);
+  const search = searchOf(mol, beside.map((h) => h.on), m, x, y, held, stands, asked);
   const plain = search.start;
   const r0 = search.shapeOf(plain);
   if (r0.off <= AT_IT && !asked.way) return laid;
-  const found = search.run();
+  let found = search.run();
   const before = measureLaidOut(input, laid);
   const faults = (k: LayoutMetrics) => [k.overlaps, k.crossings, k.wrongDoubles, k.clashes, k.misshapenRings, k.hydrogensInTheWay, k.crowdedLabels];
   const most = faults(before);
   // (and no two atoms nearer each other than a bond is long, or than the nearest two were)
   const room = Math.min(1, nearest(mol, laid));
-  /** The best of `found`, the least cost first, that has no fault more than the drawing had and reads as it does. */
-  const bestOf = (found: readonly State[]) => {
+  /**
+   * The best of `found`, the least cost first, that has no fault more than the drawing had and reads as it does. `clearOnly`: none finished and
+   * measured that has a label's H in the way as it lies, which costs little to see and a finished drawing much.
+   */
+  const bestOf = (found: readonly State[], clearOnly: boolean) => {
     const drawn: { s: State; out: Layout2D; cost: number }[] = [];
     let measured = 0;
     for (const s of found) {
       const off = search.shapeOf(s).off;
       if (search.moved(s) ? r0.off - off < (s.folds ? NEARER : NEARER_TURNED) : r0.off > THERE) continue;
       if (measured++ >= MEASURED) break;
-      if (drawn.length && s.cost > drawn[0].cost + 0.15) break;
+      if (drawn.length && (s.cost > drawn[0].cost + 0.15 || (!clearOnly && drawn.length >= CHOSEN_AMONG))) break;
+      if (clearOnly && search.inTheWay(s, s.turn, s.flip) > Math.max(search.inWay0, before.hydrogensInTheWay)) continue;
       const out = withLabelsRead(input, drawnAs(mol, laid, s, search.folds, m));
       const now = measureLaidOut(input, out);
       if (faults(now).some((c, k) => c > most[k] + 1e-9) || nearest(mol, out) < room - 1e-6) continue;
@@ -188,7 +194,13 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
     drawn.sort((p, q) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6));
     return drawn.find((d) => readsAs(input, laid, d.out));
   };
-  const best = bestOf(found);
+  let best = bestOf(found, true);
+  const again = !best && r0.off > THERE;
+  if (again) {
+    // (the best may all have one H of a label in the way, which a further fold clears: looked for once more with that weighed too)
+    found = search.run(true);
+    best = bestOf(found, false);
+  }
   // (one that lies the way asked already - wide, asked wide, whether less so or more -, by more than an outline taken for square: as it is)
   const lies = ln(r0.w / r0.h) * Math.sign(asked.w - asked.h) > AT_IT;
   if (!best) return r0.off <= THERE || lies ? drawnAs(mol, laid, plain, search.folds, m) : null;
@@ -197,7 +209,7 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
   //  round; or else what comes nearest to that)
   const turned = search.turnedToRead(found);
   const near = Math.max(THERE, search.shapeOf(best.s).off);
-  return (bestOf(turned.filter((s) => search.moved(s) && search.readsAsText(s) && search.shapeOf(s).off <= near)) ?? bestOf(turned) ?? best).out;
+  return (bestOf(turned.filter((s) => search.moved(s) && search.readsAsText(s) && search.shapeOf(s).off <= near), !again) ?? bestOf(turned, !again) ?? best).out;
 }
 
 /** The drawing `s` made of `laid`: each atom and drawn H where it is, a centre turned over an odd number of times with its wedges and hashes exchanged, the whole turned, and turned over. */
@@ -274,7 +286,7 @@ function acylBond(mol: Molecule, a: number, b: number): boolean {
   return carbonyl(a, b) || carbonyl(b, a);
 }
 
-function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Float64Array, held: readonly boolean[], stands: boolean, asked: ShapeAsked) {
+function searchOf(mol: Molecule, on: readonly number[], drawn: number, x0: Float64Array, y0: Float64Array, held: readonly boolean[], stands: boolean, asked: ShapeAsked) {
   const { n } = mol;
   const m = x0.length;
   // the part that stays as it lies: what is held, else the largest ring system, else the end of the longest chain further left
@@ -343,6 +355,37 @@ function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Fl
   const tooNear = (c: number) => {
     const [tight, tight0] = [Math.floor(c / TIGHT), Math.floor(near0 / TIGHT)];
     return Math.max(0, c - tight * TIGHT - (near0 - tight0 * TIGHT)) + Math.max(0, tight - tight0);
+  };
+  const lettered = mol.el.flatMap((el, a) => (el !== "C" && mol.hs[a] && mol.neighbours[a].length ? [a] : []));
+  // (the atoms, then the H's drawn as atoms - `drawn` of them all, before the H's lettered -, and what joins them)
+  const joined = [...mol.bonds.map(({ a, b }) => [a, b] as const), ...on.slice(0, drawn - n).map((a, k) => [a, n + k] as const)];
+  /**
+   * How many labels' H's run into another label, its H, a vertex or a bond, the whole turned as it is to lie, and turned over: a label stays upright, so that a
+   * quarter turn sets side by side two that stood one over the other (as metrics `hydrogensInTheWay` counts them in the finished drawing).
+   */
+  const inTheWay = (s: { x: Float64Array; y: Float64Array }, turn: number, flip: Flip = AS_IS) => {
+    const [c, d] = turn === 0 ? [1, 0] : turn === -Math.PI / 2 ? [0, -1] : [ownMath.cos(turn), ownMath.sin(turn)];
+    const x = Float64Array.from({ length: drawn }, (_, i) => flip.x * (s.x[i] * c - s.y[i] * d));
+    const y = Float64Array.from({ length: drawn }, (_, i) => flip.y * (s.x[i] * d + s.y[i] * c));
+    const spots = lettered.map((a) => {
+      const ways = mol.neighbours[a].map((b) => {
+        const l = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+        return { x: (x[b] - x[a]) / l, y: (y[b] - y[a]) / l };
+      });
+      const w = hydrogenWritten(hydrogenSpot(ways), mol.hs[a]);
+      return { a, x: x[a] + w.x, y: y[a] + w.y, count: w.count };
+    });
+    return spots.filter((h, i) => {
+      for (let b = 0; b < drawn; b++) {
+        if (b !== h.a && hydrogenRunsInto({ x: x[b] - h.x, y: y[b] - h.y }, b >= n || mol.el[b] !== "C" || !!mol.charge[b], h.count)) return true;
+      }
+      if (spots.some((o, j) => j > i && hydrogensMeet(h, o))) return true;
+      return joined.some(([p, q]) => {
+        // (far off: most are)
+        if (p === h.a || q === h.a || Math.abs(x[p] - h.x) > 1.4 || Math.abs(y[p] - h.y) > 1.4) return false;
+        return pointToSegment(h.x, h.y, x[p], y[p], x[q], y[q]) < 0.3;
+      });
+    }).length;
   };
   // the stretches of four bonds in no ring: straight, each says which way its chain runs
   const four: [number, number][] = [];
@@ -503,7 +546,9 @@ function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Fl
   const better = (p: State, q: State) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6) || (p.seen < q.seen ? -1 : 1);
   const cheapest = (p: State, q: State) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6) || p.folds - q.folds || (p.seen < q.seen ? -1 : 1);
   const most = Math.min(WORK * n, WORK_MOST);
-  const run = (): State[] => {
+  const inWay0 = inTheWay(base, start0);
+  /** The drawings folds lead to, the least cost first; `lettersToo`: each weighed besides with its labels' H's that run into something. */
+  const run = (lettersToo = false): State[] => {
     const seen = new Set([start.seen]);
     const clean: State[] = [{ ...start, ...costed(base) }];
     let beam: State[] = [start];
@@ -546,7 +591,13 @@ function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Fl
         if ((costs.length === BEAM && s.cost > costs[BEAM - 1]) || work >= most) break;
         work += by.side.length * by.rest.length;
         s.near = from.near - (from.near ? near(from, by) : 0) + near(s, by);
-        s.cost += NEAR * tooNear(s.near);
+        const close = tooNear(s.near);
+        s.cost += NEAR * close;
+        // (as much as two atoms too near each other: folded on, or away)
+        if (lettersToo && !close) {
+          s.cost += NEAR * Math.max(0, inTheWay(s, s.turn) - inWay0);
+          work += lettered.length * n;
+        }
         looked.push(s);
         let at = costs.length;
         while (at && costs[at - 1] > s.cost) at--;
@@ -563,7 +614,7 @@ function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Fl
     }
     return clean.sort(cheapest);
   };
-  return { folds, start, run, shapeOf, moved, readsAsText, turnedToRead };
+  return { inTheWay, inWay0, folds, start, run, shapeOf, moved, readsAsText, turnedToRead };
 }
 
 /** Whether two of a drawing's atoms - those of `mol`, then the H's drawn, each on the atom `on` gives - are three bonds or more apart. */

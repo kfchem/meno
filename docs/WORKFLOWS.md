@@ -539,8 +539,8 @@ the step's options do not keep sets it aside:
   a dot are two, and an adduct (BF3 and OEt2, BH3 and THF, CuBr and SMe2 with a
   dot) is two as well, set aside unless parts are kept. A formula of several
   metals written as one compound or one ion (Rh2(OAc)4, Al2Me6, Li4Me4, the
-  anion Al2Cl7) is one, a main-group metal's too: it does not say which ligands
-  hold the metals together, so their electrons are counted together. A salt is
+  anion Al2Cl7) is one, a main-group metal's too: where it does not say which
+  ligands hold the metals together, their electrons are counted together. A salt is
   told from such a compound by its cations, each a part: ions the formula is
   read as (K2CO3, LiAlH4); Na, K, Rb and Cs always, and Li bonded to no carbon
   and no pi ligand; and a metal of group 1 or 2 beside one of a later group
@@ -4727,6 +4727,10 @@ C=N. Those two are one compound. A hydrogen on either of the carbon's
 other nitrogens moves to the imine nitrogen, and the double bond moves
 with it, so the two "isomers" interconvert. Its E/Z is no configuration
 of its own, and Meno never chooses one for it.
+
+(The same rule holds for the C=O of a carboxylate whose two O are each on a
+metal, as in Cu2(OAc)4: which O is written double is a way of writing it. It
+is never drawn as open, and nothing is said of it.)
 
 - **Which C=N** (Meno's, lib/chem/perception/stereo/movingCN `movingCN`, on its own
   graph of the structure), as the InChI Technical

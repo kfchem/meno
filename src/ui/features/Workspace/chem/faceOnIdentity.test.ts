@@ -191,7 +191,7 @@ describe("what stays apart, where a ligand is bound face-on", () => {
 describe("the kept drawings of complexes", () => {
   it("are one structure by lines and by middles, each in six orders of its atoms", { timeout: 120_000 }, async () => {
     const bound = [...(await complexesKept()).values()].map((k) => ({ name: k.name, m: unpacked(k) })).filter(({ m }) => m.bonds.some((b) => b.endpoints?.length));
-    expect(bound.length).toBe(9);
+    expect(bound.length).toBe(8);
     for (const { name, m } of bound) one({ [`${name}, as kept`]: m, [`${name}, by lines`]: byLines(m), [`${name}, by middles again`]: byMiddles(byLines(m), linedFaceOn(byLines(m))) }, 6);
   });
 });

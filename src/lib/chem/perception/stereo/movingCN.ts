@@ -3,6 +3,7 @@
  * it is, not by what is alike round it - moved here from lib/chem/stereoOpen, which re-exports it, unchanged but for its count of
  * hydrogens, the core's one count, ../hydrogens `hydrogenCounts`).
  */
+import { drawnRoundMetal } from "../elements";
 import { flatRingAtoms } from "../flatRings";
 import { hydrogenCounts } from "../hydrogens";
 import { smallestRings } from "../rings";
@@ -20,6 +21,7 @@ export const MOVING_CN = {
   shift: "its double bond moves with a hydrogen on an N, O or S beside it (an amidine, a guanidine, an imidic acid)",
   nh: "its N carries a hydrogen",
   cation: "an amidinium or guanidinium bond, shared with the N beside it",
+  carboxylate: "a carboxylate's, shared by its two O, each on a metal",
 } as const;
 export type MovingWhy = keyof typeof MOVING_CN;
 
@@ -47,10 +49,15 @@ function hydrogensWithAtoms(atoms: readonly MovingAtom[], bonds: readonly Moving
  * whose N bears a carbon, an oxime and a hydrazone keep theirs. A C=N in a
  * ring held flat (lib/chem/conformersSought `flatRingAtoms`: a pyridine's,
  * an imidazole's) is no double bond of its own.
+ *
+ * And, by the same rule, a carboxylate's C=O whose two O are each bonded to
+ * a metal (Cu2(OAc)4's, held by no bond between its metals): which of the
+ * two is written double is a way of writing it, and neither has a side.
  */
 export function movingCN(atoms: readonly MovingAtom[], bonds: readonly MovingBond[]): Map<number, MovingWhy> {
+  const out = carboxylatesOnMetals(atoms, bonds);
   // (none, and no ring is sought: of a sheet of three hundred atoms it takes as long as all else read of it)
-  if (!bonds.some((b) => b.order === 2 && [atoms[b.a]?.el, atoms[b.b]?.el].sort().join() === "C,N")) return new Map();
+  if (!bonds.some((b) => b.order === 2 && [atoms[b.a]?.el, atoms[b.b]?.el].sort().join() === "C,N")) return out;
   const hs = hydrogensWithAtoms(atoms, bonds);
   const around: number[][] = atoms.map(() => []);
   for (const b of bonds) {
@@ -60,7 +67,6 @@ export function movingCN(atoms: readonly MovingAtom[], bonds: readonly MovingBon
   const rings = smallestRings(atoms.length, bonds.map((b) => [b.a, b.b] as const));
   const flat = flatRingAtoms(atoms, bonds, rings);
   const inFlatRing = (x: number, y: number) => rings.some((r) => r.includes(x) && r.includes(y) && r.every((k) => flat.has(k)));
-  const out = new Map<number, MovingWhy>();
   bonds.forEach((b, k) => {
     if (b.order !== 2) return;
     const [x, y] = [atoms[b.a], atoms[b.b]];
@@ -70,6 +76,20 @@ export function movingCN(atoms: readonly MovingAtom[], bonds: readonly MovingBon
     if (others.some((j) => ["N", "O", "S"].includes(atoms[j].el) && hs[j] > 0)) out.set(k, "shift");
     else if (hs[n] > 0) out.set(k, "nh");
     else if ((atoms[n].charge ?? 0) > 0 && others.some((j) => atoms[j].el === "N" && !(atoms[j].charge ?? 0) && !flat.has(j))) out.set(k, "cation");
+  });
+  return out;
+}
+
+/** The C=O of each carboxylate whose two O are each bonded to a metal, by bond index. */
+function carboxylatesOnMetals(atoms: readonly MovingAtom[], bonds: readonly MovingBond[]): Map<number, MovingWhy> {
+  const out = new Map<number, MovingWhy>();
+  const onMetal = new Set(bonds.flatMap((b) => ([[b.a, b.b], [b.b, b.a]] as const).flatMap(([o, m]) => (atoms[o]?.el === "O" && atoms[m] && drawnRoundMetal.has(atoms[m].el) ? [o] : []))));
+  if (!onMetal.size) return out;
+  bonds.forEach((b, k) => {
+    if (b.order !== 2) return;
+    const [c, o] = atoms[b.a]?.el === "C" ? [b.a, b.b] : [b.b, b.a];
+    if (atoms[c]?.el !== "C" || !onMetal.has(o)) return;
+    if (bonds.some((d) => d !== b && ((d.a === c && onMetal.has(d.b)) || (d.b === c && onMetal.has(d.a))))) out.set(k, "carboxylate");
   });
   return out;
 }

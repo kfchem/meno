@@ -18,8 +18,15 @@ import { smilesToCopy } from "./drawnSmiles";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { labelsDrawnOut } from "./identityOf";
-import { labelsClearAtMetals } from "./labelsAtMetals";
+import { labelsClearAtMetals, labelsClearing } from "./labelsAtMetals";
 import { measured } from "../../../../testing/timeouts";
+
+/** How many times a drawing was judged for labels landing in one another (lib/layout/labelsRead), since it was last set to nought. */
+const judged = vi.hoisted(() => ({ n: 0 }));
+vi.mock("../../../../lib/layout/labelsRead", async (real) => {
+  const read = await real<typeof import("../../../../lib/layout/labelsRead")>();
+  return { ...read, labelsLandingIn: (...of: Parameters<typeof read.labelsLandingIn>) => (judged.n++, read.labelsLandingIn(...of)) };
+});
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -161,6 +168,22 @@ describe("a ligand set where there is room", () => {
     const moved = m.atoms.filter((a, i) => a.x !== crowded.atoms[i].x || a.y !== crowded.atoms[i].y);
     expect(moved.length).toBe(1);
     expect(Math.hypot(moved[0].x, moved[0].y)).toBeCloseTo(L, 9);
+  });
+  it("goes a step at a time, each a drawing judged in one style, to the same drawing", () => {
+    const steps = labelsClearing(crowded, MENO);
+    let [n, longest] = [0, 0];
+    for (;;) {
+      judged.n = 0;
+      const step = steps.next();
+      longest = Math.max(longest, judged.n);
+      if (step.done) {
+        expect(step.value).toEqual(labelsClearAtMetals(crowded, MENO));
+        break;
+      }
+      n++;
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(longest).toBe(1);
   });
   it("not where nothing may move, nor at a metal drawn in space or with a wedge on it", () => {
     expect(labelsClearAtMetals(crowded, MENO, true).atoms.map((a) => [a.x, a.y])).toEqual(crowded.atoms.map((a) => [a.x, a.y]));

@@ -458,9 +458,21 @@ metal. A part of several metals with an oxo not marked μ is not
 read (Re2O7: which O bridge, the formula does not say). A ligand in
 brackets may have its descriptor: RuCl[(S,S)-TsDPEN](p-cymene),
 RuCl2[(S)-BINAP][(S,S)-DPEN]. Where one part
-has several metals - Pd2(dba)3 - the ligands are shared among them in
-turn: which bridge them, a formula does not say, unless it marks one with
-μ (IUPAC's mark for a bridging ligand): a bridging ligand's donors are
+has several metals, how they are held together is taken from what is known
+of the compound: four carboxylates and two metals of the kinds that make
+such compounds - Mo2(OAc)4, Cr2(OAc)4(H2O)2, Rh2(OAc)4, Cu2(OAc)4(H2O)2,
+and [Rh(OAc)2]2, the same written otherwise - each carboxylate on both
+metals, with a quadruple bond between two Mo or Cr, a single one between
+two Rh and none between two Cu; the halides Al2X6, Ga2X6, Fe2Cl6 and
+Au2Cl6, two of them on both metals; Mn2(CO)10, Tc2(CO)10 and Re2(CO)10,
+two M(CO)5 joined by a bond. A part of one metal made twice is bridged by
+its halide, [Rh(cod)Cl]2, or by its carboxylate, each on both metals by
+one O each: [Pd(OAc)(ppy)]2, [Rh(cod)(OAc)]2. Of any other - Pd2(dba)3, Fe3(CO)12,
+Pd3(OAc)6, Ru2(OAc)4Cl - a formula does not say which ligands bridge: its
+ligands are shared among the metals in turn to count its atoms and
+electrons by, and it stays a label, its formula known, never drawn out as
+so many compounds nor written into a file as them. Unless it marks one
+with μ (IUPAC's mark for a bridging ligand): a bridging ligand's donors are
 bound to the metals in turn - Karstedt's Pt2(dvtms)2(μ-dvtms) - and a
 bridging halide or group to each of them. A part of one metal with a
 halide or a group on it, in brackets and made twice with no counter-anion

@@ -32,6 +32,8 @@ export type DrawnLayout = {
   letters?: Letters;
   /** What of the drawing is on each level of the page (docs/EDITOR-2D.md, *Front and back*), from the back: all of it on 0, till something is brought to the front. */
   levels?: readonly DrawnLevel[];
+  /** While a drawing of many structures is on its way from one shape to another, both laid out already (utils/layoutOnWay): that way, a new one as one begins. */
+  way?: object;
 };
 
 /** What of the drawing is on one level of the page: its atoms and bonds the whole drawing's, its layout that of the structures there. */

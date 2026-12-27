@@ -2709,7 +2709,10 @@ interface does under the press, its wider shadow drawn in to half.
   readable), and for a double bond or an axis turned in part, the move is
   as it is and the note says what changed. Nothing is turned over where a
   group held under its label could then not say it in any place (*A group
-  held under its label*, below). Turn over with
+  held under its label*, below), and a notice says so: "Not turned over",
+  the labels of that structure's groups, and that *Expand abbreviation*
+  draws them out, after which the part turns over as drawn atoms do. A
+  conversation is answered "It could not be turned". Turn over with
   one atom, or one bond - alone, or with its two atoms - selected (the
   menu of the page beside it) turns over the whole structure it is in,
   about that structure's middle, the selection kept as it was: an atom
@@ -4197,7 +4200,10 @@ All hover-based, as above.
       that, Meno says "A structure drawn alike across the arrow does not
       keep the shape asked for." The
       structure stays about its own middle and eases into place, one undo
-      step; what is tied to its atoms goes with them. A drawing that has the
+      step; what is tied to its atoms goes with them. Of a salt, the largest
+      ion stays so, and each of the others is set as far from it as it stood,
+      on the side it was on, so that no gap is left where a chain was long
+      (`chem/ionsBeside`; calcium palmitate *Square*). A drawing that has the
       shape already, or lies that way and comes no nearer (tetracene
       *Wide*), is drawn as *As it comes* draws it; any other that
       comes no nearer (benzene *Wide*) is left as it is on the page, and
@@ -6542,7 +6548,11 @@ All hover-based, as above.
       its charge and spin those of all its parts;
     - an atom map's side.
   - **What takes it in pieces:** Clean-up lays out each piece as it is, and
-    the parts keep where they stand.
+    the parts keep where they stand - but where one, laid out, comes to lie
+    on another, and under *Shape*: there each is set as far from the largest
+    as it stood (`chem/ionsBeside`). So are the ions of a salt nobody made
+    one structure: charged pieces of both signs, their charges together
+    none, each within three bonds of another, no plus sign between them.
   - **How the number is kept true.** It is saved with the workspace. A
     number left on one piece only, after a delete or as read from a file, is
     dropped.
@@ -7532,7 +7542,9 @@ lipids each have their own way of being drawn, which it should know.
        it says what it said. A part of a drawing turned over is such a move
        (`heldTurnedSaying`): a double bond says what the page shows of it,
        a centre and an axis what they said, and turned over once more all
-       is as it was.
+       is as it was. Turned over, a group that says it in none of the ways a
+       drag tries is tried in the turns between them too, by 15 degrees:
+       refused, the part is not turned over at all.
      - Where a move leaves the page showing no side of a double bond at
        a label's group - a bond in line with it, within 10 degrees, or
        both groups of an end on one side of it - every reader has it as

@@ -444,10 +444,10 @@ type Over = { atoms: ReadonlySet<number>; axis: "vertical" | "horizontal" };
 /**
  * `after` - `before` with the atoms `over` turned over - with each held group saying what it is to: its centres and axes what they said, as
  * the turn keeps those drawn; a double bond the other, where the page shows an odd number of its ends changing sides, as after any move
- * (`sightOf`). So turned over once more it says again what it said. A structure turned over whole says what it said as it is. Null where a
- * group can say it in no place.
+ * (`sightOf`). So turned over once more it says again what it said. A structure turned over whole says what it said as it is. Where a
+ * group can say it in no place, `heldBy`: the labels of the groups of that structure.
  */
-export function heldTurnedSaying<M extends Model>(before: Model, after: M, over: Over): M | null {
+export function heldTurnedSaying<M extends Model>(before: Model, after: M, over: Over): M | { heldBy: string[] } {
   const groups = new Map<number, AbbreviationStructure>();
   const outer = new Map<number, WedgeChange>();
   const parts = redrawn(before, after);
@@ -457,10 +457,10 @@ export function heldTurnedSaying<M extends Model>(before: Model, after: M, over:
     const whole = part.was.atoms.every((a) => over.atoms.has(a.id));
     if (whole && !part.was.bonds.some(leftInLine)) continue;
     const [own, wedges] = [new Map<number, AbbreviationStructure>(), new Map<number, WedgeChange>()];
-    if (heldPut(part, own, wedges, sightOf(part, over))) {
+    if (heldPut(part, own, wedges, { ...sightOf(part, over), finer: true })) {
       own.forEach((g, id) => groups.set(id, g));
       wedges.forEach((w, id) => outer.set(id, w));
-    } else if (!whole) return null;
+    } else if (!whole) return { heldBy: part.was.atoms.flatMap((a) => (part.ids.has(a.id) ? [a.el] : [])) };
   }
   return inLineMarked(parts, withGroupsPut(after, groups, outer), over.atoms);
 }
@@ -738,6 +738,8 @@ type Sight = {
   beyond: (id: number) => readonly Beyond[];
   /** Whether the page itself, its labels read as atoms, has an end of a double bond another bond in line with it, or two to one side of it. */
   unclear: (end: number) => boolean;
+  /** Whether a group that says it in none of the ways a move tries is tried in the turns between them too (`BETWEEN_TURNS`). */
+  finer?: true;
 };
 
 /** The atom of a group left by several that its label stands at: the one of them nearest it - of two as near, the one its first bond leaves by. */
@@ -1256,7 +1258,7 @@ function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, oute
     const waiting = new Set(sight?.keeps ? turns.slice(k + 1).flatMap((ids) => [...ids].flatMap((id) => now.groups.get(id)!.atoms)) : []);
     const rest = settled.size ? new Map<number, Placed>(drawn([...settled]).atoms.map((a) => [a.id, a])) : lies;
     const keeps = (id: number) => sight?.keeps && ((to: ReadonlyMap<number, Placed>) => sight.keeps!(id, (p) => to.get(p) ?? rest.get(p)!, waiting));
-    const trying = new Map([...turn].map((id) => [id, waysTried(now, now.groups.get(id)!, from.groups.get(id)!, lies, keeps(id), sight?.beyond?.(id))] as const));
+    const trying = new Map([...turn].map((id) => [id, waysTried(now, now.groups.get(id)!, from.groups.get(id)!, lies, keeps(id), sight?.beyond?.(id), sight?.finer)] as const));
     const at = new Map<number, Tried>();
     const told = (id: number, step: IteratorResult<Tried, Tried | null>) => {
       if (!step.done) return void at.set(id, step.value);
@@ -1354,11 +1356,11 @@ function inTurns({ model, groups }: HeldDrawnOut, moved: boolean): Set<number>[]
  * double bond another bond in line with it, or two to one side of it, where a reader by the places alone may find no side or the other
  * (`clearEnds`); an atom of the group on one beside its label - is taken only where none of the next few says it better.
  */
-function* waysTried(now: HeldDrawnOut, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, keeps?: (to: ReadonlyMap<number, Placed>) => boolean, beyond?: readonly Beyond[]): Generator<Tried, Tried | null, { it: Model; left: Difference[]; poor: boolean }> {
+function* waysTried(now: HeldDrawnOut, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, keeps?: (to: ReadonlyMap<number, Placed>) => boolean, beyond?: readonly Beyond[], finer = false): Generator<Tried, Tried | null, { it: Model; left: Difference[]; poor: boolean }> {
   const own = new Set(g.atoms);
   let lesser: Tried | null = null;
   let more = MORE;
-  for (const lying of waysAcross(now.model, g, was, lies, own, !!keeps)) {
+  for (const lying of waysAcross(now.model, g, was, lies, own, !!keeps, finer)) {
     // (each way as it is, or else with an atom of it put beside the line of the page it is on)
     const way = !keeps || keeps(lying.to) ? lying : beyond?.map((b) => ({ ...lying, to: putAt(lying.to, own, b) })).find((w) => keeps(w.to));
     if (!way) continue;
@@ -1398,7 +1400,7 @@ type Lying = { way: Tried; ends: readonly Point[] };
  * place by twelfths of a turn: one of its atoms may fall on an atom beside the label, or lie across a bond. Of a move (`moved`) its size is
  * changed only where nothing else says it.
  */
-function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, own: ReadonlySet<number>, moved: boolean): Generator<Tried> {
+function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, own: ReadonlySet<number>, moved: boolean, finer: boolean): Generator<Tried> {
   const asItLies: Tried = { to: new Map(g.atoms.map((a) => [a, lies.get(a)!])), changes: new Map() };
   yield asItLies;
   const over = across(model, g);
@@ -1423,6 +1425,7 @@ function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap
     else yield* laidBetween(l, g, own);
   }
   for (const { way } of [...lying, ...folded]) for (const t of TURNS) yield { ...way, to: turnedAbout(way.to, own, g.at, t) };
+  if (finer) for (const { way } of [...lying, ...folded]) for (const t of BETWEEN_TURNS) yield { ...way, to: turnedAbout(way.to, own, g.at, t) };
   if (moved) for (const l of [...lying, ...folded]) yield* laidBetween(l, g, own);
 }
 
@@ -1520,6 +1523,12 @@ function between(to: ReadonlyMap<number, Placed>, ids: ReadonlySet<number>, from
 
 /** The turns, in degrees, a group not turned whole with one bond out is tried in where it says nothing as it lies. */
 const TURNS = [30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180];
+
+/**
+ * The turns between those, tried after them for a part turned over alone (`heldTurnedSaying`): that is done once, at a click, and refused it
+ * is not made at all; a drag asks at every step, and goes on to the next.
+ */
+const BETWEEN_TURNS = [15, -15, 45, -45, 75, -75, 105, -105, 135, -135, 165, -165];
 
 /** The places `to` has the atoms `ids` in, turned by `degrees` about `at`. */
 function turnedAbout(to: ReadonlyMap<number, Placed>, ids: ReadonlySet<number>, at: Point, degrees: number): Map<number, Placed> {

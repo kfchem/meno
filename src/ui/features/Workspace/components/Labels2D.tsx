@@ -75,7 +75,7 @@ const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 function LevelLabels() {
-  const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters } = useDrawnLayout();
+  const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters, way } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -98,16 +98,28 @@ function LevelLabels() {
   const generation = useRef(new Map<string, number>());
   const ghosts = useRef(new Map<string, { item: TextItem; atom: number; dx: number; dy: number }>());
   const names = useMemo(() => namesOf(layout.texts, atoms), [layout.texts, atoms]);
-  const settled = useRef<{ held: boolean; texts: readonly TextItem[]; names: readonly string[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, names, atoms });
+  const settled = useRef<{ held: boolean; way?: object; texts: readonly TextItem[]; names: readonly string[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, names, atoms, way });
   const resetNow = useMemo(() => {
     const was = settled.current;
-    settled.current = { held, texts: layout.texts, names, atoms };
-    if (!was.held || (held && !selectionMoving.active)) return [];
+    settled.current = { held, texts: layout.texts, names, atoms, way };
+    // (many structures setting off for a drawing laid out already: the labels set there as they are at its end, from the first frame)
+    const setsOff = way != null && way !== was.way;
+    if (!setsOff && (!was.held || (held && !selectionMoving.active))) return [];
     const goesOver = (key: string, t: TextItem, a: { id: number; x: number; y: number } | undefined) => {
       const n = generation.current.get(key) ?? 0;
       if (a) ghosts.current.set(n ? `${key}~${n}` : key, { item: t, atom: a.id, dx: t.x - a.x, dy: t.y - a.y });
       generation.current.set(key, n + 1);
     };
+    if (setsOff) {
+      const then = new Map(was.texts.map((t, i) => [was.names[i], t]));
+      return layout.texts.flatMap((t, i) => {
+        const key = names[i];
+        const old = then.get(key);
+        if (!old || old === t || (setAlike(old, t) && !leapt(old, atomOf(old, was.atoms), t, atomOf(t, atoms)))) return [];
+        goesOver(key, old, atomOf(old, was.atoms));
+        return [key];
+      });
+    }
     if (held) {
       // (the same labels in the same order, but for how each is set; one not laid out again the same object)
       if (was.texts.length !== layout.texts.length) return [];

@@ -197,6 +197,9 @@ export function identityKnown(input: IdentityInput, kind: Asked = "identity", mo
   return undefined;
 }
 
+/** `input`'s identity where it is kept, and nothing asked: for what works one out itself where nobody asked it ahead (`identitiesAsked`). */
+export const identityKept = (input: IdentityInput, kind: Asked = "identity"): Found | undefined => (fresh(input, kind) ? hereNow(input, kind) : had(keyOf(input, kind)));
+
 /**
  * Every answer let go, and the worker with what waits on it, never to land (tests): the next ask makes a worker as it then
  * is.

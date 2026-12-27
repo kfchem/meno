@@ -30,7 +30,11 @@
  * - **Listed as the first already**: an entry whose atoms and bonds are the
  *   first's, place for place, and which stands and is written as it by the
  *   two rules above, stays exactly as it is listed: no atom is moved, also
- *   where a methyl's hydrogens would lie nearer in each other's place.
+ *   where a methyl's hydrogens would lie nearer in each other's place. Only
+ *   the hydrogens of one N - whose hand identity does not count, for it turns
+ *   over - are paired by place there too, as a CH2's or a methyl's of the
+ *   other hand are (`hydrogensPaired`): an NH3(+)'s, an NH2(+)'s or an NH2's
+ *   listed in each other's place. One with an atom-map number stays.
  *   Another - a CH2's two hydrogens listed the other way round, a meso
  *   compound's two halves - is matched as any that is listed otherwise. Where
  *   it stands otherwise and no order has it as the first, it stays as listed,
@@ -108,6 +112,8 @@ const ACROSS = Math.cos((150 * Math.PI) / 180);
 const NOT_ACROSS = Math.cos((135 * Math.PI) / 180);
 /** The elements of whose atoms of three bonds the pyramid keeps its shape at room temperature. (Bismuth is among the metals here: its three as a metal's.) */
 const KEEPS_PYRAMID: ReadonlySet<string> = new Set(["P", "As", "Sb", "S", "Se", "Te"]);
+/** By how much less the squared distances between two orders' atoms add up before one is nearer than the other, in square angstroms: past the last digits of the places. */
+const NEARER = 1e-6;
 /** How much nearer, as an RMSD in angstrom, an entry has to lie with a metal's ligands the other way round for it to be said that it was kept as it stands (`Ordered.kept`). */
 const KEPT_SAID = 0.1;
 /** How many places are tried before the search is given up. */
@@ -376,12 +382,16 @@ export function orderedInTurns(first: Placed, known: Known = {}): (other: Placed
   const ofMetal = (h: Held) => !!h.loose && h.kind === "round" && metal.has(f.el[h.atoms[0]]);
   const places = aboutCentre(f.at.flat());
   const own = first.atoms.map((_, i) => i);
+  const onN = hydrogensOnN(f);
   let ready: Ready | null = null;
   return function* (other, due) {
     const paired = inOneOrder(first, other);
     // (whether its bonds are written at other places, and are not the first's by resonance)
     const elsewhere = paired && writtenApart(f.written, writtenOf(other), own) != null;
-    if (paired && !elsewhere && standsAs({ ...f, at: other.atoms.map((a): V => [a.x, a.y, a.z]) }, settled, own)) return { order: own };
+    if (paired && !elsewhere) {
+      const there: Graph = { ...f, at: other.atoms.map((a): V => [a.x, a.y, a.z]), map: other.atoms.map((a) => a.map || undefined) };
+      if (standsAs(there, settled, own)) return { order: hydrogensPaired(f, there, onN, places) ?? own };
+    }
     /** Not to be matched: as it is listed, where that is right but for how it stands; else why. */
     const none = (why: string): Ordered => (paired && !elsewhere ? { order: own, unlike: true } : { why });
     const o = graphOf(other);
@@ -405,6 +415,46 @@ export function orderedInTurns(first: Placed, known: Known = {}): (other: Placed
     const [here, there] = [found, turned].map(({ order }) => Math.sqrt(laid(places, theirPlaces, order).off / f.n));
     return here - there > KEPT_SAID ? { ...found, kept: true } : found;
   };
+}
+
+/** Each N of `g` with two hydrogens or more of one kind on it, itself first. */
+function hydrogensOnN(g: Graph): { n: number; hs: number[] }[] {
+  return g.near.flatMap((near, n) => {
+    if (g.el[n] !== "N") return [];
+    const kinds = new Map<string, number[]>();
+    for (const x of near.keys()) if (g.el[x] === "H" && g.near[x].size === 1) kinds.set(g.what[x], [...(kinds.get(g.what[x]) ?? []), x]);
+    return [...kinds.values()].filter((hs) => hs.length > 1).map((hs) => ({ n, hs }));
+  });
+}
+
+/**
+ * The order of `o`, listed as `f`, in which two hydrogens of one N (`onN`) change places wherever that lies nearer the first, by the
+ * RMSD of every atom: where the N stands the other way round, or is flat and has no way round. Where it stands as the first's, they
+ * differ by a turn about its bond, as a methyl's do, and stay. None where no two change.
+ */
+function hydrogensPaired(f: Graph, o: Graph, onN: ReturnType<typeof hydrogensOnN>, places: ReturnType<typeof aboutCentre>): number[] | null {
+  let order: number[] | null = null;
+  let theirs: typeof places | null = null;
+  for (const { n, hs } of onN) {
+    const free = hs.filter((h) => f.map[h] == null && o.map[h] == null);
+    if (free.length < 2) continue;
+    // (three of its neighbours, the two that may change among them)
+    const third = [...f.near[n].keys()].find((x) => x !== free[0] && x !== free[1]);
+    const way: Reading | null = third == null ? null : { kind: "round", atoms: [n, third, free[0], free[1]] };
+    const [here, there] = way ? [told(f, way, way.atoms), told(o, way, way.atoms)] : [null, null];
+    if (here != null && here === there) continue;
+    theirs ??= aboutCentre(o.at.flat());
+    const now: number[] = order ?? f.at.map((_, i) => i);
+    let best = laid(places, theirs, now).off - NEARER;
+    for (const [i, a] of free.entries())
+      for (const b of free.slice(i + 1)) {
+        const turned = [...now];
+        [turned[a], turned[b]] = [now[b], now[a]];
+        const { off } = laid(places, theirs, turned);
+        if (off < best) [best, order] = [off, turned];
+      }
+  }
+  return order;
 }
 
 const UNLIKE = "its atoms are not bonded as the first's are";

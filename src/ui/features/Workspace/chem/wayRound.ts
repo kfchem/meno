@@ -253,6 +253,13 @@ export function whereItLay(part: Model, change: Relayout): Relayout {
   };
 }
 
+/** `change`, made to `part`, with the whole of `part` moved along by `by`: every atom of it, those the change does not move too, as `relayoutTurned` turns it. */
+export function relayoutMoved(part: Model, change: Relayout, by: Pt): Relayout {
+  const moved = <T extends Pt>(p: T): T => ({ ...p, x: p.x + by.x, y: p.y + by.y });
+  const all = relayoutTurned(part, change, 0);
+  return { ...all, atoms: all.atoms.map(moved), ...(all.added ? { added: all.added.map(moved) } : {}), ...(all.eta ? { eta: all.eta.map(moved) } : {}) };
+}
+
 /**
  * The turn *Way round* asks of `laid` - a structure laid out afresh, `change` made to it - where it lay as `page` (radians,
  * anticlockwise): *As it lies*, the lattice's step nearest how its principal part lay (`nearestLatticeTurn`); a bond named, the turn

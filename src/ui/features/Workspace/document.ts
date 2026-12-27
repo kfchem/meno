@@ -1376,32 +1376,42 @@ export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; dr
  * the group name it by the label's.
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
-  let atoms = doc.model.atoms;
-  let bonds = doc.model.bonds;
   let captions = doc.captions;
+  // (gone through once for all the groups, however many: each group looks at its own atoms and the bonds on them, never at the whole page)
+  const atoms = new Map(doc.model.atoms.map((a) => [a.id, a]));
+  const bonds = new Map(doc.model.bonds.map((b) => [b.id, b]));
+  const on = new Map<number, number[]>();
+  for (const b of groups.length ? doc.model.bonds : [])
+    for (const id of new Set([b.a, b.b, ...(b.endpoints ?? [])])) {
+      const there = on.get(id);
+      if (there) there.push(b.id);
+      else on.set(id, [b.id]);
+    }
+  let written = false;
   for (const g of groups) {
     const ids = new Set(g.atoms);
-    const crossing = bonds.filter((b) => ids.has(b.a) !== ids.has(b.b) || b.endpoints?.some((e) => ids.has(e) !== ids.has(b.a)));
-    if (crossing.length > 1 || (crossing.length === 1 && ![crossing[0].a, crossing[0].b].includes(g.at)) || !atoms.some((a) => a.id === g.at)) continue;
+    const its = [...new Set(g.atoms.flatMap((id) => on.get(id) ?? []))].flatMap((id) => bonds.get(id) ?? []);
+    const crossing = its.filter((b) => ids.has(b.a) !== ids.has(b.b) || b.endpoints?.some((e) => ids.has(e) !== ids.has(b.a)));
+    const here = atoms.get(g.at);
+    if (crossing.length > 1 || (crossing.length === 1 && ![crossing[0].a, crossing[0].b].includes(g.at)) || !here) continue;
+    written = true;
     // (a group named as an element is - Ts, Ac, Pr - holds the group: not the element)
     const outside = crossing.length ? (crossing[0].a === g.at ? crossing[0].b : crossing[0].a) : null;
-    const here = atoms.find((a) => a.id === g.at);
-    const there = outside == null ? undefined : atoms.find((a) => a.id === outside);
-    const toward = here && there ? { x: there.x - here.x, y: there.y - here.y } : null;
+    const there = outside == null ? undefined : atoms.get(outside);
+    const toward = there ? { x: there.x - here.x, y: there.y - here.y } : null;
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
-    atoms = atoms.flatMap((a) =>
-      a.id === g.at
-        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}), ...asBold(a), ...(a.numberShown ? { numberShown: a.numberShown } : {}), ...(a.joined != null ? { joined: a.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
-        : ids.has(a.id)
-          ? []
-          : [a],
-    );
-    bonds = bonds.flatMap((b) => (ids.has(b.a) && ids.has(b.b) ? [] : ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b) ? [{ ...b, stereo: "none" as const }] : [b]));
+    for (const id of ids) if (id !== g.at) atoms.delete(id);
+    atoms.set(g.at, { id: here.id, x: here.x, y: here.y, r: here.r, el: g.label, ...(here.color ? { color: here.color } : {}), ...(here.highlight ? { highlight: here.highlight } : {}), ...asBold(here), ...(here.numberShown ? { numberShown: here.numberShown } : {}), ...(here.joined != null ? { joined: here.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) });
+    for (const b of its) {
+      if (ids.has(b.a) && ids.has(b.b)) bonds.delete(b.id);
+      else if (ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b)) bonds.set(b.id, { ...b, stereo: "none" as const });
+    }
     if (captions?.some((c) => c.of && "atom" in c.of && c.of.atom !== g.at && ids.has(c.of.atom)))
       captions = captions.map((c) => (c.of && "atom" in c.of && ids.has(c.of.atom) ? { ...c, of: { atom: g.at } } : c));
   }
-  if (atoms === doc.model.atoms) return doc;
-  return relationsOn({ ...doc, model: { atoms, bonds }, ...(captions ? { captions } : {}) }, doc);
+  if (!written) return doc;
+  const model = { atoms: doc.model.atoms.flatMap((a) => atoms.get(a.id) ?? []), bonds: doc.model.bonds.flatMap((b) => bonds.get(b.id) ?? []) };
+  return relationsOn({ ...doc, model, ...(captions ? { captions } : {}) }, doc);
 }
 
 /**

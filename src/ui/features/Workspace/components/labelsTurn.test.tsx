@@ -183,4 +183,15 @@ describe("the labels of a structure being turned", () => {
     await render(turnedBy(150));
     expect([...batch.held.keys()].sort()).toEqual(["atom-11", "atom-21"]);
   });
+  it("go over likewise as many structures set off for a drawing laid out already, one set there as it was the same label", async () => {
+    const { render } = await mount(turnedBy(10));
+    const way = {};
+    await render({ ...turnedBy(150), way });
+    expect([...batch.held.keys()].sort()).toEqual(["atom-11", "atom-11~1", "atom-21"]);
+    expect((batch.held.get("atom-11") as { text: string }).text).toBe("NH2");
+    expect((batch.held.get("atom-11~1") as { text: string }).text).toBe("H2N");
+    // (the same way, a frame on: nothing goes over again)
+    await render({ ...turnedBy(150), way });
+    expect([...batch.held.keys()].filter((k) => k.startsWith("atom-11~"))).toEqual(["atom-11~1"]);
+  });
 });

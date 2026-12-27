@@ -296,7 +296,7 @@ describe("Clean-up of what is cleaned up already", () => {
 
   // (known answers: the whole lay so much of a bond further at every Clean-up, its star at another place than the layout's, its allyl posed,
   //  or its end atom set out for its label)
-  for (const [name, smiles, by] of [["Pd2(dba)3", null, 0.066], ["[Pd(allyl)Cl]2", null, 0.136], ["Karstedt's catalyst", null, 0.044], ["methylmagnesium bromide", "C[Mg]Br", 0.11], ["methanol-d", "CO[2H]", 0.061], ["heavy water", "[2H]O[2H]", 0.061]] as const) {
+  for (const [name, smiles, by] of [["[Pd(allyl)Cl]2", null, 0.136], ["Karstedt's catalyst", null, 0.044], ["methylmagnesium bromide", "C[Mg]Br", 0.11], ["methanol-d", "CO[2H]", 0.061], ["heavy water", "[2H]O[2H]", 0.061]] as const) {
     it(`moves nothing and makes no undo step, where it moved ${by} of a bond: ${name}`, async () => {
       const p = await page(smiles ?? "C");
       if (!smiles) {

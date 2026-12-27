@@ -70,6 +70,8 @@ export type GroupStructure = {
   chain?: number[];
   /** Which of a metal's donors lie across from each other, where the name of one known compound says so (./reagents `across`): PEPPSI-IPr's two Cl. */
   arrangements?: MarkedArrangement[];
+  /** Its formula is one compound's of several metals and does not say which ligands hold them together: here in pieces, one round each metal, to be counted by, never drawn so (`metalsUntold`). */
+  untold?: true;
 };
 
 /** Whether two groups are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */
@@ -717,6 +719,64 @@ function plainToken(t: string, names: Names): Item | null {
   return null;
 }
 
+/** Metals two of which four carboxylates hold together, by the bond between the two: quadruple, single, or none, as between copper(II)s. */
+const LANTERNS: Readonly<Record<string, Pick<StructureBond, "order" | "quadruple"> | null>> = { Cr: { order: 3, quadruple: true }, Mo: { order: 3, quadruple: true }, Rh: { order: 1 }, Cu: null };
+
+/** Halides M2X6 that are two MX4 sharing an edge: two of the halides bridge. */
+const EDGE_SHARED: Readonly<Record<string, readonly string[]>> = { Al: ["Cl", "Br", "I"], Ga: ["Cl", "Br", "I"], Fe: ["Cl"], Au: ["Cl"] };
+
+/** Carbonyls M2(CO)10 that are two M(CO)5 joined by a bond, no CO bridging. */
+const JOINED_PENTACARBONYLS: ReadonlySet<string> = new Set(["Mn", "Tc", "Re"]);
+
+/** A carboxylate's other O, that of its C=O, where a group is one bound by its O (OAc, OBz, OPiv): -1 of any other. */
+function carbonylO(s: GroupStructure): number {
+  const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [{ i: b.a2, order: b.order }] : b.a2 === i ? [{ i: b.a1, order: b.order }] : []));
+  const o = s.attach[0];
+  const c = s.attach.length === 1 && s.atoms[o].el === "O" ? near(o).filter((x) => s.atoms[x.i]?.el === "C") : [];
+  const oxygens = c.length === 1 ? near(c[0].i).filter((x) => s.atoms[x.i]?.el === "O") : [];
+  // (no carbonate's nor carbamate's: a carbon or an H besides)
+  if (oxygens.length !== 2 || near(c[0].i).some((x) => !["C", "O"].includes(s.atoms[x.i]?.el))) return -1;
+  return oxygens.find((x) => x.i !== o && x.order === 2)?.i ?? -1;
+}
+
+/** How a formula's part of two metals of one element is held together, where that is known of the compound; null of any other part. */
+function heldPair(unit: readonly Item[], groupOf: GroupOf): "lantern" | "edge" | "bond" | null {
+  const metals = unit.filter((it) => it.kind === "metal");
+  const el = metals[0]?.kind === "metal" ? metals[0].el : "";
+  if (metals.length !== 1 || metals[0].n !== 2) return null;
+  const rest = unit.filter((it) => it.kind !== "metal");
+  if (rest.some((it) => (it.kind !== "x" && it.kind !== "ligand") || it.bridging)) return null;
+  const xs = rest.filter((it) => it.kind === "x");
+  const ligands = rest.filter((it) => it.kind === "ligand");
+  const count = (its: readonly Item[]) => its.reduce((n, it) => n + it.n, 0);
+  if (el in LANTERNS && count(xs) === 4 && xs.every((it) => !["F", "Cl", "Br", "I", "H", "O"].includes(it.label) && carbonylO(groupOf(it.label)!) >= 0)) {
+    // (at the ends, one neutral donor to each metal at most)
+    const single = ligands.every(({ ligand }) => {
+      const s = ligandStructure(ligand);
+      return s.attach.length === 1 && !s.anionic[0] && !s.double[0] && !s.haptic?.length;
+    });
+    return single && count(ligands) <= 2 ? "lantern" : null;
+  }
+  if (!ligands.length && xs.length === 1 && xs[0].n === 6 && EDGE_SHARED[el]?.includes(xs[0].label)) return "edge";
+  if (!xs.length && ligands.length === 1 && ligands[0].ligand.label === "CO" && ligands[0].n === 10 && JOINED_PENTACARBONYLS.has(el)) return "bond";
+  return null;
+}
+
+/** Whether all of `metals` are in one piece by `bonds`. */
+function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]): boolean {
+  const seen = new Set([metals[0]]);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const b of bonds) {
+      const ends = [b.a1, b.a2, ...(b.endpoints ?? [])];
+      if (!ends.some((e) => seen.has(e)) || ends.every((e) => seen.has(e))) continue;
+      for (const e of ends) seen.add(e);
+      grown = true;
+    }
+  }
+  return metals.every((m) => seen.has(m));
+}
+
 /**
  * A complex's formula - Pd(PPh3)4, Pd2(dba)3, PdCl2(dppf), Cp2ZrCl2,
  * [Ir(cod)Cl]2, [Rh(cod)2]BF4 - as the structure it stands for, or null for
@@ -727,14 +787,17 @@ function plainToken(t: string, names: Names): Item | null {
  * from it, an anionic one, a halide or a group by a covalent bond, a pi
  * system by a haptic bond to its centre. Where there are several metals in
  * one part, the ligands are shared among them in turn: which ligands bridge
- * them, the formula does not say - unless it marks one with μ: a bridging
+ * them, the formula does not say (`untold`: counted by, never drawn so) -
+ * unless it is known of the compound (`heldPair`: Mo2(OAc)4, Al2Cl6,
+ * Mn2(CO)10), or it marks one with μ: a bridging
  * ligand's donors are bound to the metals in turn, and a bridging halide or
  * group to each of them. A part in brackets is made as many times as its
  * count; what follows the brackets is its counter-anions, each leaving a
  * positive charge on the part's metal. A part of one metal and a halide or
  * group made twice, with no counter-anion - [Ir(cod)Cl]2, [RuCl2(p-cymene)]2,
  * [Pd(allyl)Cl]2 - is the dimer bridged by them: each copy's first halide
- * (or group) bound to the other's metal as well. `local` names ligands of
+ * (or group) bound to the other's metal as well, a carboxylate by its other
+ * O - [Pd(OAc)(ppy)]2: each on both metals, as in Mo2(OAc)4. `local` names ligands of
  * the formula's own (a reagent's).
  */
 export function complexStructure(
@@ -783,8 +846,10 @@ export function complexStructure(
     else bonds.push({ a1: at, a2: metal, order: 1, coordination: true });
   };
 
-  // each part's first halide or group bound by one bond, by its first metal
+  // each part's first halide or group bound by one bond, by its first metal: the atom of it that a second metal is bound to (a
+  // carboxylate's other O)
   const firstX = new Map<number, number>();
+  let untold = false;
   /** One part, its metals first: the index of its first metal, or -1. Its words go to `parts` once. */
   const build = (unit: Item[], named: boolean): number => {
     const named0 = parts.length;
@@ -804,10 +869,23 @@ export function complexStructure(
     // (nor a carbon monoxide on one with none known: TsZnCO is an acyl's)
     if (unit.some((it) => it.kind === "metal" && NO_CARBONYL.has(it.el)) && unit.some((it) => it.kind === "ligand" && it.ligand.label === "CO")) return -1;
     if (unit.some((it) => it.kind === "metal" && NO_OXO.has(it.el)) && unit.some((it) => it.kind === "x" && it.label === "O" && !it.bridging) && unit.some((it) => it.kind === "x" && it.label !== "O")) return -1;
+    // (two metals held as is known of the compound: four carboxylates each on both, two halides on both, or a bond)
+    const held = heldPair(unit, groupOf);
+    const between = held === "lantern" ? LANTERNS[atoms[metals[0]].el] : held === "bond" ? { order: 1 } : null;
+    if (between) bonds.push({ a1: metals[0], a2: metals[1], ...between });
+    let carboxylates = 0;
     let turn = 0;
     for (const it of unit) {
       if (it.kind === "ligand" || it.kind === "x") {
         for (let k = 0; k < it.n; k++) {
+          if (held === "lantern" && it.kind === "x") {
+            const s = groupOf(it.label)!;
+            const [mine, other] = carboxylates++ % 2 ? [metals[1], metals[0]] : metals;
+            const at = add(s, mine);
+            bind(mine, s.attach[0] + at, true);
+            bind(other, carbonylO(s) + at, false);
+            continue;
+          }
           const first = turn++;
           const metal = metals[first % metals.length];
           if (it.kind === "ligand") {
@@ -829,13 +907,15 @@ export function complexStructure(
             const oxo = it.label === "O";
             // (an oxo: M=O - uranyl's O=U=O - or a μ-oxo, M-O-M: bound singly to each)
             bind(metal, s.attach[0] + at, true, oxo && !it.bridging);
-            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], s.attach[0] + at);
+            const lends = carbonylO(s);
+            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], (lends >= 0 ? lends : s.attach[0]) + at);
             // bridging: to each of the others too, as a donor - a μ-oxo by a bond of its own
+            if (held === "edge" && k < 2) bind(metals[1 - k], s.attach[0] + at, false);
             if (it.bridging) for (const other of metals) if (other !== metal) bind(other, s.attach[0] + at, oxo);
           }
         }
         const word = it.kind === "ligand" ? `${it.descriptor ? `${it.descriptor}-` : ""}${it.ligand.name}` : it.label === "O" ? "oxo" : it.label;
-        parts.push(`${it.n > 1 ? `${it.n} ` : ""}${it.bridging ? "μ-" : ""}${word}`);
+        parts.push(`${it.n > 1 ? `${it.n} ` : ""}${it.bridging || (held === "lantern" && it.kind === "x") ? "μ-" : ""}${word}`);
       }
     }
     // (mercury(I): two Hg and two groups each bound by one bond, one on each - Hg2Cl2, Hg2(OAc)2 - is X-Hg-Hg-X, the Hg2 2+ pair bonded,
@@ -849,6 +929,7 @@ export function complexStructure(
       xs.every((it) => it.kind === "x" && it.label !== "O" && !it.bridging)
     )
       bonds.push({ a1: metals[0], a2: metals[1], order: 1 });
+    if (metals.length > 1 && !inOnePiece(metals, bonds)) untold = true;
     if (!named) parts.length = named0;
     return metals[0];
   };
@@ -865,7 +946,10 @@ export function complexStructure(
   const holds = (its: Item[]): boolean => its.some((it) => it.kind === "ligand" || it.kind === "x" || (it.kind === "unit" && holds(it.items)));
   if (!holds(items)) return null;
   const firsts: number[] = [];
-  for (const u of units.length ? units : [{ kind: "unit" as const, items: loose, n: 1 }]) {
+  for (const written of units.length ? units : [{ kind: "unit" as const, items: loose, n: 1 }]) {
+    // ([Rh(OAc)2]2 is Rh2(OAc)4: a part made twice, written as one of two metals where it is known how those are held)
+    const twice = written.n === 2 && !counters.length ? written.items.map((it) => ({ ...it, n: it.n * 2 })) : null;
+    const u = twice && heldPair(twice, groupOf) ? { ...written, items: twice, n: 1 } : written;
     const at = parts.length;
     const made: number[] = [];
     for (let k = 0; k < u.n; k++) {
@@ -895,6 +979,8 @@ export function complexStructure(
       for (const [p, q] of OCTAHEDRON_EDGES) bonds.push({ a1: made[p], a2: made[q], order: 1 });
       made.forEach((m, k) => bind(made[(k + 2) % 6], firstX.get(m)!, false));
     }
+    // (copies with a counter-ion beside them are as many ions, as they are written)
+    if (u.n > 1 && units.length === 1 && !counters.length && !inOnePiece(made, bonds)) untold = true;
     // a part made twice: 2 × (its words), and what bridges them
     if (u.n > 1) {
       const x = u.items.find((it): it is Extract<Item, { kind: "x" }> => it.kind === "x" && it.label !== "O");
@@ -911,5 +997,5 @@ export function complexStructure(
     }
     parts.push(`${c.n > 1 ? `${c.n} ` : ""}${c.name}`);
   }
-  return { atoms, bonds, attach: [], ...(haptic.length ? { haptic } : {}), ...(axes.length ? { axes } : {}), name: parts.join(", ") };
+  return { atoms, bonds, attach: [], ...(haptic.length ? { haptic } : {}), ...(axes.length ? { axes } : {}), ...(untold ? { untold } : {}), name: parts.join(", ") };
 }

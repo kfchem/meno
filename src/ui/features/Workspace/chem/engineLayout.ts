@@ -18,7 +18,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { BOND_SEEN_LEAST, buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, showsLabel } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { readStereo, straightEnds, unreadWhy } from "../../../../lib/layout/drawn";
+import { straightEnds, unreadWhy, type DrawnStereo } from "../../../../lib/layout/drawn";
+import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import { againstLowest, compared, saidOf, type Alike, type Difference, type Question, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn, pairsDrawnAcross } from "../../../../lib/chem/arrangement";
@@ -35,6 +36,7 @@ import { shapeLaid, type ShapeToLay } from "./shapesLaid";
 import { chelatesRoom } from "./chelatesRoom";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
+import { atOnce, type Steps } from "../utils/inTurns";
 import { arrangementNotGiven, donorsRead, donorValence, viewOf } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
@@ -48,7 +50,7 @@ import { allylEndsLaid, allylsBound } from "../../../../lib/chem/perception/ally
 import { allylEndsDrawn, allylEndsKept, allylEndsStated, statedAt } from "./allylEnds";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
-import { labelsClearAtMetals } from "./labelsAtMetals";
+import { labelsClearing } from "./labelsAtMetals";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
@@ -212,7 +214,7 @@ export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: numbe
  * wedge states no axis, its CH's as its CMe2's (lib/layout/drawn
  * `unreadWhy` says why).
  */
-export function unreadWedges(drawing: ReturnType<typeof drawingOf>, stereo: ReturnType<typeof readStereo>): number[] {
+export function unreadWedges(drawing: ReturnType<typeof drawingOf>, stereo: DrawnStereo): number[] {
   // (the structure's bonds only, as the reader takes them: a hydrogen bond takes no place round an atom)
   const structure = drawing.bonds.filter(ofTheStructure);
   const bondsOf = bondsAt(structure);
@@ -296,7 +298,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const drawing = drawingOf(part);
   // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
   //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
-  const stereo: ReturnType<typeof readStereo> = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereo(drawing.atoms, drawing.bonds);
+  const stereo: DrawnStereo = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereoOnce(drawing.atoms, drawing.bonds);
   // (the configuration laid out: what the drawing keeps, where it keeps any - part 15, phase 3: its looks drawn again from it - else what
   //  its marks say: configuration/kept)
   const { tetra, cisTrans, axes, cumulated } =
@@ -523,7 +525,10 @@ export function withSugarsAsAsked(job: LayoutJob, part: Model, flat = false): La
  * style's bond length (a part drawn between the rest's atoms, lib/layout
  * around), and is not moved to the part's middle.
  */
-export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false, placed = false): Relayout {
+export const relayoutFrom = (model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false, placed = false): Relayout => atOnce(relayingFrom(model, part, job, given, style, flat, placed));
+
+/** `relayoutFrom`, a step at a time (utils/inTurns `Steps`), so that the page goes on while a large structure is taken on. */
+export function* relayingFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false, placed = false): Steps<Relayout> {
   const { input, ids } = job;
   // (the drawing's own atoms: the stars given for rings bound atom by atom are not)
   const n = ids.length;
@@ -540,9 +545,11 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // (one the layout was given the arrangement of, and shows it plainly, has nothing to be put right)
   const shown = new Set((input.arrangements ?? []).flatMap((x) => (x.pairs.length === 2 && shownAcross(bare, x) ? [x.metal] : [])));
   const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
+  yield;
   const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
   const shaped = shapesLaid(job, chelatesRoom(input, lined));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
+  yield;
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
   // layout cannot yet put a fused tridentate's metal on its spokes, and a picture off the lines can show two donors
   // side by side that are across - refused, saying so, rather than drawn so)
@@ -656,6 +663,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // - and a ring in perspective drawn with no depth, recognised as one (lib/chem/perception/projection/depth), kept so too, by the depth worked out for it:
   // the recognition changes nothing in the document, so no depth is stored for it, and its centres stay as the reading finds them
   const recognised = new Map([...(job.recognised ?? [])].filter(([i]) => !laidFlat(i)));
+  yield;
   const kept = projectionsKept(
     input,
     was.map((a, i) => {
@@ -845,9 +853,12 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const dropped = new Set(eta.flatMap((e) => e.bonds));
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
+  yield;
   if (style) roomForLabels(part, change, style);
+  yield;
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
-  if (part.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(part, change, style, placed);
+  if (part.atoms.some((a) => isMetal(readAs(a)))) yield* clearingAtMetals(part, change, style, placed);
+  yield;
   // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
   //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
   //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
@@ -863,9 +874,11 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // each atom that lies on another marked: the least-faulty drawing there is,
   // which a structure placed takes - docs/LAYOUT-2D.md, *When the layout
   // cannot draw it right*)
+  yield;
   if (overlapsMade(part, change).length) {
     throw stereoDiffers(part, change, job) ? new Error(OVERLAPS_REFUSED) : new OverlapsRefused(overlapsMarked(part, change));
   }
+  yield;
   const differs = stereoDiffers(part, change, job);
   if (differs === "gained") {
     throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, or with both groups of one end on one side of it, say - so nothing was moved");
@@ -1262,10 +1275,10 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
 }
 
 /** The labels round each metal of `part`, laid out by `change`, clear of each other and of the other ligands' bonds (./labelsAtMetals): the edits the same, with each label it turns and each ligand it sets elsewhere. `placed`: laid out between atoms that stay, no atom is moved. `middle`: the atoms whose middle stays where it was, as a layout keeps its own - else Clean-up done again would move the whole by as much. */
-export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false, middle?: ReadonlySet<number>): void {
+export function* clearingAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false, middle?: ReadonlySet<number>): Steps<void> {
   const free = nextFree(part);
   const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: free }, change).model;
-  const clear = labelsClearAtMetals(after, style, placed);
+  const clear = yield* labelsClearing(after, style, placed);
   if (clear === after) return;
   const edited = new Map(change.atoms.map((a, i) => [a.id, i]));
   // (the hydrogens Clean-up draws: new atoms, in the order it gives them)

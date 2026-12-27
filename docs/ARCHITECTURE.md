@@ -713,7 +713,15 @@ moves together, in the same time and the same way.
   part its own way in and out, so one can go while the next comes - and
   invalidates only while something moves (see *Frame loop*). The drawing
   itself goes from shape to shape in `DrawnLayout` (`utils/glide.ts`), and
-  a fit goes there through `components/viewGoal.ts`.
+  a fit goes there through `components/viewGoal.ts`. Few structures on
+  their way are laid out at each frame as they stand; where 150 atoms or
+  more move at once - a Clean up of the page, its undo - the drawing they
+  go to is laid out once, and between it and the one they leave each line,
+  shape, cap and label goes with the atoms it is drawn by
+  (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
+  What only one of the two has - a double bond's second line that changes
+  sides, a wedge - fades out or in (`Layout.faint`). The first frame is the
+  drawing they leave and the last the one laid out, to the digit.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a
@@ -727,6 +735,14 @@ moves together, in the same time and the same way.
   the zoom the drawing is taken up at (`useDrawnZoom`), so a part at rest
   is not drawn again as the view zooms. `manyParts.test.tsx` counts what
   they make.
+  While a Clean up is worked out, what stays on the page's own thread - a
+  layout taken on (`chem/engineLayout` `relayingFrom`), the labels cleared
+  round a metal (`chem/labelsAtMetals` `labelsClearing`) - is written as
+  steps and gone through in turns that let the page draw between them
+  (`utils/inTurns` `stepsInTurns`); who cannot wait goes through the same
+  steps at once (`atOnce`), to the same drawing. The configuration a
+  drawing shows, asked for some ten times in one Clean up, is read once
+  for one drawing (`lib/layout/drawnOnce`).
 
 ## Pointers
 
@@ -980,8 +996,11 @@ What is left before the editor counts as finished, and in what order, is in
   `chem/keptAsWords.ts`; one from an earlier version's file,
   `chem/groupsSince.ts`, its mark `utils/labelMarks.ts`). A
   structure's identity
-  (`lib/chem/identity`) is worked out in a web worker of its own
-  (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
+  (`lib/chem/identity`: up to many seconds for one of hundreds of atoms with
+  like metals) is worked out in a web worker of its own
+  (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`) - for
+  *Duplicates* on structures drawn, *Number compounds*, and the numbers lit in
+  words, too -, each
   answer kept by the structure's content: on the drawing thread a structure
   not yet answered is worked out in place only where it is small
   (`IN_PLACE_MOST`), and is otherwise pending - a record kept as it stands, a

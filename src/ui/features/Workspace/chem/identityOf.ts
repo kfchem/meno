@@ -15,7 +15,7 @@ import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layou
 import { implicitHydrogens, setAtLabel, valenceOrder } from "../../../../lib/chem/molecule";
 import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
-import { readStereo } from "../../../../lib/layout/drawn";
+import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
@@ -35,7 +35,7 @@ import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { facesShown, onlyInRing } from "./facesDrawn";
 import { shapesOfDrawing } from "./shapesOfDrawing";
-import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, unplacedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { bondsFromRight } from "../../../../lib/layout/names";
@@ -65,7 +65,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const formHs = form === part ? null : undrawnHydrogens(form);
   // (what the drawing keeps, where it keeps any - part 15, phase 3: the configuration as kept, not read again from its marks - else what
   //  its marks say: configuration/kept)
-  const read = readStereo(drawing.atoms, drawing.bonds);
+  const read = readStereoOnce(drawing.atoms, drawing.bonds);
   const stereo = keepsAny(part) ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, read)).said) : read;
   const pi = piSystems(part, drawing);
   // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
@@ -367,7 +367,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
         ? null
         : before
           ? markedThen(placedByName(a.el, beside), before)
-          : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
+          : // (one of several metals that does not say what holds them is counted, though it is never drawn out: lib/chem/ligands `untold`)
+            (placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH) ?? unplacedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null)));
     // (a ligand bound face-on, its odd electron the one it shares with the metal, as a ring drawn there has it: none said of it)
     const bound = onMetal && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
     const s = bound ?? named;
