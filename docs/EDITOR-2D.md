@@ -5596,7 +5596,9 @@ All hover-based, as above.
     Deleted with it, and brought back with it, it is as strong and as large
     as the structure in every frame, shrunk to its own middle (`utils/appear`
     `captionsLeft`, `broughtWith`) - as are the words over an arrow that
-    goes so. What is put down in one step with structures - a reaction's
+    goes so, and the "+" signs (`plusesLeft`) and words that belong to
+    nothing that go in one step with structures, each with the nearest.
+    What is put down in one step with structures - a reaction's
     arrows, "+" signs and words, pasted or brought back by an undo or a redo
     - comes into view with the nearest of them; put down by itself, it is
     there at once, and words fade in as words do.
@@ -6966,8 +6968,11 @@ lipids each have their own way of being drawn, which it should know.
      formula refused is said of the molecule in 3D it was asked of, and
      goes with it, and comes back with it, whatever is done to it
      meanwhile. So too *Save as abbreviation*'s words
-     on a selection it cannot save; with nothing selected, its words are
-     about nothing in particular and stay until dismissed. A centre whose fourth group is a lone pair
+     on a selection it cannot save, what a 3D structure or an atom map
+     could not be made for, and a Clean-up that failed. Words about nothing
+     on the page, as those of *Save as abbreviation* with nothing selected,
+     go with the next thing pasted, dropped, opened or typed
+     (ARCHITECTURE.md, *What takes a notice away*). A centre whose fourth group is a lone pair
      that keeps its configuration (*Centres by a lone pair*) - a sulfoxide's
      or a sulfonium's S, a phosphine's P, an oxaziridine's N - is read from
      its wedge and laid out like any other, on one wedge. A wedge
@@ -7603,7 +7608,8 @@ hundred some minutes, so a layout a person asked for has ten
   line at the bottom right of the page, "Laying out 2 structures…", with the
   same two. A Clean-up and *Draw flat*, whose drawing stands on the page
   meanwhile, are said there from a second on: "Cleaning up…", "Drawing
-  flat…" (`chem/useCleanUpUnderWay.ts`). One line a kind, and nothing twice:
+  flat…" (`chem/useCleanUpUnderWay.ts`). As its words change, the line eases
+  to their width (`components/LayingPill`). One line a kind, and nothing twice:
   what the field or a look-up's own card says is not said again
   (`layingOut.ts`).
 - *Stop lets it go, and says nothing more.* The page is as it was; a

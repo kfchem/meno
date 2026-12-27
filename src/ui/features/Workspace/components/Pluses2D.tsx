@@ -18,7 +18,7 @@ import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { inkOnce } from "./drawnInk";
-import { useWayWith } from "./wayWith";
+import { useWayWith, wayOf } from "./wayWith";
 import { devicePx, thinLine } from "../pageGl/units";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
@@ -39,7 +39,10 @@ export default function Pluses2D() {
   const endPanHold = useEditor((s) => s.endPanHold);
   const setHoveredPlus = useEditor((s) => s.setHoveredPlus);
   const style = useDrawingStyle();
-  const { opts } = useDrawnLayout();
+  const drawn = useDrawnLayout();
+  const { opts } = drawn;
+  // (those that went with a structure, drawn on as it leaves: utils/appear `plusesLeft`)
+  const leaving = useEditor((s) => s.leaving);
   const { camera, gl } = useThree();
   const canvas = gl.domElement as HTMLCanvasElement;
   const toWorld = (cx: number, cy: number) => {
@@ -230,6 +233,23 @@ export default function Pluses2D() {
         </ThingGroup>
         );
       })}
+      {/* (nothing of these takes the pointer) */}
+      {drawn.leaving?.size
+        ? leaving.flatMap((l) =>
+            (drawn.leaving!.has(l.atoms[0].id) ? (l.pluses ?? []) : []).flatMap((p) => {
+              const way = pluses.some((x) => x.id === p.id) ? null : wayOf(drawn, l.atoms[0].id, p);
+              return way
+                ? [
+                    <group key={`gone-${p.id}`} position={[p.x, p.y, 0.02]} scale={[way.size, way.size, 1]} userData={atLevel(p.level)}>
+                      <mesh geometry={geometry}>
+                        <meshBasicMaterial ref={ink(way.strength)} color={fill} toneMapped={false} depthTest={false} depthWrite={false} />
+                      </mesh>
+                    </group>,
+                  ]
+                : [];
+            }),
+          )
+        : null}
     </group>
   );
 }

@@ -41,7 +41,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
-import { NONE_BROUGHT, arrowsLeft, bringingNow, broughtWith, captionsLeft, leftNow, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
+import { NONE_BROUGHT, arrowsLeft, bringingNow, broughtWith, captionsLeft, leftNow, plusesLeft, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
@@ -313,7 +313,7 @@ export function connectStoreToDocument(
       const left = change === "edit" || through ? leftNow(prev.leaving, prev.model, mirrored.model, at, prev.appeared, prev.sel, through) : prev.leaving;
       const ringed = ringsLeft(left, prev.leaving, { circles: prev.aromaticRings, fills: prev.ringFills }, { circles: mirrored.aromaticRings, fills: mirrored.ringFills });
       const related = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
-      const leaving = captionsLeft(arrowsLeft(related, prev.leaving, prev.arrows, mirrored.arrows), prev.leaving, prev.captions, mirrored.captions);
+      const leaving = captionsLeft(plusesLeft(arrowsLeft(related, prev.leaving, prev.arrows, mirrored.arrows), prev.leaving, prev.pluses, mirrored.pluses), prev.leaving, prev.captions, mirrored.captions);
       const appeared = through ? returnedNow(prev.appeared, prev.model, mirrored.model, at) : prev.appeared;
       // (what came with a structure, coming into view as it does; nothing of a file opened)
       const brought = change === "reset" ? NONE_BROUGHT : broughtWith(prev.brought, prev, mirrored);

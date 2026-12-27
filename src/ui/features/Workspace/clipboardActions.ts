@@ -142,6 +142,9 @@ export function useClipboardActions(
   openFiles?: (files: File[], at: Pt) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
   laying?: ReturnType<typeof useLayingOut>["begun"],
+  /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
+  sayFailed?: (at: string, message: string) => void,
+  works?: (at: string) => void,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -227,12 +230,15 @@ export function useClipboardActions(
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
       if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
+      works?.("copy");
       return true;
     } catch (e) {
-      onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);
+      const why = `Copy failed: ${e instanceof Error ? e.message : String(e)}`;
+      if (sayFailed) sayFailed("copy", why);
+      else onError(why);
       return false;
     }
-  }, [part, busy, onError, store]);
+  }, [part, busy, onError, store, sayFailed, works]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
     (only?: number, taken?: ReturnType<typeof part>) =>

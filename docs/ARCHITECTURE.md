@@ -2442,12 +2442,24 @@ to be able to work with nothing going out at all.
   information and goes by itself after 9 s (`NOTICE_MS`), as the corner's
   do, unless it `stays`; what went wrong, or is to be looked at, is said in the
   line over the canvas (`Workspace/utils/alerts`) with the warning sign, and
-  stays until it is dismissed. Words in that line that only tell
+  stays as long as what it is of (*What takes a notice away*, below). Words in that line that only tell
   (`tells`: *Hydrogens added: C7H8*) are of the first kind there too. Words
   about a structure go with it, as it is undone, deleted, or drawn otherwise,
   and come back with the redo (`utils/tiedSaying`); of a structure just put
   down they are about all of it, or about the stereocentres they count
-  (`utils/opensSaid` `aboutPutDown`). Nothing is placed there
+  (`utils/opensSaid` `aboutPutDown`). *What takes a notice away* follows
+  from what it was said of, and its X always does. (a) A thing on the page:
+  a structure, by its atoms (`sayAbout`); molecules in 3D, an arrow, a
+  picture or a PDF, by id (`sayAboutMolecule`), whatever is done to them
+  short of taking them away. An undo or a delete takes the words with it,
+  and the redo or the undo brings them back. (b) What was asked and could
+  not be done, with nothing of it on the page - a name not found, a file or
+  a pasted text not read, no coordinates in a selection: the next paste,
+  drop, file opened or structure typed or named lets go of it (`asked`), and
+  nothing brings it back. (c) What Meno or a program it runs failed at - a
+  save, a print, a copy: in a line of its own, over which nothing else is
+  said, until the same works (`useFailedSaying`). `utils/noticeKinds.test`
+  has every one by its kind. Nothing is placed there
   at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the

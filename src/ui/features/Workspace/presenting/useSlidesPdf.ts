@@ -83,7 +83,7 @@ export function pdfDeps(st: EditorState, style: DrawingStyle, drawing: PageDeps[
 }
 
 /** Writes the slides to a PDF the chemist names; `say` told what was left out, or why there is none, and `working` that it is being made. */
-export function useSlidesPdf(store: EditorStore, say: (words: string) => void, working: (words: string | null) => void): () => Promise<void> {
+export function useSlidesPdf(store: EditorStore, say: (words: string) => void, working: (words: string | null) => void, sayFailed?: (at: string, words: string) => void, works?: (at: string) => void): () => Promise<void> {
   const busy = useRef(false);
   return useCallback(async () => {
     if (busy.current) return;
@@ -100,12 +100,15 @@ export function useSlidesPdf(store: EditorStore, say: (words: string) => void, w
       const style = styleOf(now.docStyle);
       const { bytes, said } = await slidesPdf(now, style, pdfDeps(now, style), path);
       await writeDocument(path, bytes);
+      works?.("slides");
       if (said) say(said);
     } catch (e) {
-      say(e instanceof SolidsNotDrawn ? "No PDF was made: the molecules in 3D could not be drawn." : `No PDF was made: ${e instanceof Error ? e.message : String(e)}`);
+      const why = e instanceof SolidsNotDrawn ? "No PDF was made: the molecules in 3D could not be drawn." : `No PDF was made: ${e instanceof Error ? e.message : String(e)}`;
+      if (sayFailed) sayFailed("slides", why);
+      else say(why);
     } finally {
       working(null);
       busy.current = false;
     }
-  }, [store, say, working]);
+  }, [store, say, working, sayFailed, works]);
 }

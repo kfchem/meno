@@ -274,7 +274,7 @@ export const LEAVE_MOST = APPEAR_MOST;
 /**
  * A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then
  * (below 1 where it was still coming into view), what of it was selected - and its rings' circles and fills, by the rings' keys, where the
- * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), the reaction arrows that went in the same step (`arrowsLeft`), and the words that belong to it or to those (`captionsLeft`): they leave with it.
+ * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), the reaction arrows and "+" signs that went in the same step (`arrowsLeft`, `plusesLeft`), and the words that belong to it or to those, or to nothing (`captionsLeft`): they leave with it.
  */
 export type Left<A extends { id: number }, B> = {
   atoms: readonly A[];
@@ -286,6 +286,7 @@ export type Left<A extends { id: number }, B> = {
   fills?: Readonly<Record<string, string>>;
   relations?: readonly Relation[];
   arrows?: readonly Arrow[];
+  pluses?: readonly Plus[];
   captions?: readonly Caption[];
 };
 
@@ -485,35 +486,58 @@ export function shrunkAbout(middle: { x: number; y: number }, k: number, faded: 
  */
 export function arrowsLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Arrow[], after: readonly Arrow[]): readonly Left<A, B>[] {
   if (left === was || before === after) return left;
+  const by = goneBy(freshOf(left, was), goneOf(before, after));
+  return by.size ? left.map((l) => (by.has(l) ? { ...l, arrows: by.get(l) } : l)) : left;
+}
+
+/** `left` with the "+" signs that went in the step that took its structures, each with the one nearest it, as an arrow is (`arrowsLeft`). */
+export function plusesLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Plus[], after: readonly Plus[]): readonly Left<A, B>[] {
+  if (left === was || before === after) return left;
+  const by = goneBy(freshOf(left, was), goneOf(before, after));
+  return by.size ? left.map((l) => (by.has(l) ? { ...l, pluses: by.get(l) } : l)) : left;
+}
+
+/** The structures of `left` that this step took: those not in `was`. */
+function freshOf<L>(left: readonly L[], was: readonly L[]): readonly L[] {
   const had = new Set(was);
-  const fresh = left.filter((l) => !had.has(l));
-  const there = new Set(after.map((a) => a.id));
-  const gone = fresh.length ? before.filter((a) => !there.has(a.id)) : [];
-  if (!gone.length) return left;
-  const far = (l: Left<A, B>, a: Arrow) => Math.min(...l.atoms.map((p) => Math.hypot(p.x - a.x, p.y - a.y)));
-  const by = new Map<Left<A, B>, Arrow[]>();
-  for (const a of gone) {
-    const l = fresh.reduce((n, o) => (far(o, a) < far(n, a) ? o : n));
-    by.set(l, [...(by.get(l) ?? []), a]);
+  return left.filter((l) => !had.has(l));
+}
+
+/** What is in `before` and no more in `after`, by id. */
+function goneOf<T extends { id: number }>(before: readonly T[], after: readonly T[]): readonly T[] {
+  const there = new Set(after.map((x) => x.id));
+  return before.filter((x) => !there.has(x.id));
+}
+
+/** Each thing of `gone` with the structure of `fresh` nearest it, by its nearest atom. */
+function goneBy<L extends { atoms: readonly Placed[] }, T extends Placed>(fresh: readonly L[], gone: readonly T[]): Map<L, T[]> {
+  const by = new Map<L, T[]>();
+  if (!fresh.length) return by;
+  const far = (l: L, x: T) => l.atoms.reduce((n, p) => Math.min(n, Math.hypot(p.x - x.x, p.y - x.y)), Infinity);
+  for (const x of gone) {
+    const l = fresh.reduce((n, o) => (far(o, x) < far(n, x) ? o : n));
+    by.set(l, [...(by.get(l) ?? []), x]);
   }
-  return left.map((l) => (by.has(l) ? { ...l, arrows: by.get(l) } : l));
+  return by;
 }
 
 /**
  * `left` with the words that went in the step that took its structures and belong to one of them - its name, its number - or stood over
- * an arrow that goes with it (`arrowsLeft`): gone from view as it goes, not a frame before it.
+ * an arrow that goes with it (`arrowsLeft`), and with those that belong to nothing, each with the structure nearest it: gone from view
+ * as it goes, not a frame before it.
  */
-export function captionsLeft<A extends { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Caption[], after: readonly Caption[]): readonly Left<A, B>[] {
+export function captionsLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Caption[], after: readonly Caption[]): readonly Left<A, B>[] {
   if (left === was || before === after) return left;
-  const there = new Set(after.map((c) => c.id));
-  const gone = before.filter((c) => !there.has(c.id) && (c.arrow != null || (c.of && "atom" in c.of)));
-  if (!gone.length) return left;
-  const had = new Set(was);
+  const all = goneOf(before, after);
+  if (!all.length) return left;
+  const gone = all.filter((c) => c.arrow != null || (c.of && "atom" in c.of));
+  const fresh = new Set(freshOf(left, was));
+  const free = goneBy([...fresh], all.filter((c) => c.arrow == null && !c.of && !c.branch));
   return left.map((l) => {
-    if (had.has(l)) return l;
+    if (!fresh.has(l)) return l;
     const atoms = new Set(l.atoms.map((a) => a.id));
     const arrows = new Set(l.arrows?.map((a) => a.id));
-    const own = gone.filter((c) => (c.arrow != null ? arrows.has(c.arrow) : c.of && "atom" in c.of && atoms.has(c.of.atom)));
+    const own = [...gone.filter((c) => (c.arrow != null ? arrows.has(c.arrow) : c.of && "atom" in c.of && atoms.has(c.of.atom))), ...(free.get(l) ?? [])];
     return own.length ? { ...l, captions: own } : l;
   });
 }

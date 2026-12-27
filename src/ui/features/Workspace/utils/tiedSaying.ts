@@ -5,10 +5,15 @@
  * any edit to its atoms or their bonds - and shown again as an undo or a
  * redo brings it back as it was, with nothing said of its own about either.
  * A warning about a molecule in 3D (a formula of it refused) is shown while
- * the molecule is on the page (`aboutMolecule`). A warning about no atoms is
- * tied to nothing, and shown as any other. One that only tells what was done
- * (`tells`) goes by itself after a while, as a notice in the corner does
- * (ui/notices).
+ * the molecule is on the page (`aboutMolecule`), and one about an arrow, a
+ * picture or a PDF likewise. One that only tells what was done (`tells`)
+ * goes by itself after a while, as a notice in the corner does (ui/notices).
+ *
+ * A warning about nothing on the page is of one of two kinds. What was asked
+ * and could not be done - a name not found, a text with no structure in it -
+ * is let go of by the next thing asked (`asked`). What Meno itself, or a
+ * program it runs, failed at - a save, a print, a render - has a line of its
+ * own and stays until the same works, or it is put away (`useFailedSaying`).
  * Plain, to be tested without a page; the line itself is utils/alerts.
  *
  * "As it was" is told by the very atoms and bonds of the drawing as it was
@@ -122,12 +127,16 @@ export function tiedAfter(t: Tied, model: Drawn): Tied {
   return { ...t, atomAt: atomAt ?? t.atomAt, seenAtoms: model.atoms, seenBonds: model.bonds, hidden };
 }
 
-/** A warning about a molecule in 3D, by its id, and whether the molecule is off the page now. */
-type AboutMolecule = { text: string; molecule: number; hidden: boolean };
+/** What a warning may be about that is no structure drawn, by the page's list that holds it. */
+export type Among = "molecules3d" | "arrows" | "pictures" | "pdfs";
 
-/** A warning about molecule `molecule` of a page's `molecules` in 3D: out of sight while it is not among them - taken away by an undo or deleted -, whatever is done to it meanwhile. */
-export function aboutMolecule(text: string, molecule: number, molecules: readonly { id: number }[] | undefined): AboutMolecule {
-  return { text, molecule, hidden: !molecules?.some((m) => m.id === molecule) };
+/** A warning about molecules in 3D (or others of the page's things, `among`), by their ids, and whether one of them is off the page now. */
+type AboutMolecule = { text: string; molecules: readonly number[]; among: Among; hidden: boolean };
+
+/** A warning about `molecule`, one or several of a page's `there`: out of sight while one is not among them - taken away by an undo or deleted -, whatever is done to it meanwhile. */
+export function aboutMolecule(text: string, molecule: number | readonly number[], there: readonly { id: number }[] | undefined, among: Among = "molecules3d"): AboutMolecule {
+  const molecules = typeof molecule === "number" ? [molecule] : molecule;
+  return { text, molecules, among, hidden: !molecules.every((id) => there?.some((m) => m.id === id)) };
 }
 
 /** No atoms: what a warning is about where it is about none, or is out of sight. */
@@ -135,16 +144,17 @@ const NO_ATOMS: readonly number[] = [];
 
 /**
  * The chemistry's line (`said`, `setSaid`) with warnings tied to what they
- * are about (`sayAbout`; `sayAboutMolecule`, one in 3D): `shown`, what the line shows now - nothing while
+ * are about (`sayAbout`; `sayAboutMolecule`, one in 3D or another thing of the page): `shown`, what the line shows now - nothing while
  * the one said is out of sight; `about`, the atoms to light for the one shown: those it is about, or fewer (`How.lit`); `tells`,
  * whether it only tells what was done. Any other words put in the line, or none
- * (its X), end the tie.
+ * (its X), end the tie. Words tied to nothing are of what was asked and could not
+ * be done: `asked`, as the next thing is, lets go of them, and of no others.
  */
 export function useTiedSaying(
   doc: DocumentStore<WorkspaceDocument> | undefined,
   said: string | null,
   setSaid: (text: string | null) => void,
-): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>, how?: How) => void; sayAboutMolecule: (text: string, molecule: number) => void; about: readonly number[]; tells: boolean } {
+): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>, how?: How) => void; sayAboutMolecule: (text: string, molecule: number | readonly number[], among?: Among) => void; asked: () => void; about: readonly number[]; tells: boolean } {
   const [tied, setTied] = useState<Tied | AboutMolecule | null>(null);
   const held = useRef(tied);
   held.current = tied;
@@ -156,20 +166,25 @@ export function useTiedSaying(
     [doc, setSaid],
   );
   const sayAboutMolecule = useCallback(
-    (text: string, molecule: number) => {
-      setTied(doc ? aboutMolecule(text, molecule, doc.getState().molecules3d) : null);
+    (text: string, molecule: number | readonly number[], among: Among = "molecules3d") => {
+      setTied(doc ? aboutMolecule(text, molecule, doc.getState()[among], among) : null);
       setSaid(text);
     },
     [doc, setSaid],
   );
   const live = tied != null && tied.text === said;
+  const untied = useRef(false);
+  untied.current = said != null && !live;
+  const asked = useCallback(() => {
+    if (untied.current) setSaid(null);
+  }, [setSaid]);
   useEffect(() => {
     if (!doc || !live) return;
     return doc.subscribe(() => {
       const t = held.current;
       if (!t) return;
-      const { model, molecules3d } = doc.getState();
-      const next = "molecule" in t ? aboutMolecule(t.text, t.molecule, molecules3d) : tiedAfter(t, model);
+      const page = doc.getState();
+      const next = "molecules" in t ? aboutMolecule(t.text, t.molecules, page[t.among], t.among) : tiedAfter(t, page.model);
       held.current = next;
       if (next.hidden !== t.hidden) setTied(next);
     });
@@ -182,5 +197,18 @@ export function useTiedSaying(
     return () => clearTimeout(gone);
   }, [telling, setSaid]);
   const shown = live && !tied.hidden;
-  return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, about: shown && "ids" in tied ? (tied.lit ?? tied.ids) : NO_ATOMS, tells: telling != null };
+  return { shown: live && tied.hidden ? null : said, sayAbout, sayAboutMolecule, asked, about: shown && "ids" in tied ? (tied.lit ?? tied.ids) : NO_ATOMS, tells: telling != null };
+}
+
+/**
+ * What Meno itself, or a program it runs, failed at last - a save, a print, a render, a copy -, in a line of its own (utils/alerts): it
+ * stays, whatever is asked or said meanwhile, until the same (`at`: "save", "print") is done again and works (`works`), or its X puts it
+ * away (`dismiss`).
+ */
+export function useFailedSaying(): { failed: string | null; sayFailed: (at: string, text: string) => void; works: (at: string) => void; dismiss: () => void } {
+  const [failed, setFailed] = useState<{ at: string; text: string } | null>(null);
+  const sayFailed = useCallback((at: string, text: string) => setFailed({ at, text }), []);
+  const works = useCallback((at: string) => setFailed((f) => (f?.at === at ? null : f)), []);
+  const dismiss = useCallback(() => setFailed(null), []);
+  return { failed: failed?.text ?? null, sayFailed, works, dismiss };
 }

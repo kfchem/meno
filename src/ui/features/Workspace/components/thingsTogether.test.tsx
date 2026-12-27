@@ -242,7 +242,7 @@ describe("what belongs to a structure comes and goes with it", () => {
     expect(st().captions.map((c) => [c.text, c.arrow])).toEqual([["Pd", st().arrows[0].id], ["rt", undefined]]);
     id = st().model.atoms[0].id;
     look("put down", came, ["arrow", "plus", "Pd", "rt"]);
-    look("undone", await after(() => void doc.undo(), 40), ["arrow", "Pd"]);
+    look("undone", await after(() => void doc.undo(), 40), ["arrow", "plus", "Pd", "rt"]);
     look("done again", await after(() => void doc.redo(), 40), ["arrow", "plus", "Pd", "rt"]);
     expect(Object.fromEntries(Object.entries(off).filter(([, f]) => f.length))).toEqual({});
   });
