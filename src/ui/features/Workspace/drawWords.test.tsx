@@ -155,6 +155,9 @@ describe("the field opened with words", () => {
 describe("Draw as structure, on words", () => {
   it("opens the field with the words on one line, beside them; none for no words, or empty ones", () => {
     expect(wordsForField("  ethyl\nacetate ")).toBe("ethyl acetate");
+    // (a SMILES broken over two lines, the break none of it; two SMILES on two lines are two)
+    expect(wordsForField("CC(=O)Oc1cccc\nc1C(=O)O\n")).toBe("CC(=O)Oc1ccccc1C(=O)O");
+    expect(wordsForField("CCO\nCCN")).toBe("CCO CCN");
     const { store } = pageWith("CCO");
     drawWordsOffered(store, 7, canvas)!();
     const q = store.getState().quickAdd!;

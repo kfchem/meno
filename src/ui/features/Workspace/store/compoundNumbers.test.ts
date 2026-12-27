@@ -9,7 +9,9 @@ import { compoundNumbers, notNumberedSaid, numberedFrom, schemeArrows } from "..
 import { enterGives } from "../utils/menuKeys";
 import { namedDrawn } from "../utils/quickAddSmiles";
 import { compoundNumberTyped } from "../../../../lib/chem/reactionScheme";
+import { tableNow } from "../utils/tableMenu";
 import { drawnStructureBox } from "../utils/tiedCaptions";
+import { wordsSet } from "../../../../lib/chem/captions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 
@@ -57,6 +59,43 @@ type St = ReturnType<ReturnType<typeof editor>["st"]>;
 const numberOf = (st: () => St, ids: number[]) => st().captions.find((c) => c.number && c.of && "atom" in c.of && ids.includes(c.of.atom));
 
 describe("a scheme's compounds numbered", () => {
+  // (a table close below the second structure, its uppermost line and its head's words where the number would stand)
+  it("stand clear of a table, at the nearest place that is", () => {
+    const free = scheme();
+    free.st().numberCompounds([free.a1, free.a2]);
+    const at = (e: ReturnType<typeof scheme>, ids: number[]) => (({ x, y }) => ({ x, y }))(numberOf(e.st, ids)!);
+    const s = scheme();
+    const would = at(free, s.B);
+    const id = s.st().addCaption("Entry\tYield\n1\t88", would.x + 2, would.y - 2.2, undefined, undefined, undefined, undefined, { grid: {} });
+    const { c, laid } = tableNow({ getState: s.st } as never, id)!;
+    const t = laid(c);
+    s.st().numberCompounds([s.a1, s.a2]);
+    expect([at(s, s.A), at(s, s.C)]).toEqual([at(free, s.A), at(free, s.C)]);
+    const n = at(s, s.B);
+    const { halfW, halfH } = wordsSet(numberOf(s.st, s.B)!, editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)));
+    const meets = (p: { x: number; y: number }, b: { x0: number; x1: number; y0: number; y1: number }) => p.x - halfW < b.x1 && p.x + halfW > b.x0 && p.y - halfH < b.y1 && p.y + halfH > b.y0;
+    const table = { x0: c.x - t.w / 2, x1: c.x + t.w / 2, y0: c.y - t.h / 2, y1: c.y + t.h / 2 };
+    expect(meets(would, table)).toBe(true);
+    // (off the table, off the structure it is of, and by it: no more than three of its letters from where it would stand)
+    expect([meets(n, table), meets(n, drawnStructureBox(s.st().model, new Set(s.B))!)]).toEqual([false, false]);
+    expect(Math.hypot(n.x - would.x, n.y - would.y)).toBeLessThan(3 * FONT);
+    // (and once there, it stays: numbered again, nothing changes)
+    const before = s.st().captions;
+    s.st().numberCompounds([s.a1, s.a2]);
+    expect(s.st().captions).toEqual(before);
+    // (a structure in a cell of one has its number in that cell, off its lines)
+    const inside = scheme();
+    const cell = inside.st().addCaption("\t\n\t", would.x, would.y, undefined, undefined, undefined, undefined, { grid: { widths: [30, 30], lines: "all" } });
+    const g = tableNow({ getState: inside.st } as never, cell)!;
+    const grid = g.laid(g.c);
+    // (the line down its middle where the number would stand, the table's top well over the structure)
+    inside.st().updateCaption(cell, { y: would.y + grid.h / 2 - 1 });
+    inside.st().numberCompounds([inside.a1, inside.a2]);
+    const inCell = at(inside, inside.B);
+    expect(Math.abs(inCell.x - would.x)).toBeGreaterThan(halfW);
+    expect(inCell.y - halfH).toBeGreaterThan(would.y - 1);
+    expect(Math.hypot(inCell.x - would.x, inCell.y - would.y)).toBeLessThan(2 * FONT);
+  }, 20_000);
   it("are those of the scheme of the arrow asked on: the steps joined by a compound they share, or the arrows selected", () => {
     const { st, a1, a2, a3 } = scheme();
     expect(schemeArrows(st(), a1, new Set())).toEqual([a1, a2]);

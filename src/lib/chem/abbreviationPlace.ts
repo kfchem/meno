@@ -2,6 +2,7 @@ import { layout2D, type Layout2D } from "../layout/engine";
 import { key, perceive, type LayoutInput } from "../layout/perceive";
 import { placeStereo } from "../layout/stereo";
 import { bondsFromRight } from "../layout/names";
+import { pairingDrawn, pairsDrawnAcross } from "./arrangement";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
@@ -213,6 +214,10 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
           })),
         }
       : {}),
+    // (a donor written in its group's label is that label's atom: PCy3's P)
+    ...(given.arrangements
+      ? { arrangements: given.arrangements.filter((x) => [x.metal, ...x.pairs.flat()].every((i) => at.has(i))).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(([p, q]): [number, number] => [to(p), to(q)]) })) }
+      : {}),
   };
 }
 
@@ -252,7 +257,19 @@ function inputFor(s: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none")
       ...(bondOut ? [{ a: from, b: head, order: 1 }] : []),
     ],
     ...(s.axes?.length ? { axes: s.axes } : {}),
+    ...(s.arrangements?.length ? { arrangements: s.arrangements } : {}),
   };
+}
+
+/** The metals of `s` whose donors lie across from each other, laid out so, as its name says (`GroupStructure.arrangements`): one drawn otherwise is not among them. */
+function arrangedAsSaid(s: GroupStructure, laid: Layout2D): number[] {
+  return (s.arrangements ?? []).flatMap(({ metal: at, pairs }) => {
+    const donors = pairs.flat();
+    const angle = donors.map((d) => ownMath.atan2(laid.y[d] - laid.y[at], laid.x[d] - laid.x[at]));
+    const partner = pairingDrawn(angle);
+    // (the donors pair by pair in `donors`: each one's partner the other of its two)
+    return partner?.every((j, i) => j === (i ^ 1)) && pairsDrawnAcross(angle, partner) ? [at] : [];
+  });
 }
 
 /** A structure placed as `placedStructure` places it, from the engine's layout of it (`inputFor`). */
@@ -272,6 +289,7 @@ function placedFrom(
     laid.x[star] = ring.reduce((t, k) => t + laid.x[k], 0) / ring.length;
     laid.y[star] = ring.reduce((t, k) => t + laid.y[k], 0) / ring.length;
   }
+  const arranged = arrangedAsSaid(s, laid);
   // (in perspective: each atom's depth, and the centres the drawing itself shows)
   const atoms: { el: string; at: P; chem: Omit<Said, "hs" | "tetra" | "aromatic" | "cls">; depth?: number; shown?: boolean }[] =
     s.atoms.map((a, i) => {
@@ -367,6 +385,7 @@ function placedFrom(
     attach: s.attach,
     ...(s.haptic?.length ? { haptic: s.haptic } : {}),
     ...(given.lends?.some(Boolean) ? { lends: given.lends } : {}),
+    ...(arranged.length ? { arranged } : {}),
   };
 }
 
@@ -410,9 +429,12 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
  * a drawing counts them (molecule.valenceOrder, implicitHydrogens): one
  * that says more than that - Bu3SnH's tin, a metal's hydride - has the
  * rest drawn as atoms; one that says fewer is a radical where it is one
- * short and bonded to nothing outside (TEMPO's oxygen, a neutral Cp*'s
- * ring), and else keeps the valence it has (a carbene's carbon). With each
- * atom's H as drawn.
+ * short and bonded to nothing outside (TEMPO's oxygen, the ring of a Cp*
+ * alone), and else keeps the valence it has (a carbene's carbon). Not the
+ * odd carbon of a pi system bound to a metal face-on, within it or by a bond
+ * out - an allyl's end, a ring's fifth carbon: that one it gives to the
+ * bond, as one drawn there by hand does (./perception/faceOn), and has no
+ * mark. With each atom's H as drawn.
  *
  * `ways`, the bonds out as they are drawn, in order - those past the atoms
  * it is attached by at the first of them - each a single one where none is
@@ -443,9 +465,13 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
   });
   if (s.attach.length) for (const b of ways.slice(s.attach.length)) count(s.attach[0], { order: 1, ...b });
   const outside = new Set(s.attach);
-  // (a pi system's atom, bound face-on: one short is the ring's unpaired
-  // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
+  // (a pi system's atom one short: the ring's unpaired electron, of a Cp* alone, drawn as its circle is - or, bound to a metal, what the
+  //  metal has of it)
   const pi = new Set((s.haptic ?? []).flatMap((h) => h.atoms));
+  const onMetal = (star: number) =>
+    s.bonds.some((b) => (b.a1 === star && metal.has(atoms[b.a2].el)) || (b.a2 === star && metal.has(atoms[b.a1].el))) ||
+    ways.some((b, k) => b.to && metal.has(b.to.el) && (s.attach[k] ?? s.attach[0]) === star);
+  const toMetal = new Set((s.haptic ?? []).flatMap((h) => (onMetal(h.star) ? h.atoms : [])));
   // (what the label's bonds to metals take of it: a P or an S is lifted to a higher valence by none of those)
   const metals = ways.reduce((n, b) => n + (b.to && metal.has(b.to.el) && s.attach.length ? valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el) : 0), 0);
   const usualOf = (i: number, bondsOf: number, radical?: Said["radical"]) => implicitHydrogens(atoms[i].el, bondsOf, atoms[i].charge ?? 0, radical, i === s.attach[0] && ways.length ? metals : undefined);
@@ -467,7 +493,8 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
       }
       if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: set[i] + own };
     } else if (a.hs < usual) {
-      if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
+      if (usual - a.hs === 1 && a.el === "C" && toMetal.has(i)) sum[i]++;
+      else if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
       else atoms[i] = { ...a, valence: set[i] + a.hs };
     }
   }

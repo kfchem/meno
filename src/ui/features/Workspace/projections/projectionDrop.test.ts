@@ -52,7 +52,7 @@ describe("a group of a chair dragged round its ring atom", () => {
     for (const deg of [-150, 60, 180]) expect(movedTo(drop(m, 50, toward(c0, deg), true))).toEqual(toward(c0, deg));
   });
 
-  it("changes places with the group at the other position, that group carried whole", () => {
+  it("changes places with the group at the other position, that group carried whole and turned with its bond", () => {
     // (a methyl axial, an ethyl equatorial: the methyl let go toward the equatorial)
     const m = withGroups(chair, [{ on: 1, deg: 90 }, { on: 1, deg: -165 }]);
     const eq = seenPlaces(chair, 0).find((p) => p.free.kind === "equatorial")!.place;
@@ -64,10 +64,11 @@ describe("a group of a chair dragged round its ring atom", () => {
     expect(same(angle(c0, at.get(50)!), -165)).toBe(true);
     expect(same(angle(c0, at.get(51)!), 90)).toBe(true);
     expect(Math.hypot(at.get(51)!.x - c0.x, at.get(51)!.y - c0.y)).toBeCloseTo(L, 6);
-    // (the ethyl's second atom moved by the same step as its first)
+    // (the ethyl's second atom turned with its first, as the dragged group's is: as far from it, and at the angle to its bond it was drawn at)
     const was51 = m.atoms.find((a) => a.id === 51)!;
-    expect(at.get(60)!.x - (eq.x - L)).toBeCloseTo(at.get(51)!.x - was51.x, 9);
-    expect(at.get(60)!.y - eq.y).toBeCloseTo(at.get(51)!.y - was51.y, 9);
+    const was60 = m.atoms.find((a) => a.id === 60)!;
+    expect(Math.hypot(at.get(60)!.x - at.get(51)!.x, at.get(60)!.y - at.get(51)!.y)).toBeCloseTo(Math.hypot(was60.x - was51.x, was60.y - was51.y), 6);
+    expect(same(angle(at.get(51)!, at.get(60)!) - angle(c0, at.get(51)!), angle(was51, was60) - angle(c0, was51))).toBe(true);
     // (let go toward its own position: it stays there)
     expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, 70)))), 90)).toBe(true);
   });

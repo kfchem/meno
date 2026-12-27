@@ -419,7 +419,10 @@ neutral donor by a coordination bond from it (drawn, as before, as a plain
 line), an anionic one (acac's O, TsDPEN's sulfonamide N) by a bond, a pi
 system by a haptic bond to the star at its centre. Where it binds, it is
 neutral, its charge left to the bond drawn (acac's O, Cp*'s ring, dppf's
-iron and rings); a charge apart from where it binds is the ligand's own
+iron and rings), and the odd carbon of a pi system there - a ring's fifth,
+an allyl's end - gives its electron to the bond: it has no radical's mark,
+as one drawn there by hand has none (a Cp* bound to no metal is a radical,
+and is marked); a charge apart from where it binds is the ligand's own
 and kept: sSPhos is written with its sulfonate's O- and its Na+. A chiral ligand is
 given as one enantiomer, and named as one by its descriptor:
 (S,S)-DPEN, (R,R)-DPEN (see *Configurations* below). Each ligand's formula,
@@ -610,7 +613,8 @@ Read by rule, besides, as whole molecules:
 - a Buchwald precatalyst named by its phosphine and generation - XPhos Pd
   G2, SPhos-Pd-G3, RuPhos Pd G4 - as its palladacycle: the phosphine, a
   2-aminobiphenyl's carbon and nitrogen, and a chloride (G2) or a mesylate
-  (G3; G4's amine N-methylated).
+  (G3; G4's amine N-methylated), the phosphorus across from the nitrogen
+  (docs/LAYOUT-2D.md, *A metal with four bonds*).
 
 **Configurations.** A stereocentre in SMILES, @ or @@, is read as the
 configuration Meno's layout engine takes (`readSmiles`: its neighbours in

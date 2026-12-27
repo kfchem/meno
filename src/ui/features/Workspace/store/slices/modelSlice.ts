@@ -66,6 +66,7 @@ import { nextIdAfter } from "../../workflow/saved";
 import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
+import { takenAsOpened } from "../../workflow/drawnTaken";
 import { keysOfEarlierForm } from "../../workflow/flow";
 import { byOf } from "../../workflow/doers";
 import { picturesOfEntries } from "../../workflow/renderStep";
@@ -964,10 +965,11 @@ export const createModelSlice = (
       const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
       // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
       const all = slideStepsSettled(picturesOfEntries(settled), withSlides);
-      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf) } : all;
+      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf, ws.electronsTaken) } : all;
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);
+    if (ws.ofEarlierForm && ws.workflow) takenAsOpened(doc);
     get().forgetInteraction();
     // each molecule in 3D turned, and showing the frame, as it was saved -
     // numbered from the first, in order, as replaceModel left them to be

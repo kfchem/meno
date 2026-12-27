@@ -42,7 +42,7 @@ describe("the labels of three chelates at one metal", () => {
     }
   });
 
-  it("[Co(en)3]3+: in both hands two hashed bonds above and two wedges below, and the one N that has the next H2 beside it has its own H2 under it", async () => {
+  it("[Co(en)3]3+: in both hands two hashed bonds above and two wedges below, and an N straight over or under the metal that has the next H2 beside it has its own on the side away from the metal", async () => {
     const under = [];
     for (const mark of ["@OH1", "@OH2"]) {
       const m = await smilesDrawing(three(mark, "+3", en), MENO);
@@ -50,9 +50,9 @@ describe("the labels of three chelates at one metal", () => {
       const at = new Map(m.atoms.map((a) => [a.id, a]));
       for (const b of m.bonds.filter((b) => b.stereo)) expect(at.get(b.a === co.id ? b.b : b.a)!.y > co.y ? "down" : "up").toBe(b.stereo);
       expect(m.bonds.filter((b) => b.stereo)).toHaveLength(4);
-      under.push(m.atoms.filter((a) => a.reads).map((a) => [a.reads, Math.abs(a.x - co.x) < 1e-6 && a.y < co.y]));
+      under.push(m.atoms.filter((a) => a.reads).map((a) => [a.reads, Math.abs(a.x - co.x) < 1e-6 && a.y < co.y === (a.reads === "below")]));
     }
-    expect(under).toEqual([[["below", true]], []]);
+    expect(under).toEqual([[["below", true], ["above", true]], []]);
   });
 });
 

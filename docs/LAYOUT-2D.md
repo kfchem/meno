@@ -1525,6 +1525,36 @@ they hang from.
   phosphine's groups are large and drawn out in full, the bond to the
   halide may then pass over one of them. Any other chelate's metal - an
   acetate's, a platinum's, an imine's - is as it was.
+
+  A complex put in by the name of one known compound has its arrangement
+  from the dictionary (`lib/chem/reagents`, `across`: pairs of donors by
+  their places in the entry's formula), and no mark: by its closed label,
+  drawn out, cleaned up, copied as SMILES and in 3D it is one compound.
+  One the layout does not draw so (`lib/chem/abbreviationPlace`,
+  `arrangedAsSaid`) keeps the mark. Stated are:
+  - XPhos Pd G2, SPhos Pd G3 and the like, every phosphine and generation:
+    the phosphorus across from the nitrogen. Bruno, Tudge, Buchwald, Chem.
+    Sci. 2013, 4, 916-920 (G2 and G3; the text seen in extracts only);
+    Bruno, Niljianskul, Buchwald, J. Org. Chem. 2014, 79, 4161-4166 (G4,
+    the phosphine beside the Pd-C bond, the mesylate on the metal); Sotnik
+    et al., Molecules 2021, 26, 3507, Tables 2 and 4 (XPhos and RuPhos Pd
+    G3). In crystals of some G3s of bulky phosphines, XPhos Pd G3's second
+    form among them, the mesylate is off the metal and a carbon of the
+    phosphine's lower ring has its place; the phosphorus is where it was.
+    They are drawn with the mesylate on the metal, as the name's formula
+    has it.
+  - PEPPSI-IPr: the two chlorides across from each other, the carbene from
+    the pyridine. O'Brien et al., Chem. Eur. J. 2006, 12, 4743-4748 (only
+    its abstract was read, which does not say it; an encyclopedia does).
+
+  A formula that cis and trans share says nothing, and the mark stays:
+  PdCl2(PPh3)2, PdCl2(PCy3)2, PdCl2(P(o-tol)3)2, Pd(OAc)2(PPh3)2 and
+  IrCl(CO)(PPh3)2, though crystals of the first are all trans. Grubbs III
+  keeps it too: no source of its own was read, and with its chlorides
+  across from each other its drawing would lie on itself. A complex
+  drawn by hand or typed as SMILES with no arrangement is not given one
+  either, and one with another arrangement is another compound.
+
   The fan is compact,
   and once the rest of the drawing is set it is turned about its bond,
   five degrees at a time, to where the drawing reads best, its bonds kept
@@ -3573,12 +3603,13 @@ differ: a structure placed keeps every group drawn out.
 - **A complex put down** is drawn out, but for those of its ligands'
   groups that so drawn would lie on another part of it, or keep the cis or
   trans given from showing: these are written by name (the maintainer's
-  ruling), as cis-PdCl2(PPh3)2 is with two PPh3 and XPhos Pd G2 with two
+  ruling), as cis-PdCl2(PPh3)2 is with two PPh3 and RuPhos Pd G2 with two
   Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
   `fewestNamed`). It is first drawn out whole, and stays so where that
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
   another or on a bond, two atoms not bound to each other nearer than half
-  of the drawing's own middle bond, a label's letters on a bond) and shows
+  of the drawing's own middle bond, a label's letters on a bond as wide as
+  it is drawn) and shows
   what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
@@ -3608,6 +3639,56 @@ differ: a structure placed keeps every group drawn out.
   letters take no more of a bond than Meno's own styles' do; in one of
   larger letters, one that was laid out so is laid out once more, its names
   as they were found.
+- **The labels round a metal** lie clear of each other and of the other
+  ligands' bonds, and none reads on into the next, in each of Meno's styles
+  and in the page's own (`chem/labelsAtMetals` `labelsClearAtMetals`), on
+  every way a complex is drawn: put down, cleaned up, cleaned up with its
+  groups drawn out. The mesylate of PPh3 Pd G3 wrote its MsO onto the 2 of
+  the NH2 beside it, and its Pd-O bond ran over that 2; the H2 of PCy3 Pd
+  G3's NH2, set over its N, stood right before the palladium and read H2Pd.
+  - *Two labels read as one word* (`lib/layout/labelsRead`
+    `labelsReadingOn`) where a line of the one stands on the height of a
+    line of the other - they share more than a third of a letter's height
+    (`LINES_SHARE`) - and nearer it than 0.4 of the font size
+    (`WORDS_APART`). Measured in Meno's five styles, two letters of one word
+    of a complex's labels stand 0.13 of the font size apart (0.03 to 0.19),
+    and a letter is 0.5 of it wide: a letter's gap, and half a letter more.
+    Two symbols with a bond between them are parted by it; the H under or
+    over one of them is not.
+  - *First the label*: read to its other side, as a chemist writes it - OMs
+    for MsO, on a bond near upright; an NH2's H over, under or to either
+    side of its N where no bond goes, the side away from the metal before
+    the one it is on (NH, and not HN, with the palladium up on the left) -,
+    the fewest labels turned (`Atom.reads`), and no atom is moved.
+  - *Then the ligand beside it.* Where none of that clears it, a ligand held
+    by one atom is turned about the metal, or about its donor where that has
+    one more bond (a mesylate's O), 5 degrees at a time and 40 at most, or
+    set out along its bond as far as that turn would carry it, 0.4 of a bond
+    at most, to the first place where every label is clear: its donor 45
+    degrees or more from the next, no bond of it over another, no atom of it
+    by another ligand's, and in a four-coordinate complex the same donors
+    across from each other. So is a methyl on a chelate's donor about that
+    donor: turned down, it leaves the NH of PhDavePhos Pd G4 in line, on the
+    side away from the palladium.
+  - *Then the metal*, where labels still touch or read on: set out from its
+    chelate, with all else on it, straight away from the middle between the
+    chelate's two donors, till both its bonds there are 0.2 of a bond
+    longer, or 0.4 - as long as the other ligands' - and the ligands tried
+    again from there.
+  - Not turned or set out: a chelate, a ligand held by a ring's face
+    elsewhere too (dppf), and any ligand of a metal drawn in space, with a
+    wedge on it, or of six donors. Four donors that are each a ligand of
+    its own stand as an X or a cross, and stay there: what is on one of
+    them is turned about it, as the C(CH3)(CF3)2 on an O of Schrock's
+    catalyst is, whose F stood right after the NDipp. A bond that says
+    nothing of a wedge, as those read from a SMILES do, has none, so a
+    complex pasted is cleared as the one put down by its name is. Two
+    ligands' labels on each other are cleared where neither is the metal's
+    or a donor's too: a mesylate's O on an OPh. A side the chemist set for a label
+    stays as set. Clear is measured of the letters' outlines, the room the
+    page keeps round a label asked for first and no touch second; where
+    nothing tried is clear, the drawing with the fewest such places is
+    taken.
 - **A complex cleaned up.** The key keeps its own rule, and writes what a
   chemist would write by name whether it crosses or not - trans-PdCl2(PPh3)2
   with its two PPh3 - where the drawing so made lies on itself nowhere.

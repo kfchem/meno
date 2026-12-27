@@ -2148,7 +2148,9 @@ and nothing selected (`chem/cleanUpAsked` `askedByKey`).
   too, those as ever: a structure in no set, partly selected, by its part. A
   set that holds no structure on the page - molecules in 3D, a large
   result - has no such row, and the key on it moves nothing: never the page
-  round it.
+  round it. Nor with only a step's card selected, an arrow or words: the key
+  then cleans the structure the pointer is on, or nothing. The whole page is
+  cleaned with nothing selected at all.
 - The key stands beside the row where it does just that; not where something
   else is selected, which it would clean.
 - The structures stay the set's, in its order and each with what is known of
@@ -2373,7 +2375,10 @@ is not held to one.
   undo, or a redo, that would take a running step away (the step made, a
   delete undone and the step run again): it asks the same; answered yes,
   the step's jobs are stopped as deleting it stops them, and the undo is
-  done; cancelled, the history stays where it was. An undo that takes
+  done; cancelled, the history stays where it was. It goes to the page it
+  was asked for: a step that comes to its end while the question stands
+  puts its results on the page, the question says no longer that it runs,
+  and *Delete step* takes it and its results away. An undo that takes
   away only the wire into a running step is done at once: the step runs
   on, on what came in.
 - **Drawn another way, a structure is no change** (flow `stateOf`): its
@@ -2384,7 +2389,9 @@ is not held to one.
   one whose drawing is another has its identity worked out, once, off the
   drawing thread where it is large, and until that is known the card says
   *Changed*. A run asked for meanwhile waits for it, so no step before is
-  run again for want of it.
+  run again for want of it. A run in a file of an earlier form kept
+  none of it: it is taken of what comes in as the file opens, where that is
+  what the step ran on (flow `keysOfEarlierForm`).
   In doubt it has changed. Compared by the drawing alone are: a structure
   whose identity is not known for certain, or whose atoms carry map
   numbers; one whose double bonds could shift to another compound, a
@@ -3010,7 +3017,10 @@ Decided while building it, for the maintainer to confirm:
 - **Showing a run again** puts its results in the result set and makes
   it what the step last did - one step to undo - and keeps what was shown
   among the runs in its place. The step's options stay as they are: where
-  they differ from the run shown, its card says *Changed*.
+  they differ from the run shown, its card says *Changed*. A run whose
+  results its file did not have - a chart's, saved before a run kept one -
+  puts none there: what stands stays, and the card says whose it is beside
+  the run's own words (*4 points · results from 14:05*).
 - **What the chemist changed in a result is kept**, whichever way another
   takes its place. What a run is kept with is what its sets hold as the
   next one takes over: a molecule renamed, a structure's atom moved, are in
@@ -5510,7 +5520,8 @@ in: a step, not a table's guess (the maintainer, 2026-10-29).
     - else by E, saying why not G; else no share, saying so. Structures
     of another formula are never weighed against it: their energies are
     of other atoms. Where a structure drawn of the same formula and charge
-    (its labels drawn out, its hydrogens counted) has no conformer
+    (its labels drawn out, its hydrogens counted, the middle of a ring or a
+    C=C that a metal is bound to no atom) has no conformer
     finished, the shares are refused, naming it: they would leave it out,
     and one worked out alone would stand at all of it. One alone in its
     formula, none missing, has all of its own (1). A

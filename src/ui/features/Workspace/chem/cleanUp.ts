@@ -18,7 +18,7 @@ import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
-import { inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { clearAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
@@ -52,6 +52,7 @@ import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { withChelatePairs } from "./chelatePairs";
 import { labelsDrawnOut } from "./identityOf";
+import { labelsClearAtMetals } from "./labelsAtMetals";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
@@ -1007,7 +1008,11 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   const out = await drawnOut(m, best!, change, style);
   // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
   //  across a bond)
-  if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
+  if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) {
+    // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
+    if (m.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id)));
+    return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
+  }
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
   return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(await shaped(whole), style, flat, placed) });
@@ -1957,15 +1962,19 @@ export async function laidOut(
 /**
  * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
  * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
- * (`laidOut`) where that lies on itself at fewer places. Dropped with `signal`.
+ * (`laidOut`) where that lies on itself at fewer places; and the labels at its metal clear of each other and of the other ligands' bonds, as
+ * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  if (!complexToLay(drawn)) return drawn;
-  const laid = await laidOut(drawn, style, undefined, undefined, true, undefined, undefined, signal).catch((e: unknown) => {
+  if (!complexToLay(drawn)) return labelsClearAtMetals(drawn, style);
+  // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
+  const open = arrangementsMarked(drawn).atoms;
+  const arranged = new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
+  const laid = await laidOut(drawn, style, undefined, undefined, true, arranged, undefined, signal).catch((e: unknown) => {
     if (signal?.aborted) throw e;
     return drawn;
   });
-  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : drawn;
+  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : labelsClearAtMetals(drawn, style);
 }
 
 /** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */

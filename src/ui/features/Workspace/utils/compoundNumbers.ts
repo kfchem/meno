@@ -1,9 +1,10 @@
 import { headSides, structuresNamed } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { marksOf, stylesOf, wordsFontPx, wordsLabelSet, wordsSet } from "../../../../lib/chem/captions";
+import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { tableLaid } from "../../../../lib/chem/tableWords";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
-import { compoundsInReadingOrder, inReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, compoundsInReadingOrder, inReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
 import { familyNumbers, numberParts, numberRestyled } from "../../../../lib/chem/compoundMentions";
 import { cycleStretches, type Cycle } from "../../../../lib/chem/cycle";
 import { headLines } from "../../../../lib/chem/arrowBranches";
@@ -247,13 +248,67 @@ function anchorOf(model: Model, ids: readonly number[]): number {
   return Math.min(...best);
 }
 
-/** Where a structure's new number stands: centred under its drawn box, a line's height below it, under its own words (`tied`) where those stand below it. */
-function numberPlace(doc: Page, ids: ReadonlySet<number>, tied: readonly Caption[]): { x: number; y: number } | null {
+/** How far from where it would stand a number is set at most, clear of a table, in its letters' heights; and how finely the places between are tried. */
+const NUMBER_SET_OFF = 14;
+const NUMBER_STEP = 1 / 4;
+/** The room kept between a number so set and what is beside it, in its letters' heights. */
+const NUMBER_ROOM = 1 / 5;
+/** The places tried, by their distance: of two as far, the lower. */
+const setOff = ((n: number) => {
+  const along = Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * NUMBER_STEP);
+  return along.flatMap((x) => along.map((y) => ({ x, y, far: x * x + y * y }))).sort((p, q) => p.far - q.far || p.y - q.y || p.x - q.x);
+})(NUMBER_SET_OFF / NUMBER_STEP);
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+const meet = (p: Box, q: Box, room: number) => p.x0 < q.x1 + room && q.x0 < p.x1 + room && p.y0 < q.y1 + room && q.y0 < p.y1 + room;
+
+/** What the number of a structure drawn in `of` keeps clear of in the tables of `doc`: a table whole, in which it would read as a cell's - but of one the structure stands in, each line and the words in each cell. */
+function tablesDrawn(doc: Page, opts: LayoutOptions, of: Box): Box[] {
+  return (doc.captions ?? []).flatMap((c) => {
+    if (!c.grid) return [];
+    const fs = wordsFontPx(c, opts);
+    const laid = tableLaid({ ...c, grid: c.grid }, fs, wordsLabelSet(c, labelSetOf(opts)));
+    const [left, top] = [c.x - laid.w / 2, c.y + laid.h / 2];
+    const whole = { x0: left, x1: left + laid.w, y0: top - laid.h, y1: top };
+    if (!meet(of, whole, 0)) return [whole];
+    const words = laid.cells.flat().filter((s) => s.items.length);
+    return [
+      ...laid.rules.map((r) => ({ x0: left + Math.min(r.x1, r.x2), x1: left + Math.max(r.x1, r.x2), y0: top + Math.min(r.y1, r.y2), y1: top + Math.max(r.y1, r.y2) })),
+      ...words.map(({ x, y, set }) => ({ x0: left + x - set.wide / 2, x1: left + x + set.wide / 2, y0: top + y - (set.lines * fs) / 2, y1: top + y + (set.lines * fs) / 2 })),
+    ];
+  });
+}
+
+/** Where a structure's new number, `text`, stands: centred under its drawn box, a line's height below it, under its own words (`tied`) where those stand below it - or, where a table is there (`tablesDrawn`), at the nearest place clear of it, of the structures, of other words, arrows and "+" signs. */
+function numberPlace(doc: Page, ids: ReadonlySet<number>, tied: readonly Caption[], text: string): { x: number; y: number } | null {
   const box = drawnStructureBox(doc.model, ids, doc.style);
   if (!box) return null;
   const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
   const lowest = Math.min(box.y0, ...tied.filter((c) => c.y < box.y0).map((c) => c.y - wordsSet(c, opts, labelSetOf(opts)).halfH));
-  return { x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx };
+  const at = { x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx };
+  const tables = tablesDrawn(doc, opts, box);
+  const { halfW, halfH } = wordsSet({ ...at, text, marks: numberMarks(text) }, opts, labelSetOf(opts));
+  const round = (p: { x: number; y: number }): Box => ({ x0: p.x - halfW, x1: p.x + halfW, y0: p.y - halfH, y1: p.y + halfH });
+  if (!tables.some((t) => meet(round(at), t, 0))) return at;
+  const letter = opts.fontPx * 0.45;
+  const beside: Box[] = [
+    box,
+    ...tables,
+    ...doc.model.atoms.filter((a) => !ids.has(a.id)).map((a) => ({ x0: a.x - letter, x1: a.x + letter, y0: a.y - letter, y1: a.y + letter })),
+    ...(doc.captions ?? []).filter((c) => !c.grid).map((c) => ((s) => ({ x0: c.x - s.halfW, x1: c.x + s.halfW, y0: c.y - s.halfH, y1: c.y + s.halfH }))(wordsSet(c, opts, labelSetOf(opts)))),
+    ...doc.arrows.flatMap((a) =>
+      headLines(a).map(({ line }) => {
+        const { from, to } = arrowEnds(line);
+        return { x0: Math.min(from.x, to.x), x1: Math.max(from.x, to.x), y0: Math.min(from.y, to.y), y1: Math.max(from.y, to.y) };
+      }),
+    ),
+    ...doc.pluses.map((q) => ({ x0: q.x - letter, x1: q.x + letter, y0: q.y - letter, y1: q.y + letter })),
+  ];
+  for (const { x, y } of setOff) {
+    const p = { x: at.x + x * opts.fontPx, y: at.y + y * opts.fontPx };
+    if (!beside.some((b) => meet(round(p), b, NUMBER_ROOM * opts.fontPx))) return p;
+  }
+  return at;
 }
 
 /** `doc` with each structure put down from a PDF - that of the atom `atom` - numbered as the PDF numbers it, and keeping that number (`Caption.paper`), which words from the same PDF name it by. */
@@ -261,7 +316,7 @@ export function paperNumbered<D extends Page & { captions?: Caption[]; nextCapti
   const next = neighbours(doc.model.bonds);
   return numbers.reduce((d, { atom, sha256, label }) => {
     const ids = structureOf(d.model.bonds, atom, next);
-    const at = typedAsNumber(label) ? numberPlace(d, ids, []) : null;
+    const at = typedAsNumber(label) ? numberPlace(d, ids, [], label) : null;
     if (!at) return d;
     const id = d.nextCaptionId ?? 1;
     const number: Caption = { id, ...at, text: label, of: { atom: anchorOf(d.model, [...ids]) }, number: true, paper: { sha256, label }, marks: numberMarks(label) };
@@ -276,7 +331,7 @@ export function paperNumbered<D extends Page & { captions?: Caption[]; nextCapti
  * digits set as its first letter was, a name (A) left as it is; one without has new words, bold, as a
  * compound's number is set, centred under its drawn box a line's height
  * below it, as *Add text* puts them - under its own words where those
- * stand below it - that belong to it and are marked as its number. Words typed under a structure
+ * stand below it, and clear of a table (`numberPlace`) - that belong to it and are marked as its number. Words typed under a structure
  * are left as they are. `doc` itself where nothing changes. `apart`: as `compoundNumbers` takes it.
  */
 export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, of: Numbered, from = 1, apart?: ReadonlySet<number>): D {
@@ -298,7 +353,7 @@ export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextC
       changed = true;
       continue;
     }
-    const at = numberPlace(doc, mine, tied);
+    const at = numberPlace(doc, mine, tied, text);
     if (!at) continue;
     captions.push({ id: next++, ...at, text, of: { atom: anchorOf(doc.model, ids) }, number: true, marks: numberMarks(text) });
     changed = true;

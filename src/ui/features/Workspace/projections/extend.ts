@@ -257,8 +257,8 @@ export function carriedTo(model: { atoms: readonly Atom[] }, moving: number, { s
  * is that atom: of one bond, to a ring atom of a chair or a Haworth ring of the tool's or to an atom of a Newman pair, or with more hanging from
  * it on such a ring atom, which goes with it (`carriedWith`). In page units, the same at every zoom.
  * - A chair's or a Haworth ring's group standing at one of its atom's two positions: the position whose seen direction is nearest the pointer's,
- *   its own or the other; the other held by a group, the two change places (`swap`: that group's atoms, all of them, moved by one step, so its
- *   first atom stands where the dragged one stood). Never between two, never two groups at one. The other held by a bond of a ring - what
+ *   its own or the other; the other held by a group, the two change places (`swap`: that group's first atom to where the dragged one stood, the
+ *   rest of it turned with its bond, as the dragged one's is). Never between two, never two groups at one. The other held by a bond of a ring - what
  *   holds it comes back to the ring, as a ring drawn on the chair by hand does - it is no group to change places with: the dragged one rests
  *   at its own position, and nothing else moves.
  * - The lone group at a ring-fusion atom of a pair of chairs the tool fused, which has one position: the position, or the place the other
@@ -333,13 +333,17 @@ export function projectionDrop(
     const target = nearest(open) ?? mine;
     const other = holders.get(target.kind);
     if (target.kind === mine.kind || other == null) return { to: target.at };
-    // (the two groups change places: the other one, with all that hangs from it, by the step that takes its first atom to the dragged one's place)
+    // (the two groups change places: the other one, with all that hangs from it, its first atom to the dragged one's place)
     const [dx, dy] = [mine.at.x - target.at.x, mine.at.y - target.at.y];
     // (what holds the place comes back to the ring - a ring drawn on it by hand, a chain closed onto it: a bond of a ring, no group, and
     //  carried across it would pull the ring out of shape; the dragged group rests at its own place)
     const theirs = hanging(bonds, stem, other);
     if (!theirs) return { to: mine.at };
     const swap = new Map(theirs.map((id) => [id, { x: byId.get(id)!.x + dx, y: byId.get(id)!.y + dy }]));
+    // (and turned with its bond, as the dragged one is: moved alone, its second atom would come to lie by the ring atom, and a centre in it
+    //  could read as its other hand)
+    const rest = groupOn(model, other);
+    if (rest) for (const { id, x, y } of carriedTo(model, other, rest, swap.get(other)!)) swap.set(id, { x, y });
     swap.set(moving, target.at);
     if (carried) for (const { id, x, y } of carriedTo(model, moving, carried, target.at)) swap.set(id, { x, y });
     return { to: target.at, swap };

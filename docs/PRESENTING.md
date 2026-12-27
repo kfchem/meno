@@ -461,7 +461,9 @@ does so on its way too.
 
 - **Which atom is which**: what an atom map between the two says, where there
   is one; else Meno's match over the largest part they share
-  (docs/WORKSPACE.md, *Stacks of drawings*), or what lies in one place in
+  (docs/WORKSPACE.md, *Stacks of drawings*), or, where that is too little, all
+  of them where the same atoms are joined alike and only their bonds differ (an
+  alkyne and its alkene, a benzene and its cyclohexane), or what lies in one place in
   both, of one element and bonded alike, where that is as much, nothing of it
   moving. Beside two atoms that are one, two of one element left over are one
   too: the O of a C=O is that of the C-OH it becomes. An O, S or N between
@@ -486,7 +488,7 @@ does so on its way too.
   One that is paired itself - *Duplicate* pairs each with its copy - goes over
   into its own other instead, there all the way.
 - **Too different**: where the two share less than 60 % of the smaller's atoms
-  other than hydrogens, the one fades as it goes to the other's place, and the
+  other than hydrogens, and are not the same atoms joined alike, the one fades as it goes to the other's place, and the
   other fades in on it. The list says so.
 
 **Two of any other kind** go in a straight line, their size, their weight and

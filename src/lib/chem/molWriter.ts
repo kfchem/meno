@@ -211,8 +211,11 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     const at = byId.get(a.id)!;
     // (a charge set at a label is in the group read on its bonds, on the atom it is of)
     if (!a.abbrev && first) delete at.charge;
+    // (the odd electron of a ligand bound face-on - a typed Cp's - is the one it shares with the metal, as of a ring drawn there: none said of it)
+    const shared = !!structure.haptic?.length && !a.abbrev && touching.length === 1 && !!first && isMetal(byId.get(first.id)!.el);
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
+      if (shared) delete chem.radical;
       // (in the repeat units its label is in; the atom the label stands on keeps its groups, where the group's has none)
       const atom = { ...chem, ...(k === head && !chem.sgroups ? {} : unitsOnto(chem.sgroups, a.sgroups)), id: ids[k], x: a.x + x, y: a.y + y };
       if (k === head) Object.assign(at, { ...atom, abbrev: undefined, rgroups: undefined });

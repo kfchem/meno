@@ -3989,7 +3989,8 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     ring doubly bonded to a carbon, on carbons alone - not an oxime's nor
     a hydrazone's); an amine (a nitrogen with single bonds only, outside a
     flat ring, and not an amide's, a sulfonamide's, a nitro group's, nor
-    an amino group a cyclic amidine holds). A ring drawn with an imine on
+    an amino group a cyclic amidine holds), called a nitrene, and with its
+    hydrogen a nitrenium, where it has two electrons in no bond. A ring drawn with an imine on
     it - cytosine's or 2-aminothiazole's imino tautomer - is the same ring
     as drawn with its amine. Two sites that would move the
     hydrogens of one atom are one, their forms found together: a

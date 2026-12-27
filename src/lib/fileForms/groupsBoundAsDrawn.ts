@@ -23,23 +23,26 @@ import type { SavedData } from "./index";
  * The rule is written out here for this form alone, on the saved numbers (this folder imports nothing).
  */
 export function groupsBoundAsDrawn(data: SavedData): SavedData {
-  return DRAWINGS.reduce((d, path) => readAt(d, path) as SavedData, data);
+  return drawingsRead(data, drawingRead);
 }
+
+/** `data` with each drawing it holds, one with atoms and bonds, as `read` gives it. */
+export const drawingsRead = (data: SavedData, read: (drawing: SavedData) => SavedData): SavedData =>
+  DRAWINGS.reduce((d, path) => readAt(d, path, (one) => (Array.isArray(one.atoms) && Array.isArray(one.bonds) ? read(one) : one)) as SavedData, data);
 
 /** Where such data holds drawings ("*": each of a list): the page's own or the copy's, and the structures a workflow keeps off the page - a large set's, and what earlier runs of a step gave. */
 const DRAWINGS = ["", "sets.*.drawnCollection.*", "flow.sets.*.drawnCollection.*", "steps.*.runs.*.results.drawn.made.*", "steps.*.runs.*.results.drawn.rest.*"].map((p) => p.split(".").filter(Boolean));
 
 /** `data` with each drawing at `path` in it read; as it is where there is none. */
-function readAt(data: unknown, [key, ...rest]: readonly string[]): unknown {
-  if (key === "*") return Array.isArray(data) ? data.map((d) => readAt(d, rest)) : data;
+function readAt(data: unknown, [key, ...rest]: readonly string[], read: (drawing: SavedData) => SavedData): unknown {
+  if (key === "*") return Array.isArray(data) ? data.map((d) => readAt(d, rest, read)) : data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return data;
-  if (key == null) return drawingRead(data as SavedData);
+  if (key == null) return read(data as SavedData);
   const at = (data as SavedData)[key];
-  return at == null ? data : { ...data, [key]: readAt(at, rest) };
+  return at == null ? data : { ...data, [key]: readAt(at, rest, read) };
 }
 
 function drawingRead(data: SavedData): SavedData {
-  if (!Array.isArray(data.atoms) || !Array.isArray(data.bonds)) return data;
   const atoms = data.atoms as readonly unknown[];
   const labels = atoms.flatMap((a): Label[] => (isLabel(a) ? [a] : []));
   if (!labels.length) return atoms.some(mayBeNamed) ? { ...data, atoms: atoms.map(named) } : data;

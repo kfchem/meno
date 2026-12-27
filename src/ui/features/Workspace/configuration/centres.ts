@@ -26,6 +26,11 @@ function readHolding(model: Drawing, ids: readonly number[]) {
     const open = new Set(part.bonds.flatMap((b) => (b.stereo === "wavy" ? [narrowEnd(b, degree)] : [])));
     for (const id of held) centre.set(id, said.centres.has(id) || unread.has(id) || open.has(id));
     for (const pair of said.doubles.keys()) for (const id of pair.split(",")) ends.add(Number(id));
+    // (an allene's axis: its ends, not bonded to each other - a biaryl's are)
+    for (const pair of said.axes.keys()) {
+      const [p, q] = pair.split(",").map(Number);
+      if (!part.bonds.some((b) => (b.a === p && b.b === q) || (b.a === q && b.b === p))) ends.add(p).add(q);
+    }
   }
   return read;
 }
@@ -48,7 +53,10 @@ export function stereocentresAmong(model: Drawing, asked: ReadonlySet<number>): 
   return out;
 }
 
-/** Those of the atoms `asked` that are an end of a double bond of `model` drawn cis or trans, as it is read: none of one in a small ring, of one ending in CH2, nor of one drawn "either". */
+/**
+ * Those of the atoms `asked` that are an end of a double bond of `model` drawn cis or trans, as it is read - none of one in a small ring, of
+ * one ending in CH2, nor of one drawn "either" - or an end of an allene whose axis the drawing says.
+ */
 export function doubleEndsAmong(model: Drawing, asked: readonly number[]): Set<number> {
   const { ends } = readHolding(model, asked);
   return new Set(asked.filter((id) => ends.has(id)));

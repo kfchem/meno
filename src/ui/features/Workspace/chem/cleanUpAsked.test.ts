@@ -85,6 +85,22 @@ describe("what the Clean-up key cleans up", () => {
     expect(await key(page())).toEqual([0, 1, 2, 3, 4]);
   });
 
+  it("cleans nothing where only something else is selected - an arrow, a step's card -, but the structure the pointer is on", async () => {
+    const arrow = page();
+    const id = arrow.st().addArrow(0, -40);
+    arrow.st().clearSel();
+    arrow.st().selectArrows([id]);
+    expect(await key(arrow)).toEqual([]);
+    expect(await key(arrow, FIRST[4])).toEqual([4]);
+    const step = page();
+    step.d.edit("step", (doc) => ({ ...doc, steps: [...(doc.steps ?? []), { id: 900, kind: "filter", x: 0, y: -60 }] as never }));
+    step.st().selectFlow({ sets: [], steps: [900] });
+    expect(askedByKey(step.st(), null).around).toEqual(new Set());
+    // (that let go, the whole page as ever)
+    step.st().clearSel();
+    expect(await key(step)).toEqual([0, 1, 2, 3, 4]);
+  });
+
   it("cleans the part selected of a structure in no set, and the structures of the set selected with it whole", async () => {
     const p = page();
     const part = [FIRST[4], FIRST[4] + 1];

@@ -64,9 +64,9 @@ describe("what a drawing holds", () => {
   });
 
   it("counts a label as Expand abbreviation draws it out, a label of every kind on a carbon, an N and a metal", () => {
-    const LABELS = ["Me", "tBu", "Ph", "Boc", "TBS", "NO2", "CO2Me", "NHBoc", "N(iPr)2", "OTBS", "PPh2", "PPh3", "PCy3", "AlHiBu", "AliBu2", "SiHEt2", "MgBr", "Bpin", "OCD3", "Cp", "cod", "bpy", "dppf", "IMes", "en", "NHSO2CF3"];
+    const LABELS = ["Me", "tBu", "Ph", "Boc", "TBS", "NO2", "CO2Me", "NHBoc", "N(iPr)2", "OTBS", "PPh2", "PPh3", "PCy3", "AlHiBu", "AliBu2", "SiHEt2", "MgBr", "Bpin", "OCD3", "Cp", "Cp*", "cod", "bpy", "dppf", "IMes", "en", "NHSO2CF3"];
     for (const label of LABELS)
-      for (const on of ["C", "N", "Pd"]) {
+      for (const on of ["C", "N", "Pd", "Na"]) {
         const m = labelOn(label, on);
         const out = expandAbbreviation({ ...emptyWorkspaceDocument(), model: m, nextId: 10 }, 1).model;
         expect(out.atoms.length, label).toBeGreaterThan(m.atoms.length - 1);

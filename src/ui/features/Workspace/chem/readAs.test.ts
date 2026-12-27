@@ -70,8 +70,6 @@ const LABEL_AS_TEXT: Record<string, number> = {
   "ui/features/Workspace/chem/facesDrawn.ts": 1,
   // (the drawing read, `drawingOf`, made through readAs: a palladium precatalyst's donors - withChelatePairs)
   "ui/features/Workspace/chem/chelatePairs.ts": 1,
-  // (the drawing read, `drawingOf`, made through readAs, its letters beside `reads`: a label on a bond - liesOnItself)
-  "ui/features/Workspace/chem/namedWhereCrossed.ts": 1,
   // (a SMILES's own atom's element, given to the atom it makes; the drawing read, `drawingOf`, made through readAs - its centres placed anew: rewritten)
   "ui/features/Workspace/conversation/rewriteDraft.ts": 2,
 };

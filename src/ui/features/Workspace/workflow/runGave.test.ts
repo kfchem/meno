@@ -12,6 +12,8 @@ import type { DiagramValue } from "../../../../lib/energyDiagram";
 import { holdPicture } from "../../../../lib/picture/held";
 import { dielsAlder, sn2 } from "../../../../lib/chem/reactionMap.fixtures";
 import { readTable, type Table } from "../../../../lib/table";
+import { rememberOutput } from "../../../../lib/calc/asks";
+import { readMenoFile } from "../../../../lib/doc/menoFile";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { DrawnModel, ExitKept, Molecule3D, PictureKept, StepRunKept, WorkflowSet } from "../store/types";
@@ -19,13 +21,14 @@ import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
 import { leftOutList } from "../utils/readNotes";
 import { keptNamedIn, readKept, readWorkspace, workspaceFile, workspaceText } from "../utils/workspace";
+import { cardState } from "./cardState";
 import { gaveOf, resultsFrom } from "./earlierRuns";
 import { drawnEntries, setMembers, setMolecules } from "./entries";
 import { resultOf } from "./flow";
 import { asideExit, exitsOf, inputsOf, isSetKind, KINDS, ONE_EXIT, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { setRan } from "./model";
 import { partsOf, procedureParts } from "./parts";
-import { dropsOnRun, firstSeen, keepRun, placeResults, type RunWith } from "./run";
+import { dropsOnRun, firstSeen, keepRun, placeResults, showRun, type RunWith } from "./run";
 import { keptByExit, resultsByExit, runHolds, type ByExit } from "./runGave";
 import { runRows } from "./runRows";
 import { readWorkflow } from "./saved";
@@ -298,6 +301,41 @@ describe("the pictures an earlier run gave", () => {
   });
 });
 
+describe("the output an earlier run's molecules were read from", () => {
+  it("is kept in the workspace's file with those of the page's, said to be nowhere else, and named among what the file keeps", async () => {
+    const [first, second, orbitals] = [await rememberOutput("first.out", "the first run's output", "quanta", "/data/first.out"), await rememberOutput("second.out", "the second run's output", "quanta", "/data/second.out"), await rememberOutput("first.molden", "the first run's orbitals", "wavefunction")];
+    const read = (n: number, source: object, wavefunction?: object) => ({ ...water(n, `w${n}`), calc: { readers: ["manyread"], source, ...(wavefunction ? { wavefunction } : {}) } as never });
+    const [made, aside] = exitsOf("optimise").map((x) => x.id);
+    const p = ran("optimise", [[made, { holds: "molecules", molecules: [read(1, first, orbitals)] }], [aside, { holds: "molecules", molecules: [] }]]);
+    gives(p, p.step, [[made, { holds: "molecules", molecules: [read(2, second)] }], [aside, { holds: "molecules", molecules: [] }]], "second");
+    expect(p.st().molecules3d.map((m) => m.name)).toEqual(["w2"]);
+    const file = await workspaceFile(p.st());
+    const names = ["first.molden", "first.out", "second.out"];
+    expect([file.appended.map((a) => a.name).sort(), file.notKept]).toEqual([names, []]);
+    const text = readMenoFile(file.bytes).workspace;
+    expect(text).not.toContain("/data/");
+    expect([...new Set(keptNamedIn(text).map((k) => k.name))].sort()).toEqual(names);
+    expect(readWorkspace(text)!.workflow!.steps[0].runs![0].results!.molecules[0].calc!.source).toEqual({ name: "first.out", sha256: first.sha256, kind: "quanta" });
+  });
+});
+
+describe("an earlier run whose results its file did not have", () => {
+  it("shown again leaves the newer chart where it is, its card saying whose it is; gone back to, that run has its chart", () => {
+    const p = ran("chart", [[ONE_EXIT, { holds: "chart", chart: chart(4) }]]);
+    gives(p, p.step, [[ONE_EXIT, { holds: "chart", chart: chart(7) }]], "second");
+    // (as a file from before a run kept its chart: its words alone)
+    p.doc.amend((d) => ({ ...d, steps: (d.steps ?? []).map((s) => ({ ...s, runs: (s.runs ?? []).map(({ results: _r, ...r }) => r) })) }));
+    const chartNow = () => p.st().sets.find((b) => b.made)!.chart;
+    p.doc.edit("show run", (d) => showRun(d, p.step, 0, { extentOf }));
+    expect([chartNow(), newest(p).ran!.said, newest(p).ran!.nothing]).toEqual([chart(7), "first", true]);
+    const from = resultsFrom(p.doc.getState(), newest(p));
+    expect(from).toMatch(/^results from /);
+    expect(cardState("done", newest(p).ran!.said, undefined, 0, undefined, from).text).toBe(`first \u00b7 ${from}`);
+    p.doc.edit("show run", (d) => showRun(d, p.step, 0, { extentOf }));
+    expect([chartNow(), newest(p).ran!.said, newest(p).ran!.nothing, newest(p).runs!.map((r) => r.said)]).toEqual([chart(7), "second", undefined, ["first"]]);
+  });
+});
+
 /** Four atoms' shifts, calculated and measured. */
 const SHIFTS = readTable("atom,calc,measured\nC1,128.4,128.5\nC2,129.1,128.9\nC4,137.6,137.8\nC5,21.3,21.4\n")!;
 /** Three waters in a set, each its own energy, as a program gives them. */
@@ -504,7 +542,7 @@ describe("what the chemist changed in a result", () => {
   });
 
   it("is no reason to call a run changed whose results its file did not have", () => {
-    const p = ran("chart", first("chart", "chart"));
+    const p = ran("chart", [[ONE_EXIT, { holds: "chart", chart: chart(4) }]]);
     const bare: StepRunKept = { ...SAID, said: "as saved before", kind: "chart" };
     p.doc.edit("as an earlier version kept it", (d) => ({ ...d, steps: d.steps!.map((s) => ({ ...s, ran: undefined, runs: [bare] })) }));
     const was = p.exits(p.step);

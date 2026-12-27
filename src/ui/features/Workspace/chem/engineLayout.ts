@@ -21,7 +21,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { readStereo, straightEnds, unreadWhy } from "../../../../lib/layout/drawn";
 import { againstLowest, compared, saidOf, type Alike, type Difference, type Question, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
-import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
+import { arrangedCentre, pairingDrawn, pairsDrawnAcross } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
@@ -48,6 +48,7 @@ import { allylEndsLaid, allylsBound } from "../../../../lib/chem/perception/ally
 import { allylEndsDrawn, allylEndsKept, allylEndsStated, statedAt } from "./allylEnds";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
+import { labelsClearAtMetals } from "./labelsAtMetals";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
@@ -528,7 +529,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const n = ids.length;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (a four-bond metal's donors opposite each other as they were drawn: transplatin cleaned up is transplatin - but not a plugin's drawing, which gives none)
-  const opposite = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
+  const keptAsDrawn = job.asNew ? new Set(ids.flatMap((id, i) => (job.arranged?.has(id) ? [i] : []))) : job.loose?.size ? new Set(ids.flatMap((_, i) => (job.loose!.has(i) ? [] : [i]))) : undefined;
   // (with the drawing's style, its labels as they would be drawn where the layout puts them: what a crowded donor's groups must
   // keep clear of)
   const labels = style ? labelsDrawn(model, ids, style) : undefined;
@@ -536,6 +537,9 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const toMetals = new Set(input.bonds.flatMap(({ a, b }) => (isMetal(input.atoms[a].el) ? [b] : isMetal(input.atoms[b].el) ? [a] : [])));
   const unread = given.reads?.map((r, i) => (toMetals.has(i) ? undefined : r));
   const bare = given.reads?.some((r, i) => r && toMetals.has(i)) ? { ...given, reads: unread?.some(Boolean) ? unread : undefined } : given;
+  // (one the layout was given the arrangement of, and shows it plainly, has nothing to be put right)
+  const shown = new Set((input.arrangements ?? []).flatMap((x) => (x.pairs.length === 2 && shownAcross(bare, x) ? [x.metal] : [])));
+  const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
   const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
   const shaped = shapesLaid(job, chelatesRoom(input, lined));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
@@ -843,6 +847,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  if (part.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(part, change, style, placed);
   // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
   //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
   //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
@@ -1256,6 +1261,27 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
   }
 }
 
+/** The labels round each metal of `part`, laid out by `change`, clear of each other and of the other ligands' bonds (./labelsAtMetals): the edits the same, with each label it turns and each ligand it sets elsewhere. `placed`: laid out between atoms that stay, no atom is moved. `middle`: the atoms whose middle stays where it was, as a layout keeps its own - else Clean-up done again would move the whole by as much. */
+export function clearAtMetals(part: Model, change: Relayout, style?: DrawingStyle, placed = false, middle?: ReadonlySet<number>): void {
+  const free = nextFree(part);
+  const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: free }, change).model;
+  const clear = labelsClearAtMetals(after, style, placed);
+  if (clear === after) return;
+  const edited = new Map(change.atoms.map((a, i) => [a.id, i]));
+  // (the hydrogens Clean-up draws: new atoms, in the order it gives them)
+  const added = new Map(after.atoms.filter((a) => a.id >= free).map((a, k) => [a.id, k]));
+  clear.atoms.forEach((a, i) => {
+    if (a === after.atoms[i]) return;
+    const [k, h] = [edited.get(a.id), added.get(a.id)];
+    if (k != null) change.atoms[k] = { ...change.atoms[k], x: a.x, y: a.y, ...(a.reads ? { reads: a.reads } : {}) };
+    else if (h != null && change.added?.[h]) change.added[h] = { ...change.added[h], x: a.x, y: a.y };
+  });
+  if (!middle) return;
+  const [was, now] = [after, clear].map((m) => m.atoms.filter((a) => middle.has(a.id)));
+  const shift = (k: "x" | "y") => was.reduce((s, a, i) => s + a[k] - now[i][k], 0) / (was.length || 1);
+  movedBy(change, shift("x"), shift("y"));
+}
+
 /**
  * Which side of the bond between `p` and `q` moves as that is drawn out: of the two, the one of fewer atoms, `q`'s where they are as many.
  * None where a ring holds the bond, or where a side has an atom Clean-up does not place (`placed`) - one of a drawing cleaned up in part -
@@ -1636,6 +1662,13 @@ export function segmentInBox(p: Pt, q: Pt, b: InkBox): boolean {
     if (t0 > t1) return false;
   }
   return true;
+}
+
+/** Whether a layout shows a metal's donors across from each other as `x` has them, plainly (lib/chem/arrangement `pairingDrawn`). */
+function shownAcross(laid: Pick<Layout2D, "x" | "y">, { metal: m, pairs }: { metal: number; pairs: readonly (readonly [number, number])[] }): boolean {
+  const angle = pairs.flat().map((d) => ownMath.atan2(laid.y[d] - laid.y[m], laid.x[d] - laid.x[m]));
+  const partner = pairingDrawn(angle);
+  return !!partner && partner.every((q, k) => q === (k ^ 1)) && pairsDrawnAcross(angle, partner);
 }
 
 export function oppositesKept(

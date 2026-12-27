@@ -2650,7 +2650,13 @@ export type EditorState = {
   /** The undo held (`holdUndo`) let go: done - the running steps it takes away stopped first, their jobs as deleting them stops them - or, `go` false, not. */
   letUndo: (go: boolean) => void;
   /** An undo or a redo held, that would take away running steps (`holdUndo`). */
-  askUndo: { by: number; steps: number } | null;
+  askUndo: {
+    by: number;
+    /** The page they come to: found again where the page is changed while the question stands - a step came to its end. */
+    to: WorkspaceDocument;
+    /** The running steps they take away, by id. */
+    steps: number[];
+  } | null;
   /** A wire from a set into a step's input - the first that takes it, where none is named - where it may go (workflow/flow `canWire`); whether it went. */
   connect: (from: WireEnd, to: number, port?: string) => boolean;
   removeWire: (id: number) => void;

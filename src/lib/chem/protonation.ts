@@ -37,7 +37,8 @@
  *   on a carbon, sulfur or phosphorus doubly bonded to oxygen, sulfur or
  *   nitrogen (an amide's, a sulfonamide's), nor on an oxygen of its own (a
  *   nitro group's), nor on a flat ring's carbon beside a ring nitrogen (an
- *   aminopyridine's, whose ring nitrogen is the site).
+ *   aminopyridine's, whose ring nitrogen is the site); a nitrene's, with
+ *   two electrons in no bond, is called a nitrene.
  *
  * A form is the hydrogens each of a site's atoms carries, with its charge:
  * the orders of the bonds around it - in a ring, the whole flat ring
@@ -312,6 +313,9 @@ function isFlat(ring: readonly number[], atoms: readonly ProtonAtom[], bonds: re
   const oxo = ring.filter((i) => atoms[i].el === "C" && g.near[i].some((j) => !ring.includes(j) && (terminal(atoms, g, j, "O") || (atoms[j].el === "N" && g.near[j].length <= 2 && (bonds[g.bondOf.get(key(i, j))!].order ?? 1) === 2)))).length;
   return plain.length <= oxo + (ring.length === 5 ? 1 : 0);
 }
+
+/** Whether a nitrogen of single bonds is a nitrene's, with a hydrogen a nitrenium's: two electrons in no bond, paired or not. */
+const isNitrene = (a: ProtonAtom): boolean => a.radical === "singlet" || a.radical === "triplet";
 
 /** Whether an atom is of an element (`el`; O, S, N unset) and bonded to nothing else. */
 const terminal = (atoms: readonly ProtonAtom[], g: Graph, i: number, el?: string) => g.near[i].length === 1 && (el ? atoms[i].el === el : ["O", "S", "N"].includes(atoms[i].el));
@@ -644,7 +648,7 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
     if (g.near[n].some((j) => order(n, j) !== 1) || g.near[n].length > 3) continue;
     if (g.near[n].some((j) => terminal(atoms, g, j, "O") || (["C", "S", "P"].includes(atoms[j].el) && doublyToHetero(j)))) continue;
     if (g.near[n].some((j) => inFlat.has(j) && g.near[j].some((k) => inFlat.has(k) && atoms[k].el === "N" && g.near[k].length === 2))) continue;
-    add({ atoms: [n], changing: [n], region: [], charges: new Map([[n, N_WAYS.charges]]), doubles: new Map([[n, [0]]]), ...simple("amine", ["Amine", "Ammonium", "Amine"]) });
+    add({ atoms: [n], changing: [n], region: [], charges: new Map([[n, N_WAYS.charges]]), doubles: new Map([[n, [0]]]), ...simple("amine", isNitrene(atoms[n]) ? ["Nitrene", "Nitrenium", "Nitrene"] : ["Amine", "Ammonium", "Amine"]) });
   }
   return found;
 }

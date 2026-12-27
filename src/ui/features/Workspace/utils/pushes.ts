@@ -1,4 +1,4 @@
-import { labelBox, labelSetOf, markCircle, markExtent, placeLabel, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
+import { labelBox, labelSetOf, markCircle, markExtent, placeLabel, runFont, type LabelBox, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { pointAt, pushShape, type PushEndAt, type PushMeasures, type PushScene, type PushShape } from "../../../../lib/chem/pushArrow";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { electronsBonded, lonePairsAt, unpairedOf } from "../../../../lib/chem/perception/lonePairs";
@@ -55,6 +55,60 @@ function readFromBond(a: Pick<AtomAt, "el" | "abbrev">, bonded: boolean, right: 
   });
 }
 
+/**
+ * The atom a label standing alone gives a pair from, in the group it stands for: a reagent's, bonded to nothing on the page - NEt3's N,
+ * THF's O, the ring N of DMAP and of pyridine. An N or a P first, but for an N that shares its pair with what it is on (an amide's, a
+ * sulfonamide's, an arylamine's), then an O or an S on single bonds, not an ester's or an acid's OH, then the O of a C=O or an S=O where
+ * there is one alone (DMF, DMSO), then an arylamine's N, a phenol's O; of several alike the one the group writes first (DABCO). None for a salt or a group
+ * with a charge in it, for one whose C=O are several (NCS), nor for one with no such atom.
+ */
+export function givesFrom({ atoms, bonds }: {
+  atoms: readonly { el: string; charge?: number; radical?: unknown }[];
+  bonds: readonly { a1: number; a2: number; order?: number }[];
+}): "N" | "P" | "O" | "S" | undefined {
+  if (atoms.some((a) => a.charge || a.radical)) return undefined;
+  const on = atoms.map((_, i) => bonds.flatMap((b) => (b.a1 === i ? [{ to: b.a2, order: b.order ?? 1 }] : b.a2 === i ? [{ to: b.a1, order: b.order ?? 1 }] : [])));
+  const taken = (i: number) => on[i].reduce((n, b) => n + b.order, 0);
+  const single = (i: number) => on[i].every((b) => b.order === 1);
+  /** What atom `i` shares its pair with, beside it: a C=O's or an S=O's O, a C=C or C=N. */
+  const across = (i: number) => on[i].flatMap((b) => on[b.to].filter((c) => c.to !== i && c.order > 1).map((c) => atoms[c.to].el));
+  const first = (els: string, is: (i: number) => boolean) => atoms.find((a, i) => els.includes(a.el) && is(i))?.el as "N" | "P" | "O" | "S" | undefined;
+  const ends = atoms.filter((a, i) => a.el === "O" && on[i].length === 1 && !single(i));
+  return (
+    first("NP", (i) => taken(i) <= 3 && (atoms[i].el === "P" || !single(i) || !across(i).length)) ??
+    first("OS", (i) => taken(i) <= 2 && single(i) && !across(i).length) ??
+    // (else what gives it least: a lone C=O's or S=O's O, an aniline's N, a phenol's O)
+    (ends.length === 1 ? "O" : ends.length ? undefined : (first("N", (i) => taken(i) <= 3) ?? first("OS", (i) => taken(i) <= 2 && single(i))))
+  );
+}
+
+/** A label standing alone, bonded to nothing, that names a group (`givesFrom`): the element it gives a pair from. None for one with a charge or an unpaired electron given to it. */
+function givenAlone(a: Pick<AtomAt, "el" | "charge" | "radical" | "abbrev">): ReturnType<typeof givesFrom> {
+  const group = a.charge || a.radical ? null : (a.abbrev ?? abbreviationStructure(a.el));
+  return group ? givesFrom(group) : undefined;
+}
+
+/**
+ * Where on a label standing alone the pair of its `el` is, across from the atom it is set at: on the letter of that element, where its
+ * formula writes it - the N of Et3N, of NEt3 -; the middle of a name that writes none (THF, DMAP, pyridine).
+ */
+function letterAt(t: TextItem, label: string, el: string, box: LabelBox, fontSize: number, set: ReturnType<typeof labelSetOf>): number {
+  const units = readUnits(label) ?? labelUnits(label);
+  const k = units.findIndex((u) => u === el || (u.startsWith(el) && /^H?\d*$/.test(u.slice(el.length))));
+  let before = k < 0 ? -1 : units.slice(0, k).join("").length;
+  for (const run of k < 0 ? [] : placeLabel(t, fontSize, set)) {
+    if (run.mark) continue;
+    const letters = [...run.text];
+    if (before >= letters.length) {
+      before -= letters.length;
+      continue;
+    }
+    const font = runFont(run, set);
+    return run.x - t.x + run.size * (letters.slice(0, before).reduce((w, c) => w + font.advance(c), 0) + font.advance(letters[before]) / 2);
+  }
+  return (box.right - box.left) / 2;
+}
+
 /** Whether two atoms are the same to the count of lone pairs (`pairsOf`): the same atom, element, charge, unpaired electrons, valence a file sets and label. */
 const countedAlike = (p: AtomAt, q: AtomAt): boolean =>
   p === q || (p.id === q.id && p.el === q.el && (p.charge ?? 0) === (q.charge ?? 0) && p.radical === q.radical && p.valence === q.valence && p.abbrev === q.abbrev);
@@ -66,7 +120,8 @@ const pairsKept = new WeakMap<readonly BondAt[], { atoms: readonly AtomAt[]; own
 /**
  * Each atom's lone pairs, by id (lib/chem/perception/lonePairs `lonePairsAt`): its bonds and hydrogens by the one count
  * (`electronsBonded`; its hydrogens as the page counts them, lib/layout/drawingOf `undrawnHydrogens`), a label's of the atom that
- * carries its bonds, its group drawn out as the dictionary has it (chem/atomsHeld `labelsAsAtoms`, `readFromBond`). The drawing's one
+ * carries its bonds, its group drawn out as the dictionary has it (chem/atomsHeld `labelsAsAtoms`, `readFromBond`), and one's with no bonds,
+ * a reagent's, of the atom it gives a pair from (`givesFrom`). The drawing's one
  * count, made once for its bonds and kept while its atoms are the same to it - moved, gliding, drawn at each frame of a zoom - so that an
  * arrow laid out at each redraw asks it, and never walks the drawing for itself.
  */
@@ -95,6 +150,7 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
     return asked.get(key);
   };
   let sided = false;
+  const alone = new Map<number, string>();
   for (const [id, out] of ways) {
     const a = at.get(id)!;
     const [as, turned] = [read(a, out.length > 0, false), read(a, out.length > 0, true)];
@@ -102,6 +158,10 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
     if (as == null && turned != null) sided = true;
     const label = as ?? (bondsFromRight(out) ? turned : undefined);
     if (label != null) reads.set(id, label);
+    else if (!out.length) {
+      const el = givenAlone(a);
+      if (el) alone.set(id, el);
+    }
   }
   // (a charge given to a label is on an atom of its group there)
   const { drawing: counted, heads } = labelsAsAtoms({ atoms: reads.size ? atoms.map((a) => (!a.abbrev && reads.has(a.id) ? { ...a, el: reads.get(a.id)! } : a)) : atoms, bonds });
@@ -116,6 +176,9 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
   );
   const pairs = new Map(
     atoms.map((a) => {
+      // (a neutral reagent's: an N's or a P's one, an O's or an S's two)
+      const el = alone.get(a.id);
+      if (el) return [a.id, el === "N" || el === "P" ? 1 : 2];
       const i = labelled(a) ? (reads.has(a.id) ? index.get(heads.get(a.id) ?? -1) : undefined) : index.get(a.id);
       const x = i == null ? undefined : counted.atoms[i];
       return [a.id, x ? lonePairsAt(x.el, x.charge ?? 0, taken[i!], unpairedOf(x.radical)) : 0];
@@ -127,7 +190,8 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
 
 /**
  * How many lone pairs atom `a` of a drawing has to leave an arrow from (`pairsOf`): none at NH4+, BH4- or a metal, one at AsPh3, two at
- * TeMe2; and a label's of the atom that carries its bonds - two at OEt, one at NMe2, none at NO2.
+ * TeMe2; and a label's of the atom that carries its bonds - two at OEt, one at NMe2, none at NO2 -, or, alone on the page, of the atom it
+ * gives a pair from: one at NEt3, two at THF.
  */
 export function lonePairsOn(a: Pick<AtomAt, "id">, atoms: readonly AtomAt[], bonds: readonly BondAt[]): number {
   return pairsOf(atoms, bonds).get(a.id) ?? 0;
@@ -150,10 +214,9 @@ const BARE_CLEAR = 0.12;
 /** How far past its label's ink, in ems of the labels. */
 const LABEL_CLEAR = 0.15;
 
-/** How far an arrow keeps from an atom, toward `u`: past its label's ink - the box round it - or round its bare vertex. */
-function clearOf(label: TextItem | undefined, fontSize: number, opts: LayoutOptions, bondLength: number): (u: P) => number {
-  if (!label) return () => BARE_CLEAR * bondLength;
-  const box = labelBox(label, fontSize, labelSetOf(opts));
+/** How far an arrow keeps from an atom, toward `u`: past its label's ink - the `box` round it - or round its bare vertex. */
+function clearOf(box: LabelBox | undefined, fontSize: number, bondLength: number): (u: P) => number {
+  if (!box) return () => BARE_CLEAR * bondLength;
   return (u: P) => {
     const tx = u.x > 1e-9 ? box.right / u.x : u.x < -1e-9 ? box.left / -u.x : Infinity;
     const ty = u.y > 1e-9 ? box.top / u.y : u.y < -1e-9 ? box.bottom / -u.y : Infinity;
@@ -268,8 +331,13 @@ export function pushShapes(
       // (the side its label's H's are written on is taken, as a bond's is: a lone pair goes beside the symbol)
       const label = labelOf.get(index.get(e.atom)!);
       const written: P[] = [];
-      if (label) {
-        const box = labelBox(label, fontSize, set);
+      let box = label && labelBox(label, fontSize, set);
+      const pair = tail && lonePairsOn(a, atoms, bonds) > 0;
+      // (a label alone on the page gives its pair from the letter it writes for it, wherever that is in it)
+      const gives = pair && label && box && !out.length && labelled(a) && readFromBond(a, false, false) == null ? givenAlone(a) : undefined;
+      const off = gives ? letterAt(label!, a.el, gives, box!, fontSize, set) : 0;
+      if (box && off) box = { ...box, left: box.left + off, right: box.right - off };
+      if (box) {
         const more = 0.3 * fontSize;
         if (box.right > box.left + more) written.push({ x: 1, y: 0 });
         if (box.left > box.right + more) written.push({ x: -1, y: 0 });
@@ -283,9 +351,10 @@ export function pushShapes(
       const marks = leaves === "pair" ? {} : marksOf(index.get(e.atom)!);
       const mark = leaves === "radical" ? marks.radical : leaves === "charge" ? marks.charge : undefined;
       return {
-        atom: a,
-        clear: clearOf(labelOf.get(index.get(e.atom)!), fontSize, opts, m.bondLength),
-        pair: tail && !mark && !push.shape?.noPair && lonePairsOn(a, atoms, bonds) > 0,
+        atom: off ? { x: a.x + off, y: a.y } : a,
+        ...(off ? { label: a } : {}),
+        clear: clearOf(box, fontSize, m.bondLength),
+        pair: pair && !mark && !push.shape?.noPair,
         ...(mark ? { mark } : {}),
         bonds: [...out.map((w) => w.u), ...written],
         ...(losing.length ? { losing } : {}),

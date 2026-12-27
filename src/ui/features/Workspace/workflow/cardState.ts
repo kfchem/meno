@@ -41,8 +41,9 @@ export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "t
  * (`run`) at `now`; where a program installed separately is found nowhere,
  * or its options still need something (`missing`), *Cannot run* where
  * Ready would be, and that, why. Failed, *Failed*, and what its run said,
- * why. Stopped or failed with nothing brought in, whose results stand under
- * it (`from`: earlierRuns `resultsFrom`), after it.
+ * why. With nothing brought in - stopped, failed, or an earlier run shown
+ * again whose results are not to be had -, whose results stand under it
+ * (`from`: earlierRuns `resultsFrom`), after it.
  */
 export function cardState(state: StepState, said: string | undefined, run: RunPlace | undefined, now: number, missing?: string, from?: string): CardState {
   if (missing && (state === "ready" || state === "changed")) return { icon: "failed", text: CANNOT_RUN, tone: "quiet", why: missing };
@@ -68,7 +69,7 @@ export function cardState(state: StepState, said: string | undefined, run: RunPl
     case "stopped":
       return { icon: "stopped", text: `${said ?? "Stopped"}${standing}`, tone: "quiet" };
     case "done":
-      return { icon: "done", text: said ?? "Done", tone: "base" };
+      return { icon: "done", text: `${said ?? "Done"}${standing}`, tone: "base" };
     case "failed":
       return { icon: "failed", text: `Failed${standing}`, tone: "attention", ...(said ? { why: said } : {}) };
     case "changed":

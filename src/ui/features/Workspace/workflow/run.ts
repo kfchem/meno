@@ -706,7 +706,9 @@ export function dropsOnRun(step: WorkflowStep): StepRunKept[] {
  * changed in it: of a step pasted, too, which has not run, and of one
  * whose last run brought nothing in (`changedSince`). A run that brought
  * nothing in has nothing to put there: what stands stays, and its card says
- * whose it is (earlierRuns `resultsFrom`).
+ * whose it is (earlierRuns `resultsFrom`). Nor has one whose results its file
+ * did not have - a chart's, saved before a run kept one: shown the same way,
+ * so that its words are not taken for those of what stands.
  */
 export function showRun(
   doc: WorkspaceDocument,
@@ -723,7 +725,7 @@ export function showRun(
   const changed = !step.ran || step.ran.nothing ? changedSince(doc, step) : undefined;
   doc = withStepRuns(doc, id, [...(step.ran ? [lastRun(doc, step, step.ran)] : []), ...(changed ? [changed] : []), ...others]);
   if (results) doc = placeResults(doc, stepOf(doc, id)!, results, w, lay?.(results, ran.kind ?? step.kind));
-  return setRan(doc, id, ran);
+  return setRan(doc, id, results || ran.nothing || !didAnything(ran) ? ran : { ...ran, nothing: true });
 }
 
 /** A frame `w` wide and `h` tall, its top left at (x, y). */

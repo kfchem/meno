@@ -1276,7 +1276,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const turned = at(free);
   const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
   const opened = a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : touching.length > 1 ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
-  const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
+  const untold = new Set(ids.filter((_, k) => (!a.abbrev || group ? !s.arranged?.includes(k) : a.abbrev.atoms[k].arrangementOpen)));
   return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
 }
 

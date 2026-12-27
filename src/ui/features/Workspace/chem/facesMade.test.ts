@@ -11,6 +11,7 @@ import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { blockOf, conformersGrowing, conformersOf } from "./make3d";
 import { answerOf, frameOf, handsIn } from "./testdata/madeIn3d";
 import { inEachRing, josiphos, mirrored, pair } from "./testdata/planarChiral";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -66,7 +67,7 @@ describe("made in 3D with the metal on the face of the ring it is drawn on", () 
       expect(c.energies!.map((e) => Math.round((e - c.energies![0]) * 1e4))).toEqual([0, 1, 3]);
       expect(row(c)).toEqual(["3 of 8 made with the metal on the face drawn; 5 on another face: set aside"]);
     }
-  });
+  }, measured(1900));
 
   it("a hand in each ring: both as drawn, or both the other and reflected; one of the two set aside", async () => {
     const m = await placed(inEachRing("@", "@"));

@@ -14,6 +14,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { DrawnRecord, Model } from "../store/types";
 import { drawingKey, drawnHash, hash, setMembers } from "../workflow/entries";
 import { readWorkspace, workspaceText } from "./workspace";
+import { measured } from "../../../../testing/timeouts";
 
 type Json = { version: number; atoms: { id: number; el: string }[]; sets: { members: { structure: number[]; record: DrawnRecord }[] }[] };
 const opened = (text: string) => {
@@ -72,7 +73,7 @@ describe("a file of version 0.1.37 with structures of many alike groups", () => 
 });
 
 describe("a page of a thousand structures of version 0.1.37", () => {
-  it("opens with every value kept, the keys of those worked out in full the same", { timeout: 120_000 }, () => {
+  it("opens with every value kept, the keys of those worked out in full the same", { timeout: measured(13_700) }, () => {
     const page: Model = { atoms: [], bonds: [] };
     let next = 1;
     const members = analogues().slice(0, 1000).map(({ smiles }, n) => {

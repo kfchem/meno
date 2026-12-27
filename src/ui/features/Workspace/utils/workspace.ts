@@ -49,11 +49,11 @@ import type { Appended } from "../../../../lib/io/writeDocument";
 import { markNotHad } from "../../../../lib/doc/notHad";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
-import { picturesKept } from "../workflow/runGave";
+import { keptAs, picturesKept, runMolecules } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { inRoom, jobFilesNamed, jobFilesNotHadUnsaved, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
-import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
+import { currentForm, electronsSaid, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
 
 export { WORKSPACE };
@@ -67,6 +67,8 @@ export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 export type Workspace = {
   /** It was saved in an earlier form (lib/fileForms): what its steps ran on is told anew as it opens (workflow/flow `keysOfEarlierForm`). */
   ofEarlierForm?: true;
+  /** The atoms of its page an unpaired electron was taken off as it was read (lib/fileForms/electronsOfMetals): what its steps ran on had them marked. */
+  electronsTaken?: number[];
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -252,7 +254,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (words that belong to a molecule in 3D, by its place among them - as a text is of one)
       ...(state.captions.length ? { captions: state.captions.map((c) => tieRenumbered(c, (id) => id, (id) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; })) } : {}),
       molecules3d,
-      ...(state.sets?.length || state.steps?.length ? { sets: conversationsNumbered(savedSets, placeSaved), steps: conversationsNumbered(withKeptJobs(state.steps ?? [], jobs), placeSaved), wires: state.wires ?? [] } : {}),
+      ...(state.sets?.length || state.steps?.length ? { sets: conversationsNumbered(savedSets, placeSaved), steps: conversationsNumbered(withKeptJobs(runsOutputsKept(state.steps ?? [], kept), jobs), placeSaved), wires: state.wires ?? [] } : {}),
       ...(state.docStyle ? { style: state.docStyle } : {}),
       // (its styles in 3D, each whole: it opens the same on any computer)
       ...(state.docStyle3d ? { style3d: state.docStyle3d } : {}),
@@ -291,6 +293,13 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
   const { path: _, ...source } = m.calc.source;
   return { ...m, calc: { ...m.calc, source } };
 }
+
+/** Steps as a file says them: the output each molecule of a run they keep was read from as of one on the page (`outputKept`). */
+const runsOutputsKept = (steps: readonly WorkflowStep[], kept: ReadonlySet<string>): WorkflowStep[] =>
+  steps.map((s) => (s.runs?.some((r) => r.results) ? { ...s, runs: s.runs.map((r) => (r.results ? { ...r, results: keptAs(r.results, { molecule: (m) => outputKept(m, kept), drawn: (m) => m, picture: (p) => p }) } : r)) } : s));
+
+/** What molecules were read from: their outputs, and the wavefunctions kept with them. */
+const sourcesOf = (molecules: readonly Pick<Molecule3D, "calc">[]): CalcSource[] => molecules.flatMap((m) => [m.calc?.source, m.calc?.wavefunction].filter((s): s is CalcSource => !!s));
 
 /**
  * A workspace's file as Save writes it: its bytes - its JSON and the list of
@@ -370,10 +379,8 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const { whole = false, over, where = isTauri() ? keptFilesWhere : NOWHERE, most = MOST_COUNTED } = ways;
   const savedPath = state.savedPath ?? null;
   const target = ways.target ?? savedPath;
-  // (the outputs they were read from, and the wavefunctions kept with them)
-  // (a large result set's molecules too: they are on no page - WorkflowSet.collection)
-  const molecules = [...state.molecules3d, ...(state.sets ?? []).flatMap((b) => (b.keep === false ? [] : (b.collection ?? [])))];
-  const sources = molecules.flatMap((m): CalcSource[] => [m.calc?.source, m.calc?.wavefunction].filter((s): s is CalcSource => !!s));
+  // (a large result set's molecules too: they are on no page - WorkflowSet.collection - and those an earlier run a step keeps gave, which *Show* puts back there)
+  const sources = sourcesOf([...state.molecules3d, ...(state.sets ?? []).flatMap((b) => (b.keep === false ? [] : (b.collection ?? []))), ...runMolecules(state.steps)]);
   const wanted = new Map<string, Wanted>();
   const want = (w: Wanted) => void (SHA.test(w.sha256) && !wanted.has(w.sha256) && wanted.set(w.sha256, w));
   for (const s of sources)
@@ -537,7 +544,7 @@ function picturesNotHad(pictures: readonly Pick<PictureItem, "sha256" | "name">[
 export function keptNamedIn(text: string): KeptName[] {
   const ws = readWorkspace(text);
   if (!ws) return [];
-  const sources = (ws.drawn.molecules3d ?? []).flatMap((m) => [m.calc?.source, m.calc?.wavefunction].filter((s): s is CalcSource => !!s));
+  const sources = sourcesOf([...(ws.drawn.molecules3d ?? []), ...(ws.workflow?.sets ?? []).flatMap((b) => b.collection ?? []), ...runMolecules(ws.workflow?.steps)]);
   const pictures = picturesIn(ws.drawn.pictures, ws.workflow?.steps);
   return [
     ...sources.map((s) => ({ sha256: s.sha256, name: s.name, ...(s.kind ? { kind: s.kind } : {}), media: "text/plain" })),
@@ -579,7 +586,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const data = handsSettled(arrangementsSettled(current.data, readDrawn), readDrawn);
+  const { data: said, taken: electronsTaken } = electronsSaid(arrangementsSettled(current.data, readDrawn));
+  const data = handsSettled(said, readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;
@@ -657,6 +665,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
+    ...(electronsTaken.length ? { electronsTaken } : {}),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow: { ...workflow, sets: conversationsNumbered(workflow.sets, placeRead), steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),

@@ -23,7 +23,7 @@ import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
 import { allylEndsOpen, allylsBound } from "../../../../lib/chem/perception/allylEnds";
 import { elementOf } from "../../../../lib/chem/perception/chalcogenEnds";
-import { transitionMetal } from "../../../../lib/chem/perception/elements";
+import { metal as anyMetal, transitionMetal } from "../../../../lib/chem/perception/elements";
 import { allylEndsDrawn } from "./allylEnds";
 import { boundLigandStructure } from "../../../../lib/chem/boundLigand";
 import { roundRing } from "../../../../lib/chem/perception/faceHands";
@@ -366,7 +366,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       : isElementSymbol(a.el)
         ? null
         : before
-          ? placedByName(a.el, beside)
+          ? markedThen(placedByName(a.el, beside), before)
           : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
     // (a ligand bound face-on, its odd electron the one it shares with the metal, as a ring drawn there has it: none said of it)
     const bound = onMetal && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
@@ -390,7 +390,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
       // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
-      const pi = s.atoms[by].el === "*" && !bound ? undefined : s.haptic?.find((h) => h.star === by);
+      //  (and one named, Cp*, on a metal by its middle: else the carbon whose electron the metal has would be one H too many)
+      const onIt = bound || anyMetal.has(readAs(part.atoms.find((x) => x.id === at) ?? a));
+      const pi = s.atoms[by].el === "*" && !onIt ? undefined : s.haptic?.find((h) => h.star === by);
       if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }
     // (a ligand of several C=C, cod, on the one bond it is drawn with: bound by each, as a file has it - lib/chem/molWriter)
@@ -406,7 +408,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
       atoms.push({ ...(k === head && !before && named !== ligand ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, ...unitsOnto(chem.sgroups, a.sgroups), id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
-      if (!a.abbrev || arrangementOpen) untold.add(ids[k]);
+      if (a.abbrev ? arrangementOpen : !s.arranged?.includes(k)) untold.add(ids[k]);
     });
     for (const b of s.bonds) {
       const { a1, a2, endpoints, narrow, ...rest } = b;
@@ -462,6 +464,17 @@ function placedByName(label: string, beside: readonly WayOut[]) {
     return s?.atoms.length ? placedStructure(s, beside[0] ?? null, NOMINAL_BOND_LENGTH) : null;
   };
   return placed(label) ?? (bondsFromRight(beside) ? placed(reversedLabel(label)) : null);
+}
+
+/**
+ * A group so read with the unpaired electron Meno then marked on the odd carbon of each pi system of it that a metal holds - an allyl's
+ * end, a ring's fifth carbon, with no charge and no double bond of its own (lib/chem/abbreviationPlace `drawnAsSaid`): what an older
+ * file's keys were made with, so for those alone (`before` true).
+ */
+function markedThen(s: ReturnType<typeof placedByName>, before: boolean | "each bond its own") {
+  if (!s?.haptic?.length || before !== true) return s;
+  const odd = new Set(s.haptic.flatMap((h) => h.atoms).filter((i) => s.atoms[i].el === "C" && !s.atoms[i].charge && !s.bonds.some((b) => b.order > 1 && (b.a1 === i || b.a2 === i))));
+  return odd.size ? { ...s, atoms: s.atoms.map((a, i) => (odd.has(i) ? { ...a, radical: "doublet" as const } : a)) } : s;
 }
 
 /** A label of one element and its H, either way round - OH, HO, SH, NH2, H2N - as the element and the count; null for any other. */

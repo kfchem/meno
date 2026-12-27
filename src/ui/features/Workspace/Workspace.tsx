@@ -76,7 +76,7 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { molblockArriving, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -326,7 +326,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
-import { questionNow } from "./workflow/deleteAsked";
+import { questionNow, undoAsked } from "./workflow/deleteAsked";
 import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
@@ -1520,10 +1520,13 @@ function WorkspaceContent({
   useEditor((s) => (s.askDelete ? s.steps : null));
   useEditor((s) => (s.askDelete ? s.repeatPasses : null));
   const asked = askDelete && questionNow(store.getState());
+  // (the same of an undo or a redo held: as its steps are now)
+  const askUndo = useEditor((s) => s.askUndo);
+  useEditor((s) => (s.askUndo ? s.steps : null));
+  const undoHeld = askUndo && undoAsked(store.getState());
   // Steps back or forward asked of this page's document - by the keys, Edit > Undo, the title bar's
   // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
   // or a redo that would take away a running step asks first what deleting it asks
-  const askUndo = useEditor((s) => s.askUndo);
   const { dropPaste } = clip;
   useEffect(() => {
     const doc = documentOf(store);
@@ -2792,7 +2795,10 @@ function WorkspaceContent({
               //  of as one is: chem/resolve, utils/quickAddSmiles `namedArriving`)
               const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
               const drawn = await whileOpen(store, quickAdd, (signal) => namedArriving(label, style, signal), drawing).finally(done);
-              if (drawn) putDownSmiles(store, quickAdd, drawn);
+              if (!drawn) return;
+              // (and what its name leaves open, said as of one read from a SMILES)
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownSmiles(store, quickAdd, drawn)) sayPutDown({ ...drawn, opens: opensDrawn(drawn) }, had);
             }}
             onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
@@ -2836,11 +2842,11 @@ function WorkspaceContent({
         {asked && <ConfirmDiscard title={asked.title} message={asked.message} discardLabel={asked.label} onCancel={() => store.getState().letDelete(false)} onDiscard={() => store.getState().letDelete(true, asked)} />}
       </AnimatePresence>
       <AnimatePresence>
-        {askUndo != null && (
+        {undoHeld && (
           <ConfirmDiscard
-            title={askUndo.steps > 1 ? "Delete steps that are running?" : "Delete a step that is running?"}
-            message={askUndo.steps > 1 ? "Their jobs are stopped, and their files go with them." : "Its jobs are stopped, and their files go with it."}
-            discardLabel={askUndo.steps > 1 ? "Delete steps" : "Delete step"}
+            title={undoHeld.title}
+            message={undoHeld.message}
+            discardLabel={undoHeld.label}
             onCancel={() => store.getState().letUndo(false)}
             onDiscard={() => store.getState().letUndo(true)}
           />

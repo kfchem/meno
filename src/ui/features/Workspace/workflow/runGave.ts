@@ -121,6 +121,8 @@ const everyExit = (r: RunKeptResults): ExitKept[] => Object.values(r.more ?? {})
 export const moleculesKept = (r: RunKeptResults): RunMolecule[] => [...r.molecules, ...r.rest, ...everyExit(r).flatMap((k) => ("molecules" in k ? k.molecules : []))];
 /** The structures drawn a run gave. */
 export const drawnKept = (r: RunKeptResults): DrawnModel[] => [...(r.drawn?.made ?? []), ...(r.drawn?.rest ?? []), ...everyExit(r).flatMap((k) => ("drawn" in k ? k.drawn : []))];
+/** The molecules the runs steps keep gave: what a workspace's file keeps the outputs of, as it does those of the molecules on the page. */
+export const runMolecules = (steps: readonly Pick<WorkflowStep, "runs">[] | undefined): RunMolecule[] => (steps ?? []).flatMap((s) => (s.runs ?? []).flatMap((r) => (r.results ? moleculesKept(r.results) : [])));
 /** The pictures the runs steps keep gave: what a workspace's file keeps the bytes of, as it does the page's. */
 export const picturesKept = (steps: readonly Pick<WorkflowStep, "runs">[] | undefined): PictureKept[] =>
   (steps ?? []).flatMap((s) => (s.runs ?? []).flatMap((r) => (r.results ? everyExit(r.results).flatMap((k) => ("pictures" in k ? k.pictures : [])) : [])));

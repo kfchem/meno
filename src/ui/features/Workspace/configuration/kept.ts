@@ -13,7 +13,7 @@ import type { DrawnStereo } from "../../../../lib/chem/perception/stereo/from2d"
 import { readStereo } from "../../../../lib/layout/drawn";
 import type { CisTrans } from "../../../../lib/chem/perception/stereo/types";
 import { donorsOf, isShape, type Shape } from "../../../../lib/chem/perception/polyhedral";
-import { drawingOf } from "../chem/drawing";
+import { degrees, drawingOf, narrowEnd } from "../chem/drawing";
 import type { Atom, Bond, Model } from "../store/types";
 import type { Reading } from "./changes";
 
@@ -78,13 +78,15 @@ function unitBond(model: Model, p: number, q: number): { bond: Bond; ends?: [num
 export function keptFrom(part: Model, reading: Reading): KeptOf {
   const atoms = new Map<number, KeptCentre>();
   const bonds = new Map<number, KeptBond>();
+  const degree = degrees(part.bonds);
   for (const [c, t] of reading.said.centres) atoms.set(c, { set: { neighbours: [...t.neighbours], sense: t.volume } });
   for (const [c, x] of reading.about) atoms.set(c, { about: { shape: x.shape, sites: [...x.sites] } });
   for (const [c, why] of reading.unread) if (!atoms.has(c)) atoms.set(c, { unread: why });
   for (const b of part.bonds) {
-    // (a wavy bond says its centre is not known - at its narrow end, or its first atom; an "either" double bond says so of itself)
+    // (a wavy bond says its centre is not known - at its narrow end, or, none said, the end with more bonds: never the H of a CH drawn to
+    //  its carbon; an "either" double bond says so of itself)
     if (b.stereo === "wavy") {
-      const c = b.narrow ?? b.a;
+      const c = narrowEnd(b, degree);
       if (!atoms.has(c)) atoms.set(c, "open");
     }
     if (b.stereo === "either" && b.order === 2) bonds.set(b.id, "open");

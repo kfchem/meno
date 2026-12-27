@@ -522,7 +522,9 @@ from where the double bond and the end's other group now are
 (`withDoubleHydrogens`, configuration/doubleHydrogens): in the wide angle
 the two leave, as far across it as the H was, so that a person who gives a
 carbon a new place has E stay E, and a carbon led across its other group's
-line reads as it would with no H drawn. At an end with H's alone the H is
+line reads as it would with no H drawn. So is a plain H at an end of an
+allene whose axis a wedge says, wherever that end or the atom beside it is
+dragged: across from the end's other group. At an end with H's alone the H is
 what says it, and it keeps to the side that keeps E or Z. All of it is the
 drag's one undo step, and the H is shown there while the drag lasts. An H
 dragged itself goes where it is put, and one at a double bond that says
@@ -2027,7 +2029,7 @@ on a page), and the **Newman projection** (`newman`).
   between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`) or the key that holds the guides off is held: then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
-  groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
+  groups change places, each carried whole and turned with its bond as *Flip chair* turns it - the one not dragged too -, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
   drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
   eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
@@ -2921,6 +2923,10 @@ V, as everywhere, and the same from the menus.
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
   stay two.
+  *Copy as SMILES* of several structures selected together writes each as it is
+  written alone, in the order of their first atoms, a dot between them: each is
+  worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
+  that sixteen complexes take about as long as the few unlike among them.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
   a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex
@@ -4875,9 +4881,20 @@ All hover-based, as above.
       One rule, no list of labels (`utils/pushes` `lonePairsOn`,
       `chem/atomsHeld` `labelsAsAtoms`). The dots stand by that atom's
       letter, clear of the rest of the label, EtO and Me2N on a bond's left
-      alike. A label of no known group (R, X), a reagent's that is bonded by
-      no atom of its own (NEt3) and a name that writes no letter of that atom
-      (THF, DMAP) have none. Nothing of it is kept: a label changed so that
+      alike. A label of no known group (R, X) and one on a bond that writes no
+      letter of the atom there (THF) have none;
+    - a reagent's label standing alone, bonded to nothing, gives the pair of
+      the atom its name stands for (`givesFrom`): one at the N of NEt3, DMAP
+      or pyridine and the P of PPh3, two at the O of THF, Et2O or MeOH. Of
+      several, the one a chemist draws the arrow from: an N or a P that
+      shares its pair with nothing beside it (DBU's N of the C=N, DMAP's of
+      its ring), then such an O or S, then the O of a C=O or an S=O that is
+      there alone (DMF, DMSO), then an aniline's N, a phenol's O; of two
+      alike, the first of the group (DABCO). None for a salt, a group with a
+      charge in it, or one of several C=O alike (NCS). Its dots stand by the
+      letter the formula writes for it, the left of NEt3 and the right of
+      Et3N, and by the middle of a name that writes none.
+      Nothing of it is kept: a label changed so that
       the pair is gone leaves its arrow leaving the atom itself, as an O
       changed to a carbon does;
     - from an atom with a negative charge - O-, N-, a carbanion, a halide,
@@ -5752,7 +5769,9 @@ All hover-based, as above.
     resonance forms, and a line with no head, number nothing. Each number
     is text that belongs to its structure, as above: bold, centred a
     line's height under its drawn box - under the structure's own text,
-    where that stands below it - and marked as the compound's number
+    where that stands below it; where a table is there, at the nearest
+    place clear of it and of what else is drawn (of the table its structure
+    stands in, clear of its lines and words) - and marked as the compound's number
     (`Caption.number`). Asked again - a step added, a compound drawn or
     moved - the numbers written before are written anew where they stand,
     set as their first letter was; text typed under a structure is left
@@ -6348,7 +6367,8 @@ All hover-based, as above.
   - **Drawn as a structure** (`utils/drawWords`): a name or a SMILES that
     stands as text on the page is drawn by *Draw as structure*, under
     *Make atom label* on its menu. The field Space pressed twice opens is
-    opened beside the words, with them typed in it on one line, and entered
+    opened beside the words, with them typed in it on one line - a SMILES
+    broken over two lines joined, as one pasted there is - and entered
     once: there is one reading of what is typed, that field's (*Space
     twice*), and no other. A SMILES, a name or a group Meno has is drawn
     at once, with nothing asked of the network, and the field is not seen:
@@ -6394,7 +6414,9 @@ All hover-based, as above.
     table's left edge and its top stay. No narrower than a letter's size; as
     wide as another column of the table, or something near, where it comes
     near that width (docs/PRESENTING.md, *Guides*), the mark of it over that
-    column where it is now. One step a drag.
+    column where it is now - but never one narrower than its own longest word,
+    which would break in itself: a first column *Entry* beside one of *Yield*
+    keeps the width it is dragged to. One step a drag.
     Double-clicked, the column is as wide as its cells again. So too while the table is typed
     in, the caret staying where it is: the drag is a step of its own, undone
     once the typing has ended. The width is in
@@ -7645,7 +7667,7 @@ traced from reference drawings.
   Save As… (Ctrl/Cmd+Shift+S) and Open… (Ctrl/Cmd+O), which were on the
   menu on empty space before (the maintainer); Export is on the selection's menu; Clean-up
   and 3D structures of everything are Select all and the selection's menu
-  (or Ctrl/Cmd+Shift+K on nothing); a SMILES is drawn from Quick Add.
+  (or Ctrl/Cmd+Shift+K on nothing, with nothing selected); a SMILES is drawn from Quick Add.
   (Meno's menu, from its logo, held them until 2026-10-10.) Open adds a
   file to the workspace in front, never over what is drawn; a file
   dropped on the drawing is added to it, where it is dropped.

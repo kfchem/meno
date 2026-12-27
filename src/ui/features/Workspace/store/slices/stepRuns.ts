@@ -45,7 +45,7 @@ import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
 import { partOf } from "../../chem/cleanUp";
-import { drawnHash, drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
+import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
 import { convergedOf, heldWhy } from "../../workflow/converged";
 import { runTook } from "../../workflow/runTime";
 import { entryMark } from "../../workflow/sameEntry";
@@ -54,13 +54,14 @@ import { conformersSought, conformersSoughtOf, roundsAsked, soughtNumber, sought
 import type { Conformers } from "../../../../../lib/roles/client";
 import { inRounds, roundsSaid } from "../../chem/conformerRounds";
 import { roundsJudge } from "../../chem/roundsJudge";
-import { allToRun, allWiresInto, drawnInto, findSet, heldByRepeats, inputKey, inputOf, ranOn, redrawnUnknown, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
+import { allToRun, allWiresInto, findSet, heldByRepeats, inputKey, inputOf, redrawnUnknown, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
 import { REPEAT_IN, REPEAT_OUT, repeatRead, THIS_PASS } from "../../workflow/repeat";
 import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeatRun";
 import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
-import { setRan, setRunning, withRanOn } from "../../workflow/model";
+import { drawnTaken } from "../../workflow/drawnTaken";
+import { setRan, setRunning } from "../../workflow/model";
 import { asideOf, asideSaid, bondsSaidOn, stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, type PluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
@@ -1122,36 +1123,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   const runOnce = (id: number): Promise<void> => {
     let going = begun.get(id);
     if (!going) {
-      const put = drawnTaken(id);
+      const put = drawnTaken(doc, id);
       going = runOne(id).finally(() => begun.delete(id));
       begun.set(id, going);
       void going.then(put, put);
     }
     return going;
   };
-
-  /**
-   * What the structures drawn that come into a step are, taken as it starts, their identities asked off the drawing thread, and the map
-   * numbers of the molecules in 3D; and, called once it has run, put with that run (model `withRanOn`), where they were not known as it
-   * ended or one was redrawn, or numbered anew, while it ran. The run never waits for them.
-   */
-  function drawnTaken(id: number): () => Promise<void> {
-    const d = doc.getState();
-    const step = stepOf(d, id);
-    // (nothing but tables came in, or nothing: neither a structure drawn nor a molecule in 3D)
-    if (!step || !ranOn(d, step, byOf(step))) return async () => {};
-    const drawn = drawnInto(d, step, byOf(step));
-    const [at, key] = [Date.now(), inputKey(d, step, byOf(step))];
-    // (a small one's is known at once: workflow/entries `drawnHash`)
-    const unknown = drawn.filter((ids) => drawnHash(d.model, ids) == null);
-    const asked = unknown.length ? drawnHashesAsked(d.model, unknown).catch(() => {}) : undefined;
-    return async () => {
-      await asked;
-      const on = ranOn(d, step, byOf(step));
-      const now = doc.getState();
-      if (on && withRanOn(now, id, key, at, on) !== now) doc.amend((x) => withRanOn(x, id, key, at, on));
-    };
-  }
 
   /** `go`, once it is known of each step whether it has changed: at once, but where a structure was redrawn and its identity is still being worked out - a step is never run again for want of it. */
   async function onceKnown(go: () => Promise<void>): Promise<void> {

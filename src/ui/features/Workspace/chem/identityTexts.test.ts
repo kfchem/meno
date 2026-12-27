@@ -12,6 +12,7 @@ import { namedDrawn } from "../utils/quickAddSmiles";
 import { structureInputOf } from "../workflow/entries";
 import { complexesKept, unpacked } from "./complexesKept";
 import { IDENTITY_CASES } from "./testdata/identityCases";
+import { measured } from "../../../../testing/timeouts";
 
 const ROOT = resolve(__dirname, "../../../../..");
 const KEPT = resolve(__dirname, "testdata/identityTexts.json");
@@ -45,11 +46,11 @@ const boundFaceOn = ({ input }: Named): boolean => input.atoms.some((a) => a.pi)
 /** The texts of those, written another way since: on a line of their own, so that the others' stay the ones written before. */
 const FACE_ON = "bound face-on";
 
-/** Whether it has an unpaired electron, which belongs to its pi system (lib/chem/perception/openShell): one on a ligand bound face-on stays that ligand's, and no other structure here has one. */
+/** Whether it has an unpaired electron, which belongs to its pi system (lib/chem/perception/openShell): one on a ligand bound face-on stays that ligand's, and no structure here has one. */
 const openShell = ({ input }: Named): boolean => input.atoms.some((a) => a.radical);
 
 describe("the texts identity writes", () => {
-  it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: 120_000 }, async () => {
+  it("are, for every structure of the corpora, those it has written before; for one with a ligand bound face-on, those of its one form", { timeout: measured(15_600) }, async () => {
     const all = await corpora();
     const others = Object.values(all).flat().filter(boundFaceOn);
     if (process.env.WRITE_IDENTITY_TEXTS || !existsSync(KEPT)) {
@@ -59,7 +60,7 @@ describe("the texts identity writes", () => {
     }
     const { [FACE_ON]: faceOn, ...before }: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
     expect(others.length).toBe(26);
-    expect(Object.values(all).flat().filter((s) => openShell(s) && !boundFaceOn(s))).toEqual([]);
+    expect(Object.values(all).flat().filter(openShell)).toEqual([]);
     expect(others.flatMap((s, i) => (faceOn.split(" ")[i] === kept(s) ? [] : [s.name]))).toEqual([]);
     expect(Object.keys(before)).toEqual(Object.keys(all));
     expect(Object.values(before).join(" ")).not.toContain("-");

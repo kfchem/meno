@@ -45,6 +45,8 @@ export type AbbreviationStructure = {
     display?: "bold" | "wedge" | "dashed";
   })[];
   attach: number[];
+  /** Its metals whose donors lie across from each other as its name says they do (./reagents `across`), by index: given, not only drawn. */
+  arranged?: number[];
   /**
    * For each atom it is attached by: whether that atom lends its pair (a
    * ligand's neutral donor): the bond out to it, a coordination bond.

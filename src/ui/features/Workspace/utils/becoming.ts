@@ -13,7 +13,7 @@ import { readAs } from "../chem/drawing";
 import { circlePoints, labelSetOf, placeLabel, runsPlaces, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { aromaticForm } from "../../../../lib/chem/identity";
-import { CORE_LEAST_SHARE, fitOnto, fitted, matchedAtoms, morphAt, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
+import { CORE_LEAST_SHARE, fitOnto, fitted, matchedAtoms, morphAt, sameAtoms, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Atom, Bond } from "../store/types";
 
@@ -27,6 +27,9 @@ const drawing = (p: Part): MatchDrawing => {
     bonds: p.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ a: at.get(b.a)!, b: at.get(b.b)!, order: b.order }] : [])),
   };
 };
+
+/** A drawing with every bond single: which atoms are joined, and by how much not said. */
+const single = (d: MatchDrawing): MatchDrawing => ({ ...d, bonds: d.bonds.map((b) => ({ ...b, order: 1 })) });
 
 const neighbours = (d: MatchDrawing) => {
   const near: number[][] = d.atoms.map(() => []);
@@ -92,7 +95,8 @@ function asTheyLie(p: MatchDrawing, q: MatchDrawing): number[] | null {
  * Which atom of `a` each atom of `b` is, by their places in the two lists, -1 for one that `a` has none for; null where the two share
  * too little (lib/layout/morph `CORE_LEAST_SHARE` of the smaller) to become one another atom for atom. What the chemist said of them
  * comes first (`said`: the atom of `a` an atom of `b` is, by id - an atom map between the two); else Meno's match (lib/layout/morph
- * `matchedAtoms`), or what lies in one place in both (`asTheyLie`) where that is as much, nothing of it moving. And from either an atom
+ * `matchedAtoms`; where that is too little, all of them, the same atoms joined alike but by other bonds - an alkyne and its alkene), or
+ * what lies in one place in both (`asTheyLie`) where that is as much, nothing of it moving. And from either an atom
  * on: beside two that are one, two of one element left over are one too - the O of a C=O and of the C-OH it becomes -, those nearest one
  * another first. And where a bond is broken, or made, between two atoms both have, it is the one the reaction breaks (`asReacts`).
  */
@@ -118,7 +122,7 @@ export function atomsShared(a: Part, b: Part, said?: ReadonlyMap<number, number>
   const lying = enough(asTheyLie(p, q));
   const still = lying && asReacts(p, q, withLeftOver(p, q, lying));
   if (many(still) === Math.min(p.atoms.length, q.atoms.length)) return still;
-  const matched = matchedAtoms(p, q);
+  const matched = matchedAtoms(p, q) ?? sameAtoms(single(p), single(q));
   const moved = matched && asReacts(p, q, withLeftOver(p, q, matched));
   return many(still) >= many(moved) ? still : moved;
 }

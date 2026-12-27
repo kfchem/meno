@@ -8,12 +8,13 @@ import { styleOf } from "../../../../lib/chem/style";
 import type { EditorState } from "../store/types";
 import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "./extent";
+import { joinedSmiles } from "./looksLikeSmiles";
 
 /** How far past the words' right edge, in bonds, what is drawn is put down - or in the free room nearest there, as all the field draws is; the field stands beside the words, from that edge on. */
 const PAST = 3;
 
-/** Words as the field takes them: one line. */
-export const wordsForField = (text: string): string => text.trim().replace(/\s+/g, " ");
+/** Words as the field takes them: one line - a SMILES broken over two joined, as one pasted there is (./looksLikeSmiles `joinedSmiles`). */
+export const wordsForField = (text: string): string => joinedSmiles(text) ?? text.trim().replace(/\s+/g, " ");
 
 /**
  * What *Draw as structure* on the words `id` does: none where there are no such words, or no letter in them. `canvas`: the point of the

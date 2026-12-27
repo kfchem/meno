@@ -15,8 +15,8 @@
  *   not worked out in full, its key made of the drawing as well (`ofUntold: "cut"`), is likewise of the structure as this Meno has it; and
  *   one of a radical, whose key went by the atom the unpaired electron and the charge were drawn on.
  */
-import { identity, identityBefore } from "../../../../lib/chem/identity";
-import { groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
+import { identity, identityBefore, type IdentityInput } from "../../../../lib/chem/identity";
+import { electronsAsFiled, groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
 import { partOf } from "../chem/cleanUp";
@@ -28,8 +28,8 @@ import { ARRANGED } from "./arrangement";
 import { doubtsOf } from "./labelMarks";
 import { noting } from "./readNotes";
 
-/** A drawing read: as this Meno has it, and with the groups its labels hold as the file had them. */
-type Read = { now: Model; filed: Model };
+/** A drawing read: as this Meno has it, with the groups its labels hold as the file had them, and - `marked` - with the unpaired electrons Meno had marked on what a metal holds face-on too, where it had: what its keys were made of. */
+type Read = { now: Model; filed: Model; marked?: Model | null };
 
 type Saved = Record<string, unknown>;
 const isObject = (v: unknown): v is Saved => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -47,7 +47,9 @@ export function arrangementsSettled(data: SavedData, read: (drawn: { atoms: unkn
     const model = readOf(plain, m.bonds);
     // (the groups its labels hold as the file had them, where they are read otherwise: what its keys were made of)
     const had = plain.some((a: unknown) => isObject(a) && isObject(a.abbrev) && isObject(a.abbrev.since) && "filed" in a.abbrev.since);
-    const read = (now: Model | null, atoms: unknown[]): Read | null => now && { now, filed: (had && readOf(groupsAsFiled(atoms), m.bonds)) || now };
+    const electrons = plain.some((a: unknown) => isObject(a) && a.electronOfMetal === true);
+    const read = (now: Model | null, atoms: unknown[]): Read | null =>
+      now && { now, filed: (had && readOf(groupsAsFiled(atoms), m.bonds)) || now, ...(electrons ? { marked: readOf(electronsAsFiled(groupsAsFiled(atoms)), m.bonds) } : {}) };
     const marks = model && untold.size ? marksFor(model, untold) : null;
     if (!marks?.size) return { saved: { ...m, atoms: plain }, model: read(model, plain) };
     const atoms = plain.map((a: unknown) => (isObject(a) && marks.has(a.id) ? { ...a, unsure: marks.get(a.id) } : a));
@@ -94,6 +96,22 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
 }
 
 /**
+ * `then` with the four donors of each metal drawn out of a label of `had` across from each other in each other way, or in none: that Meno
+ * read the arrangement of XPhos Pd G3 off where it laid the label's donors itself, the phosphorus across from the carbon.
+ */
+function laidOtherwise(then: IdentityInput, drawn: Model, had: Model): IdentityInput[] {
+  const own = new Map(had.atoms.map((a) => [a.id, a.el]));
+  return (then.arrangements ?? []).flatMap((x) => {
+    const a = drawn.atoms[x.metal];
+    if (x.pairs.length !== 2 || own.get(a.id) === a.el) return [];
+    const others = then.arrangements!.filter((y) => y !== x);
+    const [[p, q], [r, s]] = x.pairs;
+    const ways = [[[p, r], [q, s]], [[p, s], [q, r]]] as const;
+    return [{ ...then, arrangements: others }, ...ways.map((pairs) => ({ ...then, arrangements: [...others, { metal: x.metal, pairs }] }))];
+  });
+}
+
+/**
  * What a step's record says the structure `ids` is (`of`: workflow/entries `drawnHash`), as this Meno says it, where the drawing is still the
  * one it was given for: where `of` is what the form before had - of its labels read as before (`labelsDrawnOut`), with no arrangement at a
  * main-group atom, the donors of a delocalised ligand and a ligand bound face-on as drawn, which face of a ring its metal is on left out, and one hydrogen too many at
@@ -102,18 +120,18 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
  * otherwise, and where a structure of a damaged file cannot be drawn out: the page is read all the same. `cut`: only what a search not
  * finished left in the key is asked, the rest being the same in both but for a structure with an unpaired electron.
  */
-function keyNow(of: string, { now: model, filed }: Read, ids: readonly number[], cut: boolean): string {
+function keyNow(of: string, { now: model, filed, marked }: Read, ids: readonly number[], cut: boolean): string {
   try {
     const own = new Set(ids);
     const had = partOf(filed, own);
     const key = (text: string) => hash(text).toString(36);
     // (no ring's faces, no label on a metal as bound: chem/identityOf `structureInputOf`, `readBefore`)
-    const drawnThen = labelsDrawnOut(had, undefined, true);
+    const drawnThen = labelsDrawnOut(marked ? partOf(marked, own) : had, undefined, true);
     const then = readBefore(structureInputOf(drawnThen, false).input, drawnThen);
-    const { text } = identityBefore(then);
-    const whole = key(text) === of;
+    const texts = [then, ...laidOtherwise(then, drawnThen, had)].map((x) => identityBefore(x).text);
+    const whole = texts.some((text) => key(text) === of);
     // (an unpaired electron in a pi system was told by the atom it is drawn on: lib/chem/perception/openShell)
-    if (whole ? cut && !then.atoms.some((a) => a.radical) : key(`${text}|as drawn|${drawingKey(filed, ids, false)}`) !== of) return of;
+    if (whole ? cut && !then.atoms.some((a) => a.radical) : !texts.some((text) => key(`${text}|as drawn|${drawingKey(marked ?? filed, ids, false)}`) === of)) return of;
     const part = partOf(model, own);
     const now = structureInputOf(part);
     const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);

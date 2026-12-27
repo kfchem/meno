@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addPush, appendModel, deleteParts, emptyWorkspaceDocument, relayout, removePush, replaceModel, turnPushesOver, updatePush, type WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
-import { carriedShapes, endPlaces, lonePairsOn, partAt, pushShapes, pushTargetAt, tailOf } from "./pushes";
-import { customAbbreviations, setCustomAbbreviations } from "../../../../lib/chem/abbreviations";
+import { carriedShapes, endPlaces, givesFrom, lonePairsOn, partAt, pushShapes, pushTargetAt, tailOf } from "./pushes";
+import { abbreviationStructure, customAbbreviations, setCustomAbbreviations } from "../../../../lib/chem/abbreviations";
 import { labelBox, labelHulls, labelSetOf, layoutMolecule } from "../../../../lib/chem/layout2d";
 import { pointAt, pushMeasures, pushStroke } from "../../../../lib/chem/pushArrow";
-import { styleOf, DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
+import { styleOf, DEFAULT_STYLE_CHOICE, STYLE_PRESETS } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { Relation, RelationShape } from "../../../../lib/chem/relation";
@@ -286,6 +286,36 @@ describe("where an arrow being drawn goes", () => {
   });
 });
 
+describe("an anion's arrow to an atom near it", () => {
+  const B = NOMINAL_BOND_LENGTH;
+  // (an F- on its way onto a silyl ether's silicon, from every side: from its charge the short way there, never a loop round the F)
+  it("goes the short way, on whichever side the atom is: an F- to a silicon", () => {
+    const around: string[] = [];
+    for (const { id, style } of STYLE_PRESETS) {
+      const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+      const m = pushMeasures(style, B);
+      for (const far of [1.6, 2, 2.6]) {
+        for (let deg = 0; deg < 360; deg += 15) {
+          const si = { x: far * B * Math.cos((deg * Math.PI) / 180), y: far * B * Math.sin((deg * Math.PI) / 180) };
+          const atoms = [
+            { id: 1, el: "F", x: 0, y: 0, charge: -1 },
+            { id: 2, el: "Si", ...si },
+            ...["O", "C", "C", "C"].map((el, i) => ({ id: 3 + i, el, x: si.x + B * Math.cos(((45 + 90 * i) * Math.PI) / 180), y: si.y + B * Math.sin(((45 + 90 * i) * Math.PI) / 180) })),
+          ];
+          const bonds: Model["bonds"] = [3, 4, 5, 6].map((b) => ({ id: 10 + b, a: 2, b, order: 1 }));
+          const layout = layoutMolecule(atoms, layoutBonds(bonds, new Map(atoms.map((a, i) => [a.id, i]))), opts, (style.bondLengthPt * 96) / 72 / B);
+          const { shape } = pushShapes([arrow(1, { atom: 1 }, { atom: 2 })], atoms, bonds, layout, opts, opts.fontPx, m)[0];
+          const pts = Array.from({ length: 41 }, (_, i) => pointAt(shape, i / 40));
+          const ways = pts.slice(1).map((p, i) => Math.atan2(p.y - pts[i].y, p.x - pts[i].x));
+          const turned = ways.slice(1).reduce((sum, w, i) => sum + Math.abs(Math.atan2(Math.sin(w - ways[i]), Math.cos(w - ways[i]))), 0);
+          if (turned > Math.PI) around.push(`${id} ${far} ${deg}`);
+        }
+      }
+    }
+    expect(around).toEqual([]);
+  });
+});
+
 describe("a lone pair of a label's atom", () => {
   const B = NOMINAL_BOND_LENGTH;
   const style = styleOf(DEFAULT_STYLE_CHOICE);
@@ -338,9 +368,62 @@ describe("a lone pair of a label's atom", () => {
 
   it("is none for a label of no known group, a reagent bonded by no atom of its own, and a name that writes no such atom", () => {
     expect(["xyz", "R", "X", "OR", "THF", "DMSO", "DMAP", "NEt3"].map((el) => pairs(on(el)))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
-    // (alone: NCS is N-chlorosuccinimide there, PPh3 the phosphine, whose P has its pair)
-    const alone = (el: string) => lonePairsOn({ id: 1 }, [{ id: 1, el, x: 0, y: 0 }], []);
-    expect(["NCS", "NEt3", "THF", "PPh3"].map(alone)).toEqual([0, 0, 0, 1]);
+    // (alone: NCS is N-chlorosuccinimide there, whose two C=O are alike)
+    expect(lonePairsOn({ id: 1 }, [{ id: 1, el: "NCS", x: 0, y: 0 }], [])).toBe(0);
+  });
+
+  describe("of a reagent standing alone", () => {
+    /** A label with no bonds, by a methyl iodide drawn out: its carbon is atom 2. */
+    const alone = (el: string, more: Partial<Labelled> = {}): ReturnType<typeof on> => ({
+      atoms: [{ id: 1, el, x: 0, y: 0, ...more }, { id: 2, el: "C", x: 3 * B, y: 0.4 * B }, { id: 3, el: "I", x: 4 * B, y: 0.4 * B }],
+      bonds: [{ id: 11, a: 2, b: 3, order: 1 }],
+    });
+    /** Where the pair of `el`'s arrow to the methyl's carbon is, its two dots' middle, with the label's box and the arrow. */
+    const pairAt = (el: string) => {
+      const d = alone(el);
+      const { shapes, layout } = laid(d, [arrow(1, { atom: 1 }, { atom: 2 })]);
+      const { dots } = shapes[0].shape;
+      expect(dots, el).toHaveLength(2);
+      return { x: (dots[0].c.x + dots[1].c.x) / 2, y: (dots[0].c.y + dots[1].c.y) / 2, dots, from: (shapes[0].from as { atom: { x: number } }).atom.x, box: labelBox(layout.texts.find((t) => t.atom === 0)!, opts.fontPx, labelSetOf(opts)) };
+    };
+
+    it("is that of the N, the P, the O or the S its name stands for: one at NEt3, DMAP and pyridine, two at THF and DMF", () => {
+      const known: Record<string, number> = {
+        ...{ NEt3: 1, Et3N: 1, DMAP: 1, pyridine: 1, py: 1, "2,6-lutidine": 1, DIPEA: 1, "i-Pr2NEt": 1, DBU: 1, DABCO: 1, imidazole: 1, PPh3: 1, PBu3: 1, BnNH2: 1, PhNH2: 1, MeCN: 1 },
+        ...{ THF: 2, Et2O: 2, MeOH: 2, EtOH: 2, H2O: 2, Me2S: 2, PhSH: 2, PhOH: 2, DMF: 2, DMSO: 2, acetone: 2, AcOH: 2 },
+        // (none: a salt, a group with a charge in it, one of several C=O alike, and no such atom)
+        ...{ KOtBu: 0, LDA: 0, TBAF: 0, NMO: 0, NCS: 0, NBS: 0, Ac2O: 0, MeI: 0, xyz: 0 },
+      };
+      const counted = (el: string, more: Partial<Labelled> = {}) => pairs(alone(el, more));
+      expect(Object.fromEntries(Object.keys(known).map((el) => [el, counted(el)]))).toEqual(known);
+      // (one with a plus given to it has lent its pair)
+      expect(counted("NEt3", { charge: 1 })).toBe(0);
+    });
+
+    it("is of the atom a chemist draws the arrow from where a group holds more than one", () => {
+      const gives = (label: string) => givesFrom(abbreviationStructure(label)!);
+      expect(["DMAP", "DBU", "NMM", "DMF", "DMSO", "AcOH", "EtOAc", "PhNH2", "NCS"].map(gives)).toEqual(["N", "N", "N", "O", "O", "O", "O", "N", undefined]);
+    });
+
+    it("stands by the letter the formula writes for it, at whichever end of the label, and by the middle of a name that writes none", () => {
+      const [first, last] = [pairAt("NEt3"), pairAt("Et3N")];
+      // (NEt3's N is at the left of its label, Et3N's at the right)
+      expect(first.x).toBeLessThan((first.box.right - first.box.left) / 2 - 0.2 * B);
+      expect(last.x).toBeGreaterThan((last.box.right - last.box.left) / 2 + 0.1 * B);
+      for (const el of ["THF", "DMAP", "pyridine"]) {
+        const { from, box } = pairAt(el);
+        expect(from, el).toBeCloseTo((box.right - box.left) / 2, 9);
+      }
+      // (clear of the label's ink, and near it)
+      for (const el of ["NEt3", "Et3N", "THF", "DMAP", "pyridine", "MeOH", "DMSO"]) {
+        const { dots, box } = pairAt(el);
+        for (const { c, r } of dots) {
+          const off = Math.hypot(Math.max(-box.left - c.x, 0, c.x - box.right), Math.max(-box.bottom - c.y, 0, c.y - box.top));
+          expect(off, el).toBeGreaterThan(r);
+          expect(off, el).toBeLessThan(0.5 * B);
+        }
+      }
+    });
   });
 
   it("follows the user's own abbreviations as they are given and taken away, the drawing the same", () => {
