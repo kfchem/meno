@@ -15,6 +15,7 @@ import { complexesKept, keptIdentity, unpacked, type KeptComplex } from "./compl
 import { fourForms } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import * as layOut from "./layOut";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -102,7 +103,7 @@ describe("a complex put down by its name, cleaned up", () => {
       laying.mockClear();
     }
     expect(wrong).toEqual([]);
-  }, 60000);
+  }, measured(4900));
 
   it("stays where it is with every group asked drawn out, each that has no group by name", async () => {
     const plain = (await complexes()).filter((k) => !unpacked(k).atoms.some(labelJudged));
