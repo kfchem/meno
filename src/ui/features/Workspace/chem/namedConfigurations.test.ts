@@ -86,8 +86,9 @@ describe("a name that says a configuration", () => {
     const all = [...LETTERED, { name: "oxaliplatin", letters: "RR" }, { name: "RuCl2[(S)-BINAP][(S,S)-DPEN]", letters: "PSS" }];
     for (const { name, letters: said } of all) {
       const has = letters(read(await namedArriving(name, MENO)));
-      // (camphor's name may say one of its two centres, the other following from the bridge: its C4 is S where C1 is R)
-      const whole = said.length === 1 && name.endsWith("CSA") ? (said === "S" ? "SR" : "RS") : said;
+      // (camphor's name may say one of its two centres, the other following from the bridge: C4 is as C1 is, but in its sulfonic acid, whose
+      // C1 has the CH2S on it, the other way)
+      const whole = said.length !== 1 ? said : name.endsWith("CSA") ? (said === "S" ? "SR" : "RS") : name.endsWith("camphor") ? said + said : said;
       if (has !== [...whole].sort().join("")) found.push(`${name}: ${has}, not ${whole}`);
     }
     expect(found).toEqual([]);
