@@ -106,6 +106,10 @@ export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
   return s && set.made ? exitStart(s, set.made.exit) : givesAt(set, exit);
 }
 
+/** The sets on the page (`shown`) that the exits of step `by` above its exit `exit` give: what a wire out of that exit passes under (look `WireEnds` `above`). */
+export const givenAbove = <T extends Frame & Pick<WorkflowSet, "made">>(shown: readonly T[], by: Pick<WorkflowStep, "id" | "kind">, exit: string): T[] =>
+  shown.filter((b) => b.made?.step === by.id && exitPlace(by.kind, b.made.exit) < exitPlace(by.kind, exit));
+
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
 export const cardFrameOf = (s: { x: number; y: number; kind: StepKind }): Frame => frameAt(s.x, s.y, CARD_W, cardHighOf(s.kind));
 
@@ -197,7 +201,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
     const by = b.made ? steps.get(b.made.step) : undefined;
     if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), into: lead(s, w.to.port) });
     else if (by || !own(b.id)) {
-      const e = { from: by ? cardFrameOf(by) : b, to: cardFrameOf(s), ...lead(s, w.to.port) };
+      const e = { ...(by ? { from: cardFrameOf(by), above: givenAbove(shown, by, b.made!.exit) } : { from: b }), to: cardFrameOf(s), ...lead(s, w.to.port) };
       const p = wireStart(steps, b, w.from.exit);
       const q = takes(s, w.to.port);
       points.push(...wirePath(p, q, e, nearWire(p, q, e, round)));

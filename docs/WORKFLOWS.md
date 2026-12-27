@@ -4096,6 +4096,14 @@ input's name is in.
   names, it turns in the room there is, 12 px at least (`WORD_TURN`); a
   step's result is put that much further out where the names under its exit
   are longer than the usual gap leaves room for (`gapPast`).
+- **Nor does one run on the line above it** (look `underGiven`). Where the
+  set an exit gives stands beside the card, a wire out of an exit under it
+  to a card past that set goes under the set, turning down short of the
+  names, however tall the set: up, it had only the narrow room between the
+  names and the set, where that set's own line turns, and the two read as
+  joined. Where the way under would run on that line too - past a name as
+  short as a *Repeat*'s *Out*, or out of an exit with a name under it - it
+  goes as it would without the set's line.
 - Dragged nearer than that, and for any other wire that crosses there, the
   wire passes under the name: a piece of the page as long and as high as its
   letters lies between them (`nameBacks`), and the wire is whole again past

@@ -255,9 +255,10 @@ const DENSE = 256;
 /**
  * What a wire runs between, where that is known: the frame it leaves and the one it comes into - a set's, a step's card -, how far it runs
  * level into an input named beside it (`inputLead`), the words beside the ports of the card it leaves (workflow/exitNames
- * `exitWords`), and the names of the inputs of the card it comes into (workflow/inputNames `inputRoomsOf`), none of which it runs through.
+ * `exitWords`), and the names of the inputs of the card it comes into (workflow/inputNames `inputRoomsOf`), none of which it runs through;
+ * and the sets that card's exits above its own give, on the page (workflow/place `givenAbove`), which it passes under (`underGiven`).
  */
-export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[]; names?: readonly Side[] };
+export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[]; names?: readonly Side[]; above?: readonly Side[] };
 
 /** A wire's path (`wireCurve`) as `DENSE` + 1 points or so, close enough everywhere to stand for it. */
 export function wirePath(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = []): Pt[] {
@@ -288,7 +289,7 @@ export function wireRoute(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[]
   const key = routeKey(p, q, ends, around, was);
   const kept = ROUTES.get(key);
   if (kept) return kept;
-  const routed = pastWords(p, q, ends, around, was);
+  const routed = underGiven(p, q, ends, around, was);
   if (ROUTES.size >= ROUTES_MOST) ROUTES.clear();
   ROUTES.set(key, routed);
   return routed;
@@ -301,7 +302,7 @@ const ROUTES_MOST = 20_000;
 /** All a wire's way depends on, as a key: its ends, the frames it leaves and comes into, its lead, what it goes round, the way it went before. */
 function routeKey(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Side[], was?: WireWay): string {
   const side = (f?: Side) => (f ? `${f.x0},${f.x1},${f.y0},${f.y1}` : "-");
-  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${(ends?.names ?? []).map(side).join("+")};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
+  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${(ends?.names ?? []).map(side).join("+")};${(ends?.above ?? []).map(side).join("+")};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
 }
 
 /** The least room a wire is turned in, up or down, between a word beside the port it leaves and what it goes into. */
@@ -327,6 +328,30 @@ export function lineCrosses(pts: readonly Pt[], f: Side): boolean {
     }
     return t1 - t0 > 1e-9;
   });
+}
+
+/** How much further up a set is taken to reach for a wire that passes under it (`underGiven`): further than any set is tall. */
+const FAR_UP = 10_000 * PX;
+
+/**
+ * A wire's way (`pastWords`), out of a port with one above it whose set stands beside the card, across its way to what lies past that set:
+ * under the set, not up over it. Up, it would run on the end of that set's own line, in the narrow room between the names and the set,
+ * and the two would read as joined. Where there is no such way, or it too would go down in that room, as it would go without.
+ */
+function underGiven(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Side[], was?: WireWay): WireRouted {
+  if (!ends?.above?.length) return pastWords(p, q, ends, around, was);
+  const { above, ...rest } = ends;
+  const past = above.filter((f) => f.x0 > p.x && f.x1 < q.x - (rest.lead ?? 0) && f.y0 < p.y && f.y1 > p.y);
+  if (past.length) {
+    const r = wireRoute(p, q, rest, around.map((f) => (past.some((g) => same(f, g)) ? { ...f, y1: f.y1 + FAR_UP } : f)), was);
+    // (under each; and, gone down beside it, off its own line - drawn from the port above, or one higher, which turns down where that does)
+    const under = (f: Side) => {
+      const line = wireRoute({ x: p.x, y: p.y + PORT_STEP }, setTakes(f), { from: rest.from, to: f, words: rest.words }).pts;
+      return r.pts.every((pt) => pt.x >= f.x1 || pt.y < f.y0 || (pt.x <= f.x0 && (pt.y >= p.y - 1e-9 || line.every((l) => Math.hypot(l.x - pt.x, l.y - pt.y) > WORD_TURN / 2))));
+    };
+    if (past.every(under)) return r;
+  }
+  return wireRoute(p, q, rest, around, was);
 }
 
 /**
@@ -1183,7 +1208,7 @@ export function framesHash(fs: readonly (Side | undefined)[]): number {
  * near it, moved.
  */
 export const wireKey = (p: Pt, q: Pt, ends: WireEnds | undefined, around: number): string =>
-  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? [])])},${ends?.lead ?? 0},${around}`;
+  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${around}`;
 
 /** A wire going round's path through its corners (`WireRouted` `corners`, moved into lanes or not): each turn rounded a bond wide (`WIRE_ROOM`), as `wireRoute` draws it. */
 export const roundedWay = (corners: readonly Pt[]): Pt[] => rounded(corners, WIRE_ROOM, DENSE);
