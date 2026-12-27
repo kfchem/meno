@@ -79,8 +79,11 @@ const apart = new WeakMap<Drawn, string[]>();
 
 /** What stands apart from the arrow of a reaction and so is not in its RXN file, in words, as the card says it before it is written: worked out once for each part chosen, of what is written of it (`written`). */
 export function apartFromArrowSaid(part: Drawn, written: () => Drawn): string[] {
-  let said = apart.get(part);
-  if (!said) apart.set(part, (said = [notInReaction(written(), true)?.said ?? []].flat()));
+  const known = apart.get(part);
+  if (known) return known;
+  const left = notInReaction(written(), true);
+  const said = left ? [left.said] : [];
+  apart.set(part, said);
   return said;
 }
 
