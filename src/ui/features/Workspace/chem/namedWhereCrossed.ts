@@ -75,7 +75,7 @@ export function liesOnItself(model: Model): number[][] {
 }
 
 /** The groups of `groups` alike, by what they are and what they are on: both PPh3 of a palladium, the two Cy of a phosphorus - written by name together, or drawn out together. */
-function alike(model: Model, groups: readonly WrittenAsLabel[]): Map<string, WrittenAsLabel[]> {
+export function alike(model: Model, groups: readonly WrittenAsLabel[]): Map<string, WrittenAsLabel[]> {
   const el = new Map(model.atoms.map((a) => [a.id, readAs(a)]));
   const out = new Map<string, WrittenAsLabel[]>();
   for (const g of groups) {

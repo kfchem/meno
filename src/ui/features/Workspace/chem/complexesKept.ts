@@ -1,23 +1,33 @@
 /**
  * The finished drawings of the dictionary's complexes, and of its other compounds of as many atoms, made ahead (docs/LAYOUT-2D.md, *A
- * complex put down*): which of a complex's groups are written by name, and where it all lies, takes seconds to find, a large ligand's
- * layout a good part of one, and is the same each time. Made by `npm run complexes`
- * (scripts/complexes) as Quick Add makes one that is not kept (utils/quickAddSmiles `namedArriving`), in complexesKept.json, a line each.
+ * complex put down*): how a complex is drawn takes seconds to find, a large ligand's layout a good part of one, and is the same each time.
+ * Each is as *Clean up* with its first choices draws the compound. Made by `npm run complexes` (scripts/complexes), in complexesKept.json,
+ * a line each.
  *
- * Each is found by the structure its name reads as, not by the name: another name of the same complex has it too, and one the
- * chemist's own abbreviation reads otherwise, or the dictionary since, does not - that is laid out as any other is.
+ * Put down by a name, each is found by the structure the name reads as (`of`), not by the name: another name of the same compound has it
+ * too, and one the chemist's own abbreviation reads otherwise, or the dictionary since, does not - that is laid out as any other is.
+ * Cleaned up, a complex is found by what it is (`is`), however it is drawn and its atoms are numbered (./cleanUp `asKept`).
  */
-import { hashed } from "../../../../lib/chem/identity";
+import { hashed, identity } from "../../../../lib/chem/identity";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { bondFraction, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
+import type { LabelSide } from "../../../../lib/layout/names";
 import type { Atom, Bond, Model } from "../store/types";
-import { asKeyLays, complexInStyle } from "./cleanUp";
+import { atomsHeld } from "./atomsHeld";
+import { etaHeld } from "./eta";
+import { structureInputOf } from "./identityOf";
+import { fragmentsOf } from "./pieces";
 
 /**
- * One kept: the name it was made by, its structure's key, whether it was laid out on the page's own terms (`complexPlaced`) and not as the
- * dictionary draws it - or, one with no metal or written by its formula, as the key lays it out (`asKeyLays`: 2) - and its drawing (`packed`).
+ * One kept: the name it was made by, its structure's key, and its drawing as it is put down (`packed`); and, of a complex, the key of what
+ * it is (`keptIdentity`, of its piece with the metal: ./cleanUp `complexOf`) and the groups *Clean up* writes by name.
  */
-export type KeptComplex = { name: string; of: string; laid?: 1 | 2; atoms: KeptAtom[]; bonds: KeptBond[] };
+export type KeptComplex = { name: string; of: string; is?: string; names?: KeptName[]; atoms: KeptAtom[]; bonds: KeptBond[] };
+/**
+ * A group *Clean up* writes by name where the drawing put down may have it drawn out: its name, the atom it stands at, the atom that is joined
+ * to outside it (null: to none), and which way it reads, where that is said (Atom `reads`).
+ */
+export type KeptName = [label: string, at: number, on: number | null, reads?: LabelSide];
 /** An atom: where it is, its element or name where not C, and what else it has - its id where not the one after the last. */
 type KeptAtom = [x: number, y: number, el?: string, more?: Partial<Atom>];
 /** A bond, between two atoms' ids, and what else it has: its order where not 1, its stereo where it has any. */
@@ -56,7 +66,7 @@ export function packed({ atoms, bonds }: Model): Pick<KeptComplex, "atoms" | "bo
   };
 }
 
-/** The drawing kept so. */
+/** The drawing kept so: the middle of each ligand bound by its face, or by a C=C, where its atoms put it, as on the page (./eta), not to the digits it is kept with. */
 export function unpacked(kept: Pick<KeptComplex, "atoms" | "bonds">): Model {
   let next = 1;
   const id = <T extends { id?: number }>(more?: T) => {
@@ -64,32 +74,55 @@ export function unpacked(kept: Pick<KeptComplex, "atoms" | "bonds">): Model {
     next = mine + 1;
     return mine;
   };
-  return {
+  return etaHeld({
     atoms: kept.atoms.map(([x, y, el = "C", more]) => ({ x, y, r: RADIUS, el, ...more, id: id(more) })),
     bonds: kept.bonds.map(([a, b, more]) => ({ a, b, order: 1, stereo: "none", ...more, id: id(more) })),
-  };
+  });
 }
 
-/** All of them, by their structures' keys: read the first time a complex is asked for. */
-let all: Promise<ReadonlyMap<string, KeptComplex>> | null = null;
-export const complexesKept = (): Promise<ReadonlyMap<string, KeptComplex>> =>
-  (all ??= import("./complexesKept.json?raw").then((file) => new Map((JSON.parse(file.default) as KeptComplex[]).map((k) => [k.of, k]))));
+/** All of them: read the first time one is asked for. */
+let all: Promise<readonly KeptComplex[]> | null = null;
+const read = () => (all ??= import("./complexesKept.json?raw").then((file) => JSON.parse(file.default) as KeptComplex[]));
+
+/** All of them, by their structures' keys. */
+let byKey: Promise<ReadonlyMap<string, KeptComplex>> | null = null;
+export const complexesKept = (): Promise<ReadonlyMap<string, KeptComplex>> => (byKey ??= read().then((kept) => new Map(kept.map((k) => [k.of, k]))));
+
+/** The complexes among them, by what each is; and how many of each element each one's pieces hold (`heldSaid`). */
+let byIdentity: Promise<{ of: ReadonlyMap<string, KeptComplex>; held: ReadonlySet<string> }> | null = null;
+const keptByIdentity = () =>
+  (byIdentity ??= read().then((kept) => {
+    const complexes = kept.filter((k) => k.is);
+    const pieces = (m: Model) => fragmentsOf(m, false).map((ids) => ({ atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a)) }));
+    return { of: new Map(complexes.map((k) => [k.is!, k])), held: new Set(complexes.flatMap((k) => pieces(unpacked(k)).map(heldSaid))) };
+  }));
+
+/** How many of each element `m` holds, its labels' and its hydrogens' among them, in one line. */
+const heldSaid = (m: Model): string => [...atomsHeld(m)].sort(([p], [q]) => (p < q ? -1 : 1)).join();
+
+/** What the drawing `m` says the compound is, as it is kept: its identity (./identityOf `structureInputOf`), configurations and all, by its key; null where that is not known whole. */
+export function keptIdentity(m: Model): string | null {
+  const { input, unread } = structureInputOf(m);
+  if (unread.length) return null;
+  const { text, complete } = identity(input);
+  return complete ? hashed(text) : null;
+}
+
+/** The complex kept that the drawing `m`, one piece with a metal, is, atom for atom and in every configuration, however it is drawn; null where it is none. */
+export async function complexKeptOf(m: Model): Promise<KeptComplex | null> {
+  const { of, held } = await keptByIdentity();
+  // (what holds other atoms than any of them is none, and its identity not worked out)
+  const is = held.has(heldSaid(m)) ? keptIdentity(m) : null;
+  return (is && of.get(is)) || null;
+}
 
 /** Whether a style's letters take more of a bond, or stand clear of it by more, than any of Meno's own styles': what was laid out ahead has room for those. */
 export function lettersTakeMore(style: DrawingStyle): boolean {
   return (["fontSize", "labelClearance"] as const).some((k) => bondFraction(style[k], style) > Math.max(...STYLE_PRESETS.map((p) => bondFraction(p.style[k], p.style))) + 1e-9);
 }
 
-/**
- * The finished drawing of the complex a name reads as (`s`), put down in `style`; null for one not kept. As it was made, in every style
- * whose letters have the room there; else laid out once more, its names as they were found (./cleanUp `complexInStyle`) - but one that
- * stands as the dictionary draws it, which does so in any style.
- */
-export async function complexKept(s: GroupStructure, style: DrawingStyle, signal?: AbortSignal): Promise<Model | null> {
-  if (!isKept(s)) return null;
-  const kept = (await complexesKept()).get(complexKey(s));
-  if (!kept) return null;
-  const drawn = unpacked(kept);
-  if (!kept.laid || !lettersTakeMore(style)) return drawn;
-  return kept.laid === 2 ? asKeyLays(drawn, style, signal) : complexInStyle(drawn, style, signal);
+/** The finished drawing of the compound a name reads as (`s`), as it was made; null for one not kept. */
+export async function compoundKept(s: GroupStructure): Promise<Model | null> {
+  const kept = isKept(s) ? (await complexesKept()).get(complexKey(s)) : undefined;
+  return kept ? unpacked(kept) : null;
 }

@@ -143,6 +143,37 @@ describe("a salt or a complex typed is one drawing with what Clean up makes of i
     expect(moved(await cleaned(m, "auto"))).toBeLessThan(0.01);
   }, 60000);
 
+  // (each phenyl flat, a regular hexagon: three of its six edges were bold or wedge-shaped)
+  it.each([
+    ["trans-PdCl2(PPh3)2", 6],
+    ["trans-PtCl2(PPh3)2", 6],
+    ["NiBr2(PPh3)2", 6],
+    ["trans-RhCl(CO)(PPh3)2", 6],
+    ["trans-PdCl2(AsPh3)2", 6],
+  ])("%s: its phenyls lie flat, and none has a bold edge", async (text, phenyls) => {
+    const m = await typed(text);
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const inRing = m.bonds.filter((b) => b.order === 2 && at.get(b.a)!.el === "C" && at.get(b.b)!.el === "C");
+    expect(inRing.length).toBe(3 * phenyls);
+    expect(m.atoms.filter((a) => a.z != null)).toEqual([]);
+    expect(m.bonds.filter((b) => b.display)).toEqual([]);
+    // (and so when it is cleaned up with every group drawn out)
+    expect((await cleaned(m, "drawnOut")).now.bonds.filter((b) => b.display)).toEqual([]);
+  }, 60000);
+
+  // (three phenyls turned on their bonds; two Cp face-on to the metal, beside a group drawn out where its name stands)
+  it.each([
+    ["AuBr(PPh3)", 3],
+    ["Cp2TiCl(OTIPS)", 2],
+  ])("%s: a ring drawn in perspective keeps its near edge, bold between two atoms in front", async (text, rings) => {
+    const m = await typed(text);
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const edges = m.bonds.filter((b) => b.display);
+    expect(edges.map((b) => b.display).sort()).toEqual([...Array<string>(rings).fill("bold"), ...Array<string>(2 * rings).fill("wedge")]);
+    expect(edges.every((b) => at.get(b.a)!.z != null && at.get(b.b)!.z != null)).toBe(true);
+    expect(edges.filter((b) => b.display === "bold").every((b) => at.get(b.a)!.z! > 0 && at.get(b.b)!.z! > 0)).toBe(true);
+  }, 60000);
+
   it("cleaned up again, nothing moves: the names set where the groups stand keep the drawing's middle", async () => {
     for (const text of ["BINAP", "RhCl(PPh3)3"]) {
       const { now } = await cleaned(await typed(text), "auto");

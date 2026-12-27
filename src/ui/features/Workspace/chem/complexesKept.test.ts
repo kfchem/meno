@@ -1,6 +1,7 @@
 // The finished drawings of the dictionary's complexes and of its other compounds of twenty atoms or more, made ahead (./complexesKept): all there, as Quick Add would make them now, and
 // put down with nothing laid out.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { compoundDrawn } from "../../../../../scripts/complexes/draw";
 import { complexesToKeep } from "../../../../../scripts/complexes/names";
 import { labelRead } from "../../../../lib/chem/abbreviationPlace";
 import { structureFormula } from "../../../../lib/chem/ligands";
@@ -15,11 +16,17 @@ import { liesOnItself } from "./namedWhereCrossed";
 import { measured } from "../../../../testing/timeouts";
 
 /** What to do where one is not as it would be drawn now. */
-const RUN = "drawn otherwise now: run `npm run complexes` (about three minutes; ONLY=<part of a name> before it draws those alone), and look at what changed";
+const RUN = "drawn otherwise now: run `npm run complexes` (about four minutes; ONLY=<part of a name> before it draws those alone), and look at what changed";
 
 const laying = vi.spyOn(layOut, "layOut");
 beforeEach(() => void laying.mockClear());
 const large: DrawingStyle = { ...MENO, fontSize: { value: 14, unit: "pt" } };
+/** The one kept that `name` reads as, and as it would be drawn now. */
+async function bothOf(name: string): Promise<[KeptComplex, KeptComplex]> {
+  const s = labelRead(name, [])!;
+  const k = (await complexesKept()).get(complexKey(s))!;
+  return [k, await compoundDrawn({ name: k.name, s })];
+}
 const written = (m: Model): string[] => m.atoms.map((a) => a.el).filter((el) => /^(PPh3|PCy3|Cy|Ph|OMs)$/.test(el));
 
 describe("the complexes kept", () => {
@@ -35,17 +42,17 @@ describe("the complexes kept", () => {
     expect(kept.size, RUN).toBe(new Set(all.map(({ s }) => complexKey(s))).size);
   });
 
-  // (one that stands as the dictionary draws it; one no name makes better; three with names, each of its own kind)
+  // (one laid out as the dictionary's own drawing is; one no name makes better; three with names, each of its own kind)
   it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2"])("%s is as it would be drawn now", async (name) => {
-    const k = (await complexesKept()).get(complexKey(labelRead(name, [])!))!;
-    const drawn = namedDrawn(name);
-    const placed = await complexPlaced(drawn, MENO);
-    expect({ laid: !!k.laid, atoms: k.atoms, bonds: k.bonds }, RUN).toEqual({ laid: placed !== drawn, ...packed(placed) });
+    const [k, now] = await bothOf(name);
+    expect(k, RUN).toEqual(now);
   }, 60000);
 
   it("lie on themselves nowhere, but these, which no name mends", async () => {
     const lying = [...(await complexesKept()).values()].flatMap((k) => (liesOnItself(unpacked(k)).length ? [k.name] : []));
     const complexes = ["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"];
+    // (two chlorides whose letters stand against the Ph beside them, its eight phenyls by name already)
+    complexes.push("RuCl2(dppp)2");
     // (a cage's bonds seen one behind another, and two phosphines whose alkyls and isopropyls have no room beside each other)
     const others = ["Selectfluor", "(S)-CBS", "(R)-CBS", "tBuBrettPhos", "AdBrettPhos"];
     expect(lying.sort()).toEqual([...complexes, ...others].sort());
@@ -84,16 +91,32 @@ describe("a complex put down by its name", () => {
     for (const name of ["BINAP", "(R)-BINAP", "RuPhos", "DMP", "P4-tBu", "Martin sulfurane"]) await namedArriving(name, MENO);
     expect(laying).not.toHaveBeenCalled();
     for (const name of ["(R)-BINAP", "RuPhos", "DMP"]) {
-      const k = (await complexesKept()).get(complexKey(labelRead(name, [])!))!;
-      const placed = await asKeyLays(await complexPlaced(namedDrawn(name), MENO), MENO);
-      expect({ laid: k.laid, atoms: k.atoms, bonds: k.bonds }, `${name} ${RUN}`).toEqual({ laid: 2, ...packed(placed) });
+      const [k, now] = await bothOf(name);
+      expect(k, `${name} ${RUN}`).toEqual(now);
     }
   }, 60000);
 
+  // (its layout tries its eight phenyls against each other for many seconds; each phosphine's two P side by side, the two chlorides across the Ru)
+  it.each([
+    ["RuCl2(dppe)2", "C52H48Cl2P4Ru", 0],
+    ["trans-RuCl2(dppe)2", "C52H48Cl2P4Ru", 0],
+    ["RuCl2(dppp)2", "C54H52Cl2P4Ru", 8],
+  ])("whose layout takes long, comes with nothing laid out: %s", async (name, formula, phenyls) => {
+    const m = await namedArriving(name, MENO);
+    expect(laying).not.toHaveBeenCalled();
+    expect([partFormula(labelsDrawnOut(m)), written(m).length]).toEqual([formula, phenyls]);
+    const ru = m.atoms.find((a) => a.el === "Ru")!;
+    const [p, q] = m.atoms.filter((a) => a.el === "Cl").map((a) => Math.atan2(a.y - ru.y, a.x - ru.x));
+    expect(Math.cos(p - q)).toBeCloseTo(-1, 3);
+    const near = (el: string) => m.bonds.flatMap((b) => [[b.a, b.b], [b.b, b.a]]).filter(([p, q]) => m.atoms.find((a) => a.id === p)!.el === "Ru" && m.atoms.find((a) => a.id === q)!.el === el).length;
+    expect([near("P"), near("Cl")]).toEqual([4, 2]);
+  });
+
   it("written by its formula, is as the key lays it out now: PdCl2(PPh3)2", async () => {
-    const k = (await complexesKept()).get(complexKey(labelRead("PdCl2(PPh3)2", [])!))!;
-    const placed = await asKeyLays(await complexPlaced(namedDrawn("PdCl2(PPh3)2"), MENO), MENO);
-    expect({ laid: k.laid, atoms: k.atoms, bonds: k.bonds }, RUN).toEqual({ laid: 2, ...packed(placed) });
+    const [k, now] = await bothOf("PdCl2(PPh3)2");
+    // (its bonds' looks among them: no near edge on a phenyl laid flat)
+    expect(k, RUN).toEqual(now);
+    expect(unpacked(k).bonds.filter((b) => b.display)).toEqual([]);
     // (and in a style whose letters take more room, where that puts its two PPh3 above and below its Pd as well)
     const [here, there] = [await namedArriving("PdCl2(PPh3)2", large), await asKeyLays(await complexPlaced(namedDrawn("PdCl2(PPh3)2"), large), large)];
     const upright = (m: Model) => {
@@ -130,12 +153,7 @@ describe("a complex put down by its name", () => {
       return Math.max(...d.map((v, i) => Math.abs(v - e[i])));
     };
     expect(written(roomier)).toEqual(["Cy", "Cy"]);
-    expect(apart(roomier, await complexPlaced(namedDrawn("BrettPhos Pd G2"), large))).toBeLessThan(0.01);
     expect(apart(roomier, await namedArriving("BrettPhos Pd G2", MENO))).toBeGreaterThan(0.1);
-    // (one that stands as the dictionary draws it does so in any)
-    laying.mockClear();
-    expect(await namedArriving("Grubbs III", large)).toEqual(await namedArriving("Grubbs III", MENO));
-    expect(laying).not.toHaveBeenCalled();
   }, 60000);
 });
 

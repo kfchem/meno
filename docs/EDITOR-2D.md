@@ -7928,7 +7928,8 @@ hundred some minutes, so a layout a person asked for has ten
   what is typed, for the next Enter (`letGoDrawing`).
 - *The dictionary's larger compounds come at once*, its complexes among them:
   their finished drawings are made ahead (docs/LAYOUT-2D.md, *A complex put
-  down*).
+  down*). Clean up of one of those complexes takes the same drawing, so it
+  comes at once too, and one just put down stays where it is.
 - *An undo takes the latest thing.* A bond drawn while a paste is being laid
   out goes first, and the paste still comes; the undo after that, or the
   first where nothing was done since, takes the paste - of several, the last

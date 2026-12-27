@@ -12,8 +12,8 @@ import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
-import { asKeyLays, complexPlaced, drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
-import { complexKept } from "../chem/complexesKept";
+import { asKeptLaid, asKeyLays, complexPlaced, drawnAfresh, drawnModel, inStyle, PLACED } from "../chem/cleanUp";
+import { compoundKept, lettersTakeMore } from "../chem/complexesKept";
 import { layOut } from "../chem/layOut";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
 import { orbitalEnds } from "./orbitals";
@@ -357,6 +357,10 @@ export async function namedArriving(label: string, style: DrawingStyle, signal?:
   const s = labelRead(label, []);
   // (one compound of several metals whose formula does not say what holds them is its words: lib/chem/ligands `untold`)
   if (!s || s.untold) return namedDrawn(label);
-  const kept = await complexKept(s, style, signal);
-  return kept ?? asKeyLays(await complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal), style, signal);
+  // (as it was made, in every style whose letters have the room there; else laid out once more, its names as they are)
+  const kept = await compoundKept(s);
+  if (kept) return lettersTakeMore(style) ? inStyle(kept, style, signal) : kept;
+  const laid = await asKeyLays(await complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal), style, signal);
+  // (another name, whose atoms are told in another order, may be one kept all the same)
+  return asKeptLaid(laid, style, signal);
 }

@@ -286,31 +286,10 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
 }
 
 /**
- * What the engine is given for `part`, read from its drawing (see above); at a centre whose configuration is given beside it (`given`, by
- * atom) a wedge is no reading of it. `unplaced`: a structure nobody has drawn yet - a SMILES as Meno's reader reads it, its atoms not laid
- * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
- * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them. A centre whose wedges say no
- * configuration refuses the layout - but `unwedged` (Clean-up of a drawing the chemist made, docs/LAYOUT-2D.md, *When the layout cannot
- * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`). `referred`: the
- * H's, by id, that something on the page refers to (chem/cleanUp `hydrogensReferredTo`) - each a centre's own is drawn there again.
+ * The metals of `part` with four bonds, by their places in it, each kept as drawn - an upright cross or an X, whichever its bonds lie nearer
+ * to: Clean-up never turns one into the other, for any metal (docs/LAYOUT-2D.md, *At an atom in no ring*).
  */
-export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false, referred: ReadonlySet<number> = new Set()): LayoutJob {
-  const drawing = drawingOf(part);
-  // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
-  //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
-  const stereo: DrawnStereo = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereoOnce(drawing.atoms, drawing.bonds);
-  // (the configuration laid out: what the drawing keeps, where it keeps any - part 15, phase 3: its looks drawn again from it - else what
-  //  its marks say: configuration/kept)
-  const { tetra, cisTrans, axes, cumulated } =
-    !unplaced && keepsAny(part)
-      ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, stereo)).said)
-      : stereo;
-  // (a double bond drawn straight at an end, its configuration not given: that end kept straight - IUPAC 2006 ST-4.4 - so that
-  //  what is laid out leaves it unsaid too, rather than saying one or the other)
-  const straight = unplaced ? new Set<number>() : straightEnds(drawing.atoms, drawing.bonds);
-  const bondsOf = bondsAt(drawing.bonds);
-  // (a metal with four bonds kept as drawn - an upright cross or an X, whichever its bonds lie nearer to: Clean-up never turns
-  //  one into the other, for any metal - docs/LAYOUT-2D.md, *At an atom in no ring*)
+export function fourForms(part: Model, drawing = drawingOf(part), bondsOf = bondsAt(drawing.bonds)): Map<number, "x" | "cross"> {
   const fourForm = new Map<number, "x" | "cross">();
   part.atoms.forEach((a, i) => {
     // (a hydrogen bond to it is none of its donors: lib/chem/perception/graph `ofTheStructure`, as identity reads them)
@@ -341,6 +320,34 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
       }, 0);
     fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
   });
+  return fourForm;
+}
+
+/**
+ * What the engine is given for `part`, read from its drawing (see above); at a centre whose configuration is given beside it (`given`, by
+ * atom) a wedge is no reading of it. `unplaced`: a structure nobody has drawn yet - a SMILES as Meno's reader reads it, its atoms not laid
+ * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
+ * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them. A centre whose wedges say no
+ * configuration refuses the layout - but `unwedged` (Clean-up of a drawing the chemist made, docs/LAYOUT-2D.md, *When the layout cannot
+ * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`). `referred`: the
+ * H's, by id, that something on the page refers to (chem/cleanUp `hydrogensReferredTo`) - each a centre's own is drawn there again.
+ */
+export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false, referred: ReadonlySet<number> = new Set()): LayoutJob {
+  const drawing = drawingOf(part);
+  // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
+  //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
+  const stereo: DrawnStereo = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereoOnce(drawing.atoms, drawing.bonds);
+  // (the configuration laid out: what the drawing keeps, where it keeps any - part 15, phase 3: its looks drawn again from it - else what
+  //  its marks say: configuration/kept)
+  const { tetra, cisTrans, axes, cumulated } =
+    !unplaced && keepsAny(part)
+      ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, stereo)).said)
+      : stereo;
+  // (a double bond drawn straight at an end, its configuration not given: that end kept straight - IUPAC 2006 ST-4.4 - so that
+  //  what is laid out leaves it unsaid too, rather than saying one or the other)
+  const straight = unplaced ? new Set<number>() : straightEnds(drawing.atoms, drawing.bonds);
+  const bondsOf = bondsAt(drawing.bonds);
+  const fourForm = fourForms(part, drawing, bondsOf);
   // A wedge at an atom that could be a stereocentre, but says nothing the
   // engine can take: laid out, it would be lost, so it is not laid out.
   // (an octahedron drawn in one of the text's wedge forms is read - its pairs across and its hand - and kept as drawn: its wedges

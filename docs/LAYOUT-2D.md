@@ -3241,10 +3241,9 @@ round, as elements either).
   where the groups drawn out have no room where the names stood
   (RhCl(PPh3)3, BINAP), the names stand where the groups do (*One door*).
   Left as it came: one the key refuses, and one that would lie on itself at
-  more places so. The finished drawings kept (`chem/complexesKept`) are so
-  made for compounds with no metal and for complexes written by a formula;
-  a complex with a name of its own (HG-II, XPhos Pd G3) is put down as it is
-  kept, and may still move.
+  more places so. The finished drawings kept (`chem/complexesKept`) are all
+  so made, those of a complex with a name of its own (HG-II, XPhos Pd G3)
+  too (*A complex put down*).
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3649,7 +3648,9 @@ writes them where a placement has the groups (`namesStanding`).
   drawn out, and moves no other atom. So the key, pressed on a structure
   just placed, writes its labels and moves nothing else; pressed again,
   nothing moves; and the same structure placed by any of the ways above
-  is drawn the same. A group that holds a main-group atom of six bonds
+  is drawn the same. A group drawn out so lies flat, and its rings' edges are
+  plain, though the drawing it came from had them turned on their bonds with
+  their near edges bold (`edgesFlattened`: PdBr2(PPh3)2's phenyls). A group that holds a main-group atom of six bonds
   whose arrangement is drawn or given is written by neither: its name
   (SF4Cl) would not say which isomer it is. Where none is given it is
   written, and marked where it is drawn out.
@@ -3697,9 +3698,9 @@ writes them where a placement has the groups (`namesStanding`).
   or more, on the metal or on a heteroatom of a ligand: an aryl's
   isopropyl is its ligand's skeleton. What no name would change does not
   count: a place of metals and the atoms bound to them alone, as in a
-  cluster. A complex typed by its name in the dictionary stands as the
-  dictionary draws it, and is laid out as above where that drawing lies on
-  itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
+  cluster. A complex typed by its name in the dictionary starts from the
+  dictionary's own drawing, laid out as above where that lies on
+  itself (`complexPlaced`), and is then as Clean up lays it out. Half a bond: a ring of a PPh3 0.42 of a bond
   from an allyl's end beside it reads as joined to it;
   the complexes that show well drawn out keep 0.51 and more.
   *Several complexes in one text* are each laid out so alone - its groups by
@@ -3722,10 +3723,28 @@ writes them where a placement has the groups (`namesStanding`).
   name that reads as another structure. `npm run complexes` draws them, in
   about four minutes (scripts/complexes; its `names.ts` says which), and is
   run again when the layout or the dictionary changes one: a test draws a
-  few anew, and says so. They stand as they were made in every style whose
+  few anew, and says so.
+  A kept complex is the drawing Clean up makes of it: it is cleaned up,
+  the names that writes drawn out where they have room, until it stays
+  (`scripts/complexes/draw.ts`), and the names are kept with it. So Clean
+  up need lay nothing out for one of these compounds, and takes the drawing
+  itself (`chem/cleanUp` `asKept`), its middle where the structure's was:
+  HG-II is the same typed by its name, by a SMILES, read from a file, made
+  from a 3D structure or drawn by hand and cleaned up. The compound is
+  found by its identity, every configuration in it
+  (`complexKeptOf`), so in whatever order its atoms come and however they
+  lie, each atom matched to the kept drawing's (`chem/keptMatched`: as the
+  two lie, where that fits, else by the canonical order). Its look is
+  Clean up's with the first choice of every option, or with every group
+  drawn out where the kept drawing has none by name; anything else is laid
+  out as ever: a compound with one group more or less, which comes out as
+  the same drawing where that group leaves the rest its room (HG-II with a
+  nitro group, PdBr2(PCy3)2); another option; larger letters; a metal of
+  four bonds the chemist drew as the other of the cross and the X; and one
+  with something on an atom a name would hide, a colour or an arrow's end.
+  They stand as they were made in every style whose
   letters take no more of a bond than Meno's own styles' do; in one of
-  larger letters, one that was laid out so is laid out once more, its names
-  as they were found.
+  larger letters, each is laid out once more, its names as they were found.
 - **The labels round a metal** lie clear of each other and of the other
   ligands' bonds, and none reads on into the next, in each of Meno's styles
   and in the page's own (`chem/labelsAtMetals` `labelsClearAtMetals`), on
