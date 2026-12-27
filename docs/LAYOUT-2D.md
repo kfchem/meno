@@ -3617,7 +3617,9 @@ differ: a structure placed keeps every group drawn out.
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
   another or on a bond, two atoms not bound to each other nearer than half
   of the drawing's own middle bond, a label's letters on a bond as wide as
-  it is drawn) and shows
+  it is drawn, a label inside a ring it is no part of, be it clear of every
+  line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
+  bound by its face) and shows
   what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
@@ -3634,6 +3636,16 @@ differ: a structure placed keeps every group drawn out.
   itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
   from an allyl's end beside it reads as joined to it;
   the complexes that show well drawn out keep 0.51 and more.
+  *Several complexes in one text* are each laid out so alone - its groups by
+  name, its faults, its eight layouts its own - with those alike laid out
+  once, and then set beside each other as the engine sets a mixture's
+  pieces: the largest on the left, a bond and a half from ink to ink, their
+  middles on one line (`chem/complexesApart`). So each is drawn as it is
+  where it comes alone, and seven take as long as the seven do one after
+  another. What is no complex among them - ions, a solvent - is laid out
+  together, as a mixture is, and set beside them; a salt of one complex is
+  laid out as one, as before. The arrangement each one's SMILES marks is
+  checked against its own drawing alone too (`marksKept`).
   To find which go by name takes seconds and comes out the same each
   time, so the finished drawings of the dictionary's complexes of twenty
   atoms or more, of the precatalysts it reads by a phosphine and a
@@ -3663,6 +3675,10 @@ differ: a structure placed keeps every group drawn out.
     and a letter is 0.5 of it wide: a letter's gap, and half a letter more.
     Two symbols with a bond between them are parted by it; the H under or
     over one of them is not.
+  - *Nor inside a ring* (`chem/insideRings`): a label at the metal does not
+    stand within a ring of another ligand, nor a bond of the metal run
+    through one - an OMs written within a phosphine's cyclohexyl. Each counts
+    for more than any label that lies on something.
   - *First the label*: read to its other side, as a chemist writes it - OMs
     for MsO, on a bond near upright; an NH2's H over, under or to either
     side of its N where no bond goes, the side away from the metal before
@@ -3719,7 +3735,9 @@ differ: a structure placed keeps every group drawn out.
   draws in a ring of eight or more that the text neither states nor
   leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then
-  each of its pieces laid out where it stands, as the key lays each out.
+  each of its pieces laid out where it stands, as the key lays each out;
+  two complexes or more in it are each laid out alone (*A complex put
+  down*).
 - **A trial ahead.** Each trial of the groups to write by name is laid
   out on the drawing's worker; the trial that would follow it, should it
   hide anything, is laid out at the same time on a worker beside it, and

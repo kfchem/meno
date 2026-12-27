@@ -1,6 +1,7 @@
 /**
  * The labels round a metal, each clear of the others and of the other ligands' bonds, none reading on into the next (docs/LAYOUT-2D.md, *The
  * labels round a metal*): the M of an MsO on the 2 of the NH2 beside it, an NH2's 2 under the Pd-O bond, an H2 right before the Pd - H2Pd.
+ * Nor does one stand inside a ring of another ligand, nor a metal's bond run through one (./insideRings).
  * First each label's other side - OMs, its H over the N -, which moves nothing; where none is clear, the ligand turned about the metal or set
  * out from it to where there is room; and then the metal set out from its chelate.
  *
@@ -18,6 +19,7 @@ import * as ownMath from "../../../../lib/ownMath";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
 import { drawingOf, readAs } from "./drawing";
+import { closedRings, insideRings, throughRings } from "./insideRings";
 
 /** The turns of a ligand about its metal that are tried, in degrees, the least first: past the last, a donor would stand at another's place. */
 const TURNS = [5, 10, 15, 20, 25, 30, 35, 40];
@@ -37,6 +39,8 @@ const ROUNDED = 1e-6;
 const UPRIGHT = 35;
 /** How far to a side of its donor a metal lies, as the share of their bond, for an H on that side to stand between the two: past about 17 degrees. */
 const TOWARDS = 0.3;
+/** What a label inside a ring, or a metal's bond through one, counts for, in places labels lie: more than any drawing has of those. */
+const IN_A_RING = 1000;
 /** The most labels tried each way together. */
 const MOST_LABELS = 3;
 
@@ -82,13 +86,21 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
   const near = (at: Placed, within: number, as: LayoutOptions): Lies[] => ours(at, labelsLandingIn(at, bonds, as, String, within, undefined, within));
   const readOn = (at: Placed, as: LayoutOptions): Lies[] => ours(at, labelsReadingOn(at, bonds, as));
   const lies = (at: Placed, as: LayoutOptions): Lies[] => [...near(at, LANDS_WITHIN, as), ...readOn(at, as)];
+  const rings = closedRings(m);
+  const labelled = given.flatMap((a, i) => (a.el !== "C" && a.el !== "*" && m.atoms[i].z == null ? [i] : []));
+  const ofMetals = bonds.flatMap((b) => ([b.a1, b.a2].some((i) => metals.has(i)) && [b.a1, b.a2].every((i) => given[i].el !== "*") ? [[b.a1, b.a2] as const] : []));
+  /** Where a label stands inside a ring of another ligand, and where a metal's bond runs through a ring: the same in every style. */
+  const inRings = (at: Placed): Lies[] => [
+    ...insideRings(at, labelled, rings).flatMap(({ atom, ring }) => (ligand[atom] === ligand[ring[0]] ? [] : [{ labels: [atom], line: [...ring] }])),
+    ...throughRings(at, ofMetals, rings).map(({ bond, edge }) => ({ labels: bond.filter((i) => !metals.has(i)), line: edge })),
+  ];
   // (the style it lies in at the most places asked first: what lies there is not asked of in the others)
   const styles = [...STYLE_PRESETS.map((p) => p.style), ...(style && !STYLE_PRESETS.some((p) => p.style === style) ? [style] : [])]
     .map((s) => editorLayoutOptions(s, { minLinePx: 0, ownCuts: false }))
     .map((as) => ({ as, touching: lies(given, as) }))
     .sort((p, q) => q.touching.length - p.touching.length);
-  const lyingAt = (at: Placed) => styles.flatMap(({ as }) => lies(at, as));
-  const was = styles.flatMap((s) => s.touching);
+  const lyingAt = (at: Placed) => [...inRings(at), ...styles.flatMap(({ as }) => lies(at, as))];
+  const was = [...inRings(given), ...styles.flatMap((s) => s.touching)];
   if (!was.length) return m;
   /** The ways the bonds of `a` leave it, as unit vectors. */
   const waysOf = (at: Placed, a: number): Pt[] =>
@@ -107,9 +119,9 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
       const long = ownMath.hypot(h.x, h.y);
       return ways.some((w, k) => metals.has(next[a][k]) && (w.x * h.x + w.y * h.y) / long >= TOWARDS);
     }).length;
-  /** At how many places labels lie, over the styles: nearer something than the room the page keeps round a label, once more where they touch it, and twice where they read on into another; and once for an H on its metal's side. As soon as that is no fewer than `most`, that is said. */
+  /** At how many places labels lie, over the styles: nearer something than the room the page keeps round a label, once more where they touch it, and twice where they read on into another; and once for an H on its metal's side; and more than all of these for each label in a ring, or metal's bond through one, in no style read as it is meant. As soon as that is no fewer than `most`, that is said. */
   const lying = (at: Placed, most = Infinity): number => {
-    let n = towards(at);
+    let n = towards(at) + IN_A_RING * inRings(at).length;
     if (n >= most) return n;
     for (const { as } of styles) {
       // (what is soonest found first)

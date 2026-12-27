@@ -17,6 +17,7 @@ import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
+import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { clearAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
@@ -1325,6 +1326,26 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
   };
 }
 
+/** What `given` says of `part`, some whole pieces of `model`: `givenOnto`, and the faces of its rings bound to a metal. */
+function givenOfPart(given: Given, model: Model, part: Model): Given {
+  const at = placesIn(model.atoms, part.atoms);
+  const faces = given.faces?.flatMap((f) => (at(f.metal) == null ? [] : [{ ...f, metal: at(f.metal)!, ring: f.ring.map((i) => at(i)!) }]));
+  return { ...givenOnto(given, model, part), ...(faces?.length ? { faces } : {}) };
+}
+
+/** The double bonds `open` leaves open that are `part`'s, some whole pieces of `model`. */
+function openOfPart(open: OpenDoubles, model: Model, part: Model): OpenDoubles | undefined {
+  const [atom, bond] = [placesIn(model.atoms, part.atoms), placesIn(model.bonds, part.bonds)];
+  const mine = { straight: open.straight.flatMap((i) => atom(i) ?? []), either: open.either.flatMap((k) => bond(k) ?? []) };
+  return mine.straight.length || mine.either.length ? mine : undefined;
+}
+
+/** The place in `to` of what has a place in `from`, by its number; undefined where `to` does not have it. */
+function placesIn(from: readonly { id: number }[], to: readonly { id: number }[]): (i: number) => number | undefined {
+  const at = new Map(to.map((x, i) => [x.id, i]));
+  return (i) => at.get(from[i]?.id ?? NaN);
+}
+
 /**
  * A structure placed (`m`), laid out as trial `t` laid it out - some of its groups written by name - with each of those groups drawn out
  * where its label stands, one after another, as *Expand abbreviation* lays one onto its bond (document `expandAbbreviation`, the
@@ -1940,7 +1961,8 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
  * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out; so is a complex, whose metal's
  * form is known only from its first layout. `signal`: `From.signal`. A complex keeps by name those of its groups that drawn out would lie on
- * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`).
+ * another part of it, or keep what its source gives from showing (`shows`), and no other (./namedWhereCrossed `fewestNamed`). Two complexes
+ * or more in one model are each laid out so alone, and then set beside each other (./complexesApart): `shows` is asked of each.
  */
 export async function laidOut(
   model: Model,
@@ -1956,6 +1978,15 @@ export async function laidOut(
   if (!model.bonds.length) return model;
   const from: From = { kind: "new", given, open, asNew, arranged, signal, ...(unplaced ? { unplaced } : {}) };
   if (!model.atoms.some((a) => isMetal(readAs(a)))) return laidOutOnce(model, from, style);
+  // (several complexes at once: each alone, as it is drawn where it comes alone, and then set beside each other - ./complexesApart)
+  const units = unitsApart(model, piecesOf(model));
+  if (units) {
+    const parts = units.map(({ ids }) => {
+      const part = partOf(model, new Set(ids));
+      return { part, said: { given: given && givenOfPart(given, model, part), open: open && openOfPart(open, model, part) } };
+    });
+    return laidApart(model, parts, ({ part, said }) => laidOut(part, style, said.given, said.open, asNew, arranged, unplaced, signal, shows), style, { arranged, unplaced });
+  }
   return fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime);
 }
 

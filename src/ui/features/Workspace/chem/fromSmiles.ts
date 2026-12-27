@@ -3,7 +3,7 @@ import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
-import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
+import { fragmentsHolding, fragmentsOf, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
@@ -506,6 +506,12 @@ function marksSet(model: Model, marks: readonly MarkById[]): Model {
  */
 export function marksKept<M extends Model>(model: M, marks: readonly MarkById[]): M {
   if (!marks.length) return model;
+  // (each complex by itself: what one is told by, its identity, takes the longer the more that is like it stands beside it)
+  const own = fragmentsOf(model, false).flatMap((ids) => ((mine) => (mine.length ? [{ ids, mine }] : []))(marks.filter((m) => ids.has(m.metal))));
+  if (own.length > 1) {
+    const now = new Map(own.flatMap(({ ids, mine }) => marksKept(partOf(model, ids), mine).atoms.map((a) => [a.id, a])));
+    return { ...model, atoms: model.atoms.map((a) => now.get(a.id) ?? a) };
+  }
   // (each metal its SMILES marks read as its drawing has it, no mark a layout put on it as on one nobody gave the arrangement of - a
   //  marked metal identity reads as open: `ownLaidOut`'s second layout's. Its mark put back below where the pairs drawn are not the mark's)
   const metals = new Set(marks.map((m) => m.metal));
