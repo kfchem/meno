@@ -20,6 +20,10 @@
  * - **Groups.** Without its hydrogens, some groups say their bonds whatever
  *   their lengths: a carbon with two oxygens at an end is an acid's, one C=O
  *   and one C-O (`usualOf`). Which oxygen has the C=O stays the lengths'.
+ * - **Porphyrins.** Without its hydrogens, a porphyrin told by its shape
+ *   (./porphyrinShape) keeps its eleven double bonds in its own rings: one
+ *   at each of its twenty carbons, and at two of its N, across from each
+ *   other.
  *
  * A length that no bond of its two atoms has is a place that is wrong: it
  * says nothing of an order, nor do the other lengths and the angles there
@@ -39,6 +43,7 @@ import { aromaticAtoms, piElectrons } from "./perception/aromatic";
 import { inValenceSums } from "./perception/elements";
 import { pairKey, ringSystems } from "./perception/flatRings";
 import { valencesAt } from "./perception/hydrogens";
+import { porphyrinsIn } from "./porphyrinShape";
 
 export type GeoAtom = { el: string; x: number; y: number; z: number };
 export type GeoBond = { a1: number; a2: number };
@@ -346,6 +351,21 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
       range[i] = { min: u.doubles, max: u.doubles, ...(range[i].strong || u.to ? { strong: true } : {}) };
     });
   }
+  // a porphyrin's twenty carbons have each its double bond in the ring's system, whatever its places and lengths say: none goes to a
+  // group on it, and what its bond to one is short by is that of the group's own double bond beside it (a vinyl's)
+  const inPorphyrin = new Map<number, ReadonlySet<number>>();
+  for (const { ring, ns } of bare ? porphyrinsIn(atoms, near, allRings) : []) {
+    const doubled = (n: number) => near[n].reduce((sum, c) => sum + (orderFromLength("N", "C", dist(atoms[n], atoms[c])) ?? 1), 0);
+    const first = doubled(ns[0]) + doubled(ns[2]) >= doubled(ns[1]) + doubled(ns[3]) ? 0 : 1;
+    for (const x of ring) {
+      inPorphyrin.set(x, ring);
+      const each = atoms[x].el === "C" || ns.indexOf(x) % 2 === first ? 1 : 0;
+      range[x] = { min: each, max: each, exact: true };
+    }
+  }
+  const outOf = (x: number, y: number) => inPorphyrin.has(x) && !inPorphyrin.get(x)!.has(y);
+  /** How much more than single the bond of `x` to a porphyrin reads, for its other bond, to `end`, an atom bonded to nothing else. */
+  const shortBy = (x: number, end: number) => (held.has(x) || near[end].length !== 1 ? 0 : near[x].reduce((sum, y) => sum + (outOf(y, x) ? (orderFromLength(atoms[x].el, atoms[y].el, dist(atoms[x], atoms[y])) ?? 1) - 1 : 0), 0));
   const guessed = new Set<number>();
   // the bonds that may be more than single, each with what each order costs against its length
   const candidates: Candidate[] = [];
@@ -353,6 +373,7 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     work.steps++;
     const { a1, a2 } = bd;
     if (!counted(a1) || !counted(a2) || a1 === a2 || atoms[a1].el === "H" || atoms[a2].el === "H") return;
+    if (outOf(a1, a2) || outOf(a2, a1)) return;
     const ra = range[a1];
     const rb = range[a2];
     const [ua, ub] = [usual[a1], usual[a2]];
@@ -367,7 +388,8 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     if (most < 1) return;
     const d = dist(atoms[a1], atoms[a2]);
     // (a sulfonyl's or phosphate's bonds are shorter than the radii say whatever their order: there, the shortest is the double)
-    const n = hyper ? null : orderFromLength(atoms[a1].el, atoms[a2].el, d);
+    const lies = hyper ? null : orderFromLength(atoms[a1].el, atoms[a2].el, d);
+    const n = lies == null ? null : lies + shortBy(a1, a2) + shortBy(a2, a1);
     if (!hyper && n == null) return;
     // (a length that says nothing: single, where nothing else asks for more - but between two atoms of rings that may be aromatic it is
     //  one bond of many that say each other's, and is read as it is)

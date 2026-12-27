@@ -4,10 +4,11 @@
  * pointing to the middle, and the one atom linking each two pyrroles at the middle of a side. A ring fused on at a link
  * (chlorophyll's ring E) at the bottom, by the lower right corner; with none, the square stood with its groups' weight at the
  * bottom (heme's two propionic acids hang down). A metal given as an ion of its own (chlorophyll's Mg2+, heme's Fe2+) is set at
- * the middle of the four N, and no bond is added to it.
+ * the middle of the four N, and no bond is added to it. One bound to the N is there too, on its bonds (./metalInSquare).
  */
 import type { Point } from "./geometry";
-import type { Molecule } from "./perceive";
+import { metal as anyMetal } from "../chem/perception/elements";
+import { perceive, type LayoutInput, type Molecule } from "./perceive";
 import * as ownMath from "../ownMath";
 
 /** The size of a tetrapyrrole's inner ring: four N, eight alpha carbons, four links. */
@@ -137,6 +138,36 @@ export function tetrapyrroleIn(mol: Molecule, atoms: ReadonlySet<number>): { rin
     if (ring.length !== TETRAPYRROLE || !atoms.has(ring[0])) continue;
     const read = readTetrapyrrole(mol, ring, mol.rings);
     if (read) return { ring, ns: read.pyrroles.map((p) => p.ring[0]) };
+  }
+  return null;
+}
+
+/**
+ * The metal bound to the N of a tetrapyrrole, and the ring's four N and four links, or null: a zinc porphyrin's Zn, however its bonds are drawn - plain,
+ * lent (`->`), or some each way - and with two of the four N drawn bound or more, the rest being its donors all the same. Any other atom
+ * bound to all four N (a silicon phthalocyanine's Si, a phosphorus porphyrin's P) is taken as one. None where the metal is bound to another
+ * atom of the ring as well, or to the N of a second tetrapyrrole (two rings face to face on one cerium). Of several, the first by its place.
+ */
+export function metalOfTetrapyrrole(input: LayoutInput): { metal: number; ns: number[]; links: number[] } | null {
+  const near = input.atoms.map(() => [] as number[]);
+  for (const { a, b } of input.bonds) {
+    near[a].push(b);
+    near[b].push(a);
+  }
+  for (const [metal, { el }] of input.atoms.entries()) {
+    const donors = near[metal].filter((a) => input.atoms[a].el === "N" && near[a].length === 3);
+    const least = anyMetal.has(el) ? 2 : 4;
+    if (donors.length < least) continue;
+    // (the rings there are without it: with it, each pyrrole and the next make a ring of six with the metal, and no ring of sixteen is found)
+    const mol = perceive({ atoms: input.atoms.map(({ el }) => ({ el })), bonds: input.bonds.filter(({ a, b }) => a !== metal && b !== metal).map(({ a, b, order }) => ({ a, b, order })) });
+    const on = mol.rings.flatMap((ring) => {
+      const read = ring.length === TETRAPYRROLE ? readTetrapyrrole(mol, ring, mol.rings) : null;
+      if (!read) return [];
+      const ns = read.pyrroles.map((p) => p.ring[0]);
+      const own = new Set(read.pyrroles.flatMap((p) => p.ring).concat(read.links));
+      return near[metal].some((a) => own.has(a)) ? [{ ns, links: read.links, only: near[metal].every((a) => !own.has(a) || ns.includes(a)) }] : [];
+    });
+    if (on.length === 1 && on[0].only && on[0].ns.filter((a) => donors.includes(a)).length >= least) return { metal, ns: on[0].ns, links: on[0].links };
   }
   return null;
 }
