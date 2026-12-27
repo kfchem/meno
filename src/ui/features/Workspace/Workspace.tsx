@@ -87,6 +87,7 @@ import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
 import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
+import { besideExported } from "./utils/besideExported";
 import { besideMolecule, CHAINS_CARD, protonationCardSize } from "./utils/besideMolecule";
 import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completeness";
@@ -388,7 +389,7 @@ import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, STANDARD, WIDE } from "./presenting/slides";
 import { printFrameAround, talkOf, withPaper, isColumn } from "./presenting/printFrames";
-import { columnDrawn, columnSaid } from "./presenting/columnPicture";
+import { columnMeasured, columnSaid } from "./presenting/columnPicture";
 import { partDrawn } from "./presenting/partPdf";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
@@ -2334,7 +2335,7 @@ function WorkspaceContent({
     setRendering({ ids: ms.map((m) => m.id), motions, surfaces: ms.some((m) => !!shownRow(m.id)?.surface) });
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
-  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside } | null>(null);
+  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
@@ -2355,12 +2356,12 @@ function WorkspaceContent({
   // molecules in 3D - as Meno writes it, or a plugin added that writes
   // molecules in 3D, where it holds any (the maintainer, 2026-10-10: Export
   // is for the selection; the whole page, by Select all first)
-  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string, beside?: CardBeside) => {
+  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string, at: { beside?: CardBeside; overWords?: boolean } = {}) => {
     const state = store.getState();
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, beside });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at });
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2368,7 +2369,7 @@ function WorkspaceContent({
     if (!exportAsk) return;
     store.getState().askExport(null);
     const box = dropRef.current?.getBoundingClientRect();
-    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as, exportAsk.by && box ? cardBeside(exportAsk.by, box, EXPORT_CARD_W) : undefined);
+    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as, exportAsk.by && box ? { beside: cardBeside(exportAsk.by, box, EXPORT_CARD_W), overWords: true } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportAsk]);
 
@@ -2760,6 +2761,7 @@ function WorkspaceContent({
             what={exporting.what}
             selected={exporting.selected}
             beside={exporting.beside}
+            overWords={exporting.overWords}
             known={(ids) => {
               const state = store.getState();
               const chosen = carriedOf(state, ids);
@@ -2786,7 +2788,8 @@ function WorkspaceContent({
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
-              if (exporting.part.part.column) return Promise.resolve(columnDrawn(exporting.part.part.column));
+              // (a column: its own size, and the typefaces its words are set in)
+              if (exporting.part.part.column) return columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
               return id === "pdf" ? partDrawn(exporting.part.part, state, style, learnPrinting) : pictureDrawn(exporting.part.part, state, style);
             }}
@@ -3862,7 +3865,8 @@ function WorkspaceContent({
           // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
           onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
-            if (taken) startExport(taken);
+            const st = store.getState();
+            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor) });
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
           onPush={(() => {

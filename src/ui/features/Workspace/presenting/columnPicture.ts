@@ -25,6 +25,9 @@ export function columnDrawn(f: ColumnFrame): PictureDrawn {
   return { width: w, height: h, bond: null, letters: null, smallest: null, line: null };
 }
 
+/** The same, with the typefaces an SVG of it only names: `drawn`, its drawing as Export measures any other. */
+export const columnMeasured = async (f: ColumnFrame, drawn: Promise<PictureDrawn>): Promise<PictureDrawn> => ({ ...columnDrawn(f), named: (await drawn).named });
+
 /** The width a column says on Export's card: "84 mm". */
 export const columnSaid = (f: ColumnFrame): string => `${Number(mmOfPx(columnDrawn(f).width).toFixed(1))} mm`;
 

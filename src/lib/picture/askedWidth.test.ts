@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACS_1996, inPoints, type DrawingStyle } from "../chem/style";
-import { AS_DRAWN, factorFor, mmOfPx, readWidth, sizedSvg, tooLargeSaid, TYPED, widthAsked, widthName, widthSaid, type PictureDrawn } from "./askedWidth";
+import { AS_DRAWN, factorFor, mmOfPx, readWidth, sizedSvg, svgInPoints, tooLargeSaid, TYPED, widthAsked, widthName, widthSaid, type PictureDrawn } from "./askedWidth";
 
 /** Millimetres in CSS pixels, by the inch's 25.4 and 96. */
 const px = (mm: number) => (mm / 25.4) * 96;
@@ -32,6 +32,13 @@ describe("a width asked for", () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 40 20" width="800" height="400" fill="none"><image width="5" height="6" /></svg>';
     expect(sizedSvg(svg, 1)).toBe(svg);
     expect(sizedSvg(svg, 0.5)).toBe(svg.replace('width="800" height="400"', 'width="400" height="200"'));
+  });
+
+  it("writes an SVG's size with its unit, in points: 96 px and 1 in are 72 pt, 84 mm 238.11 pt; its view and all in it as they were", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 40 20" width="96" height="317.48031496062993" fill="none"><path stroke-width="5" /><image width="5" height="6" /></svg>';
+    expect(svgInPoints(svg)).toBe(svg.replace('width="96" height="317.48031496062993"', 'width="72pt" height="238.1102pt"'));
+    // (one with its unit already: as it is)
+    expect(svgInPoints(svgInPoints(svg))).toBe(svgInPoints(svg));
   });
 });
 

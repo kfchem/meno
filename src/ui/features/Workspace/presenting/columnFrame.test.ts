@@ -5,11 +5,12 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { pointOfStyle } from "../restyle";
 import type { ColumnFrame } from "../store/types";
+import { pictureDrawn } from "../fileActions";
 import { readPaper } from "../utils/copyPaste";
 import { selectedBox } from "../utils/extent";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { FOOT_MM, ROOM_MM } from "./columnFrame";
-import { columnDrawn, columnSaid, inPixels } from "./columnPicture";
+import { columnDrawn, columnMeasured, columnSaid, inPixels } from "./columnPicture";
 import { frameContents, paperSvg, slideExport } from "./printPage";
 import { boxOfFrame, columnAt, frameOfPaper, framePt, mmPt, withPaper } from "./printFrames";
 
@@ -204,6 +205,16 @@ describe("a column", () => {
     other.state().openWorkspace(readWorkspace(text)!, true);
     expect(other.state().slides).toEqual(e.state().slides);
     expect([readPaper({ width: 84 }), readPaper({ width: 1 }), readPaper({ width: "84" }), readPaper({ width: 1e9 })]).toEqual([{ width: 84 }, null, null, null]);
+  });
+
+  it("is measured with the typefaces its words are set in, for what Export's card says of an SVG", async () => {
+    const e = editor();
+    const id = e.put(84);
+    e.square(5, 30);
+    e.state().addCaption("in water", 0, -20 * e.mm, undefined, undefined, undefined, undefined, { font: "Didot" });
+    const st = e.state();
+    const taken = slideExport(st, st.slides.find((s) => s.id === id)!, styleOf(st.docStyle))!;
+    expect(await columnMeasured(taken.part.column!, pictureDrawn(taken.part, st, styleOf(st.docStyle)))).toEqual({ ...columnDrawn(taken.part.column!), named: ["Didot"] });
   });
 
   it("is written at its own width, with none to choose: 84 mm in the card, the SVG 238.11 pt wide, a PNG at 600 dpi 1985 pixels", () => {

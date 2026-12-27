@@ -39,7 +39,7 @@ import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } fr
 import { forFlatReaders } from "./chem/drawing";
 import { notInReaction, reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
-import { factorFor, mmOfPx, sizedSvg, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
+import { factorFor, mmOfPx, sizedSvg, svgInPoints, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
@@ -1409,7 +1409,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           if (kind === "svg") await embeddableFacesReady();
           const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            made = kind === "svg" ? await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
+            made = kind === "svg" ? svgInPoints(await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide)) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }

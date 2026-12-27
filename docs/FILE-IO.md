@@ -1375,6 +1375,10 @@ As this part of step 5 was built (#155, from main beside step 3):
   saved nowhere yet, and Save As suggests its name in its folder.
 - **Export asks first, in a card over the canvas**, for the kind and its
   options, then for the file's name.
+  - It opens beside what is written - at its right, its left, under it or
+    over it, the first with room - so that it covers none of it, and stays
+    there (`utils/besideExported`); where no side has room, over the middle
+    of the canvas. A table's button opens it under itself.
   - The kinds offered are those the canvas can be written as. The first
     is the kind of the file it came from, else the one chosen last time.
   - Each kind's options are declared by its writer in the general form
@@ -1558,6 +1562,10 @@ As this part of step 5 was built (#155, from main beside step 3):
     width, and that the other is the most it may be: "As drawn: 63.8 mm
     wide. 84 mm is the most." A column of the page has a width of its own, which *Width*
     says with nothing to choose (docs/PRESENTING.md, *A column*).
+    - An SVG's file says its width and height with their unit, in points,
+      as a column's does (`svgInPoints`): a program that takes a bare number
+      for something else than 96 to the inch opens it as large. A PNG says
+      its resolution, a PDF is in points.
     - An SVG so made is the one *As drawn* writes but for the width and
       height it says (`sizedSvg`): its view and everything in it are the
       same. Molecules in 3D, which are pixels in it, are drawn again at the
@@ -1628,7 +1636,8 @@ As this part of step 5 was built (#155, from main beside step 3):
     Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
     it. The card says so before the SVG is written, of any but Arial and
     Helvetica: "The SVG only names Hiragino Mincho ProN: on a computer
-    without it, its words are drawn in another typeface."
+    without it, its words are drawn in another typeface." It says so of a
+    column of the page too.
     (`utils/withLetters` `typefacesNamed`). A PDF carries the letters of
     such a typeface, or says once it is written that they are Meno's own.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
