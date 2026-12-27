@@ -118,8 +118,8 @@ const routed = (p: Pt, q: Pt, e: WireEnds, round: readonly Frame[]) => wirePath(
 
 
 type Pt = { x: number; y: number };
-/** What a frame keeps clear of: frames - a card's with its step - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
-type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names"> }[] };
+/** What a frame keeps clear of: frames - a card's with its step, and its own step's questions, which it may stand `beside` - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
+type Taken = { frames: (Frame & { card?: number; beside?: true })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names"> }[] };
 
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
@@ -189,7 +189,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const checks = shown.filter((b) => hasChecks(doc, b));
   const round = wiresPass(shown, doc.steps ?? [], undefined, checks);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card || s.id === self?.step ? askedFrame(s) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card ? askedFrame(s) : s.id === self?.step ? askedFrame(s).map((f) => ({ ...f, beside: true as const })) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
@@ -245,11 +245,12 @@ function inkOf(doc: WorkspaceDocument, own: (id: number) => boolean, along?: { x
  * its own lines, to it from its step and from it to the steps it goes into,
  * cross no card, set or structure's ink but those they meet - nor `f`
  * itself: a wire from it into a step to the left of its right side would
- * turn back over what it holds.
+ * turn back over what it holds. Beside its own step's questions it may stand as near as they reach (askedCard `ASKED_W`, 8 px short of
+ * where it goes): they come under the step's card once its run asks, and it stays beside that card.
  */
 function clearIn(taken: Taken, f: Frame, lines = true): boolean {
   const near = { x0: f.x0 - BETWEEN, x1: f.x1 + BETWEEN, y0: f.y0 - BETWEEN, y1: f.y1 + BETWEEN };
-  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > near.x0 && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
+  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > (t.beside ? f.x0 : near.x0) && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
   if (!lines) return true;
   const over = [...taken.frames, f];
   const crosses = (pts: readonly Pt[], meets: number) => pts.some((p) => over.some((t) => (t as { card?: number }).card !== meets && p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1));

@@ -4535,6 +4535,9 @@ page could not be read after one run.
   everything is always clear, so a set never lies over another. Under the
   card of a step set to ask it keeps clear of the room its questions may
   take, asked yet or not (place `askedRoom`): they would else come over it.
+  Beside its own step's questions it stands where it would without them,
+  8 px from their card (askedCard `ASKED_W`), however far down it reaches:
+  a run that takes up an answer leaves it beside its step.
   - **In its step's column**: where the next step's card in the same row
     is close, its structures lie in rows no wider than the room before
     it (`columnWidth`), the set growing down, not across the steps after

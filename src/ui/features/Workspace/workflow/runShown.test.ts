@@ -42,7 +42,7 @@ describe("what the end of Run all shows", () => {
     const card = cardFrameOf(ran.steps![0]);
     const [questions] = askedFrame(ran.steps![0]);
     expect(questions).toBeDefined();
-    // (the result put far below the card, as a second run puts it)
+    // (the result far below the card, as one dragged there)
     const far = (by: number) => ({ ...ran, sets: ran.sets!.map((b) => ({ ...b, y0: b.y0 - by, y1: b.y1 - by })) }) as typeof ran;
     const made = (d: typeof ran) => madeByRun(d, [id])!;
     const seen = (w: number, h: number) => ({ x0: 0, x1: w, y0: -h, y1: 0 });
