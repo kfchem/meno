@@ -51,3 +51,29 @@ export async function inTurns<T>(make: (due: () => boolean) => Generator<number,
     slice = Math.min(how.most ?? TURN_MOST_MS, Math.max(least, 4 * (began - left)));
   }
 }
+
+/**
+ * Work written once as steps - a generator that gives way after each small one - and done either way: at once, where the caller is not
+ * the page's own thread or cannot wait (`atOnce`), or in turns (`stepsInTurns`), a turn ending at the first step after it is up. The same
+ * steps in the same order, so the same answer to the digit.
+ */
+export type Steps<T> = Generator<void, T>;
+
+/** `steps` gone through at once. */
+export function atOnce<T>(steps: Steps<T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** `steps` gone through in turns that let the page go on between them (`inTurns`); null where it is stopped. */
+export function stepsInTurns<T>(steps: Steps<T>, how: Turns = {}): Promise<T | null> {
+  return inTurns(function* (due) {
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      if (due()) yield 0;
+    }
+  }, how);
+}

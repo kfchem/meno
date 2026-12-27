@@ -43,8 +43,8 @@ vi.mock("./engineLayout", async (own) => {
   const real = await own<typeof import("./engineLayout")>();
   return {
     ...real,
-    relayoutFrom: (...asked: Parameters<typeof real.relayoutFrom>) => {
-      const change = real.relayoutFrom(...asked);
+    relayingFrom: function* (...asked: Parameters<typeof real.relayingFrom>): ReturnType<typeof real.relayingFrom> {
+      const change = yield* real.relayingFrom(...asked);
       if (!wrong.layouts) return change;
       wrong.layouts--;
       const part = asked[1];

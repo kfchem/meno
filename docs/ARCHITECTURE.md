@@ -735,6 +735,14 @@ moves together, in the same time and the same way.
   the zoom the drawing is taken up at (`useDrawnZoom`), so a part at rest
   is not drawn again as the view zooms. `manyParts.test.tsx` counts what
   they make.
+  While a Clean up is worked out, what stays on the page's own thread - a
+  layout taken on (`chem/engineLayout` `relayingFrom`), the labels cleared
+  round a metal (`chem/labelsAtMetals` `labelsClearing`) - is written as
+  steps and gone through in turns that let the page draw between them
+  (`utils/inTurns` `stepsInTurns`); who cannot wait goes through the same
+  steps at once (`atOnce`), to the same drawing. The configuration a
+  drawing shows, asked for some ten times in one Clean up, is read once
+  for one drawing (`lib/layout/drawnOnce`).
 
 ## Pointers
 

@@ -3,7 +3,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { saidOf, type Said } from "../../../../lib/chem/perception/stereo/compare";
-import { readStereo } from "../../../../lib/layout/drawn";
+import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import type { Model } from "../store/types";
 import { drawingOf, readAs } from "./drawing";
 
@@ -42,5 +42,5 @@ export function stereoOf(m: Model): Said {
   // (the structure's bonds only, as the reader takes them: an H drawn with a hydrogen bond is still its centre's own. An H on a metal
   //  of the d or f block is no plain H, as identity keeps it an atom: the core's test says so)
   const plain = plainHydrogensOf(m, d.bonds.filter(ofTheStructure));
-  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], readStereo(d.atoms, d.bonds));
+  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], readStereoOnce(d.atoms, d.bonds));
 }

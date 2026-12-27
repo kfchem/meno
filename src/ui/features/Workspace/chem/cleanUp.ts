@@ -19,7 +19,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
-import { clearAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
@@ -29,6 +29,7 @@ import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/dr
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
+import { stepsInTurns, type Steps } from "../utils/inTurns";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
@@ -54,7 +55,7 @@ import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { withChelatePairs } from "./chelatePairs";
 import { labelsDrawnOut } from "./identityOf";
-import { labelsClearAtMetals } from "./labelsAtMetals";
+import { labelsClearing } from "./labelsAtMetals";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
@@ -423,7 +424,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   if ("refused" in r) throw round ? new LayoutRefused(GROUPS_NOT_LAID, piece) : new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
   if (r.part.every((i) => !!at[i] && ownMath.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
-  const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
+  const change = await inPageTurns(relayingFrom(model, piece, job, r.layout, style, false, true), signal);
   // (nothing of the rest redrawn: what stays where it is takes no edit - its places exact, its depth, its wedges as drawn)
   const moving = new Set([...r.part, ...r.moved.flat()]);
   const flipped = new Set(r.flipped);
@@ -849,7 +850,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     const t = await trialLaying(m, [...byName], read, flat, layingNow, page.out)();
     await breathFor(signal);
     const same = writtenBack(t.labels, page.out);
-    return turned({ labels: t.labels.filter((l) => !same.has(l.at)), drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))), part: t.part, change: takenOn(await shaped(t), style, flat, placed) });
+    return turned({ labels: t.labels.filter((l) => !same.has(l.at)), drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))), part: t.part, change: await takenOn(await shaped(t), style, flat, placed, signal) });
   }
   let best: Trial | null = null;
   let bare: Trial | null = null;
@@ -869,7 +870,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     trial = trials.next(t.hidden);
   }
   await breathFor(signal);
-  const change = takenOn(await shaped(best!), style, flat, placed);
+  const change = await takenOn(await shaped(best!), style, flat, placed, signal);
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
     return turned({
@@ -885,12 +886,12 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   //  across a bond)
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) {
     // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
-    if (m.atoms.some((a) => isMetal(readAs(a)))) clearAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id)));
+    if (m.atoms.some((a) => isMetal(readAs(a)))) await inPageTurns(clearingAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id))), signal);
     return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   }
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(await shaped(whole), style, flat, placed) });
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: await takenOn(await shaped(whole), style, flat, placed, signal) });
 }
 
 /** `g` with no bond of it to stay drawn. */
@@ -1007,6 +1008,16 @@ async function breathFor(signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) throw new LetGo();
 }
 
+/** The longest turn a step of a Clean-up takes on the page's own thread, in milliseconds: a page of a hundred complexes has many at once, each its own turns, and none of them is to hold a frame up. */
+const PAGE_TURN_MOST_MS = 16;
+
+/** `steps` gone through in turns that let the page go on between them (utils/inTurns), and refused where nobody waits any more. */
+async function inPageTurns<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
+  const done = await stepsInTurns(steps, { most: PAGE_TURN_MOST_MS, stopped: () => !!signal?.aborted });
+  if (signal?.aborted) throw new LetGo();
+  return done as T;
+}
+
 /** A layout begun now (`layOut`) and given when asked for: where it fails, that is seen there, not before. */
 function layingNow(input: LayoutJob["input"], signal?: AbortSignal): () => Promise<Layout2D> {
   const laid = layOut(input, signal);
@@ -1085,11 +1096,12 @@ function sameTrial(p: readonly Contraction[], q: readonly Contraction[]): boolea
 }
 
 /** A trial's layout as edits to the structure it laid out; where they cannot be made, a `LayoutRefused` saying why. */
-function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean): Relayout {
+async function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean, signal?: AbortSignal): Promise<Relayout> {
   if (t.laid.notFlat) throw new LayoutRefused(NOT_DRAWN_FLAT[t.laid.notFlat], t.part, true);
   try {
-    return relayoutFrom(t.part, t.part, t.job, t.laid, style, flat);
+    return await inPageTurns(relayingFrom(t.part, t.part, t.job, t.laid, style, flat), signal);
   } catch (e) {
+    if (e instanceof LetGo) throw e;
     // (a structure placed, laid out with an atom on another and its stereochemistry kept: put down so, each such atom marked - the
     //  least-faulty drawing there is, rather than one nobody made, as it came. A drawing on the page is left as it is, as before)
     if (placed && e instanceof OverlapsRefused) return e.change;
@@ -1882,7 +1894,7 @@ export async function laidOut(
  * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  if (!complexToLay(drawn)) return labelsClearAtMetals(drawn, style);
+  if (!complexToLay(drawn)) return inPageTurns(labelsClearing(drawn, style), signal);
   // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
   const open = arrangementsMarked(drawn).atoms;
   const arranged = new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
@@ -1890,7 +1902,7 @@ export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?:
     if (signal?.aborted) throw e;
     return drawn;
   });
-  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : labelsClearAtMetals(drawn, style);
+  return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : inPageTurns(labelsClearing(drawn, style), signal);
 }
 
 /** Whether a drawing is a complex's that lies on itself somewhere: one `complexPlaced` lays out. */

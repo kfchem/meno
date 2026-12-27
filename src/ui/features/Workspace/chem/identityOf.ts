@@ -15,7 +15,7 @@ import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layou
 import { implicitHydrogens, setAtLabel, valenceOrder } from "../../../../lib/chem/molecule";
 import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
-import { readStereo } from "../../../../lib/layout/drawn";
+import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
@@ -65,7 +65,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const formHs = form === part ? null : undrawnHydrogens(form);
   // (what the drawing keeps, where it keeps any - part 15, phase 3: the configuration as kept, not read again from its marks - else what
   //  its marks say: configuration/kept)
-  const read = readStereo(drawing.atoms, drawing.bonds);
+  const read = readStereoOnce(drawing.atoms, drawing.bonds);
   const stereo = keepsAny(part) ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, read)).said) : read;
   const pi = piSystems(part, drawing);
   // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)

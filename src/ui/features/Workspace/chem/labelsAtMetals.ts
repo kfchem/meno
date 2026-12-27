@@ -18,6 +18,7 @@ import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
+import { atOnce, type Steps } from "../utils/inTurns";
 import { drawingOf, readAs } from "./drawing";
 import { closedRings, insideRings, throughRings } from "./insideRings";
 
@@ -55,7 +56,10 @@ type Lies = { labels: number[]; line: number[] };
 type Hub = { at: number; next: readonly number[]; metal: boolean; stands?: boolean; turned: readonly { by: number; atoms: ReadonlySet<number> }[] };
 
 /** `m` with every label at a metal clear of the others and of the other ligands' bonds, in each of Meno's styles and in `style`; `m` itself where all are, or where nothing tried is clearer. `still`: no atom of it may move, its labels alone turned. A side the chemist set (`labelSide`) is read as they set it, whatever is tried. */
-export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = false): Model {
+export const labelsClearAtMetals = (m: Model, style?: DrawingStyle, still = false): Model => atOnce(labelsClearing(m, style, still));
+
+/** `labelsClearAtMetals`, a step at a time (utils/inTurns `Steps`): each a drawing judged in one style, so that a page of complexes goes on meanwhile. */
+export function* labelsClearing(m: Model, style?: DrawingStyle, still = false): Steps<Model> {
   const metals = new Set(m.atoms.flatMap((a, i) => (isMetal(readAs(a)) ? [i] : [])));
   if (!metals.size) return m;
   const place = new Map(m.atoms.map((a, i) => [a.id, i]));
@@ -85,7 +89,11 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
   /** Where a label comes within `within` of something in style `as`, and where one reads on into another. */
   const near = (at: Placed, within: number, as: LayoutOptions): Lies[] => ours(at, labelsLandingIn(at, bonds, as, String, within, undefined, within));
   const readOn = (at: Placed, as: LayoutOptions): Lies[] => ours(at, labelsReadingOn(at, bonds, as));
-  const lies = (at: Placed, as: LayoutOptions): Lies[] => [...near(at, LANDS_WITHIN, as), ...readOn(at, as)];
+  const lies = function* (at: Placed, as: LayoutOptions): Steps<Lies[]> {
+    const close = near(at, LANDS_WITHIN, as);
+    yield;
+    return [...close, ...readOn(at, as)];
+  };
   const rings = closedRings(m);
   const labelled = given.flatMap((a, i) => (a.el !== "C" && a.el !== "*" && m.atoms[i].z == null ? [i] : []));
   const ofMetals = bonds.flatMap((b) => ([b.a1, b.a2].some((i) => metals.has(i)) && [b.a1, b.a2].every((i) => given[i].el !== "*") ? [[b.a1, b.a2] as const] : []));
@@ -95,11 +103,21 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
     ...throughRings(at, ofMetals, rings).map(({ bond, edge }) => ({ labels: bond.filter((i) => !metals.has(i)), line: edge })),
   ];
   // (the style it lies in at the most places asked first: what lies there is not asked of in the others)
-  const styles = [...STYLE_PRESETS.map((p) => p.style), ...(style && !STYLE_PRESETS.some((p) => p.style === style) ? [style] : [])]
-    .map((s) => editorLayoutOptions(s, { minLinePx: 0, ownCuts: false }))
-    .map((as) => ({ as, touching: lies(given, as) }))
-    .sort((p, q) => q.touching.length - p.touching.length);
-  const lyingAt = (at: Placed) => [...inRings(at), ...styles.flatMap(({ as }) => lies(at, as))];
+  const styles: { as: LayoutOptions; touching: Lies[] }[] = [];
+  for (const s of [...STYLE_PRESETS.map((p) => p.style), ...(style && !STYLE_PRESETS.some((p) => p.style === style) ? [style] : [])]) {
+    const as = editorLayoutOptions(s, { minLinePx: 0, ownCuts: false });
+    styles.push({ as, touching: yield* lies(given, as) });
+    yield;
+  }
+  styles.sort((p, q) => q.touching.length - p.touching.length);
+  const lyingAt = function* (at: Placed): Steps<Lies[]> {
+    const all = inRings(at);
+    for (const { as } of styles) {
+      all.push(...(yield* lies(at, as)));
+      yield;
+    }
+    return all;
+  };
   const was = [...inRings(given), ...styles.flatMap((s) => s.touching)];
   if (!was.length) return m;
   /** The ways the bonds of `a` leave it, as unit vectors. */
@@ -120,15 +138,17 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
       return ways.some((w, k) => metals.has(next[a][k]) && (w.x * h.x + w.y * h.y) / long >= TOWARDS);
     }).length;
   /** At how many places labels lie, over the styles: nearer something than the room the page keeps round a label, once more where they touch it, and twice where they read on into another; and once for an H on its metal's side; and more than all of these for each label in a ring, or metal's bond through one, in no style read as it is meant. As soon as that is no fewer than `most`, that is said. */
-  const lying = (at: Placed, most = Infinity): number => {
+  const lying = function* (at: Placed, most = Infinity): Steps<number> {
     let n = towards(at) + IN_A_RING * inRings(at).length;
     if (n >= most) return n;
     for (const { as } of styles) {
       // (what is soonest found first)
       n += 2 * readOn(at, as).length;
       if (n >= most) break;
+      yield;
       const close = near(at, LABEL_CLEARANCE, as).length;
       n += close;
+      yield;
       if (close && n < most) n += near(at, LANDS_WITHIN, as).length;
       if (n >= most) break;
     }
@@ -144,7 +164,7 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
     return all.filter((s) => s !== reads && rowSideFree(ways, s));
   };
   /** The clearest reading of `labels` where the drawing is `at`, clearer than `than`: the fewest of them turned. */
-  const readBest = (at: Placed, labels: readonly number[], than: number): Tried | null => {
+  const readBest = function* (at: Placed, labels: readonly number[], than: number): Steps<Tried | null> {
     let ways = [{ at, turned: 0 }];
     for (const a of labels.slice(0, MOST_LABELS)) {
       const sides = sidesOf(at, a);
@@ -152,16 +172,16 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
     }
     let best: Tried | null = null;
     for (const w of ways.sort((p, q) => p.turned - q.turned)) {
-      const n = lying(w.at, best?.lying ?? than);
+      const n: number = yield* lying(w.at, best?.lying ?? than);
       if (n < (best?.lying ?? than)) best = { at: w.at, lying: n };
       if (!n) break;
     }
     return best;
   };
   const labelsIn = (places: readonly Lies[]) => [...new Set(places.flatMap((p) => p.labels))].sort((p, q) => Number(ofMetal(q)) - Number(ofMetal(p)));
-  let now: Tried = { at: given, lying: lying(given) };
+  let now: Tried = { at: given, lying: yield* lying(given) };
   // (first the labels alone, which moves nothing: where that leaves each the room the page keeps round a label, no more is asked)
-  const read = readBest(given, labelsIn(was), now.lying);
+  const read = yield* readBest(given, labelsIn(was), now.lying);
   if (read) now = read;
   const round = still || !now.lying ? [] : [...metals].flatMap((i) => hubsRound(m, next, ligand, metals, i));
   /** The drawings with one ligand of those that lie at `left` moved from where it is in `from`, by `deg` degrees: turned about the metal, or set out along its bond as far as that turn would carry it. */
@@ -179,12 +199,13 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
     );
   };
   /** The first drawing with a ligand moved, as little as does it, that has every label clear, its labels read the way that does. */
-  const firstClear = (from: Placed): Tried | null => {
-    const left = lyingAt(from);
+  const firstClear = function* (from: Placed): Steps<Tried | null> {
+    const left = yield* lyingAt(from);
     const labels = labelsIn(left);
     for (const deg of TURNS) {
       for (const at of movedAt(from, left, deg)) {
-        const clear = readBest(at, labels, 1);
+        yield;
+        const clear = yield* readBest(at, labels, 1);
         if (clear) return clear;
       }
     }
@@ -192,22 +213,26 @@ export function labelsClearAtMetals(m: Model, style?: DrawingStyle, still = fals
   };
   // (else a ligand of those that touch moved; and then the metal set out from its chelate with all else on it - the N-Pd bond as long as the others -, and a ligand moved from there)
   const out = !round.length ? [] : [...metals].flatMap((i) => chelatesOf(m, next, ligand, metals, i)).flatMap((c) => METAL_OUT.map((by) => metalOut(given, c.at, c.donors, c.rest, by)).filter((at) => clearOf(at, given, c.rest, c.donors, c.at, bonds)));
-  let clear = round.length ? firstClear(given) : null;
-  for (const at of out) clear ??= readBest(at, labelsIn(lyingAt(at)), 1) ?? firstClear(at);
+  yield;
+  let clear = round.length ? yield* firstClear(given) : null;
+  for (const at of out) clear ??= (yield* readBest(at, labelsIn(yield* lyingAt(at)), 1)) ?? (yield* firstClear(at));
   if (clear) now = clear;
   // (none clear: the fewest places left, with a ligand moved, and another after it)
   else if (round.length) {
-    let from: Tried = { at: given, lying: lying(given) };
+    let from: Tried = { at: given, lying: yield* lying(given) };
     for (let pass = 0; pass < 2; pass++) {
-      const left = lyingAt(from.at);
+      const left = yield* lyingAt(from.at);
       if (!left.length) break;
       const start = from;
-      for (const deg of TURNS) for (const at of movedAt(start.at, left, deg)) from = readBest(at, labelsIn(left), from.lying) ?? from;
+      for (const deg of TURNS) {
+        for (const at of movedAt(start.at, left, deg)) from = (yield* readBest(at, labelsIn(left), from.lying)) ?? from;
+        yield;
+      }
       if (from === start) break;
     }
     if (from.lying < now.lying) now = from;
     // (and the metal set out, its labels read the best way there, where that leaves fewer)
-    for (const at of out) now = readBest(at, labelsIn(lyingAt(at)), now.lying) ?? now;
+    for (const at of out) now = (yield* readBest(at, labelsIn(yield* lyingAt(at)), now.lying)) ?? now;
   }
   if (now.at === given) return m;
   return {
