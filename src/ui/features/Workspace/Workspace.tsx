@@ -146,7 +146,7 @@ import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { bondsAt, byShareOffered, chosenPath, frameOf, isForming, lookOf, notesOf, solidOf } from "./utils/molecule3d";
+import { bondsAt, byShareOffered, byShareWhy, chosenPath, frameOf, isForming, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor, placesOf } from "./utils/edit3d";
 import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
@@ -339,6 +339,7 @@ import FigureNotes2D from "./components/FigureNotes2D";
 import SchemeNotes2D from "./components/SchemeNotes2D";
 import { numbersFound, schemesLeft } from "./utils/numbersFound";
 import { watchConfiguration } from "./configuration/watch";
+import { watchCopies } from "./workflow/copiesWatch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import { layoutNotesOf } from "./utils/layoutNotes";
 import StackChips2D from "./components/StackChips2D";
@@ -561,6 +562,11 @@ function WorkspaceContent({
   useEffect(() => {
     const doc = documentOf(store);
     return doc ? watchConfiguration(store, doc) : undefined;
+  }, [store]);
+  // (whether copies of one conformer are in a set whose geometries are new: measured off this thread, and its shares after it - workflow/copiesWatch)
+  useEffect(() => {
+    const doc = documentOf(store);
+    return doc ? watchCopies(doc) : undefined;
   }, [store]);
   const procedures = useAppSettings((s) => s.procedures);
   const chem = useChem();
@@ -1607,6 +1613,7 @@ function WorkspaceContent({
   const style3d = useEasedStyle3D(target3d, atoms3d > LARGE_ATOMS, atoms3d > 0);
   const styleNames3d = useStyleNames3D();
   const menuMolecule = menu?.kind === "molecule3d" ? molecules3d.find((m) => m.id === menu.id) : undefined;
+  const byShareCannot = menuMolecule && byShareWhy(menuMolecule, !!store.getState().overlay3d[menuMolecule.id]);
   // a molecule's output shown in the column of texts, held in the
   // workspace: held this session or in its workspace, read again where it
   // was, or else found by the chemist
@@ -1904,7 +1911,9 @@ function WorkspaceContent({
               },
               ...(byShareOffered(menuMolecule, !!store.getState().overlay3d[menuMolecule.id])
                 ? { overlayByShare: { on: !!store.getState().overlayByShare3d[menuMolecule.id], set: (on: boolean) => store.getState().setOverlayByShare3d(menuMolecule.id, on) } }
-                : {}),
+                : byShareCannot
+                  ? { overlayByShare: { why: byShareCannot } }
+                  : {}),
             }
           : {}),
       }

@@ -193,7 +193,7 @@ export type MenuMolecule3D = {
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
   /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
-  overlayByShare?: { on: boolean; set: (on: boolean) => void };
+  overlayByShare?: { on: boolean; set: (on: boolean) => void } | { why: string };
   /** *Frames are conformers*, ticked where they are marked so: unset, where its frames are not each alike (utils/asConformers `conformersOffered`). */
   framesConformers?: { on: boolean; set: (on: boolean) => void };
   /** *Join as conformers*: the molecules selected with it, one compound, made one set; unset, where they are not (utils/asConformers `joinable`). */
@@ -347,6 +347,10 @@ function Offered({ count, tie, words, light }: NumbersOffered) {
     </div>
   );
 }
+
+/** *Paleness by share*: ticked or not - or there and saying why it cannot be. */
+const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: string }): Item =>
+  "why" in o ? { name: "Paleness by share", keys: "", run: () => {}, disabled: true, tip: o.why } : { name: "Paleness by share", keys: "", run: () => o.set(!o.on), checked: o.on };
 
 export default function PartMenu({
   target,
@@ -1097,7 +1101,7 @@ export default function PartMenu({
               ]
             : []),
           ...(molecule3d.overlayByShare
-            ? [{ name: "Paleness by share", keys: "", run: () => molecule3d.overlayByShare!.set(!molecule3d.overlayByShare!.on), checked: molecule3d.overlayByShare.on }]
+            ? [byShareItem(molecule3d.overlayByShare)]
             : []),
           ...(molecule3d.framesConformers
             ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]

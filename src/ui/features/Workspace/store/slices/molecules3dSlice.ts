@@ -1,5 +1,6 @@
 import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
+import { ASK_COPIES } from "../../workflow/copies";
 import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { gestureStep, type EditMeta } from "../../../../../lib/doc/document";
@@ -472,8 +473,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const shownBefore = get().frames3d[id];
       doc.edit(on ? "treat frames as conformers" : "treat frames as separate", (d) =>
         ops.changeMolecule3d(d, id, (m) => {
-          if (on) return { ...m, conformerSet: true };
-          const { conformerSet: _set, ...rest } = m;
+          if (on) return { ...m, conformerSet: true, ...ASK_COPIES };
+          const { conformerSet: _set, mayHoldCopies: _copies, ...rest } = m;
           return rest;
         }),
       );

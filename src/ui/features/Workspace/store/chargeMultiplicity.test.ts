@@ -559,12 +559,15 @@ describe("a step keeps each entry's charge and multiplicity", () => {
       const input = randomInput(rng, rng() < 0.5 ? "molecules" : "conformers");
       const chain: [StepKind, string][] = [];
       let holds: SetKind = input.holds;
+      // (a search's conformers are not weighed until Remove duplicates has been over them: workflow/copies)
+      let copies = false;
       for (let n = between(rng, 2, 4); chain.length < n; ) {
-        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds));
+        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds) && !(copies && (k === "populations" || k === "ensemble")));
         if (!can.length) break;
         const next = pick(rng, can);
         chain.push(next);
         holds = givesFor(next[0], holds);
+        copies = next[0] === "conformers" || (copies && next[0] !== "duplicates");
       }
       problems.push(...(await trip(input, chain, seed)));
     }

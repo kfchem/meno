@@ -90,6 +90,8 @@ export function useFramesChip({
   const told = pointed ?? frame;
   // (its dot, where its search found what the chemist has not seen: eased in and out as the chip's own parts are - what it told kept
   //  while it goes - and its width and words never changed by it)
+  // (its shares, which come once no copy is known to be in it: workflow/copiesWatch)
+  const sharesShown = useEasedTo(facts.populations ? 1 : 0);
   const markShown = useEasedTo(facts.found ? 1 : 0);
   const lastMark = useRef(facts.found);
   if (facts.found) lastMark.current = facts.found;
@@ -181,6 +183,8 @@ export function useFramesChip({
     read: { grown: read.grown, shown: read.shown },
     made: { grown: madeAt.grown, shown: madeAt.shown, turn, pointed: part === "fold" },
     tones,
+    ...(sharesShown < 1 ? { sharesShown } : {}),
+    ...(part === "chip" ? { pointedAt: true } : {}),
     ...(markKind && markShown > 0 ? { mark: { kind: markKind, shown: markShown, pointed: part === "mark" } } : {}),
     widths: { shut: shutW, open: openW, details: detailsW },
     shuts: !single && expanded,

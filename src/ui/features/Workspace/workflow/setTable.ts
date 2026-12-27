@@ -17,6 +17,7 @@ import { factor } from "../../../../lib/units";
 import type { Molecule3D } from "../store/types";
 import { sharesWithheld } from "../utils/molecule3d";
 import { heldList, rowAtSaid } from "./converged";
+import { copiesOf } from "./copies";
 import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameOf, numberingOf } from "./entries";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
 import { headOf } from "./tableText";
@@ -36,6 +37,8 @@ export type TableRow = {
   above?: number;
   /** Its share of its compound's conformers, from 0 to 1, where the step or the search that made the set gave one (`Molecule3D.shares`) - never worked out here: a share needs a temperature, and nothing says which. */
   share?: number;
+  /** It was given a share, which is not shown: copies of one conformer are among its compound's - or whether they are is still asked (`Molecule3D.mayHoldCopies`). */
+  copies?: true | "ask";
   /** How many forms of it a conformer search found alike, where it said. */
   degeneracy?: number;
   /** Where it did not finish - it failed, or its marks did not read - in words, shown in its row: its energy no result, and no "above" of it. */
@@ -89,7 +92,9 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
     const unfinished = (f: number) => (m.marksUnread ? MARKS_NOT_READ : m.failed?.length === n && m.failed[f] ? FAILURE_WORDS[m.failed[f]!.kind] : undefined);
     const done = energies?.filter((e, f) => !unfinished(f) && Number.isFinite(e)) ?? [];
     const lowest = holds === "conformers" && energies && !m.partOf && done.length ? Math.min(...done) : undefined;
-    const shares = m.shares?.length === n && !sharesWithheld(m) ? m.shares : undefined;
+    // (withheld for the copies among them, or while they are asked for: its column stays, empty - workflow/copies)
+    const given = m.shares?.length === n && !sharesWithheld({ ...m, mayHoldCopies: undefined }) ? m.shares : undefined;
+    const shares = m.mayHoldCopies ? undefined : given;
     for (let f = m.path ? n - 1 : 0; f < n; f++) {
       const failed = unfinished(f);
       rows.push({
@@ -101,6 +106,7 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
         from,
         ...(lowest != null && energies && Number.isFinite(energies[f]) && !failed ? { above: (energies[f] - lowest) * KCAL_PER_HARTREE } : {}),
         ...(shares ? { share: shares[f] } : {}),
+        ...(given && m.mayHoldCopies ? { copies: m.mayHoldCopies } : {}),
         ...(failed ? { failed } : {}),
         ...(degeneracies ? { degeneracy: degeneracies[f] } : {}),
         molecule: m,
@@ -279,6 +285,8 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...((m.conformerSet && part) || m.partOf ? { partOf: true as const } : {}),
     // (its parts searched alone: no shares of it, wherever its frames go - chem/partsAlone)
     ...(m.partsAlone ? { partsAlone: true as const } : {}),
+    // (copies of one conformer may be among those chosen, as among all of it: workflow/copies)
+    ...copiesOf([m], frames.length),
     ...(m.conformerSet && !part && each(m.shares) ? { shares: each(m.shares) } : {}),
     ...(m.calc ? { calc: calcOfFrames(m.calc, frames, n, calcFrame(m, n)) } : {}),
     ...(m.made ? { made: m.made } : {}),

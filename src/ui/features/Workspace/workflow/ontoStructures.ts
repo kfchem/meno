@@ -39,6 +39,7 @@ import type { Property } from "../../../../lib/entry";
 import { workedOutDiffer } from "../../../../lib/nodes/base";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { geometryKey } from "../../../../lib/entry";
+import { copiesThere, COPIES_WHY } from "./copies";
 import { calcLevel, entryOfSet, entryState, FINISHED, freeEnergyOf, madeWords, structureLineage, type DrawnEntry, type SetEntry } from "./entries";
 import { basisOf, hasEnergy, notAllMinima, type DrawnOutcome } from "./meno";
 import { convergedOf, heldAt } from "./converged";
@@ -182,8 +183,9 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
     // (the isomers' free energies all worked out alike, as one compound's are, to be weighed against each other; else their electronic energies, all of one calculation)
     const basis = basisOf(all, kelvin, [{ said: "its isomers'", entries: all }]);
     const levels = new Set(all.filter(hasEnergy).map((e) => calcLevel(e.calc)));
-    const why =
-      !basis.free && !all.every(hasEnergy)
+    const why = copiesThere(all)
+      ? COPIES_WHY
+      : !basis.free && !all.every(hasEnergy)
         ? "not every finished conformer of its isomers has an energy"
         : !basis.free && levels.size > 1
           ? `its isomers' energies come from different calculations (${[...new Set(all.map(madeWords))].join("; ")})`

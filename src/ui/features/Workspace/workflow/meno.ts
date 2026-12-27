@@ -10,7 +10,7 @@ import { stereoIdentity } from "../../../../lib/entry";
 import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/group";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
-import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, PARTS_ALONE_REFUSED, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
+import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, notWeighed, weighedOnce, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
 import { identityOfStructure } from "../chem/identityOf";
 import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
@@ -31,6 +31,7 @@ import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
 import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type StepKind } from "./kinds";
 import { rmsd } from "../../../../lib/chem/rigidFit";
+import { ASK_COPIES } from "./copies";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
 import { least } from "../../../../lib/chem/lists";
 import { inTurns, type Turns } from "../utils/inTurns";
@@ -337,7 +338,7 @@ function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean, 
     const unlike = unlikeMade(one.entries);
     if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
     for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
-    kept.push(...one.entries.map((e, i) => ({ ...e, compound, number: i + 1 })));
+    kept.push(...one.entries.map((e, i) => ({ ...e, ...ASK_COPIES, compound, number: i + 1 })));
   }
   const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
   return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
@@ -860,9 +861,15 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
     }
   }
   // (in the order they came; counted in, each kept says how many it stands for - every one, so that Populations counts them)
+  // (and each conformer there once now, so that it may be weighed: workflow/copies - of a compound compared whole, not one whose
+  //  conformers have two values of the property, each compared with those of its own alone)
+  const values = new Map<number, Set<string | undefined>>();
+  if (by) for (const e of entries) values.set(e.compound, (values.get(e.compound) ?? new Set()).add(valueOf.get(e)));
   const keptOnes = entries.filter((e) => kept.has(e)).map((e) => {
     const k = kept.get(e)!;
-    return mirrors === "counted" ? { ...e, degeneracy: k.degeneracy, ...(k.mirror ? { mirror: k.mirror } : {}) } : e;
+    const { mayHoldCopies: _copies, ...once } = e;
+    const one: SetEntry = e.mayHoldCopies && (values.get(e.compound)?.size ?? 1) === 1 ? once : e;
+    return mirrors === "counted" ? { ...one, degeneracy: k.degeneracy, ...(k.mirror ? { mirror: k.mirror } : {}) } : one;
   });
   // (those alike, the copies taken out - in a conformer set, a part of its compound's conformers; in a compound set, copies of a
   // structure, of no search, as they came)
@@ -1069,8 +1076,10 @@ function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
   if (!(kelvin > 0 && Number.isFinite(kelvin))) return { ok: false, said: "The temperature must be above 0 K" };
   const basis = basisOf(entries, kelvin);
   if (!basis.free && !entries.every(hasEnergy)) return NO_ENERGY;
-  // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's)
-  if (entries.some((e) => e.partsAlone)) return { ok: false, said: PARTS_ALONE_REFUSED };
+  // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's; or a
+  //  search's conformers, its copies among them, each of which would be weighed again)
+  const why = notWeighed(entries);
+  if (why) return { ok: false, said: why };
   // (a saddle point's energy weighed as a minimum's would be a population of nothing: refused, naming it)
   const saddle = notAllMinima(entries);
   if (saddle) return { ok: false, said: saddle };
@@ -1091,7 +1100,7 @@ function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
   return {
     ok: true,
     holds: "conformers",
-    kept: [...entries],
+    kept: weighedOnce(entries),
     aside: [],
     shares: entries.map((e) => shares.get(e)!),
     // (which energy they are of - free energies, or electronic ones and why not free: said, so that the one is never read as the other)

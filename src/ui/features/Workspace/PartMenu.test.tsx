@@ -534,6 +534,10 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     };
     expect([ticked(true), ticked(false)]).toEqual([true, false]);
     expect(onMolecule({ molecule3d: molecule3d({ overlay }) }).listed).not.toContain("Paleness by share");
+    // (there, not to be chosen, and saying why, where copies of one conformer are in the set)
+    const cannot = onMolecule({ molecule3d: molecule3d({ overlay, overlayByShare: { why: "copies are among these" } }) });
+    expect(cannot.listed.slice(0, 2)).toEqual(["Show one conformer", "Paleness by share"]);
+    expect(cannot.html).toContain("copies are among these");
   });
 
   it("holds every row it can have in its groups - shown, turned, made of, conformers, results, made from it - a line above each", () => {

@@ -6,6 +6,7 @@ import ColumnTable, { type ShownColumn } from "./ColumnTable";
 import { setName } from "./doers";
 import { holdsOf, setMolecules } from "./entries";
 import { aboveSaid, chosenMolecules, foundColumns, tableRows, type FoundColumn, type TableRow } from "./setTable";
+import { COPIES_WHY } from "./copies";
 import { cellText, decimalsInFull, headOf, numbersWidth, textWidth } from "./tableText";
 
 /** The share of a compound a conformer is, as its molecule's chip writes one: "61.2", in per cent. */
@@ -43,10 +44,10 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
       text: (r) => numberOf(r.above, ABOVE_DECIMALS),
       copied: (r) => asShown(r.above, ABOVE_DECIMALS),
     },
-    has("share") && {
+    (has("share") || has("copies")) && {
       key: "share",
       name: "Share (%)",
-      title: "Its share of its compound's conformers, as the step that made the set gave it",
+      title: `Its share of its compound's conformers, as the step that made the set gave it${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
       width: "6rem",
       numeric: true,
       value: (r) => r.share ?? null,

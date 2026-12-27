@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COPIES_WHY } from "./copies";
 import { geometryKey, type Property } from "../../../../lib/entry";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
@@ -94,6 +95,10 @@ describe("3D results onto structures", () => {
     const rows = [row(0, "a"), row(1, "b")];
     const quanta = { calc: { readers: [], program: "quanta", method: "TB1" } as SetEntry["calc"] };
     // (each structure's conformers of one calculation, but not the two structures': no share, for either, saying why)
+    // (copies of one conformer among one's: no share of either isomer, saying why)
+    const copied = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0), { ...conformer("b", 1, 1, C3H8O, 0), mayHoldCopies: true }], 298.15);
+    if (!copied.ok) throw new Error(copied.said);
+    expect(JSON.stringify(copied.kept.map((r) => r.record?.properties?.["share among isomers"]))).toContain(COPIES_WHY);
     const mixed = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0), conformer("b", 1, 1, C3H8O, 0, quanta)], 298.15);
     for (const k of [0, 1]) expect(valueOf(mixed, k, IN_3D.share)?.status).toMatchObject({ failed: expect.stringMatching(/^its isomers' energies come from different calculations/) });
     // (their free energies of two methods: weighed by their electronic energies, of one calculation, said so)
