@@ -4,7 +4,7 @@ import { amendedState, gestureStep } from "../../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../../document";
 import { addConversation, clearSaid, removeConversations, scrolledConversation, updateConversation, type ConversationPatch } from "../../conversation/ops";
 import { connectionFor } from "../../conversation/connections";
-import { runTurn, scopeOf, type Connection, type Trial, type Turn } from "../../conversation/turn";
+import { runTurn, scopeOf, type Connection, type Trial } from "../../conversation/turn";
 import { takenBack, type SetPages } from "../../conversation/takenBack";
 import { newSetOver, SHOWN_NONE, shownOf, waitingOf, type Waiting } from "../../conversation/waiting";
 import { noteTurns } from "../turnJournal";
