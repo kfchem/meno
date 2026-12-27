@@ -74,7 +74,7 @@ The [rows to be checked in a set of a PDF's compounds](pdfs#compound-set) can be
 
 The tab of a conversation's frame says where what lies inside may go:
 
-- *Sends nothing: no model plugin*, while no plugin for talking to a model is added. The field then says *Nothing is sent without a model plugin*.
+- *Sends nothing: no model plugin*, while no plugin for talking to a model is added. The field then says *Nothing is sent without a model plugin*. Where the plugin *Sessions outside Meno* is added, the tab says *Sends nothing yet*, and the field *Join a session, or add a model plugin*.
 - *May be sent to*, and the plugin's hosts, once one is added.
 - *Stays on this computer*, where what it talks through runs on this computer.
 
@@ -90,10 +90,10 @@ Where that plugin's service needs a key, type it under *Its key*, in that part o
 
 ## A session outside Meno {#outside}
 
-Where the plugin *Sessions outside Meno* is added, a chat of another program on this computer can work in a conversation in place of a model. Settings, *Conversations*, has *Copy the command*: paste it once into that program's own settings ([Settings](settings#conversations)).
+Where the plugin *Sessions outside Meno* is added, a chat of another program on this computer can work in a conversation in place of a model. Settings, *Conversations*, has *Copy the command*: paste the command once into that program's own settings ([Settings](settings#conversations)).
 
-- In the column, under *Sees the whole page*, choose *Join a session*. A code shows, with *Copy* and *Cancel*: give it to the chat you want there. It works once, for 5 minutes. While it waits, the conversation's tab says *Waiting for a session*.
-- Once the chat has joined, the tab says *Joined to* and the program's name, by the computer icon - the one sign of it on the page. The field at the foot of the card, and the column's, go while it is joined: you talk with that chat in its own program. What it does inside the frame is shown on the card, and what it changes waits for *Keep* or *Discard*.
+- In the column, under *Sees the whole page*, choose *Join a session*. A code shows, with *Copy*, which copies a line with the code in it, and *Cancel*: give it to the chat you want there. It works once, for 5 minutes. While it waits, the conversation's tab says *Waiting for a session*.
+- Once the chat has joined, the tab says *Joined to* and the program's name, by the computer icon - the one sign of it on the page. The field at the foot of the card, and the column's, go while it is joined: you talk with that chat in its own program. What it does inside the frame is shown on the card, and what it changes waits for *Keep* or *Discard*. It changes something only while *May propose changes there* is on, in the column.
 - The column shows the program, the folder it was started in, since when and the code, with *End*. *End* ends it at once, and the fields come back; what it changed still waits for *Keep* or *Discard*. Settings, *Conversations*, lists each session joined now, each with *End*.
 
 What a session reads there it may send on: Meno cannot see where.

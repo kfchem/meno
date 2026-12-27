@@ -95,7 +95,7 @@ describe("a turn of a conversation", () => {
     expect(toolsFor(doc.getState().conversations![0]).map((t) => t.name)).toEqual(["list", "read", "search", "ask"]);
     const atoms = doc.getState().model.atoms.length;
     await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }] }, { text: "I may not." }]).done;
-    expect(said()[2]).toMatchObject({ ok: false, answer: "This conversation may not propose changes: the person has not let it" });
+    expect(said()[2]).toMatchObject({ ok: false, answer: "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens" });
     expect(doc.getState().model.atoms.length).toBe(atoms);
   });
 

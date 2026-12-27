@@ -229,7 +229,7 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     store.getState().updateConversation(id, { rights: { read: true, propose: false } });
     const before = doc.getState().model;
     await store.getState().sendToConversation(id, "Wedge it");
-    expect(answers()).toEqual([{ ok: false, answer: "This conversation may not propose changes: the person has not let it" }]);
+    expect(answers()).toEqual([{ ok: false, answer: "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens" }]);
     expect(doc.getState().model).toBe(before);
   });
 

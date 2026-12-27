@@ -1127,10 +1127,15 @@ fn entrance_scope(window: tauri::Window, entrance: State<'_, entrance::Entrance>
     entrance.rescope(window.label(), &workspace, conversation, scope)
 }
 
-/// The pair of one conversation of the asking window's ended by the person.
+/// The pair of one conversation of the asking window's ended: by the person, or - `closed` - as its page was closed.
 #[tauri::command]
-fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
-    entrance.end(window.label(), &workspace, conversation, entrance::Now::system())
+fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, closed: Option<bool>) -> Result<(), String> {
+    let (window, now) = (window.label(), entrance::Now::system());
+    if closed.unwrap_or(false) {
+        entrance.page_closed(window, &workspace, conversation, now)
+    } else {
+        entrance.end(window, &workspace, conversation, now)
+    }
 }
 
 /// The page's answer to a pair's call, written to that pair's connection; dropped where the pair is gone.

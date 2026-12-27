@@ -206,7 +206,8 @@ export function registerOutside(tab: string, store: Ws["store"], doc: DocumentSt
     if (workspaces.get(tab) !== ws) return;
     off();
     for (const [id, s] of Object.entries(useOutside.getState().tabs[tab] ?? {})) {
-      if (s.kind === "joined") tell("entrance_end", { workspace: tab, conversation: Number(id) });
+      // (its session told that the page was closed, not that the person ended the join)
+      if (s.kind === "joined") tell("entrance_end", { workspace: tab, conversation: Number(id), closed: true });
       else if (s.kind === "waiting") tell("entrance_cancel", { workspace: tab, conversation: Number(id) });
     }
     for (const id of [...ws.pairs.keys()]) endHere(ws, id);
@@ -411,6 +412,9 @@ const joinedKept = (scope: OutsideScope, rights: Conversation["rights"]): string
 /** A call's arguments as they are kept, likewise: without a key or a code given where it is none's to give. */
 const argsKept = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([name]) => name !== "key" && name !== "code"));
 
+/** What a session is told after a change of its that waits, so that it tells the person: they may be reading the session alone. */
+export const WAITS = "This waits for the person's Keep or Discard on the conversation in Meno: tell them so.";
+
 /** The text an answer is given to a session as: its words, or - where it is no plain words - JSON. */
 const textOf = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v ?? null));
 
@@ -448,7 +452,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   const switched = scope !== live.told ? SWITCHED[scope] : null;
   live.told = scope;
   const call: ToolCall = { tool: String(tool).slice(0, 40), ...(args && typeof args === "object" && Object.keys(args).length ? { args } : {}) };
-  const keep = (said: Said[], sent: Sent[] = []) => ws.doc.amend((d) => addSaid(d, id, said, sent), { unsaved: true });
+  const keep = (said: Said[], sent: Sent[] = []) => ws.doc.amend((d) => addSaid(d, id, said, sent), { unsaved: rightOf(call.tool) === "propose" });
   const kept = argsKept(call.args ?? {});
   keep([{ by: "model", text: "", calls: [{ tool: call.tool, ...(Object.keys(kept).length ? { args: kept } : {}) }], at: now(), outside: true }]);
   let got: Answer;
@@ -489,7 +493,9 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
   // (of a change, where it may not read now, what was done alone: conversation/unread. The card keeps the whole answer)
   const done = toldOf(call, got, (conversationOf(ws, id) ?? c).rights);
-  const told = textOf(done);
+  // (a change that waits is said to wait; nothing where none does: refused, or answered by the person meanwhile)
+  const waits = got.ok && rightOf(call.tool) === "propose" && !!ws.store.getState().talking[id]?.changed;
+  const told = `${textOf(done)}${waits ? `\n\n${WAITS}` : ""}`;
   const text = switched ? `${switched}\n\n${told}` : told;
   const answered = ws.pairs.get(id) === live;
   keep(
@@ -552,7 +558,7 @@ export const GREETING = [
   "These tools work in one conversation on a page in Meno, the chemistry drawing program: the one the person joined this chat to.",
   "A conversation works inside its frame on the page or, where the person made it so, over the whole page; join's answer says which.",
   'To join, the person presses "Join a session" on a conversation in Meno and gives you its code; call join with it.',
-  'join answers with a key: give it as "key" in every later call. A helper working for this chat may use its key.',
+  'join answers with a key: give it as "key" in every later call. It is for this chat\'s own calls and is not to be told to the person; a helper working for this chat may use it.',
   "Never guess a code or a key. You cannot choose or change the conversation yourself.",
   ...TOLD_REST,
 ].join(" ");
@@ -635,15 +641,15 @@ export function joinedLine(s: Extract<Outside, { kind: "joined" }>): string {
 /** How present a conversation's ask field is, the card's and the column's: away while a session outside Meno is joined there - nothing typed in it is asked then, and its tab says it is joined - there otherwise, a code waiting too. */
 export const askFieldShown = (s: Outside | undefined): 0 | 1 => (s?.kind === "joined" ? 0 : 1);
 
+/** What the column says of a conversation no model plugin is there for, where a session can be joined: the two ways to begin. */
+export const TO_BEGIN = "To begin, join a session below, or add a model plugin in Settings, Plugins.";
+
 /** What the scope gives a session, as the row and Settings say it under the joined line. */
 export const SCOPE_LINE = { frame: "Works inside this frame.", page: "Works over the whole page." } as const;
 
 /** Every pair this window holds, for Settings: where - the tab's id - which conversation, and its state. */
 export function pairsNow(tabs: Record<string, Record<number, Outside>>): { tab: string; conversation: number; s: Extract<Outside, { kind: "joined" }> }[] {
   return Object.entries(tabs).flatMap(([tab, byId]) =>
-/** What the column says of a conversation no model plugin is there for, where a session can be joined: the two ways to begin. */
-export const TO_BEGIN = "To begin, join a session below, or add a model plugin in Settings, Plugins.";
-
     Object.entries(byId).flatMap(([id, s]) => (s.kind === "joined" ? [{ tab, conversation: Number(id), s }] : [])),
   );
 }

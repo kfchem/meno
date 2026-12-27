@@ -362,7 +362,7 @@ describe("what is not the conversation's", () => {
   it("without the right to propose changes, nothing is turned, shown or measured", async () => {
     const p = page({ read: true, propose: false });
     await sent(p, set({ id: "molecule:1", turn: { y: 90 } }), set({ id: "molecule:2", show: 2 }), set({ id: "molecule:1", measure: [1, 2] }));
-    expect(answers(p)).toEqual(Array(3).fill("This conversation may not propose changes: the person has not let it"));
+    expect(answers(p)).toEqual(Array(3).fill("This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens"));
     expect(p.view()).toEqual({ turns3d: {}, frames3d: {} });
     expect(p.molecule(1).measures).toBeUndefined();
   });

@@ -560,7 +560,10 @@ reply says that it was not made.
 
 A conversation's exchange, send log and rights are saved in the .meno with
 its object, by default. *Clear* on the card empties the exchange and the
-send log. A .meno shared carries them, so *Save as* warns of that once, saying what
+send log. What a session outside Meno only read, and what it was sent,
+is kept with the rest but leaves a saved page saved: closed without a
+save, that is gone unasked. What it changed is asked about, as any
+change is. A .meno shared carries them, so *Save as* warns of that once, saying what
 the file will hold: what was said, the model's words, and where they
 were sent.
 Deleting the object deletes them. Its connection is saved by name, never
@@ -2273,9 +2276,9 @@ every live code, with no early return. It is never on disk.
    key). The answer: *Joined with the code K7Q2-M9XD to a conversation
    that works inside its frame.* - or *over the whole page* - then *This
    session's key is pair-7H2Q-X9DN. Give it as "key" in every call to
-   Meno's tools from now on. Keep it to this session; a helper working
-   for this session may use it. Call joined to see what this session may
-   do here.*
+   Meno's tools from now on. It is for this session's own calls and is
+   not to be told to the person; a helper working for this session may
+   use it. Call joined to see what this session may do here.*
 
 **Wrong codes.** A program may hold one connection for several of its
 chats, and no line says which chat it is from; so a chat's wrong codes
@@ -2362,8 +2365,9 @@ any page starts loading) or its window closes; and as Meno quits. Each
 end tells the window `ended` once, saying why (`left`, `ended`,
 `closed`, `reset`, `window`, `quit`). Each of the pair's calls still
 waiting for the page's answer is answered then, not done, saying why:
-ended from Meno's side, *The person ended this session's join in Meno.*
-or *The conversation this session was joined to is gone.*; left, *This
+ended from Meno's side, *The person ended this session's join in Meno.*,
+*The page this session was joined to was closed in Meno.* (`entrance_end`
+with `closed`) or *The conversation this session was joined to is gone.*; left, *This
 session left this conversation before the call was answered.*; none
 where the connection is gone. Ended from Meno's side, the session's next
 line with that key is told so once too. An answer for a pair that is
@@ -2471,7 +2475,7 @@ On the page, the conversation's tab alone says it (the maintainer, 2026-12-16: t
 
 Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit and the person's undo each close it. The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
 
-*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
+*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* A change of a session's that waits is said to it to wait, after the answer, for it to tell the person; nothing is said where nothing waits. Refused, *May propose changes there* being off, it is told that switch by its name and where it is. What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
 
 *Sees the whole page* may be turned while a code waits or a session is joined. A caution eases open under it first, saying what the session will reach from its next call; *Change it* turns it, *Leave it* leaves it. The pair, or the code, goes on, and the backend is told (`entrance_scope`), so that `joined` says the new scope. A call under way keeps the reach it began with; the next call has the new one, and its answer begins by telling the session so, once. An undo or a redo of the switch turns it without the caution, with the same effect.
 

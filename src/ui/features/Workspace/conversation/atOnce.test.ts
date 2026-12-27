@@ -78,7 +78,7 @@ afterEach(() => {
 /** The person switches a right of the conversation's off, or on again. */
 const allow = (p: ReturnType<typeof page>, rights: { read?: boolean; propose?: boolean }) => p.store.getState().updateConversation(1, { rights });
 const NOT_READ = "This conversation may not read the page";
-const NOT_PROPOSE = "This conversation may not propose changes: the person has not let it";
+const NOT_PROPOSE = "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens";
 
 const ended = { by: "meno", text: "Stopped, as asked." };
 
