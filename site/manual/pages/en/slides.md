@@ -45,7 +45,7 @@ What each kind does:
 - Structures: draw the two the same way round. What lies the other way round in the second is seen to turn over on its way. *Turn over left to right*, on a structure's right-click menu, puts it right; an edited copy of the first lies right from the start.
 - Open the step, or the row between the two slides, to see what two structures share, in Meno's colour. A new amide has the acid's C=O and the amine's N, and the acid's OH leaves; a new ester keeps the alcohol's O. A lactone, a lactam or an anhydride opens beside its C=O, and an epoxide at the carbon that takes the new group. Where the atoms can be taken in more than one way, the fewest bonds change. In a Claisen rearrangement, the allyl group is seen to turn round only if a group on it shows that it does. Where an atom is taken for the wrong one, choose the two, right-click, and choose *Atom map* ([3D structures](3d#linked)): that map comes first.
 - Large molecules go over atom by atom too: a protecting group taken off a macrolide, or two halves of a peptide joined.
-- Two structures that share less than 60 % of the smaller one's atoms fade one into the other, and so do structures of more than 500 atoms, hydrogens left out in both counts and several starting materials counted together; the list says so.
+- Two structures that share less than 60 % of the smaller one's atoms fade one into the other, and so do structures of more than 500 atoms, hydrogens left out in both counts and several starting materials counted together; the list says so. An edited copy still goes over atom by atom, however large it is.
 - Words: a word both have goes to its place in the other, and the rest of the one fades into the rest of the other. The words of an arrow are paired by themselves.
 - Arrows and shapes: the ends, the corners, the width and the colour go over. Two arrows of different kinds, such as a reaction arrow and an equilibrium arrow, fade one into the other on the way.
 - Pictures, PDFs and handwriting are moved and sized, one fading into the other; the same picture is only moved and sized.
@@ -85,7 +85,7 @@ To send a talk round or hand it in, right-click a slide and choose *Slides as PD
 
 - A page holds everything that lies on its slide, whatever its steps bring in or take away. Slide numbers, step numbers and the slide's edge are not in the PDF.
 - Words and atom labels stay text: they can be searched for, selected and copied. Molecules in 3D are pictures at 300 dots an inch, and a film is the frame it shows on the page.
-- Text files placed on the page, tables, charts, workflows and conversations are left out, and so is a PDF whose author does not allow printing. Meno says what was left out, and on which slide.
+- Text files placed on the page, tables and charts of a workflow, workflows and conversations are left out, and so is a PDF whose author does not allow printing. Meno says what was left out, and on which slide.
 - Where a typeface may not be put in a file, its words are in IBM Plex Sans instead, and Meno says so.
 
 ## Print frames {#print-frames}
@@ -156,7 +156,7 @@ To write conditions over an arrow, click it to choose it, and type them: the fir
 
 *Dipole* draws an arrow whose tail is crossed like a plus sign, to put beside a molecule or a bond. It says nothing of which end is negative: two conventions are in use, and they point opposite ways. Say in your text which one you follow. Meno reads no reaction from it.
 
-*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Table*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
+*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Arrow between atoms*, *Orbital* ([Orbitals](drawing#orbitals)), *Table*, *Catalytic cycle*, *Slide*, *Print frame* and *Column print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
 
 A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and *Arrows*, how far its arrows stop short of the words on it, from *Close* to *Well apart*. Structures can be put on its line as well; an arrow between two of them can be given an [atom map](3d#linked), and *Number compounds* numbers them from the top round, the way the cycle goes, from the number you type. A file you open, or a set that a step gives, is put beside a cycle, never on it; what you type, paste or drop on its line or inside it stays there.
 
