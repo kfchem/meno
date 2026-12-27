@@ -5,6 +5,7 @@ import { rmsd } from "../../../../lib/chem/rigidFit";
 import { parseXYZ } from "../../../../utils/structureParsers";
 import { ALIKE_WAYS, Sameness, SAME_CONFORMER, turnsTogether, work } from "./sameConformer";
 import { acrossOf, add, alkane, allene, benzene, biphenyl, Build, butane, chain, chairOver, dichloroethane, diol, elsewhere, ethane, ferrocene, fourSilyls, fullerene, helices, hexaButylBenzene, hydride, inLine, neopentane, onMetal, phosphine, rad, reflected, ring, type Shape, tetrahedral, triButylPhosphine, twistOver, unit, type V } from "./shapes.fixtures";
+import { measured } from "../../../../testing/timeouts";
 
 const same = (s: Shape) => new Sameness(s.atoms, s.bonds, s.xyz.flat());
 /** In how many ways a conformer can be turned to lie as it lay. */
@@ -248,7 +249,7 @@ describe("The same of a molecule that maps onto itself in more ways than can be 
       for (const h of [u, acrossOf([Math.sin(k), 1, Math.cos(k)], u)]) pool.at("H", add(at, h, 0.96), [o]);
     }
     expect(turnsOf(pool, 1)).toBeLessThan(20_000);
-  });
+  }, measured(2300));
 });
 
 /** The turns of a conformer by its atoms' own ways, every one of them laid on it: what its turns found from its places must be, wherever the ways are few enough to list. */
