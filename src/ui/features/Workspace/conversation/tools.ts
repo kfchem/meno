@@ -152,11 +152,16 @@ const placed = (v: number) => Math.round(v * 100) / 100;
 /** What the page says of a unit with no R or S, E or Z drawn at all - every other atom and bond: never given. */
 const NONE_DRAWN = new Set([cipSaid("undrawn", "centre"), cipSaid("undrawn", "bond"), cipSaid("undrawn", "axis")]);
 
-/** How a bond is drawn, where it is drawn other than as a plain line, in words - a wedge's narrow end given beside it. */
+/** How a bond is drawn, where it is drawn other than as a plain line, in words - a wedge's narrow end given beside it; a line that lends a pair, both. */
 function drawnAs(b: Model["bonds"][number]): string | null {
   if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
   if (b.hydrogen) return "hydrogen bond";
-  if (b.coordination) return "coordination";
+  if (b.coordination) return [lineDrawnAs(b), "coordination"].filter(Boolean).join(", ");
+  return lineDrawnAs(b);
+}
+
+/** How the line of a bond is drawn, where it is no plain one, in words. */
+function lineDrawnAs(b: Model["bonds"][number]): string | null {
   if (isQuadruple(b)) return "quadruple bond";
   if (b.stereo === "up") return "wedge";
   if (b.stereo === "down") return "hashed wedge";

@@ -4,7 +4,7 @@ import { abbreviationStructure } from "./abbreviations";
 import { heldAsItLies, placedAbbreviation, standingBeside, unplacedAbbreviation } from "./abbreviationPlace";
 import { unitsOnto } from "./repeatCount";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
-import { hydrogenCounts, implicitHydrogens, ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
+import { hydrogenCounts, implicitHydrogens, ladderElement, takenByLine, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { boundAt, faceOnSystems } from "./perception/faceOn";
 import { overBonded, type OverBond } from "./perception/overBonded";
 import { bondingPairs, isQuadruple } from "./perception/graph";
@@ -183,6 +183,8 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
   const aliases = new Map<number, string>();
   const sideless = new Set<WriterBond>();
   const held = new Set<number>();
+  // (the bonds a label lends its pair by, each as it was drawn)
+  const lentBy = new Map<WriterBond, WriterBond>();
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
   const beside = standingBeside(model);
@@ -241,7 +243,10 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
       if (pi) Object.assign(b, { endpoints: pi.atoms.map((e) => ids[e]), attach: "all", coordination: true });
       // (a donor that lends its pair to an atom that takes one: a coordination bond, from the donor's atom, as a file's coordination
       //  bond is written (molecule `ParsedBond`) whichever way it was drawn; to any other, the bond as drawn)
-      else if (structure.lends?.[k] && !b.dative && takesLabelPair(other)) Object.assign(b, { coordination: true, a: to, b: b.a === to ? b.b : b.a });
+      else if (structure.lends?.[k] && !b.dative && takesLabelPair(other)) {
+        lentBy.set(b, { ...b });
+        Object.assign(b, { coordination: true, a: to, b: b.a === to ? b.b : b.a });
+      }
     });
     // (a ligand bound through more pi systems than it is drawn with bonds - cod, nbd: two C=C - bonded to a metal by one:
     // bound through each of them all the same, to that metal, a star left with no bond being no atom of anything)
@@ -254,6 +259,11 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
       }
     }
     sups.push({ label: a.el, atoms: [a.id, ...ids.filter((id) => id !== a.id)] });
+  }
+  // (a BH3 beside a donor's label: its hydrogens as they were said on the bond as drawn)
+  for (const [b, was] of lentBy) {
+    const at = atoms.find((x) => x.id === b.b);
+    if (at) Object.assign(at, takenByLine(at, was));
   }
   // (a held group's double bond its label stands in line with: of neither E nor Z, as the page's own reading has it - as marked, the
   //  bonds of `sideless` are the ones they were)

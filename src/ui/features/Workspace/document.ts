@@ -9,7 +9,7 @@
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setAtLabel, setValenceOrder, takenByLine, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import type { Layout2D } from "../../../lib/layout/engine";
 import { isMetal } from "../../../lib/layout/perceive";
@@ -18,6 +18,7 @@ import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import { elementBeside, ligandTyped } from "../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
+import { pairKept } from "../../../lib/chem/perception/lentBond";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
 import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -1248,8 +1249,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(!group && a.joined != null ? { joined: a.joined } : {}),
     };
   };
-  const atomsAt = (placed: typeof laid) => [...atoms.map((x) => (x.id === id ? atomOf(head, placed) : x)), ...s.atoms.flatMap((_, k) => (k !== head ? [atomOf(k, placed)] : []))];
+  const atomsAt = (placed: typeof laid) => [...atoms.map((x) => (x.id === id ? atomOf(head, placed) : takes.has(x.id) ? takenByLine(x, takes.get(x.id)!) : x)), ...s.atoms.flatMap((_, k) => (k !== head ? [atomOf(k, placed)] : []))];
   const order = new Map(touching.map((b, k) => [b.id, k]));
+  // (the atoms beside it that take the pair it lends, each with the bond as it was drawn: their hydrogens as they were said on it)
+  const takes = new Map<number, Bond>();
   const nextBonds = doc.model.bonds.map((b) => {
     const k = order.get(b.id);
     if (k == null) return b;
@@ -1259,7 +1262,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     const pi = s.haptic?.find((h) => h.star === at);
     if (pi) return { ...moved, endpoints: pi.atoms.map((e) => ids[e]), attach: "all" as const, coordination: true };
     const other = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return coordinatesDrawnOut(s, k, moved, other) ? { ...moved, coordination: true } : moved;
+    if (!coordinatesDrawnOut(s, k, moved, other)) return moved;
+    if (other) takes.set(other.id, b);
+    return { ...moved, coordination: true };
   });
   // (a ligand of several C=C, cod, on the one bond it is drawn with: bound by each, as a file and its SMILES have it)
   if (touching.length === 1 && isMetal(elementBeside(all[0]) ?? ""))
@@ -1548,6 +1553,31 @@ export function orderCrossing(doc: WorkspaceDocument, bondId: number, otherId: n
   return model === doc.model ? doc : { ...doc, model };
 }
 
+/**
+ * `now`, bond `was` drawn another way, lending on the pair it lent (lib/chem/perception/lentBond `pairKept`), and the atoms of the drawing
+ * then: as they are, but where a pair is kept by the charges of its two ends (an arrow to an oxygen made a wedge).
+ */
+function pairOnwards(atoms: Atom[], was: Bond, now: Bond): Atom[] {
+  const ends = [was.a, was.b].map((id) => atoms.find((a) => a.id === id));
+  const kept = pairKept({ ...was, a: 0, b: 1 }, { ...now, a: 0, b: 1 }, ends.map((a) => ({ el: a?.el ?? "" })));
+  if (!kept) return atoms;
+  if (kept.as !== "charged") {
+    const [a, b] = kept.a === 0 ? [was.a, was.b] : [was.b, was.a];
+    Object.assign(now, { a, b }, kept.as === "dative" ? { dative: true } : { coordination: true });
+    return atoms;
+  }
+  const [donor, taker] = ends;
+  if ((donor?.charge ?? 0) > 0 && (taker?.charge ?? 0) < 0) return atoms;
+  // (a valence either states counts the bond now, and counted none for the arrow: molecule.setValenceOrder)
+  const by = new Map([[was.a, 1], [was.b, -1]]);
+  return atoms.map((a) => {
+    const more = by.get(a.id);
+    if (!more) return a;
+    const { charge: had = 0, ...rest } = a;
+    return { ...rest, ...(had + more ? { charge: had + more } : {}), ...(a.valence != null ? { valence: a.valence + 1 } : {}) };
+  });
+}
+
 export function updateBond(
   doc: WorkspaceDocument,
   id: number,
@@ -1562,13 +1592,16 @@ export function updateBond(
     (key) => bond[key] === merged[key],
   );
   if (unchanged) return doc;
+  let atoms = doc.model.atoms;
   // A bond whose order or stereo is changed is the bond it is made: what
   // a file said it was besides - a query, a hydrogen or a coordination
-  // bond, a double bond of either configuration - goes with the change.
+  // bond, a double bond of either configuration - goes with the change; but
+  // not the pair it lends, drawn a wedge or plain again (lentBond `pairKept`).
   if ("order" in patch || "stereo" in patch) {
     for (const key of ["query", "hydrogen", "coordination"] as const) {
       if (!(key in patch)) delete merged[key];
     }
+    if (!("coordination" in patch)) atoms = pairOnwards(atoms, bond, merged);
     // (and that it was a quadruple bond, with its order: made a triple again, it is one)
     if ("order" in patch && !patch.quadruple) delete merged.quadruple;
     if (merged.order !== 2 && merged.stereo === "either") merged.stereo = "none";
@@ -1581,7 +1614,6 @@ export function updateBond(
   const next = bonds.slice();
   next[index] = merged;
   // (a projection's group made linear by this order - a nitrile, an alkyne on a ring atom of the tool's - drawn straight on: projections/extend)
-  let atoms = doc.model.atoms;
   if ("order" in patch && merged.order !== bond.order && merged.order >= 2) {
     for (const end of [merged.a, merged.b]) {
       const moved = straightenedGroup({ atoms, bonds: next }, end);

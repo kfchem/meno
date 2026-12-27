@@ -1213,6 +1213,7 @@ export default function PartMenu({
     : [];
   const lieOwn = (): Item[] => [...lineUpOwn(), ...(mixed ? [] : orderItems)];
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
+  const donorsLine: Item[] = donorsSaid ? [{ name: donorsSaid, keys: "", run: () => {}, disabled: true, divider: true }] : [];
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
     { name: "Charge one up", keys: "+", run: () => onCharge(1), icon: MENU_ICONS.chargeUp },
@@ -1234,6 +1235,8 @@ export default function PartMenu({
     ...bracketsItem,
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
+    // (how the donors of the one centre of five or six right-clicked stand as they are drawn, the last)
+    ...(scope?.more ? [] : donorsLine),
   ];
   // a bond's own: its kinds first, as icons - the other ways it is drawn as a compact row under them - its colour; the arrows
   // that leave it, listed; which of two crossing bonds is in front; a chair fused on it
@@ -1319,7 +1322,7 @@ export default function PartMenu({
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
-    ...(donorsSaid ? [{ name: donorsSaid, keys: "", run: () => {}, disabled: true, divider: true }] : []),
+    ...donorsLine,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
     ...(oneStructure ? labelItems : []),
     ...(oneStructure ? stackItem : []),

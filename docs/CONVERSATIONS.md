@@ -1002,7 +1002,9 @@ words, numbers and colours*, below).
   (as every tool answers one: "There is no such object"); a thing set on
   what does not have it (an order on an atom); two things at once; a way
   drawn for a bond that is not a plain single bond (a double or triple one
-  is made single first); a narrow end that is not an end of the bond, or
+  is made single first; an arrow or a bond to a whole ring is drawn no other
+  way here, and a line that lends a metal a pair is, lending it on: `read`
+  then says "wedge, coordination"); a narrow end that is not an end of the bond, or
   given to a line that has none; a bond or label already drawn so; the H's
   of a label (`atom:12/h`), whose atom's label is set instead.
 - **The page changed while it was planned**: where the page is other when

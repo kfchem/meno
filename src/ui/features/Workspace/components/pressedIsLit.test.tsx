@@ -10,6 +10,7 @@ import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { layoutMolecule } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { insidePolygon } from "../../../../lib/layout/geometry";
 import { longPressMs } from "../longPress";
 import { partTaken } from "../utils/partTaken";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -155,26 +156,42 @@ describe("an atom of a complex", () => {
     const w = await page(() => undefined, complex);
     const co = complex.atoms.find((a) => a.el === "Co")!;
     const cls = complex.atoms.filter((a) => a.el === "Cl");
+    // (Co, N, C, C, N: each chelate's atoms, one after another as the SMILES has them)
+    const four = complex.atoms.filter((a) => a.el === "N" || a.el === "C");
+    const chelates = [four.slice(0, 4), four.slice(4)].map((r) => [co, ...r]);
+    expect(chelates.map((r) => r.map((a) => a.el).join(""))).toEqual(["CoNCCN", "CoNCCN"]);
     expect(cls).toHaveLength(2);
+    /** The places of the drawing's 30-degree steps round the Co, as far off as the Cl is drawn. */
+    const steps = Array.from({ length: 12 }, (_, k) => ({ x: co.x + 1.4 * L * Math.cos((k * Math.PI) / 6), y: co.y + 1.4 * L * Math.sin((k * Math.PI) / 6) }));
+    const inRing = (q: Pt) => chelates.some((ring) => insidePolygon(q, ring));
     for (const cl of cls) {
+      // (where it is led: the free place farthest from its own; and a place inside a chelate, where it is not left)
+      const off = (q: Pt, from: Pt) => Math.hypot(q.x - from.x, q.y - from.y);
+      const free = steps.filter((q) => !inRing(q) && complex.atoms.every((a) => a.id === cl.id || off(q, a) > 0.6 * L)).sort((q, r) => off(r, cl) - off(q, cl))[0];
+      const inside = steps.find(inRing)!;
       const f = labelReachOf(storeOf(w.doc))!.get(cl.id)!;
       const middle = (f.y0 + f.y1) / 2;
       for (const p of [cl, { x: f.x0 + 0.05, y: middle }, { x: f.x1 - 0.05, y: middle }, { x: f.x1 - 0.05, y: f.y1 - 0.05 }]) {
-        const depth = w.doc.history().undoDepth;
-        await w.hover(p);
-        expect(w.st().hovered.atomId).toBe(cl.id);
-        // (led a quarter turn round the Co, clockwise on the screen)
-        const at = { x: (co.x + (cl.y - co.y) - p.x) * ZOOM, y: (p.y - (co.y - (cl.x - co.x))) * ZOOM };
-        await w.event("Down", p);
-        await w.event("Move", p, { x: at.x / 2, y: at.y / 2 });
-        await w.event("Move", p, at);
-        await w.event("Up", p, at);
-        await w.wait(1000);
-        const to = w.placed().get(cl.id)!;
-        expect(Math.hypot(to.x - cl.x, to.y - cl.y)).toBeGreaterThan(L);
-        expect(Math.hypot(to.x - co.x, to.y - co.y)).toBeCloseTo(1.4 * L);
-        expect(w.doc.history().undoDepth).toBe(depth + 1);
-        await act(async () => void w.doc.undo());
+        for (const led of [free, inside]) {
+          const depth = w.doc.history().undoDepth;
+          await w.hover(p);
+          expect(w.st().hovered.atomId).toBe(cl.id);
+          const at = { x: (led.x - p.x) * ZOOM, y: (p.y - led.y) * ZOOM };
+          await w.event("Down", p);
+          await w.event("Move", p, { x: at.x / 2, y: at.y / 2 });
+          await w.event("Move", p, at);
+          await w.event("Up", p, at);
+          await w.wait(1000);
+          const to = w.placed().get(cl.id)!;
+          expect(off(to, co)).toBeCloseTo(1.4 * L);
+          expect(inRing(to)).toBe(false);
+          if (led === free) {
+            expect(off(to, led)).toBeLessThan(1e-6);
+            expect(off(to, cl)).toBeGreaterThan(L);
+            expect(w.doc.history().undoDepth).toBe(depth + 1);
+          }
+          if (w.doc.history().undoDepth > depth) await act(async () => void w.doc.undo());
+        }
       }
     }
   });

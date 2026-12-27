@@ -760,7 +760,7 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself) |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, label weight (each one row; the weight where there is a label), R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), add a step (one row; on a slide), print frame around this (these), box around this (these), brackets around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification, brackets around these, label weight (each one row; the weight where there is a label); draw as chair, flip chair, draw flat - on the rings they hold whole |
@@ -995,6 +995,10 @@ larger rings among them, snap as before.
 An atom with one bond, to a metal, goes round the metal at the length that bond
 is drawn - as Clean-up lays a ligand, 1.4 bond lengths off, no farther, and one
 bond length at least (`reachAbout`) - never drawn in onto the metal's letters.
+The steps it goes round in leave out those inside a chelate's ring, between
+its two donors, where it would read as held by the chelate (`snapAngleAbout`):
+a Cl of [Co(en)2Cl2]+ goes on to the next place outside. Where rings are all
+round the metal, as in a porphyrin, it goes inside as before.
 
 **A bond dragged** (`utils/dragBond`; `bondMoveSnap` in `utils/moveSnap`). A
 bond not selected, dragged past a click's wobble (`MOV_PX`), moves by
@@ -2025,6 +2029,38 @@ bonds ask):
   leave it. A boron's own hydrogens count among its bonds where they are
   drawn or its valence is stated, as a SMILES's [BH3] states it; a B alone
   at the end of a line is a BH2, and no adduct.
+  Written as two labels, PMe3 and BH3 on the two ends of a bond, typed in
+  either order, it is the same compound: each label is read on the bond as
+  it is drawn, BH3 with its three hydrogens on a plain bond, and the bond
+  then lends the donor's pair, so the valence the boron states counts one
+  bond fewer (lib/chem/perception/hydrogens `takenByLine`). The page, *Expand
+  abbreviation*, a MOL file and the count of atoms *Clean up* keeps by all
+  do so. Written with its charges, as in a SMILES, the bond counts at both
+  its atoms again (chem/identityOf `lentFormDrawn`).
+**How a bond is drawn says nothing of whose its electrons are.** A wedge, a
+hashed wedge, bold, bold dashes, a wave, dashes and plain width again are
+given to a bond that lends a pair as to any other, by its menu, by the key 1
+or a click, to several bonds at once, by a conversation's `set`, and it lends
+its pair on: [Co(en)3]3+ with two wedges and two hashed wedges has its six
+NH2, and is the compound it was in SMILES, in a MOL file and by its identity
+(lib/chem/perception/lentBond `pairKept`, document `updateBond`). Only two
+kinds a person chooses say whose the electrons are:
+- *Dative bond* makes a bond an arrow. A line that lends already becomes the
+  arrow from its donor, whichever end it was drawn from; any other bond, one
+  from the atom it was drawn from.
+- *Single bond* makes an arrow a bond of its own, and so does the key 1:
+  Pt-NH2 of Pt<-NH3. On a line that lends, a wedge among them, it takes the
+  look away and nothing more: a chemist who wants the wedge gone has the
+  NH3 they had. To make such a line a bond of its own, choose *Dative bond*
+  and then *Single bond*.
+An arrow made a wedge, or given another of these looks, which no arrow is
+drawn with, is the line that lends the same pair. One to an atom with no empty
+place for the pair (Me3N→O, Me2S→O) has no such line, its O would have
+hydrogens: it is the bond with its charges, Me3N⁺–O⁻, as Meno writes it. A
+bond made double or triple lends nothing. On the page a wedge that lends is
+told from one that does not as a plain line is, by the hydrogens at its donor
+(NH3, NH2), and by nothing else: a bond to one atom is drawn as a plain
+single bond whichever it is (IUPAC 2008, GR-1.7.1).
 A file written before this rule is read by it as well: its drawing is the
 same, and its hydrogens are counted as it is opened. An atom of it that
 states its valence keeps the hydrogens that states.
@@ -5059,8 +5095,9 @@ All hover-based, as above.
   images an octahedron is, which donors are on the axis, which is at the
   apex. Plain bonds alone state no mirror image, and five of them no shape.
   It is compared by identity, kept on the centre (`about`, below), saved,
-  and copied. Meno says nothing of it on the page; the centre's menu has one
-  greyed line of what is stated: "Octahedron", "Octahedron; mirror image not
+  and copied. Meno says nothing of it on the page; the centre's menu - that of
+  the atom right-clicked alone, and of its structure selected whole and
+  right-clicked there - has one greyed line of what is stated: "Octahedron", "Octahedron; mirror image not
   stated", "Trigonal bipyramid; N and Cl on the axis", "Square pyramid; O at
   the apex", "No arrangement stated". An edit that turns it into its mirror
   image, arranges it otherwise or leaves it unstated is said as a centre's

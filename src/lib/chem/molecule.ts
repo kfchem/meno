@@ -2,7 +2,7 @@ import type { CtMolecule } from "./ctfile";
 import type { Radical } from "./perception/hydrogens";
 
 // (hydrogens and valence are the core's - perception/hydrogens, foundation part 12a - under the names their importers use)
-export { canTakeBond, implicitHydrogens, mostBonds, setValenceOrder, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
+export { canTakeBond, implicitHydrogens, mostBonds, setValenceOrder, takenByLine, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
 
 /**
  * What an atom is, chemically - the one place it is said, for every kind of

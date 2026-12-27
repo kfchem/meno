@@ -6013,10 +6013,11 @@ function atomNotes(
   // what a note is kept off: the bonds as lines, every line drawn, the labels' boxes, and the notes put before it
   const segments: [Vec2, Vec2][] = [];
   for (const b of bonds) if (b.a1 !== b.a2 && atoms[b.a1] && atoms[b.a2]) segments.push([atoms[b.a1], atoms[b.a2]]);
-  // (its own atom's label is kept clear of already, by how far out it goes)
+  // (its own atom's label is kept clear of already, by how far out it goes; a charge or a radical's dots set beside that atom are not: an
+  //  iminium's 4 stood on the circle of its N+)
   const taken: (Box2 & { of?: number })[] = labels.map((t) => {
     const box = labelBox(t, font, set);
-    return { minX: t.x - box.left, maxX: t.x + box.right, minY: t.y - box.bottom, maxY: t.y + box.top, of: t.atom ?? t.markOf };
+    return { minX: t.x - box.left, maxX: t.x + box.right, minY: t.y - box.bottom, maxY: t.y + box.top, of: t.atom };
   });
   // (a little room either side of its letters: touching is not clear)
   const pad = font * 0.08;
