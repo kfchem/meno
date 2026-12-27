@@ -7,6 +7,10 @@
  * - straight up from the metal, or down, inside the square, where it has the room there: a Cl, an oxide's O, an OH;
  * - else outside the square, on a long bond that crosses the ring once, between a pyrrole and the link beside it, where it lies on nothing.
  *
+ * A corrole's and a corrin's ring, with a short side where two pyrroles are joined directly, is told the same: across that side a long bond goes
+ * by its middle. One donor that the ring's own chain carries round to the metal - vitamin B12's benzimidazole - is brought to the metal by
+ * folding that chain (./tailToMetal), and what else the metal holds goes across from its bond.
+ *
  * Pure: the layout and the page's reading of the labels are the engine's, handed in.
  */
 import type { Layout2D } from "./engine";
@@ -14,6 +18,7 @@ import { dir, dist, rotate, segmentsCross, sub, type Point } from "./geometry";
 import { pointToSegment } from "./metrics";
 import { partInput } from "./partInput";
 import { METAL_BOND, perceive, type LayoutInput } from "./perceive";
+import { tailToMetal } from "./tailToMetal";
 import { metalOfTetrapyrrole, nsMiddle } from "./tetrapyrrole";
 import * as ownMath from "../ownMath";
 
@@ -26,6 +31,9 @@ const SIDES = [90, 270, 180, 0].map((d) => (d * Math.PI) / 180);
  */
 const OFF_LINK = [11.4, 16];
 
+/** With a short side the two links beside it stand 168 degrees apart, and two long bonds, each by its link on the far side, are nearer one line the less they stand off: at 8 they pass the link by `PASSES`. */
+const OFF_LINK_SHORT = [8, ...OFF_LINK];
+
 /** How far what stands on that link - a phenyl, a mesityl - is turned aside about it, in degrees, where the bond would pass it nearer than `PASSES`. */
 const TURNED_ASIDE = 2;
 
@@ -36,11 +44,20 @@ const [SHORTEST, LONGEST, STEP] = [2.6, 14, 0.1];
 const APART = 1.1;
 const PASSES = 0.3;
 
+/** By how much more than the best, in bond lengths, a way of a long bond may cost that lies over no label where the best does. */
+const FOR_A_LABEL = 1.5;
+
 /** What counts for as much as so many bond lengths of a long bond: the ligand not across from the other. */
 const NOT_ACROSS = 5;
+/** With a short side: a long bond that leaves to the left or the right, not up or down; and each degree one is off square to its side, or a second off one line with the first. */
+const SIDEWAYS = 3;
+const BENT = 0.04;
 
 /** A ligand of the metal but its ring: its atoms, those bound to the metal, it laid out alone with the metal, and whether it holds a square of its own (an oxide between two irons, each in its porphyrin). */
 type Ligand = { atoms: number[]; donors: number[]; alone: Layout2D; square: boolean };
+
+/** A side of the square: the link on it, none on a short one; the way from the metal to that, or to the short side's middle; and the way square to the side. */
+type Side = { link: number | null; way: number; straight: number };
 
 /** Where a ligand goes: the way of its bond and its length, and the way it lies as though its bond went there. */
 type Pose = { way: number; length: number; lies: number };
@@ -95,7 +112,7 @@ function together(n: number, parts: readonly { out: Layout2D; atoms: readonly nu
 export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) => Layout2D, touching: (out: Layout2D) => Iterable<string>): Layout2D | null {
   const found = metalOfTetrapyrrole(input);
   if (!found) return null;
-  const { metal, ns, links } = found;
+  const { metal, ring, ns, joined, links } = found;
   const n = input.atoms.length;
   const near = input.atoms.map(() => [] as number[]);
   for (const { a, b } of input.bonds) {
@@ -119,13 +136,33 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
   ligands.sort((p, q) => p.atoms.length - q.atoms.length || p.atoms[0] - q.atoms[0]);
   const rest = input.atoms.flatMap((_, a) => (taken.has(a) ? [] : [a]));
   const without = layOut(partInput(input, rest));
-  const base = together(n, [{ out: without, atoms: rest, to: (p) => p }]);
+  let base = together(n, [{ out: without, atoms: rest, to: (p) => p }]);
   const at = (out: Layout2D) => (a: number): Point => ({ x: out.x[a], y: out.y[a] });
   const middle = nsMiddle(ns, at(base));
+  // (a donor the ring's own chain carries: the chain brought to where the metal's bond reaches it, and the way of that bond)
+  const carried = bound.filter((a) => ofRing.has(a));
+  let held: number | null = null;
+  if (carried.length === 1) {
+    [base.x[metal], base.y[metal]] = [middle.x, middle.y];
+    const pyrroles = perceive(partInput(input, rest)).rings.map((r) => r.map((a) => rest[a])).filter((r) => r.length === 5 && ns.some((a) => r.includes(a)));
+    const brought = tailToMetal(input, near, metal, carried[0], new Set([...ring, ...pyrroles.flat()]), base, [metal, ...rest], touching);
+    if (brought) {
+      base = brought;
+      held = ownMath.atan2(base.y[carried[0]] - middle.y, base.x[carried[0]] - middle.x);
+    }
+  }
   const wayTo = (p: Point) => ownMath.atan2(p.y - middle.y, p.x - middle.x);
   const off = (p: number, q: number) => Math.abs(ownMath.atan2(ownMath.sin(p - q), ownMath.cos(p - q)));
-  // (each side by the link on it, nearest that way: a ring that stands a little turned has its sides turned with it)
-  const sides = SIDES.map((way) => links.map((link) => ({ link, way: wayTo(at(base)(link)) })).sort((p, q) => off(p.way, way) - off(q.way, way))[0]);
+  // (each side by the link on it, nearest that way: a ring that stands a little turned has its sides turned with it. With a short side the
+  //  links beside that stand 6 degrees off square to it: `straight`, the way square to the side itself)
+  const linked = links.map((link): Side => ({ link, way: wayTo(at(base)(link)), straight: wayTo(at(base)(link)) }));
+  if (joined) {
+    const [a, b] = joined.map(at(base));
+    const way = wayTo({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    for (const side of linked) side.straight = [1, 2, 3].map((k) => way + (k * Math.PI) / 2).sort((p, q) => off(p, side.way) - off(q, side.way))[0];
+    linked.push({ link: null, way, straight: way });
+  }
+  const sides = SIDES.map((way) => [...linked].sort((p, q) => off(p.straight, way) - off(q.straight, way))[0]);
   // (and what stands on each link and on nothing else of the ring: a phenyl)
   const onLink = new Map(
     links.map((link) => {
@@ -163,7 +200,7 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
   };
   const drawnWith = (set: readonly { ligand: Ligand; pose: Pose }[]): Layout2D => {
     const all = together(n, [
-      { out: without, atoms: rest, to: ringTo(aside) },
+      { out: base, atoms: input.atoms.map((_, a) => a), to: ringTo(aside) },
       ...set.map(({ ligand, pose }) => ({ out: ligand.alone, atoms: [metal, ...ligand.atoms], to: posed(ligand, pose) })),
     ]);
     [all.x[metal], all.y[metal], all.depth[metal], all.solid[metal]] = [middle.x, middle.y, null, false];
@@ -174,8 +211,8 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
   const set: { ligand: Ligand; pose: Pose }[] = [];
   const bare = new Set(touching(drawnWith([])));
   const place = (ligand: Ligand, where: "inside" | "outside"): Pose | null => {
-    const other = set[0]?.pose;
-    const across = (way: number) => !other || off(way, other.way) > (150 * Math.PI) / 180;
+    const other = held ?? set[0]?.pose.way ?? null;
+    const across = (way: number) => other === null || off(way, other) > (150 * Math.PI) / 180;
     // what it must lie clear of: the ring and all on it, and the ligand set before it
     const others = [...ringAtoms, ...set.flatMap((s) => s.ligand.atoms)];
     const theirs = new Set(others);
@@ -197,7 +234,7 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
     };
     if (where === "inside") {
       // (up, or down where another stands above, and its label on nothing: an H2O's or an H3N's would lie at a pyrrole's N)
-      const poses = sides.slice(0, 2).map(({ way }): Pose => ({ way, length: METAL_BOND, lies: way }));
+      const poses = sides.slice(0, 2).map(({ straight: way }): Pose => ({ way, length: METAL_BOND, lies: way }));
       return poses.find((pose) => room(pose, 0.5, there) !== null && [...touching(drawnWith([...set, { ligand, pose }]))].every((k) => bare.has(k))) ?? null;
     }
     // (a ligand straight on from its bond - a CO, a nitrile - goes on straight; one with a square of its own stands as upright as it does
@@ -207,35 +244,50 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
     const on = near[donor].filter((a) => a !== metal);
     const [w0, w1] = [sub(alone(donor), alone(metal)), on.length ? sub(alone(on[0]), alone(donor)) : { x: 0, y: 0 }];
     const own = ownMath.atan2(w0.y, w0.x);
-    const straight = ligand.donors.length === 1 && (!on.length || (on.length === 1 && off(own, ownMath.atan2(w1.y, w1.x)) < 0.1));
-    const lying = (way: number, side: number) => (ligand.square ? SIDES.map((turn) => own + turn) : [straight ? way : side]);
-    let best: { pose: Pose; cost: number; turned: readonly [number, number] | null } | null = null;
-    for (const { link, way: side } of sides) {
-      OFF_LINK.forEach((by, k) => {
-        for (const sign of [-1, 1]) {
-          const way = side + (sign * by * Math.PI) / 180;
-          // (what is on the link as it stands, or turned aside, away from the bond)
-          const turned = onLink.get(link)!.size && !aside.has(link) ? ([link, (-sign * TURNED_ASIDE * Math.PI) / 180] as const) : null;
-          const turns = turned && ringTo(new Map([turned]));
-          const ways = [{ turned: null, placed: there }, ...(turns ? [{ turned, placed: (a: number) => turns(there(a), a) }] : [])];
-          for (const { turned, placed } of ways) {
-            const least = (across(way) ? 0 : NOT_ACROSS) + 0.01 * k;
-            for (const lies of lying(way, side)) {
-              for (let length = SHORTEST; length <= LONGEST && (!best || length + least < best.cost); length += STEP) {
-                const pose = { way, length, lies };
-                const passes = room(pose, APART, placed);
-                if (passes === null) continue;
-                const cost = length + least + 20 * Math.max(0, PASSES - passes);
-                if (!best || cost < best.cost - 1e-9) best = { pose, cost, turned };
+    const goesOn = ligand.donors.length === 1 && (!on.length || (on.length === 1 && off(own, ownMath.atan2(w1.y, w1.x)) < 0.1));
+    const lying = (way: number, side: number) => (ligand.square ? SIDES.map((turn) => own + turn) : [goesOn ? way : side]);
+    type Way = { pose: Pose; cost: number; turned: readonly [number, number] | null; by: string };
+    /** The way that costs least, but those `not`. */
+    const best = (not: ReadonlySet<string>): Way | null => {
+      let best = null as Way | null;
+      for (const [i, { link, way: toLink, straight: side }] of sides.entries()) {
+        (link === null ? [0] : joined ? OFF_LINK_SHORT : OFF_LINK).forEach((by, k) => {
+          for (const sign of [-1, 1]) {
+            const way = toLink + (sign * by * Math.PI) / 180;
+            // (what is on the link as it stands, or turned aside, away from the bond)
+            const turned = link !== null && onLink.get(link)!.size && !aside.has(link) ? ([link, (-sign * TURNED_ASIDE * Math.PI) / 180] as const) : null;
+            const turns = turned && ringTo(new Map([turned]));
+            const ways = [{ turned: null, placed: there }, ...(turns ? [{ turned, placed: (a: number) => turns(there(a), a) }] : [])];
+            for (const { turned, placed } of ways) {
+              const bent = joined ? (i > 1 ? SIDEWAYS : 0) + (BENT * off(way, other !== null ? other + Math.PI : side) * 180) / Math.PI : 0;
+              const least = (across(way) ? 0 : NOT_ACROSS) + bent + 0.01 * k;
+              for (const lies of lying(way, side)) {
+                const as = [i, by, sign, !!turned, lies].join();
+                if (not.has(as)) continue;
+                for (let length = SHORTEST; length <= LONGEST && (!best || length + least < best.cost); length += STEP) {
+                  const pose = { way, length, lies };
+                  const passes = room(pose, APART, placed);
+                  if (passes === null) continue;
+                  const cost = length + least + 20 * Math.max(0, PASSES - passes);
+                  if (!best || cost < best.cost - 1e-9) best = { pose, cost, turned, by: as };
+                }
               }
             }
           }
-        }
-      });
-    }
-    const chosen = best as { pose: Pose; turned: readonly [number, number] | null } | null;
+        });
+      }
+      return best;
+    };
+    const first = best(new Set());
+    // (one that lies over no label, a side chain's NH2: the next best that does not, where the best does)
+    const laid = new Set([metal, ...others, ...ligand.atoms]);
+    const overNone = (way: Way) => [...touching(drawnWith([...set, { ligand, pose: way.pose }]))].every((k) => bare.has(k) || !k.match(/\d+/g)!.every((a) => laid.has(+a)));
+    let chosen = first;
+    const dear = (way: Way) => way.cost > first!.cost + FOR_A_LABEL;
+    for (const not = new Set<string>(); chosen && !dear(chosen) && !overNone(chosen); chosen = best(not)) not.add(chosen.by);
+    if (!chosen || dear(chosen)) chosen = first;
     if (chosen?.turned) aside.set(...chosen.turned);
-    return chosen?.pose ?? { way: sides[0].way, length: LONGEST, lies: sides[0].way };
+    return chosen?.pose ?? { way: sides[0].way, length: LONGEST, lies: sides[0].straight };
   };
   // (those with the room inside before the rest, which go across from them)
   for (const where of ["inside", "outside"] as const) {

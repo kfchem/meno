@@ -28,11 +28,10 @@ function misread(input: LayoutInput): string[] {
 
 /**
  * The molecules whose drawing the engine hands over does not yet show as
- * given: a double bond drawn the other way round from the one given. Their
- * tests are skipped, by name, until the drawing is right; a molecule leaves
- * this list when it passes.
+ * given: none now. Their tests are skipped, by name, until the drawing is
+ * right; a molecule leaves this list when it passes.
  */
-export const NOT_YET_READ_BACK: ReadonlySet<string> = new Set(["Cyanocobalamin"]);
+export const NOT_YET_READ_BACK: ReadonlySet<string> = new Set();
 
 /**
  * Every drawing the engine makes in perspective of the molecules listed - a

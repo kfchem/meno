@@ -644,16 +644,18 @@ export function convertMolToEditorModel(m: ParsedMol, scale: number) {
 /**
  * `mols` as one editor model. A contracted abbreviation of a file opens as one atom labelled with it (`contractAbbreviations`);
  * `asWritten` keeps every atom a block writes out as an atom of its own instead, in the block's order - for a reader that holds
- * the model to the block atom by atom (Workspace/chem/menoIsomers `blocksRead`).
+ * the model to the block atom by atom (Workspace/chem/menoIsomers `blocksRead`). `laidOut`: all of them were given no places and are as
+ * Meno's layout sets them, a bond 1 long: put down at that, the size a SMILES's drawing has, whatever longer bonds are among them (a gallium
+ * corrole's to its N).
  */
-export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }: { asWritten?: boolean } = {}): {
+export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false, laidOut = false }: { asWritten?: boolean; laidOut?: boolean } = {}): {
   model: EditorModel;
   centroid: { x: number; y: number };
   /** Each molecule's atoms, by id, in the order given, and its title where its record gives one (an SD file's records). */
   records: { atoms: number[]; title?: string }[];
 } {
   // Merge all molecules into one model, keep relative positions.
-  const scale = computeScaleForMols(mols);
+  const scale = laidOut ? NOMINAL_BOND_LENGTH : computeScaleForMols(mols);
 
   const atoms: EditorAtom[] = [];
   const bonds: EditorBond[] = [];
