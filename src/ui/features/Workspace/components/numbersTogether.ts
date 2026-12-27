@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useIdentitiesAnswered } from "../chem/identityOff";
 import { useEditor } from "../store";
 import { numbersLit, type NumbersLit } from "../utils/numbersLit";
 
@@ -15,8 +16,11 @@ export function useNumbersLit(): NumbersLit {
   const written = useEditor((s) => s.writtenNumbers);
   const offered = useEditor((s) => s.offeredNumbers);
   const talk = useEditor((s) => s.presenting != null);
+  // (read again as an identity it waits for lands)
+  const answered = useIdentitiesAnswered((s) => s.answered);
   return useMemo(
     () => numbersLit({ model, captions: talk ? [] : captions }, talk ? NONE : { atoms, captions: selected, hovered, pointed, written, offered }),
-    [model, captions, atoms, selected, hovered, pointed, written, offered, talk],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `answered`: what identityKnown says has moved
+    [model, captions, atoms, selected, hovered, pointed, written, offered, talk, answered],
   );
 }

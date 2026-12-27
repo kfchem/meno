@@ -10,7 +10,9 @@ import { cycleStretches, type Cycle } from "../../../../lib/chem/cycle";
 import { headLines } from "../../../../lib/chem/arrowBranches";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { partOf } from "../chem/cleanUp";
-import { identityOfStructure } from "../chem/identityOf";
+import { structureInputOf } from "../chem/identityOf";
+import { identitiesAsked, identityKept } from "../chem/identityOff";
+import { identity } from "../../../../lib/chem/identity";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Caption, Model, PaperNumber, Plus } from "../store/types";
 import { cycleThings, membersOn } from "./cycles";
@@ -207,11 +209,17 @@ export function compoundNumbers(page: Page, of: Numbered, from = 1, apart?: Read
     .sort((p, q) => p.number - q.number || p.text.localeCompare(q.text));
 }
 
-/** A structure's identity, by its atoms' ids, or null where it is not worked out in full. */
+/** A structure's identity, by its atoms' ids, or null where it is not worked out in full: as it was asked ahead (`compoundsAsked`), else worked out here. */
 function identityRead(model: Model, ids: readonly number[]): string | null {
-  const found = identityOfStructure(partOf(model, new Set(ids)));
-  return !found.unread.length && found.complete && !isNotStatedText(found.text) ? found.text : null;
+  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
+  if (unread.length) return null;
+  const found = identityKept(input) ?? identity(input);
+  return found.complete && !isNotStatedText(found.text) ? found.text : null;
 }
+
+/** The compounds of `of` asked for their identities off the drawing thread (chem/identityOff), for who numbers them (`compoundNumbers`) and may wait: a very large complex's takes seconds. */
+export const compoundsAsked = (page: Page, of: Numbered): Promise<unknown> =>
+  identitiesAsked(structuresNumbered(page, of).map((ids) => structureInputOf(partOf(page.model, new Set(ids))).input));
 
 /** Whether the structures of the atoms `a` and `b` are one compound drawn twice, as they are numbered. */
 export function sameCompound(model: Model, a: number, b: number): boolean {

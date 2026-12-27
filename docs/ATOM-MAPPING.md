@@ -1231,7 +1231,13 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   A geometry whose atoms are listed as the first's, written as it or one
   with it by resonance, and standing alike, stays as it is listed: nothing
   is touched and nothing is said, though another way to match its methyls'
-  hydrogens may lie nearer. Any other is matched with the nearest of all the
+  hydrogens may lie nearer. Only the hydrogens of one N are paired by place
+  there: an N turns over, so the way round its neighbours stand is no
+  configuration, and an NH3(+)'s, an NH2(+)'s or an NH2's two hydrogens
+  listed in each other's place would pass for standing alike. Two of them
+  change places where the N stands the other way round, or is flat, and that
+  lies nearer the first; one with an atom-map number stays. Any other is
+  matched with the nearest of all the
   right orders, none of its atoms held at its place for standing well there.
   What is open among these is a turn about a bond (a methyl's thirds, a
   phenyl's halves), or like parts of a molecule or of a record (two ends,

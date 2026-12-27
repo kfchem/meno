@@ -11,7 +11,9 @@ import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/grou
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
 import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, notWeighed, weighedOnce, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
-import { identityOfStructure } from "../chem/identityOf";
+import { structureInputOf } from "../chem/identityOf";
+import { identity, type Identity } from "../../../../lib/chem/identity";
+import { LetGo } from "../../../../lib/work/keptWorker";
 import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
@@ -233,14 +235,50 @@ export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[
 
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D
- * (`runMenoInTurns`): a thousand a model sampled take seconds. Given up
- * where it is stopped: null.
+ * (`runMenoInTurns`): a thousand a model sampled take seconds. Each
+ * identity is worked out off the drawing thread (chem/identityOff): a very
+ * large complex's alone takes seconds. Given up where it is stopped: null.
  */
 export async function runDuplicatesDrawnInTurns(entries: readonly DrawnEntry[], own?: OptionValues, how: Turns = {}): Promise<DrawnOutcome | null> {
   if (!entries.length) return { ok: false, said: "Nothing came in" };
   const options = optionsOf(kindInfo("duplicates").options ?? [], own);
-  return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined), how);
+  const asked = await identitiesOfDrawn(entries, how);
+  if (!asked) return null;
+  return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, asked), how);
 }
+
+type Read = Pick<Identity, "text" | "complete"> & { unread: readonly number[] };
+
+/** Each of `entries`' identities, read off its drawing in turns and asked of the worker; null where it is stopped. */
+async function identitiesOfDrawn(entries: readonly DrawnEntry[], how: Turns): Promise<Read[] | null> {
+  const inputs = await inTurns(
+    function* (due): Generator<number, ReturnType<typeof structureInputOf>[]> {
+      const read: ReturnType<typeof structureInputOf>[] = [];
+      for (const e of entries) {
+        if (read.length && due()) yield read.length;
+        read.push(structureInputOf(e.drawn));
+      }
+      return read;
+    },
+    { ...how, onDone: undefined },
+  );
+  if (!inputs) return null;
+  const leave = new AbortController();
+  const watch = setInterval(() => how.stopped?.() && leave.abort(), 100);
+  try {
+    return await Promise.all(inputs.map(async ({ input, unread }) => ({ ...(await identityAsked(input, "identity", leave.signal)), unread })));
+  } catch (why) {
+    if (why instanceof LetGo) return null;
+    throw why;
+  } finally {
+    clearInterval(watch);
+  }
+}
+
+const readHere = (e: DrawnEntry): Read => {
+  const { input, unread } = structureInputOf(e.drawn);
+  return { ...identity(input), unread };
+};
 
 /**
  * An entry's compound as *Group* by constitution keys it (lib/nodes/group `constitutionGroupKey`): the same atoms, bonded the
@@ -405,7 +443,7 @@ export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: comp
  * alike: kept, and counted as not compared. Mirror images: identity keeps
  * a drawn configuration, so enantiomers are two; the option is not shown.
  */
-function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, groupBy?: string): Generator<number, DrawnOutcome> {
+function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, groupBy?: string, asked?: readonly Read[]): Generator<number, DrawnOutcome> {
   const by = groupBy?.trim();
   if (groupBy != null && !by) return { ok: false, said: "Name the property whose values are the groups" };
   const numbered = entries.every((e) => recordNumber(e.record) != null);
@@ -423,7 +461,7 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
   for (const e of entries) {
     if (done > 0 && due()) yield done;
     done++;
-    const found = identityOfStructure(e.drawn);
+    const found = asked?.[done - 1] ?? readHere(e);
     const why = found.unread.length ? "wedges that do not read" : stateOfText(found.text) ?? (!found.complete ? "its identity not worked out in full" : null);
     if (by && valueOf(e) == null) without++;
     // (kept: its record without the status it came in with - an earlier step's "aside" is not what this one says of it)

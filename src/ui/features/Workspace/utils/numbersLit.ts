@@ -4,7 +4,8 @@ import type { LabelSet } from "../../../../lib/chem/layout2d";
 import { tablePlaces } from "../../../../lib/chem/tableWords";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { partOf } from "../chem/cleanUp";
-import { identityOfStructure } from "../chem/identityOf";
+import { structureInputOf } from "../chem/identityOf";
+import { identityKnown } from "../chem/identityOff";
 import type { Bond, Caption, Model } from "../store/types";
 import { numberAt, numbersOn } from "./mentions";
 import { hasMentions, neighbours, structureOf } from "./tiedCaptions";
@@ -50,7 +51,7 @@ export function numberThere(n: NumberInWords, captions: readonly Caption[]): Num
 
 type Page = { model: Model; captions?: Caption[] };
 
-/** The drawing `page` read for this: its structures by an atom of each, and whether two of them are one compound drawn twice - of the same atoms, and then the same identity, as they are numbered (utils/compoundNumbers) - worked out once while neither is changed. */
+/** The drawing `page` read for this: its structures by an atom of each, and whether two of them are one compound drawn twice - of the same atoms, and then the same identity, as they are numbered (utils/compoundNumbers) - worked out once while neither is changed, off the drawing thread (chem/identityOff): two not yet known to be one are not lit together until their answers land. */
 function structuresOf({ model }: Page) {
   let j = joined.get(model.bonds);
   if (!j) joined.set(model.bonds, (j = { next: neighbours(model.bonds), same: new Map() }));
@@ -58,9 +59,12 @@ function structuresOf({ model }: Page) {
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const piece = (atom: number): Set<number> => (byId.has(atom) ? structureOf(model.bonds, atom, next) : new Set());
   const madeOf = (ids: ReadonlySet<number>) => [...ids].map((id) => `${byId.get(id)?.el}${byId.get(id)?.charge ?? ""}`).sort().join();
-  const identityOf = (ids: Set<number>): string | null => {
-    const found = identityOfStructure(partOf(model, ids));
-    return !found.unread.length && found.complete && !isNotStatedText(found.text) ? found.text : null;
+  // (null: the same as no other; undefined: not known yet)
+  const identityOf = (ids: Set<number>): string | null | undefined => {
+    const { input, unread } = structureInputOf(partOf(model, ids));
+    if (unread.length) return null;
+    const found = identityKnown(input);
+    return found && (found.complete && !isNotStatedText(found.text) ? found.text : null);
   };
   const alike = (a: number, b: number): boolean => {
     const [p, q] = [piece(a), piece(b)];
@@ -69,8 +73,9 @@ function structuresOf({ model }: Page) {
     const key = `${a} ${b} ${made}`;
     let is = same.get(key);
     if (is == null) {
-      const one = identityOf(p);
-      same.set(key, (is = one != null && one === identityOf(q)));
+      const [one, other] = [identityOf(p), identityOf(q)];
+      is = one != null && one === other;
+      if (one !== undefined && other !== undefined) same.set(key, is);
     }
     return is;
   };

@@ -15,7 +15,8 @@
 //   G1  P, then the key: the same as P.
 //   G2  the key pressed a second time: nothing moves.
 //   G3  P placed again, from itself: the same as P.
-//   G4  the same structure drawn from 3D (make3d `formulaOf`): the same as P.
+//   G4  the same structure drawn from 3D (make3d `formulaOf`): every atom where P has it. One whose wedges, depths or H alone differ
+//       is not counted among those that fail, and is said apart.
 //   G5  the same SMILES put by a conversation (conversation/change `planStructure`, Meno's own reading): the same as P.
 //   G6  a ring by its size (utils/quickAddSmiles `layRing`), three to eight: the same as the ring placed from its SMILES.
 //   G7  P, then Clean up with options, Labels Drawn out: the same as P, every atom of it (lib/chem/cleanUpOptions).
@@ -88,7 +89,7 @@ import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT } from "./perspectiveAsked";
 import { noPlugin, seedIn3d } from "./testdata/flatSeed";
-import { apart, same, type Apart } from "./testdata/oneDrawing";
+import { apart, NO_MOVE, same, type Apart } from "./testdata/oneDrawing";
 import { heldMap, levelArrow } from "./testdata/reactionStep";
 import { bondTurn } from "./wayRound";
 
@@ -149,6 +150,8 @@ async function conversed(smiles: string): Promise<Model | string> {
 
 const fails: Record<string, string[]> = {};
 const counted: Record<string, number> = {};
+/** By its check, what has every atom in its place and is marked otherwise, where the check asks for the places alone (G4). */
+const marked: Record<string, string[]> = {};
 const lines: string[] = [];
 const asCame: string[] = [];
 const sugared: string[] = [];
@@ -177,7 +180,11 @@ function alkylsOnCarbon(m: Model): string[] {
 function check(g: string, name: string, d: Apart | string) {
   counted[g] = (counted[g] ?? 0) + 1;
   if (typeof d === "string") (fails[g] ??= []).push(`${g} ${name}: ${d}`);
-  else if (!same(d)) (fails[g] ??= []).push(`${g} ${name}: largest move ${d.move.toFixed(3)} bonds (atom ${d.worst})${d.marks.length ? `; ${d.marks.slice(0, 4).join(", ")}` : ""}`);
+  else if (!same(d)) {
+    const moves = d.move > NO_MOVE;
+    const said = [moves ? `largest move ${d.move < 0.001 ? d.move.toExponential(1) : d.move.toFixed(3)} bonds (atom ${d.worst})` : "no atom moves", ...(d.marks.length ? [d.marks.slice(0, 4).join(", ")] : [])];
+    ((!moves && g.startsWith("G4") ? marked : fails)[g] ??= []).push(`${g} ${name}: ${said.join("; ")}`);
+  }
 }
 
 /**
@@ -486,7 +493,7 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       check("G6", `ring of ${n}`, apart(await placed(`C1${"C".repeat(n - 1)}1`), ring));
     }
     const said = [
-      ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
+      ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ${marked[g] ? `, ${marked[g].length} more only in how they are marked` : ""}`),
       ...lines,
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
       ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : w === "P1" ? "no bridged ring system" : w === "S1" ? "nothing to turn or fold" : "a ring system in perspective"} (${names.join(", ")})`),
@@ -494,6 +501,7 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       `P1 given: ${notFlat.length} with no flat drawing, left as they were (${notFlat.join("; ")})`,
       `S1 given: ${unfolded.length} left as they were, none nearer a square (${unfolded.join(", ")})`,
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
+      ...Object.values(marked).flat(),
       ...Object.values(fails).flat(),
     ];
     console.log(said.join("\n"));

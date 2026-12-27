@@ -996,8 +996,11 @@ What is left before the editor counts as finished, and in what order, is in
   `chem/keptAsWords.ts`; one from an earlier version's file,
   `chem/groupsSince.ts`, its mark `utils/labelMarks.ts`). A
   structure's identity
-  (`lib/chem/identity`) is worked out in a web worker of its own
-  (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
+  (`lib/chem/identity`: up to many seconds for one of hundreds of atoms with
+  like metals) is worked out in a web worker of its own
+  (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`) - for
+  *Duplicates* on structures drawn, *Number compounds*, and the numbers lit in
+  words, too -, each
   answer kept by the structure's content: on the drawing thread a structure
   not yet answered is worked out in place only where it is small
   (`IN_PLACE_MOST`), and is otherwise pending - a record kept as it stands, a
