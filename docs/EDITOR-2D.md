@@ -1925,9 +1925,13 @@ field, and what it reads a text as, are the same.
   a label's is with an input method on, by the key pressed (`wordsKey`): R
   is r, a capital with Shift, and a digit or a sign that has a key of its
   own is that; one typed with Shift is what the input method gives, and
-  where it says nothing, nothing.
+  where it says nothing, nothing. A sign typed with Option on a Mac, or
+  with AltGr, begins them as any other: by what the key gives, an input
+  method on or not. A label takes its first key by the same rule
+  (`mayWrite`), a letter alone.
   Keys with a meaning of their own keep it: Space, twice for the field;
-  Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or Alt;
+  Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or, but
+  on a Mac, Alt;
   with the pointer on an atom, a letter, which is that atom's label, and
   + and -, its charge; with it on an atom or a bond, 1, 2 and 3 (*Bond
   keys*). A key held down begins words once. Nothing is begun with

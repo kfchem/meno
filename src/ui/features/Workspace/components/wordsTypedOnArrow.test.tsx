@@ -43,6 +43,9 @@ vi.mock("./Labels2D", async () => {
   };
 });
 
+// (a Mac, whose Option gives signs, wherever this runs)
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => ({ ...(await actual<typeof import("../../../../lib/doc/shortcuts")>()), IS_MAC: true }));
+
 extend(THREE as never);
 const acts = (on: boolean) => void ((globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = on);
 
@@ -255,6 +258,14 @@ describe("a letter, a digit or a sign typed with a reaction arrow chosen", () =>
     }
   });
 
+  it("is a sign typed with Option too: the bullet of its key, in the words from the first", async () => {
+    const w = await page();
+    await w.key("\u2022", { altKey: true, code: "Digit8" });
+    await w.keys("HCl");
+    await w.key("Enter");
+    expect(words(w).map((c) => c.text)).toEqual(["\u2022HCl"]);
+  });
+
   it("goes over the words there already, clear of them, as Add text does - never on them, nor on in them", async () => {
     for (const there of [["PCC"], ["K2CO3, Pd(PPh3)4, DMF, H2O, 80 C, 12 h"], ["1) NaH\n2) MeI"], ["PCC", "CH2Cl2"]]) {
       const [w, other] = [await page(), await page()];
@@ -318,10 +329,10 @@ describe("with a reaction arrow chosen, as before", () => {
   };
   const NOTHING = { words: false, label: false, same: true };
 
-  it("Space, Delete, Enter, Escape, the arrow keys, and any key with Ctrl, Cmd or Alt write nothing; nor does a key held and coming again", async () => {
+  it("Space, Delete, Enter, Escape, the arrow keys, and any key with Ctrl or Cmd write nothing; nor does a key held and coming again", async () => {
     const w = await page();
     for (const k of [" ", "Delete", "Backspace", "Enter", "Escape", "Tab", "ArrowLeft", "ArrowUp", "F5", "Shift", "Dead"]) expect(await does(w, k)).toEqual(NOTHING);
-    for (const held of ["ctrlKey", "metaKey", "altKey"]) for (const k of ["c", "1", "+"]) expect(await does(w, k, { [held]: true })).toEqual(NOTHING);
+    for (const held of ["ctrlKey", "metaKey"]) for (const k of ["c", "1", "+"]) for (const altKey of [false, true]) expect(await does(w, k, { [held]: true, altKey })).toEqual(NOTHING);
     expect(await does(w, "r", { repeat: true })).toEqual(NOTHING);
   });
 
