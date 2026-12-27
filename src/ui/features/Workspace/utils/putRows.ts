@@ -64,7 +64,8 @@ export function putPdfs(store: Store, pdfs: Parameters<ReturnType<Store["getStat
   putAbout(store, laid, bare, at, (to) => store.getState().addPdfs(pdfs, to));
 }
 
-type WordsPut = Pick<Caption, "text" | "grid" | "marks" | "width">;
+/** Words, or a table, to be put on the page. */
+export type WordsPut = Pick<Caption, "text" | "grid" | "marks" | "width">;
 
 /** Words, or a table, their middle at `at` (`addCaption`): their id. */
 export function putWords(store: Store, words: WordsPut, at: Pt, unpointed = false): number {

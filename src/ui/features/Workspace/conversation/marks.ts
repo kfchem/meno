@@ -11,7 +11,7 @@
  * stay apart from the arrow they stand by: deleting or moving the arrow alone leaves them, as on the page. The workspace's style is
  * never changed: only single atoms, bonds, arrows and words in the frame are coloured.
  */
-import { arrowsAsLaid, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
+import { arrowsAsLaid, seenArrow, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
 import { setArrowForm as arrowFormSet, type WorkspaceDocument } from "../document";
 import type { ArrowFormPatch, Caption } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -312,6 +312,14 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const y = at?.y;
     if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return no("Give the place as two numbers", 'Say "x" and "y" as read gives places', WORDS_EXAMPLE);
     if (frame && !(x >= frame.x0 && x <= frame.x1 && y >= frame.y0 && y <= frame.y1)) return no("That place lies outside the frame", "Give a place inside it, as read gives places", WORDS_EXAMPLE);
+    // (by the line to one of the heads of an arrow with several: over it or under it there, as words put down by it go - which head, its place says)
+    const branched = page.arrows.filter((a) => s.arrow.includes(a.id) && headsOf(a) > 1);
+    if (branched.length) {
+      const others = (page.captions ?? []).map((c) => ({ ...c, ...halves(wordsSet(c, opts, set)) }));
+      const by = captionPlace({ x, y }, half, branched, opts.fontPx, others, seenArrow(page, opts));
+      const lies = by.arrow == null ? null : captionBox(wordsLaidAmong(page, { id: -1, text, x: by.x, y: by.y, arrow: by.arrow }, opts), opts);
+      if (lies && !onPdf(page, lies) && (!frame || within(lies, frame))) return { ok: true, plan: { text, x: by.x, y: by.y, arrow: by.arrow } };
+    }
     // (the nearest point clear of what is drawn - the frame's edges kept, as walls)
     const there = drawnBoxes(page);
     if (frame) {

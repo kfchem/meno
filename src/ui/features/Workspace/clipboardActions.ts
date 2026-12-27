@@ -1,6 +1,7 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
 import { putAndShown, putPointed } from "./utils/arrivalView";
 import { putPasted, putPictures } from "./utils/putRows";
+import { pastedOver } from "./utils/wordsTyped";
 import type { Box } from "./utils/extent";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -390,7 +391,8 @@ export function useClipboardActions(
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = putPasted(store, words, unpointed ? place : at, unpointed, seen?.());
+            // (with the pointer on a reaction arrow, that arrow's words: utils/wordsTyped)
+            const id = (unpointed ? null : pastedOver(st, words, at)) ?? putPasted(store, words, unpointed ? place : at, unpointed, seen?.());
             st.clearSel();
             st.selectCaptions([id]);
           };

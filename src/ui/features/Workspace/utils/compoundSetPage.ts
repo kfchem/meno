@@ -20,7 +20,7 @@ import { findSet } from "../workflow/flow";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
 import { laidOut, LEAST_W, ROW_MOST } from "../workflow/run";
-import { byPlace, generic, placeKey, regionOf, sameSources, type CompoundRow } from "./compoundSet";
+import { generic, inPdfOrder, placeKey, regionOf, sameSources, type CompoundRow } from "./compoundSet";
 import { isFilled, sameFilled } from "./filledMarks";
 import { noteRoom } from "./figureNotes";
 import { relationsWithin } from "./relations";
@@ -180,7 +180,7 @@ function filledNow(atoms: Model["atoms"], rowOf: ReadonlyMap<number, CompoundRow
  * - each other row is put, its drawing as it was read, a member with its
  *   sources, and its record's lasting id (workflow/entries `memberRecord`);
  * - the rows lie in the PDF's order, by page and then as on the page
- *   (./compoundSet `byPlace`), whatever order its pages were read in, no
+ *   (./compoundSet `inPdfOrder`), whatever order its pages were read in, no
  *   wider than a result set's (`laidOut`) - all of them, while those held lie
  *   as a fill laid them (`laidByFill`); else, and for a conversation's
  *   (`again`), those stay where they are, and the new ones go below, in that
@@ -226,7 +226,8 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
   });
   const before = how.again ? () => false : putBefore(set.compounds?.put ?? []);
   const pdfs = compounds?.pdfs ?? [];
-  const fresh = rows.filter((r) => !had.has(r) && (apart.has(r) || !r.sources.some(before))).sort((a, b) => byPlace(a.sources, b.sources, pdfs));
+  const unsorted = rows.filter((r) => !had.has(r) && (apart.has(r) || !r.sources.some(before)));
+  const fresh = inPdfOrder(unsorted.map((r) => r.sources), pdfs).map((k) => unsorted[k]);
   const takenOut = rows.some((r) => !had.has(r) && !fresh.includes(r));
   const rowOfAtom = new Map(members.flatMap((m, k) => ("structure" in m && rowsOf[k].length === 1 ? m.structure.map((a) => [a, rowsOf[k][0]] as const) : [])));
   const atoms = filledNow(doc.model.atoms, rowOfAtom);
@@ -313,7 +314,7 @@ function laidByFill(doc: WorkspaceDocument, set: WorkflowSet): Lain | null {
 function laidInOrder(doc: WorkspaceDocument, set: WorkflowSet, lain: Lain, sources: readonly (readonly CompoundSource[])[], fresh: readonly Box[], pdfs: readonly string[]): { order: number[]; moved: ReadonlyMap<number, { x: number; y: number }>; at: { x: number; y: number }[] } | null {
   const held = lain.rows.length;
   const boxes = [...lain.rows.map((r) => r.box), ...fresh];
-  const order = boxes.map((_, k) => k).sort((a, b) => byPlace(sources[a], sources[b], pdfs) || a - b);
+  const order = inPdfOrder(sources, pdfs);
   const lay = laidOut(order.map((k) => ({ ...boxes[k], chip: 0 })), LEAST_W, Math.max(lain.most, ...fresh.map((b) => b.x1 - b.x0)));
   const by: { x: number; y: number }[] = [];
   order.forEach((k, i) => (by[k] = { x: lain.at.x + lay.at[i].x, y: lain.at.y + lay.at[i].y }));

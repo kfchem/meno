@@ -57,6 +57,9 @@ function structuresWithin(model: Model, box: Box): Set<number> {
   return new Set([...inside].filter((id) => !partly.has(id)));
 }
 
+/** The atoms brackets are round: those they follow, or the structures lying whole within them. */
+export const atomsIn = (s: Shape, model: Model): ReadonlySet<number> => (s.around ? new Set(s.around) : structuresWithin(model, s));
+
 const isWhole = (model: Model, ids: ReadonlySet<number>): boolean => ids.size > 0 && withTheirStructures(model.bonds, ids).size === ids.size;
 
 /** What brackets say of what they are round. */
@@ -85,7 +88,7 @@ export function bracketsSaid(shapes: readonly Shape[] | undefined, model: Model)
   for (const s of shapes) {
     if (s.kind !== "brackets") continue;
     if (s.word) words.set(s.id, s.word);
-    const ids = s.around ? new Set(s.around) : structuresWithin(model, s);
+    const ids = atomsIn(s, model);
     // (a part of a structure has no charge of its own to show)
     if (!isWhole(model, ids)) continue;
     const said = s.word == null ? undefined : chargeSaid(s.word);

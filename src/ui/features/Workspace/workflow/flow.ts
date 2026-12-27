@@ -6,13 +6,15 @@
 import { amendedState, amendsOf } from "../../../../lib/doc/document";
 import type { PairsTaken } from "../../../../lib/fileForms";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/cleanUp";
+import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
-import { compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
-import type { Property } from "../../../../lib/entry";
+import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import type { Property, ReadAnew } from "../../../../lib/entry";
+import type { HeldAnew } from "../utils/valuesReadAnew";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
@@ -553,19 +555,67 @@ function keyTexts(m: Molecule3D): readonly string[] {
  * what comes into it still. Such a file's keys say nothing of which face of a ring a metal is on (entries `drawnKey`). Nor did a run keep
  * what its structures drawn were (`StepRan.on`): where what comes in is what it ran on, they are what comes in now, and are kept, so
  * that it is done still where they are only drawn another way, as Clean up draws them. None kept with a run that failed (model `setRan`).
+ * `readBefore`: version 0.1.37 or one before it wrote the file: a run that was handed a structure this Meno reads otherwise, or a value of
+ * one, says which (`StepRan.anew`), and has changed (`stateOf`); it gives those its sets hold off the page.
  * `electrons`: the atoms of the page whose unpaired electron was taken off as the file was read, which its keys were made with; `pairs`: its
  * bonds made pairs lent to a metal then, which were plain in them.
  */
-export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string, electrons: readonly number[] = [], pairs?: PairsTaken): Flow["steps"] {
-  const then = electrons.length || pairs ? asFiled(doc, new Set(electrons), pairs) : doc;
+export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string, electrons: readonly number[] = [], pairs?: PairsTaken, readBefore?: HeldAnew): Flow["steps"] {
+  // (its keys were made with nothing said of its values)
+  const page = readBefore ? valuesUnsaid(doc) : doc;
+  const then = electrons.length || pairs ? asFiled(page, new Set(electrons), pairs) : page;
+  // (those held off the page by their atoms, which no list of what comes in makes anew: a set with one left out as it was read tells none)
+  const held = new Map((doc.sets ?? []).flatMap((s) => (readBefore?.get(s.id)?.length === s.drawnCollection?.length ? (s.drawnCollection ?? []).flatMap((m, i) => (readBefore?.get(s.id)?.[i] ? [[m.atoms, readBefore.get(s.id)![i]!] as const] : [])) : [])));
   return doc.steps?.map((step) => {
     const { ran, running } = step;
     if (!ran && !running) return step;
-    const [was, now] = [inputKey(then, step, by(step), false), inputKey(doc, step, by(step))];
+    const [was, now] = [inputKey(then, step, by(step), false), inputKey(page, step, by(step))];
+    const anew = readBefore ? ranAnew(doc, then, step, by(step), held) : [];
+    if (anew.length) return withAnew(step, anew, [was, now]);
     const on = ran?.ok && !ran.on && (ran.input === was || ran.input === now) ? ranOn(doc, step, by(step)) : undefined;
     if (was === now && !on) return step;
     return { ...step, ...(ran && (on || ran.input === was) ? { ran: { ...ran, input: now, ...(on ? { on } : {}) } } : {}), ...(running?.input === was ? { running: { ...running, input: now } } : {}) };
   });
+}
+
+/** `doc` with nothing said of how the structures its values were worked out of are read (lib/entry `Property.anew`); `doc` itself where nothing is. */
+function valuesUnsaid(doc: Flow): Flow {
+  let any = false;
+  const unsaid = <T extends { record?: DrawnRecord }>(of: T): T => {
+    if (!of.record?.properties || !anewOf(of.record)) return of;
+    any = true;
+    return { ...of, record: { ...of.record, properties: Object.fromEntries(Object.entries(of.record.properties).map(([name, { anew: _anew, ...p }]) => [name, p])) } };
+  };
+  const sets = doc.sets?.map((s) => ({
+    ...s,
+    ...(s.members ? { members: s.members.map((m) => ("structure" in m ? unsaid(m) : m)) } : {}),
+    ...(s.drawnCollection ? { drawnCollection: s.drawnCollection.map(unsaid) } : {}),
+  }));
+  return any ? { ...doc, sets } : doc;
+}
+
+/** The steps of Meno's own that are of a structure's hydrogens and bonds, as a plugin's are: the rest compare structures, or pass them on. */
+const READS_DRAWN: ReadonlySet<WorkflowStep["kind"]> = new Set(["check-structures", "stereoisomers"]);
+
+/** Which of the structures that come into a step it had read otherwise than they are now - `then`, the page as its file had it - or have a value of such a reading on them, by their places among them. */
+function ranAnew(doc: Flow, then: Flow, step: WorkflowStep, by: string, heldAnew: ReadonlyMap<Model["atoms"], ReadAnew>): RanAnew[] {
+  const reads = by !== "meno" || READS_DRAWN.has(step.kind);
+  const ports = inputsFor(step.kind, by);
+  const inputs = (ports.length > 1 ? ports.map((p) => inputOf(doc, step.id, p.id)) : [inputOf(doc, step.id)]).flatMap((x) => x ?? []);
+  const came = inputs.flatMap(({ structures, records, held = [] }) => [
+    ...structures.map((ids, i) => ({ record: records[i], read: () => readAnew(partOf(doc.model, new Set(ids)), partOf(then.model, new Set(ids))) })),
+    ...held.map((m) => ({ record: m.record, read: () => heldAnew.get(m.atoms) })),
+  ]);
+  return came.flatMap(({ record, read }, i) => {
+    const anew = (reads ? read() : null) ?? anewOf(record);
+    return anew ? [{ structure: i + 1, ...anew }] : [];
+  });
+}
+
+/** `step` with each of its runs that is of what comes into it still - its key one of `keys` - and did what it was asked said to be of structures read otherwise now. */
+function withAnew(step: WorkflowStep, anew: RanAnew[], keys: readonly string[]): WorkflowStep {
+  const said = <R extends StepRan>(ran: R): R => (ran.ok && keys.includes(ran.input) ? { ...ran, anew } : ran);
+  return { ...step, ...(step.ran ? { ran: said(step.ran) } : {}), ...(step.runs ? { runs: step.runs.map(said) } : {}) };
 }
 
 /** `doc` with an unpaired electron marked on each atom of `electrons` and the bonds of `pairs` plain ones, the record of a structure with one of them of it as it is so. */
@@ -814,7 +864,7 @@ export function onlyStoppedSince(then: WorkspaceDocument, now: WorkspaceDocument
 /**
  * What a step's card says it is: nothing coming in; ready to run; its jobs
  * waiting or running; done, failed or stopped - or changed since, in what
- * comes in, its options or who does it.
+ * comes in, its options or who does it, or in how Meno reads what came in.
  */
 export type StepState = "no-input" | "ready" | "waiting" | "running" | "done" | "failed" | "stopped" | "changed";
 
@@ -827,6 +877,8 @@ export function stateOf(doc: Flow, step: WorkflowStep, by: string): StepState {
   // (what comes from a step not run yet, or run since, has changed)
   if (!into) return "changed";
   if (!ranOnStill(doc, step, by, step.ran)) return "changed";
+  // (what came in is as it was, but an earlier version, which ran it, read some of it otherwise)
+  if (step.ran.anew) return "changed";
   return step.ran.ok ? "done" : step.ran.stopped ? "stopped" : "failed";
 }
 

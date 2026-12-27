@@ -686,6 +686,11 @@ unit*.)
   out anew, and gone with the last of it. Dragged by their line, moved with
   the arrow keys or sized by a corner, they stay as they are put, and follow
   nothing. Deleted, they take nothing with them.
+- **They come and go with it.** Put down, deleted, undone or done again in
+  one step with all they are round, they grow and shrink with it, as strong
+  as it in every frame, about the middle of its atoms, what is written at
+  them too (`utils/bracketsOnWay`; docs/LOOK.md, *Motion*). Brackets that
+  stay as what is in them goes, or stood there before it came, do not move.
 - **The word at the upper right** (*At the corner* in their menu, or a click
   on it): a double dagger, a charge, nothing, or a word typed. A double
   dagger and a word are as large as the drawing's labels, a charge as small

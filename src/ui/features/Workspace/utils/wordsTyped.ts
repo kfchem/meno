@@ -4,7 +4,7 @@
  * so is a group's ion with nothing it is bonded to, NMe3+.
  * Read beside what else the text is, by the readers a pasted text is read by (chem/fromClipboard), so that a reagent's words stay words.
  */
-import { wordsLines } from "../../../../lib/chem/arrowBranches";
+import { headBy, headLines, wordsLines } from "../../../../lib/chem/arrowBranches";
 import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
 import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
@@ -17,10 +17,11 @@ import { wholeByName } from "../chem/resolve";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { FieldReading, WordsReading, WordsTyped } from "../quickAddSmiles";
 import { selectedOf } from "../store/slices/selectionSlice";
-import type { Arrow, EditorState } from "../store/types";
+import type { Arrow, Caption, EditorState } from "../store/types";
 import { seenArrow } from "./arrowWords";
 import { plainlyNoSmiles, UNIT } from "./looksLikeSmiles";
-import { putWords } from "./putRows";
+import { pastedLines } from "./pastedLines";
+import { putWords, type WordsPut } from "./putRows";
 import { readsAsName } from "./readsAsName";
 import { placeOver } from "./stepPutIn";
 
@@ -33,9 +34,29 @@ export function arrowAimed(st: EditorState, on: Pt | null): number | undefined {
     const [id] = st.selArrows;
     if (st.arrows.some((a) => a.id === id)) return id;
   }
-  // (a thing chosen, or an atom or bond under the pointer, is what is meant)
-  if (!on || selectedOf(st).any || st.hovered.atomId != null || st.hovered.bondId != null) return undefined;
+  // (a thing chosen is what is meant)
+  return !on || selectedOf(st).any ? undefined : arrowUnder(st, on);
+}
+
+/** The arrow the pointer is on, at `on` of the page: none, with an atom or a bond under it. */
+function arrowUnder(st: EditorState, on: Pt): number | undefined {
+  if (st.hovered.atomId != null || st.hovered.bondId != null) return undefined;
   return st.arrows.find((a) => a.id === st.hoveredArrow)?.id ?? placeOver(st, on)?.arrow.id;
+}
+
+/** The arrow `a` as it is drawn, with its words (./arrowWords). */
+const drawnSo = (st: EditorState, a: Arrow): Arrow => seenArrow(st, editorLayoutOptions(styleOf(st.docStyle)))(a);
+
+/**
+ * Which of its heads words put down for the arrow `id` are for (lib/chem/arrowBranches `headBy`): the one on whose own line the pointer is
+ * (`on`, its place on the page), else the one whose line was clicked last (`clickedHead`). Null for the shaft they
+ * share, and for an arrow with one head.
+ */
+export function headAimed(st: EditorState, id: number, on: Pt | null): number | null {
+  const a = st.arrows.find((x) => x.id === id);
+  if (!a) return null;
+  if (on && arrowUnder(st, on) === id) return headBy(drawnSo(st, a), on);
+  return st.clickedHead?.arrow === id ? st.clickedHead.head : null;
 }
 
 /** A number and its unit written apart, or with a degree sign: 80 C, 5 mol %, 0 °C. */
@@ -63,10 +84,9 @@ export function ionOfGroup(text: string): boolean {
 /** Whether what a text reads as besides words comes before them, over an arrow: a SMILES and nothing else - a step to put in there -, or what the chemist named themselves: a template, a part of an entry, an orbital. */
 const beforeWords = (others: readonly FieldReading[]): boolean => others.length > 0 && (others.every((r) => r.as === "smiles") || ["template", "part", "orbital"].includes(others[0].as));
 
-/** The point just over the line an arrow's words go by - of several, the one nearest `by` -: words put down there are that arrow's, over it (lib/chem/captions `captionPlace`). */
-export function justOver(a: Arrow, by?: Pt): Pt {
-  const off = (l: Pt) => (by ? Math.hypot(l.x - by.x, l.y - by.y) : 0);
-  const line = wordsLines(a).reduce((best, l) => (off(l) < off(best) ? l : best));
+/** The point just over the line the words of an arrow, as it is drawn, go by - of several heads, the line of `head`, or the shaft's -: words put down there are that arrow's, over it (lib/chem/captions `captionPlace`). */
+export function justOver(a: Arrow, head: number | null = null): Pt {
+  const line = headLines(a).find((l) => l.head === head)?.line ?? wordsLines(a)[0];
   // (over it: the side up the page - an upright arrow's left)
   const [nx, ny] = [-Math.sin(line.angle), Math.cos(line.angle)];
   const up = ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx < 0) ? 1e-3 : -1e-3;
@@ -86,24 +106,39 @@ export function putDownWords(store: Store, asked: EditorState["quickAdd"], r: Wo
   const arrow = st.arrows.find((a) => a.id === asked.arrow);
   if (asked.arrow != null && !arrow) return false;
   st.setQuickAdd(null);
-  const id = arrow ? overArrow(st, arrow, text, asked.over) : putWords(store, { text }, asked.aim && "at" in asked.aim ? asked.aim.at : asked.at);
+  const id = arrow ? overArrow(st, arrow, { text }, asked.head) : putWords(store, { text }, asked.aim && "at" in asked.aim ? asked.aim.at : asked.at);
   const now = store.getState();
   now.clearSel();
   now.selectCaptions([id]);
   return true;
 }
 
-/** Words put over the arrow `a`: their id. */
-function overArrow(st: EditorState, a: Arrow, text: string, by?: Pt): number {
+/** Where words are opened to be typed over the arrow `a`, over the line of its head the point `by` is by (`headBy`). */
+export const openedOver = (st: EditorState, a: Arrow, by: Pt): Pt => justOver(drawnSo(st, a), headBy(drawnSo(st, a), by));
+
+/** Words pasted with the pointer on an arrow, at `at` of the page: over it, as words typed for it are, and their id; null on none, of a table, and of words with a line wider than a page has room for (./pastedLines). */
+export function pastedOver(st: EditorState, words: WordsPut, at: Pt): number | null {
+  const id = arrowUnder(st, at);
+  const arrow = st.arrows.find((a) => a.id === id);
+  return !arrow || words.grid || words.width || pastedLines(st, words.text, at) ? null : overArrow(st, arrow, words, headAimed(st, arrow.id, at));
+}
+
+/** Words put over the arrow `a`, over the line of its head `head`: their id. */
+function overArrow(st: EditorState, a: Arrow, words: Pick<WordsPut, "text" | "marks">, head?: number | null): number {
+  const at = placeBy(st, words, justOver(drawnSo(st, a), head), [a]);
+  return st.addCaption(words.text, at.x, at.y, at.arrow, undefined, undefined, undefined, words.marks ? { marks: words.marks } : undefined);
+}
+
+/** Where words not on the page yet, let go at `at`, are put by a reaction arrow whose words they are then - of several heads, by the line of the one they are let go by -; `arrow` undefined, by none: where they were let go (lib/chem/captions `captionPlace`). */
+export function placeBy(st: EditorState, words: Pick<Caption, "text" | "marks" | "width" | "align">, at: Pt, arrows: readonly Arrow[] = st.arrows): ReturnType<typeof captionPlace> {
   const opts = editorLayoutOptions(styleOf(st.docStyle));
   const set = labelSetOf(opts);
-  const half = wordsSet({ text, x: 0, y: 0 }, opts, set);
+  const half = wordsSet({ ...words, x: 0, y: 0 }, opts, set);
   const others = st.captions.map((c) => {
     const { halfW, halfH } = wordsSet(c, opts, set);
     return { ...c, halfW, halfH };
   });
-  const at = captionPlace(justOver(a, by), { w: half.halfW, h: half.halfH }, [a], opts.fontPx, others, seenArrow(st, opts));
-  return st.addCaption(text, at.x, at.y, at.arrow);
+  return captionPlace(at, { w: half.halfW, h: half.halfH }, arrows, opts.fontPx, others, seenArrow(st, opts));
 }
 
 /** What Quick Add's field does with a text as words (../quickAddSmiles `WordsTyped`), for the Quick Add it is typed in (`asked`); undefined, where it is for an atom or a bond, takes a wire's step, or was opened with words of the page to be drawn. */

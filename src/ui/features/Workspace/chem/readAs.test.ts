@@ -37,6 +37,9 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
   // (a file's drawing before it is on the page, each of its atoms an element: which of its bonds are a metal's, for its size - computeScaleForMols)
   "utils/importers.ts": 2,
+  // (whether a structure can be read otherwise at all, by a label or a metal in it - a held group counts by its name; and the atoms made
+  //  through readIn, which of them a metal's bond goes to: mayBeReadAnew, hydrogensThen)
+  "ui/features/Workspace/chem/readSince.ts": 2,
   // (a conformer's own atoms, each an element - a molecule in 3D holds no label: which of its centres a metal's rings are round - MirrorImages)
   "ui/features/Workspace/workflow/mirrorImage.ts": 1,
 };
@@ -50,6 +53,8 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/chem/cleanUp.ts": 1,
   // (the element read out of a label of one element and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 1,
+  // (the atoms made through readIn, each label's taken for none: hydrogensThen)
+  "ui/features/Workspace/chem/readSince.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
   // (a text typed in the field that `readLabel` reads as an element with its charge, an ion alone: elementIon)

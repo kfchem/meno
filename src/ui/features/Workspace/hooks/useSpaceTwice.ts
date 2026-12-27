@@ -6,7 +6,7 @@ import { heardTwice, pageHasKeys, type Twice } from "../utils/spaceTwice";
 import { entryAimed } from "../utils/entryTyped";
 import { fieldAimOf } from "../utils/fieldAim";
 import { placeOver } from "../utils/stepPutIn";
-import { arrowAimed } from "../utils/wordsTyped";
+import { arrowAimed, headAimed } from "../utils/wordsTyped";
 
 /** What the page is asked of to open the field: the canvas, where a point on the screen is on the page, and whether a menu or a card of its own is open. */
 export type SpaceTwicePage = {
@@ -29,7 +29,7 @@ export function pageFree(s: EditorState): boolean {
  * Quick Add as Space pressed twice opens it: its field in the middle of what of the canvas (`r`, its rectangle on the screen) the column
  * leaves seen, what it is aimed at read with the `pointer` where that is on the page seen there. Over a reaction arrow's line, a whole
  * compound typed is a step put in there (`over`: utils/stepPutIn), the field in the middle all the same; and on an arrow, or with one
- * selected alone, words typed are its words (`arrow`: utils/wordsTyped). Null, with no page seen.
+ * selected alone, words typed are its words (`arrow`, and of which of its heads, `head`: utils/wordsTyped). Null, with no page seen.
  */
 export function openedBySpace(st: EditorState, r: Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height"> | undefined, toWorld: SpaceTwicePage["toWorld"], pointer: { x: number; y: number } | null): NonNullable<EditorState["quickAdd"]> | null {
   if (!r || !(r.width > 0) || !(r.height > 0)) return null;
@@ -43,7 +43,7 @@ export function openedBySpace(st: EditorState, r: Pick<DOMRect, "left" | "right"
   const aim = arrow != null ? (on ? { at: on } : undefined) : fieldAimOf(st, on);
   const entry = entryAimed(st, aim);
   const over = on && placeOver(st, on) ? on : null;
-  return { at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}), ...(entry ? { entry } : {}), ...(over ? { over } : {}), ...(arrow != null ? { arrow } : {}) };
+  return { at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}), ...(entry ? { entry } : {}), ...(over ? { over } : {}), ...(arrow != null ? { arrow, head: headAimed(st, arrow, on) } : {}) };
 }
 
 /**

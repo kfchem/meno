@@ -12,6 +12,8 @@ import { quietSaid } from "../../../../lib/jobs";
 import { secondsFrom } from "../../../controls/seconds";
 import { clock } from "./programs";
 import type { StepState } from "./flow";
+import type { RanAnew } from "../store/types";
+import { anewSaid } from "../../../../lib/entry";
 
 /** How a step's jobs are getting on: where they wait, their place among those waiting; where they run, since when, how many of how many have ended, and how many minutes the quietest has written nothing, where past what Settings says (lib/jobs `quietFor`). */
 export type RunPlace = { place?: number; since?: number; ended: number; total: number; quiet?: number };
@@ -23,12 +25,20 @@ export type CardState = {
   /** How long it has run, where `text` says it, as its first words: since when, and those words as they are in `text` - gone on with by the second (pageGl/RunningClocks). */
   clock?: { since: number; words: string };
   tone: "quiet" | "base" | "attention";
-  /** Why it failed, or why it cannot run: said in the mark beside the card's top right corner, its state's line kept short. */
+  /** Why it failed, or why it cannot run, or what of its input Meno reads otherwise since: said in the mark beside the card's top right corner, its state's line kept short. */
   why?: string;
 };
 
 /** What a step's card says where it would say *Ready*, but cannot run: why, in its mark (`CardState` `why`). */
 export const CANNOT_RUN = "Cannot run";
+
+/** How many structures read otherwise a card's mark names, before it says how many more. */
+const ANEW_NAMED = 3;
+/** Which of the structures a step ran on an earlier version read otherwise, a line for each: "Structure 2 is read as C10H10Fe now, C10H12Fe then". */
+export function ranAnewSaid(anew: readonly RanAnew[]): string {
+  const more = anew.length - ANEW_NAMED;
+  return [...anew.slice(0, ANEW_NAMED).map((x) => `Structure ${x.structure} is read ${anewSaid(x)}`), ...(more > 0 ? [`and ${more} more`] : [])].join("\n");
+}
 
 /** How long a step has run, on its card, `seconds` gone. */
 export const runningFor = (seconds: number) => `Running ${clock(seconds * 1000)}`;
@@ -43,10 +53,11 @@ export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "t
  * Ready would be, and that, why. Failed, *Failed*, and what its run said,
  * why. With nothing brought in - stopped, failed, or an earlier run shown
  * again whose results are not to be had -, whose results stand under it
- * (`from`: earlierRuns `resultsFrom`), after it.
+ * (`from`: earlierRuns `resultsFrom`), after it. Changed as an earlier
+ * version read what came in otherwise (`anew`: `StepRan.anew`), which.
  */
-export function cardState(state: StepState, said: string | undefined, run: RunPlace | undefined, now: number, missing?: string, from?: string): CardState {
-  if (missing && (state === "ready" || state === "changed")) return { icon: "failed", text: CANNOT_RUN, tone: "quiet", why: missing };
+export function cardState(state: StepState, said: string | undefined, run: RunPlace | undefined, now: number, missing?: string, from?: string, anew?: readonly RanAnew[]): CardState {
+  if (missing && (state === "ready" || state === "changed")) return { icon: "failed", text: CANNOT_RUN, tone: "quiet", why: [missing, ...(state === "changed" && anew?.length ? [ranAnewSaid(anew)] : [])].join("\n") };
   const standing = from ? ` \u00b7 ${from}` : "";
   switch (state) {
     case "no-input":
@@ -73,7 +84,7 @@ export function cardState(state: StepState, said: string | undefined, run: RunPl
     case "failed":
       return { icon: "failed", text: `Failed${standing}`, tone: "attention", ...(said ? { why: said } : {}) };
     case "changed":
-      return { icon: "running", text: "Changed · run again", tone: "quiet" };
+      return { icon: "running", text: "Changed · run again", tone: "quiet", ...(anew?.length ? { why: ranAnewSaid(anew) } : {}) };
   }
 }
 

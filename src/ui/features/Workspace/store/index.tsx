@@ -41,6 +41,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
+import { bracketsBrought, bracketsLeft } from "../utils/bracketsOnWay";
 import { NONE_BROUGHT, arrowsLeft, bringingNow, broughtWith, captionsLeft, leftNow, plusesLeft, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
@@ -255,6 +256,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
     hoveredArrow: overArrow,
     // (of one with as many heads as it had)
     hoveredHead: overArrow != null && branchesOf(now.arrows, overArrow) === branchesOf(prev.arrows, overArrow) ? prev.hoveredHead : null,
+    clickedHead: prev.clickedHead && branchesOf(now.arrows, prev.clickedHead.arrow) === branchesOf(prev.arrows, prev.clickedHead.arrow) ? prev.clickedHead : null,
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
     hoveredCaption: overWords,
     // (while its words read as they did, its letters in the same places)
@@ -313,10 +315,11 @@ export function connectStoreToDocument(
       const left = change === "edit" || through ? leftNow(prev.leaving, prev.model, mirrored.model, at, prev.appeared, prev.sel, through) : prev.leaving;
       const ringed = ringsLeft(left, prev.leaving, { circles: prev.aromaticRings, fills: prev.ringFills }, { circles: mirrored.aromaticRings, fills: mirrored.ringFills });
       const related = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
-      const leaving = captionsLeft(plusesLeft(arrowsLeft(related, prev.leaving, prev.arrows, mirrored.arrows), prev.leaving, prev.pluses, mirrored.pluses), prev.leaving, prev.captions, mirrored.captions);
+      const bracketed = bracketsLeft(related, prev.leaving, prev, mirrored.shapes);
+      const leaving = captionsLeft(plusesLeft(arrowsLeft(bracketed, prev.leaving, prev.arrows, mirrored.arrows), prev.leaving, prev.pluses, mirrored.pluses), prev.leaving, prev.captions, mirrored.captions);
       const appeared = through ? returnedNow(prev.appeared, prev.model, mirrored.model, at) : prev.appeared;
       // (what came with a structure, coming into view as it does; nothing of a file opened)
-      const brought = change === "reset" ? NONE_BROUGHT : broughtWith(prev.brought, prev, mirrored);
+      const brought = change === "reset" ? NONE_BROUGHT : bracketsBrought(broughtWith(prev.brought, prev, mirrored), prev, mirrored);
       // (the slides a talk is given from, by their place in it: print frames not among them)
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
@@ -496,6 +499,7 @@ export function createEditorStore(
     copied3d: null,
     hoveredArrow: null,
     hoveredHead: null,
+    clickedHead: null,
     hoveredPush: null,
     hoveredPushGrip: null,
     pushDraw: null,

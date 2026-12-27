@@ -21,7 +21,7 @@ import { drawingSvg } from "../fileActions";
 import { changeTable } from "../utils/tableMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
-import { useTextMenu } from "../../TextEditor/textMenu";
+import { runTextMenu, useTextMenu, wordsTarget } from "../../TextEditor/textMenu";
 import CaptionTyping2D from "./CaptionTyping2D";
 import Captions2D from "./Captions2D";
 import { heard } from "./pressHeld";
@@ -88,6 +88,12 @@ function nothingDrawn(dom: Part): object {
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const ROWS = [["entry", "Ar", "yield (%)"], ["1", "Ph", "92"], ["2", "4-MeOC6H4", "88"]];
+
+/** Every cell selected, as the keys to the table's start, and with Shift to its end, select them. */
+const wholeTable = (ed: WordsEditor) => {
+  ed.command({ kind: "move", unit: "all", dir: -1, extend: false }, true);
+  ed.command({ kind: "move", unit: "all", dir: 1, extend: true }, true);
+};
 
 /** A page with a table of `rows` at (2, 1). */
 async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
@@ -687,12 +693,30 @@ describe("a table typed in", () => {
     expect(p.table().text).toBe("a\tb\nc\td");
   });
 
+  it("has what is in the cell written selected by Select all, by the key and by the words' menu, and only that typed over", async () => {
+    for (const by of ["key", "menu"]) {
+      const p = await opened();
+      await p.press("Tab", { shiftKey: true });
+      await p.type("two words");
+      if (by === "key") await act(async () => p.ed.command({ kind: "selectAll" }, true));
+      else await runTextMenu("selectAll", wordsTarget(p.ed, () => null));
+      expect(p.ed.selectedText()).toBe("two words");
+      await p.type("e");
+      expect(p.ed.text).toBe("a\tb\ne\td");
+      // (with several cells selected, the caret's; again, no more)
+      await act(async () => (wholeTable(p.ed), p.ed.command({ kind: "selectAll" }, true), p.ed.command({ kind: "selectAll" }, true)));
+      expect(p.ed.selectedText()).toBe("d");
+      await p.erase(-1);
+      expect(p.ed.text).toBe("a\tb\ne\t");
+    }
+  });
+
   it("keeps its cells apart whatever is deleted or put in, and lets an empty row go", async () => {
     const p = await opened();
     await p.caret(2);
     await p.erase(-1);
     expect(p.ed.text).toBe("a\tb\nc\td");
-    await act(async () => p.ed.command({ kind: "selectAll" } as never, true));
+    await act(async () => wholeTable(p.ed));
     await p.type("x\ty\nz");
     expect(p.ed.text).toBe("x y\u2028z\t\n\t");
     await p.caret(p.ed.text.length - 1);
@@ -741,7 +765,7 @@ describe("a table typed in", () => {
     expect(corner().y).toBeCloseTo(was.y, 6);
     await act(async () => p.st().setCaptionEdit({ id: p.id, at: { x: 2, y: 1 } }));
     const { ed } = p.field();
-    await act(async () => (ed.command({ kind: "selectAll" } as never, true), ed.replaceSelection("")));
+    await act(async () => (wholeTable(ed), ed.replaceSelection("")));
     await p.keep();
     expect(p.st().captions).toEqual([]);
   });
@@ -776,7 +800,7 @@ describe("a table typed in", () => {
     // (typed over from another cell on: all of that is let go with it)
     const all = await opened();
     await all.type("e");
-    await act(async () => all.ed.command({ kind: "selectAll" } as never, true));
+    await act(async () => wholeTable(all.ed));
     await all.type("z");
     await all.type("z");
     await letGo(all);

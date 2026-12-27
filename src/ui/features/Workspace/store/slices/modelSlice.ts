@@ -1020,7 +1020,7 @@ export const createModelSlice = (
       const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
       // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
       const all = slideStepsSettled(picturesOfEntries(settled), withSlides);
-      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf, ws.electronsTaken, ws.pairsTaken) } : all;
+      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf, ws.electronsTaken, ws.pairsTaken, ws.readBefore) } : all;
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);

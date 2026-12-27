@@ -69,6 +69,8 @@ describe("a figure's structures, waited for", () => {
     await answer(true);
     expect((await read)?.labels.map((l) => l.label)).toEqual(["7"]);
     expect(labelPlaces("e", "7").map((p) => [p.page, p.figure])).toEqual([[0, FIG[0]]]);
+    // (and where its structure is drawn, which the PDF's order goes by)
+    expect(labelPlaces("e", "7")[0].drawn).toEqual((await read)!.structures[0].box);
   });
 });
 

@@ -47,7 +47,8 @@ import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
-import { arrowEnds } from "../../../../lib/chem/reactionScheme";
+import { writtenAlong } from "../../../../lib/chem/arrowSides";
+import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { constitutionKey } from "../../../../lib/chem/identity";
 import { elementBeside } from "../../../../lib/chem/labelOnBonds";
@@ -70,6 +71,7 @@ import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } fro
 import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutMoved, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
+import { reactionOf } from "./atomMap";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 import { ionsBeside, setsTogether } from "./ionsBeside";
 import { clearOfEachOther, type Stood } from "./keptClear";
@@ -1852,7 +1854,9 @@ export async function cleanUp(
     }
     for (const { part } of pairs) stood.push({ was: [part], now: [part], stays: true });
     const asOne = new Set(stood.flatMap((u) => u.was.flatMap((m) => m.atoms.map((a) => a.id))));
-    const others = stood.length > 1 ? structuresApart(atTrueSize(there)).filter((m) => !m.atoms.some((a) => asOne.has(a.id))) : [];
+    // (the page's other structures stay, and one cleaned up by itself stays clear of them - at an arrow, along its row)
+    const others = structuresApart(atTrueSize(there)).filter((m) => !m.atoms.some((a) => asOne.has(a.id)));
+    if (stood.length === 1 && others.length && !stood[0].stays) Object.assign(stood[0], rowOf(there, store.getState(), asOne));
     const aside = yield* clearOfEachOther(stood, others, [...store.getState().arrows.map((a) => [arrowEnds(a).from, arrowEnds(a).to] as const), ...store.getState().pluses.map((p) => [p, p] as const)], style);
     units.forEach((unit, u) => {
       const by = aside[u];
@@ -1904,6 +1908,29 @@ export async function cleanUp(
 }
 
 export { CleanUpStopped, CleanUpSuperseded, type CleanUpPage } from "./meanwhile";
+
+/**
+ * Along what a structure cleaned up by itself, its atoms `ids`, may be moved aside (chem/keptClear `Stood`): anywhere, one at no arrow; one
+ * on a side of a reaction arrow, or written over it, along that arrow alone, so that it stays in its row; one at arrows that go two ways,
+ * nowhere (`stays`).
+ */
+function rowOf(model: Model, page: Pick<EditorState, "arrows" | "pluses"> & Partial<Pick<EditorState, "cycles">>, ids: ReadonlySet<number>): Pick<Stood, "along" | "stays"> {
+  const ways = page.arrows.filter(betweenStructures).flatMap((arrow) => {
+    const { reactants, products } = reactionOf(model, arrow, page.pluses, page.arrows, page.cycles);
+    const sides = [...reactants, ...products];
+    const over = writtenAlong(model, arrow, page.pluses, new Set(sides.flat()), page.cycles);
+    if (![...sides, ...over.map((o) => o.ids)].some((s) => s.some((id) => ids.has(id)))) return [];
+    const { from, to } = arrowEnds(arrow);
+    const long = ownMath.hypot(to.x - from.x, to.y - from.y);
+    return long > 0 ? [{ x: (to.x - from.x) / long, y: (to.y - from.y) / long }] : [];
+  });
+  if (!ways.length) return {};
+  const [along] = ways;
+  return ways.every((w) => Math.abs(w.x * along.y - w.y * along.x) < SAME_ROW) ? { along } : { stays: true };
+}
+
+/** Two arrows go along one row where the one is turned from the other by less than this, as the sine of it: some five degrees. */
+const SAME_ROW = 0.09;
 
 /** What of the drawing the page's arrows, orbitals, filled and circled rings, marks and atom maps name (./tiedTo `tiedOn`), and of its H's drawn as atoms those they refer to (`hydrogensReferredTo`), one a map was made of among them. */
 export function tiesOf(page: Pick<EditorState, "model" | "relations" | "arrows" | "structureMaps" | "ringFills" | "aromaticRings">): { referred: Set<number>; tied: Tied } {

@@ -2553,9 +2553,15 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
     }
     return parts.length ? parts : [s];
   });
-  for (const s of ownChains) {
+  // (a part of a fatty acid's chain beside a double bond that steps it is read without the bond next to that, which may be the one that
+  // makes the step; but one that runs on through the acid's carbon into its O is read whole)
+  const alone = acidAlone(g, s);
+  const stepping = new Set(alone?.steps.flatMap((i) => [alone.chain[i], alone.chain[i + 1]]));
+  for (const whole of ownChains) {
+    if (whole.length < 4) continue;
+    const s = stepping.size && !whole.slice(1, -1).includes(alone!.chain[0]) ? whole.filter((a) => !stepping.has(a)) : whole;
     const k = s.length - 1;
-    if (k < 3) continue;
+    if (k < 2) continue;
     const dx = (x[s[k - 1]] + x[s[k]] - x[s[0]] - x[s[1]]) / 2;
     const dy = (y[s[k - 1]] + y[s[k]] - y[s[0]] - y[s[1]]) / 2;
     const t = Math.abs(deg(ownMath.atan2(dy, dx)));
@@ -2576,6 +2582,62 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
   return { chainFold, chainSplay, chainTilt, strands };
 }
 
+/**
+ * A fatty acid's chain and its steps, where the chain is the whole drawing but for the O's or the N on its acyl carbon and a methyl
+ * ester's methyl: the chain from that carbon, and the place in it of each double bond that steps it - its neighbours in the chain on one
+ * side of it. Null for any other drawing, a lipid's with more to it too: its long axis is not the chain's; and for a chain of three
+ * steps or more, which is folded back on itself.
+ */
+function acidAlone(g: Geometry, s: Structure): { chain: readonly number[]; steps: number[] } | null {
+  const fatty = fattyAcylsOf(g);
+  if (fatty.size !== 1) return null;
+  const [{ chain }] = fatty.values();
+  const n = g.x.length;
+  const heavy = g.elements ? g.elements.reduce((k, el) => (el === "H" ? k : k + 1), 0) : n;
+  if (heavy > chain.length + 3) return null;
+  const isDouble = (a: number, b: number) => s.orderOf.get(a < b ? a * n + b : b * n + a) === 2;
+  const steps = chain.flatMap((a, i) => {
+    if (i < 1 || i + 2 >= chain.length || !isDouble(a, chain[i + 1])) return [];
+    const [p, b, q] = [chain[i - 1], chain[i + 1], chain[i + 2]];
+    const side = (v: number) => (g.x[b] - g.x[a]) * (g.y[v] - g.y[a]) - (g.y[b] - g.y[a]) * (g.x[v] - g.x[a]);
+    return side(p) * side(q) > 0 ? [i] : [];
+  });
+  return steps.length > 2 ? null : { chain, steps };
+}
+
+/**
+ * The atoms' places with a fatty acid's chain (`acidAlone`) set straight at its cis double bonds: what lies past one, seen from the acyl
+ * carbon, moved square to the part before it onto that part's line. A part's line runs through the middles of its bonds, but for the one
+ * next to the double bond, which may be the one that steps. A step with a part of under three bonds beside it is left as drawn (as
+ * `chainsLaid` leaves such a part out of a chain's axis): two double bonds with one carbon between them step out and back. Null where
+ * nothing steps.
+ */
+function withoutSteps(g: Geometry, s: Structure): { x: number[]; y: number[] } | null {
+  const alone = acidAlone(g, s);
+  if (!alone) return null;
+  const { chain, steps } = alone;
+  let out: { x: number[]; y: number[] } | null = null;
+  let from = 0;
+  for (const [k, i] of steps.entries()) {
+    const start = from;
+    from = i + 1;
+    if (i - start < 3 || (steps[k + 1] ?? chain.length - 1) - from < 3) continue;
+    const { x, y } = out ?? g;
+    const mid = (j: number) => ({ x: (x[chain[j]] + x[chain[j + 1]]) / 2, y: (y[chain[j]] + y[chain[j + 1]]) / 2 });
+    const [m0, m1, m2] = [mid(start), mid(i - 2), mid(i + 2)];
+    const [ux, uy] = [m1.x - m0.x, m1.y - m0.y];
+    const long = ux * ux + uy * uy;
+    if (!long) continue;
+    const off = (ux * (m2.y - m1.y) - uy * (m2.x - m1.x)) / long;
+    out ??= { x: [...g.x], y: [...g.y] };
+    for (const v of chain.slice(from)) {
+      out.x[v] += uy * off;
+      out.y[v] -= ux * off;
+    }
+  }
+  return out;
+}
+
 /** How a drawing's atoms spread: its long axis off the level, how tall it is for its width, and how tall its macrocycles are (`axisTilt`, `aspect`, `macroAspect`). */
 function spreadOver({ g, s, L, cx, cy }: Placed): { axisTilt: number; aspect: number; macroAspect: number } {
   const { x, y } = g;
@@ -2583,14 +2645,18 @@ function spreadOver({ g, s, L, cx, cy }: Placed): { axisTilt: number; aspect: nu
   const width = Math.max(...x) - Math.min(...x);
   const height = Math.max(...y) - Math.min(...y);
   const aspect = n > 2 ? height / Math.max(width, L) : 0;
-  // the long axis: the way the atoms spread furthest
+  // the long axis: the way the atoms spread furthest - a fatty acyl's chain as the straight chain it would be without its cis double
+  // bond's step, which by itself lays a chain no more askew than a chain with none
+  const straight = withoutSteps(g, s);
+  const [ax, ay] = straight ? [straight.x, straight.y] : [x, y];
+  const [mx, my] = straight ? [straight.x.reduce((t, v) => t + v, 0) / n, straight.y.reduce((t, v) => t + v, 0) / n] : [cx, cy];
   let sxx = 0;
   let syy = 0;
   let sxy = 0;
   for (let a = 0; a < n; a++) {
-    sxx += ownMath.sq(x[a] - cx);
-    syy += ownMath.sq(y[a] - cy);
-    sxy += (x[a] - cx) * (y[a] - cy);
+    sxx += ownMath.sq(ax[a] - mx);
+    syy += ownMath.sq(ay[a] - my);
+    sxy += (ax[a] - mx) * (ay[a] - my);
   }
   const half = (sxx + syy) / 2;
   const spread = Math.sqrt(Math.max(0, half * half - (sxx * syy - sxy * sxy)));

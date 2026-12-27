@@ -13,6 +13,7 @@
 import type { Ref } from "../../../../lib/chem/reference";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Arrow, Caption, Plus } from "../store/types";
+import type { BracketsGone } from "./bracketsOnWay";
 import { DURATION, easeOut } from "../../../theme/motion";
 
 /** How long a structure takes to come into view, in ms: as long as the drawing takes to go to a new shape. */
@@ -274,7 +275,7 @@ export const LEAVE_MOST = APPEAR_MOST;
 /**
  * A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then
  * (below 1 where it was still coming into view), what of it was selected - and its rings' circles and fills, by the rings' keys, where the
- * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), the reaction arrows and "+" signs that went in the same step (`arrowsLeft`, `plusesLeft`), and the words that belong to it or to those, or to nothing (`captionsLeft`): they leave with it.
+ * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), the reaction arrows and "+" signs that went in the same step (`arrowsLeft`, `plusesLeft`), the brackets that were round it (bracketsOnWay `bracketsLeft`), and the words that belong to it or to those, or to nothing (`captionsLeft`): they leave with it.
  */
 export type Left<A extends { id: number }, B> = {
   atoms: readonly A[];
@@ -287,6 +288,7 @@ export type Left<A extends { id: number }, B> = {
   relations?: readonly Relation[];
   arrows?: readonly Arrow[];
   pluses?: readonly Plus[];
+  brackets?: readonly BracketsGone[];
   captions?: readonly Caption[];
 };
 

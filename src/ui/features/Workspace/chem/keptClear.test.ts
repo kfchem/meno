@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { atOnce } from "../utils/inTurns";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { reactionOf } from "./atomMap";
 import { cleanUp } from "./cleanUp";
 import { CLEAR, clearOfEachOther, type Stood } from "./keptClear";
 
@@ -155,6 +157,129 @@ describe("structures cleaned up together", () => {
     const [, by] = asides([levelled(8, 0, 0), large(levelled(6, 8 * L, 0))]);
     expect(2 * Math.hypot(by!.x, by!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
     expect(2 * Math.hypot(by!.x, by!.y)).toBeLessThan(1.3 * CLEAR);
+  });
+});
+
+describe("one structure cleaned up beside others", () => {
+  it("that would lie across a neighbour goes aside itself, by the least way, the neighbour staying - be it the smaller", () => {
+    // (ten bonds, upright beside four that lie level on its middle's height, their ends a bond and a half off it: level, it reaches over
+    //  them by three bonds and a half - straight up or down, a bond clears it)
+    const [by, ...more] = asides([levelled(10, 0, 0)], [rod(4, 3.5 * L, 0, 0)]);
+    expect(more).toEqual([]);
+    expect(Math.abs(by!.x)).toBeLessThan(1e-6);
+    expect(Math.abs(by!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
+    expect(Math.abs(by!.y)).toBeLessThan(CLEAR + 0.02 * L);
+    // (put there and cleaned up again, it stays)
+    const put = rod(10, by!.x, by!.y, 0);
+    expect(asides([{ was: [put], now: [put] }], [rod(4, 3.5 * L, 0, 0)])).toEqual([null]);
+  });
+
+  it("stays where it is clear of them, where it lay across them before, and where only a part of it is cleaned", () => {
+    expect(asides([levelled(6, 0, 0)], [rod(4, 6.2 * L, 0, 0)])).toEqual([null]);
+    expect(asides([levelled(6, 0, 0)], [rod(4, 0, 2 * L, 0)])).toEqual([null]);
+    expect(asides([{ ...levelled(10, 0, 0), stays: true }], [rod(4, 3.5 * L, 0, 0)])).toEqual([null]);
+  });
+
+  it("goes onto none of the others, however many stand round, nor onto an arrow", () => {
+    const others = [rod(4, 3.5 * L, 0, 0), rod(12, 0, 5.2 * L, 0), rod(12, 0, -5.2 * L, 0)];
+    const [by] = asides([levelled(10, 0, 0)], others, [[{ x: -6 * L, y: -2 * L }, { x: 6 * L, y: -2 * L }]]);
+    expect(by!.y).toBeGreaterThanOrEqual(CLEAR - 1e-6);
+    // (its atoms from the lines of the others: a bond at the least, as all of them stood)
+    for (const o of others) for (const p of o.atoms) expect(Math.min(...rod(10, by!.x, by!.y, 0).atoms.map((a) => Math.hypot(a.x - p.x, a.y - p.y)))).toBeGreaterThan(0.95 * L);
+  });
+
+  it("in a row goes along it, away from what it would lie across, and past nothing", () => {
+    const inRow = { ...levelled(10, 0, 0), along: { x: 1, y: 0 } };
+    // (a neighbour from four bonds off to its right: five bonds level reach a bond over it, and it stands a bond off)
+    const [by] = asides([inRow], [rod(4, 6 * L, 0, 0)]);
+    expect([by!.x, by!.y]).toEqual([expect.closeTo(-2 * L, 1), 0]);
+    expect(by!.x).toBeLessThanOrEqual(-2 * L + 1e-6);
+    // (another on its other side, in the way: it stays about its own middle; at no row, it goes up or down)
+    const both = [rod(4, 6 * L, 0, 0), rod(4, -7.5 * L, 0, 90)];
+    expect(asides([inRow], both)).toEqual([null]);
+    expect(Math.abs(asides([levelled(10, 0, 0)], both)[0]!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
+  });
+
+  it("what stands inside a ring of it, or round it, is let be", () => {
+    // (a ring of twenty atoms about a rod of two bonds; drawn anew, its side comes to lie on the rod)
+    const ring = (x: number, first: number): Model => ({
+      atoms: Array.from({ length: 20 }, (_, i) => ({ id: first + i, x: x + 3.2 * L * Math.cos((i * Math.PI) / 10), y: 3.2 * L * Math.sin((i * Math.PI) / 10), r: 0.9, el: "C" })),
+      bonds: Array.from({ length: 20 }, (_, i) => ({ id: first + 50 + i, a: first + i, b: first + ((i + 1) % 20), order: 1 as const })),
+    });
+    const guest = rod(2, 0, 0, 0);
+    expect(asides([{ was: [ring(0, 10000)], now: [ring(3 * L, 10000)] }], [guest])).toEqual([null]);
+    expect(asides([{ was: [guest], now: [rod(2, 3 * L, 0, 0, guest.atoms[0].id)] }], [ring(0, 10000)])).toEqual([null]);
+    // (beside each other, not one in the other: it goes)
+    expect(asides([{ was: [ring(0, 10000)], now: [ring(3 * L, 10000)] }], [rod(2, 6 * L, 0, 0)])[0]).not.toBeNull();
+  });
+});
+
+describe("Clean up of one chain among others", () => {
+  /** A page of `n` chains of twelve carbons, upright, five bonds apart, and what else is on it; the ids of each one's atoms. */
+  const pageOf = (n: number, more: object = {}) => {
+    const one = drawnFromSmiles("CCCCCCCCCCCC");
+    const mid = { x: one.atoms.reduce((t, a) => t + a.x, 0) / 12, y: one.atoms.reduce((t, a) => t + a.y, 0) / 12 };
+    const chains = Array.from({ length: n }, (_, k) => ({
+      atoms: one.atoms.map((a) => ({ ...a, x: 5 * k * L - (a.y - mid.y), y: a.x - mid.x, id: 100 * k + a.id })),
+      bonds: one.bonds.map((b) => ({ ...b, id: 100 * k + b.id, a: 100 * k + b.a, b: 100 * k + b.b })),
+    }));
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: { atoms: chains.flatMap((c) => c.atoms), bonds: chains.flatMap((c) => c.bonds) }, nextId: 1000, ...more } as never);
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const its = (k: number) => store.getState().model.atoms.filter((a) => Math.floor(a.id / 100) === k);
+    const middle = (k: number) => ({ x: its(k).reduce((t, a) => t + a.x, 0) / 12, y: its(k).reduce((t, a) => t + a.y, 0) / 12 });
+    /** The least any line of the `k`th is from one of another: 0 where they cross. */
+    const clearOf = (k: number) => Math.min(...its(k).flatMap((a) => store.getState().model.atoms.filter((b) => Math.floor(b.id / 100) !== k).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    return { doc, store, its, middle, clearOf, first: (k: number) => 100 * k + one.atoms[0].id };
+  };
+
+  it.each([
+    ["the key", CLEAN_UP_DEFAULTS],
+    ["Shape: Wide", { ...CLEAN_UP_DEFAULTS, shape: "wide" as const }],
+    ["Perspective: Flat", { ...CLEAN_UP_DEFAULTS, perspective: "flat" as const }],
+  ])("by %s: it alone goes, off the others, in one step, and a second one leaves it there", async (_, options) => {
+    const { doc, store, its, middle, clearOf, first } = pageOf(3);
+    const before = store.getState().model;
+    const depth = doc.history().undoDepth;
+    await cleanUp(store, first(1), options);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    const [xs, ys] = [its(1).map((a) => a.x), its(1).map((a) => a.y)];
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(6.5 * L);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(3.5 * L);
+    // (the others as they were, atom for atom)
+    for (const k of [0, 2]) expect(its(k)).toEqual(before.atoms.filter((a) => Math.floor(a.id / 100) === k));
+    expect(clearOf(1)).toBeGreaterThan(0.95 * L);
+    // (by the least: just past the ends of the two beside it, five and a half zigzags up or down)
+    expect(Math.hypot(middle(1).x - 5 * L, middle(1).y)).toBeLessThan(6.6 * L);
+    const at = its(1);
+    await cleanUp(store, first(1), options).catch(() => undefined);
+    its(1).forEach((a, i) => expect(Math.hypot(a.x - at[i].x, a.y - at[i].y)).toBeLessThan(1e-3 * L));
+  });
+
+  it("at an arrow, keeps its row", async () => {
+    // (two chains, an arrow of three bonds between them)
+    const arrows = [{ id: 1, x: 2.5 * L, y: 0, angle: 0, length: 3 * L }];
+    const { store, middle, first, its, clearOf } = pageOf(2, { arrows });
+    await cleanUp(store, first(1));
+    expect(Math.abs(middle(1).y)).toBeLessThan(1e-6);
+    expect(middle(1).x).toBeGreaterThan(5 * L);
+    expect([clearOf(1) > 0.95 * L, Math.min(...its(1).map((a) => a.x)) > Math.max(...its(0).map((a) => a.x))]).toEqual([true, true]);
+    expect(reactionOf(store.getState().model, store.getState().arrows[0], [], store.getState().arrows).products.flat()).toHaveLength(12);
+  });
+
+  it("between arrows that go two ways, stays about its own middle", async () => {
+    // (one arrow in from the left, one down from it)
+    const arrows = [{ id: 1, x: 2.5 * L, y: 0, angle: 0, length: 3 * L }, { id: 2, x: 5 * L, y: -8 * L, angle: -Math.PI / 2, length: 3 * L }];
+    const { store, middle, first } = pageOf(2, { arrows });
+    await cleanUp(store, first(1));
+    expect([middle(1).x - 5 * L, middle(1).y].map((v) => Math.abs(v) < 1e-6)).toEqual([true, true]);
+  });
+
+  it("by itself on the page, stays about its own middle", async () => {
+    const { store, middle, first } = pageOf(1);
+    await cleanUp(store, first(0));
+    expect(Math.hypot(middle(0).x, middle(0).y)).toBeLessThan(1e-6);
   });
 });
 

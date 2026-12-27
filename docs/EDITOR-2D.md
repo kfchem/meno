@@ -1877,11 +1877,21 @@ field, and what it reads a text as, are the same.
   only the words of a text that is a SMILES and nothing else, which is a
   step put in there (*A step put in*, below), and of a template's, an
   orbital's or a chain's name.
-- They go over the arrow, or its longest stretch - of several heads, the
-  shaft, or the one the pointer was by -, beyond the words there, on the
-  side up the page, an upright arrow's left (`justOver`, `captionPlace`),
-  and are that arrow's from then on as words put down by it are: one drag,
-  cut or delete of them alone takes them alone.
+- They go over the arrow, or its longest stretch, beyond the words there,
+  on the side up the page, an upright arrow's left (`justOver`,
+  `captionPlace`), and are that arrow's from then on as words put down by
+  it are: one drag, cut or delete of them alone takes them alone.
+- *Of several heads* they go by the line of one (`headAimed`): the head on
+  whose own line the pointer is; with the pointer elsewhere, the head
+  whose line was clicked last (`clickedHead`); and by the shaft, where that
+  was pointed at or clicked, or no line of the arrow has been since its
+  heads were added to or one taken away. The lines are those seen, drawn
+  out for the words there (*An arrow is drawn as long as its words*). It is
+  one rule for all that puts words by an arrow: Space twice, the arrow
+  double-clicked, *Add text*, words pasted with the pointer on it
+  (`pastedOver`), and words dropped by it, dragged on the page or out of a
+  PDF (`placeBy`), which go by the line they are let go nearest, over it or
+  under it.
 - *At a point* only a text that is plainly no structure is offered so, as
   *Text*: a condition's word (`lib/chem/conditionWords`), an amount - 10%,
   80 C, 5 mol% -, or several of these, and reagents the dictionary has
@@ -2376,7 +2386,13 @@ on a page), and the **Newman projection** (`newman`).
   atoms; the group whose first atom ranks lowest in the canonical order equatorial. So cis-4-tert-butylcyclohexanol, its tosylate, its
   TBS ether and its benzoate have the tert-butyl equatorial; cis-4-methylcyclohexyl chloride its methyl equatorial; 1-tert-butyl-
   2,5-difluorocyclohexane the tert-butyl equatorial though the two F go axial. A group typed as a label (tBu, iPr, Ph, OMe) is read as
-  the atoms it holds, so it goes where the same group drawn out goes. It lies as near to the flat drawing as it can, a tie to form 1. A pyranose's ring - its ring O beside a carbon carrying an O
+  the atoms it holds, so it goes where the same group drawn out goes. Of the twelve ways round the chair can be seen, it lies the way the
+  fewest of its groups' bonds cross a bond of the ring (`ringCrossed`: an axial group on one of the two inner corners runs across the bond
+  behind or before it); then with two groups that stand 1,4 at the chair's two ends, not at two corners between (`atTheEnds`; of a ring
+  with several such pairs, one of them) - trans-4-ethylcyclohexanol, 1,4-dimethylpiperazine, menthol by its methyl and isopropyl - as
+  such chairs are usually drawn; then as near to the flat drawing as it can, a tie to form 1. A structure with a second ring this tool
+  draws, or a projection already, lies as near to the flat drawing as it can alone: how the two rings lie at their link, drawn and flipped,
+  hangs on it. A chair already drawn is never turned by this. A pyranose's ring - its ring O beside a carbon carrying an O
   outside the ring on a single bond - lies with that O behind and that carbon at the right-hand end, in either chair (McNaught 1996, 2-Carb-7,
   Chart III): so a pyranose in its 1C4 chair is drawn with its up end at the right, not as form 1, as the chart draws it. Where both carbons
   beside the ring O carry one (a 2,6-dialkoxyoxane), the ring lies as any other. A sugar's ring (docs/LAYOUT-2D.md, *Sugars and nucleosides*)
@@ -3083,7 +3099,10 @@ V, as everywhere, and the same from the menus.
   a table (*A table*, below) - in the
   HTML beside the text, or else text with tabs - before a picture, as a
   spreadsheet gives one of its cells too -; a picture with none of these - a
-  screenshot -, a picture on the page; and other text, words on the page.
+  screenshot -, a picture on the page; and other text, words on the page -
+  with the pointer on a reaction arrow, that arrow's, over it, as words
+  typed there are (*Words typed in the field*), unless a line of them is
+  wider than a page has room for.
   What goes on as a table or as words has its middle where the paste goes, is
   selected, and is one step (utils/textOnPage). Words with a line wider than
   a page has room for go into lines (utils/pastedLines): they are given a
@@ -4325,6 +4344,19 @@ All hover-based, as above.
     or as far as they stood - but by a bond at the most, and only where that
     leaves it clear of all else by as much: on a page with no such room both
     stay about their middles.
+  - **One cleaned up by itself** - by the key, the menu, any choice of
+    *Clean up with options* or a conversation - stays clear of its
+    neighbours by the same rule, and is itself the one that goes, be it the
+    larger: the neighbours, not asked about, stay where they are. It goes
+    only for one it did not touch before, by the least way, onto nothing
+    else on the page; cleaned up again, it stays. One on a side of a
+    reaction arrow, or written over it, keeps its row: it goes along that
+    arrow only, on its own side of what stands there and past nothing, and
+    stays about its middle where that leaves no room, or where the arrows
+    at it go two ways. The arrow gives way to it as ever (*Beside a
+    structure Clean up lays out*, below), and no structure is moved for an
+    arrow. What stands inside a ring of it, or round it, is let be
+    (`chem/keptClear` `besideThem`, `chem/cleanUp` `rowOf`).
     Where some of many are left as drawn, one line over the canvas says how
     many ("Clean-up left 5 of 108 structures as drawn"); clicked, it opens
     in place and says each by its formula, and why (`components/AlertWords`).
@@ -6860,7 +6892,9 @@ All hover-based, as above.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
     one before, its words selected; from the last cell, a row put in under
     it. Enter, the cell below; in the last row the table is kept, as words
-    are. Escape ends the typing too, and lets go only what was typed in the
+    are. Select all takes what is in the cell the caret is in, by the key, the
+    words' own menu and a Mac's Edit menu alike, so that what is typed next is
+    written over that cell alone. Escape ends the typing too, and lets go only what was typed in the
     cell the caret is in, which is as it was when the caret came into it (or
     as the workspace was saved since): the cells written before it are kept,
     one step to undo and redo, like the rest. Cells emptied by what was typed

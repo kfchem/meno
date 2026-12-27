@@ -39,6 +39,7 @@ import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { valuesReadAnew, type HeldAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
@@ -71,6 +72,8 @@ export type Workspace = {
   electronsTaken?: number[];
   /** The bonds of its page made pairs lent to a metal as it was read, and what their donors had (lib/fileForms/pairsLentToMetals): what its steps ran on had them plain. */
   pairsTaken?: PairsTaken;
+  /** Version 0.1.37 or one before it wrote it, and a structure its steps ran on may be read otherwise now: which of those its sets hold off the page are (utils/valuesReadAnew). */
+  readBefore?: HeldAnew;
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -589,7 +592,9 @@ function readWorkspaceNoting(text: string): Workspace | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const { data: unmarked, taken: electronsTaken } = electronsSaid(arrangementsSettled(current.data, readDrawn));
+  // (and first, the values it keeps of structures that version read otherwise said to be so: utils/valuesReadAnew)
+  const { data: valued, held: readBefore } = valuesReadAnew(current.data, readDrawn);
+  const { data: unmarked, taken: electronsTaken } = electronsSaid(arrangementsSettled(valued, readDrawn));
   const { data: said, lent: pairsTaken } = pairsSaid(unmarked);
   const data = handsSettled(said, readDrawn);
   const r = data as {
@@ -671,6 +676,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     ...(electronsTaken.length ? { electronsTaken } : {}),
     ...(pairsTaken ? { pairsTaken } : {}),
+    ...(readBefore ? { readBefore } : {}),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow: { ...workflow, sets: conversationsNumbered(workflow.sets, placeRead), steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),

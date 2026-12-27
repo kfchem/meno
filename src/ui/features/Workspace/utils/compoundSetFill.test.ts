@@ -26,6 +26,7 @@ const { createWorkspaceDocument } = await import("../document");
 const { compoundsAsSet, forgetCompoundFills } = await import("./compoundSetFill");
 const { fillOf, fillPictures, fillWide, fillReading, useCompoundFills } = await import("./compoundFills");
 const { forgetIndex, labelsRead, wideRead } = await import("./compoundIndex");
+const { heard, scrolled } = await import("../components/pressHeld");
 
 const SHA = "e".repeat(64);
 const A4: [number, number] = [595, 842];
@@ -88,6 +89,37 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     documentOf(store)!.undo();
     expect(store.getState().model.atoms).toEqual([]);
     expect(store.getState().leaving.flatMap((l) => l.atoms.map((a) => a.id)).sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it("is shown beside its table as it gets wider with what is put in it - till the chemist presses or scrolls", async () => {
+    // (three to a page, side by side; read once let go on)
+    const threes = async (p: number) => [{ figure: FIGURE, labels: [0, 1, 2].map((k) => drawn(p, String(3 * p + k + 1), `0:${k}`)) }];
+    for (const act of [null, () => heard({ type: "pointerdown" }), scrolled]) {
+      let on = () => {};
+      const letOn = new Promise<void>((go) => (on = go));
+      readPage = (p) => letOn.then(() => threes(p));
+      const { store, pdf, rows, fill } = workspace();
+      const id = compoundsAsSet(store, pdf)!;
+      const set = () => documentOf(store)!.getState().sets!.find((b) => b.id === id)!;
+      const [made, was] = [store.getState().showRequest!, set()];
+      expect([made.box.x0, made.box.x1]).toEqual([was.x0, was.x1]);
+      act?.();
+      on();
+      await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+      expect(rows(id)).toBe(9);
+      expect(set().x1 - set().x0).toBeGreaterThan(was.x1 - was.x0 + 1);
+      const now = store.getState().showRequest!;
+      if (act) expect(now).toBe(made);
+      else {
+        // (all its width, its top, and no more of it than it is wide)
+        expect([now.box.x0, now.box.x1, now.box.y1]).toEqual([set().x0, set().x1, set().y1]);
+        expect(now.box.y0).toBeGreaterThanOrEqual(set().y1 - (set().x1 - set().x0));
+      }
+      heard({ type: "pointerup", buttons: 0 });
+      forgetCompoundFills();
+      forgetIndex(SHA);
+      structures.clear();
+    }
   });
 
   it("says a drawing as wide as its page that a page's reading left out, once that page has been gone through", async () => {

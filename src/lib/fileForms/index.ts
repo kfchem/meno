@@ -21,6 +21,7 @@ import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
 import { pairsLentToMetals } from "./pairsLentToMetals";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
+import { valuesToRead } from "./valuesToRead";
 
 export { electronsAsFiled, electronsSaid } from "./electronsOfMetals";
 export { groupReads, groupsAsFiled, type GroupSince } from "./groupsBoundAsDrawn";
@@ -48,9 +49,10 @@ const ELECTRONS_MARKED: Step = [electronsAsRelations, savedUnmarked];
  * What version 0.1.37 wrote (a workspace's form 5, a copy's 3) made the next form, each thing asked once, in this order: the page's own
  * wedges first, so that a group under a label is read, as the file opens, beside centres that say what they are; the groups before what
  * reads which atoms a label's bonds are at (`arrangementsUntold`, and what the opening settles). And the unpaired electron it marked on
- * what a metal holds face-on, taken off. And each pair lent to a metal that it kept as a plain bond, a coordination bond.
+ * what a metal holds face-on, taken off. And each pair lent to a metal that it kept as a plain bond, a coordination bond. And, last, the
+ * values it worked out and the steps it ran said to be asked of, as the structures they are of may be read otherwise now.
  */
-const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals];
+const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals, valuesToRead];
 
 /** Each arrow's atom map of its own structures, each arrow as long as its words drew it, each set of conformers copies may be in: marked, for the page that opens it. And a set that says no frame, said to be at its first. */
 const MARKED_TO_READ: Step = [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked, conformersShownAsSaved];

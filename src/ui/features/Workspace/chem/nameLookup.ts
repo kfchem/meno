@@ -307,12 +307,12 @@ export function formulaRead(written: string): Formula | null {
 
 /**
  * What Meno reads a drawing as: each element's count - its hydrogens too, drawn or not, a repeat unit's atoms as often as its count
- * says - and its charge; null where an atom is no element, or a unit's count is not stated (./repeatUnits).
+ * says - and its charge; null where an atom is no element, or a unit's count is not stated (./repeatUnits). `hs`: the hydrogens each
+ * atom has undrawn, by its id, where they are not those Meno counts (./readSince).
  */
-export function formulaOfDrawn(model: Model): Formula | null {
+export function formulaOfDrawn(model: Model, hs: ReadonlyMap<number, number> = undrawnHydrogens(model)): Formula | null {
   const units = timesOf(model);
   if ("why" in units) return null;
-  const hs = undrawnHydrogens(model);
   const read = readIn(model);
   const counts = new Map<string, number>();
   let charge = 0;

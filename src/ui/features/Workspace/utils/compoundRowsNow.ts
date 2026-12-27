@@ -63,7 +63,7 @@ function unnumbered(sha256: string, numbered: readonly { place: LabelPlace }[]):
   const has = new Set(numbered.map(({ place }) => id(place.page, place.figure, place.key)));
   return figuresRead(sha256)
     .filter((f) => !f.picture)
-    .flatMap((f) => (structuresKept(sha256, f.page, f.figure) ?? []).filter((s) => !has.has(id(f.page, f.figure, s.key))).map((s) => ({ label: "", place: { page: f.page, figure: f.figure, key: s.key, box: s.box, caption: s.box } })));
+    .flatMap((f) => (structuresKept(sha256, f.page, f.figure) ?? []).filter((s) => !has.has(id(f.page, f.figure, s.key))).map((s) => ({ label: "", place: { page: f.page, figure: f.figure, key: s.key, box: s.box, caption: s.box, drawn: s.box } })));
 }
 
 /** What a PDF's text says of its compounds: the numbers it names, those it surely names as another PDF may write them (./compoundsJoined `numbersNamed`), and those whose groups it states (./statedGroups), each with its page from 0. */

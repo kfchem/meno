@@ -2,6 +2,7 @@
 // room and the pointer is in it, else outside, never across its side; where no frame is by, just where they are let go.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as B } from "../../../../lib/chem/acs";
+import { headLines, wordsHead } from "../../../../lib/chem/arrowBranches";
 import { pointOf } from "../../../../lib/pdf/layout";
 import type { PageText } from "../../../../lib/pdf/text";
 import { styleOf } from "../../../../lib/chem/style";
@@ -130,6 +131,26 @@ describe("carried out of a PDF, let go by a conversation's frame", () => {
       const p = page(140, 60);
       const { x, y, by } = await go(p, at);
       expect([x, y, by]).toEqual([expect.closeTo(at.x, 6), expect.closeTo(at.y, 6), { x: 0, y: 0 }]);
+    }
+  });
+
+  it("words by a reaction arrow are that arrow's: of one with several heads, by the head they are let go by, one step to undo - and words well away are nobody's", async () => {
+    for (const head of [0, 1]) {
+      const p = page(8, 8);
+      p.st().addArrow(900, 0);
+      p.st().addArrowHead(p.st().arrows[0].id);
+      const { line } = headLines(p.st().arrows[0]).find((l) => l.head === head)!;
+      const { x, y, by } = await wordsTo(p, { x: line.x + 0.3, y: line.y - 0.8 });
+      const [c] = p.st().captions;
+      expect([c.text, c.arrow, wordsHead(p.st().arrows[0], c), y < line.y]).toEqual([WORDS, p.st().arrows[0].id, head, true]);
+      // (centred on its line, not where they were let go)
+      expect(x).toBeCloseTo(line.x, 6);
+      expect(c.from).toMatchObject({ sha256: "a".repeat(64) });
+      expect([line.x + 0.3 + by.x, line.y - 0.8 + by.y]).toEqual([expect.closeTo(x, 6), expect.closeTo(y, 6)]);
+      p.doc.undo();
+      expect(p.st().captions).toEqual([]);
+      await wordsTo(p, { x: line.x, y: line.y + 60 });
+      expect(p.st().captions[0].arrow).toBeUndefined();
     }
   });
 

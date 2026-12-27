@@ -1339,7 +1339,17 @@ they hang from.
   and beside another chain it is read by the pieces either side of each
   step, their axes summed, not from end to end, so that a chain beside a
   stepped one lies straight to its end: POPC's palmitoyl, whose last bonds
-  hooked down to lie as the oleoyl's ends do. A triple bond runs straight, and so
+  hooked down to lie as the oleoyl's ends do. A step is no tilt: where the
+  chain is the whole drawing - a fatty acid of one or two cis double bonds,
+  its anion, amide or methyl ester (`metrics.ts` `acidAlone`) - its long axis is
+  read with each step taken out, what lies past it set back onto the line
+  before it (`withoutSteps`), and each part's own level without the bond
+  next to the double bond, which may be the one that makes the step. Read
+  with the step in it, the axis lay some eight degrees off level, and oleic
+  acid came down past its double bond and up again two bonds on, back onto
+  the old line: three bends where there is one. So it is one step and no
+  other bend, wherever the double bond is (`fattyAcidStep.test.ts`); two
+  with one carbon between step out and back (linoleic acid). A triple bond runs straight, and so
   do two double bonds on an atom bonded to nothing else that they leave with
   no lone pair - its valence electrons, less its charge, less the four the
   two double bonds take, none: two places about it and no lone pair, linear
@@ -4178,6 +4188,14 @@ drawn anew.
   shape or comes as near it; else the one nearest to reading so. A drawing
   turned a quarter to be tall reads down, its rows from left to right. Not
   where a way round is asked for besides.
+- **A fatty acid read from its carboxyl.** Oleic acid lies level but for the
+  step at its double bond, its tail the lower part, and folds from there with
+  its carboxyl under its tail. A fatty acid with one double bond in its chain,
+  and nothing on the chain, is then turned over as a whole, which costs
+  nothing, and has its C=O and its OH the way about that puts the C=O up: the
+  carboxyl above the tail, as *A chain folded back on itself* has it. An
+  upright U, its ends side by side, stays, and so does one whose way round is
+  asked for besides. Other acids and esters lie as their folds leave them.
 - **What is never taken.** A drawing with a crossing, an overlap, a label on
   a bond, a misshapen ring or a crowded label more than the drawing came
   with (`measureLaidOut`, the benchmark's own measure), with two atoms

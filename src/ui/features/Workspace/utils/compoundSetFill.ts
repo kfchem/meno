@@ -10,6 +10,7 @@
  * kept when the workspace is saved.
  */
 import { styleOf } from "../../../../lib/chem/style";
+import { actsSoFar, pressHeld, scrollsSoFar } from "../components/pressHeld";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
 import { figuresRead, indexGoing, indexProgress, onIndexGrown, wideLeft } from "./compoundIndex";
@@ -18,15 +19,15 @@ import { findSet } from "../workflow/flow";
 import { onPageOrder } from "../pdfMake";
 import type { CompoundRow } from "./compoundSet";
 import { rowsJoined } from "./compoundsJoined";
-import { compoundPdfsAdded, compoundPdfsOf, compoundsAnew, compoundSetAdded, compoundSetOfAll, compoundsFilled } from "./compoundSetPage";
+import { compoundPdfsAdded, compoundPdfsOf, compoundsAnew, COMPOUND_SET_SIZE, compoundSetAdded, compoundSetOfAll, compoundsFilled } from "./compoundSetPage";
 import { arrivedRoom } from "./arrivalView";
 import { aloneSaid, compoundSetPlace, compoundsRead, forgetNamed, readCompounds, type CompoundsRead } from "./compoundRowsNow";
 import { fillKey, useCompoundFills, type CompoundFill, type PdfFill } from "./compoundFills";
 import { conversationRooms, pageBoxes } from "./freePlace";
 import { comingIntoView } from "./appear";
 
-/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDFs' indexes, and what reads them on. */
-const filling = new Map<string, { stop: () => void; readOn: (pdfs: readonly PdfItem[]) => void }>();
+/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDFs' indexes, what reads them on, and what is done each time rows were put in it. */
+const filling = new Map<string, { stop: () => void; readOn: (pdfs: readonly PdfItem[]) => void; filled: () => void }>();
 
 /**
  * The set of PDF `pdfId`'s compounds (docs/PDF.md, *A PDF's compounds as a
@@ -49,6 +50,7 @@ export function compoundsAsSet(store: EditorStore, pdfId: number | readonly numb
   const shas = chosen.map((p) => p.sha256);
   // (one made for it before, in this session or in the one that saved the file)
   let id = compoundSetOfAll(doc.getState(), shas);
+  let shown: (() => void) | undefined;
   if (id != null) {
     const had = id;
     const names = Object.fromEntries(st.pdfs.map((p) => [p.sha256, p.name]));
@@ -60,16 +62,35 @@ export function compoundsAsSet(store: EditorStore, pdfId: number | readonly numb
     const made = doc.getState().nextWorkflowId ?? 1;
     if (!doc.edit("compounds as a set", (d) => compoundSetAdded(d, at, ...chosen))) return null;
     id = made;
+    shown = shownAsFilled(store, made);
   }
   store.getState().readSetTable(id);
-  // (made now: the view eases to it, beside the column its table opens in - ./arrivalView)
+  // (made now: the view eases to it, beside the column its table opens in - ./arrivalView - and as it fills)
   const room = arrivedRoom(st, store.getState());
   if (room) store.getState().requestShow(room);
   // (every PDF it is filled from that is on the page, in its order)
   const set = findSet(doc.getState(), id);
   const all = [...new Set([...(set ? compoundPdfsOf(set) : []), ...shas])];
-  fillFrom(store, id, all.flatMap((sha) => chosen.find((p) => p.sha256 === sha) ?? st.pdfs.find((p) => p.sha256 === sha) ?? []));
+  fillFrom(store, id, all.flatMap((sha) => chosen.find((p) => p.sha256 === sha) ?? st.pdfs.find((p) => p.sha256 === sha) ?? []), shown);
   return id;
+}
+
+/**
+ * Set `id`, made now, shown beside the column its table opened in as it fills: it is made a card wide, and gets wider with the compounds put
+ * in it. Each time it has, the view eases along, or out as little as needed, to all its width and as much of its height, from its top -
+ * until the chemist has pressed, typed or scrolled anything, as after a Clean-up (components/cleanedInView). What does so, called after each
+ * fill.
+ */
+function shownAsFilled(store: EditorStore, id: number): () => void {
+  const done = () => actsSoFar() + scrollsSoFar();
+  const [doc, was] = [documentOf(store), done()];
+  let wide: number = COMPOUND_SET_SIZE.w;
+  return () => {
+    const set = doc && documentOf(store) === doc ? findSet(doc.getState(), id) : undefined;
+    if (!set || done() !== was || pressHeld() || set.x1 - set.x0 <= wide + 1e-6) return;
+    wide = set.x1 - set.x0;
+    store.getState().requestShow({ x0: set.x0, x1: set.x1, y0: Math.max(set.y0, set.y1 - wide), y1: set.y1 });
+  };
 }
 
 /**
@@ -80,14 +101,17 @@ export function compoundsAsSet(store: EditorStore, pdfId: number | readonly numb
  * at once, one PDF after another in their order, never waiting for the
  * hands to rest. Once a set; asked again, their indexes read on - a page
  * that could not be read gone through again - and their rows worked out
- * again.
+ * again. `filled`: done each time rows were put in it.
  */
-function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[]): void {
+function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], filled: () => void = () => {}): void {
   const of = documentOf(store);
   if (!of) return;
   const key = fillKey(of, id);
   const had = filling.get(key);
-  if (had) return had.readOn(pdfs);
+  if (had) {
+    had.filled = filled;
+    return had.readOn(pdfs);
+  }
   let from: readonly PdfItem[] = [];
   // (those whose pages have been begun: one waiting for its turn gives nothing yet)
   const begun = new Set<string>();
@@ -139,6 +163,7 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[]): voi
           return own.every((p) => reads.get(p.sha256)?.gone) ? new Set(own.map((p) => p.sha256)) : undefined;
         };
         comingIntoView(() => doc.amend((d) => compoundsFilled(d, id, rowsOf(d, id), { gone: goneOf(d, id) }), { unsaved: true }));
+        filling.get(key)?.filled();
         say();
       } while (again);
     } finally {
@@ -168,7 +193,7 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[]): voi
     };
     next(0);
   };
-  filling.set(key, { stop: () => stops.forEach((stop) => stop()), readOn });
+  filling.set(key, { stop: () => stops.forEach((stop) => stop()), readOn, filled });
   readOn(pdfs);
   say();
 }

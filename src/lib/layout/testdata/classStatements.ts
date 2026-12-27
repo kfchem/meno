@@ -361,6 +361,16 @@ export function fattyAcid(molecule: string, c1: number, o: number, end: number, 
       // (each run between double bonds within 15 degrees of level; each double bond a step: its ends a quarter of a bond apart in height)
       holds: (s) => runs.every(([p, q]) => Math.abs(p - q) < 2 || offLevel(s.direction(p, q)) < 15) && doubles.every(([p, q]) => Math.abs(s.d.y[p] - s.d.y[q]) > 0.25 * s.L),
     },
+    {
+      molecule,
+      says: "and bent nowhere else: between two double bonds, or one and an end, one zigzag no higher than a bond's half, but for the bond next to a double bond that makes the step",
+      holds: (s) =>
+        cuts.length < 4 ||
+        runs.every(([p, q], k) => {
+          const run = chain.filter((a) => a >= Math.min(p, q) + (k === 0 ? 0 : 1) && a <= Math.max(p, q) - (k === runs.length - 1 ? 0 : 1)).map((a) => s.d.y[a]);
+          return run.length < 3 || Math.max(...run) - Math.min(...run) < 0.6 * s.L;
+        }),
+    },
   ];
 }
 

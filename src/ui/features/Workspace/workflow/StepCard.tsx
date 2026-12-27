@@ -212,7 +212,7 @@ export type StepCardProps = {
  * does it fills - and its options.
  */
 export default function StepCard(p: StepCardProps) {
-  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing, p.from);
+  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing, p.from, p.step.ran?.anew);
   // (what it does and how, under its name - its kind alone where its state line, or the mark beside the card, says the same: what it
   //  still needs, said once - Workflow2D draws that mark, why it cannot run or failed, its words in its tip)
   const summary = [p.info.name, p.how && p.how !== line.text && p.how !== line.why ? p.how : ""].filter(Boolean).join(" \u00b7 ");

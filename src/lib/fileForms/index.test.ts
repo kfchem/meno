@@ -19,6 +19,7 @@ import { groupsBoundAsDrawn } from "./groupsBoundAsDrawn";
 import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
 import { pairsLentToMetals } from "./pairsLentToMetals";
+import { valuesToRead } from "./valuesToRead";
 import { callSaid } from "../../ui/features/Workspace/conversation/said";
 import { connectStoreToDocument, createEditorStore } from "../../ui/features/Workspace/store";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
@@ -434,7 +435,7 @@ describe("a converter that cannot read what a file holds", () => {
     for (const [kind, from] of [[WORKSPACE, 5], [RECORD, 3]] as const) {
       const all = FORMS[kind].converters.flat();
       expect(new Set(all).size).toBe(all.length);
-      expect(FORMS[kind].converters.slice(from - FORMS[kind].first)).toEqual([[cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals], arrangementsUntold, [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked, conformersShownAsSaved]]);
+      expect(FORMS[kind].converters.slice(from - FORMS[kind].first)).toEqual([[cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals, valuesToRead], arrangementsUntold, [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked, conformersShownAsSaved]]);
       // (neither form of a page nor of a copy is a new one for it)
       expect(currentForm(kind)).toBe(from + 3);
     }

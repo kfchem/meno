@@ -9,7 +9,7 @@
  * Pure.
  */
 import type { CompoundSource } from "../store/types";
-import { rowNumberKey, rowPlaceKey } from "../utils/compoundSet";
+import { placesInPdf, rowNumberKey } from "../utils/compoundSet";
 import { sortedRows } from "./structuresTable";
 
 /** The columns the table can be put in order by: the structure's own column, a picture, is not one. */
@@ -22,7 +22,8 @@ export const COMPOUND_ORDER: CompoundOrder = { by: "number", down: false };
 
 /** `rows` (each with its sources and its SMILES) in `order`: their places in `rows` - by source, of several PDFs (`pdfs`, in their order), the first PDF's first. */
 export function compoundOrder(rows: readonly { sources: readonly CompoundSource[]; smiles: string }[], order: CompoundOrder, pdfs: readonly string[] = []): number[] {
-  const cells = rows.map((r) => [rowNumberKey(r.sources), r.smiles || null, rowPlaceKey(r.sources, pdfs)]);
+  const places = placesInPdf(rows.map((r) => r.sources), pdfs);
+  const cells = rows.map((r, i) => [rowNumberKey(r.sources), r.smiles || null, places[i]]);
   const at = sortedRows({ rows: cells }, COMPOUND_COLUMNS.indexOf(order.by), order.down);
   if (order.by !== "number") return at;
   // (the rows with no number - a structure the PDF draws without one - after the numbered, in the PDF's order: by page, then down and across it)

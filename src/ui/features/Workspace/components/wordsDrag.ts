@@ -11,6 +11,7 @@ import { blockOf, marksBetween, textOf, wordBoxesBetween, type Block, type PageT
 import { pdfRoom, POINT, pointOf } from "../../../../lib/pdf/layout";
 import { onPage, ordered, selectedWords } from "../utils/pdfSelection";
 import { carriedTo, wordsRoom } from "../utils/putRows";
+import { placeBy } from "../utils/wordsTyped";
 
 /** Where the canvas is, and the page under a point of the window: what words let go are put down by. */
 type CanvasPlace = { canvas: () => HTMLElement | null; worldAt: (clientX: number, clientY: number) => { x: number; y: number } | null };
@@ -145,10 +146,17 @@ export async function dragWords(store: EditorStore, pdf: Pick<PdfItem, "id" | "s
     f.now.end = { to: "page", start: performance.now(), by: { x: to.x - at.x, y: to.y - at.y } };
     store.getState().setPdfWords({ ...f, landing: id });
   }
-  /** The words on the page, their middle at `at` where the pointer is at `by`: in a conversation's frame where they have room, else outside, never across its side - as words pasted there. */
+  /**
+   * The words on the page, their middle at `at` where the pointer is at `by`: by a reaction arrow, that arrow's, over it or under it as words of the
+   * page dragged there are (utils/wordsTyped `placeBy`); in a conversation's frame where they have room, else outside, never across its side - as
+   * words pasted there.
+   */
   function putThere(at: { x: number; y: number }, by: { x: number; y: number }) {
-    const { to, put } = carriedTo(store, wordsRoom(store, words, set), at, by);
-    return { to, id: put(() => store.getState().addCaption(words, to.x, to.y, undefined, source, set.width, set.align)) };
+    const room = wordsRoom(store, words, set);
+    const near = placeBy(store.getState(), { text: words, ...set }, at);
+    const laid = near.arrow != null && carriedTo(store, room, near, by).to === near;
+    const { to, put } = carriedTo(store, room, laid ? near : at, by);
+    return { to, id: put(() => store.getState().addCaption(words, to.x, to.y, laid ? near.arrow : undefined, source, set.width, set.align)) };
   }
 
   // (let go before they were read: put down where it was let go, at once, or not at all)

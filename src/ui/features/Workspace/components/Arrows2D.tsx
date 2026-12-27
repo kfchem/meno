@@ -16,6 +16,7 @@ import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
 import { placeOver } from "../utils/stepPutIn";
+import { headAimed } from "../utils/wordsTyped";
 import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
@@ -201,6 +202,11 @@ export default function Arrows2D() {
     }
   });
 
+  /** Arrow `id` selected by a click at `ev`: which of its heads its line was clicked by, for words typed for it with the pointer elsewhere (utils/wordsTyped `headAimed`). */
+  const headClicked = (id: number, ev: Pointerish) => {
+    const a = arrows.find((x) => x.id === id);
+    store.setState({ clickedHead: a ? { arrow: id, head: headBy(a, toWorld(ev.clientX, ev.clientY)) } : null });
+  };
   // (the last click on an arrow, where and when: a second there soon after it opens Quick Add, as two on empty space do)
   const clicked = useRef<(EmptyPress & { id: number; count: number }) | null>(null);
   /** A click on arrow `id`, pressed at `ev` when it was `t`: the second of two, Quick Add opened there, words typed in it the arrow's (docs/EDITOR-2D.md, *Words typed in the field*). */
@@ -212,7 +218,7 @@ export default function Arrows2D() {
     const st = store.getState();
     const r = canvas.getBoundingClientRect();
     const at = toWorld(ev.clientX, ev.clientY);
-    st.setQuickAdd({ at, x: ev.clientX - r.left, y: ev.clientY - r.top, within: { width: r.width, height: r.height }, arrow: id, ...(placeOver(st, at)?.arrow.id === id ? { over: at } : {}) });
+    st.setQuickAdd({ at, x: ev.clientX - r.left, y: ev.clientY - r.top, within: { width: r.width, height: r.height }, arrow: id, head: headAimed(st, id, at), ...(placeOver(st, at)?.arrow.id === id ? { over: at } : {}) });
   };
 
   /**
@@ -245,6 +251,7 @@ export default function Arrows2D() {
           else if (!carriedWithMore(store, "arrow", id)) {
             sk.clearSel();
             sk.selectArrows([id]);
+            headClicked(id, ev);
           }
           sk.suppressDoubleClick(DOUBLE_CLICK_MS);
         },
@@ -336,6 +343,7 @@ export default function Arrows2D() {
       if (!moved) {
         s.clearSel();
         s.selectArrows([id]);
+        headClicked(id, ev);
         s.suppressDoubleClick(DOUBLE_CLICK_MS);
         clickedOn(id, ev, pressed);
       }

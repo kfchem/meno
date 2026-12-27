@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { arrowLines, headsOf } from "../../../../lib/chem/arrowBranches";
+import { arrowLines, headLines, headsOf, wordsHead } from "../../../../lib/chem/arrowBranches";
 import { addArrowHead, addCaption, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -669,6 +669,14 @@ describe("a reaction arrow's form, set by a conversation", () => {
     expect(value(p.change("change", { command: "set", id: name, line: "thick" }))).toMatchObject({ line: "thick" });
     const words = p.change("put", { what: "words", text: "NaBH4", over: name });
     expect(refusalSaid(why(words))).toMatch(/several heads/);
+    // (at a place by the line to one of them, as that says, they are the arrow's there, over it or under it)
+    const own = p.doc.getState().arrows.find((x) => x.id === p.arrow)!;
+    for (const [head, side] of [[0, 1], [1, -1]] as const) {
+      const { line } = headLines(own).find((l) => l.head === head)!;
+      const put = value(p.change("put", { what: "words", text: "rt", at: { x: line.x + 0.2, y: line.y + 0.8 * side } })) as { id: string; x: number; y: number };
+      expect(put).toMatchObject({ over: name });
+      expect([wordsHead(own, put), Math.sign(put.y - line.y)]).toEqual([head, side]);
+    }
     expect(headsOf(p.doc.getState().arrows.find((x) => x.id === p.arrow)!)).toBe(2);
   });
 

@@ -1,7 +1,7 @@
 /**
  * A table on the page as it is typed in (docs/EDITOR-2D.md, *A table*; lib/chem/tableWords): words written in place (./wordsEditor) whose
  * tabs and line ends part its cells and rows, and are neither typed nor taken away with letters. Tab goes to the next cell - from the last
- * one, to a row put in under it -, Enter to the one below, Shift+Enter breaks the line in the cell; up and down go from row to row; what is
+ * one, to a row put in under it -, Enter to the one below, Select all takes what is in the cell, Shift+Enter breaks the line in the cell; up and down go from row to row; what is
  * deleted across cells empties them. An empty row goes with Backspace or Delete in it. Let go (Escape), it is as it was when the caret came
  * into the cell it is in.
  */
@@ -84,7 +84,9 @@ export class TableEditor extends WordsEditor {
   }
 
   command(c: Command, mac: boolean): void {
-    this.deleting = c.kind !== "move" && c.kind !== "selectAll" && c.kind !== "scroll" && isCaret(this.sel);
+    // (all there is to select while a cell is written: what is in it - typed over, the other cells stay)
+    if (c.kind === "selectAll") return this.goTo(this.cellAt(this.sel.head));
+    this.deleting = c.kind !== "move" && c.kind !== "scroll" && isCaret(this.sel);
     try {
       super.command(c, mac);
     } finally {

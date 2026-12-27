@@ -1739,7 +1739,7 @@ no step after it would have anything to work on.
 | Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31*; and, as nothing of a stopped run comes in, whose results stand under it, where any do: *Stopped after 0:31 · results from 14:02* (`earlierRuns.ts` `resultsFrom`). So too *Failed · results from 14:02*, where a run failed with nothing brought in |
-| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below) |
+| Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below). So too a step an earlier version of Meno ran on a structure it read otherwise: which, and how, in the warning sign beside the card, three named and how many more - *Structure 2 is read as C10H10Fe now, C10H12Fe then* (docs/FILE-IO.md, *Files saved by earlier builds*) |
 
 The time goes on by one timer for the page (`ui/controls/seconds`), which
 stands only while something says how long it has gone on; as a second
@@ -2597,7 +2597,9 @@ is not held to one.
   straight after its run opens with its steps done; one opened in a
   version before this and saved again may hold some values in another
   order than they ran on - an Atom map's numbering, for one - and the
-  steps that take them show *Changed* until run again.
+  steps that take them show *Changed* until run again. So does a step that
+  an earlier version ran on a structure it read otherwise than this one does,
+  its mark saying which (*States*).
 - **Shared, a workspace is the procedure with its results**: opened
   elsewhere, everything is there to read, and runs again where the same
   plugins are added.
@@ -5163,7 +5165,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   never mixed in one column, and two enantiomers never read alike
   unsaid.
   Then its state - "finished", "failed: <why>", or "edited
-  since: its properties were for the structure before the edit", never
+  since: its properties were for the structure before the edit", or "read
+  otherwise since: as C10H10Fe now, C10H12Fe then" where an earlier version
+  worked a value of it out of another reading of it (`Property.anew`), never
   finished then (`drawnAsEntry`, the record's `stale`); why it was set
   aside, where any was; then each value its record holds, under its own
   name, a number's with its unit - those of the structure it was made

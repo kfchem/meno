@@ -12,7 +12,7 @@ import { measureLaidOut, withLabelsRead, type Layout2D } from "./engine";
 import type { Point } from "./geometry";
 import { hydrogenRunsInto, hydrogensMeet, hydrogenWritten, pointToSegment, SCORE_WEIGHTS, type LayoutMetrics } from "./metrics";
 import { hydrogenSpot, isName, nameBox } from "./names";
-import { isMetal, key, perceive, type LayoutInput, type Molecule } from "./perceive";
+import { isMetal, key, orderOf, perceive, type LayoutInput, type Molecule } from "./perceive";
 import { readStereo, sameConfiguration } from "./drawn";
 import { drawnOf, turnedDoubleBonds } from "./readBack";
 import { backbone, residueRuns } from "../chem/perception/residues";
@@ -223,12 +223,38 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
   // (one that lies the way asked already - wide, asked wide, whether less so or more -, by more than an outline taken for square: as it is)
   const lies = ln(r0.w / r0.h) * Math.sign(asked.w - asked.h) > AT_IT;
   if (!best) return r0.off <= THERE || lies ? drawnAs(mol, laid, plain, search.folds, m) : null;
+  // (a fatty acid as oleic acid, folded back on itself with its carboxyl under its tail: turned over whole, read from the carboxyl first, and of its C=O
+  //  and its other O either way about the one with the C=O up)
+  const under = asked.way ? null : carboxylUnder(mol, best.out);
+  if (under) {
+    const over: State = { ...best.s, flip: { x: 1, y: -1 } };
+    const up = [over, ...search.foldedAt(over, under.bond)].flatMap((s) => bestOf([s], !again)?.out ?? []);
+    if (up.length) return up.reduce((p, q) => (q.y[under.oxo] > p.y[under.oxo] + 1e-6 ? q : p));
+  }
   if (search.readsAsText(best.s)) return best.out;
   // (a peptide's that does not read as lines of text do: the best that does and has the shape, or is as near it, of all of them turned over or
   //  round; or else what comes nearest to that)
   const turned = search.turnedToRead(found);
   const near = Math.max(THERE, search.shapeOf(best.s).off);
   return (bestOf(turned.filter((s) => search.moved(s) && search.readsAsText(s) && search.shapeOf(s).off <= near), !again) ?? bestOf(turned, !again) ?? best).out;
+}
+
+/**
+ * Whether a drawing is that of a fatty acid with one double bond in its chain, and nothing besides, folded back on itself - both ends of the
+ * chain on one side of its middle - with the carboxyl under the tail: docs/LAYOUT-2D.md, *A chain folded back on itself*. Oleic acid lies
+ * level but for the step at its double bond, its tail the lower, and folds so from there. One whose ends lie side by side, an upright U,
+ * has neither under the other. Given as the bond from the carboxyl's carbon to the chain and the O of its C=O; null where it is not so.
+ */
+function carboxylUnder(mol: Molecule, out: Layout2D): { bond: readonly [number, number]; oxo: number } | null {
+  const [acid, ...more] = [...mol.acyls.values()];
+  if (!acid?.chain || more.length || acid.kind !== "acid" || acid.form !== "O") return null;
+  const { chain } = acid;
+  if (mol.el.filter((el) => el !== "H").length !== chain.length + 2) return null;
+  if (chain.slice(1).filter((a, i) => orderOf(mol, chain[i], a) === 2).length !== 1) return null;
+  const [head, tail] = [chain[0], chain[chain.length - 1]];
+  const xs = chain.map((i) => out.x[i]);
+  const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+  return (out.x[head] - middle) * (out.x[tail] - middle) > 0 && out.y[head] < out.y[tail] - 1 ? { bond: [head, chain[1]], oxo: acid.double } : null;
 }
 
 /** The drawing `s` made of `laid`: each atom and drawn H where it is, a centre turned over an odd number of times with its wedges and hashes exchanged, the whole turned, and turned over. */
@@ -566,6 +592,28 @@ function searchOf(mol: Molecule, on: readonly number[], drawn: number, x0: Float
   const cheapest = (p: State, q: State) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6) || p.folds - q.folds || (p.seen < q.seen ? -1 : 1);
   const most = Math.min(WORK * n, WORK_MOST);
   const inWay0 = inTheWay(base, start0);
+  /** A drawing's places with what lies beyond a fold's bond turned over it. */
+  const overBond = (s: { x: Float64Array; y: Float64Array }, f: Fold) => {
+    const [x, y] = [s.x.slice(), s.y.slice()];
+    const [ax, ay] = [s.x[f.a], s.y[f.a]];
+    const [ux, uy] = [s.x[f.b] - ax, s.y[f.b] - ay];
+    const l2 = ux * ux + uy * uy;
+    for (const i of f.side) {
+      const [vx, vy] = [s.x[i] - ax, s.y[i] - ay];
+      const t = (2 * (vx * ux + vy * uy)) / l2;
+      x[i] = ax + t * ux - vx;
+      y[i] = ay + t * uy - vy;
+    }
+    return { x, y };
+  };
+  /** `s` folded at one bond more, or no longer folded there, at no cost; none where the bond is no fold. */
+  const foldedAt = (s: State, [a, b]: readonly [number, number]): State[] =>
+    folds.flatMap((f, k) => {
+      if (!((f.a === a && f.b === b) || (f.a === b && f.b === a))) return [];
+      const [at, made] = [overBond(s, f), s.made.slice()];
+      made[k] ^= 1;
+      return [{ ...s, ...at, made, seen: seenAs(at) }];
+    });
   /** The drawings folds lead to, the least cost first; `lettersToo`: each weighed besides with its labels' H's that run into something. */
   const run = (lettersToo = false): State[] => {
     const seen = new Set([start.seen]);
@@ -581,17 +629,7 @@ function searchOf(mol: Molecule, on: readonly number[], drawn: number, x0: Float
           if (s.made[k]) continue;
           const f = folds[k];
           work += 6 * m;
-          const x = s.x.slice();
-          const y = s.y.slice();
-          const [ax, ay] = [s.x[f.a], s.y[f.a]];
-          const [ux, uy] = [s.x[f.b] - ax, s.y[f.b] - ay];
-          const l2 = ux * ux + uy * uy;
-          for (const i of f.side) {
-            const [vx, vy] = [s.x[i] - ax, s.y[i] - ay];
-            const t = (2 * (vx * ux + vy * uy)) / l2;
-            x[i] = ax + t * ux - vx;
-            y[i] = ay + t * uy - vy;
-          }
+          const { x, y } = overBond(s, f);
           const text = seenAs({ x, y });
           if (seen.has(text)) continue;
           seen.add(text);
@@ -633,7 +671,7 @@ function searchOf(mol: Molecule, on: readonly number[], drawn: number, x0: Float
     }
     return clean.sort(cheapest);
   };
-  return { inTheWay, inWay0, folds, start, run, shapeOf, moved, readsAsText, turnedToRead };
+  return { inTheWay, inWay0, folds, start, run, foldedAt, shapeOf, moved, readsAsText, turnedToRead };
 }
 
 /** Whether two of a drawing's atoms - those of `mol`, then the H's drawn, each on the atom `on` gives - are three bonds or more apart. */
