@@ -34,6 +34,8 @@ describe("the first row of a table pasted", () => {
     ["compounds' numbers over yields", table("Solvent | 1a | 1b", "THF | 90 | 80")],
     ["a number over words, and over nothing found", table("Solvent | 24 h | 5", "THF | red | n.d.")],
     ["a formula over words", table("Solvent | K2CO3", "THF | good")],
+    ["temperatures over yields, beside a word over numbers", table("Entry | 25 \u00b0C | 50 \u00b0C", "1 | 90 | 80", "2 | 85 | n.d.")],
+    ["a number over numbers, beside a word over compounds' numbers", table("Compound | 24", "1a | 90", "1b | 85")],
   ])("is a head, as a table's is unless it is told otherwise: %s", (_what, text) => {
     expect(headPasted(text)).toEqual({});
     expect(lines(text)).toEqual(["row-0", "row-1", "foot"]);
@@ -42,9 +44,9 @@ describe("the first row of a table pasted", () => {
   it("is one where it alone is set bold, as a spreadsheet sets it, whatever it reads as", () => {
     const row = (tag: string, ...cells: string[]) => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join("")}</tr>`;
     const head = (...rows: string[]) => (pastePut(undefined, `<table>${rows.join("")}</table>`) as { grid: object }).grid;
-    expect(head(row("th", "Entry", "25"), row("td", "1", "90"))).toEqual({});
-    expect(head(row("td", "Entry", "25"), row("td", "1", "90"))).toEqual({ head: 0 });
-    expect(head(row("th", "Entry", "25"), row("th", "1", "90"))).toEqual({ head: 0 });
+    expect(head(row("th", "THF", "25"), row("td", "DMF", "90"))).toEqual({});
+    expect(head(row("td", "THF", "25"), row("td", "DMF", "90"))).toEqual({ head: 0 });
+    expect(head(row("th", "THF", "25"), row("th", "DMF", "90"))).toEqual({ head: 0 });
   });
 
   it("is told by nothing where it stands alone: as a table is without a word of it", () => {

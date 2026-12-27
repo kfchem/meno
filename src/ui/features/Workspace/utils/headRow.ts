@@ -21,7 +21,14 @@ function alike(first: string, beneath: readonly string[]): boolean {
   return all((c) => NUMBER.test(c)) || (all((c) => LABEL.test(c)) && said.some((c) => /[a-z]$/.test(c))) || all((c) => isFormula(c));
 }
 
-/** What a table pasted says of its head: that it has none where a cell of its first row is data as those beneath it are and the row is not alone set bold; else nothing, its first row being one, as a table's is without a word of it. */
+/** Whether a column's first cell is a word over numbers alone, or over compounds' numbers: Entry over 1, 2, 3. */
+function overNumbers(first: string, beneath: readonly string[]): boolean {
+  const said = beneath.filter((c) => !WANTING.test(c));
+  const number = (c: string) => NUMBER.test(c) || LABEL.test(c);
+  return said.length > 0 && said.every(number) && /\p{L}{2}/u.test(first) && !number(first) && !isFormula(first);
+}
+
+/** What a table pasted says of its head: that it has none where a cell of its first row is data as those beneath it are, no other is a word over numbers and the row is not alone set bold; else nothing, its first row being one, as a table's is without a word of it. */
 export function headPasted(text: string, marks: readonly WordsMark[] = []): Pick<WordsGrid, "head"> {
   const spans = cellsOf(text);
   const rows = spans.map((r) => r.map(({ from, to }) => text.slice(from, to).split(CELL_BREAK).join(" ").trim()));
@@ -31,5 +38,7 @@ export function headPasted(text: string, marks: readonly WordsMark[] = []): Pick
   const bold = (row: number) => rows[row].some(Boolean) && spans[row].every(({ from, to }) => styles.slice(from, to).every((s, i) => s?.bold || !text[from + i].trim()));
   if (styles.length && bold(0) && !beneath.some((_, i) => bold(i + 1))) return {};
   const smiles = headsSmiles(rows.filter((r, i) => !i || r.some(Boolean)), first.length);
-  return smiles === false || first.some((c, at) => alike(c, beneath.map((r) => r[at] ?? ""))) ? { head: 0 } : {};
+  if (smiles === false) return { head: 0 };
+  const some = (told: typeof alike) => first.some((c, at) => told(c, beneath.map((r) => r[at] ?? "")));
+  return some(alike) && !some(overNumbers) ? { head: 0 } : {};
 }

@@ -7030,8 +7030,9 @@ All hover-based, as above.
     *All*, *None*). The first row of a table pasted is
     its head, unless a cell of it is data of the same kind as those beneath
     it in that column - a SMILES over SMILES, a number, with its unit or
-    percent too, over numbers, a formula over formulas - and the row is not
-    alone set bold (utils/headRow). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    percent too, over numbers, a formula over formulas - with no word over
+    numbers beside it (*Entry* over 1, 2, 3), and the row is not alone set
+    bold (utils/headRow). The default stands in one place (`DEFAULT_TABLE_LINES`).
     They are as wide as the bonds', in the labels' colour, drawn in WebGL
     beside the letters (components/TableRules2D), and lines in a picture.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
