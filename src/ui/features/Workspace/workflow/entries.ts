@@ -735,13 +735,14 @@ export function numberShown(n: { value: number; unit: string }): string {
 /** A set's count line, as its frame says it: how many of what it holds - and, of structures drawn more than the page shows (look `DRAWN_ON_PAGE`), how many it shows of how many - or that it is empty, not run yet, or not kept. */
 export function countSaid(b: Pick<WorkflowSet, "notKept" | "made" | "number" | "chart" | "drawnCollection">, count: ReturnType<typeof countOf>, scheme: readonly string[] = []): string {
   // (a result set the file did not keep: how many it held; one kept out of the file from now on, said so;
-  // a step's exit not run yet, so - not empty, which would say it ran and gave nothing)
+  // a step's exit not run yet, so - not empty, which would say it ran and gave nothing - while it holds nothing: one copied
+  // with what a run gave it says what it holds, as it shows it)
   return b.notKept && !count.entries
     ? `Not kept · ${b.notKept.count}`
-    : b.made && !b.made.holds
-    ? "Not run yet"
     : !count.entries
-    ? "Empty"
+    ? b.made && !b.made.holds
+      ? "Not run yet"
+      : "Empty"
     : count.holds === "table"
       ? plural(count.entries, "row")
     : count.holds === "number" && b.number

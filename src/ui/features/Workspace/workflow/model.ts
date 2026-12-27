@@ -7,7 +7,7 @@ import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import type { NumberValue, Table } from "../../../../lib/table";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, Model, RanOn, StepRan, StepRunKept, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, RanOn, StepRan, StepRunKept, Turn3D, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingTogether, membersOf, middleOfAtoms, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
@@ -55,7 +55,13 @@ export function addTableSet(doc: WorkspaceDocument, at: { x: number; y: number }
 
 /** A set's members, as given: a step's result set holding what the step made, in its order - on the page, so no collection of its own; and how many of them did not read, where some did not (`WorkflowSet.unread`). */
 export function holdMembers(doc: WorkspaceDocument, id: number, members: Member[], unread?: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, turned: _t, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
+}
+
+/** `doc` with set `id` keeping how the molecules in 3D it was laid out for were turned then (`WorkflowSet.turned`): `turns` by the place of each in `ids`, none where none is said. */
+export function holdTurned(doc: WorkspaceDocument, id: number, ids: readonly number[], turns: readonly (Turn3D | undefined)[] | undefined): WorkspaceDocument {
+  const turned = Object.fromEntries(ids.flatMap((m, i) => (turns?.[i] ? [[m, turns[i]]] : []))) as Record<number, Turn3D>;
+  return withSet(doc, id, ({ turned: _t, ...b }) => (Object.keys(turned).length ? { ...b, turned } : b));
 }
 
 /**
@@ -79,7 +85,7 @@ export function holdCollection(
   held: { collection: NonNullable<WorkflowSet["collection"]> } | { drawnCollection: NonNullable<WorkflowSet["drawnCollection"]> },
   unread?: number,
 ): WorkspaceDocument {
-  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, turned: _t, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
 }
 
 /** How large a set holding a chart is made, on the page: its axes, labels and points. */
@@ -95,7 +101,7 @@ export function holdNumber(doc: WorkspaceDocument, id: number, number: NumberVal
 
 /** A step's result set holding nothing: no members, and no chart, table, number or molecules held in it - as a step that had nothing to work on leaves it (run `ranEmpty`). */
 export function holdNothing(doc: WorkspaceDocument, id: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, ...b }) => ({ ...b, members: [] }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, turned: _w, ...b }) => ({ ...b, members: [] }));
 }
 
 /** A step's result set holding a chart it made (`WorkflowSet.chart`): nothing on the page among its members, and no molecules of its own. */

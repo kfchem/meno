@@ -161,6 +161,7 @@ export default function OptionsForm({
                 ) : (
                   <input
                     type="text"
+                    placeholder={o.type === "text" ? o.example : undefined}
                     value={String(values[o.id] ?? "")}
                     onChange={(e) => set(o.id, e.target.value)}
                     className="h-7 w-full max-w-[12rem] rounded-md border border-gh-line bg-white px-2 text-sm text-gh-black"

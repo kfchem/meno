@@ -6,6 +6,7 @@ import { layout2D, partsAlike } from "./engine";
 import { perceive } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { drawsAlikeInAnyOrder } from "./testdata/inAnyOrder";
 
 const laid = (smiles: string) => {
   const input = fromSmiles(smiles);
@@ -161,4 +162,97 @@ describe("symmetry made plain on the benchmark's molecules", () => {
     expect(symmetryOff(input, out)).toBeLessThan(0.05);
     expect(notAsGiven(input, out)).toEqual([]);
   }, 30_000);
+});
+
+/**
+ * A long chain lies level, and what is symmetric so already is left so: a zigzag of an even number of carbons is its own copy turned half
+ * round, not its own mirror image. Known answers: the chains are what the compounds' names say.
+ */
+describe("a long chain's symmetry shown with the chain level", () => {
+  type Drawn = ReturnType<typeof laid>;
+  const bondLength = ({ input, out }: Drawn) => Math.hypot(out.x[input.bonds[0].a] - out.x[input.bonds[0].b], out.y[input.bonds[0].a] - out.y[input.bonds[0].b]);
+  /** The heights `atoms` span, in bond lengths: half of one in a level zigzag. */
+  const span = (d: Drawn, atoms: readonly number[]) => (Math.max(...atoms.map((a) => d.out.y[a])) - Math.min(...atoms.map((a) => d.out.y[a]))) / bondLength(d);
+  const from = (first: number, n: number) => Array.from({ length: n }, (_, k) => first + k);
+  /** How far the drawing is, in bond lengths, from itself turned half round the middle of `a` and `b`. */
+  const offHalfTurn = (d: Drawn, a: number, b: number) => offUnder(d.input, d.out, (x, y) => [d.out.x[a] + d.out.x[b] - x, d.out.y[a] + d.out.y[b] - y]) / bondLength(d);
+  const offMirror = (d: Drawn, a: number, b: number) => offUnder(d.input, d.out, mirrorBetween(d.out, a, b)) / bondLength(d);
+
+  const ends = [
+    ["alkane", "", ""],
+    ["diol", "O", "O"],
+    ["diamine", "N", "N"],
+    ["dibromide", "Br", "Br"],
+    ["dinitrile", "N#C", "C#N"],
+  ] as const;
+  it.each(ends.flatMap(([kind, left, right]) => [14, 16, 18, 20, 30].map((n) => [n, kind, left, right] as const)))("%i carbons, the %s: level, its own copy turned half round", (n, _, left, right) => {
+    const d = laid(`${left}${"C".repeat(n)}${right}`);
+    const first = [...left].filter((c) => /[A-Z]/.test(c)).length;
+    expect(span(d, from(first, n))).toBeLessThan(0.55);
+    expect(offHalfTurn(d, first + n / 2 - 1, first + n / 2)).toBeLessThan(0.05);
+  });
+
+  it.each([12, 14, 16, 18, 22])("the diacid of %i carbons: level, both C=O above their carbons", (n) => {
+    // (atoms: HO, C-1, its =O, the chain, C-n, its =O, OH)
+    const d = laid(`OC(=O)${"C".repeat(n - 2)}C(=O)O`);
+    const chain = [1, ...from(3, n - 1)];
+    expect(span(d, chain)).toBeLessThan(0.55);
+    for (const [c, o] of [
+      [1, 2],
+      [n + 1, n + 2],
+    ])
+      expect(d.out.y[o], `atom ${o}`).toBeGreaterThan(d.out.y[c] + 0.4 * bondLength(d));
+  });
+
+  /** Each with its chain's atoms as its SMILES has them, and the two its middle lies between. */
+  const LEVEL: [name: string, smiles: string, chain: number[], middle: [number, number]][] = [
+    ["squalane", "CC(C)CCCC(C)CCCC(C)CCCCC(C)CCCC(C)CCCC(C)C", [1, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27], [14, 15]],
+    ["7,12-dimethyloctadecane", "CCCCCCC(C)CCCCC(C)CCCCCC", [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19], [9, 10]],
+    ["dioctyl disulfide", "CCCCCCCCSSCCCCCCCC", from(0, 18), [8, 9]],
+    ["nonaethylene glycol", "OCCOCCOCCOCCOCCOCCOCCOCCOCCO", from(0, 28), [13, 14]],
+    // (not drawn so before this step, the phenyls or the silyl groups turned otherwise: the half turn taken, the chain going on through its middle)
+    ["1,20-diphenylicosane", "c1ccccc1CCCCCCCCCCCCCCCCCCCCc1ccccc1", from(6, 20), [15, 16]],
+    ["1,8-diphenyloctane", "c1ccccc1CCCCCCCCc1ccccc1", from(6, 8), [9, 10]],
+    ["2,19-dimethylicosane-10,11-diol's two benzyl ethers", "CC(C)CCCCCCC(OCc1ccccc1)C(OCc1ccccc1)CCCCCCC(C)C", [1, 3, 4, 5, 6, 7, 8, 9, 18, 27, 28, 29, 30, 31, 32, 33], [9, 18]],
+    ["1,2:15,16-diepoxyhexadecane, each O where the other's image has it", "C1OC1CCCCCCCCCCCCC1CO1", from(2, 14), [8, 9]],
+    ["1,12-dodecanediol's two silyl ethers", "CC(C)(C)[Si](C)(C)OCCCCCCCCCCCCO[Si](C)(C)C(C)(C)C", from(8, 12), [13, 14]],
+  ];
+  it.each(LEVEL)("%s: level, its own copy turned half round", (_, smiles, chain, middle) => {
+    const d = laid(smiles);
+    expect(span(d, chain)).toBeLessThan(0.55);
+    expect(offHalfTurn(d, ...middle)).toBeLessThan(0.05);
+  });
+
+  drawsAlikeInAnyOrder("long chains of two halves alike", [...LEVEL.map(([name, smiles]) => ({ name, smiles })), { name: "hexadecane", smiles: "CCCCCCCCCCCCCCCC" }, { name: "hexadecanedioic acid", smiles: "OC(=O)CCCCCCCCCCCCCCC(=O)O" }], 700);
+
+  it("leaves two long chains side by side level, as they were laid, the mirror line between them level too: 1,2-didodecylbenzene", () => {
+    const d = laid("CCCCCCCCCCCCc1ccccc1CCCCCCCCCCCC");
+    // (each but for its last bond to the ring)
+    for (const chain of [from(1, 11), from(18, 11)]) expect(span(d, chain)).toBeLessThan(0.55);
+    expect(offMirror(d, 12, 17)).toBeLessThan(0.05);
+  });
+
+  it("folds at the middle, a mirror image, what is not level turned half round: squalene, a cis double bond's two halves, 1,6-diphenylhexane", () => {
+    for (const [smiles, a, b] of [
+      ["CC(C)=CCC/C(C)=C/CC/C(C)=C/CC/C=C(C)/CC/C=C(C)/CCC=C(C)C", 14, 15],
+      ["CCCCCCCC/C=C\\CCCCCCCC", 8, 9],
+      // (and a chain of fewer than eight carbons is no long one)
+      ["c1ccccc1CCCCCCc1ccccc1", 8, 9],
+    ] as const) {
+      const d = laid(smiles);
+      expect(offMirror(d, a, b), smiles).toBeLessThan(0.05);
+      expect(Math.abs(d.out.y[a] - d.out.y[b]) / bondLength(d), smiles).toBeLessThan(0.02);
+    }
+  });
+
+  it("turns a drawing with no long chain in it upright on its mirror line, as ever: a pyridine with two oxazolines, two aryls on an NHC", () => {
+    // (the pyridine's N, atom 13, on the line, above the ring; the roots of the two parts level)
+    const pybox = laid("CC(C)[C@H]1COC(=N1)c1cccc(n1)C1=N[C@H](CO1)C(C)C");
+    expect(pybox.input.atoms[13].el).toBe("N");
+    expect(offMirror(pybox, 8, 12)).toBeLessThan(0.05);
+    expect(Math.abs(pybox.out.y[8] - pybox.out.y[12]) / bondLength(pybox)).toBeLessThan(0.02);
+    expect(pybox.out.y[13]).toBeGreaterThan(pybox.out.y[10]);
+    const sipr = laid("CC(C)c1cccc(C(C)C)c1N1CCN([C]1)c1c(C(C)C)cccc1C(C)C");
+    expect(Math.abs(sipr.out.y[12] - sipr.out.y[15]) / bondLength(sipr)).toBeLessThan(0.02);
+  });
 });

@@ -47,7 +47,8 @@ export function heldOff(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   let out = removeMolecules3d(doc, molecules.map((m) => m.id).filter((m) => !otherMolecules.has(m)));
   const atoms = own.structures.flat().filter((a) => !otherAtoms.has(a));
   if (atoms.length) out = withoutAtoms(out, atoms);
-  const { put: _put, heldIds: _ids, ...rest } = set;
+  // (nor how its molecules were turned: laid out again, they are turned as they come - docs/WORKFLOWS.md, *Held results*)
+  const { put: _put, heldIds: _ids, turned: _turned, ...rest } = set;
   const held: WorkflowSet = {
     ...rest,
     members: [],

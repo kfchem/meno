@@ -34,7 +34,7 @@ describe("a stack of drawings as a step's input", () => {
     expect(st().model.atoms).toHaveLength(2);
     const set = st().addSet({ x0: -5, y0: -5, x1: 8, y1: 5 });
     const step = st().addStep("filter", "meno", 30, 0);
-    st().updateStep(step, { options: { conditions: "mw < 1000" } });
+    st().updateStep(step, { options: { conditions: "state = finished" } });
     st().connect({ set }, step);
     const said = () => stateOf(wholeFlow(st()), st().steps.find((s) => s.id === step)!, "meno");
     expect(countOf(wholeFlow(st()), st().sets.find((b) => b.id === set)!)).toMatchObject({ holds: "structures", entries: 2 });

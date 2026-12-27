@@ -14,7 +14,7 @@ import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINI
 import { structureInputOf } from "../chem/identityOf";
 import { identity, type Identity } from "../../../../lib/chem/identity";
 import { LetGo } from "../../../../lib/work/keptWorker";
-import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
+import { conditionsIn, filter, namesIn, settled, type Condition } from "../../../../lib/nodes/filter";
 import { alikeIn, entries as countEntries, PROPERTY, symmetryHeld, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
@@ -391,6 +391,9 @@ function byCompound(entries: readonly SetEntry[]): SetEntry[][] {
   return [...out.values()];
 }
 
+/** Meno's names on an entry in 3D that say something where none has one - that no run failed, that no frequencies were worked out, that there is no second imaginary one - and so are never refused as no property any has. */
+export const SOMETIMES: readonly string[] = ["name", "failure", "converged", "mirror", "degeneracy", "imaginary", "imaginary.first", "imaginary.second"];
+
 /** The properties a Filter's condition reads: its own, and the one it is compared with where it is another of the entry's. */
 const namesOf = (c: Condition): string[] => ("its" in c ? [c.property, c.its] : [c.property]);
 
@@ -403,7 +406,11 @@ const namesOf = (c: Condition): string[] => ("its" in c ? [c.property, c.its] : 
  * read as either.
  */
 function filtered(entries: readonly SetEntry[], holds: Holds3D, text: string, match: "all" | "any"): Outcome3D {
-  const read = conditionsIn(text);
+  const typed = conditionsIn(text, match);
+  if ("why" in typed) return { ok: false, said: typed.why };
+  const records = entries.map((e, i) => entryOfSet(e, String(i)));
+  // (each name as the entries have it, whatever its capitals, and a number in its property's unit - one none has refused)
+  const read = settled(typed.conditions, namesIn(records), SOMETIMES);
   if ("why" in read) return { ok: false, said: read.why };
   // (a condition on a name that is Meno's and an entry's own too - "energy" given by a plugin as well: which is meant cannot be told, so it is not guessed)
   for (const name of read.conditions.flatMap(namesOf)) {
@@ -418,10 +425,7 @@ function filtered(entries: readonly SetEntry[], holds: Holds3D, text: string, ma
     const state = entryState(e);
     return state === FINISHED ? null : `${compoundLetter(e.compound)} #${e.number} ${state}`;
   };
-  const out = filter(
-    entries.map((e, i) => entryOfSet(e, String(i))),
-    { conditions: read.conditions, match, ...(onValues ? { unread: notResult } : {}) },
-  );
+  const out = filter(records, { conditions: read.conditions, match, sometimes: SOMETIMES, ...(onValues ? { unread: notResult } : {}) });
   if (!out.ok) return out;
   const back = (es: readonly { id: string }[]) => es.map((e) => entries[Number(e.id)]);
   return { ok: true, holds, kept: back(out.exits.kept), aside: back(out.exits.rest), said: out.said };
@@ -507,7 +511,11 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
  * record's `stale`), counted by that on the line.
  */
 function filteredDrawn(entries: readonly DrawnEntry[], text: string, match: "all" | "any"): DrawnOutcome {
-  const read = conditionsIn(text);
+  const typed = conditionsIn(text, match);
+  if ("why" in typed) return { ok: false, said: typed.why };
+  const records = entries.map((e, i) => drawnAsEntry(e, String(i)));
+  // (their values gone with an edit since: each says so of itself, nothing said of names - else as in 3D)
+  const read = entries.every((e) => e.record?.stale) ? typed : settled(typed.conditions, namesIn(records));
   if ("why" in read) return { ok: false, said: read.why };
   // (its state is Meno's on a structure drawn too: one its record carries of its own by that name cannot be told from it)
   if (read.conditions.some((c) => namesOf(c).includes("state"))) {
@@ -523,7 +531,7 @@ function filteredDrawn(entries: readonly DrawnEntry[], text: string, match: "all
     const status = e.record?.status;
     return onValues && typeof status === "object" && "failed" in status ? `structure ${e.place + 1} failed: ${status.failed}` : null;
   };
-  const out = filter(entries.map((e, i) => drawnAsEntry(e, String(i))), { conditions: read.conditions, match, unread });
+  const out = filter(records, { conditions: read.conditions, match, unread, sometimes: read.conditions.flatMap(namesOf) });
   if (!out.ok) return out;
   // (kept: its record without the status it came in with - an earlier step's "aside" is not what this one says of it)
   const kept = out.exits.kept.map((e) => {

@@ -6146,6 +6146,12 @@ function splayedOf(mol: Molecule, pos: Grown, atoms: Iterable<number>): Set<numb
 
 /** How many heavy atoms each of two parts alike has at least, for the drawing to show them as each other's mirror image (`symmetryShown`). */
 const ALIKE_LEAST = 8;
+/** How many atoms in no ring, one after another, make a long chain, whose lie comes before a mirror image (`symmetryShown`). */
+const CHAIN_LEAST = 8;
+/** How far a bond of a level zigzag may rise for its run: that of 32 degrees, its own being 30. */
+const LEVEL_RISE = 0.625;
+/** How near an atom lies to where the other part's image has it, for the two parts to be drawn as each other's image already (bond lengths). */
+const DRAWN_AS_IMAGE = 0.05;
 
 /**
  * Parts of a piece alike in every way - their atoms, bonds and configuration - each hung from the rest by a single bond out of any
@@ -6212,6 +6218,65 @@ export function partsAlike(mol: Molecule, piece: number[]): { roots: number[]; t
 }
 
 /**
+ * The long chains of a piece, each as the bonds of its line: of the carbons in no ring joined to each other, the longest way through
+ * them, of `CHAIN_LEAST` or more - the stretch of it that all ways as long share (an isopropyl's two methyls at an end are none's) - a
+ * silyl ether on its end is no part of it. Where there is none, of all heavy atoms in no ring: a polyether's, a disulfide's.
+ */
+function longChains(mol: Molecule, piece: readonly number[]): [number, number][][] {
+  const ofCarbons = chainsOf(mol, piece, (a) => mol.el[a] === "C" && !mol.ringsOf[a].length);
+  return ofCarbons.length ? ofCarbons : chainsOf(mol, piece, (a) => mol.el[a] !== "H" && !mol.ringsOf[a].length);
+}
+
+/** The long chains (`longChains`) of the atoms that are `open`. */
+function chainsOf(mol: Molecule, piece: readonly number[], open: (a: number) => boolean): [number, number][][] {
+  // (how many atoms the longest way from `a` on has, away from `from`)
+  const known = new Map<string, number>();
+  const onFrom = (a: number, from: number): number => {
+    const key = `${a},${from}`;
+    const was = known.get(key);
+    if (was != null) return was;
+    const deepest = 1 + Math.max(0, ...mol.neighbours[a].filter((b) => b !== from && open(b)).map((b) => onFrom(b, a)));
+    known.set(key, deepest);
+    return deepest;
+  };
+  const seen = new Set<number>();
+  const out: [number, number][][] = [];
+  for (const s of piece) {
+    if (seen.has(s) || !open(s)) continue;
+    const joined = new Set([s]);
+    for (const v of joined) for (const w of mol.neighbours[v]) if (open(w)) joined.add(w);
+    for (const v of joined) seen.add(v);
+    const bonds = [...joined].flatMap((a) => mol.neighbours[a].filter((b) => a < b && open(b)).map((b) => ({ a, b, ends: [onFrom(a, b), onFrom(b, a)] })));
+    const longest = Math.max(0, ...bonds.map(({ ends }) => ends[0] + ends[1]));
+    if (longest < CHAIN_LEAST) continue;
+    // (a bond of a longest way, as far from its nearer end as no more than one other is, the one toward the other end: on them all)
+    const nearer = (ends: readonly number[]) => Math.min(...ends);
+    const along = bonds.filter(({ ends }) => ends[0] + ends[1] === longest);
+    out.push(along.filter((x) => along.filter((y) => nearer(y.ends) === nearer(x.ends)).length <= (2 * nearer(x.ends) === longest ? 1 : 2)).map(({ a, b }) => [a, b]));
+  }
+  return out;
+}
+
+/** Whether each bond of the long chains (`longChains`) lies in a level zigzag at `pos`. */
+const liesLevel = (chains: readonly (readonly (readonly [number, number])[])[], pos: Grown): boolean =>
+  chains.every((bonds) => bonds.every(([a, b]) => Math.abs(pos.get(a)!.y - pos.get(b)!.y) <= LEVEL_RISE * Math.abs(pos.get(a)!.x - pos.get(b)!.x)));
+
+/**
+ * Whether the second of two parts alike is drawn as the first one's image already: each heavy atom of the one lies where the image has
+ * one of its element of the other. Which bond is the double one is not asked: an acid's =O and its OH lie as the acid's own rule has
+ * them, its C=O up at either end of a chain.
+ */
+function drawnAsImage(mol: Molecule, pos: Grown, [one, other]: readonly (readonly number[])[], image: (p: Point) => Point): boolean {
+  const heavy = (atoms: readonly number[]) => atoms.filter((a) => mol.el[a] !== "H");
+  const free = new Set(heavy(other));
+  return heavy(one).every((a) => {
+    const at = image(pos.get(a)!);
+    const b = [...free].find((v) => mol.el[v] === mol.el[a] && dist(pos.get(v)!, at) < DRAWN_AS_IMAGE);
+    return b != null && free.delete(b);
+  });
+}
+
+/**
  * A molecule with two parts alike (`partsAlike`) - actinomycin D's two pentapeptide lactones on its phenoxazinone - drawn with its
  * symmetry plain: the rest's rings as drawn are mirrored onto themselves by a line that takes the one part's root onto the
  * other's (the phenoxazinone's, through its O and N), so the one part is drawn again as its mirror image in that line, and the
@@ -6247,8 +6312,12 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   const halfTurn = (p: Point) => ({ x: 2 * mid.x - p.x, y: 2 * mid.y - p.y });
   const onShape = (p: Point) => shape.some((c) => dist(start.get(c)!, p) < 0.1);
   const mirrored = shape.every((c) => onShape(reflect(start.get(c)!)));
-  if (!mirrored && !shape.every((c) => onShape(halfTurn(start.get(c)!)))) return start;
-  const image = mirrored ? reflect : halfTurn;
+  const turned = shape.every((c) => onShape(halfTurn(start.get(c)!)));
+  if (!mirrored && !turned) return start;
+  // (with a long chain, drawn symmetric already by the one or the other: left as it is - a plain chain of an even number of carbons, level,
+  // is its own copy turned half round. The chain's lie comes first, a mirror line lying level then no reason to turn the chains upright)
+  const chains = longChains(mol, piece);
+  if (chains.length && ((mirrored && drawnAsImage(mol, start, parts.atoms, reflect)) || (turned && drawnAsImage(mol, start, parts.atoms, halfTurn)))) return start;
   const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => start.has(a));
   const heavy = piece.filter((a) => mol.el[a] !== "H");
   // (atoms a label is written at - not a plain carbon - kept a bond apart from what the drawing did not have so near)
@@ -6309,84 +6378,94 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
     for (const [u, v, d] of unjoined) if (ownMath.hypot(X[u] - X[v], Y[u] - Y[v]) < d && !closeStart.has(`${u},${v}`)) k++;
     return k;
   };
-  let best: { pos: Grown; crossings: number; near: number; fresh: number; score: number } | null = null;
-  for (const [from, to] of [
-    [0, 1],
-    [1, 0],
-  ]) {
-    const [src, dst] = [parts.atoms[from], parts.atoms[to]];
-    const [root, top] = [parts.roots[from], parts.tops[from]];
-    // (the links from the rest to the part's first ring: its bond to the rest, and on to the nearest atom on a ring, each a single
-    // bond out of any ring)
-    const inPartNow = new Set(src);
-    const back = new Map<number, number>([[top, root]]);
-    const queue = [top];
-    let entry = -1;
-    while (queue.length && entry < 0) {
-      const v = queue.shift()!;
-      if (v !== top && mol.ringsOf[v].length) entry = v;
-      else
-        for (const w of mol.neighbours[v])
-          if (inPartNow.has(w) && !back.has(w)) {
-            back.set(w, v);
-            queue.push(w);
-          }
-    }
-    const links: [number, number][] = [];
-    for (let v = entry; v >= 0 && back.has(v); v = back.get(v)!) links.unshift([back.get(v)!, v]);
-    if (!links.length) links.push([root, top]);
-    const free = links.filter(([u, w]) => !mol.ringBonds.has(u < w ? `${u},${w}` : `${w},${u}`) && orderOf(mol, u, w) === 1).slice(0, 4);
-    const beyond = free.map(([u, w]) => sideAtoms(mol, u, w).filter((v) => inPartNow.has(v) || v === w));
-    // (each link turned over or not - the part beyond it mirrored in its line - and drawn longer or not, by as much as `untangle` may)
-    const lens = [0, ...UNTANGLE_STRETCHES];
-    const ways: { flips: number; code: number }[] = [];
-    for (let flips = 0; flips < 1 << free.length; flips++) for (let code = 0; code < ownMath.powInt(lens.length, free.length); code++) ways.push({ flips, code });
-    for (const { flips, code } of ways) {
-      const trial = new Map(start);
-      free.forEach(([u, w], k) => {
-        if (!(flips & (1 << k))) return;
-        const [pu, pw] = [trial.get(u)!, trial.get(w)!];
-        for (const v of beyond[k]) trial.set(v, mirror(trial.get(v)!, pu, pw));
-      });
-      for (let k = 0, c = code; k < free.length; k++, c = Math.floor(c / lens.length)) {
-        const amount = lens[c % lens.length];
-        const [u, w] = free[k];
-        if (!amount || lengthHeld(mol, u, w)) continue;
-        stretchSide(trial, beyond[k], trial.get(u)!, trial.get(w)!, amount);
+  /** The best drawing with the one part the other's image: each part in turn the one drawn again, its links turned over and drawn longer as `untangle` may. */
+  const drawnBy = (image: (p: Point) => Point): Grown | null => {
+    let best: { pos: Grown; crossings: number; near: number; fresh: number; score: number } | null = null;
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const [src, dst] = [parts.atoms[from], parts.atoms[to]];
+      const [root, top] = [parts.roots[from], parts.tops[from]];
+      // (the links from the rest to the part's first ring: its bond to the rest, and on to the nearest atom on a ring, each a single
+      // bond out of any ring)
+      const inPartNow = new Set(src);
+      const back = new Map<number, number>([[top, root]]);
+      const queue = [top];
+      let entry = -1;
+      while (queue.length && entry < 0) {
+        const v = queue.shift()!;
+        if (v !== top && mol.ringsOf[v].length) entry = v;
+        else
+          for (const w of mol.neighbours[v])
+            if (inPartNow.has(w) && !back.has(w)) {
+              back.set(w, v);
+              queue.push(w);
+            }
       }
-      src.forEach((v, i) => trial.set(dst[i], image(trial.get(v)!)));
-      if (!cisTransKept(mol, trial)) continue;
-      read(trial);
-      const k = near();
-      if (k > nearStart) continue;
-      const crossing = crossings();
-      if (crossing > crossed) continue;
-      if ([...splayedOf(mol, trial, turning)].some((a) => !splayedStart.has(a))) continue;
-      const brought = fresh();
-      // (the measure, the dearest, only where the counts before it leave the trial level with the best so far)
-      const by = best ? brought - best.fresh || crossing - best.crossings || k - best.near : -1;
-      if (by > 0) continue;
-      if (worse(flaws.rough(trial))) continue;
-      const s = score(trial);
-      if (by < 0 || s < best!.score) best = { pos: trial, crossings: crossing, near: k, fresh: brought, score: s };
+      const links: [number, number][] = [];
+      for (let v = entry; v >= 0 && back.has(v); v = back.get(v)!) links.unshift([back.get(v)!, v]);
+      if (!links.length) links.push([root, top]);
+      const free = links.filter(([u, w]) => !mol.ringBonds.has(u < w ? `${u},${w}` : `${w},${u}`) && orderOf(mol, u, w) === 1).slice(0, 4);
+      const beyond = free.map(([u, w]) => sideAtoms(mol, u, w).filter((v) => inPartNow.has(v) || v === w));
+      // (each link turned over or not - the part beyond it mirrored in its line - and drawn longer or not, by as much as `untangle` may)
+      const lens = [0, ...UNTANGLE_STRETCHES];
+      const ways: { flips: number; code: number }[] = [];
+      for (let flips = 0; flips < 1 << free.length; flips++) for (let code = 0; code < ownMath.powInt(lens.length, free.length); code++) ways.push({ flips, code });
+      for (const { flips, code } of ways) {
+        const trial = new Map(start);
+        free.forEach(([u, w], k) => {
+          if (!(flips & (1 << k))) return;
+          const [pu, pw] = [trial.get(u)!, trial.get(w)!];
+          for (const v of beyond[k]) trial.set(v, mirror(trial.get(v)!, pu, pw));
+        });
+        for (let k = 0, c = code; k < free.length; k++, c = Math.floor(c / lens.length)) {
+          const amount = lens[c % lens.length];
+          const [u, w] = free[k];
+          if (!amount || lengthHeld(mol, u, w)) continue;
+          stretchSide(trial, beyond[k], trial.get(u)!, trial.get(w)!, amount);
+        }
+        src.forEach((v, i) => trial.set(dst[i], image(trial.get(v)!)));
+        if (!cisTransKept(mol, trial)) continue;
+        read(trial);
+        const k = near();
+        if (k > nearStart) continue;
+        const crossing = crossings();
+        if (crossing > crossed) continue;
+        if ([...splayedOf(mol, trial, turning)].some((a) => !splayedStart.has(a))) continue;
+        const brought = fresh();
+        // (the measure, the dearest, only where the counts before it leave the trial level with the best so far)
+        const by = best ? brought - best.fresh || crossing - best.crossings || k - best.near : -1;
+        if (by > 0) continue;
+        if (worse(flaws.rough(trial))) continue;
+        const s = score(trial);
+        if (by < 0 || s < best!.score) best = { pos: trial, crossings: crossing, near: k, fresh: brought, score: s };
+      }
     }
-  }
-  if (!best) return start;
-  if (!mirrored) return best.pos;
-  // turned with the line upright (the layout's y runs up), the parts above the rest
-  const pos = best.pos;
-  const centre = (atoms: readonly number[]) => {
-    const s = atoms.reduce((t, v) => add(t, pos.get(v)!), { x: 0, y: 0 });
-    return { x: s.x / atoms.length, y: s.y / atoms.length };
+    return best?.pos ?? null;
   };
-  const up = sub(centre(parts.atoms.flat()), centre(rest));
-  const lineAt = angleOf(sub(lineB, mid));
-  const toward = ownMath.cos(lineAt) * up.x + ownMath.sin(lineAt) * up.y >= 0 ? lineAt : lineAt + Math.PI;
-  const turn = wrap(Math.PI / 2 - toward);
-  const out = new Map<number, Point>();
-  for (const [a, p] of pos) out.set(a, add(mid, rotate(sub(p, mid), turn)));
-  // (left as it was turned where turning it upright puts a label on something: the labels are written level, whichever way it turns)
-  return worseThan(flaws.rough(pos))(flaws.rough(out)) ? pos : out;
+  /** `pos`, mirrored, turned with its mirror line upright (the layout's y runs up), the parts above the rest. */
+  const uprightBy = (pos: Grown): Grown => {
+    const centre = (atoms: readonly number[]) => {
+      const s = atoms.reduce((t, v) => add(t, pos.get(v)!), { x: 0, y: 0 });
+      return { x: s.x / atoms.length, y: s.y / atoms.length };
+    };
+    const up = sub(centre(parts.atoms.flat()), centre(rest));
+    const lineAt = angleOf(sub(lineB, mid));
+    const toward = ownMath.cos(lineAt) * up.x + ownMath.sin(lineAt) * up.y >= 0 ? lineAt : lineAt + Math.PI;
+    const turn = wrap(Math.PI / 2 - toward);
+    const out = new Map<number, Point>();
+    for (const [a, p] of pos) out.set(a, add(mid, rotate(sub(p, mid), turn)));
+    // (left as it was turned where turning it upright puts a label on something: the labels are written level, whichever way it turns)
+    return worseThan(flaws.rough(pos))(flaws.rough(out)) ? pos : out;
+  };
+  // (where both can be had, the one that keeps the long chains level: turned half round, a chain goes on through its middle; mirrored it is
+  // folded there)
+  const half = turned && (!mirrored || chains.length) ? drawnBy(halfTurn) : null;
+  if (!mirrored) return half ?? start;
+  if (half && liesLevel(chains, half)) return half;
+  const upright = drawnBy(reflect);
+  return upright ? uprightBy(upright) : start;
 }
 
 /**

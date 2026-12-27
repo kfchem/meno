@@ -15,6 +15,8 @@ import { measured } from "../../testing/timeouts";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 
+/** Linoleic and linoelaidic acid, methyl oleate and methyl linoleate. */
+const OF_TWO_OR_ESTERS = ["CCCCC/C=C\\C/C=C\\CCCCCCCC(=O)O", "CCCCC/C=C/C/C=C/CCCCCCCC(=O)O", "CCCCCCCC/C=C\\CCCCCCCC(=O)OC", "CCCCC/C=C\\C/C=C\\CCCCCCCC(=O)OC"];
 const SQUARE = { w: 1, h: 1 };
 const WIDE = { w: 2, h: 1 };
 const TALL = { w: 1, h: 2 };
@@ -167,9 +169,9 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
     }
   });
 
-  it("has a fatty acid with one double bond, folded back on itself, read from its carboxyl: above the tail, its C=O up; an upright U either way", () => {
+  it("has a fatty acid with one double bond or two, and its methyl ester, folded back on itself, read from its carboxyl: above the tail, its C=O up; an upright U either way", () => {
     let turned = 0;
-    for (const smiles of [OLEIC, "CCCCCC/C=C\\CCCCCCCC(=O)O", "CCCCCCCC/C=C\\CCCCCCCCCCCC(=O)O", "CCCCCC/C=C\\CCCCCCCCCC(=O)O", "CCCCCCCC/C=C/CCCCCCCC(=O)O"]) {
+    for (const smiles of [OLEIC, "CCCCCC/C=C\\CCCCCCCC(=O)O", "CCCCCCCC/C=C\\CCCCCCCCCCCC(=O)O", "CCCCCC/C=C\\CCCCCCCCCC(=O)O", "CCCCCCCC/C=C/CCCCCCCC(=O)O", ...OF_TWO_OR_ESTERS]) {
       for (const shape of [SQUARE, WIDE, TALL]) {
         const { input, plain, out } = folded(smiles, shape);
         expect(worse(input, plain, out!)).toEqual([]);
@@ -184,7 +186,13 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
         expect(out!.y[acyl.double], `${smiles} ${shape.w}:${shape.h}`).toBeGreaterThan(out!.y[head]);
       }
     }
-    expect(turned).toBeGreaterThanOrEqual(9);
+    expect(turned).toBeGreaterThanOrEqual(14);
+    // (each of these folded so asked square)
+    for (const smiles of OF_TWO_OR_ESTERS) {
+      const { input, out } = folded(smiles, SQUARE);
+      const { chain } = [...factsOf(input).acyls.values()].find((a) => a.chain)!;
+      expect(out!.y[chain![0]], smiles).toBeGreaterThan(out!.y[chain![chain!.length - 1]] + 1);
+    }
     // (asked for as it lies besides: not turned over)
     const { out } = folded(OLEIC, { ...SQUARE, way: { turn: 0 } });
     expect(out!.y[17]).toBeLessThan(out!.y[0] - 1);

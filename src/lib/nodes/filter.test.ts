@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionsIn, conditionText, filter } from "./filter";
+import { conditionText, conditionsIn, conditionsText, filter, namesIn, settled } from "./filter";
 import type { Property } from "../entry";
 import { entry, quantity } from "./testEntries";
 
@@ -85,7 +85,7 @@ describe("Filter", () => {
   it("never compares across dimensions, or a count with an energy: it says so instead", () => {
     const out = filter([entry("x", { e: quantity(300, "K") }), entry("y", { e: quantity(2, "none") })], { conditions: [{ property: "e", compare: "<", value: 3, unit: "kcal/mol" }], match: "all" });
     if (!out.ok) throw new Error(out.said);
-    expect(out.exits.rest.map((e) => e.status)).toEqual([{ aside: "its e is in K, which does not convert to kcal/mol" }, { aside: "its e is in no unit, not kcal/mol" }]);
+    expect(out.exits.rest.map((e) => e.status)).toEqual([{ aside: "its e is in K, which does not convert to kcal/mol" }, { aside: "its e has no unit, where one in kcal/mol is asked for" }]);
   });
 
   it("keeps those that meet any condition, where asked; one with no value for one of them can still meet another", () => {
@@ -292,6 +292,59 @@ describe("a condition's words, typed again", () => {
       const quoted = conditionsIn(`name = "${value}"`);
       expect("why" in quoted).toBe(true);
     }
+  });
+
+  it("reads the sentence a card writes of several, joined by \"and\" or \"or\" - and a comma, a semicolon or a line between them", () => {
+    const two = read("logp <= 2; tpsa < 50 \u00c52");
+    expect(conditionsText(two, "all")).toBe("logp \u2264 2 and tpsa < 50 \u00c5\u00b2");
+    for (const typed of [conditionsText(two, "all"), "logp <= 2, tpsa < 50 A^2", "logp <= 2,tpsa < 50 A2", "logp <= 2 AND tpsa < 50 Ang^2", "logp <= 2, and tpsa < 50 angstrom^2", "logp <= 2\ntpsa < 50 \u212b\u00b2"]) expect(read(typed), typed).toEqual(two);
+    expect(conditionsIn(conditionsText(two, "any"), "any")).toEqual({ conditions: two });
+    // (texts among them, holding what would join two, and a name with "and" in it after a number)
+    const texts = read('name = salt and pepper; state = "a, b < 3"; last end = its product; x < 2; donors and acceptors > 3; made = "3 and x"; aromatic = true');
+    expect(texts).toHaveLength(7);
+    expect(conditionsText(texts, "all")).toBe('name = salt and pepper and state = "a, b < 3" and last end = its product and x < 2 and donors and acceptors > 3 and made = "3 and x" and aromatic = true');
+    expect(read(conditionsText(texts, "all"))).toEqual(texts);
+    // (after a text, where a name would be cut in two: by semicolons, which read as themselves)
+    const cut = read("name = salt; donors and acceptors > 3");
+    expect(conditionsText(cut, "all")).toBe("name = salt; donors and acceptors > 3");
+    expect(read(conditionsText(cut, "all"))).toEqual(cut);
+    // (a comma between two digits is a number's, as some write them: no unit, never cut into two)
+    expect(conditionsIn("logp < 0,5 and tpsa < 50")).toEqual({ why: '"logp < 0,5": ,5 is no unit Meno knows' });
+  });
+
+  it("never takes \"or\" for all, nor \"and\" for any: says where that is chosen", () => {
+    expect(conditionsIn("a < 1 or b < 2", "all")).toEqual({ why: '"or" joins conditions of which any is to be met: choose Any is met under Kept where' });
+    expect(conditionsIn("a < 1 and b < 2", "any")).toEqual({ why: '"and" joins conditions that are all to be met: choose All are met under Kept where' });
+    expect(conditionsIn("a < 1, b < 2", "any")).toEqual({ conditions: read("a < 1; b < 2") });
+    expect(conditionsIn("name = one or two", "all")).toEqual({ conditions: [{ property: "name", compare: "=", value: "one or two" }] });
+  });
+
+  it("reads a name whatever its capitals, or as a chemist writes it, and a number without a unit in the property's own - each said so", () => {
+    const es = [entry("a", { logp: quantity(1.2, "none"), tpsa: quantity(20.23, "\u00c52"), hbd: quantity(1, "none") }), entry("b", { logp: quantity(3, "none"), tpsa: quantity(61.82, "\u00c52"), hbd: quantity(0, "none") })];
+    const as = settled(read("logP <= 2; TPSA < 50; H-bond donors >= 1"), namesIn(es));
+    if ("why" in as) throw new Error(as.why);
+    expect(as.conditions.map((c) => [c.property, conditionText(c)])).toEqual([["logp", "logP \u2264 2"], ["tpsa", "TPSA < 50 \u00c5\u00b2"], ["hbd", "H-bond donors \u2265 1"]]);
+    const out = filter(es, { conditions: read("logP <= 2; tpsa < 50"), match: "all" });
+    if (!out.ok) throw new Error(out.said);
+    expect(out.exits.kept.map((e) => e.id)).toEqual(["a"]);
+    expect(out.exits.rest[0].status).toEqual({ aside: "not logP \u2264 2 (3); not tpsa < 50 \u00c5\u00b2 (61.82 \u00c5\u00b2)" });
+    // (two that differ by their capitals alone: neither is guessed; one written as it is, is that one)
+    const both = namesIn([entry("a", { x: quantity(1, "none"), X: quantity(2, "none"), Yy: quantity(1, "Eh") }), entry("b", { Yy: quantity(1, "kcal/mol") })]);
+    expect(settled(read("X < 3"), both)).toEqual({ conditions: read("X < 3") });
+    expect(settled(read("yy < 3 Eh; Yy = its YY"), both)).toEqual({ conditions: [{ ...read("Yy < 3 Eh")[0], as: "yy" }, { property: "Yy", compare: "=", its: "Yy", itsAs: "YY" }] });
+    const xs = namesIn([entry("a", { xX: quantity(1, "none"), Xx: quantity(2, "none") })]);
+    expect(settled(read("xx < 3"), xs)).toEqual({ why: '"xx" may be xX or Xx: write it as one of them is' });
+    // (in two units: which one the number is in is not guessed)
+    expect(settled(read("Yy < 3"), both)).toEqual({ why: "Yy < 3: Yy comes in Eh and in kcal/mol. Say which unit 3 is in" });
+  });
+
+  it("refuses a name none of the entries has, with those there are - but for one that says something where none has it", () => {
+    const es = [entry("a", { logp: quantity(1, "none"), hbd: quantity(1, "none") }), entry("b", { mw: quantity(46, "g/mol") })];
+    expect(filter(es, { conditions: read("logD < 2"), match: "all" })).toEqual({ ok: false, said: 'No entry has "logD". They have logP, H-bond donors, MW' });
+    expect(filter(es, { conditions: read("logp = its logD"), match: "all" })).toMatchObject({ ok: false });
+    expect(filter(es, { conditions: read("imaginary.second < 50 cm-1"), match: "all", sometimes: ["imaginary.second"] })).toMatchObject({ ok: true, said: "0 of 2 entries kept \u00b7 rest 2 (2: it has no imaginary.second)" });
+    const many = entry("c", Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`p${i}`, quantity(i, "none")])));
+    expect(settled(read("q < 1"), namesIn([many]))).toEqual({ why: `No entry has "q". They have ${Array.from({ length: 12 }, (_, i) => `p${i}`).join(", ")} and 3 more` });
   });
 
   it("says of an entry set aside the condition as it can be typed", () => {

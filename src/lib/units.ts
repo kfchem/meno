@@ -80,10 +80,16 @@ export function isUnit(u: string): u is Unit {
   return Object.prototype.hasOwnProperty.call(UNITS, u);
 }
 
-/** A unit as typed or shown: by Meno's name for it ("cm-1") or as it is written ("cm⁻¹"); none where it is neither. */
+/**
+ * A unit as typed or shown: by Meno's name for it ("cm-1"), as it is
+ * written ("cm⁻¹"), or as a keyboard has it - a power after a caret or bare
+ * ("cm^-1", "A^2", "A2"), an ångström as A, Ang or angstrom; none where it
+ * is none of these.
+ */
 export function unitNamed(u: string): Unit | undefined {
   if (isUnit(u)) return u;
-  return (Object.keys(UNITS) as Unit[]).find((k) => UNITS[k].label === u);
+  const typed = u.normalize("NFC").replace(/\u207b/g, "-").replace(/\u00b9/g, "1").replace(/\u00b2/g, "2").replace(/\^/g, "").replace(/(^|\/)(?:A|[Aa]ng|[Aa]ngstroms?)(?=2?$)/g, "$1\u00c5");
+  return isUnit(typed) ? typed : undefined;
 }
 
 /** Whether two units measure the same thing, and so convert. */

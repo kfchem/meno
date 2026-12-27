@@ -1194,6 +1194,14 @@ export type WorkflowSet = {
    * (workflow/parts `carriedRenumbered`).
    */
   put?: number[];
+  /**
+   * A step's result set of molecules in 3D: how each was turned as the set
+   * was laid out, by the molecule's id - none, one laid out as its
+   * coordinates have it, as every one of a set saved before sets kept this.
+   * Its frame is fitted to them so turned (workflow/fitFrames
+   * `memberBoxes`), however they are turned by hand since.
+   */
+  turned?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
   core?: SeriesCore;
   /**
@@ -2743,10 +2751,12 @@ export type EditorState = {
   lookAtJobs: () => Promise<void>;
   /** Each step's jobs, as last looked at, by job id. */
   jobsSeen: Record<string, JobSeen>;
-  /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it; and what the exits it writes over held before its passes (`was`), which a copy of it carries (workflow/run `runsCarried`). Not the document's. */
-  repeatPasses: Record<number, { pass: number; of?: number; stopping?: true; was?: Readonly<Record<string, ExitKept | undefined>> }>;
+  /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it; and what the exits it writes over held before its passes (`was`), which a copy of it carries (workflow/run `runsCarried`); and the steps inside whose turn in the pass is still to come (`left`). Not the document's. */
+  repeatPasses: Record<number, { pass: number; of?: number; stopping?: true; left?: readonly number[]; was?: Readonly<Record<string, ExitKept | undefined>> }>;
   /** The runs of steps under way in this window (workflow/runOrder): a step of one answered meanwhile waits for it. Not the document's. */
   runsGoing: readonly RunGoing[];
+  /** The steps whose jobs are being readied and asked for, one after another, by step: since when, how many there are to be - none said till its plugin has - and those asked for so far. Each says it waits, or runs once one of them does, and can be stopped. Not the document's: gone once all are asked for. */
+  stepsReadying: Record<number, { since: number; total: number; jobs: readonly string[] }>;
   /** Meno's steps working in turns (Duplicates and As conformers, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
   menoWorking: Record<number, { since: number; done: number; total: number }>;
   /** A wire picked up off its step and let go on another's port: into that one instead, as one step. */

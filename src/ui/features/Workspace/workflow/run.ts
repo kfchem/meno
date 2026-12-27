@@ -43,7 +43,7 @@ import type { OptionValues } from "../../../../lib/options";
 import { beside3dSaid, clear3dNamed } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
-import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
+import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, holdTurned, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
 import { rmsd } from "../../../../lib/chem/rigidFit";
 import { countIn, drawnModel, heldByExit, keptByExit, resultsByExit, runHolds } from "./runGave";
 import { placePictures } from "./renderStep";
@@ -1033,7 +1033,8 @@ export function fillExit(
     // (all put on the page at once: one at a time copied the page's molecules again for each)
     const there = new Set((d.molecules3d ?? []).map((m) => m.id));
     d = addMolecules3d(d, made.map((m, i) => ({ ...m, at: at[i] })));
-    return { doc: d, members: (d.molecules3d ?? []).filter((m) => !there.has(m.id)).map((m) => ({ molecule: m.id })) };
+    const ids = (d.molecules3d ?? []).filter((m) => !there.has(m.id)).map((m) => m.id);
+    return { doc: d, members: ids.map((molecule) => ({ molecule })), turned: { ids, turns } };
   });
 }
 
@@ -1136,7 +1137,7 @@ function filled(
   step: WorkflowStep,
   of: { exit: string; holds: SetKind; unread?: number; collection?: NonNullable<WorkflowSet["collection"]>; drawnCollection?: NonNullable<WorkflowSet["drawnCollection"]>; core?: SeriesCore; view?: { width: number; height: number } },
   rooms: readonly (Frame & { chip: number })[],
-  place: (doc: WorkspaceDocument, at: readonly { x: number; y: number }[]) => { doc: WorkspaceDocument; members: Member[]; put?: number[] },
+  place: (doc: WorkspaceDocument, at: readonly { x: number; y: number }[]) => { doc: WorkspaceDocument; members: Member[]; put?: number[]; turned?: { ids: number[]; turns?: readonly (Turn3D | undefined)[] } },
 ): WorkspaceDocument {
   const was = resultOf(doc, step.id, of.exit);
   if (was) doc = emptied(doc, was);
@@ -1167,8 +1168,11 @@ function filled(
   doc = put.doc;
   const id = was ? was.id : (doc.nextWorkflowId ?? 1);
   doc = was ? markMade(resizeSet(doc, id, frame), id, madeBy) : markMade(addSet(doc, frame, madeBy), id, madeBy);
+  doc = heldPut(holdMembers(doc, id, put.members, of.unread), id, put.put ?? []);
+  // (how its molecules in 3D were turned as it was laid out for them: what its frame is fitted to from now on, workflow/fitFrames)
+  if (put.turned) doc = holdTurned(doc, id, put.turned.ids, put.turned.turns);
   // (and the core its series shares, where it is one: none kept from a run before)
-  return withCore(heldPut(holdMembers(doc, id, put.members, of.unread), id, put.put ?? []), id, of.core);
+  return withCore(doc, id, of.core);
 }
 
 /**
@@ -1332,7 +1336,7 @@ export function laidOut(rooms: readonly (Frame & { chip: number })[], least = LE
  * it as a run lays them, in the order the run gave them - or, where the set
  * would then reach over something beside it (the next step's card), in
  * rows no wider than it was, the set growing downwards. A set whose
- * molecules lie clear of one another, a chemist's set and a set of
+ * molecules lie clear of one another - turned by hand or not - a chemist's set and a set of
  * pictures are left as they are - and, where `only` says, a set holding none
  * of those molecules; a frame is its members' room whatever they are
  * (workflow/fitFrames), as the document settles.
@@ -1363,7 +1367,7 @@ export function fitResultSets(
     let lay = laidOut(rooms, least);
     if (!clearOf(doc, frameOf(lay), { set: set.id, molecules: member, sets: siblings, step: set.made.step })) lay = laidOut(rooms, least, Math.max(least, ...rooms.map((r) => r.x1 - r.x0)));
     doc = moveMolecules3d(doc, ms.map((m, i) => ({ id: m.id, at: { x: set.x0 + lay.at[i].x, y: set.y1 + lay.at[i].y } })));
-    doc = resizeSet(doc, set.id, frameOf(lay));
+    doc = holdTurned(resizeSet(doc, set.id, frameOf(lay)), set.id, ms.map((m) => m.id), ms.map((m) => turnOf(m.id)));
     const step = doc.steps?.find((s) => s.id === set.made!.step);
     if (step) doc = keepExitsUnder(doc, step);
   }

@@ -23,6 +23,19 @@ export const STEREO_OPTIONS: readonly Option[] = [
   { id: "within", label: "Time for one", type: "number", default: EXAMINE_MS / 1000, min: 1, max: 600, step: 1, unit: "s" },
 ];
 
+/** Whether an option holds a number: one emptied is not said. */
+const given = (v: string | number | boolean | undefined): boolean => String(v ?? "").trim() !== "" && Number.isFinite(Number(v));
+
+/** How *Stereoisomers* does its work, in its card's line: what it does with stereo left open, and what each of its two numbers bounds - never a bare number, which says of itself neither how many stereoisomers nor how long. */
+export function stereoisomersHow(values: Record<string, string | number | boolean>): string {
+  const open = STEREO_OPTIONS[0].type === "choice" ? STEREO_OPTIONS[0].choices.find((c) => c.value === values.open)?.label : undefined;
+  return [
+    `Stereo left open: ${open ?? String(values.open)}`,
+    ...(given(values.most) ? [`at most ${Number(values.most)} stereoisomers of one`] : []),
+    ...(given(values.within) ? [`${Number(values.within)} s to look at one`] : []),
+  ].join(" \u00b7 ");
+}
+
 /**
  * *Stereoisomers* on one structure - its parts' MOL blocks, read as one -
  * counted by Meno (chem/openStereo, chem/menoIsomers) and each made by

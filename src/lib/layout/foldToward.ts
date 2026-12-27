@@ -240,17 +240,20 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
 }
 
 /**
- * Whether a drawing is that of a fatty acid with one double bond in its chain, and nothing besides, folded back on itself - both ends of the
- * chain on one side of its middle - with the carboxyl under the tail: docs/LAYOUT-2D.md, *A chain folded back on itself*. Oleic acid lies
- * level but for the step at its double bond, its tail the lower, and folds so from there. One whose ends lie side by side, an upright U,
- * has neither under the other. Given as the bond from the carboxyl's carbon to the chain and the O of its C=O; null where it is not so.
+ * Whether a drawing is that of a fatty acid with one double bond or two in its chain, or of its methyl ester, and nothing besides, folded
+ * back on itself - both ends of the chain on one side of its middle - with the carboxyl under the tail: docs/LAYOUT-2D.md, *A chain folded
+ * back on itself*. Oleic acid lies level but for the step at its double bond, its tail the lower, and folds so from there. One whose ends
+ * lie side by side, an upright U, has neither under the other. Not a saturated acid's, which lies as its folds leave it. Given as the bond
+ * from the carboxyl's carbon to the chain and the O of its C=O; null where it is not so.
  */
 function carboxylUnder(mol: Molecule, out: Layout2D): { bond: readonly [number, number]; oxo: number } | null {
   const [acid, ...more] = [...mol.acyls.values()];
-  if (!acid?.chain || more.length || acid.kind !== "acid" || acid.form !== "O") return null;
+  if (!acid?.chain || more.length || (acid.kind !== "acid" && acid.kind !== "ester") || acid.form !== "O") return null;
   const { chain } = acid;
-  if (mol.el.filter((el) => el !== "H").length !== chain.length + 2) return null;
-  if (chain.slice(1).filter((a, i) => orderOf(mol, chain[i], a) === 2).length !== 1) return null;
+  // (the acid's two O, and a methyl ester's CH3)
+  if (mol.el.filter((el) => el !== "H").length !== chain.length + (acid.kind === "ester" ? 3 : 2)) return null;
+  const doubles = chain.slice(1).filter((a, i) => orderOf(mol, chain[i], a) === 2).length;
+  if (doubles < 1 || doubles > 2) return null;
   const [head, tail] = [chain[0], chain[chain.length - 1]];
   const xs = chain.map((i) => out.x[i]);
   const middle = (Math.min(...xs) + Math.max(...xs)) / 2;

@@ -24,7 +24,7 @@ import { rowsAsked } from "../workflow/rowsAsked";
 import { checkCardAt } from "../workflow/askedCard";
 import { setWithin, stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
-import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
+import StepCard, { Port, type PortLook } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
 import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
@@ -36,7 +36,7 @@ import { useIdentitiesAnswered } from "../chem/identityOff";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { askedOnce } from "../../../../lib/chem/conformersSought";
 import { lookEvery } from "../workflow/lookEvery";
-import { repeatBox } from "../workflow/repeat";
+import { REPEAT_OUT, repeatBox } from "../workflow/repeat";
 import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { unseenSets } from "../workflow/onPage";
 import { checkName, exitChip, exitNames, exitWords, nameBacks } from "../workflow/exitNames";
@@ -59,12 +59,12 @@ import { wholeFlow } from "../workflow/wholeFlow";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, searchesSolids, setsAside, sourcesInto, identityWaited, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
-import { droppedBy, resultsFrom } from "../workflow/earlierRuns";
+import { droppedBy, outGoingRound, resultsFrom } from "../workflow/earlierRuns";
+import { filterAsks } from "../workflow/filterAsks";
 import { cardHighOf, exitsOf, howOf, inputsOf, kindInfo, optionsOf, optionsTaking } from "../workflow/kinds";
 import { cardFrameOf, exitStart, wiresPass } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
-import { finished, quietFor } from "../../../../lib/jobs";
 import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, NAME_DOWN, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
 import { openTableWidth } from "../workflow/heldView";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
@@ -89,7 +89,8 @@ import { sizedByHand } from "../workflow/fitFrames";
 import type { PageIcon } from "../pageGl/icons";
 import type { PageTipAt } from "../pageGl/PagePlaced";
 import type { Shape } from "../pageGl/shapes";
-import { cardState, refusedState } from "../workflow/cardState";
+import { cardState, passSaid, refusedState } from "../workflow/cardState";
+import { runViews } from "../workflow/runViews";
 import { stateInRuns } from "../workflow/runOrder";
 
 type Pt = { x: number; y: number };
@@ -625,6 +626,7 @@ export default function Workflow2D() {
   const frames3d = useEditor((s) => s.frames3d);
   const jobsSeen = useEditor((s) => s.jobsSeen);
   const menoWorking = useEditor((s) => s.menoWorking);
+  const readying = useEditor((s) => s.stepsReadying);
   const runsGoing = useEditor((s) => s.runsGoing);
   const selFlow = useEditor((s) => s.selFlow);
   const style3d = useStyle3D();
@@ -676,8 +678,8 @@ export default function Workflow2D() {
   // the jobs of the steps that run any, looked at while there are any - and
   // at once, so that a workspace opened with jobs under way picks them up;
   // often while the newest run is young (workflow/lookEvery)
-  const anyRunning = useEditor((s) => s.steps.some((x) => x.running));
-  const newest = useEditor((s) => s.steps.reduce((t, x) => Math.max(t, x.running?.at ?? 0), 0));
+  const anyRunning = useEditor((s) => s.steps.some((x) => x.running) || Object.keys(s.stepsReadying).length > 0);
+  const newest = useEditor((s) => s.steps.reduce((t, x) => Math.max(t, x.running?.at ?? s.stepsReadying[x.id]?.since ?? 0), 0));
   useEffect(() => {
     if (!anyRunning) return;
     let t: ReturnType<typeof setTimeout>;
@@ -1173,35 +1175,10 @@ export default function Workflow2D() {
   const answered = useIdentitiesAnswered((s) => (identityWaited(flow.model) ? s.answered : 0));
   // (Settings' choices are read where the options are worked out, not passed in: a dependency all the same)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateInRuns(flow, s, byOf(s), runsGoing)])), [flow, steps, menoWorking, runsGoing, settingsOptions, answered]);
+  const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] || (readying[s.id] && !s.running) ? ("running" as const) : stateInRuns(flow, s, byOf(s), runsGoing, repeatPasses)])), [flow, steps, menoWorking, readying, runsGoing, repeatPasses, settingsOptions, answered]);
   // how each running step's jobs are getting on, as last looked at - and how long the quietest running one has written nothing, past what Settings says
   const quietAfter = useAppSettings((s) => s.calculations.quietAfterMin ?? QUIET_AFTER_MIN);
-  const runs = useMemo(() => {
-    const out = new Map<number, { waiting: boolean; view: RunView }>();
-    for (const s of steps) {
-      if (!s.running) continue;
-      const seen = s.running.jobs.map((j) => jobsSeen[j.id]);
-      const places = seen.flatMap((x) => (x?.place ? [x.place] : []));
-      const starts = seen.flatMap((x) => (x?.started != null ? [x.started] : []));
-      const line = lineOf(s.kind, seen);
-      const quiet = Math.max(-1, ...seen.map((x) => quietFor(x, Date.now(), quietAfter) ?? -1));
-      out.set(s.id, {
-        waiting: seen.every((x) => !x || x.state === "waiting"),
-        view: {
-          ...(places.length ? { place: Math.min(...places) } : {}),
-          ...(starts.length ? { since: Math.min(...starts) } : {}),
-          ended: seen.filter((x) => x && finished(x.state)).length,
-          total: s.running.jobs.length,
-          ...(line ? { line } : {}),
-          ...(shareOf(seen) != null ? { share: shareOf(seen) } : {}),
-          ...(quiet >= 0 ? { quiet } : {}),
-        },
-      });
-    }
-    // (and Meno's working in turns: how many of its entries it has been through)
-    for (const [id, m] of Object.entries(menoWorking)) out.set(Number(id), { waiting: false, view: { since: m.since, ended: m.done, total: m.total } });
-    return out;
-  }, [steps, jobsSeen, menoWorking, quietAfter]);
+  const runs = useMemo(() => runViews({ steps, jobsSeen, readying, menoWorking, passes: repeatPasses, quietAfter }), [steps, jobsSeen, readying, menoWorking, repeatPasses, quietAfter]);
   // each set's name and count: what it holds, worked out as the page changes, not as the pointer moves
   const setInfo = useMemo(
     () =>
@@ -1227,10 +1204,12 @@ export default function Workflow2D() {
                           : "compounds",
                 }
               : undefined;
+          const round = b.made?.exit === REPEAT_OUT ? repeatPasses[b.made.step] : undefined;
+          if (round) return [b.id, { name: setName(b, steps), count: outGoingRound(steps.find((s) => s.id === b.made!.step)!, round, count.entries > 0), summary }];
           return [b.id, { name: setName(b, steps), count: `${counted}${b.unread ? ` · ${b.unread.toLocaleString("en-US")} not read` : ""}${b.keep === false && count.entries ? " · not kept" : ""}`, summary }];
         }),
       ),
-    [flow, sets, steps],
+    [flow, sets, steps, repeatPasses],
   );
 
   // while a wire is drawn: the ports that would take it lit, the others faint
@@ -1354,10 +1333,12 @@ export default function Workflow2D() {
       const takes = repeatHolding(flow, s.id) != null && !asks(s.kind, s.options) ? offered.map((o) => (o.type === "choice" ? { ...o, choices: o.choices.filter((c) => c.value !== ASK) } : o)) : offered;
       const own = diagram ? diagramValues(takes, s.options) : s.options;
       // (Add's: its formula, the number wired into its Number with it, where one is)
-      const how = s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? info.how : undefined, s.bound);
+      // (Filter's: its conditions by what comes into it, workflow/filterAsks)
+      const filters = s.kind === "filter" ? filterAsks(flow, s, byOf) : undefined;
+      const how = filters ? filters.how : s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? info.how : undefined, s.bound);
       const run = runs.get(s.id);
       const state = run?.waiting ? "waiting" : (states.get(s.id) ?? "ready");
-      const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : undefined);
+      const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : filters?.needs);
       const from = resultsFrom(flow, s);
       const who = doer?.name ?? "Nothing added";
       // (shut, drawn by WebGL - pageGl/cardFace; opened, or shrinking back once shut, its HTML over it: the one HTML on the page.
@@ -1509,7 +1490,7 @@ export default function Workflow2D() {
   const repeatTabs: FrameTab[] = steps.flatMap((s) => {
     if (s.kind !== "repeat" || !s.frame) return [];
     const at = repeatPasses[s.id];
-    const status = at ? (at.stopping ? "Stopping after the jobs running" : `pass ${at.pass}${at.of ? ` of ${at.of}` : ""}`) : undefined;
+    const status = at ? passSaid(at) : undefined;
     return [
       {
         key: `repeat:${s.id}`,

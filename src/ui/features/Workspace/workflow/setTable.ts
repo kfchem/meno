@@ -12,6 +12,7 @@ import type { Result } from "../../../../lib/calc/results";
 import { howOf } from "../../../../lib/chart";
 import { geometryKey, type Property, type PropertyValue } from "../../../../lib/entry";
 import { oneNumbering } from "../../../../lib/steps/restraints";
+import { propertyHead } from "../../../../lib/propertyHeads";
 import { propertyColumns, type Cell, type Table, type TableColumn } from "../../../../lib/table";
 import type { Molecule3D } from "../store/types";
 import { barsAbove } from "../utils/barsAbove";
@@ -177,7 +178,10 @@ export function foundColumns(rows: readonly TableRow[]): { columns: FoundColumn[
   const columns = found.columns.map((c, j): FoundColumn => {
     const said = Object.prototype.hasOwnProperty.call(SAID, found.of[j]) ? SAID[found.of[j]] : undefined;
     // (worked out in more ways than one: its name with what tells this way from the others, as `variantNames` says it)
-    const column = said ? { ...c, label: `${said.head}${c.name.slice(found.of[j].length)}` } : c;
+    // (and a property a program keys - mw, logp - under the name a chemist writes, its key kept as the column's own, which a file
+    //  and a step read: lib/propertyHeads)
+    const head = said ? said.head : propertyHead(found.of[j]);
+    const column = head === found.of[j] ? c : { ...c, label: `${head}${c.name.slice(found.of[j].length)}` };
     const how = c.kind === "number" ? howOf(c) : "";
     return { key: c.name, column, title: [said?.title ?? headOf(column), how].filter(Boolean).join(" \u00b7 "), values: found.rows.map((r) => r[j]) };
   });

@@ -6,7 +6,7 @@
  */
 import type { JobState } from "../../../../lib/jobs";
 import { readAnewIn } from "../../../../lib/entry";
-import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Turn3D, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
@@ -92,6 +92,12 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(() => {
       const members = membersIn(b.members);
       return members ? { members } : {};
+    })(),
+    // (how its molecules in 3D were turned as it was laid out for them, by their places: those that read - of one that does not, none, as of a set saved before sets kept them)
+    ...(() => {
+      const given = Object.entries(b.turned && typeof b.turned === "object" ? (b.turned as Record<string, unknown>) : {});
+      const turned = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
+      return turned.length ? { turned: Object.fromEntries(turned) as Record<number, Turn3D> } : {};
     })(),
     // (the core its series shares, by its atoms' places: a result set's alone)
     ...(() => {

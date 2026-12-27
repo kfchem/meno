@@ -28,6 +28,15 @@ export type FlowIds = { sets: number[]; steps: number[] };
 /** The runs of a step the chemist keeps: what it last did, and earlier ones. */
 export const runsKept = (s: Pick<WorkflowStep, "ran" | "runs">): (StepRan | StepRunKept)[] => [...(s.ran ? [s.ran] : []), ...(s.runs ?? [])].filter((r) => r.keep);
 
+/**
+ * Whether *Stop* is a step's to give: its jobs run or are being asked for (`stepsReadying`), Meno works at it, it is a Repeat going round -
+ * or its turn in the pass of the Repeat that holds it is still to come, where Stop is the Repeat's.
+ */
+export function canStop({ steps = [], repeatPasses = {}, menoWorking = {}, stepsReadying = {} }: Pick<Flow, "steps" | "repeatPasses"> & Partial<Pick<EditorState, "menoWorking" | "stepsReadying">>, id: number): boolean {
+  const step = steps.find((s) => s.id === id);
+  return !!step && !!(step.running || menoWorking[id] || stepsReadying[id] || repeatPasses[id] || steps.some((s) => s.holds?.includes(id) && repeatPasses[s.id]?.left?.includes(id)));
+}
+
 /** The steps that run, by id: those whose jobs run, and a Repeat going round (`repeatPasses`) with the steps it holds, between two of their runs too. */
 export function runningSteps({ steps = [], repeatPasses = {} }: Pick<Flow, "steps" | "repeatPasses">): ReadonlySet<number> {
   return new Set(steps.flatMap((s) => (s.running || repeatPasses[s.id] ? [s.id, ...(s.holds ?? [])] : [])));

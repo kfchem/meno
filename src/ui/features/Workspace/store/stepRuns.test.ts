@@ -186,6 +186,8 @@ import { RESTRAINTS_INPUT } from "../workflow/kinds";
 import { holdTable } from "../workflow/model";
 import { restraintRowsIn, restraintsTable } from "../../../../lib/steps/restraints";
 import { resultsFrom } from "../workflow/earlierRuns";
+import { canStop } from "../workflow/leaves";
+import { runViews } from "../workflow/runViews";
 import { countOf, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
 import { forgetStereo } from "../workflow/configurations";
 import { heldFile } from "../../../../test/keptFilesHeld";
@@ -1712,6 +1714,77 @@ describe("a step that runs a plugin's program", () => {
     await st().lookAtJobs();
     await again;
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true });
+  });
+
+  it("says it waits from the moment it is run, its jobs asked for one after another - stopped then, asks for no more, stops those asked for, and says so", async () => {
+    const { st, step } = waters(4);
+    const state = () => runViews({ steps: st().steps, jobsSeen: st().jobsSeen, readying: st().stepsReadying, menoWorking: st().menoWorking, passes: st().repeatPasses, quietAfter: 30 }).get(step);
+    let go = () => {};
+    holdStart = new Promise((r) => (go = r));
+    const ran = st().runStep(step);
+    await Promise.resolve();
+    expect([state()?.waiting, canStop(st(), step)]).toEqual([true, true]);
+    for (let i = 0; i < 8 && !asked.started.length; i++) await settle();
+    expect(state()!.view).toMatchObject({ ended: 0, total: 4 });
+    // (the first asked for runs while the others are being asked for: said so, looked at as any)
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+    let holdSecond = () => {};
+    holdStart = new Promise((r) => (holdSecond = r));
+    go();
+    for (let i = 0; i < 8 && asked.started.length < 2; i++) await settle();
+    clock.mockRestore();
+    Object.assign(jobs.get(idOf(1))!, { state: "running", started: Date.now() });
+    await st().lookAtJobs();
+    expect(state()).toMatchObject({ waiting: false, view: { ended: 0, total: 4, waiting: 3 } });
+    st().stopStep(step);
+    holdSecond();
+    await ran;
+    expect(asked.started).toHaveLength(2);
+    expect(asked.stopped).toEqual([idOf(1), idOf(2)]);
+    expect(st().steps.find((s) => s.id === step)).toMatchObject({ ran: { ok: false, stopped: true, nothing: true, said: expect.stringMatching(/^Stopped after 0:0\d$/) } });
+    expect([st().stepsReadying, canStop(st(), step), st().molecules3d.length]).toEqual([{}, false, 4]);
+    holdStart = null;
+  });
+
+  it("stopped while its plugin readies its jobs, ends at once, whatever its plugin does - none asked for", async () => {
+    const { st, step } = editor();
+    worker.prepare.mockImplementationOnce(() => new Promise(() => {}) as never);
+    const ran = st().runStep(step);
+    for (let i = 0; i < 8 && !worker.prepare.mock.calls.length; i++) await settle();
+    st().stopStep(step);
+    await ran;
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, stopped: true });
+    expect([asked.started.length, st().stepsReadying]).toEqual([0, {}]);
+  });
+
+  it("inside a Repeat, stopped by hand: the Repeat is stopped too, never failed, in which pass said - and what stood in Out stays, whose it is said", async () => {
+    const { st, step } = editor();
+    const r = st().repeatSteps([step]) as number;
+    st().updateStep(r, { options: { repeat: "times", times: 1 } });
+    st().connect({ set: st().sets.find((b) => b.made?.step === step && b.made.exit === "out")!.id }, r, "done");
+    const round = () => st().steps.find((s) => s.id === r)!;
+    const out = () => setMolecules(st(), st().sets.find((b) => b.made?.step === r && b.made.exit === "reached")!).map((m) => m.energies);
+    const once = async (state: "done" | "stopped") => {
+      const n = next;
+      const ran = st().runStep(r);
+      for (let i = 0; i < 12 && next === n; i++) await settle();
+      await settle();
+      if (state === "stopped") st().stopStep(step);
+      end(n, state);
+      await st().lookAtJobs();
+      await ran;
+    };
+    await once("done");
+    expect(round().ran).toMatchObject({ ok: true, said: "1 pass \u00b7 1 done" });
+    const had = out();
+    expect(had).toHaveLength(1);
+    st().updateStep(step, { options: { ...round().options, level: "tight" } });
+    worker.prepare.mockImplementationOnce(async () => ({ jobs: [{ entries: [0], program: "tightbind", args: ["input.xyz", "--opt", "tight"], files: [{ name: "input.xyz", text: "3\n\n" }], reads: ["tbopt.log"] }] }) as never);
+    await once("stopped");
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ stopped: true });
+    expect(round().ran).toMatchObject({ ok: false, stopped: true, nothing: true, said: "Stopped in pass 1" });
+    expect([stateOf(st(), round(), "meno"), out()]).toEqual(["stopped", had]);
+    expect(resultsFrom(st(), round())).toMatch(/^results from \d\d:\d\d(:\d\d)?$/);
   });
 
   it("deleted while its jobs are being started, starts no more - and stops those started, and takes them away", async () => {

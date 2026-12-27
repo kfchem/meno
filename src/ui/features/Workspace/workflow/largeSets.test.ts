@@ -71,6 +71,9 @@ describe("a large result set (docs/WORKFLOWS-FOUNDATION.md, *What a set shows*)"
     expect(say("conformers", 1800, 3)).toBe("1,800 conformers of 3 compounds");
     expect(say("conformers", 1, 1)).toBe("1 conformer of 1 compound");
     expect(say("molecules", 118, 118)).toBe("118 compounds");
+    // (a step's exit before its run says so; one holding what a run gave - copied with its input and results - says what it holds, never that it has not run)
+    expect(countSaid({ made: { step: 0, exit: "out" } }, { holds: "conformers", entries: 0, compounds: 0 })).toBe("Not run yet");
+    expect(countSaid({ made: { step: 0, exit: "out" } }, { holds: "conformers", entries: 5, compounds: 1 })).toBe("5 conformers of 1 compound");
     // (one molecule of 1000 frames: still one on the page)
     const long = ran([conformers(0, 1000)], "conformers");
     expect(long.molecules3d).toHaveLength(1);
