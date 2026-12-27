@@ -8,7 +8,8 @@ import { memberStyle, paled, paledPoints, shapedBy } from "./memberLook";
 import { ribbonPoints } from "./ribbon";
 
 const style = STYLE_3D;
-const one = { superposed: { id: 1, n: 2, colour: "#d98a4b" } };
+const carbon = [{ el: "C", x: 0, y: 0, z: 0 }];
+const one = { atoms: carbon, superposed: { id: 1, n: 2, colour: "#d98a4b" } };
 
 describe("a structure's own colour", () => {
   it("is its carbons' and its ribbon's in either look; every other element keeps its own, and nothing else differs", () => {
@@ -22,14 +23,30 @@ describe("a structure's own colour", () => {
     expect({ ...own, primary: style.primary, secondary: style.secondary, ribbonColours: style.ribbonColours }).toEqual(style);
   });
 
+  it("without a carbon, is its heaviest element's, whichever atom that is; every other element keeps its own", () => {
+    const of = (...els: string[]) => memberStyle(style, { ...one, atoms: els.map((el, i) => ({ el, x: i, y: 0, z: 0 })) });
+    for (const [els, told, kept] of [
+      [["Cl", "Pt", "Cl", "N", "H"], "Pt", ["Cl", "N", "H", "C"]],
+      [["O", "P", "O", "H"], "P", ["O", "H", "C"]],
+      [["H", "O", "H"], "O", ["H", "C"]],
+      [["H", "H"], "H", ["C"]],
+      // (a carbon anywhere: its carbons, as ever)
+      [["Pt", "Cl", "C"], "C", ["Pt", "Cl"]],
+    ] as const) {
+      const { primary } = of(...els);
+      expect(atomColour(told, primary), els.join(" ")).toBe("#d98a4b");
+      for (const el of kept) expect(atomColour(el, primary), `${el} of ${els.join(" ")}`).toBe(atomColour(el, style.primary));
+    }
+  });
+
   it("is not taken by one told apart by paleness, nor by a molecule by itself: the page's style, the same object", () => {
-    expect(memberStyle(style, { superposed: { ...one.superposed, pale: true } })).toBe(style);
-    expect(memberStyle(style, {})).toBe(style);
+    expect(memberStyle(style, { ...one, superposed: { ...one.superposed, pale: true } })).toBe(style);
+    expect(memberStyle(style, { atoms: carbon })).toBe(style);
   });
 
   it("is made once for a style and a colour, so that nothing is drawn anew for being asked again", () => {
-    expect(memberStyle(style, { superposed: { ...one.superposed, n: 3 } })).toBe(memberStyle(style, one));
-    expect(memberStyle(style, { superposed: { ...one.superposed, colour: "#5aa469" } })).not.toBe(memberStyle(style, one));
+    expect(memberStyle(style, { ...one, superposed: { ...one.superposed, n: 3 } })).toBe(memberStyle(style, one));
+    expect(memberStyle(style, { ...one, superposed: { ...one.superposed, colour: "#5aa469" } })).not.toBe(memberStyle(style, one));
     expect(memberStyle({ ...style }, one)).not.toBe(memberStyle(style, one));
   });
 

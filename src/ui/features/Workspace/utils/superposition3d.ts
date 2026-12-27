@@ -15,7 +15,7 @@
 import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
 import { CHAIN_COLOURS } from "./ribbon";
-import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
+import { apart, carried, fitted, fittedNear, fixesTurn, turnOf, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
 import { APART, heldNow, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import type { Differing } from "../../../../lib/chem/pairedUnits";
 import type { Carried3D, Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
@@ -171,21 +171,46 @@ function pairPoints(pairs: readonly (readonly [number, number])[], m: Laid, fram
   return [pairs.map(([i]) => pointIn(m, a, i)), pairs.map(([, j]) => pointIn(on, b, j))];
 }
 
+/** The frame that tells how a structure is turned by the atoms `of`: the one shown; or where they lie in a line there, or on one point, the last before it in which they do not - else the first after it. Null, none does. */
+function toldIn(m: Laid, frame: number | undefined, of: readonly number[]): number | null {
+  const { at } = framed(m, frame);
+  const tells = (f: number) => {
+    const { xyz } = framed(m, f);
+    return fixesTurn(of.map((i) => pointIn(m, xyz, i)));
+  };
+  for (let f = at; f >= 0; f--) if (tells(f)) return f;
+  for (let f = at + 1; f <= wholeFrames(m).length; f++) if (tells(f)) return f;
+  return null;
+}
+
+/** How a structure is turned from one of its frames into another, by all its atoms: a file may turn each of its frames as it likes. */
+function turnedInto(m: Laid, from: number | undefined, into: number): Q {
+  if (framed(m, from).at === into) return STAYS.q;
+  const [a, b] = [pointsShown(m, from), pointsShown(m, into)];
+  return (fixesTurn(a) && fixesTurn(b) ? fitted(a, b) : fittedNear(a, b, STAYS.q)).q;
+}
+
+/**
+ * The move that lays one structure on another by `pairs`, in a frame of each. Where the pairs' atoms are in a line there, or on one point, they do not say how it
+ * is turned about it: it keeps the turn it had, in the frame before that told one (`toldIn`), brought on by the least that lays the line on its like. Null, where no frame tells one.
+ */
+function laidBy(pairs: readonly (readonly [number, number])[], m: Laid, frame: number | undefined, on: Laid, onFrame: number | undefined): RigidMove | null {
+  const [f, g] = [toldIn(m, frame, pairs.map(([i]) => i)), toldIn(on, onFrame, pairs.map(([, j]) => j))];
+  if (f === null || g === null) return null;
+  const then = fitted(...pairPoints(pairs, m, f, on, g));
+  if (f === framed(m, frame).at && g === framed(on, onFrame).at) return { q: then.q, from: then.from, to: then.to };
+  const had = turnedBy(back(turnedInto(on, onFrame, g)), turnedBy(then.q, turnedInto(m, frame, f)));
+  return fittedNear(...pairPoints(pairs, m, frame, on, onFrame), unit(had));
+}
+
 type Fitted = { of: readonly [object, object]; move: RigidMove | null };
 const fits = new WeakMap<object, Fitted>();
-/** A structure's fit onto the one it is laid on, made over its pairs in the frames shown: from its own coordinates into that one's. Null where the pairs no longer fix a turn. Made once for the frames shown. */
+/** A structure's fit onto the one it is laid on, made over its pairs in the frames shown (`laidBy`): from its own coordinates into that one's. Null where the pairs no longer fix a turn. Made once for the frames shown. */
 function fitShown(fit: SuperposedFit, m: Laid, frame: number | undefined, on: Laid, onFrame: number | undefined): RigidMove | null {
   const of = [framed(m, frame).xyz ?? m.atoms, framed(on, onFrame).xyz ?? on.atoms] as const;
   const known = fits.get(fit.pairs);
   if (known && known.of[0] === of[0] && known.of[1] === of[1]) return known.move;
-  let move: RigidMove | null = null;
-  if (inRange(fit, m, on)) {
-    const [from, to] = pairPoints(fit.pairs, m, frame, on, onFrame);
-    if (fixesTurn(from) && fixesTurn(to)) {
-      const f = fitted(from, to);
-      move = { q: f.q, from: f.from, to: f.to };
-    }
-  }
+  const move = inRange(fit, m, on) ? laidBy(fit.pairs, m, frame, on, onFrame) : null;
   fits.set(fit.pairs, { of, move });
   return move;
 }
@@ -281,18 +306,54 @@ export function writtenTogether(molecules: readonly Carried3D[], frames: readonl
 export function framesThrough(m: Carried3D): number[][] {
   const frames = [m.atoms.flatMap((a) => [a.x, a.y, a.z]), ...wholeFrames(m)];
   const fit = m.superposed?.fit;
-  const by = (xyz: readonly number[]) => fit!.pairs.map(([i]) => pointIn(m, xyz, i));
-  const as = fit && by(frames[framed(m, m.frame).at]);
-  if (!as || !fixesTurn(as)) return frames;
-  return frames.map((xyz) => {
-    const from = by(xyz);
-    if (!fixesTurn(from)) return xyz;
-    const move = fitted(from, as);
+  if (!fit) return frames;
+  const [one, itself] = [{ ...m, id: 0 }, fit.pairs.map(([i]) => [i, i] as const)];
+  return frames.map((xyz, f) => {
+    const move = laidBy(itself, one, f, one, m.frame);
+    if (!move) return xyz;
     return m.atoms.flatMap((_, i) => {
       const p = carried(move, pointIn(m, xyz, i));
       return [p.x, p.y, p.z];
     });
   });
+}
+
+/**
+ * One on which others are laid, on its way from one of `frames` (`framesThrough`) into another, `w` of the way: turned as its atoms are from the
+ * one to the other, evenly and the shorter way round - half round, by one of the two ways, kept to its end -, and what else they go taken
+ * in a straight line as it turns. Gone straight, atoms that a file turns are drawn in towards the axis, and half round run through it: those
+ * laid on them would change over at once.
+ */
+export function turnsThrough(frames: readonly number[][]): (at: { from: number; to: number; w: number }) => number[] {
+  const points = (xyz: readonly number[]): Point[] => Array.from({ length: xyz.length / 3 }, (_, i) => ({ x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] }));
+  const ways = new Map<string, { a: Point[]; b: Point[]; move: RigidMove }>();
+  const wayOf = (from: number, to: number) => {
+    const key = `${from} ${to}`;
+    const known = ways.get(key);
+    if (known) return known;
+    const [a, b] = [points(frames[from]), points(frames[to])];
+    const way = { a, b, move: fixesTurn(a) && fixesTurn(b) ? fitted(a, b) : fittedNear(a, b, STAYS.q) };
+    ways.set(key, way);
+    return way;
+  };
+  return ({ from, to, w }) => {
+    if (w === 0 || from === to) return frames[from];
+    const { a, b, move } = wayOf(from, to);
+    // (its first number never below 0: the shorter way round)
+    const { q } = move;
+    const [half, sine] = [Math.acos(Math.min(1, q[0])), Math.hypot(q[1], q[2], q[3])];
+    const by = (share: number): Q => (sine < 1e-9 ? STAYS.q : [Math.cos(half * share), ...([q[1], q[2], q[3]].map((v) => (v / sine) * Math.sin(half * share)) as [number, number, number])]);
+    const middle = { x: move.from.x + (move.to.x - move.from.x) * w, y: move.from.y + (move.to.y - move.from.y) * w, z: move.from.z + (move.to.z - move.from.z) * w };
+    // (each atom from where it is in the one, turned on so far; and from where it is in the other, turned back as far as is left)
+    const [on, off] = [
+      { q: by(w), from: move.from, to: middle },
+      { q: by(w - 1), from: move.to, to: middle },
+    ].map((m) => ({ ...m, r: turnOf(m.q) }));
+    return a.flatMap((_, i) => {
+      const [p, r] = [carried(on, a[i]), carried(off, b[i])];
+      return [p.x + (r.x - p.x) * w, p.y + (r.y - p.y) * w, p.z + (r.z - p.z) * w];
+    });
+  };
 }
 
 /** How the first of a superposition is turned where another of it (`n`) is turned to `turn`. */
@@ -489,6 +550,19 @@ export function fitHeld(by: Superposition, onto: number, frames: [number, number
   };
 }
 
+/** What a structure was laid by, held by the one it was laid on instead: the same atoms, that one now laid on the structure numbered `onto` by them. */
+function turnedRound(fit: SuperposedFit, onto: number): SuperposedFit {
+  const other = (pairs: readonly [number, number][]) => pairs.map(([i, j]): [number, number] => [j, i]);
+  return {
+    ...fit,
+    onto,
+    pairs: other(fit.pairs),
+    ...(fit.rest ? { rest: other(fit.rest) } : {}),
+    ...(fit.mirror ? { mirror: [fit.mirror[1], fit.mirror[0]] as [number, number] } : {}),
+    ...(fit.chains ? { chains: { ...fit.chains, ids: [fit.chains.ids[1], fit.chains.ids[0]] as [string, string] } } : {}),
+  };
+}
+
 /**
  * Molecules laid on one that stays (`stays`), each as `laid` says: the one superposition of them all - the one that stays first, those
  * that were superposed with it still in it, as they lay - and those laid out of any other they were in, and out of a stack they stood in.
@@ -515,11 +589,18 @@ export function superposedOn(molecules: readonly Molecule3D[], stays: number, la
   };
   const held = new Map<number, Superposed3D>();
   held.set(one.id, { id, n: 1, colour: were.length ? one.superposed!.colour : colour(), ...pale });
+  // (the one that stays was laid on another itself, and that one maybe on a third: each of these is laid on the one before it now, by the same atoms - up to one that is laid anew)
+  const round = new Map<number, SuperposedFit>();
+  for (let m: Molecule3D | undefined = one; m?.superposed?.fit && were.length && !by.has(m.id); ) {
+    const { n, fit }: Superposed3D = m.superposed;
+    m = were.find((x) => x.superposed!.n === fit!.onto && x !== one && !round.has(x.id));
+    if (m) round.set(m.id, turnedRound(fit!, now.get(n)!));
+  }
   for (const m of others) {
     const s = m.superposed!;
-    const n = now.get(s.n)!;
     const onto = s.fit && now.get(s.fit.onto);
-    held.set(m.id, { id, n, colour: s.colour, ...pale, ...(s.fit && onto ? { fit: { ...s.fit, onto } } : { move: movedOn(home, moves!.get(s.n)!) }) });
+    const fit = round.get(m.id) ?? (s.fit && onto ? { ...s.fit, onto } : undefined);
+    held.set(m.id, { id, n: now.get(s.n)!, colour: s.colour, ...pale, ...(fit ? { fit } : { move: movedOn(home, moves!.get(s.n)!) }) });
   }
   let n = others.length + 1;
   for (const [mid, how] of by) {
@@ -585,6 +666,8 @@ export type LaidSays = {
   all?: { rmsd: number; n: number; apart: boolean };
   searched: boolean;
   mirror: boolean;
+  /** The atoms it goes by lie in a line as the two are shown, or on one point: any turn about it would do as well, and it has the one it had. */
+  inLine: boolean;
   chains?: SuperposedFit["chains"];
 } & Differing;
 
@@ -602,7 +685,7 @@ export function asSuperposed(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
 
 const NOTHING_OTHERWISE: Differing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [], handsUntold: [] };
 const says = new WeakMap<object, { of: readonly [object, object, object, object]; says: LaidSays | null }>();
-/** What is said of the structure `m` of a superposition (`laid`, all of it), as they are shown; null, of the one the others were laid on, or where what it was laid by is gone. */
+/** What is said of the structure `m` of a superposition (`laid`, all of it), as they are shown; null, of the one the others were laid on, or of one that is only kept as it lies. */
 export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Readonly<Record<number, number>>): LaidSays | null {
   const fit = m.superposed?.fit;
   const on = fit && laid.find((x) => x.superposed?.n === fit.onto);
@@ -611,6 +694,7 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
   const known = says.get(fit);
   if (known && known.of.every((x, k) => x === of[k])) return known.says;
   const move = fitShown(fit, m, frames[m.id], on, frames[on.id]);
+  const told = () => pairPoints(fit.pairs, m, frames[m.id], on, frames[on.id]).every(fixesTurn);
   const over = (by: RigidMove, pairs: readonly [number, number][]) => {
     const [from, to] = pairPoints(pairs, m, frames[m.id], on, frames[on.id]);
     return { rmsd: Math.sqrt(from.reduce((s, p, i) => s + apart(carried(by, p), to[i]) ** 2, 0) / from.length), n: from.length };
@@ -629,6 +713,7 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
       ...(fit.chains ? { all: all() } : {}),
       searched: fit.searched !== false,
       mirror: !!fit.mirror && fit.mirror[0] === framed(m, frames[m.id]).at && fit.mirror[1] === framed(on, frames[on.id]).at,
+      inLine: !told(),
       ...(fit.chains ? { chains: fit.chains } : {}),
       ...(fit.basis === "sequence" || fit.basis === "picked" ? NOTHING_OTHERWISE : heldNow(asSuperposed(m, frames[m.id]), asSuperposed(on, frames[on.id]), every)),
     };

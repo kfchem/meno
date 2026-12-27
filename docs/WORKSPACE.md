@@ -3087,7 +3087,9 @@ below).
 - **Never in the way.** The reckoning runs in a worker
   (`utils/superposeOff.ts`): the page goes on being drawn and worked on,
   and the glide begins when it is done. A page changed meanwhile so that
-  one of them is gone or is another structure: nothing is laid.
+  one of them is gone or is another structure: nothing is laid. Where the
+  worker fails, nothing is laid either, and the notice says that it could
+  not be worked out.
 - **What it is.** The structures stay molecules of their own, each with
   its file's coordinates; what is added to each
   (`Molecule3D.superposed`) is which superposition it is of, its colour,
@@ -3096,6 +3098,20 @@ below).
   said, so it cannot be left standing wrong: another frame shown, and it
   and the place follow; an atom deleted, and what was laid by it changes
   (below).
+- **A frame in which the atoms it goes by are in a line**, or on one point:
+  any turn about that line would fit as well, so the frame does not say how
+  the structure is turned. It keeps the turn it had in the last frame
+  before it that said - else in the first after - seen by all its atoms,
+  since a file may turn each frame as it likes; and is brought on by the
+  least turn that lays the line on its like (`lib/chem/rigidFit.ts`
+  `fittedNear`). The RMSD is the same for every such turn and is said, and
+  under it that any turn would fit as well.
+- **Laid on one of them.** *Superpose* on a structure that was itself laid
+  on another: it is the first now, and the one it was laid on is laid on
+  it, by the same atoms, where it lay and with the same RMSD; and so on up
+  to the one all were on. Only what was laid on a structure that is itself
+  laid anew is by no atoms any more: it is kept as it lay, and the chip
+  says so.
 - **As one.** Selected, dragged, moved by the arrow keys, turned, lined up
   or magnified, one of them takes them all, and they stay on each other at
   every moment of a glide or a turn (`utils/superposedGlide.ts`). A press
@@ -3106,8 +3122,12 @@ below).
   no common element has, so that a carbon is not taken for a nitrogen.
   Iron, copper, phosphorus and selenium are drawn in colours near the
   orange: where one of the structures has such an atom, orange is given
-  after all the others. Or by paleness: the first as it is and the others
-  paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
+  after all the others. One without a carbon has its heaviest element in
+  its colour (`utils/memberLook.ts`): a metal complex's metal, a
+  phosphate's phosphorus. It is one element, so that the others still say
+  what they are, the same in every structure of one compound, and never a
+  hydrogen, which a look may leave out, beside anything else. Or by
+  paleness: the first as it is and the others paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
   look either way, and separated, its own colours are back.
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
@@ -3120,7 +3140,8 @@ below).
   - what it was laid by: the same atoms and bonds, the same skeleton, the
     part they share; which chain is on which, by sequence or by residue
     numbers, and how many of the residues are identical; for two alike in
-    fold alone, that they are, and not shown to be related; for two alike
+    fold alone, that they are, and not shown to be related - of several
+    chains on several, which pairs are so (`chains.foldOf`); for two alike
     only where they repeat or only at their ends, that, and not shown to be
     related, or that they are too short to show it (`chains.doubt`) - of
     several chains on several, that not all are shown to be; for chains of
@@ -3148,8 +3169,9 @@ below).
 - **Changed after.** An atom deleted that was one of a pair: the pairs
   left are what it is laid by now, and the number is theirs; of a chain,
   or with fewer than three pairs left, there is no number any more, and
-  the chip says so. The structure stays where it is seen. The one the
-  others are on deleted: the others stay as they are, without a number.
+  the chip says that it is kept as it lies. The structure stays where it is seen. The one the
+  others are on deleted: the others stay as they are, without a number, and
+  the chip says of each that it is kept as it lies.
   One left alone is a molecule as any other.
 - **Taken apart.** *Separate*, on their menu: each goes to the free place
   nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
@@ -3159,7 +3181,9 @@ below).
   laid on, are superposed still, as they lie, by the moves they are seen
   by: without an RMSD, as where that one is deleted. A picture and a film
   show them as the page does; in a film through their frames they are laid
-  anew at each moment, by where their atoms are then (docs/RENDER.md).
+  anew at each moment, by where their atoms are then (docs/RENDER.md); at
+  a moment when those are in a line, as midway between two frames a file has
+  turned half round, they keep the turn of the moment before.
   Written in one set of coordinates - copied as structures for another
   program, a PDB file, what a plugin's writer is given - each has its move
   applied, so that they are superposed there too: the atoms are written at
@@ -3300,13 +3324,20 @@ same way.
     least 60 % of the smaller record's other atoms. It is searched as
     McGregor's backtracking does, a bounded number of steps (20,000 for two
     records; 50,000 for a whole stack as it opens, shared out among its
-    records), the largest found by then taken.
+    records), the largest found by then taken. Before it, one core for each
+    1,000 of those steps is grown at once, from the atoms about which the two
+    drawings are alike the farthest, bond by bond (`lib/layout/coreGrown`):
+    in a large molecule that is what they share, or nearly, however many
+    units it repeats, and the search has only to do better. The largest are
+    grown again by how they then lie, so that a ring or an isopropyl group
+    that matches either way about is taken as it is drawn.
 
   It is mirrored where that lies nearer, only where it has no mark a mirror
   would change: a wedge, a hash, a bold or dashed line, a double bond drawn
   to one side, a mark put by hand. A record sharing too little keeps the
-  file's orientation, and those after it line up on it. Of the ways a
-  symmetric core lies, the one that lies best, with what is outside it
+  file's orientation, and those after it line up on it. Of cores as large,
+  and the ways each lies, the one by which the fewest bonds change
+  (docs/PRESENTING.md, *Two structures*), then the one that lies best, with what is outside it
   nearest what is outside the other's, then the one that moves its atoms
   least, so a ring turns the least it can.
 - **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of and

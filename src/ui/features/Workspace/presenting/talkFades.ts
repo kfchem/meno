@@ -5,7 +5,7 @@
  * workspace's own, found by its store.
  */
 import { changeBetween, doneOn, talkMoves, thingsAway } from "./talk";
-import { atRest, comesOver, comesTo, END_MS, fadingIn, fadingOver, goingOn, goOver, GO_OVER_MS, HURRY_MS, isDone, isStepping, mixAt, roundAt, sameAway, seenAt, stepping, turnedAt, turnsTo, type Away, type Held, type Kept, type Mix, type Motion, type Round, type Turned, type Turning, type Way } from "./talkMotion";
+import { allThere, atRest, comesOver, comesTo, END_MS, fadingIn, fadingOver, goingOn, goOver, GO_OVER_MS, HURRY_MS, isDone, isStepping, mixAt, roundAt, sameAway, seenAt, stepping, togetherKey, turnedAt, turnsTo, type Away, type Held, type Kept, type Mix, type Motion, type Round, type Turned, type Turning, type Way } from "./talkMotion";
 import { talkOf } from "./printFrames";
 import { playFilm, restartFilm } from "../components/pictureTextures";
 import { clicksOf, thingKeys } from "./slideSteps";
@@ -84,7 +84,7 @@ export class TalkFades {
       // (a pair whose one is not there as the slide is left, or whose other is not as it is come to, is none)
       const [there, here] = change.back ? [after, thingsAway(s, before!)] : [thingsAway(s, before!), after];
       const pairs = turnsAt(s, Math.max(before!.at, now.at)).flatMap((p) => {
-        const way = !there.includes(p.a) && !here.includes(p.b) ? can(p.a, p.b) : null;
+        const way = allThere(there, p.a) && allThere(here, p.b) ? can(p.a, p.b) : null;
         return way ? [{ ...p, way, is: change.back ? 0 : 1 }] : [];
       });
       const ms = change.back || !change.fade ? GO_OVER_MS : change.fade * 1000;
@@ -108,8 +108,8 @@ export class TalkFades {
     const undone = back === null ? [] : clicksOf(steps).flatMap((click, i) => {
       const step = steps[i];
       if (click !== back || step.into === undefined) return [];
-      const [a, b] = [keyOf(step.things[0]), keyOf(step.into)];
-      const way = !after.includes(a) && after.includes(b) ? can(a, b) : null;
+      const [a, b] = [togetherKey(step.things.map(keyOf)), keyOf(step.into)];
+      const way = allThere(after, a) && !allThere(after, b) ? can(a, b) : null;
       return way ? [{ a, b, way, is: 0 }] : [];
     });
     this.go(goOver(this.motion, after, GO_OVER_MS, turnsTo(this.motion, this.last, undone, GO_OVER_MS)));
@@ -124,6 +124,16 @@ export class TalkFades {
   /** The view let go of on its way, at `now`: what was becoming something else on it fades into that where it is, in a moment. */
   landed(now: number): void {
     if (this.motion.turns && !this.motion.steps && !isDone(this.motion, now)) this.go(goOver(this.motion, comesTo(this.motion), HURRY_MS));
+  }
+
+  /** The page changed under `pairs`, at `now`: those of them on their way fade, from where they are by then, into the page as it is now; what else is on its way goes on. */
+  changed(pairs: readonly { a: string; b: string }[], now: number): void {
+    const those = (x: { a: string; b: string }) => pairs.some((p) => p.a === x.a && p.b === x.b);
+    // (what it goes over from by now goes already)
+    if (isDone(this.motion, now) || !this.motion.turns?.some(those)) return;
+    const to = comesTo(this.motion);
+    const others = goingOn(this.motion, now, to).filter((x) => !those(x));
+    this.go(goOver(this.motion, to, GO_OVER_MS, turnsTo(this.motion, now, others, GO_OVER_MS)));
   }
 
   /** A click or a key that goes on, at `now`: the steps under way, if any are, ended at once - and no further gone. */

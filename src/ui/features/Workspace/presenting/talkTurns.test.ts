@@ -239,4 +239,18 @@ describe("those made ready", () => {
     gone();
     expect(turns.ready("a", "b", none)).toBeNull();
   });
+
+  it("of several that become one together: something joined to any of them, and they go as the product comes, each of them standing", () => {
+    const turns = new TalkTurns();
+    const t = new Turn("a+x", "b", "one", nowhere, null);
+    t.drawn = new THREE.Group();
+    t.isReady = true;
+    turns.add(t);
+    expect(turns.ready("a+x", "b", none)).toBe("drawn");
+    for (const joined of ["a", "x", "b"]) expect(turns.ready("a+x", "b", { hasJoined: (keys) => keys.includes(joined) })).toBe("both");
+    const page = new TalkAway(() => ({ model: { atoms: [], bonds: [] } as never }));
+    turns.show([{ a: "a+x", b: "b", at: 0.5 }]);
+    turns.put({ away: ["b"], turned: [{ a: "a+x", b: "b", way: "both", at: 0.5, side: 0 }] }, camera(0, 0, 1), page);
+    expect([...(page as unknown as { stand: Set<string> }).stand].sort()).toEqual(["a", "x"]);
+  });
 });

@@ -234,6 +234,29 @@ export function fitted(from: readonly Point[], to: readonly Point[]): Fit {
   return { q: quaternion.map((v) => v * sign + 0) as Fit["q"], from: a, to: b, r: turn };
 }
 
+/** How far points spread about their middle: the root of their mean square distance from it. */
+const spreadOf = (centredOnes: Float64Array): number => Math.sqrt((3 * centredOnes.reduce((s, v) => s + v * v, 0)) / (centredOnes.length || 1));
+
+/**
+ * The turn and shift that carry points `from` onto points `to`, each onto its own, where they do not fix a turn (`fixesTurn`): those of one
+ * or the other lie in a line, and any turn about it does as well. Of all those the one nearest to the turn `as`: what is turned so is turned on by the
+ * least that lays the line on its like; on one point, not at all. The quaternions of the turns that do as well are those of the two largest
+ * eigenvalues of Horn's matrix (above), which a line makes alike, and what they span; two turns are the nearer the larger their
+ * quaternions' product is, so the nearest of them is `as` cast onto that.
+ */
+export function fittedNear(from: readonly Point[], to: readonly Point[], as: RigidMove["q"]): RigidMove {
+  const [a, b] = [middle(from), middle(to)];
+  const [p, q] = [about(from, a), about(to, b)];
+  if (spreadOf(p) < OFF_LINE || spreadOf(q) < OFF_LINE) return { q: as, from: a, to: b };
+  const { values, vectors } = eigen(turnMatrix(p, q));
+  const alike = [0, 1, 2, 3].sort((i, j) => values[j] - values[i]).slice(0, 2).map((k) => vectors.map((r) => r[k]));
+  const along = alike.map((v) => v.reduce((s, x, i) => s + x * as[i], 0));
+  const cast = as.map((_, i) => along[0] * alike[0][i] + along[1] * alike[1][i]);
+  const long = Math.hypot(...cast);
+  // (a line that has to be turned right round: every way of it is as far)
+  return { q: (long > 1e-9 ? cast.map((v) => v / long) : alike[0]) as RigidMove["q"], from: a, to: b };
+}
+
 /** A point carried by a rigid move; `r`, the move's turn as a matrix where it is known already (a `Fit` holds it). */
 export function carried(move: RigidMove & { r?: number[][] }, p: Point): Point {
   const r = move.r ?? turnOf(move.q);

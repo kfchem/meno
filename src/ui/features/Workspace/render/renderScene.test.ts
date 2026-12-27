@@ -133,10 +133,24 @@ describe("structures superposed, rendered", () => {
 
     it("one of a single frame goes along with the first through that one's frames", () => {
       const moves = film(two({ frames: [turned(0.7)] }, {}));
-      for (let s = 0; s < 12; s++) {
-        // (the first's atoms go straight from the one frame to the other, a little nearer each other on the way: as near as the other's can lie)
-        if (s === 0 || s === 11) expect(furthest(moves, s)).toBeLessThan(1e-3);
-        else expect(furthest(moves, s)).toBeLessThan(0.1);
+      for (let s = 0; s < 12; s++) expect(furthest(moves, s)).toBeLessThan(1e-3);
+    });
+
+    it("where the first's file has it turned from one frame to the next, half round too, it goes round evenly, keeping its shape, and the other with it", () => {
+      const own = { atoms: ethene().atoms.map((a, i) => ({ ...a, ...Object.fromEntries((["x", "y", "z"] as const).map((c, j) => [c, turned(1.1)[3 * i + j]])) })) };
+      const shape = (ps: THREE.Vector3[]) => ps.flatMap((p, i) => ps.slice(i + 1).map((q) => p.distanceTo(q)));
+      // (from its own geometry; and from a frame turned already; a little less than half round, a little more, and not at all)
+      for (const frames of [[turned(Math.PI)], [turned(1), turned(1 + Math.PI)], [turned(3)], [turned(-3)], [turned(0.7)], [turned(0)]]) {
+        const moves = filmed(parse(renderScene(two({ frames: [...frames] }, own), STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 13, seconds: 1, motion: "frames" }).gltf));
+        const still = shape(moves[0].placed(0));
+        const steps = moves.map((m: (typeof moves)[number]) => Array.from({ length: 12 }, (_, s) => Math.max(...m.placed(s + 1).map((p: THREE.Vector3, i: number) => p.distanceTo(m.placed(s)[i])))));
+        for (let s = 0; s < 13; s++) {
+          shape(moves[0].placed(s)).forEach((d, i) => expect(d, `moment ${s}`).toBeCloseTo(still[i], 3));
+          expect(furthest(moves, s), `moment ${s}`).toBeLessThan(1e-3);
+        }
+        // (of two frames the first is between, every step is as long)
+        if (frames.length === 1) for (const of of steps) for (const d of of) expect(d).toBeCloseTo(of[0], 3);
+        expect(Math.max(...steps[1])).toBeLessThan(0.9);
       }
     });
 

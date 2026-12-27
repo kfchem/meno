@@ -41,6 +41,8 @@ function chainsRead(v: unknown): SuperposedFit["chains"] | null {
   const c = object(v);
   if (!c || (c.kind !== "protein" && c.kind !== "nucleic") || !Array.isArray(c.ids) || c.ids.length !== 2 || !c.ids.every((id) => typeof id === "string")) return null;
   if (!counted(c.aligned) || !counted(c.identical) || (c.over !== "backbone" && c.over !== "chosen")) return null;
+  const several = c.ids[0].split(", ").length;
+  const foldOf = Array.isArray(c.foldOf) && several > 1 && c.foldOf.length > 0 && c.foldOf.every((k, i, all) => counted(k) && k < several && (i === 0 || k > all[i - 1])) ? (c.foldOf as number[]) : null;
   return {
     kind: c.kind,
     ids: [c.ids[0], c.ids[1]],
@@ -48,7 +50,7 @@ function chainsRead(v: unknown): SuperposedFit["chains"] | null {
     identical: c.identical,
     ...(c.numbered === true ? { numbered: true as const } : {}),
     over: c.over,
-    ...(typeof c.fold === "number" && c.fold > 0 && c.fold <= 1 ? { fold: c.fold } : {}),
+    ...(typeof c.fold === "number" && c.fold > 0 && c.fold <= 1 ? { fold: c.fold, ...(foldOf ? { foldOf: [...foldOf] } : {}) } : {}),
     ...(DOUBTS.includes(c.doubt) ? { doubt: c.doubt as NonNullable<SuperposedFit["chains"]>["doubt"] } : {}),
     ...(counted(c.along, 1) ? { along: c.along } : {}),
     ...(counted(c.far) ? { far: c.far } : {}),

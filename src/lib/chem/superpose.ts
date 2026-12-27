@@ -60,7 +60,8 @@ export type Superposition = {
   /**
    * Chains': their kind and ids - the one that moves first; of several, "A, B" -, how many residues were paired and how many of them are
    * identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold` where their sequences
-   * do not show them to be related and only their folds are alike: how near these are, from 0.5 to 1 (./foldFit); `doubt` where
+   * do not show them to be related and only their folds are alike: how near these are, from 0.5 to 1 (./foldFit) - of several, the least -, and `foldOf`, of
+   * several, which of them, by their places in `ids`; `doubt` where
    * their sequences are alike and do not show them to be related: "repeats", only in stretches that repeat themselves, as unrelated coiled coils
    * and collagens are; "ends", only at their ends, as two that carry a tag are; "short", so short that chance makes as much alike; `along` where they are
    * chains of repeats that lie as well on each other one or more repeats along: in how many other ways; whether the fit is of their backbone
@@ -68,7 +69,7 @@ export type Superposition = {
    * no more come so near at once than do by chance (`NEAR_BY_CHANCE`): the fit is over every pair, however far, and this is how many do - 0
    * where not even three.
    */
-  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; fold?: number; doubt?: Exclude<Kinship, "sure">; along?: number; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: number };
+  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; fold?: number; foldOf?: number[]; doubt?: Exclude<Kinship, "sure">; along?: number; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: number };
 };
 
 /**
@@ -292,6 +293,7 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
   const ids = (side: 0 | 1) => chains.map((c) => c.chains[side].id).join(", ");
   const sum = (of: (c: AlignedChains) => number) => chains.reduce((s, c) => s + of(c), 0);
   const doubt = chains.map((c) => c.doubt).find((d) => d);
+  const byFold = chains.flatMap((c, k) => (c.fold !== undefined ? [k] : []));
   return {
     move: moveOf(fit),
     pairs: kept.map((k) => atoms[k]),
@@ -305,7 +307,7 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
       aligned: sum((c) => c.aligned),
       identical: sum((c) => c.identical),
       ...(chains.some((c) => c.numbered) ? { numbered: true as const } : {}),
-      ...(chains.some((c) => c.fold !== undefined) ? { fold: Math.min(...chains.map((c) => c.fold ?? 1)) } : {}),
+      ...(byFold.length ? { fold: Math.min(...byFold.map((k) => chains[k].fold!)), ...(chains.length > 1 ? { foldOf: byFold } : {}) } : {}),
       ...(doubt ? { doubt } : {}),
       over: named ? "chosen" : "backbone",
       all,

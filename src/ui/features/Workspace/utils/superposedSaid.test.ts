@@ -149,6 +149,17 @@ describe("what a superposition's chip says", () => {
     const { chains } = state().molecules3d[1].superposed!.fit!;
     const as = (more: Partial<NonNullable<typeof chains>>, change: Partial<SuperposedFit> = {}) => laidNow(state, heldAs({ ...change, chains: { ...chains!, ...more } })).slice(2);
     expect(as({ fold: 0.6, identical: 4 })).toEqual(["Chain B on A, 4 of 22 identical", "Alike in fold, not shown to be related"]);
+    // (of several, the pair that is alike so, by its chains; more than two pairs, how many; all of them: as of one)
+    const three = { ids: ["B, D, F", "A, C, E"] as [string, string], fold: 0.6 };
+    const last = (more: Parameters<typeof as>[0]) => as(more).slice(1);
+    expect(last({ ...three, foldOf: [1] })).toEqual(["Alike in fold, not shown to be related: D on C"]);
+    expect(last({ ...three, foldOf: [0, 2] })).toEqual(["Alike in fold, not shown to be related: B on A, F on E"]);
+    expect(last({ ids: ["B, D, F, H", "A, C, E, G"], fold: 0.6, foldOf: [0, 1, 2] })).toEqual(["Alike in fold, not shown to be related: 3 of the 4 pairs"]);
+    expect(last({ ...three, foldOf: [0, 1, 2] })).toEqual(["Alike in fold, not shown to be related"]);
+    // (one saved before it was held which: that not all are, said once)
+    expect(last(three)).toEqual(["Not all of them shown to be related"]);
+    expect(last({ ...three, doubt: "ends" })).toEqual(["Not all of them shown to be related"]);
+    expect(last({ ...three, foldOf: [1], doubt: "ends" })).toEqual(["Alike in fold, not shown to be related: D on C", "Not all of them shown to be related"]);
     expect(as({ along: 1 })[1]).toBe("Repeats: 1 other place along them fitted nearly as well");
     expect(as({ along: 3 })[1]).toBe("Repeats: 3 other places along them fitted nearly as well");
     expect(as({ far: 5 })[1]).toBe("Only 5 came within 2 Å together, so none were left out");
@@ -206,6 +217,8 @@ describe("what a superposition's chip says", () => {
       "1.81 Å if laid over all 139",
       "Chain B on A by residue numbers, 104 of 139 identical",
       "Alike in fold, not shown to be related",
+      "Alike in fold, not shown to be related: AA on BB, CC on DD",
+      "In a line here: any turn about it would fit as well",
       "Alike only where they repeat, not shown to be related",
       "Alike only at their ends, not shown to be related",
       "Too short to show whether they are related",
@@ -234,8 +247,10 @@ describe("what a superposition's chip says", () => {
     const { state, said } = page([centre("N", "F"), moved(centre("N", "F")), off]);
     await state().superpose3d(1, [2, 3]);
     expect(said().line).toMatch(/^3 structures · RMSD 0\.00 to 0\.\d\d Å$/);
+    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows[0].text).toBe("The one the others are on");
+    // (the first deleted: the two left lie as they did, neither on the other)
     state().removeMolecule3d(1);
     expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).title).toBe("2 structures superposed");
-    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(["The one the other is on", "No RMSD: what it was laid by is gone"]);
+    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(Array(2).fill("No RMSD: kept as it lies, not laid by any atoms"));
   });
 });

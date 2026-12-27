@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
+import { shallow } from "zustand/shallow";
 import { useShallow } from "zustand/react/shallow";
 import type * as THREE from "three";
 import { useEditor, useEditorStore } from "../store";
@@ -19,17 +20,21 @@ import { useDrawnLayout } from "../components/drawnLayoutContext";
 import { POINT_FALLBACK, SHAPES_STEP, SHAPES_Z } from "../components/shapeLayer";
 import { useStyle3D } from "../style3d";
 import { useDrawingStyle } from "../useDrawingStyle";
+import { sharedAsked } from "../utils/atomsShared";
+import { sharedOff } from "../utils/atomsSharedOff";
 import { becomingOf, type Becoming } from "../utils/becoming";
 import { pushesShown, type PushShown } from "../utils/pushesShown";
 import { curveMoved, oneCurve, oneForm, oneShape } from "./drawnBetween";
 import { InBetween, type Between, type CurveSeen } from "./InBetween";
 import { wayBetween, type WayOfTwo } from "./moleculesBetween";
-import { morphsNear, morphsOf, partOfStructure, partsOfPair, type Morph } from "./morphs";
+import { morphsNear, morphsOf, partOfStructure, structuresOfPair, type Morph } from "./morphs";
 import { placeOf } from "./placing";
 import { slideFit } from "./slides";
 import { stageOf } from "./stage";
+import { TalkAhead, type ToMake } from "./talkAhead";
 import { talkFadesOf } from "./talkFades";
 import { Turn, type TalkTurns } from "./talkTurns";
+import { TalkWays } from "./talkWays";
 import { atLevel } from "../pageGl/levels";
 import { levelOfThing } from "../utils/pageOrder";
 
@@ -44,11 +49,12 @@ type Made = { between: Between; as: "one" | "sides" } | { stand: [Becoming | nul
 /** What the page is drawn by, for what is drawn as it is. */
 type Drawer = { opts: LayoutOptions; laidAt: number; style: DrawingStyle; style3d: Style3D; curves: readonly PushShown[] };
 
-/** What a pair of one kind is drawn by on its way; none, where they are of two, or have none of their own. */
-function betweenOf(st: EditorState, { from, into, slides }: Morph, { opts, laidAt, style, curves }: Drawer): Extract<Made, { between: unknown }> | null {
+/** What a pair of one kind is drawn by on its way - two structures by the atoms they share (`of`, utils/atomsShared) -; none, where they are of two, or have none of their own. */
+function betweenOf(st: EditorState, m: Morph, { opts, laidAt, style, curves }: Drawer, shared?: number[] | null): Extract<Made, { between: unknown }> | null {
+  const { from, into, slides } = m;
   if ("structure" in from || "structure" in into) {
-    const of = "structure" in from && "structure" in into && partsOfPair(st, from.structure, into.structure, slides);
-    return of ? { between: { structure: becomingOf(of.a, of.b, opts, laidAt, of.said) }, as: "one" } : null;
+    const of = structuresOfPair(st, m);
+    return of ? { between: { structure: becomingOf(of.a, of.b, opts, laidAt, of.said, shared) }, as: "one" } : null;
   }
   if (from.thing !== into.thing) return null;
   // (each from the middle of its slide, where it goes over from one to the next)
@@ -103,9 +109,10 @@ function atomsOf(st: EditorState, { from, into, slides }: Pick<Morph, "from" | "
 }
 
 /** How a pair of the talk becomes one another, each drawn as it is on the page. */
-function madeOf(st: EditorState, m: Morph, by: Drawer): Made | null {
-  const between = betweenOf(st, m, by);
-  if (between) return between;
+function madeOf(st: EditorState, { m, of }: ToMake, by: Drawer): Made | null {
+  const between = betweenOf(st, m, by, of);
+  // (several that become one together are drawn so, or not at all)
+  if (between || m.others) return between;
   if (!placeOf(st, m.from) || !placeOf(st, m.into)) return null;
   if (atomsOf(st, m, by.style3d)) return { stand: [null, null], as: "atoms" };
   const itself = (t: Thing): Becoming | null => {
@@ -115,11 +122,18 @@ function madeOf(st: EditorState, m: Morph, by: Drawer): Made | null {
   return { stand: [itself(m.from), itself(m.into)], as: "moved" };
 }
 
+/** A pair's two structures as their atoms are matched; none, where they are not two structures. */
+function askedOf(st: EditorState, m: Morph) {
+  const two = structuresOfPair(st, m);
+  return two ? sharedAsked(two.a, two.b, two.said) : null;
+}
+
 /** What of the page a pair's way is made from: another of any of these, and it is made again. */
 const madeFrom = (st: EditorState): readonly unknown[] => [st.model, st.slides, st.arrows, st.pluses, st.captions, st.shapes, st.inks, st.pictures, st.pdfs, st.texts, st.cycles, st.relations, st.molecules3d];
 
 /**
- * The things of a talk that become others, made ready while the page rests - every pair's way worked out once, the nearest first; and
+ * The things of a talk that become others, made ready while the page rests - every pair's way worked out once, the nearest first, which
+ * atoms two structures share off the thread the drawing runs on (./talkAhead); and
  * those the talk can come to next drawn ahead, unseen, their letters set - and put on the page by ./TalkPage once they set out
  * (./talkTurns). One not ready yet as it is come to goes over by a fade.
  */
@@ -132,47 +146,56 @@ export function TalkMorphs({ turns }: { turns: TalkTurns }) {
   const presenting = useEditor((s) => s.presenting);
   const [, again] = useReducer((n: number) => n + 1, 0);
 
-  // (the ways worked out, for the page and the style they are of)
+  // (the ways worked out, for the page and the style they are of; one on its way as either changes is drawn on as it set out, and goes
+  //  over into the page as it is now where one of its two is another by then)
   const from = useEditor(useShallow(madeFrom));
-  const ways = useRef<{ of: readonly unknown[]; by: Map<string, Made | null> }>({ of: [], by: new Map() });
-  if (ways.current.of !== from) ways.current = { of: from, by: new Map() };
-  const styled = useRef([opts, style, style3d] as const);
-  if (styled.current[0] !== opts || styled.current[1] !== style || styled.current[2] !== style3d) {
-    styled.current = [opts, style, style3d];
-    ways.current.by = new Map();
-  }
+  const ways = useMemo(() => new TalkWays<Made>(), []);
+  ways.page([...from, opts, style, style3d], (m) => turns.isOn(m.a, m.b));
+  useLayoutEffect(() => {
+    const those = ways.changed(store.getState());
+    if (those.length) fades.changed(those, performance.now());
+  }, [from, ways, store, fades]);
+
+  // (what is asked for is waited for till the talk is over: another slide asks the same of the pairs it has still to come)
+  const talk = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const mine = (talk.current = new AbortController());
+    return () => mine.abort();
+  }, []);
 
   const at = presenting?.at ?? null;
   useEffect(() => {
     if (at === null) return;
-    const left = morphsOf(store.getState(), at);
+    const page = madeFrom(store.getState());
+    const ahead = new TalkAhead(morphsOf(store.getState(), at), (m) => askedOf(store.getState(), m), (two) => sharedOff(two, talk.current?.signal));
     let timer: number | null = null;
     const next = () => {
       timer = window.setTimeout(next, REST_MS);
-      if (fades.moving) return;
-      while (left.length && ways.current.by.has(left[0].key)) left.shift();
-      const m = left.shift();
-      if (!m) {
+      // (an answer is of the page it was asked of: of another, all are made anew in a moment)
+      if (fades.moving || !shallow(madeFrom(store.getState()), page)) return;
+      const one = ahead.next((m) => ways.has(m));
+      if (one === "waits") return;
+      if (!one) {
         window.clearTimeout(timer);
         return;
       }
-      ways.current.by.set(m.key, madeOf(store.getState(), m, { opts, laidAt, style, style3d, curves: pushesShown(store) }));
+      ways.put(store.getState(), one.m, madeOf(store.getState(), one, { opts, laidAt, style, style3d, curves: pushesShown(store) }));
       again();
     };
     next();
     return () => void (timer !== null && window.clearTimeout(timer));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- laidAt: a layout at another zoom is the same drawing (utils/largeZoom)
-  }, [at, from, opts, style, style3d, store, fades]);
+  }, [at, from, opts, style, style3d, store, fades, ways]);
 
   // (drawn: those next, and those on their way still)
   const drawn = useRef<Morph[]>([]);
-  const near = presenting ? morphsNear(store.getState(), presenting).filter((m) => ways.current.by.get(m.key)) : [];
-  drawn.current = [...near, ...drawn.current.filter((m) => ways.current.by.get(m.key) && turns.isOn(m.a, m.b) && !near.some((n) => n.key === m.key))];
+  const near = presenting ? morphsNear(store.getState(), presenting).filter((m) => ways.made(m)) : [];
+  drawn.current = [...near, ...drawn.current.filter((m) => ways.made(m) && turns.isOn(m.a, m.b) && !near.some((n) => n.key === m.key))];
   useEffect(() => fades.on(() => !fades.moving && again()), [fades]);
   return (
     <>
       {drawn.current.map((m) => (
-        <OneTurn key={m.key} m={m} made={ways.current.by.get(m.key)!} turns={turns} style={style3d} />
+        <OneTurn key={m.key} m={m} made={ways.made(m)!} turns={turns} style={style3d} />
       ))}
     </>
   );
@@ -210,8 +233,8 @@ function OneTurn({ m, made, turns, style }: { m: Morph; made: Made; turns: TalkT
     },
     [turn, told],
   );
-  // (on the level of the page each of the two lies on; one drawing of both, on the higher, so that nothing under either comes over it)
-  const lies = [one, other].map((t) => levelOfThing(store.getState(), t));
+  // (on the level of the page each of the two lies on; one drawing of both - or of all -, on the highest, so that nothing under any comes over it)
+  const lies = [one, other, ...(m.others ?? [])].map((t) => levelOfThing(store.getState(), t));
   if ("between" in made && made.as === "one") {
     return (
       <Unseen level={Math.max(...lies)} put={(g) => void (turn.drawn = g)}>

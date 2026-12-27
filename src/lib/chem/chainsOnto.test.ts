@@ -136,6 +136,25 @@ describe("the chains of two entries", () => {
     expect(alignedChains(entry([["A", a, helix(89)]]), entry([["A", b, helix(89)]]))).toBeNull();
     const by = superposed(entry([["A", a, fold]]), entry([["A", b, fold]]));
     expect(by).toMatchObject({ basis: "sequence", chains: { aligned: found.aligned, identical: found.identical, fold: found.fold } });
+    expect("chains" in by && by.chains!.foldOf).toBeUndefined();
+  });
+
+  it("two chains on two, one pair related and the other alike in fold alone: which of them that is", () => {
+    const next = numbers(21);
+    const word = (n: number) => Array.from({ length: n }, () => LETTERS[Math.floor(20 * next())]).join("");
+    const fold = bundled(4, 20);
+    const beside = fold.map(([x, y, z]): V => [x + 60, y, z]);
+    const a = word(fold.length);
+    const b = [...a].map((x, k) => (k % 6 ? word(1) : x)).join("");
+    const same = word(fold.length);
+    const all = Array.from({ length: 2 * fold.length }, (_, k) => k);
+    const by = (first: string, second: string) => {
+      const laid = superposed(entry([["X", first, fold], ["Y", second, beside]]), entry([["A", a, fold], ["B", same, beside]]), all);
+      return "chains" in laid ? laid.chains! : null;
+    };
+    expect(by(b, same)).toMatchObject({ ids: ["X, Y", "A, B"], foldOf: [0] });
+    expect(by(a, same)!.fold).toBeUndefined();
+    expect(by(a, same)!.foldOf).toBeUndefined();
   });
 
   it("lays chains alike in a repeat, at their ends, or by being short, and says which doubt there is; not beside a pair that goes together", () => {

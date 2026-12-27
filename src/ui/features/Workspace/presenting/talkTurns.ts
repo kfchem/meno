@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { AS_IT_LIES, movedTo, placeBetween, type Place, type Seen } from "./placing";
 import { onItsWay, type OnItsWay, type WayOfTwo } from "./moleculesBetween";
 import type { TalkAway } from "./talkAway";
-import type { Part, Round, Turned, Turning, Way } from "./talkMotion";
+import { keysOf, type Part, type Round, type Turned, type Turning, type Way } from "./talkMotion";
 import { easeInOut } from "./zoomPath";
 
 /** The view a pair is seen in: where it looks, and how near. */
@@ -54,7 +54,7 @@ export class Turn {
   private out: { was: number; is: number; view: View } | null = null;
   private last: View | null = null;
 
-  /** `lie`, where the two lie on the page. */
+  /** `a`, `b`: the two, by their keys - of several that become one together, drawn by one drawing between, by theirs together (./talkMotion `togetherKey`). `lie`, where the two lie on the page. */
   constructor(
     readonly a: string,
     readonly b: string,
@@ -115,7 +115,7 @@ export class Turn {
    */
   put(x: Turned, camera: THREE.OrthographicCamera, page: { placed: Map<string, THREE.Matrix4>; away: Set<string>; stand: Set<string> }): void {
     const seen = this.seenBy(camera, x.at);
-    if (x.side !== undefined && x.way === "both") page.stand.add(x.side ? this.b : this.a);
+    if (x.side !== undefined && x.way === "both") for (const k of keysOf(x.side ? this.b : this.a)) page.stand.add(k);
     const asSeen = (deep = 1) => new THREE.Matrix4().makeScale(seen.k, seen.k, deep).setPosition(seen.x, seen.y, 0);
     if (x.way !== "mixed") {
       if (this.drawn) put(this.drawn, asSeen());
@@ -189,7 +189,7 @@ export class TalkTurns {
   ready(a: string, b: string, away: Pick<TalkAway, "hasJoined">): Way | null {
     const t = this.of(a, b);
     if (!t?.isReady) return null;
-    return t.as === "one" ? (away.hasJoined([a, b]) ? "both" : "drawn") : "mixed";
+    return t.as === "one" ? (away.hasJoined([...keysOf(a), b]) ? "both" : "drawn") : "mixed";
   }
 
   /** Whether one is on its way, drawn: not to be let go of. */
@@ -198,7 +198,12 @@ export class TalkTurns {
   }
 
   setOut(turns: readonly Turning[], camera: THREE.OrthographicCamera, round?: Round): void {
-    for (const t of turns) this.of(t.a, t.b)?.setOut(t, camera, round);
+    for (const t of turns) {
+      const own = this.of(t.a, t.b);
+      own?.setOut(t, camera, round);
+      // (on its way from now on, not only once it is seen: the page may change before that)
+      if (own) this.on.add(own);
+    }
   }
 
   /** How far each of them is by now, and what the page round them is, told to what draws it. */

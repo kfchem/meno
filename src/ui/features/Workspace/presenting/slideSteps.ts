@@ -108,6 +108,9 @@ export const asItComes = (steps: readonly Pick<StepOf<unknown>, "start">[]): num
 /** Everything a step names: what it shows, takes away or turns, and what that turns into. */
 export const thingsNamed = <T>(s: Pick<StepOf<T>, "things" | "into">): T[] => (s.into === undefined ? [...s.things] : [...s.things, s.into]);
 
+/** Whether these can go over into `into` in one step: one thing, whatever it is, or several structures into one structure. */
+export const canGoInto = (things: readonly (Thing | ThingAt)[], into: Thing | ThingAt | null | undefined): boolean => !!into && (things.length === 1 || (things.length > 1 && [...things, into].every((t) => "structure" in t)));
+
 /**
  * Whether each thing a slide's steps name is there once `click` clicks are done, by its key (`keyOf`: `thingKeys`): after 0, what
  * runs by itself as the slide comes is done too; at -1, nothing is yet (`asItComes`). Before its first step, a thing that step brings - by a fade in, or as what another goes over into - is not there, and
@@ -183,8 +186,9 @@ type Named<U> = U | readonly U[] | null;
 
 /**
  * A slide's steps and its coming with each thing named as `to` names it, and each it names no more left out: a step with nothing left
- * to show goes, and a morph, or a pair of a change, with either side gone - or with its two sides now one (`one`). Where several
- * stand for a thing, a step has them all, each once (`once`); a side of a morph or of a pair, which is of one, the first.
+ * to show goes, and a morph, or a pair of a change, with either side gone - or with its two sides now one (`one`); of several that become
+ * one together, those left do. Where several stand for a thing, a step has them all, each once (`once`); one that becomes another, or that
+ * something becomes, the first.
  */
 function renamed<T, U, S extends { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> }>(
   slide: S,
@@ -204,8 +208,8 @@ function renamed<T, U, S extends { steps?: readonly StepOf<T>[]; change?: Change
       const things = once(s.things.flatMap(each));
       return things.length ? [{ ...own, things }] : [];
     }
-    const p = s.into === undefined || !s.things.length ? null : pair(s.things[0], s.into);
-    return p ? [{ ...own, things: [p.from], into: p.into }] : [];
+    const its = s.into === undefined ? [] : s.things.flatMap((t) => pair(t, s.into!) ?? []);
+    return its.length ? [{ ...own, things: once(its.map((p) => p.from)), into: its[0].into }] : [];
   });
   const pairs = (had?.pairs ?? []).flatMap((p) => pair(p.from, p.into) ?? []);
   const change: ChangeOf<U> = { ...(had?.fade ? { fade: had.fade } : {}), ...(pairs.length ? { pairs } : {}) };
@@ -351,7 +355,7 @@ export function putInPlace(doc: WorkspaceDocument, pairs: () => Iterable<PutInPl
   const to = (t: Thing): readonly Thing[] => now.get(refText(t)) ?? [t];
   const keyOf = thingKeys(doc.model);
   const one = (a: Thing, b: Thing) => keyOf(a) === keyOf(b);
-  const short = (things: readonly Thing[], into?: Thing) => things.some((t) => !to(t).length) || (into !== undefined && (!to(into).length || one(to(things[0])[0], to(into)[0])));
+  const short = (things: readonly Thing[], into?: Thing) => things.some((t) => !to(t).length) || (into !== undefined && (!to(into).length || things.some((t) => one(to(t)[0], to(into)[0]))));
   const less = (s: Slide) => (s.steps ?? []).filter((x) => short(x.things, x.into)).length + (s.change?.pairs ?? []).filter((p) => short([p.from], p.into)).length;
   const touched = (s: Slide) => namedOn<Thing>(s).some((t) => now.has(refText(t)));
   return { ...doc, slides: slides.map((s) => (touched(s) ? losingToo(renamed(s, to, one, (things) => eachOnce(things, doc.model)) as Slide, s, less(s)) : s)) };
@@ -402,7 +406,7 @@ function stepsSettled(doc: WorkspaceDocument, before: WorkspaceDocument): Worksp
     now.set(refText(t), next ?? (known(t) ? leftOfItsStack(t, before, stands) : null));
   }
   // (the structures' names worked out only for a morph between two)
-  const pairsOf = (s: Slide) => [...(s.steps ?? []).flatMap((x) => (x.into ? [[x.things[0], x.into] as const] : [])), ...(s.change?.pairs ?? []).map((p) => [p.from, p.into] as const)];
+  const pairsOf = (s: Slide) => [...(s.steps ?? []).flatMap((x) => (x.into ? x.things.map((t) => [t, x.into!] as const) : [])), ...(s.change?.pairs ?? []).map((p) => [p.from, p.into] as const)];
   const one = (a: Thing, b: Thing) => ("structure" in a && "structure" in b ? thingKeys(doc.model)(a) === thingKeys(doc.model)(b) : refText(a) === refText(b));
   const to = (t: Thing) => (now.has(refText(t)) ? now.get(refText(t))! : t);
   const touched = (s: Slide) => namedOn<Thing>(s).some((t) => now.has(refText(t))) || pairsOf(s).some(([a, b]) => one(a, b));
@@ -441,9 +445,25 @@ const ofStep = (id: number) => (s: Slide) => !!s.steps?.some((x) => x.id === id)
 /** `doc` with a step added to a slide, after its others. A print frame has none; nor is a step of nothing one. */
 export function addSlideStep(doc: WorkspaceDocument, slide: number, step: Pick<StepOf<Thing>, "motion" | "things" | "into"> & Partial<StepOf<Thing>>): WorkspaceDocument {
   const things = eachOnce(step.things, doc.model);
-  if (!things.length || (step.motion === "morph") !== (step.into !== undefined) || (step.motion === "morph" && things.length !== 1)) return doc;
+  if (!things.length || (step.motion === "morph") !== (step.into !== undefined) || (step.motion === "morph" && !canGoInto(things, step.into))) return doc;
   const id = nextStepId(doc.slides);
   return withSlide(doc, (s) => s.id === slide && !s.paper, (s) => withSteps(s, [...(s.steps ?? []), { start: "click", ...step, things, seconds: secondsWithin(step.seconds ?? STEP_SECONDS), id }]));
+}
+
+/** `doc` with another that becomes what a morph's things do, together with them; and with one of several taken off it again. */
+export const joinSlideStep = (doc: WorkspaceDocument, id: number, thing: Thing): WorkspaceDocument => withStepOn(doc, id, (was) => eachOnce([...was.things, thing], doc.model));
+export const leaveSlideStep = (doc: WorkspaceDocument, id: number, thing: Thing): WorkspaceDocument => {
+  const keyOf = thingKeys(doc.model);
+  return withStepOn(doc, id, (was) => was.things.filter((t) => keyOf(t) !== keyOf(thing)));
+};
+
+/** `doc` with a morph of these things instead: as it was where they are as many, or cannot be. */
+function withStepOn(doc: WorkspaceDocument, id: number, to: (was: SlideStep) => Thing[]): WorkspaceDocument {
+  return withSlide(doc, ofStep(id), (slide) => {
+    const was = slide.steps!.find((x) => x.id === id)!;
+    const things = to(was);
+    return things.length === was.things.length || !canGoInto(things, was.into) ? slide : withSteps(slide, slide.steps!.map((x) => (x === was ? { ...was, things } : x)));
+  });
 }
 
 /** `doc` with a step's start, length or motion another - its motion only between fading in and out: a morph is of two things. */
@@ -574,12 +594,12 @@ export const placedAgain =
 
 /**
  * A carried slide with its things named by `to`, and what it names none for said as left out: a step, or a pair of a change, left with
- * nothing for it; and of a step that has others, each thing.
+ * nothing for it; and of a step that has others, each thing - of a morph, unless it is what the others become.
  */
 export function slideReplaced(slide: SlideCarried, to: (t: ThingAt) => ThingAt | null): SlideCarried {
   if (!hasSteps(slide)) return slide;
   const none = (things: readonly ThingAt[]) => things.filter((t) => !to(t)).length;
-  for (const s of slide.steps ?? []) unread(none(thingsNamed(s)), s.motion === "morph" ? 1 : s.things.length);
+  for (const s of slide.steps ?? []) unread(s.into && !to(s.into) ? s.things.length : none(s.things), s.things.length);
   for (const p of slide.change?.pairs ?? []) unread(none([p.from, p.into]), 1);
   return renamed(slide, to);
 }
@@ -611,7 +631,7 @@ export function slideStepsRead(slide: { steps?: unknown; change?: unknown }, ato
     const things = listed.flatMap((t) => thingRead(t, atoms) ?? []);
     const into = s.into === undefined ? undefined : thingRead(s.into, atoms);
     const morph = s.motion === "morph";
-    const reads = MOTIONS.includes(s.motion as StepMotion) && STARTS.includes(s.start as StepStart) && isSeconds(s.seconds) && (morph ? things.length === 1 && !!into : things.length > 0);
+    const reads = MOTIONS.includes(s.motion as StepMotion) && STARTS.includes(s.start as StepStart) && isSeconds(s.seconds) && (morph ? canGoInto(things, into) : things.length > 0);
     if (!reads) return leftOut("slideStep"), [];
     leftOut("slideStepThing", listed.length - things.length);
     return [{ motion: s.motion as StepMotion, things, ...(morph ? { into: into! } : {}), start: s.start as StepStart, seconds: secondsWithin(s.seconds as number) }];

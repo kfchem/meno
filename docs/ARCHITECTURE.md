@@ -812,6 +812,7 @@ kept for one kind of job goes by one rule, written once
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
+| `utils/atomsSharedWorker.ts` | which atoms two structures share, as the one becomes the other in a talk | 10 s | the talk over; the row of the list closed | the two fade; the row says nothing of what they share |
 | `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
 | `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
 | `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |

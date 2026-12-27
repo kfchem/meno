@@ -22,6 +22,14 @@ export type Part = { away: Away; share: number; kept?: Kept; held?: Held; turned
 /** The page as a mix of these: shares that add up to 1. */
 export type Mix = readonly Part[];
 
+const AND = "+";
+/** Several things that become one together (`Turning.a`), by one key; and the keys of those a key is of: of one thing, its own. */
+export const togetherKey = (keys: readonly string[]): string => keys.join(AND);
+export const keysOf = (key: string): string[] => key.split(AND);
+/** Whether what a key is of is not there: all of it; and whether it is, all of it. */
+const gone = (away: Away, key: string): boolean => keysOf(key).every((k) => away.includes(k));
+export const allThere = (away: Away, key: string): boolean => !keysOf(key).some((k) => away.includes(k));
+
 /** A part of a going over: to `away`, from `from` to `to`, in ms from its beginning. */
 type Leg = { away: Away; from: number; to: number };
 
@@ -31,7 +39,8 @@ type Leg = { away: Away; from: number; to: number };
  */
 export type Way = "drawn" | "mixed" | "both";
 /**
- * One thing on its way to being another, each by its key (./slideSteps `thingKeys`), in ms from its motion's beginning: from `was` of
+ * One thing on its way to being another, each by its key (./slideSteps `thingKeys`; several that become the one together, by one:
+ * `togetherKey`), in ms from its motion's beginning: from `was` of
  * the way to `is`, 0 being the first and 1 the second - so a step taken back goes the way back, from wherever it was. `more`: how much
  * more of the page than as far as it is had the one it goes to as it set out, where that was not alike (`moreOf`): less and less on its way.
  */
@@ -91,7 +100,7 @@ export function standsAt(m: Motion, now: number, { a, b, is }: Pick<Turning, "a"
   if (on) return all.every((x) => !hasPlace(x, { a, b }) || x.turned?.some((t) => samePair(t, { a, b }))) ? on.at : null;
   // (in a picture kept, or of the page seen from elsewhere, neither is; and where one of the two is on its way to be something else, that goes on)
   const parts = all.filter((x) => !x.kept && !x.held && !x.turned?.some((t) => meet(t, { a, b })));
-  const stands = (whole: string, gone: string | null) => parts.every((x) => !x.away.includes(whole) && (!gone || x.away.includes(gone)));
+  const stands = (whole: string, other: string | null) => parts.every((x) => allThere(x.away, whole) && (!other || gone(x.away, other)));
   const [from, to] = is ? [a, b] : [b, a];
   if (stands(from, apart ? null : to)) return 1 - is;
   return stands(to, from) ? is : null;
@@ -108,7 +117,7 @@ export function turnsTo(m: Motion, now: number, pairs: readonly Pick<Turning, "a
 /** What `m` has on its way at `now`, each going on to where it was going - or, one of the two not in `away` and the other in it, to that one. */
 export function goingOn(m: Motion, now: number, away: Away): Pick<Turning, "a" | "b" | "way" | "is">[] {
   const to = (x: Turned): number | null => {
-    const [a, b] = [away.includes(x.a), away.includes(x.b)];
+    const [a, b] = [gone(away, x.a), gone(away, x.b)];
     if (a !== b) return a ? 1 : 0;
     return a ? null : (goal(m, x) ?? null);
   };
@@ -137,9 +146,10 @@ export function stepping(m: Motion, now: number, steps: readonly SlideStep[], cl
   const begun = seenAt(m, now);
   for (const { s, i, from, to } of done) {
     if (s.into !== undefined) {
-      const [a, b] = [keyOf(s.things[0]), keyOf(s.into)];
+      const [firsts, b] = [s.things.map(keyOf), keyOf(s.into)];
+      const a = togetherKey(firsts);
       // (each named once in the click: what else is done to it then is a fade's to show)
-      const way = !away.has(a) && away.has(b) && [a, b].every((k) => mine.filter((x) => thingsNamed(x.s).some((t) => keyOf(t) === k)).length === 1) ? turns(a, b) : null;
+      const way = !firsts.some((k) => away.has(k)) && away.has(b) && [...firsts, b].every((k) => mine.filter((x) => thingsNamed(x.s).some((t) => keyOf(t) === k)).length === 1) ? turns(a, b) : null;
       const was = way && standsAt(begun, now + from * 1000, { a, b, is: 1 });
       if (way && was !== null) turned.push({ a, b, way, from: from * 1000, to: to * 1000, was, is: 1, ...moreOf(begun, now + from * 1000, { a, b, way, is: 1 }, was) });
     }
@@ -196,7 +206,10 @@ export function turnedAt(m: Motion, now: number): Omit<Turned, "side">[] {
   return [...own, ...others];
 }
 const samePair = (a: Pick<Turned, "a" | "b">, b: Pick<Turned, "a" | "b">): boolean => a.a === b.a && a.b === b.b;
-const meet = (a: Pick<Turned, "a" | "b">, b: Pick<Turned, "a" | "b">): boolean => [a.a, a.b].some((k) => k === b.a || k === b.b);
+const meet = (a: Pick<Turned, "a" | "b">, b: Pick<Turned, "a" | "b">): boolean => {
+  const its = [...keysOf(b.a), b.b];
+  return [...keysOf(a.a), a.b].some((k) => its.includes(k));
+};
 
 /** One of a motion's own on its way: which of the two it goes to, and how much of the page is to have that one by now. */
 type Own = Omit<Turned, "side"> & { is: number; share: number };
@@ -272,7 +285,7 @@ function withTurned(all: Mix, own: readonly Own[]): Mix {
       const turned = its.map(({ p: { a, b, way, at, is }, cut }): Turned => {
         const side = (mid < cut) === (is === 1) ? 0 : 1;
         // (one drawn between the two: neither of them there, itself)
-        for (const [k, own] of [[a, 0], [b, 1]] as const) if (way === "mixed" && side === own) away.delete(k);
+        for (const [key, own] of [[a, 0], [b, 1]] as const) for (const k of keysOf(key)) if (way === "mixed" && side === own) away.delete(k);
         else away.add(k);
         return { a, b, way, at, ...(way === "drawn" ? {} : { side }) };
       });
@@ -286,7 +299,7 @@ function withTurned(all: Mix, own: readonly Own[]): Mix {
 function hasPlace(part: Part, p: Pick<Turned, "a" | "b">): boolean {
   if (part.kept) return false;
   if (part.turned?.some((x) => samePair(x, p))) return true;
-  return !part.turned?.some((x) => meet(x, p)) && !(part.away.includes(p.a) && part.away.includes(p.b));
+  return !part.turned?.some((x) => meet(x, p)) && !(gone(part.away, p.a) && gone(part.away, p.b));
 }
 
 /** How much a picture has of the one a pair goes to: all, none - two things of two slides both there, it is not seen -, or as much as is there of one drawn on its way to or from something else. */
@@ -296,7 +309,7 @@ function shown(part: Part, p: Pick<Turning, "a" | "b" | "is">): number {
   if (on?.side !== undefined) return on.side === p.is ? 1 : 0;
   const [from, to] = p.is ? [p.a, p.b] : [p.b, p.a];
   const other = part.turned?.find((x) => x.way !== "mixed" && (x.a === to || x.b === to));
-  return other ? (other.a === to ? 1 - other.at : other.at) : part.away.includes(to) || !part.away.includes(from) ? 0 : 1;
+  return other ? (other.a === to ? 1 - other.at : other.at) : gone(part.away, to) || !gone(part.away, from) ? 0 : 1;
 }
 
 /** The page round what is on its way, as what stands on a structure that is needs it (components/RelationsOnWay): all that is on its way then; and how much of a thing is there that is while none of `keys` is away. */

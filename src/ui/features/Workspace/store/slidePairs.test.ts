@@ -13,7 +13,7 @@ import { boxOfThing } from "../presenting/stepThings";
 import { oneSeenFor } from "../presenting/stepsOnStacks";
 import { partOfStructure, turnsAt } from "../presenting/morphs";
 import { partTaken } from "../utils/partTaken";
-import { atomsShared } from "../utils/becoming";
+import { atomsShared } from "../utils/atomsShared";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Atom, Bond, Slide, SlideChange, SlideStep, Thing } from "./types";
 
@@ -108,9 +108,11 @@ describe("two structures selected, one to become the other", () => {
     e.select(1, 11, 21, 31);
     e.s().morphSelected(null);
     expect(e.s().slides[1].change).toEqual({ fade: 2, pairs: [{ from: the(1), into: the(31) }, { from: the(11), into: the(21) }] });
-    // (one of them given another: each is in one pair only)
+    // (one of them given another: it goes into that one alone, together with the one that did)
     e.select(1, 21);
     e.s().morphSelected(null);
+    expect(e.s().slides[1].change?.pairs).toEqual([{ from: the(11), into: the(21) }, { from: the(1), into: the(21) }]);
+    e.s().removeSlidePair(2, 0);
     expect(e.s().slides[1].change?.pairs).toEqual([{ from: the(1), into: the(21) }]);
     e.s().removeSlidePair(2, 0);
     expect(e.s().slides[1].change).toEqual({ fade: 2 });

@@ -19,7 +19,7 @@ import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
 import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { memberStyle, paled, paledPoints } from "../utils/memberLook";
-import { framesThrough, laidWith, placesAmong } from "../utils/superposition3d";
+import { framesThrough, laidWith, placesAmong, turnsThrough } from "../utils/superposition3d";
 import { ALIKE } from "../utils/together3d";
 import { drawnBonds, drawnLines, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
@@ -265,14 +265,14 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
   // superposed structures in a film through their frames: laid on the first anew at each moment, by where their atoms are then, as the
   // page lays them in each frame shown. Each one's frames, of a superposition any of which has several; and where each stands, by moment
   const through = carried.map((m) => (film && motion === "frames" && laidWith(carried, m).some((x) => x.frames?.length) ? framesThrough(m) : null));
-  const laidAt = !through.some(Boolean)
-    ? null
-    : Array.from({ length: count }, (_, s) =>
-        placesAmong(
-          carried.map((m, i) => (through[i] ? { ...m, frames: [blended(through[i], framesAt(m, through[i].length, s, count))] } : m)),
-          through.map(() => 1),
-        ),
-      );
+  // (all its moments at once: one whose atoms fall in a line is turned as in the moment before - utils/superposition3d `laidBy`; the first, laid on none, turned as its file turns it)
+  const moments = carried.map((m, i) => {
+    const frames = through[i];
+    if (!frames) return m;
+    const goes = m.superposed?.fit ? (at: ReturnType<typeof framesAt>) => blended(frames, at) : turnsThrough(frames);
+    return { ...m, frames: Array.from({ length: count }, (_, s) => goes(framesAt(m, frames.length, s, count))) };
+  });
+  const laidAt = !through.some(Boolean) ? null : Array.from({ length: count }, (_, s) => placesAmong(moments, through.map(() => s + 1)));
   for (const [mi, { m, surfaces, move }] of shown.entries()) {
     const molecule = { ...m, id: 0 } as Molecule3D;
     const solid = solidOf(molecule, style);
@@ -303,7 +303,9 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     const bonds = all.filter((_, i) => keep[i]);
     const presenceAt = (f: number) => (fb ? Float32Array.from(fb.present[f].filter((_, i) => keep[i])) : null);
     const bondR = bondRadiusOf(drawn);
-    const frames = (through[mi]?.map((f) => placesOf(f, n)) ?? solid.frames).map((f) => Float32Array.from(f, (x) => x / k));
+    const inWorld = (f: Float32Array) => Float32Array.from(f, (x) => x / k);
+    const frames = (through[mi]?.map((f) => placesOf(f, n)) ?? solid.frames).map(inWorld);
+    const onWay = through[mi] ? moments[mi].frames!.map((f) => inWorld(placesOf(f, n))) : null;
     // (laid on the first: where that goes, and its own atoms do, there and so turned)
     const follows = !!laidAt && laid.length > 0 && laid[0] !== m;
     const stands = (s: number): Pick<Sample, "turn" | "at"> => {
@@ -329,7 +331,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       if (moving) {
         const now = framesAt(m, frames.length, s, count);
         const [p0, p1] = [presenceAt(now.from), presenceAt(now.to)];
-        return { places: blended(frames, now), ...stands(s), presence: p0 && p1 ? blended([p0, p1], { from: 0, to: 1, w: now.w }) : null };
+        return { places: onWay?.[s] ?? blended(frames, now), ...stands(s), presence: p0 && p1 ? blended([p0, p1], { from: 0, to: 1, w: now.w }) : null };
       }
       if (swinging) {
         const offsets = vibrationOffsets(move!, Math.sin((2 * Math.PI * s * (1 / fps)) / VIBRATION_PERIOD));

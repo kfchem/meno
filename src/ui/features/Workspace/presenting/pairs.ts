@@ -1,20 +1,22 @@
 /**
  * Which things become which in a talk, as the chemist says it (docs/PRESENTING.md, *One thing becoming another*): two on one slide, by
- * a step of it; two on slides one after the other, as the talk goes from the one to the other; of several, each kind with its own. And
+ * a step of it; two on slides one after the other, as the talk goes from the one to the other; of several, each kind with its own - and
+ * several structures with the one they make up together, as starting materials with their product. And
  * a slide put beside its own copy, everything on the one paired with its copy. How they are drawn on the way is ./morphs's. Pure: it
  * reads a page, and gives another.
  */
 import { readAs } from "../chem/drawing";
 import { orderSlide, type WorkspaceDocument } from "../document";
 import type { EditorState, Slide, Thing } from "../store/types";
-import { atomsShared, type Part } from "../utils/becoming";
+import { CORE_MOST_ATOMS } from "../../../../lib/layout/morph";
+import { atomsShared, together, type Part } from "../utils/atomsShared";
 import { laidOver } from "../utils/laidOver3d";
 import { conversationRooms } from "../utils/conversationRooms";
 import type { Box } from "../utils/extent";
 import { hiddenInStacks } from "../utils/stacks";
 import { partOfStructure, saidBetween } from "./morphs";
 import { talkOf } from "./printFrames";
-import { addSlideStep, changeToSlide, clickCount, shownAt, thingKeys } from "./slideSteps";
+import { addSlideStep, canGoInto, changeToSlide, clickCount, joinSlideStep, shownAt, thingKeys } from "./slideSteps";
 import { boxOf } from "./slides";
 import { stepsOnStacks } from "./stepsOnStacks";
 import { boxOfThing, liesIn, middle, slideUnder, thingsOnPage, thingsSelected } from "./stepThings";
@@ -79,6 +81,75 @@ function mostShared(a: Part, b: Part): number {
     of.set(readAs(x), left - 1);
   }
   return n;
+}
+
+/** How much of a structure, of its atoms, others together have for it to be made up of them; how much of each of them is in it, and how many atoms at least; and how many are tried together. */
+const MADE_UP = 0.9;
+const OWN_PART = 0.4;
+const OWN_ATOMS = 2;
+const TOGETHER_MOST = 3;
+
+const heavyOf = (p: Part) => p.atoms.filter((x) => readAs(x) !== "H");
+
+/** Whether these have the atoms of `q` together, by their elements, and each some that the others have not. */
+function haveAtomsOf(parts: readonly Part[], q: Part): boolean {
+  const own = { atoms: heavyOf(q), bonds: [] };
+  const had = (of: readonly Part[]) => mostShared({ atoms: of.flatMap(heavyOf), bonds: [] }, own);
+  const all = had(parts);
+  return parts.length > 1 && all >= MADE_UP * own.atoms.length && parts.every((p) => had(parts.filter((x) => x !== p)) < all);
+}
+
+/** How many atoms of each of these - but hydrogens - are in `q`, all of them matched to it at once (utils/atomsTogether); none, where they share too little with it. */
+function partsIn(st: EditorState, parts: readonly Part[], q: Part): number[] | null {
+  const a = together(parts);
+  const of = atomsShared(a, q, new Map(parts.flatMap((p) => [...(saidBetween(st, p, q) ?? [])])));
+  const heavy = of?.filter((i) => i >= 0 && readAs(a.atoms[i]) !== "H");
+  return heavy ? parts.map((_, k) => heavy.filter((i) => (a.each?.[i] ?? 0) === k).length) : null;
+}
+
+/** Each way to take `n` of `all`. */
+const taken = <T>(all: readonly T[], n: number): T[][] => (n === 0 ? [[]] : all.flatMap((x, i) => taken(all.slice(i + 1), n - 1).map((rest) => [x, ...rest])));
+
+const partOf = (st: EditorState, t: Thing): Part | null => ("structure" in t ? partOfStructure(st.model, t.structure) : null);
+
+/** Those of some structures of a slide that are the others put together, by their atoms: the one, if there is one alone. */
+function madeOfOthers(st: EditorState, all: readonly Thing[]): Thing | null {
+  const parts = all.flatMap((t) => partOf(st, t) ?? []);
+  if (parts.length < all.length) return null;
+  const made = all.filter((_, i) => haveAtomsOf(parts.filter((_, k) => k !== i), parts[i]));
+  return made.length === 1 ? made[0] : null;
+}
+
+/**
+ * Of structures of a slide and of the next, those that several make up together, each of these with it: the most wholly made up first.
+ * Where the next has one alone, all that have a part in it - too large to be matched at once here, all, where they make it up by their atoms.
+ */
+function byParts(st: EditorState, as: readonly Thing[], bs: readonly Thing[]): [Thing, Thing][] {
+  if (as.length < 2) return [];
+  const partsOf = new Map([...as, ...bs].flatMap((t) => { const p = partOf(st, t); return p ? [[t, p] as const] : []; }));
+  const of = (t: Thing) => partsOf.get(t)!;
+  if (as.some((t) => !partsOf.has(t)) || bs.some((t) => !partsOf.has(t))) return [];
+  if (bs.length === 1) {
+    const [parts, one] = [as.map(of), of(bs[0])];
+    const large = Math.max(parts.reduce((s, p) => s + heavyOf(p).length, 0), heavyOf(one).length) > CORE_MOST_ATOMS;
+    const its = large ? null : partsIn(st, parts, one);
+    const those = large ? (haveAtomsOf(parts, one) ? as : []) : as.filter((_, k) => (its?.[k] ?? 0) > 0);
+    return those.length > 1 ? those.map((a) => [a, bs[0]]) : [];
+  }
+  const ways = bs.flatMap((b) =>
+    [2, TOGETHER_MOST].flatMap((n) => taken(as, n)).flatMap((those) => {
+      const parts = those.map(of);
+      if (!haveAtomsOf(parts, of(b))) return [];
+      const its = partsIn(st, parts, of(b));
+      const share = (its ?? []).reduce((s, n) => s + n, 0) / heavyOf(of(b)).length;
+      const each = its?.every((n, k) => n >= OWN_PART * heavyOf(parts[k]).length && n >= Math.min(OWN_ATOMS, heavyOf(parts[k]).length));
+      return each && share >= MADE_UP ? [{ b, those, share }] : [];
+    }),
+  );
+  const out: [Thing, Thing][] = [];
+  for (const { b, those } of ways.sort((p, q) => q.share - p.share || p.those.length - q.those.length))
+    if (!out.some(([a, x]) => x === b || those.includes(a))) out.push(...those.map((a): [Thing, Thing] => [a, b]));
+  return out;
 }
 
 /** How far a thing of a slide moves to where one of the next lies, each from the middle of its own. */
@@ -153,19 +224,24 @@ function byKind(things: readonly Thing[]): Map<string, Thing[]> {
   return of;
 }
 
-/** Those of a slide and those of the next, each kind with its own: structures by what they share, the rest by what they are. One alone on each are a pair, whatever they are. */
+/** Those of a slide and those of the next, each kind with its own: structures with the one they make up together, then by what they share, the rest by what they are. One alone on each are a pair, whatever they are. */
 function matchedOf(st: EditorState, as: readonly Thing[], bs: readonly Thing[], slides: readonly [Slide, Slide]): [Thing, Thing][] {
   if (as.length === 1 && bs.length === 1) return [[as[0], bs[0]]];
   const theirs = byKind(bs);
-  return [...byKind(as)].flatMap(([kind, own]) => (kind === "structure" ? byShare : byContent)(st, own, theirs.get(kind) ?? [], slides));
+  return [...byKind(as)].flatMap(([kind, own]) => {
+    const those = theirs.get(kind) ?? [];
+    if (kind !== "structure") return byContent(st, own, those, slides);
+    const made = byParts(st, own, those);
+    const left = (all: readonly Thing[]) => all.filter((t) => !made.some((p) => p.includes(t)));
+    return [...made, ...byShare(st, left(own), left(those), slides)];
+  });
 }
 
 /** Each of `as` with the one of `bs` it shares most with, the pair that shares most first; of those that share as much, the one that moves least on its slide. */
 function byShare(st: EditorState, as: readonly Thing[], bs: readonly Thing[], slides: readonly [Slide, Slide]): [Thing, Thing][] {
-  const partOf = (t: Thing) => ("structure" in t ? partOfStructure(st.model, t.structure) : null);
   const all = as.flatMap((a) =>
     bs.flatMap((b) => {
-      const [p, q] = [partOf(a), partOf(b)];
+      const [p, q] = [partOf(st, a), partOf(st, b)];
       return p && q ? [{ a, b, p, q, most: mostShared(p, q), off: offOf(st, a, b, slides), n: null as number | null }] : [];
     }),
   );
@@ -198,7 +274,7 @@ function selectedOn(st: EditorState, view: Box | null): Map<number, Thing[]> | n
 
 /**
  * What *Morph into* does with what is selected: pairs it (`pairs`), where it is two things on one slide - or two of one kind, or of
- * each of several, whatever else is there once -, or some on each of two slides one after the other; waits for the one that a single
+ * each of several, or structures one of which the others make up, whatever else is there once -, or some on each of two slides one after the other; waits for the one that a single
  * thing becomes (`from`); else nothing. `matched`, whether several are matched one to one - worked out only as they are paired, not as
  * it is offered.
  */
@@ -210,9 +286,13 @@ export function morphOffered(st: EditorState, view: Box | null, matched = false)
   if (!second) {
     if (first.length === 1) return { from: first[0] };
     const kinds = first.length === 2 ? [first] : [...byKind(first).values()].filter((x) => x.length > 1);
-    // (of three of a kind, no one can say which becomes which)
-    if (kinds.some((x) => x.length > 2)) return null;
-    const pairs = kinds.flatMap(([a, b]) => pairingOf(st, a, b, view, false) ?? []);
+    const made = new Map(kinds.flatMap((x) => { const into = x.length > 2 ? madeOfOthers(st, x) : null; return into ? [[x, into] as const] : []; }));
+    // (of three of a kind, none of them the others together, no one can say which becomes which)
+    if (kinds.some((x) => x.length > 2 && !made.has(x))) return null;
+    const pairs = kinds.flatMap((x) => {
+      const into = made.get(x);
+      return into ? x.filter((t) => t !== into).flatMap((t) => pairingOf(st, t, into, view, true) ?? []) : (pairingOf(st, x[0], x[1], view, false) ?? []);
+    });
     return pairs.length ? { pairs } : null;
   }
   if (on.size > 2 || second[0] !== i + 1) return null;
@@ -230,21 +310,24 @@ export const canBecome = (st: EditorState, from: Thing, view: Box | null): { thi
     return box ? [{ thing: t, box }] : [];
   });
 
-/** `doc` with these paired: a step each, those of one slide all at the one click, or a pair of the talk's coming to a slide - in place of what either was paired with there; `seen`, what is seen of a thing the pairs there name (./stepsOnStacks). */
+/** `doc` with these paired: a step each, those of one slide all at the one click, or a pair of the talk's coming to a slide - in place of what either was paired with there, but a structure beside those that become the same one already, together with them; `seen`, what is seen of a thing the pairs there name (./stepsOnStacks). */
 export function paired(doc: WorkspaceDocument, pairs: readonly Pairing[], seen: (t: Thing) => Thing): WorkspaceDocument {
   const keyOf = thingKeys(doc.model);
+  const is = (t: Thing, u: Thing) => keyOf(seen(t)) === keyOf(u);
   return pairs.reduce((d, { by, slide, from, into }, i) => {
+    const on = by === "step" ? d.slides?.find((s) => s.id === slide)?.steps?.filter((s) => s.into && is(s.into, into) && !s.things.some((t) => is(t, from)) && canGoInto([...s.things, from], s.into)).pop() : undefined;
+    if (on) return joinSlideStep(d, on.id, from);
     if (by === "step") return addSlideStep(d, slide, { motion: "morph", things: [from], into, seconds: MORPH_SECONDS, ...(i ? { start: "with" as const } : {}) });
     const was = d.slides?.find((s) => s.id === slide)?.change;
-    const others = (was?.pairs ?? []).filter((p) => keyOf(seen(p.from)) !== keyOf(from) && keyOf(seen(p.into)) !== keyOf(into));
+    const others = (was?.pairs ?? []).filter((p) => !is(p.from, from) && (!is(p.into, into) || canGoInto([p.from, from], into)));
     return changeToSlide(d, slide, { ...was, pairs: [...others, { from, into }] });
   }, doc);
 }
 
-/** `doc` with a step's two things the other way round. */
+/** `doc` with a step's two things the other way round; as it was, where several become one by it. */
 export function turnedRound(doc: WorkspaceDocument, step: number): WorkspaceDocument {
   const slides = doc.slides?.map((s) => {
-    const was = s.steps?.find((x) => x.id === step && x.into !== undefined);
+    const was = s.steps?.find((x) => x.id === step && x.into !== undefined && x.things.length === 1);
     return was ? { ...s, steps: s.steps!.map((x) => (x === was ? { ...was, things: [was.into!], into: was.things[0] } : x)) } : s;
   });
   return slides?.some((s, i) => s !== doc.slides![i]) ? { ...doc, slides } : doc;
