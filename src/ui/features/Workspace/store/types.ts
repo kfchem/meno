@@ -2604,6 +2604,8 @@ export type EditorState = {
    * nearest there; one step (utils/compoundSetPage `chosenAsSet`). The set's id.
    */
   placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => number | undefined;
+  /** Structures drawn, each with its record where it has one, put on the page as a set of their own in their order, named `name`: its middle at `at`, or the free space nearest it; one step. The set's id. */
+  placeDrawnAsSet: (drawn: readonly DrawnModel[], at: { x: number; y: number }, name: string) => number | undefined;
   /** A chemist's set named anew; an empty name takes its name away (*Input* again). */
   renameSet: (id: number, name: string) => void;
   /** A step's result set kept in the workspace's file, or not: one step. */

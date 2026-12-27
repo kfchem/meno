@@ -131,8 +131,8 @@ async function asKind(text: string, kind: Kind, from: string): Promise<Drawn | n
   return drawnOf(await processFileContent(`${from}${kind.extensions[0] ?? ""}`, text, kind));
 }
 
-/** What says a SMILES flavour holding several, each on its line, is not read: no one of them chosen, none dropped unsaid. */
-export const SEVERAL_SMILES = "The clipboard holds more than one SMILES; copy one at a time.";
+/** What says a SMILES flavour holding several, each on its line, is no one structure: none of them chosen, none dropped unsaid. A paste on the page shows them as a list (utils/smilesList), and says this only where they are none. */
+export const SEVERAL_SMILES = "The clipboard holds several lines given as SMILES, and fewer than two of them can be read.";
 
 /**
  * A SMILES given as one (the `smiles` flavour): read as a SMILES typed in,

@@ -16,6 +16,7 @@ export const cardsHoldView = {
   cornersCard: true,
   exporting: true,
   givingOrders: true,
+  listed: true,
   naming: true,
   pdfCard: true,
   protonating: true,

@@ -20,7 +20,7 @@ import { metalsWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { sayOfWorkspace } from "../../notices";
-import { structureOnClipboard } from "./chem/fromClipboard";
+import { SEVERAL_SMILES, structureOnClipboard } from "./chem/fromClipboard";
 import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
 import type { useLayingOut } from "./layingOut";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
@@ -44,7 +44,9 @@ import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
-import { pastePut, type TextPut } from "./utils/textOnPage";
+import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
+import { smilesListDrawn } from "./utils/smilesListDrawn";
+import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 import { flowLeaves, runningSteps } from "./workflow/leaves";
 
@@ -105,7 +107,9 @@ export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): st
  *   else - a screenshot, a photograph a browser copied - goes on the page
  *   as a picture. Text holding coordinates - a paper's supporting
  *   information, copied from a PDF - is shown as the structures it holds,
- *   to be placed in 3D (`onCoordinates`; lib/io/coordinates). Text with
+ *   to be placed in 3D (`onCoordinates`; lib/io/coordinates); a list of
+ *   SMILES, as the structures it lists (`onSmilesList`; utils/smilesList),
+ *   to be placed as a set (`pasteList`) or pasted as text. Text with
  *   tabs, as cells are copied from a spreadsheet, goes on the page as a
  *   table, and other text as words, selected (utils/textOnPage).
  * - `copySmiles` puts the SMILES alone on the clipboard, as plain text - with it, where it is a reagent's formula too (CO), that it is a SMILES.
@@ -153,6 +157,8 @@ export function useClipboardActions(
   tab?: string,
   /** What is seen of the page, beside the column: a long text goes into lines no wider (utils/pastedLines). */
   seen?: () => Box | null,
+  /** A list of SMILES pasted, shown before any of it is placed; `asText` puts it on the page as words, or as a table, instead. */
+  onSmilesList?: (list: SmilesList, at: Pt, asText: () => void) => void,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -330,6 +336,29 @@ export function useClipboardActions(
   }, []);
   // (the page closed: nobody waits for them)
   useEffect(() => () => void under.current.splice(0).forEach((p) => p.making.abort()), []);
+  /** A paste begun: known to an undo until it is `made` (`dropPaste`). */
+  const beginPaste = useCallback(() => {
+    const doc = documentOf(store);
+    const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
+    const { signal } = mine.making;
+    return {
+      signal,
+      stop: () => mine.making.abort(),
+      waits: () => void under.current.push(mine),
+      made: () => {
+        mine.begun?.end();
+        under.current = under.current.filter((p) => p !== mine);
+      },
+      /** (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile) */
+      free: () =>
+        new Promise<void>((go) => {
+          const off = onceFree(store, go);
+          signal.addEventListener("abort", () => (off(), go()), { once: true });
+        }),
+      /** Those begun after this one with nothing done between: after it still, once it is there. */
+      after: () => under.current.slice(under.current.indexOf(mine) + 1).filter((p) => p.begun?.passedBy(-1)),
+    };
+  }, [store]);
   const paste = useCallback(
     async (asked: Pt, unpointed = false) => {
       if (busy()) return;
@@ -338,16 +367,13 @@ export function useClipboardActions(
       let at = unpointed ? unpointedPaste(store.getState(), place) : place;
       // (and the view eases to it, where it is not seen: utils/arrivalView)
       const shown = <R,>(put: () => R): R => (unpointed ? putAndShown(store, put) : put());
-      const doc = documentOf(store);
-      const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
-      const { signal } = mine.making;
+      const mine = beginPaste();
+      const { signal, made } = mine;
       // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut - one line a paste, however often a
       //  layout begins: toluene, tried as a SMILES, then laid out by its name)
       let laid: (() => void) | undefined;
-      const made = () => {
-        mine.begun?.end();
-        under.current = under.current.filter((p) => p !== mine);
-      };
+      // (several lines given as SMILES: no one structure, but a list)
+      let several = false;
       try {
         // (files copied in the Finder or Explorer: as they would come dropped
         // there - but a workspace file opened by its path, to be saved back to it)
@@ -363,23 +389,22 @@ export function useClipboardActions(
           return;
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
-        under.current.push(mine);
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
-        // (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile)
-        if (found && !signal.aborted) {
-          await new Promise<void>((go) => {
-            const off = onceFree(store, go);
-            signal.addEventListener("abort", () => (off(), go()), { once: true });
-          });
-        }
+        mine.waits();
+        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: mine.stop })))
+          .catch((e: unknown) => {
+            several = !!onSmilesList && e instanceof Error && e.message === SEVERAL_SMILES;
+            if (!several) throw e;
+            return null;
+          })
+          .finally(() => laid?.());
+        if (found && !signal.aborted) await mine.free();
         if (signal.aborted) return;
-        // (the pastes begun after this one with nothing done between: after it still, once it is there)
-        const next = under.current.slice(under.current.indexOf(mine) + 1).filter((p) => p.begun?.passedBy(-1));
+        const next = mine.after();
         made();
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
-          const text = (await readClipboard(["text"]))?.text;
-          const structures = text && onCoordinates ? readCoordinates(text, quotedTables()) : [];
+          const text = (await readClipboard([several ? "smiles" : "text"]))?.text;
+          const structures = text && onCoordinates && !several ? readCoordinates(text, quotedTables()) : [];
           if (structures.length) {
             pastes.current = now;
             onCoordinates!(structures, at);
@@ -387,7 +412,7 @@ export function useClipboardActions(
           }
           // (text that holds none: a table where the HTML beside it holds one, or it has tabs - before a picture, as a spreadsheet gives one of
           //  its cells too -, else words, after one: utils/textOnPage)
-          const put = pastePut(text, (await readClipboard(["html"]).catch(() => null))?.text);
+          const html = several ? undefined : (await readClipboard(["html"]).catch(() => null))?.text;
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
@@ -396,6 +421,18 @@ export function useClipboardActions(
             st.clearSel();
             st.selectCaptions([id]);
           };
+          // (a list of SMILES: shown first, to go in as the structures it lists or as the text it is)
+          const list = !onSmilesList ? null : several ? smilesListIn(`SMILES\n${text}`) : smilesListPasted(text, html);
+          if (list) {
+            pastes.current = now;
+            onSmilesList!(list, at, () => {
+              const words = pastePut(text, html, true);
+              if (words) "why" in words ? onError(words.why) : onPage(words);
+            });
+            return;
+          }
+          if (several) throw new Error(SEVERAL_SMILES);
+          const put = pastePut(text, html);
           if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
           const png = await pictureOnClipboard();
@@ -443,7 +480,52 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates, laying, seen],
+    [busy, store, onError, openFiles, onCoordinates, onSmilesList, laying, seen, beginPaste],
+  );
+
+  /**
+   * The lines chosen of a list of SMILES pasted (`onSmilesList`), laid out in their order and put on the page as one set about `at`, or in
+   * the free space nearest: one step, selected, the view eased to it where it is not seen whole. An undo meanwhile, or *Stop*, takes the
+   * whole of it back, as it does any paste.
+   */
+  const pasteList = useCallback(
+    async (chosen: readonly ListedSmiles[], at: Pt) => {
+      const mine = beginPaste();
+      mine.waits();
+      const laid = laying?.({ what: "arriving", stop: mine.stop, count: chosen.length });
+      try {
+        const list = await smilesListDrawn(chosen, styleOf(store.getState().docStyle), mine.signal).finally(() => laid?.());
+        if (list && !mine.signal.aborted) await mine.free();
+        if (!list || mine.signal.aborted) return;
+        const next = mine.after();
+        mine.made();
+        const had = new Set(store.getState().model.atoms.map((a) => a.id));
+        const id = list.drawn.length ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
+        if (id == null) {
+          if (list.said()) onError(list.said());
+          return;
+        }
+        for (const p of next) p.begun!.here();
+        const st = store.getState();
+        st.clearSel();
+        st.selectFlow({ sets: [id], steps: [] });
+        const came = st.model.atoms.filter((a) => !had.has(a.id));
+        const say = (open?: OpenTold) => {
+          const said = list.said(open);
+          // (of the stereocentres alone where nothing else is said: it goes as they do)
+          const { atoms, lit } = aboutPutDown(came, open, list.said() ? { unshown: [list.said()] } : {});
+          if (said) onError(said, atoms, lit);
+        };
+        say();
+        await opensSaid(store, came.map((a) => a.id), list.opens, say);
+      } catch (e) {
+        if (!mine.signal.aborted) onError(`Paste failed: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        laid?.();
+        mine.made();
+      }
+    },
+    [store, onError, laying, beginPaste],
   );
 
   /** Puts `items`, with no picture to wait for, on the clipboard: a copy begun before and still being made writes nothing over them. */
@@ -518,7 +600,7 @@ export function useClipboardActions(
   );
 
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, dropPaste, copySmiles, copyTable, part]);
+  return useMemo(() => ({ copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";

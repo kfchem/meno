@@ -17,6 +17,8 @@ export type Laying = {
   stop: () => void;
   /** Whether it is said elsewhere now: under Quick Add's field, or by its look-up's own card. */
   elsewhere?: () => boolean;
+  /** How many structures it is, where more than one: a list's. */
+  count?: number;
 };
 
 /** One line of what is being laid out, its kind's things together: its words, since when the first of them, and how to let go of them all. */
@@ -28,7 +30,8 @@ export function layingLines(all: readonly Laying[]): LayingLine[] {
   return (["arriving", "clean-up", "flat"] as const).flatMap((what) => {
     const mine = here.filter((l) => l.what === what);
     if (!mine.length) return [];
-    const said = what === "clean-up" ? "Cleaning up…" : what === "flat" ? "Drawing flat…" : mine.length === 1 ? "Laying out the structure…" : `Laying out ${mine.length} structures…`;
+    const n = mine.reduce((sum, l) => sum + (l.count ?? 1), 0);
+    const said = what === "clean-up" ? "Cleaning up…" : what === "flat" ? "Drawing flat…" : n === 1 ? "Laying out the structure…" : `Laying out ${n} structures…`;
     return [{ what, said, since: Math.min(...mine.map((l) => l.since)), stop: () => mine.forEach((l) => l.stop()) }];
   });
 }

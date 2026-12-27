@@ -275,6 +275,8 @@ import StructureFlight from "./components/StructureFlight";
 import CompoundCard from "./components/CompoundCard";
 import { setStructureSay } from "./components/structureDrag";
 import CoordinatesCard from "./CoordinatesCard";
+import SmilesListCard from "./SmilesListCard";
+import type { SmilesList } from "./utils/smilesList";
 import { readCoordinates, textOfPages, type CoordinateStructure, type PlacedPage } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
 import { useTextMenu } from "../TextEditor/textMenu";
@@ -781,6 +783,8 @@ function WorkspaceContent({
   // placed in 3D, where they were asked for, as a set named for where they came from (`named`: the PDF's name and pages, the
   // text's, or a paste's); a paste's text may go on the page as words instead (`asText`)
   const [coords, setCoords] = useState<{ structures: CoordinateStructure[]; at: { x: number; y: number }; source: string; named: string; asText?: () => void } | null>(null);
+  // A list of SMILES pasted, shown before it is placed as a set, or pasted as text (utils/smilesList); `n`, its card's own where one comes over another
+  const [listed, setListed] = useState<{ list: SmilesList; at: { x: number; y: number }; asText: () => void; n: number } | null>(null);
   // Structures made in 3D (chem/make3d): asked first about what their
   // drawing leaves open, then their conformers made and risen out of them
   /** The cell a table's menu was opened on, where it is now (utils/tableMenu). */
@@ -1369,6 +1373,7 @@ function WorkspaceContent({
     works,
     tabId,
     viewBox,
+    (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })),
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -2331,7 +2336,7 @@ function WorkspaceContent({
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
-  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
+  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
   // (the menu of words being written stands on the page as its other menus do)
   useEffect(() => {
@@ -2599,6 +2604,23 @@ function WorkspaceContent({
               })
             }
             onCancel={() => setCoords(null)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {listed && (
+          <SmilesListCard
+            key={`smiles-list-${listed.n}`}
+            list={listed.list}
+            onPlace={(chosen) => {
+              setListed(null);
+              void whileOnItsWay(tabId, () => clip.pasteList(chosen, listed.at));
+            }}
+            onText={() => {
+              setListed(null);
+              listed.asText();
+            }}
+            onCancel={() => setListed(null)}
           />
         )}
       </AnimatePresence>
