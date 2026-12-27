@@ -3214,7 +3214,11 @@ V, as everywhere, and the same from the menus.
   changed, its formula, and its SMILES; one that does not read is there too,
   unticked, with why. *Place*, which has the focus, puts those ticked on the
   page; *Paste as text* puts the whole text there as other text goes, words or
-  a table; *Cancel*, or Escape, neither.
+  a table; *Cancel*, or Escape, neither. Enter is *Place* on both cards
+  wherever in the card the focus is - a name being changed, a tick, which
+  Space turns, or the card itself after a press in it -, but on another button,
+  whose own it is, and while an input method composes
+  (`ui/controls/keys` `enterGoesOn`).
   - *Placed*, they are one set, *Pasted structures*, in the list's order: each
     laid out as one SMILES pasted is, a line of several parts - a salt, a
     hydrate - one structure (as *Make one structure* makes it), with its name

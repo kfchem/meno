@@ -1,12 +1,14 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Checkbox from "../../controls/Checkbox";
+import { enterGoesOn } from "../../controls/keys";
 import { useCardEscape } from "../../controls/useCardEscape";
 
 /**
  * A card over the canvas with the structures found in a text, before any is placed (CoordinatesCard, SmilesListCard): a row for each, ticked
  * or not, its name to be changed; *Place* with how many are ticked, which has the focus; *Paste as text*, where they were pasted (`onText`);
- * *Cancel*, or Escape. A list longer than the window scrolls within the card.
+ * *Cancel*, or Escape. Enter is *Place* wherever in the card the focus is - a name, a tick, which Space turns - but on another button. A list
+ * longer than the window scrolls within the card.
  */
 
 /** With more rows than this, of one height (`rowPx`), only those in view are drawn, and a few beyond. */
@@ -57,7 +59,15 @@ export default function FoundCard({
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[460px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
+      // (a press in it on nothing that takes the keys - a tick, its words - leaves them with the card, so that an Enter after it is the card's)
+      tabIndex={-1}
+      className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[460px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black outline-none"
+      onKeyDown={(e) => {
+        if (!enterGoesOn(e.nativeEvent)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (placing) onPlace();
+      }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
