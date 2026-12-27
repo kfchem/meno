@@ -53,7 +53,9 @@ import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type La
 import { labelSidesKept } from "./utils/labelSide";
 import { newOnTop } from "./utils/newOnTop";
 import { flatKeptLetGo } from "./utils/flatMemory";
+import { carriedByArms } from "./utils/arrowArms";
 import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
+import { laidByItself, standsWritten, withWordsLaidAgain, withWordsStanding } from "./utils/wordsStand";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
@@ -64,7 +66,7 @@ import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
-import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { ARROW_CLEAR, inArrowReach, onArrowMiddle, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -2550,17 +2552,27 @@ export function addArrow(
 /**
  * The arrow `id` moved to `at` by itself, its words left where they stand (the maintainer, 2026-11-09: an arrow and its words move
  * apart, each on its own; both move when both are selected) - and its words, by id, over it (`links`, the arrow's id) or over none
- * (null): let go of it while it is moved, so that it is not drawn out to them, and over it again where it is put within their reach.
+ * (null): let go of it while it is moved, and over it again where it is put within their reach. It goes as long as it is drawn, and
+ * they stand as they lie: its place changes and nothing else (utils/wordsStand).
  */
 export function arrowMovedAlone(doc: WorkspaceDocument, id: number, at: { x: number; y: number }, links: ReadonlyMap<number, number | null>): WorkspaceDocument {
   const index = doc.arrows.findIndex((a) => a.id === id);
   if (index < 0) return doc;
-  const arrows = doc.arrows.slice();
+  const words = new Set(links.keys());
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  const from = withWordsStanding(doc, words, opts);
+  const arrows = from.arrows.slice();
   arrows[index] = { ...arrows[index], x: at.x, y: at.y };
-  let out: WorkspaceDocument = { ...doc, arrows };
-  for (const [word, arrow] of links) out = updateCaption(out, word, { arrow: arrow === id ? id : null });
-  return out;
+  const captions = from.captions?.map((c) => {
+    if (!links.has(c.id) || (links.get(c.id) === id ? id : undefined) === c.arrow) return c;
+    const { arrow: _arrow, ...rest } = c;
+    return links.get(c.id) === id ? { ...rest, arrow: id } : rest;
+  });
+  return withWordsLaidAgain({ ...from, arrows, ...(captions ? { captions } : {}) }, words, opts);
 }
+
+/** An arrow as it was taken hold of, and the words by it as they then stood. */
+export type ArrowHeld = { arrow: Arrow; words: readonly { id: number; x: number; y: number }[] };
 
 export function updateArrow(
   doc: WorkspaceDocument,
@@ -2568,15 +2580,28 @@ export function updateArrow(
   patch: Partial<Arrow>,
   /** Which of its heads each of its words goes by, by id (null, the shaft's): as they were by where they stood when it was taken hold of - else by where they stand (lib/chem/arrowBranches `wordsHead`). */
   wordsBy?: ReadonlyMap<number, number | null>,
+  /** One that turns, or comes to, as it was taken hold of, and its words as they stood: they go from there, so that however it is dragged they are where one move there takes them - and where they were, as it is brought back. */
+  held?: ArrowHeld,
 ): WorkspaceDocument {
   const index = doc.arrows.findIndex((a) => a.id === id);
   if (index < 0) return doc;
   const next = doc.arrows.slice();
   const was = next[index];
   next[index] = { ...was, ...patch };
+  // (made longer, turned or bent: the words that stand over its middle by themselves are laid by it again)
+  if (doc.captions?.some((c) => c.arrow === id && c.stands) && (["length", "angle", "corners", "branches"] as const).some((k) => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(was[k])))
+    doc = { ...doc, captions: doc.captions.map((c) => (c.arrow === id && c.stands && wordsLines(was).some((l) => onArrowMiddle(c, l)) ? laidByItself(c) : c)) };
   // (with several heads, the words by each of its lines go where the middle of that line goes: those by the others stay)
   if (headsOf(was) > 1 && headsOf(was) === headsOf(next[index])) return withWordsByHeads({ ...doc, arrows: next }, was, next[index], wordsBy);
   // (the words over it, or under it, go where its middle goes - or, where it turns or turned, its line)
+  if (held && [held.arrow, was, next[index]].some((a) => a.corners?.length)) {
+    const stood = new Map(held.words.map((c) => [c.id, c]));
+    const captions = doc.captions?.map((c) => {
+      const h = c.arrow === id ? stood.get(c.id) : undefined;
+      return h && (h.x !== c.x || h.y !== c.y) ? { ...c, x: h.x, y: h.y } : c;
+    });
+    return withWordsAlong({ ...doc, arrows: next, ...(captions ? { captions } : {}) }, [[held.arrow, next[index]]]);
+  }
   if (was.corners?.length || next[index].corners?.length) return withWordsAlong({ ...doc, arrows: next }, [[was, next[index]]]);
   return withCaptionsBy({ ...doc, arrows: next }, new Map([[id, { x: next[index].x - was.x, y: next[index].y - was.y }]]));
 }
@@ -2634,7 +2659,7 @@ export function removeArrowHead(doc: WorkspaceDocument, id: number, head: number
   const made = doc.arrows.find((a) => a.id === id);
   if (!made || headsOf(made) < 2 || head < 0 || head >= headsOf(made)) return doc;
   const words = new Map((doc.captions ?? []).filter((c) => c.arrow === id).map((c) => [c.id, id]));
-  return withWordsOverIfNear(withArrowLaid(doc, id, headRemoved(made, head)), words);
+  return withWordsOverIfNear(withArrowLaid(doc, id, headRemoved(made, head)), words, doc);
 }
 
 /** `doc` with the arrow `id` lying as `place` says, and nothing else moved: what a map made of it shows on the drawing taken off or put back, where it comes to have several heads, or one. */
@@ -2691,19 +2716,35 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
 
 /**
  * `doc` with the words by each arrow changed from `was` to `now` going with
- * the point of its line they are by - as far along it, as a share of it -
- * and as far from it, along its chord and across it: words over a stretch
- * stay over it as a corner is made, moved or taken away, or the arrow
- * grows or turns.
+ * the arm of it they stand by, clear of it as they were (utils/arrowArms
+ * `carriedByArms`); those by none, or by one a corner now parts, with the
+ * point of its line they are by - as far along it, as a share of it - and
+ * as far from it, along its chord and across it: words over a stretch stay
+ * over it as a corner is made, moved or taken away, or the arrow grows or
+ * turns.
  */
 function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arrow, Arrow])[]): WorkspaceDocument {
   const by = new Map(changed.map(([was, now]) => [now.id, { was: arrowPoints(was), now: arrowPoints(now) }]));
   if (!doc.captions?.some((c) => c.arrow != null && by.has(c.arrow))) return doc;
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  const set = labelSetOf(opts);
+  const byArm = new Map<number, { x: number; y: number } | null>();
+  for (const [id, { was, now }] of by) {
+    if (was.length < 3 && now.length < 3) continue;
+    const own = doc.captions.filter((c) => c.arrow === id);
+    const words = own.map((c) => {
+      const { halfW, halfH } = wordsSet(c, opts, set, { x: 0, y: 0 });
+      return { x: c.x, y: c.y, halfW, halfH };
+    });
+    carriedByArms(was, now, words, ARROW_CLEAR * opts.fontPx).forEach((p, i) => byArm.set(own[i].id, p));
+  }
   return {
     ...doc,
     captions: doc.captions.map((c) => {
       const line = c.arrow != null ? by.get(c.arrow) : undefined;
       if (!line) return c;
+      const p = byArm.get(c.id);
+      if (p) return Math.abs(p.x - c.x) > 1e-12 || Math.abs(p.y - c.y) > 1e-12 ? { ...c, x: p.x, y: p.y } : c;
       const was = pathLength(line.was);
       const k = wordsAnchor(line.was, c);
       const at = pointAlong(line.now, was > 0 ? (k.s / was) * pathLength(line.now) : 0).at;
@@ -2944,6 +2985,10 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
   // (words over an arrow moved, and not moved themselves, stay where they stand - an arrow and its words are two things (the
   //  maintainer, 2026-12-10) - over it still only where it is put within their reach: as one moved alone leaves them, components/Arrows2D)
   const left = new Map((places.wordsLeft ?? []).map((w) => [w.id, w.arrow]));
+  // (and an arrow and words that go without each other look as they did: utils/wordsStand)
+  const parted = new Set((doc.captions ?? []).filter((c) => c.arrow != null && arrowAt.has(c.arrow) !== captionAt.has(c.id)).map((c) => c.id));
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  doc = withWordsStanding(doc, parted, opts);
   for (const c of doc.captions ?? []) if (c.arrow != null && arrowAt.has(c.arrow) && !captionAt.has(c.id) && !left.has(c.id)) left.set(c.id, c.arrow);
   for (const id of captionAt.keys()) left.delete(id);
   const moved = {
@@ -2955,18 +3000,20 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     pluses: (doc.pluses ?? []).map((p) => at(p, plusAt)),
     ...(doc.captions ? { captions: doc.captions.map((c) => at(c, captionAt)) } : {}),
   };
-  return withWordsOverIfNear(moved, left);
+  return withWordsLaidAgain(withWordsOverIfNear(moved, left), new Set([...parted, ...left.keys()]), opts);
 }
 
 /**
  * `doc` with each of the words `left` names over the arrow it names where they stand within its reach as it now lies - along it, within
- * its length, and across it, within two and a half ems (lib/chem/captions `inArrowReach`) - else over none; nothing moved.
+ * its length, and across it, within two and a half ems (lib/chem/captions `inArrowReach`) - else over none, standing as they lay on
+ * the page `before`; nothing moved.
  */
-function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, number>): WorkspaceDocument {
+function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, number>, before?: WorkspaceDocument): WorkspaceDocument {
   if (!left.size || !doc.captions?.some((c) => left.has(c.id))) return doc;
   const opts = editorLayoutOptions(styleOf(doc.style));
   const set = labelSetOf(opts);
   const arrows = new Map(doc.arrows.map((a) => [a.id, a]));
+  const stood = new Map((before ? withWordsStanding(before, new Set(left.keys()), opts).captions : [])?.map((c) => [c.id, c.stands]));
   let changed = false;
   const captions = doc.captions.map((c) => {
     if (!left.has(c.id)) return c;
@@ -2976,7 +3023,8 @@ function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, n
     if (over === c.arrow) return c;
     changed = true;
     const { arrow: _arrow, ...rest } = c;
-    return over != null ? { ...rest, arrow: over } : rest;
+    const stands = rest.stands ?? stood.get(c.id);
+    return over != null ? { ...rest, arrow: over } : { ...rest, ...(stands ? { stands } : {}) };
   });
   return changed ? { ...doc, captions } : doc;
 }
@@ -3116,6 +3164,8 @@ export function updateCaption(
   if (index < 0) return doc;
   const { arrow, of, branch, width, align, size, font, lines, marks, number, ...rest } = patch;
   const was = captions[index];
+  // (taken from their arrow: it as long as it is drawn, they as they lie - utils/wordsStand)
+  if (arrow === null && was.arrow != null && !was.stands) return updateCaption(withWordsStanding(doc, new Set([id]), editorLayoutOptions(styleOf(doc.style))), id, patch);
   // (belonging to the structure it did, unless said - none, free; put over an arrow, free of it)
   const owner = of === undefined ? was.of : (of ?? undefined);
   // (over the arrow it was over, unless said; as wide as it was, unless said - none, as its words)
@@ -3131,10 +3181,17 @@ export function updateCaption(
   const face = font === undefined ? was.font : font || undefined;
   const spaced = lines === undefined ? was.lines : lines != null && lines > 0 && lines !== 1 ? lines : undefined;
   const marked = marks === undefined ? was.marks : marks.length ? marks : undefined;
-  const { arrow: _was, of: _of, number: _number, branch: _by, width: _wide, align: _lie, size: _size, font: _font, lines: _lines, marks: _marks, ...kept } = was;
+  const { arrow: _was, of: _of, number: _number, branch: _by, width: _wide, align: _lie, size: _size, font: _font, lines: _lines, marks: _marks, stands: _stands, ...kept } = was;
+  // (put over an arrow or by a cycle's, given a width or cells, they are laid by that - given a width where they are, about the middle
+  //  they had; else they stand as they stood)
+  const stands = !was.stands || arrow != null || branch || (width != null && width > 0) || rest.grid ? undefined : standsWritten(was.stands, was.text, rest.text ?? was.text);
+  const middle = was.stands && !stands && link == null && wide != null && rest.x == null ? was.stands.parts : [];
+  const off = (k: "x" | "y") => middle.reduce((sum, p) => sum + p[k] / middle.length, 0);
   const next: Caption = {
     ...kept,
+    ...(middle.length ? { x: was.x + off("x"), y: was.y + off("y") } : {}),
     ...rest,
+    ...(stands ? { stands } : {}),
     ...(link != null ? { arrow: link } : owner ? { of: owner } : by ? { branch: by } : {}),
     // (a compound's number while it belongs to a drawing's structure, unless said: free, words only)
     ...((number ?? was.number) && link == null && owner && "atom" in owner ? { number: true as const } : {}),
@@ -3146,7 +3203,7 @@ export function updateCaption(
     ...(marked ? { marks: marked } : {}),
   };
   const sameMarks = JSON.stringify(next.marks ?? []) === JSON.stringify(was.marks ?? []);
-  if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && JSON.stringify(next.grid) === JSON.stringify(was.grid) && sameMarks) return doc;
+  if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && JSON.stringify(next.grid) === JSON.stringify(was.grid) && next.stands === was.stands && sameMarks) return doc;
   const out = captions.slice();
   out[index] = next;
   return { ...doc, captions: out };
@@ -3644,22 +3701,15 @@ function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: 
 /**
  * `next`, which holds the arrows `gone` no more, with what they left behind made good: the numbers and reacting centres their atom maps
  * showed (in `before`) taken off the drawing and its molecules in 3D, the maps that stay numbered in their schemes as they now are
- * (`mapsWritten`), and the words over them left where they are, over nothing.
+ * (`mapsWritten`), and the words over them left where they are, as they stand, over nothing.
  */
 function withoutArrowsOf(next: WorkspaceDocument, before: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
   const held = pageMaps(before);
   const goes = (m: PageMapAt) => "arrow" in m.key && gone.has(m.key.arrow);
   const mapped = held.filter(goes);
   const doc = mapped.length ? { ...next, ...mapsWritten(next, mapped, mapsTogether(held, (_m, k) => goes(held[k]))) } : next;
-  if (!doc.captions?.some((c) => c.arrow != null && gone.has(c.arrow))) return doc;
-  return {
-    ...doc,
-    captions: doc.captions.map((c) => {
-      if (c.arrow == null || !gone.has(c.arrow)) return c;
-      const { arrow: _arrow, ...rest } = c;
-      return rest;
-    }),
-  };
+  const left = new Map((doc.captions ?? []).flatMap((c) => (c.arrow != null && gone.has(c.arrow) ? [[c.id, c.arrow] as const] : [])));
+  return withWordsLaidAgain(withWordsOverIfNear(doc, left, before), new Set(left.keys()), editorLayoutOptions(styleOf(doc.style)));
 }
 
 // --- colour ----------------------------------------------------------------

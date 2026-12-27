@@ -5,12 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
-import { arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace } from "../../../../lib/chem/arrowBranches";
+import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace } from "../../../../lib/chem/arrowBranches";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type ArrowHalves } from "../../../../lib/chem/reactionArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
+import type { ArrowHeld } from "../document";
 import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
@@ -62,7 +63,8 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * right-click's menu is for. That one shows a handle at either end:
  * dragged, the end goes where the pointer goes, the other staying put - its
  * direction in steps of 15 degrees, as a bond's, until the pointer pauses,
- * and then freely. It shows a handle at each corner its line turns at, and
+ * and then freely; of one that turns, only the arm that ends there goes,
+ * its corners where they are. It shows a handle at each corner its line turns at, and
  * a smaller one in the middle of each stretch: one dragged moves its
  * corner, or makes one there - level or plumb with the corners or ends
  * beside it, an L, until the pointer pauses, and then freely; a corner
@@ -249,7 +251,8 @@ export default function Arrows2D() {
       });
       return;
     }
-    const a = st.arrows.find((x) => x.id === id);
+    // (from where it is drawn: gone from its words, it is as long as they had it - utils/wordsStand)
+    const a = arrows.find((x) => x.id === id);
     if (!a) return;
     const pressed = performance.now();
     st.beginPanHold(ev.pointerId ?? null);
@@ -269,8 +272,8 @@ export default function Arrows2D() {
     const off = { x: a.x - p.x, y: a.y - p.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
-    // (it goes alone, its words left where they stand: let go of it as it moves - so that it is not drawn out to them -
-    // and over it again where it is put within their reach. Both go when both are selected: dragSelection, above)
+    // (it goes alone, as long as it is, its words left as they stand: let go of it as it moves, and over it again where it is put
+    // within their reach. Both go when both are selected: dragSelection, above)
     const words = st.captions.filter((c) => c.arrow === id).map((c) => c.id);
     const letGo = new Map(words.map((w) => [w, null]));
     // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*; its own box is what moves, so a click still selects it alone)
@@ -361,12 +364,20 @@ export default function Arrows2D() {
   const wordsByHead = (a: (typeof madeArrows)[number]) =>
     headsOf(a) > 1 ? new Map(store.getState().captions.filter((c) => c.arrow === a.id).map((c) => [c.id, wordsHead(a, c)])) : undefined;
 
-  /** A handle of an arrow with several heads dragged, from the move that made the press one (`first`): what `taken` gives for the pointer follows it, as one step, until a pause by the snaps, and then freely - all else of the arrow staying where it is. */
-  const startTaking = (id: number, first: PointerEvent, taken: (a: (typeof madeArrows)[number], p: { x: number; y: number }, free: boolean) => ArrowPlace) => {
+  /** An arrow as it is taken hold of, and its words as they are kept: from where they go as it is dragged (document `updateArrow`). */
+  const heldAs = (id: number): ArrowHeld | undefined => {
+    const st = store.getState();
+    const arrow = st.arrows.find((x) => x.id === id);
+    return arrow && { arrow, words: st.captions.filter((c) => c.arrow === id) };
+  };
+
+  /** A handle of an arrow with several heads, or an end of one that turns, dragged, from the move that made the press one (`first`): what `taken` gives for the pointer follows it, as one step, until a pause by the snaps, and then freely - all else of the arrow staying where it is. */
+  const startTaking = (id: number, first: PointerEvent, taken: (a: (typeof madeArrows)[number], p: { x: number; y: number }, free: boolean) => Omit<ArrowPlace, "branches"> & Partial<ArrowPlace>) => {
     // (the arrow as it is drawn when it is taken hold of: each place of the pointer gives it from there)
     const a = arrows.find((x) => x.id === id);
     if (!a) return;
     const words = wordsByHead(a);
+    const held = heldAs(id);
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
@@ -375,7 +386,7 @@ export default function Arrows2D() {
     glides.current.set(id, poseOf(a));
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
-    const apply = () => store.getState().updateArrow(id, taken(a, last, free), gesture, words);
+    const apply = () => store.getState().updateArrow(id, taken(a, last, free), gesture, words, held);
     const onMove = (m: PointerEvent) => {
       last = toWorld(m.clientX, m.clientY);
       apply();
@@ -444,6 +455,15 @@ export default function Arrows2D() {
     window.addEventListener("pointerup", onUp, true);
   };
 
+  /** `startReshape` - or, of an arrow that turns, the arm that end is of alone: its corners stay where they are. */
+  const startEnd = (id: number, end: "head" | "tail", first: PointerEvent) =>
+    arrows.find((x) => x.id === id)?.corners?.length
+      ? startTaking(id, first, (a, p, free) => {
+          const { branches: _none, ...place } = armTaken(a, end, p, how(free));
+          return place;
+        })
+      : startReshape(id, end, first);
+
   /** `startCorner`, on an arrow with several heads: a corner of its line (`head` 0) or of the branch to `head`. */
   const startCornerOf = (id: number, head: number, index: number, insert: boolean, first: PointerEvent) =>
     startTaking(id, first, (a, p, free) => {
@@ -461,6 +481,7 @@ export default function Arrows2D() {
   const startCorner = (id: number, index: number, insert: boolean, first: PointerEvent) => {
     const a = arrows.find((x) => x.id === id);
     if (!a) return;
+    const held = heldAs(id);
     // (the arrow as it is drawn: its corners are shares of how far its point is from its tail)
     const { from, to } = arrowEnds(a);
     let corners: ArrowCorner[] = [...(a.corners ?? [])];
@@ -474,7 +495,7 @@ export default function Arrows2D() {
       const pts = arrowPath(from, to, corners);
       const at = free ? last : levelCorner(pts[index], pts[index + 2], last, LEVEL_NEAR * NOMINAL_BOND_LENGTH);
       corners = corners.map((c, i) => (i === index ? cornerAt(from, to, at) : c));
-      store.getState().updateArrow(id, { corners }, gesture);
+      store.getState().updateArrow(id, { corners }, gesture, undefined, held);
     };
     if (insert) corners.splice(index, 0, cornerAt(from, to, last));
     setReshaping(id);
@@ -501,7 +522,7 @@ export default function Arrows2D() {
       const off = len > 0 ? Math.abs((c.x - p.x) * (q.y - p.y) - (c.y - p.y) * (q.x - p.x)) / len : Math.hypot(c.x - p.x, c.y - p.y);
       if (off < STRAIGHT * NOMINAL_BOND_LENGTH) {
         corners = corners.filter((_, i) => i !== index);
-        store.getState().updateArrow(id, { corners: corners.length ? corners : undefined }, gesture);
+        store.getState().updateArrow(id, { corners: corners.length ? corners : undefined }, gesture, undefined, held);
       }
     };
     onMove(first);
@@ -629,8 +650,8 @@ export default function Arrows2D() {
               ]),
             ]}
             {shown && !several && [
-              handle("tail", from, (m) => startReshape(a.id, "tail", m)),
-              handle("head", to, (m) => startReshape(a.id, "head", m)),
+              handle("tail", from, (m) => startEnd(a.id, "tail", m)),
+              handle("head", to, (m) => startEnd(a.id, "head", m)),
               ...pts.slice(1, -1).map((c, i) => handle(`corner-${i}`, c, (m) => startCorner(a.id, i, false, m))),
               ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
             ]}

@@ -337,16 +337,63 @@ describe("words over an arrow as something comes to stand beside them", () => {
   });
 });
 
+describe("words over an arrow that is bent", () => {
+  it("go over to the arm they come to stand by eased, and from then on with it by the frame", async () => {
+    const p = await page();
+    // (a level arm as long as its words, bent down at its middle, further and further)
+    const wide = 2 * wordsSet({ text: LONG, x: 0, y: 0 }, opts, labelSetOf(opts)).halfW + 2;
+    await act(async () => p.st().updateArrow(p.arrow, { length: wide }));
+    const held = { arrow: p.st().arrows[0], words: p.st().captions.map((c) => ({ ...c })) };
+    const bend = (y: number, along = 0.6) => act(async () => p.st().updateArrow(p.arrow, { corners: [{ along, across: y }] }, "corner", undefined, held));
+    for (let k = 0; k < 3; k++) await p.frame();
+    const [firstWord] = [...byWord(p).keys()].filter((w) => w.startsWith("Pd"));
+    const at = () => byWord(p).get(firstWord)!;
+    await bend(-0.1);
+    const near = at();
+    // (the line through them: by the longer arm, in lines - drawn from where they were, the point of the line they stood by 1.4 further down)
+    await bend(-1.5);
+    expect(p.laid().by).toBeDefined();
+    expect(p.laid().breaks?.length).toBeGreaterThan(0);
+    expect(Math.hypot(at().x - near.x, at().y - near.y)).toBeLessThan(1.4 + 1e-6);
+    for (let k = 0; k < 60; k++) await p.frame();
+    const there = at();
+    expect(Math.hypot(there.x - near.x, there.y - near.y)).toBeGreaterThan(1);
+    // (the corner taken a little on: they are there with it, no frame later)
+    const was = p.laid();
+    await bend(-1.8);
+    const now = p.laid();
+    expect(now.by).toBe(was.by);
+    expect(now.breaks).toEqual(was.breaks);
+    expect(at().x - there.x).toBeCloseTo(now.x - was.x, 6);
+    expect(at().y - there.y).toBeCloseTo(now.y - was.y, 6);
+    expect(Math.hypot(now.x - was.x, now.y - was.y)).toBeGreaterThan(0.01);
+    // (the other arm the longer: over to that, in the same lines, from where they were)
+    const here = at();
+    await bend(-1.8, 0.4);
+    expect(p.laid().by).not.toBe(now.by);
+    expect(p.laid().breaks).toEqual(now.breaks);
+    expect(Math.hypot(at().x - here.x, at().y - here.y)).toBeLessThan(0.5);
+    for (let k = 0; k < 60; k++) await p.frame();
+    expect(at().x - here.x).toBeCloseTo(p.laid().x - now.x, 2);
+    expect(p.laid().x - now.x).toBeGreaterThan(1);
+  });
+});
+
 describe("words over an arrow dragged by a line under it", () => {
-  it("come away as one text, on the line it was typed in, and put down over it again are where they were", async () => {
+  it("come away as they lie, none of their letters moved by another, and put down over it again are where they were", async () => {
     const p = await page();
     await p.beside();
     await settled(p);
     const lay = p.drawn();
     const [kept] = p.st().captions;
+    const apart = (all: { x: number; y: number }[]) => all.map((d) => [expect.closeTo(d.x - all[0].x, 6), expect.closeTo(d.y - all[0].y, 6)]);
+    const was = apart(lay);
     await p.drag(0, 20);
-    await settled(p);
-    expect(p.drawn().map((d) => d.text)).toEqual([LONG]);
+    for (let i = 0; i < 2; i++) {
+      expect(p.drawn().map((d) => d.text)).toEqual(lay.map((d) => d.text));
+      expect(p.drawn().map((d) => [d.x - p.drawn()[0].x, d.y - p.drawn()[0].y])).toEqual(was);
+      await settled(p);
+    }
     expect([p.st().captions.length, p.st().captions[0].arrow]).toEqual([1, undefined]);
     await act(async () => p.undo());
     await settled(p);

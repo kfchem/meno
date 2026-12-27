@@ -58,7 +58,7 @@ import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
 import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
-import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
+import { arrowsAlone, selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
 import { mapRelinked, relinked } from "../../utils/drawnLink";
 import { withoutMapsLeft } from "../../utils/mapsCopied";
@@ -504,7 +504,7 @@ export const createModelSlice = (
     const shifted = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + by.x, y: p.y + by.y });
     const gesture = `move-${++drawnMoves}`;
     get().moveAtoms(withDoubleHydrogens(st.model, st.model.atoms.filter((a) => moving.has(a.id)).map(shifted)), gesture, {
-      arrows: among.arrows.map(shifted),
+      arrows: arrowsAlone(st, among.arrows, among.captions).map(shifted),
       pluses: among.pluses.map(shifted),
       captions: among.captions.map(shifted),
       wordsLeft: wordsLeft(st.captions, among.arrows, among.captions),
@@ -1555,8 +1555,8 @@ export const createModelSlice = (
     doc.edit("remove arrow head", (d) => ops.removeArrowHead(d, id, head));
   },
 
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => {
-    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>, held?: ops.ArrowHeld) => {
+    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy, held), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
   },
 
   moveArrowAlone: (id: number, at: { x: number; y: number }, links: ReadonlyMap<number, number | null>, gesture: string) => {

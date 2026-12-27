@@ -2871,6 +2871,15 @@ interface does under the press, its wider shadow drawn in to half.
   - deleted, by the key or from a menu, or cut: the words stay where they
     stand, words of their own (`withoutArrowsOf` in `document.ts`);
   - copied: the copy holds the arrow and not the words;
+  - whatever is done to the one changes the place of that one and nothing
+    else (`utils/wordsStand`): the arrow goes, is copied and pasted as long
+    as it was drawn for its words, and the words stand in the lines, over
+    and under where it was, that they lay in by it - and as much where they
+    are dragged off, moved, or copied without it. They keep that until they
+    are put over an arrow anew, given a width, or - over theirs still - it
+    is made longer, turned or bent; written on, their lines begin with the
+    words they began with. Stood over by it again just as it would lay them,
+    they are laid by it as before. A file keeps it (`captions[].stands`);
   - moved, turned or turned over with the selection, or dragged as a copy:
     the words stand where they stood, over it again where it is put within
     their reach, as when it is dragged by itself (below, *Text*) - weighed
@@ -5539,7 +5548,8 @@ All hover-based, as above.
   the pointer, or from its menu. The arrow under the pointer shows a handle
   at each end: dragged, that end goes where the pointer goes and the other
   stays, its direction in steps of 15 degrees, as a bond's, or freely after
-  a pause - one undo step. An arrow sets its own line and head, as above.
+  a pause - one undo step. Of an arrow that turns, only the arm that ends
+  there goes (*Corners*, below). An arrow sets its own line and head, as above.
   They come from an RXN file too, and are saved - as an RXN file - copied
   and in an exported picture: docs/CTFILE.md, "Reaction schemes".)
 - **Arrows** (the maintainer, 2026-10-12: one arrow, a reaction's and any
@@ -5660,16 +5670,25 @@ All hover-based, as above.
     arrow lies); a corner let go in line
     with what is either side of it is taken away; *Straighten* in its menu takes them
     all away. A corner is kept as a share along the arrow and a distance
-    across it, so that it goes with the arrow as it is moved, drawn out by
-    an end or grown by its words. Words put by it go over its longest
+    across it, so that it goes with the arrow as it is moved. An end
+    dragged takes its own arm alone - the stretch from the corner nearest
+    it - as long as it is pulled, and every corner stays where it is: the
+    arm keeps the way it ran while the pointer is within 7.5 degrees of
+    that, so that a right angle stays one, and else goes in steps of 15
+    degrees, or freely after a pause (`lib/chem/arrowBranches`
+    `armTaken`). Words put by an arrow go over its longest
     stretch. While an end or a corner is dragged, the arrow is drawn going
     over to each place it snaps to - an end's 15-degree steps (0, 90, 180 and 270 among them), a corner's
     level and plumb - as a bond moved is, never jumping there
-    (`utils/arrowGlide`). Words already by it go with the point of its line they are
-    by, as a corner is made, moved or taken away, or an end is drawn
-    out. They keep the same share of the way along the line, and the
+    (`utils/arrowGlide`), and a corner that stays is still. Words over the
+    middle of an arm go with that arm, as clear of it whichever way it
+    turns, and those beyond them as far from them (`utils/arrowArms`
+    `carriedByArms`). Words by no arm's middle, or by an arm a corner now
+    parts, go with the point of the line they are
+    by. They keep the same share of the way along the line, and the
     same distance from that point, measured along and across its
-    tail-to-point line.
+    tail-to-point line. All of it is worked out from the arrow as it was
+    taken hold of (`ArrowHeld`): brought back, all is where it was.
   - **Drawn from point to point**: pressed on Quick Add's arrow and dragged,
     from where Quick Add was opened to where the pointer is let go - in
     steps of 15 degrees, as a bond's, or freely after a pause - as one
@@ -6351,8 +6370,8 @@ All hover-based, as above.
     off it. Put down elsewhere, they stay where they are put.
   - An arrow and its words move apart, each on its own (the maintainer,
     2026-11-09): the arrow dragged by itself goes alone, its words staying
-    where they stand. They are let go of it as it moves, on the
-    lines they were typed in, and are over it again where it is put within their
+    as they stand. They are let go of it as it moves, in the
+    lines they lie in, and are over it again where it is put within their
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
@@ -6384,8 +6403,9 @@ All hover-based, as above.
       press, its box, the guides, a step's box, a picture, a copy, a
       conversation (CONVERSATIONS.md, `read`) and the figure script
       (`scripts/figure/draw`). It eases as words are written or taken
-      off, a neighbour is moved, or it is dragged away from its words - and
-      lines up, dragged so, by the length it was made, the one it goes with.
+      off, or a neighbour is moved. Dragged away from its words, or they
+      from it, it stays as long as it is drawn, and that is then the length
+      it is made (*An arrow and the words over it are two things*).
       What stands at its ends - a reaction's sides, its file, its atom map -
       is the same by either length, as it goes across nothing; and so is
       where a step put in goes, as it goes out evenly. An end dragged starts
@@ -6409,10 +6429,21 @@ All hover-based, as above.
       they would lie on something under it, or right against its own branch,
       and over it would not. The words beyond them on their side stand as
       much further out as they reach.
+    - *Steps.* Words that name them - "1) ...; 2) ...", "a) b)", "i) ii)",
+      "(1) (2)", "a. b." - go on before a step first: "1) KMnO4, NaOH, H2O,
+      reflux;" and under it "2) aq. HCl". Only a step wider than the room by
+      itself is broken within, at a comma, and then has its lines to
+      itself. A sign and what follows it stay together. A step is one whose
+      sign goes on from the one before it (1, 2; a, b; i, ii), or begins
+      the line or follows a comma or a semicolon.
     - *Where a line ends* (`lib/chem/arrowWordLines`): after a comma, or at
       a space; as few lines as there can be, then as few ended at a space
       with no comma as there can be, each as full as it can be from the
-      first. Never within a formula or a name (1,4-dioxane), between a
+      first. The last word of a step, or of the words, is not left alone on
+      its line where the word before it can come over to it and the wider of
+      the two lines is the narrower for it: "1) KMnO4, NaOH," and "H2O,
+      reflux;", not "reflux;" alone - the arrow then no longer than those.
+      By itself under the arrow, one word may stand. Never within a formula or a name (1,4-dioxane), between a
       number and what it counts (0 °C, 1.2 equiv, 10 mol %, 2 h), in a range
       (0 to 25 °C) or between a step's number and its step, and within a
       bracket only where the bracket is wider than the room. A word wider
@@ -6434,19 +6465,35 @@ All hover-based, as above.
       room as they are written. A copy's pictures, an exported file and a
       picture of a part of the page have the lines the page has.
     - *Whose.* Words by an arrow nearer level than upright; by an upright
-      one they are as they were typed. Words of a bent arrow go by its
-      longest stretch: on one line, past the ends of it where nothing
-      stands, up to twelve ems, and else in lines clear of its other
-      stretches, all of them on the side they were put. An equilibrium's
+      one they are as they were typed. An equilibrium's
       go by its middle. Words made a width by hand keep it, all on the side
       they were put; a catalytic cycle sets its own.
+    - *By an arrow with corners* (`utils/arrowArms` `laidByArms`): the
+      arrow is drawn as it was made, never drawn out for them, and its line
+      never runs through them. They stand beside the arm - the straight
+      stretch - whose middle they are over, whichever way it runs, all of
+      them on the side they were put, half an em clear of it: on one line,
+      as long as the arm or past its ends where nothing stands, up to
+      twelve ems - beside an arm nearer upright than level, as they were
+      typed -, and else in as few lines as there is room for between its
+      other arms and what stands near, moved along the arm within its
+      middle third where that takes fewer. Pulled in shorter than their
+      narrowest lines, the arm keeps them over it in those lines, going on
+      past the arrow's own point or tail. Where they have no room there,
+      they go by the next longest arm that has it, on the same side of the
+      line before the other. An arm bent once more leaves them where they
+      are while the line is clear of them by a quarter of an em; then they
+      go by the longer of the two arms. They go over to another arm, or
+      into other lines, eased, and with their arm by the frame; let go,
+      they stand as they stood in the hand. Words a selection moved off the
+      middle of every arm stay there while the line is clear of them.
     - While they stand on its middle part (the maintainer, 2026-12-02), the
       middle third of its length: words whose middle stands within a sixth
       of that either way of the arrow's middle (`lib/chem/captions`
-      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection that
-      does not hold the arrow, or by the arrow moved alone along under
-      them - they stay its words, as they were typed; brought back over its
-      middle, they are laid in lines again.
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved along it - with a selection
+      that does not hold the arrow, or by the arrow moved alone along under
+      them - they stay its words, in the lines they lay in; brought back
+      where they were, they are laid by it again.
     - A page saved while words drew their arrow out opens with the arrow as
       long as it lay (docs/FILE-IO.md, *Files saved by earlier builds*).
   - Lit from behind under the pointer. Dragged, they move at once (the

@@ -30,7 +30,7 @@ import type { Ref } from "../../../../lib/chem/reference";
 import type { OrbitalForm } from "../../../../lib/chem/orbitals";
 import type { OrbitalDraft, OrbitalPatch, OrbitalPut } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, LaidAnew, MarkOf, MarkPlaces, StructureEdit, WorkspaceDocument } from "../document";
+import type { ArrowHeld, CyclePatch, ImportedScheme, LaidAnew, MarkOf, MarkPlaces, StructureEdit, WorkspaceDocument } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -417,7 +417,16 @@ export type Caption = Levelled & {
   marks?: WordsMark[];
   /** What makes them a table: tabs between their cells, line ends between their rows (lib/chem/tableWords). Never over an arrow. */
   grid?: WordsGrid;
+  /** How they stand since their arrow was taken from them, or they from it (docs/EDITOR-2D.md, *An arrow and the words over it are two things*): as they were laid by it. */
+  stands?: WordsStand;
 };
+/**
+ * How words lie that an arrow no longer lays: where their lines begin
+ * besides the typed ones, how many of them are the first part, where they
+ * are in two (over an arrow and under it), and where the middle of each part
+ * is from the words' own place.
+ */
+export type WordsStand = { breaks: number[]; over?: number; parts: { x: number; y: number }[] };
 /**
  * A change to words on the page: written anew, moved, put over an arrow or
  * taken from one (`arrow` null), made as wide as something or as their
@@ -3248,8 +3257,8 @@ export type EditorState = {
   /** An arrow drawn from a point to its point, as one step; its id. */
   addArrowBetween: (from: { x: number; y: number }, to: { x: number; y: number }) => number;
   /** An arrow moved or reshaped; a run of changes in one gesture - a drag - is one step. */
-  /** An arrow changed in place - an end, a head or a corner of it dragged: `wordsBy`, which of its heads each of its words goes with (document `updateArrow`). */
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => void;
+  /** An arrow changed in place - an end, a head or a corner of it dragged: `wordsBy`, which of its heads each of its words goes with; `held`, one that turns, as it was taken hold of (document `updateArrow`). */
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>, held?: ArrowHeld) => void;
   /** One more head on an arrow, on a branch of its line; and one of them taken away (document `addArrowHead`, `removeArrowHead`). */
   addArrowHead: (id: number) => void;
   removeArrowHead: (id: number, head: number) => void;

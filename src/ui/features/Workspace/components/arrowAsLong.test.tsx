@@ -186,24 +186,26 @@ describe("a reaction arrow drawn as long as its words", () => {
     expect([seen[0], seen[60]]).toEqual([expect.closeTo(-0.9, 3), expect.closeTo(-2, 3)]);
   });
 
-  it("dragged away from its words, goes back to the length it was made as it goes, eased", async () => {
+  it("dragged away from its words, goes as long as it is, at each frame of the way and let go", async () => {
     const p = await page();
     await p.words();
     await p.frames(60);
     const long = lengthOf(p.drawn());
+    expect(long).toBeGreaterThan(p.st().arrows[0].length + 1);
     await p.press(0, false);
     await p.fire("pointermove", 1);
     await p.fire("pointermove", 8);
-    expect(p.long()).toBe(4);
-    const seen = [long, lengthOf(p.drawn())];
-    for (let i = 0; i < 60; i++) {
+    const seen = [lengthOf(p.drawn())];
+    for (let i = 0; i < 30; i++) {
       await p.frames(1);
       seen.push(lengthOf(p.drawn()));
     }
-    expect(seen[61]).toBeCloseTo(4, 3);
-    expect(eased(seen)).toBe(true);
     await p.fire("pointerup", 8);
+    await p.frames(60);
+    seen.push(lengthOf(p.drawn()));
+    expect(seen.every((l) => Math.abs(l - long) < 1e-3)).toBe(true);
     expect(p.st().arrows[0].x).toBeCloseTo(8, 6);
+    expect(p.st().arrows[0].length).toBeCloseTo(long, 3);
   });
 
   it("has its ends taken hold of, and dragged, from where they are seen: the other end stays, and it goes no shorter than its words draw it", async () => {

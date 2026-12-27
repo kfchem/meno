@@ -354,6 +354,25 @@ describe("an arrow as long as its words", () => {
     expect(linesOf(laid(by([on(LONG, 1, far)], [], far))).length).toBe(2);
   });
 
+  it("leaves no word of a step alone on a line where the one before it can come over, the arrow as long as the longest line then is", () => {
+    const text = "1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl";
+    for (const preset of ["acs1996", "nature"]) {
+      const o = editorLayoutOptions(styleOf({ preset, changes: {} } as Parameters<typeof styleOf>[0]));
+      const s = labelSetOf(o);
+      const made: Arrow = { ...arrow, length: 2.5 * L };
+      const c: Caption = { id: 7, text, x: 0, y: (ARROW_CLEAR + 0.5) * o.fontPx, arrow: 1 };
+      const p = { ...page([c]), arrows: [made] };
+      const [now] = wordsAsLaid(p, o);
+      // (twelve ems hold "1) KMnO4, NaOH, H2O," and not the whole step)
+      expect(captionLines(text, o.fontPx, s, undefined, now.breaks)).toEqual(["1) KMnO4, NaOH,", "H2O, reflux;", "2) aq. HCl"]);
+      expect(now.apart?.over).toBe(2);
+      const widest = 2 * wordsSet({ text: "1) KMnO4, NaOH,", x: 0, y: 0 }, o, s).halfW;
+      const drawn = arrowsAsLaid(p, o)[0];
+      expect(drawn.length).toBeCloseTo(widest + 2 * ARROW_PAST_WORDS * o.fontPx, 2);
+      expect(drawn.length).toBeLessThan(ARROW_MOST * o.fontPx);
+    }
+  });
+
   it("does not come near a structure over it or under it either", () => {
     // (a bond that ends a little over the arrow's line: past it, the arrow would run under it)
     const model = wall(10, 3 * L, 0.5 * L, 20 * em);

@@ -24,6 +24,8 @@ import { entryPartSelected } from "./menuOn3d";
 import { partCopied } from "./partOf3d";
 import { stacksTaken } from "./stacks";
 import { style3dOf } from "../style3dOf";
+import { editorLayoutOptions } from "../layoutOptions";
+import { asTaken } from "./wordsStand";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -107,9 +109,11 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (and brackets round the atoms copied, all of them, with those selected - from the back, as they lie)
   const atomsCopied = new Set(drawn?.atoms.map((a) => a.id) ?? []);
   const allShapes = only != null ? [] : state.shapes.filter((s) => state.selShapes.has(s.id) || (s.around?.length && s.around.every((id) => atomsCopied.has(id))));
-  const allWords = [...amongWords, ...words.filter((c) => !amongWords.some((a) => a.id === c.id))].map((c) => tieRenumbered(c, (id) => id, (id) => { const at = copied3d.indexOf(id); return at < 0 ? undefined : at; }));
+  // (an arrow without its words as long as it is drawn, and words without their arrow as they lie: ./wordsStand)
+  const asDrawn = asTaken({ ...state, model }, [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))], [...amongWords, ...words.filter((c) => !amongWords.some((a) => a.id === c.id))], editorLayoutOptions(styleOf(state.docStyle)));
+  const allWords = asDrawn.captions.map((c) => tieRenumbered(c, (id) => id, (id) => { const at = copied3d.indexOf(id); return at < 0 ? undefined : at; }));
   // (each arrow and "+" once: among the atoms, or selected for itself)
-  const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
+  const allArrows = asDrawn.arrows;
   const allPluses = [...(drawn?.pluses ?? []), ...lonePluses.filter((p) => !drawn?.pluses?.some((x) => x.id === p.id))];
   const all: Drawn = {
     ...(drawn ?? { atoms: [], bonds: [] }),

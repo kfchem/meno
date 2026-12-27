@@ -1685,7 +1685,12 @@ work.meno (zip)
   cycle's arrow coming in or going out name it (`captions[].branch`: the
   cycle's `id`, the angle `at` where the arrow joins the circle, and its
   `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming
-  an arrow the file does not hold reads as free words. Pictures on the page are listed in
+  an arrow the file does not hold reads as free words. Words taken from
+  their arrow, or it from them, keep how they stand (`captions[].stands`:
+  `breaks`, where their lines begin besides the typed ones; `parts`, where
+  the middle of them is from their place - or of each half, over and under
+  where the arrow was, `over` the lines of the first); one that does not read
+  is left out, and they lie as they were typed. Pictures on the page are listed in
   `pictures`, each by its image's SHA-256 with its place, size and turn
   (docs/PDF.md, step 4a); one cut out of a PDF keeps where it came from
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
