@@ -1,3 +1,4 @@
+import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
 import { structureInPicture } from "../picture";
@@ -100,8 +101,9 @@ async function structureIn(
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);
     if (known) return known.named ? byName(known.label) : null;
+    // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words)
+    if (isConditionWord(smiles)) return null;
     if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
-    // (a scheme's words - rt, 10%, a peptide's line - are words)
     if (plainlyNoSmiles(smiles) || isPeptideLine(smiles)) return null;
     throw e;
   });

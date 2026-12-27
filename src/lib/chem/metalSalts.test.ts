@@ -245,9 +245,10 @@ describe("a metal oxoacid, as HnMOm or with its hydroxo written out", () => {
     expect(labelRefused("CrO3(OH)")).toMatchObject({ why: "a state not held", state: 7, held: 6 });
   });
 
-  it("leaves the main-group acids and a bare hydroxy as they were: H2SO4 sulfuric acid from the table, HNO3 and H3PO4 unread, HO and OH unread", () => {
+  it("leaves the main-group acids and a bare hydroxy as they were: H2SO4, HNO3 and H3PO4 from the table, HO and OH unread", () => {
     expect([abbreviationOf("H2SO4")?.name, structureFormula(of("H2SO4"))]).toEqual(["sulfuric acid", "H2O4S"]);
-    for (const label of ["HNO3", "H3PO4", "HO", "OH"]) {
+    expect(["HNO3", "H3PO4"].map((l) => abbreviationOf(l)?.name)).toEqual(["nitric acid", "phosphoric acid"]);
+    for (const label of ["HO", "OH"]) {
       expect([abbreviationOf(label) ?? null, labelRefused(label) ?? null], label).toEqual([null, null]);
     }
   });

@@ -660,7 +660,9 @@ export type PdfPageSel = { id: number; page: number };
  * window's pixels, and how many pixels a unit of the page was there -
  * where it was pressed, and when. `now` is changed in place as the pointer
  * goes, and read each frame: where it is, whether over the canvas, the
- * picture as it is shown, once drawn, and how it ends. `landing`: the
+ * picture as it is shown, once drawn, and how it ends - on the page, how
+ * far from where it is let go it goes (`by`, in units of the page), where
+ * a conversation's frame has it go elsewhere. `landing`: the
  * picture on the page it has become, not drawn until this has settled.
  */
 export type PictureFlight = {
@@ -670,7 +672,7 @@ export type PictureFlight = {
   from: { left: number; top: number; k: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; shown: ImageBitmap | null; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; shown: ImageBitmap | null; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
   landing?: number | null;
 };
 
@@ -1077,7 +1079,7 @@ export type PdfFlight = { id: number; page: number; to: "column" | "page"; start
  * was there - where they were pressed, and when. `now` is changed in place
  * as the pointer goes, and read each frame: where it is, whether over the
  * canvas, where under it they are held - set once they are, in units of the
- * page from their middle - and how they end. `landing`: the words on the
+ * page from their middle - and how they end, as a picture does (`by`). `landing`: the words on the
  * page they have become, not drawn until these have settled where they are.
  */
 export type WordsFlight = {
@@ -1088,7 +1090,7 @@ export type WordsFlight = {
   from: { left: number; top: number; k: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; held: { x: number; y: number } | null; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; held: { x: number; y: number } | null; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
   landing?: number | null;
 };
 

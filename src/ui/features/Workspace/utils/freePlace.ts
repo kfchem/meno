@@ -273,15 +273,16 @@ export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingSt
  * (`freeRoomFor`), in the frame where there is room, else outside. Beside a
  * frame, where it would reach into it: likewise, clear of the frame.
  * `bare`: its box where it is found room, where `foot` is that of a row moved
- * along off what lies there already.
+ * along off what lies there already. `by`: where the pointer is, for a thing
+ * carried in by another point of it than the one it is put at.
  */
-export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, bare = foot): Pt {
+export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, bare = foot, by = at): Pt {
   const rooms = conversationRooms(st);
-  if (rooms.some((f) => holds(f, at))) {
-    const there = roomInFrame(st, foot, at, [at], () => []);
+  if (rooms.some((f) => holds(f, by))) {
+    const there = roomInFrame(st, foot, at, [by], () => []);
     if (there?.x === at.x && there.y === at.y) return at;
   } else if (!touching(rooms, foot, at)) return at;
-  return freeRoomFor(st, bare, at, style, [at]);
+  return freeRoomFor(st, bare, at, style, [by]);
 }
 
 /** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */

@@ -58,12 +58,17 @@
  *    is that residue (./residueTable), before what its letters put
  *    together: Cys and cys are cysteine, CyS is SCy. Kept as it is written.
  *    But pro and ado, small, are OPr and OAd, as meo is OMe.
+ * 8. A word stays the word (./compoundNames `wordOnAtom`): water is no W, At
+ *    and Er, bath no B, At and H, home no HOMe. What is a group in small
+ *    letters is one, whatever word it spells: come is COMe, set SEt; and a
+ *    formula chemists write so is it, nacl, meoh.
  *
  * As a label is typed only letters' case changes (`liveLabel`): the same
  * letters, where they were typed, so that the caret stays where it is;
  * rules 3 and 4 are applied as it is kept (`keptLabel`).
  */
 import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, readsAsResidue, writtenFromBond } from "./abbreviations";
+import { wordOnAtom } from "./compoundNames";
 import { ELEMENTS } from "./elements";
 import { metalFirst, turnedRound, twoWays } from "./labelTurned";
 import { notMetal } from "./perception/elements";
@@ -616,7 +621,10 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   const both = ways.find((w) => (w.cost === 0 || !inCase) && twoWays(w.text) && !(readsAsResidue(w.text) && !reads(w.text)));
   const found = best as Best | null;
   if (both && (!found || found.whole || found.cost > both.cost)) return { shown: both.text, kept: both.text };
-  return found ?? { shown: typed, kept: typed };
+  // (a word is no row of elements: water is not W, At and Er - rule 8)
+  //  (none a residue's symbol spells, which is that residue's letters: His, H and I and S beside histidine)
+  const word = found && !residueSpelt(typed) && !readsAsResidue(typed) && wordOnAtom(typed, hyphened(found.kept), !!reads(found.kept)?.whole);
+  return found && !word ? found : { shown: typed, kept: typed };
 }
 
 /**

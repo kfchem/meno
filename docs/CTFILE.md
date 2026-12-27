@@ -608,8 +608,8 @@ Read by rule, besides, as whole molecules:
   order - dihydroxidodioxidochromium, hydroxidotrioxidomanganese (IUPAC,
   Nomenclature of Inorganic Chemistry, Recommendations 2005, chapter
   IR-8) (`metalOxoacid`, `src/lib/chem/abbreviations.ts`). A main-group
-  acid is no such reading: H2SO4 is the reagent table's sulfuric acid;
-  HNO3 and H3PO4 stay as they were;
+  acid is no such reading: H2SO4, HNO3, HNO2, H3PO4 and HClO4 are the
+  reagent table's, HBF4 and HPF6 a proton and its anion there;
 - an ion written alone, a counter-ion set beside a complex or a salt: an
   anion with its charge last, read as one is in a salt (PF6-, BF4-,
   SbF6-, AlCl4-, ClO4-); a group bound by an O or an S with the charge

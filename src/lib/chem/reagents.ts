@@ -155,6 +155,7 @@ export const REAGENTS: Reagent[] = [
   // --- reduction ---------------------------------------------------------------
   { label: "LAH", use: "reduction", smiles: "[Li+].[AlH4-]", name: "lithium aluminium hydride" },
   { label: "STAB", use: "reduction", smiles: "[Na+].CC(=O)O[BH-](OC(C)=O)OC(C)=O", name: "sodium triacetoxyborohydride" },
+  { label: "Na2S2O3", use: "reduction", smiles: "[Na+].[Na+].[O-]S(=O)(=S)[O-]", name: "sodium thiosulfate", formula: true },
   { label: "Zn(BH4)2", use: "reduction", smiles: "[Zn+2].[BH4-].[BH4-]", name: "zinc borohydride", formula: true },
   { label: "DIBAL", also: ["DIBAL-H", "DIBALH", "DIBAH"], use: "reduction", smiles: "CC(C)C[AlH]CC(C)C", name: "diisobutylaluminium hydride" },
   { label: "Red-Al", use: "reduction", smiles: "[Na+].COCCO[AlH2-]OCCOC", name: "sodium bis(2-methoxyethoxy)aluminium hydride" },
@@ -214,6 +215,14 @@ export const REAGENTS: Reagent[] = [
   },
   { label: "PPTS", use: "acid", smiles: "Cc1ccc(cc1)S(=O)(=O)[O-].c1cc[nH+]cc1", name: "pyridinium p-toluenesulfonate" },
   { label: "H2SO4", use: "acid", smiles: "OS(=O)(=O)O", name: "sulfuric acid", formula: true },
+  // (no rule reads an acid of N, P, Cl, B or F by its formula, nor ammonium's salts and thiosulfate)
+  { label: "HNO3", use: "acid", smiles: "O[N+](=O)[O-]", name: "nitric acid", formula: true },
+  { label: "HNO2", use: "acid", smiles: "ON=O", name: "nitrous acid", formula: true },
+  { label: "H3PO4", use: "acid", smiles: "OP(=O)(O)O", name: "phosphoric acid", formula: true },
+  { label: "HClO4", use: "acid", smiles: "OCl(=O)(=O)=O", name: "perchloric acid", formula: true },
+  { label: "HBF4", use: "acid", smiles: `[H+].${BF4}`, name: "tetrafluoroboric acid", formula: true },
+  { label: "HPF6", use: "acid", smiles: `[H+].${PF6}`, name: "hexafluorophosphoric acid", formula: true },
+  { label: "NH4Cl", use: "acid", smiles: "[NH4+].[Cl-]", name: "ammonium chloride", formula: true },
 
   // --- coupling, condensation and the Mitsunobu reaction -----------------------
   { label: "DCC", use: "coupling", smiles: "C(=NC1CCCCC1)=NC1CCCCC1", name: "N,N'-dicyclohexylcarbodiimide" },

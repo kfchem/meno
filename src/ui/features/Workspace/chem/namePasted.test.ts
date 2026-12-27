@@ -64,7 +64,8 @@ describe("a line of text pasted", () => {
     // (names the dictionary has not)
     ["aspirin", NO_NAME],
     ["benzaldehide", NO_NAME],
-    ["overnight", NO_NAME],
+    // (a word of a scheme's conditions)
+    ["overnight", "words"],
     // (a SMILES, and one with a slip in it)
     ["CCO", "3 atoms"],
     ["NBS", "3 atoms"],

@@ -7,8 +7,10 @@
  * And which words in small letters are formulas (`wordNoFormula`): nearly any word can be cut into elements and groups - water into W,
  * At and Er, home into H, O and Me -, so that a word is a formula only where chemists write that one so: nacl, meoh, tbscl.
  */
-import { labelUnitNames } from "./abbreviations";
+import { GENERIC_SYMBOLS, labelUnitNames, labelUnits } from "./abbreviations";
+import { isConditionWord } from "./conditionWords";
 import { ligandOf, LIGANDS } from "./ligands";
+import { metal } from "./perception/elements";
 import { reagentOf, REAGENTS } from "./reagents";
 
 /** A label the dictionary reads, and the names it is asked for by beside those the dictionary gives it. */
@@ -54,6 +56,11 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["(COCl)2", "oxalyl chloride"],
   ["HCl", "hydrochloric acid", "hydrogen chloride"],
   ["H2SO4", "sulphuric acid"],
+  ["H3PO4", "orthophosphoric acid"],
+  ["HF", "hydrofluoric acid", "hydrogen fluoride"],
+  ["HBr", "hydrobromic acid", "hydrogen bromide"],
+  ["HI", "hydroiodic acid", "hydriodic acid", "hydrogen iodide"],
+  ["HBF4", "fluoroboric acid"],
   ["NaCl", "sodium chloride"],
   ["NaOH", "sodium hydroxide"],
   ["KOH", "potassium hydroxide"],
@@ -65,6 +72,12 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["K2CO3", "potassium carbonate"],
   ["Cs2CO3", "cesium carbonate", "caesium carbonate"],
   ["NaHCO3", "sodium bicarbonate", "sodium hydrogencarbonate", "sodium hydrogen carbonate"],
+  ["Na2SO4", "sodium sulfate", "sodium sulphate"],
+  ["MgSO4", "magnesium sulfate", "magnesium sulphate"],
+  ["Na2S2O3", "sodium thiosulphate"],
+  ["NaIO4", "sodium periodate", "sodium metaperiodate"],
+  ["POCl3", "phosphorus oxychloride"],
+  ["BBr3", "boron tribromide"],
   ["n-BuLi", "n-butyllithium", "butyllithium"],
   ["Br2", "bromine"],
   ["I2", "iodine"],
@@ -116,4 +129,53 @@ export function wordNoFormula(typed: string, label: string): boolean {
   const word = typed.normalize("NFKC").trim();
   if (word === label || !/^\p{L}[\p{Ll}\s'-]+$/u.test(word)) return false;
   return !writtenSmall(word, label) && !labelUnitNames().includes(label) && !reagentOf(label) && !ligandOf(label, true);
+}
+
+/** The elements a group written in small letters is made of, beside the names of groups; and the letters that stand for one. */
+const IN_GROUPS = new Set("H B C N O F Si P S Cl Se Br I R X Z".split(" "));
+/** Those that stand only first, on the bond - mgbr, snbu -, and those that stand last, an acid's or an alcohol's salt - cook, ona. */
+const FIRST_IN_GROUPS = new Set("Li Mg Al Zn Ge As Sn Sb Te Hg".split(" "));
+const LAST_IN_GROUPS = new Set("Li Na K Rb Cs".split(" "));
+/** The names of groups that are elements' symbols too. */
+const GROUP_AND_ELEMENT = new Set(["Ac", "Pr", "Ts", "Ar"]);
+const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
+/** The whole molecules written small on an atom beside those of `WRITTEN_SMALL`, unit by unit: an acid (hotf, hocl), a hydride or a halide of a metal and an organometallic (nih, clzn, znbu), what a phenyl carries (phio, phts), an amine of two groups, a carbon with its H and an O (choh, choac). `M` stands for a metal, `G` for a group's name. */
+const WHOLE_ON_ATOM = new RegExp(`^(?:H (?:${ACYL}|F|Cl|Br|I)|H O (?:G|F|Cl|Br|I)|M H(?: (?:G|F|Cl|Br|I))?|M (?:F|Cl|Br|I)|(?:Mg|Zn|Hg) .*|Sn G|Ph (?:I O|G)|N H G G|C H O (?:H|G))$`);
+/** An everyday word that spells one of them, HOMe. */
+const HOME = /^home$/i;
+
+/**
+ * Whether `typed`, typed on an atom, is a word and no label, though it reads as `label` once letters of it are made capitals (./smartLabel
+ * rule 8): letters alone, three or more, small but for the first; and `label` a row no chemist writes so - an element no group holds
+ * (water, W, At and Er; bath, B, At and H), a metal inside it, an electrophile's E, iodine or an O's H with more behind it (snip, hopi) -
+ * or a whole molecule (`whole`) not among those written small (home, name, know) or a word of a scheme's conditions (hv, ./conditionWords). What is a group in small letters is one, whatever
+ * word it spells: come, cook, set.
+ */
+export function wordOnAtom(typed: string, label: string, whole: boolean): boolean {
+  const word = typed.normalize("NFKC").trim();
+  if (whole && word !== label && isConditionWord(word)) return true;
+  if (word.length < 3 || word === label || !/^\p{L}\p{Ll}+$/u.test(word)) return false;
+  const names = labelUnitNames();
+  if (names.includes(label) || reagentOf(label) || ligandOf(label, true) || writtenSmall(word, label)) return false;
+  const units = labelUnits(label);
+  // (a metal's own hydride, read as the metal with its H: nih)
+  if (units.length === 1 || (units.length === 2 && metal.has(units[0]) && units[1] === "H")) return false;
+  const named = (u: string) => u.length > 1 && (GROUP_AND_ELEMENT.has(u) || (names.includes(u) && !GENERIC_SYMBOLS.has(u)));
+  if (whole) {
+    const said = [units.join(" "), units.map((u, k) => (k === 0 && metal.has(u) ? "M" : k > 0 && named(u) ? "G" : u)).join(" "), units.map((u, k) => (k > 0 && named(u) ? "G" : u)).join(" ")];
+    if (HOME.test(word) || !said.some((s) => WHOLE_ON_ATOM.test(s))) return true;
+  }
+  const last = units.length - 1;
+  return !units.every((u, k) => {
+    if (GENERIC_SYMBOLS.has(u) && u.length > 1) return k === last;
+    if (GROUP_AND_ELEMENT.has(u)) return true;
+    // (OAt, azabenzotriazolyloxy: no astatine)
+    if (u === "At") return k === last && units[k - 1] === "O";
+    if ((k === 0 && (whole ? metal.has(u) : FIRST_IN_GROUPS.has(u))) || (k === last && LAST_IN_GROUPS.has(u))) return true;
+    if (!IN_GROUPS.has(u)) return named(u);
+    if (u === "I" || u === "X" || u === "Z") return k === last || label === "PhIO";
+    if (HALOGENS.has(u)) return units.slice(k).every((v) => HALOGENS.has(v));
+    if (u === "H" && /^[OS]$/.test(units[k - 1] ?? "")) return !/^[HNOS]$/.test(units[k + 1] ?? "");
+    return true;
+  });
 }

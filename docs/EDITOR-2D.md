@@ -1687,7 +1687,10 @@ than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
 `utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
 by the name “benzaldehide”." - and nothing in it is selected; so is one
 pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but one
-the dictionary has, which is drawn, or set as words (*Copy, cut and paste*): more than
+the dictionary has, which is drawn, or set as words (*Copy, cut and paste*),
+and one that is a word of a scheme's conditions - reflux, overnight, then,
+workup, work-up -, which is set as words (`lib/chem/conditionWords`, the one
+list of them): more than
 half of its letters are in words, in which some letter is no atom's, and it
 has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
@@ -1730,7 +1733,8 @@ groups in a row: nearly every word can be cut so, water into W, At and Er.
 It is a formula only where chemists write that one in small letters
 (`wordNoFormula`: nacl, naoh, meoh, tbscl; NACL and MEOH too), or it is a name
 or a label the dictionary or the chemist has; nor is it a group put down on
-its own (no, bath), though on an atom "no" is NO as a label typed there is.
+its own (no, bath), though on an atom "no" is NO as a label typed there is
+(*Labels read as they are meant*, rule 8, says which words are none there).
 Letters typed as a formula is written are that formula. Of a text that is
 plainly no SMILES - rt, 10%, 80 - no fault of a SMILES is said, but that no
 compound is named so (`utils/looksLikeSmiles` `plainlyNoSmiles`). An
@@ -3761,6 +3765,16 @@ All hover-based, as above.
      Cp or an alkali metal, with a halide, an oxide, an acid's anion or
      parentheses after it - cocl2, cp2co, cs2co3; phco is PhCO, phso2nco
      PhSO2NCO.
+  8. A word stays the word (`lib/chem/compoundNames` `wordOnAtom`). Letters
+     alone, three or more, small but for the first, that read as a label
+     only by a row no chemist writes so are kept as typed, by rule 5: an
+     element no group holds (water is not W, At and Er; bath not B, At and
+     H), a metal inside the row, iodine or an O's H with more behind it
+     (snip), a whole molecule that is not among those written in small
+     letters (home, name, know; nacl, meoh, hotf, nih are). What is a group
+     in small letters is that group, whatever word it spells: come is COMe,
+     set SEt, cook COOK, no NO. Typed as it is written - WAtEr, HOMe -, a
+     row of elements is that row.
 
   As it is typed, only its letters' case changes, as they are read so far
   - the same letters in the same places, the caret where it was; rules 3
