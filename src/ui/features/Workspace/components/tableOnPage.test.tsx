@@ -27,7 +27,7 @@ import Captions2D from "./Captions2D";
 import { heard } from "./pressHeld";
 import { EDGE_STRENGTH } from "./TableEdges2D";
 
-type Opened = { ed: WordsEditor; keep: () => void; letGo: () => void };
+type Opened = { ed: WordsEditor; keep: () => void; letGo: () => void; saved: () => void };
 // (`waits`: what is told once letters are drawn, kept, where a test has them drawn later)
 const io = vi.hoisted(() => ({ fields: [] as unknown[], waits: null as (() => void)[] | null }));
 // (the words' own text field is a box in the browser's document, which this page has none of: what it is given kept)
