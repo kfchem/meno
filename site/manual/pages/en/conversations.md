@@ -50,10 +50,10 @@ It may also put compounds of a PDF in the frame in a set, by their numbers: each
 
 It may also turn a molecule in 3D in the frame, show another of its conformers or frames, measure a distance, an angle or a torsion angle of it, set one to a value, and mark two atoms as joined by a forming bond, as you do by turning it, with its chip and with *Measure distance*, *Set distance…* and *Forming bond*. A conformer set or a calculation's result is never changed: a value set on one is set on a copy of the conformer shown, put beside it. A molecule it measured or changed is highlighted until you choose *Keep* or *Discard*. *Discard* also turns the molecule back and shows the conformer it showed.
 
-All that one turn changed is one step to undo. The card, and the column, say *It changed the page, as one undo step.*, with *Keep* and *Discard*.
+All that one turn changed is one step to undo. The card, and the column, say what it changed, as *Put down a structure, as one undo step.*, with *Keep* and *Discard*; Edit > *Undo* names it too, as *Undo Put down a structure*.
 
 - *Keep* keeps the changes.
-- *Discard* takes them all away. Where a step it added is running, it says to stop that step first. What you, or another conversation, did elsewhere on the page since stays as it is, and one undo brings the changes back. Where something in its own frame has changed since, or something is now tied to what it added, nothing is taken away and it says so: undo that first, or keep the changes.
+- *Discard* takes them all away. Where a step it added is running, it says to stop that step first. What you, or another conversation, did elsewhere on the page since stays as it is, and one undo brings the changes back. Where something in its own frame has changed since, or something is now tied to what it added, nothing is taken away and it says so: undo that first, or keep the changes. They stay offered till then, and what it changes next waits with them.
 - Where it changed the options of a step that is done, it says which steps run again the next time you run them.
 
 Until you choose *Keep* or *Discard*, what it put or changed is drawn at full strength, highlighted behind as a selection is, a molecule in 3D as well. What it deleted stays drawn, faint, where it stood.

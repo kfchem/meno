@@ -76,6 +76,8 @@ const OTHERWISE: Readonly<Record<string, string>> = {
 
 /** Names worked out as the edit is made, each tried below by what it gives: what is written there. */
 const WORKED_OUT = new Set([
+  // (a conversation's step, named by what it did as soon as that is known: lib/doc/stepWords.test, conversation/outside.test)
+  "CONVERSATION_STEP",
   // (the step's own name kept, its configuration put in it)
   'step.label ?? "keep configuration"',
   // (the name it was made with kept, as its search ends)

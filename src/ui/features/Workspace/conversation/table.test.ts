@@ -628,7 +628,7 @@ describe("the one table of commands, swept", () => {
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
-    expect(TOLD.split("\n")).toHaveLength(4);
+    expect(TOLD.split("\n")).toHaveLength(5);
     expect(TOLD).toContain("keep or discard");
   });
 
