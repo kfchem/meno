@@ -7,7 +7,7 @@
  * (`placeCard`) - where a wire was let go, kept clear (`placeNearest`), for a
  * card a wire from an exit or a set brought.
  */
-import { answeredOnes, unanswered } from "./asked";
+import { answeredOnes, setToAsk, unanswered } from "./asked";
 import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
@@ -45,9 +45,11 @@ export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; 
  * go with it - none of them in its way; and the step whose result it is,
  * its line from its exit's port on the card to be clear too, as the wires
  * from it to the steps it goes into are (`lineFrom`): the exit it was made
- * by, where it is made - `exit`, where it is not yet.
+ * by, where it is made - `exit`, where it is not yet. `card`: it is no set but
+ * a step's card, put where the person points: kept clear of what is seen
+ * there alone.
  */
-export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt; outside?: boolean };
+export type Self = { card?: true; set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt; outside?: boolean };
 
 /**
  * The conversations' frames and the catalytic cycles' circles a card or a
@@ -127,6 +129,16 @@ export function askedFrame(s: WorkflowStep, y = s.y - CARD_TALL - ASKED_GAP): Fr
 }
 
 /**
+ * The room under the card of a step set to ask that its questions will take,
+ * at their most, where none are there yet: a set put into it before the step
+ * runs would lie under them, and one that holds results is not moved.
+ */
+function askedRoom(s: WorkflowStep): Frame[] {
+  const now = askedFrame(s);
+  return now.length || !setToAsk(s) ? now : [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(ROWS_SHOWN + 1))];
+}
+
+/**
  * What the page's wires go round (look `wireRoute`): its sets `shown`, its
  * steps' cards, each shut, and under them the cards of the questions they
  * left waiting (`askedFrame`) - those of `askedAt` alone, by step, each its
@@ -174,7 +186,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const checks = shown.filter((b) => hasChecks(doc, b));
   const round = wiresPass(shown, doc.steps ?? [], undefined, checks);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => askedFrame(s)), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card || s.id === self?.step ? askedFrame(s) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
@@ -337,13 +349,13 @@ export function placeBelow(doc: WorkspaceDocument, x: number, top: number, width
  * a conversation's frame but one round `within`. Its top left.
  */
 export function placeCard(doc: WorkspaceDocument, x: number, y: number, within?: Pt): { x: number; y: number } {
-  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, within && { within });
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, { card: true, ...(within ? { within } : {}) });
   return { x: f.x0, y: f.y1 };
 }
 
 /** What a step's card put down in the frame the point `within` lies in keeps clear of, by `placeCard`'s own rule, as boxes: a wire's points and a structure's atoms each a box of no size. */
 export function cardKeepsOff(doc: WorkspaceDocument, within: Pt): Frame[] {
-  const { frames, points } = takenOn(doc, { within });
+  const { frames, points } = takenOn(doc, { card: true, within });
   return [...frames, ...points.map((p) => ({ x0: p.x, x1: p.x, y0: p.y, y1: p.y }))];
 }
 
@@ -362,7 +374,7 @@ export function cardKeepsOff(doc: WorkspaceDocument, within: Pt): Frame[] {
  * the search is clear, lower (`placeBelow`), where there always is one.
  */
 export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?: Self): { x: number; y: number } {
-  const taken = takenOn(doc, { ...self, within: { x, y } }, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
+  const taken = takenOn(doc, { ...self, card: true, within: { x, y } }, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
   const at = (i: number, j: number) => frameAt(x + i * BETWEEN, y - j * BETWEEN, CARD_W, CARD_TALL);
   const free = (i: number, j: number) => clearIn(taken, at(i, j), false);
   for (let r = 0; r <= NEAREST_RINGS; r++) {
@@ -377,7 +389,7 @@ export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?
       return { x: f.x0, y: f.y1 };
     }
   }
-  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, self);
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, { ...self, card: true });
   return { x: f.x0, y: f.y1 };
 }
 

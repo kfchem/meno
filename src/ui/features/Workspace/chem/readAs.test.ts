@@ -34,6 +34,8 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
   // (a file's drawing before it is on the page, each of its atoms an element: which of its bonds are a metal's, for its size - computeScaleForMols)
   "utils/importers.ts": 2,
+  // (a conformer's own atoms, each an element - a molecule in 3D holds no label: which of its centres a metal's rings are round - MirrorImages)
+  "ui/features/Workspace/workflow/mirrorImage.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked

@@ -5,9 +5,9 @@ import type { DrawnModel } from "../store/types";
 import { inside, type Frame } from "./entries";
 import { resultOf } from "./flow";
 import { exitPlace, inputsOf } from "./kinds";
-import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_W, framesHash, pointsFor, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, wireToward, shapeMoved, FrameBudget, wireKey, doublesBack, WireEasing, wireLanes } from "./look";
+import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_TALL, CARD_W, framesHash, pointsFor, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, wireToward, shapeMoved, FrameBudget, wireKey, doublesBack, WireEasing, wireLanes } from "./look";
 import { addStep, connect } from "./model";
-import { clearOf } from "./place";
+import { askedFrame, clearOf, placeCard } from "./place";
 import { setsOnPage } from "./onPage";
 import { boxOf } from "../chem/make3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -781,5 +781,46 @@ describe.runIf(process.env.MENO_PERF === "1")("a page's wires, worked out again,
     }
     // (16 ms a frame at 60 frames a second; this Mac takes about 7 - room left for a slower one)
     expect(performance.now() - t).toBeLessThan(48);
+  });
+});
+
+describe("a result set near a step set to ask", () => {
+  const several = (of: string) => ({ pairs: "property", property: "compound", several: of });
+  /** *Remove duplicates*, and up to the right of it a *Re-bond* set as given, not run: what stands under its card is free. */
+  const page = (of: string) => {
+    const one = addStep(emptyWorkspaceDocument(), "duplicates", 0, 0);
+    const rebond = one.nextWorkflowId!;
+    const both = addStep(one, "rebond", CARD_W + GAP + CARD_W / 4, 1.1 * CARD_TALL + BETWEEN, several(of));
+    return { doc: { ...both, sets: both.sets!.filter((b) => b.made?.step !== rebond) }, duplicates: one.steps![0].id, rebond };
+  };
+  const asking = (doc: WorkspaceDocument, id: number, n: number) => ({
+    ...doc,
+    steps: doc.steps!.map((s) => (s.id === id ? { ...s, ran: { at: 1, ok: true, said: "", asked: Array.from({ length: n }, (_, i) => ({ key: `q${i}`, kind: "match" as const, row: `r${i}`, said: "", atoms: [], bonds: [], choices: ["a", "b"], every: 2 })) } } : s)) as WorkspaceDocument["steps"],
+  });
+
+  it("goes below where its questions will stand, so that they come over none of it; near one that does not ask, beside its card", () => {
+    const { doc, duplicates, rebond } = page("ask");
+    const step = doc.steps!.find((s) => s.id === duplicates)!;
+    const put = placeResults(doc, step, drawn(4), W);
+    const sets = setsOnPage(put, put.sets!.filter((b) => b.made?.step === duplicates));
+    expect(sets.length).toBeGreaterThan(0);
+    for (const n of [1, 2, 3, 40]) {
+      const [card] = askedFrame(asking(put, rebond, n).steps!.find((s) => s.id === rebond)!);
+      for (const b of sets) expect(overlap(b, card)).toBe(false);
+    }
+    // (the same page, that step set to set aside: no card of questions will stand there, and the set is as high as it was)
+    const aside = page("aside");
+    const near = placeResults(aside.doc, step, drawn(4), W);
+    const top = (d: WorkspaceDocument) => Math.max(...setsOnPage(d, d.sets!.filter((b) => b.made?.step === duplicates)).map((b) => b.y1));
+    expect(top(near)).toBeGreaterThan(top(put));
+  });
+
+  it("keeps a card the person puts there where it was put: nothing is seen there yet", () => {
+    const { doc, rebond } = page("ask");
+    const s = doc.steps!.find((x) => x.id === rebond)!;
+    const bare = { ...doc, sets: [], steps: [s] } as WorkspaceDocument;
+    const at = { x: s.x, y: s.y - CARD_TALL - 2 * BETWEEN };
+    expect(placeCard(bare, at.x, at.y)).toEqual(at);
+    expect(placeCard(asking(bare, rebond, 2), at.x, at.y).y).toBeLessThan(at.y);
   });
 });

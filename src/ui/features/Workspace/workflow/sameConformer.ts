@@ -56,6 +56,8 @@ export class Sameness {
   private readonly elements: number[][];
   /** Whether the ways were too many to try, and its atoms are taken in their own order alone. */
   readonly capped: boolean;
+  /** `ways`, those that move the fewest atoms first: put in order when first asked for (`onto`). */
+  private fewestMoved?: number[][];
 
   constructor(atoms: readonly Atom[], bonds: readonly Bond[], first?: readonly number[]) {
     const n = atoms.length;
@@ -214,6 +216,35 @@ export class Sameness {
   }
 
   /**
+   * The first way the molecule maps onto itself that `stands` lets be at every atom, those that take the fewest of its atoms
+   * (but what hangs on them) elsewhere first: where each atom is taken, `to`. What hangs on an atom is tried in every order on the
+   * atom that one is taken to, until it stands there; `stands` is told which atoms' own are settled by then. None, where no way
+   * tried stands. Asked of a molecule whose ways are not `capped`: else only its atoms' own order is tried.
+   */
+  onto(stands: (at: number, to: readonly number[], settled: (i: number) => boolean) => boolean): number[] | null {
+    this.fewestMoved ??= [...this.ways].map((w) => ({ w, moved: w.filter((t, k) => t !== k).length })).sort((p, q) => p.moved - q.moved).map(({ w }) => w);
+    const bare = this.core.filter((i) => !this.hanging.has(i));
+    for (const w of this.fewestMoved) {
+      const to = Array.from({ length: this.n }, (_, i) => i);
+      this.core.forEach((i, k) => (to[i] = this.core[w[k]]));
+      const settled = new Set(bare);
+      const known = (i: number) => settled.has(i);
+      if (!bare.every((i) => stands(i, to, known))) continue;
+      // (those with one order alone first: what a choice is held to is settled before it)
+      const hung = [...this.hanging].map(([i, kinds]) => ({ i, orders: ordersOnto(kinds, this.hanging.get(to[i])) })).sort((p, q) => p.orders.length - q.orders.length);
+      const fits = hung.every(({ i, orders }) => {
+        settled.add(i);
+        return orders.some((pairs) => {
+          for (const [x, y] of pairs) to[x] = y;
+          return stands(i, to, known);
+        });
+      });
+      if (fits) return to;
+    }
+    return null;
+  }
+
+  /**
    * Each atom that hangs on one of the core taken to the nearest free one of its kind on the atom that one is taken
    * to (`to`, filled in); false where those do not hang alike. (Greedy, not the best match: it can only find two
    * conformers apart that are the same, never make two different ones the same.)
@@ -240,6 +271,19 @@ export class Sameness {
     }
     return true;
   }
+}
+
+/** Every order in which what hangs on one atom (`mine`, by its kind) can be taken onto what hangs on another (`theirs`), each to one of its kind, as pairs of atoms; none, where the two do not hang alike. */
+function ordersOnto(mine: ReadonlyMap<string, readonly number[]>, theirs: ReadonlyMap<string, readonly number[]> | undefined): [number, number][][] {
+  let orders: [number, number][][] = [[]];
+  for (const [kind, xs] of mine) {
+    const ys = theirs?.get(kind) ?? [];
+    if (ys.length !== xs.length) return [];
+    const own = (left: readonly number[]): number[][] => (left.length ? left.flatMap((y, k) => own(left.filter((_, j) => j !== k)).map((rest) => [y, ...rest])) : [[]]);
+    const each = own(ys);
+    orders = orders.flatMap((o) => each.map((e) => [...o, ...e.map((y, k): [number, number] => [xs[k], y])]));
+  }
+  return orders;
 }
 
 /**

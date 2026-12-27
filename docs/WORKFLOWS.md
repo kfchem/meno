@@ -2018,7 +2018,10 @@ page's tip over them says both whole (pageGl/frameParts `tabInside`).
 *Open as a table*, on the set's menu or in the line of its tab, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
 set is (2026-10-21) - of a small set laid out on the page as of one held
-off it:
+off it. The column opens as wide as the table's columns are, up to three
+quarters of the canvas (`utils/texts` `columnWidthFor`, told by
+`workflow/columnsNeed` before the table is first painted), and stays so
+while it is read; past that they go on to the right, a fade saying so:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
   conformers; its name; its energy in hartrees; in a conformer set its
@@ -3956,7 +3959,28 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   can count it in instead (*Mirror images: Counted in*): the one kept
   stands for both, its degeneracy 2, and keeps the atoms the mirror image
   swaps (`mirror`: its atom i is atom `mirror[i]` of the mirror image) -
-  carried by every step after it, an optimisation's included. The step
+  carried by every step after it, an optimisation's included. It counts 2
+  whether or not the search came upon the mirror image, and however often
+  it came upon either - the shares would hang on the sample else - and 1
+  where it lies over its own mirror image, by the one definition above
+  (all atoms within 0.01 Å): butane's anti form 1 and its gauche form 2,
+  cyclohexane's chair 1 and its twist-boat 2. Where the mirror image did
+  not come, the atoms it swaps are worked out from the one geometry
+  (`workflow/mirrorImage`): the way the molecule maps onto itself, as few
+  of its atoms changing places as may be, by which every hand of the
+  geometry reflected is again what it was - at each centre of four
+  neighbours, a CH2's two hydrogens so changing places; at a sulfoxide's S
+  or a phosphine's P, no amine's N; at a metal's donors; along an allene -
+  and each double bond's cis and trans. Where no way does, the mirror
+  image is another compound, and none is counted in, whether or not the
+  perceiving plugin's key tells the two apart. A count above one that a
+  conformer came with, its search's own (CREST's `degen`), holds its
+  mirror image already and stands; a second *Remove duplicates* does not
+  double what the first counted, and counts 1 where a step between has
+  brought the two forms to be one. Of a compound with more than 1,000
+  symmetric ways a mirror image is counted in only where it was found, and
+  the line says so. A geometry not settled to within 0.01 Å of its
+  symmetry counts 2 where settled it would count 1. The step
   says *1 mirror image counted in (degeneracy 2)*; *Populations* counts
   it twice. An average by atom over conformers takes the mirror image's
   values by the permutation, and one that cannot refuses such a set,
@@ -4262,7 +4286,9 @@ page could not be read after one run.
   and molecule, and every wire, each wire's curve as it is drawn (look
   `wireCurve`). Its own line from its step, and its wires on to the steps
   it goes into, cross no card or set where there is such a place. Below
-  everything is always clear, so a set never lies over another.
+  everything is always clear, so a set never lies over another. Under the
+  card of a step set to ask it keeps clear of the room its questions may
+  take, asked yet or not (place `askedRoom`): they would else come over it.
   - **In its step's column**: where the next step's card in the same row
     is close, its structures lie in rows no wider than the room before
     it (`columnWidth`), the set growing down, not across the steps after

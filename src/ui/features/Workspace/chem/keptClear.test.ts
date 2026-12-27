@@ -47,6 +47,54 @@ describe("structures cleaned up together", () => {
     expect(asides([levelled(6, 0, 0), levelled(6, 8 * L, 0), levelled(6, 0, 8 * L)])).toEqual([null, null, null]);
   });
 
+  /** A rod of eight bonds level before and after, and one of six upright before and level after, `gap` bonds past its end. */
+  const past = (gap: number, y = 0): Stood[] => [{ was: [rod(8, 0, 0, 0)], now: [rod(8, 0, 0, 0)] }, levelled(6, (4 + gap + 3) * L, y)];
+
+  it("that come nearer than a bond, not touching, are set a bond apart, the smaller moved by no more than it needs", () => {
+    // (three bonds and a half apart before; half a bond, end to end, after)
+    const [long, short] = asides(past(0.5));
+    expect(long).toBeNull();
+    expect(Math.hypot(short!.x, short!.y)).toBeLessThan(0.52 * L);
+    expect(short!.x).toBeGreaterThanOrEqual(0.5 * L - 1e-6);
+    // (within a tenth of a bond of it, none is moved)
+    expect(asides(past(0.95))).toEqual([null, null]);
+  });
+
+  it("that come nearer than a bond stay where no bond's way leaves them clear, and go neither nearer to a neighbour nor to an arrow for it", () => {
+    // (rods level over and under both, and one past the short one's end: the long one goes, the other way - and with one past its end too,
+    //  neither)
+    const walls = [rod(24, 3 * L, 1.2 * L, 0), rod(24, 3 * L, -1.2 * L, 0), rod(3, 11.7 * L, 0, 90)];
+    const [long, none] = asides(past(0.5), walls);
+    expect([long!.x < -0.5 * L + 1e-6, Math.abs(long!.y) < 1e-6, none]).toEqual([true, true, null]);
+    expect(asides(past(0.5), [...walls, rod(3, -5.2 * L, 0, 90)])).toEqual([null, null]);
+    // (an arrow a bond and a fifth past its other end: it goes that way no further than a bond off it, and so another way)
+    const from = { x: 11.7 * L, y: 0 };
+    const [, short] = asides(past(0.5), [], [[from, { x: 16 * L, y: 0 }]]);
+    const end = { x: 10.5 * L + short!.x, y: short!.y };
+    expect(Math.hypot(from.x - end.x, from.y - end.y)).toBeGreaterThanOrEqual(L - 1e-6);
+    expect(Math.hypot(4.5 * L + short!.x - 4 * L, short!.y)).toBeGreaterThanOrEqual(L - 1e-6);
+  });
+
+  it("that stood nearer than a bond come no nearer than they stood", () => {
+    // (0.7 of a bond before, 0.4 after)
+    const two: Stood[] = [{ was: [rod(8, 0, 0, 0)], now: [rod(8, 0, 0, 0)] }, { was: [rod(6, 7.7 * L, 0, 0)], now: [rod(6, 7.4 * L, 0, 0)] }];
+    const [long, short] = asides(two);
+    expect(long).toBeNull();
+    expect(short!.x).toBeGreaterThanOrEqual(0.3 * L - 1e-6);
+    expect(short!.x).toBeLessThan(0.32 * L);
+  });
+
+  it("one moved off what it lay on, and then off what it came near to, goes both ways together", () => {
+    // (the short rod lies over the long one's end, a third six tenths of a bond above it, a short one of the page's below: it is moved
+    //  along past the end first, as near to the third as it was, and down from that one next)
+    const third: Stood = { was: [rod(14, 15 * L, 4 * L, 0)], now: [rod(14, 15 * L, 0.6 * L, 0)] };
+    const [long, short, above] = asides([levelled(12, 0, 0), levelled(4, 7.5 * L, 0), third], [rod(2, 5.8 * L, -1.32 * L, 0)]);
+    expect([long, above]).toEqual([null, null]);
+    expect(short!.x).toBeGreaterThan(1.4 * L);
+    expect(0.6 * L - short!.y).toBeGreaterThanOrEqual(L - 1e-6);
+    expect(Math.hypot(short!.x - 0.5 * L, short!.y)).toBeGreaterThanOrEqual(L - 1e-6);
+  });
+
   it("that lay across each other before may do so after", () => {
     const cross: Stood = { was: [rod(8, 0, 0, 90)], now: [rod(8, 0, 0, 0)] };
     expect(asides([cross, { was: [rod(8, 0, L, 0)], now: [rod(8, L, 0, 45)] }])).toEqual([null, null]);
@@ -103,8 +151,8 @@ describe("structures cleaned up together", () => {
   it("shown larger is kept clear as it is shown, and moved by as much less as it is laid out smaller", () => {
     const large = (s: Stood): Stood => ({ was: s.was.map((m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, magnified: 2 })) })), now: s.now });
     // (alone at twice its size, six bonds reach six bonds to each side, onto one that reaches from seven less three)
-    expect(asides([levelled(8, 0, 0), levelled(6, 7.5 * L, 0)])).toEqual([null, null]);
-    const [, by] = asides([levelled(8, 0, 0), large(levelled(6, 7.5 * L, 0))]);
+    expect(asides([levelled(8, 0, 0), levelled(6, 8 * L, 0)])).toEqual([null, null]);
+    const [, by] = asides([levelled(8, 0, 0), large(levelled(6, 8 * L, 0))]);
     expect(2 * Math.hypot(by!.x, by!.y)).toBeGreaterThanOrEqual(CLEAR - 1e-6);
     expect(2 * Math.hypot(by!.x, by!.y)).toBeLessThan(1.3 * CLEAR);
   });

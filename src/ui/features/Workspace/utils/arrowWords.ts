@@ -9,11 +9,11 @@
  * were typed.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowLines, arrowOfLines, headsOf, laid as lying, wordsHead, wordsLines, type ArrowLines } from "../../../../lib/chem/arrowBranches";
+import { arrowLines, arrowOfLines, laid as lying, wordsHead, wordsLines, type ArrowLines } from "../../../../lib/chem/arrowBranches";
 import { wordBreaks } from "../../../../lib/chem/arrowWordLines";
 import { ARROW_CLEAR, ARROW_PAST_WORDS, drawnOutForWords, onArrowMiddle, partWide, wordsFontPx, wordsLineEms, wordsParts, wordsSet, type Apart } from "../../../../lib/chem/captions";
 import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
-import { arrowPoints, wordsLine, type SchemeArrow } from "../../../../lib/chem/reactionScheme";
+import { type SchemeArrow } from "../../../../lib/chem/reactionScheme";
 import { LEAST_GAP } from "../../../../lib/chem/schemeRoom";
 import { centreOf, magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
 import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
@@ -91,8 +91,11 @@ export type LaidPage = { arrows: readonly Arrow[]; captions: Laid[] };
  * and those beyond them on that side moved out by as much. Over the arrow
  * with nothing under it, half of their lines go on under it, as far from it
  * (`apart`; of an odd number, one more over it): the words nearest it, unless
- * they would lie on something there and would not all over it. All others as
- * they are, the same objects. The words of an arrow nearer upright than
+ * they would lie on something there and would not all over it. An arrow that
+ * turns is drawn as it was made, its corners where they were put: its words
+ * stand beside its longest stretch, on one line past the ends of it as far as
+ * nothing stands there, up to `ARROW_MOST` ems, and else in lines, all of
+ * them on the side they are on. All others as they are, the same objects. The words of an arrow nearer upright than
  * level, and words made a width by hand, are left as they stand.
  */
 export function pageAsLaid(page: ArrowWordsPage, opts: LayoutOptions): LaidPage {
@@ -175,7 +178,8 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
           const least = over(line);
           // (one with several heads is drawn out from its tail and at its points, not about the words: they have as much of what they ask as it goes)
           const asked = Math.min(2 * typed.halfW, ARROW_MOST * opts.fontPx);
-          const widest = lines.length > 1 ? least + Math.max(0, asked - least) * share : over(mostLines[k]);
+          // (nor is one that turns: its words stand beside a stretch of it, past its ends where nothing is there)
+          const widest = arrow.corners?.length ? Math.max(least, asked) : lines.length > 1 ? least + Math.max(0, asked - least) * share : over(mostLines[k]);
           // (in lines beginning so, all on their side of the arrow: each part's middle, and how far it reaches)
           const beside = (breaks: number[]): Way => {
             const words = breaks.length ? wordsSet({ ...c, breaks }, opts, set, { x: 0, y: 0 }) : typed;
@@ -198,11 +202,14 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
             // (all that may stand beside them, however many lines they come to)
             const tall = typed.halfH + 2 * opts.fontPx * c.text.split(/\s+/).length;
             const ink = [...boxes!, ...structureInk(c, c, page, opts, typed.halfW + gap, further + tall), ...arrowInk(arrows, arrow, line), ...wordsInk(captions, arrow.id, page.arrows, opts, out)];
+            const turns = arrowInk([arrow], arrow, line);
+            // (never narrower than the arrow as it was made - but clear of its own arms, where it turns)
+            const floor = (parts: readonly (Half & Pt)[]) => (arrow.corners?.length ? Math.min(least, 2 * (Math.min(...parts.map((p) => freeBeside(turns, p, p.halfH + gap / 2))) - gap)) : least);
             // (more lines reach higher, where the room may be less: laid again until they stand in it)
             const inRoom = (lay: (breaks: number[]) => Way): Way => {
               let room = Infinity;
               for (let so = lay([]); ; ) {
-                const now = Math.min(Math.max(least, widest), Math.max(least, 2 * (Math.min(...so.parts.map((p) => freeBeside(ink, p, p.halfH + gap / 2))) - gap)));
+                const now = Math.min(Math.max(least, widest), Math.max(floor(so.parts), 2 * (Math.min(...so.parts.map((p) => freeBeside(ink, p, p.halfH + gap / 2))) - gap)));
                 if (now >= room) return so;
                 room = now;
                 const next = wordBreaks(c.text, room, wide);
@@ -211,10 +218,9 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
               }
             };
             // (on something there - or right against the arrow's own branch, or a stretch of it past a turn)
-            const turns = arrowInk([arrow], arrow, line);
             const onInk = (p: Half & Pt) => freeBeside(ink, p, p.halfH) < p.halfW || freeBeside(turns, p, p.halfH) < p.halfW + gap / 2;
             // (nothing of its own under the arrow, and these the nearest over it)
-            const goesOn = n.y > 0 && !nearer && !own.some((o) => across(o) >= 0 !== side > 0 && (lines.length === 1 || (wordsHead(arrow, o) ?? -1) === k - 1));
+            const goesOn = n.y > 0 && !nearer && !arrow.corners?.length && !own.some((o) => across(o) >= 0 !== side > 0 && (lines.length === 1 || (wordsHead(arrow, o) ?? -1) === k - 1));
             way = inRoom(goesOn ? goingOn : beside);
             if (way.over != null && onInk(way.parts[1])) {
               const all = inRoom(beside);
@@ -241,8 +247,12 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
 
 type Words = { arrow: number } & Pt & Half;
 
-/** `arrow` as long as `words` over it and under it need, up to `ARROW_MOST` ems - with nothing beside it: itself, where it is as long. */
+/**
+ * `arrow` as long as `words` over it and under it need, up to `ARROW_MOST` ems - with nothing beside it: itself, where it is as long - or
+ * where it turns: its corners are where a person put them, and one stretch drawn out would take them from there.
+ */
 function drawnFor(arrow: Arrow, words: readonly Words[], opts: LayoutOptions): Arrow {
+  if (arrow.corners?.length) return arrow;
   const lines = wordsLines(arrow);
   const most = (ARROW_MOST / 2 - ARROW_PAST_WORDS) * opts.fontPx;
   const held = words.map((w) => {
@@ -252,15 +262,7 @@ function drawnFor(arrow: Arrow, words: readonly Words[], opts: LayoutOptions): A
     const k = Math.min(1, Math.max(0, most - Math.abs((w.x - l.x) * ux + (w.y - l.y) * uy)) / reach);
     return k < 1 ? { ...w, halfW: w.halfW * k, halfH: w.halfH * k } : w;
   });
-  const [drawn] = drawnOutForWords([arrow], held, opts.fontPx);
-  if (drawn === arrow || headsOf(arrow) > 1 || !arrow.corners?.length) return drawn;
-  // (one that turns: the stretch its words are by, what comes before it and after it going along)
-  const line = wordsLine(arrow);
-  const by = (line.length * (drawn.length / arrow.length - 1)) / 2;
-  const u = { x: Math.cos(line.angle), y: Math.sin(line.angle) };
-  const points = arrowPoints(arrow);
-  const from = points.findIndex((p, i) => i > 0 && Math.abs((p.x + points[i - 1].x) / 2 - line.x) + Math.abs((p.y + points[i - 1].y) / 2 - line.y) < 1e-9 * NOMINAL_BOND_LENGTH);
-  return lying(arrow, arrowOfLines({ line: points.map((p, i) => ({ x: p.x + u.x * (i < from ? -by : by), y: p.y + u.y * (i < from ? -by : by) })), branches: [] }, true));
+  return drawnOutForWords([arrow], held, opts.fontPx)[0];
 }
 
 /** Whether some of `words` are too long for the line of `arrow` they are by, as it was made: a line nearer level than upright, whose words go into lines. */

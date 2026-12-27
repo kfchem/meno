@@ -4,6 +4,7 @@ import { arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
 import { ARROW_CLEAR, ARROW_PAST_WORDS, captionLines, captionPlace, captionPlaces, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { wordsLine } from "../../../../lib/chem/reactionScheme";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Atom, Caption } from "../store/types";
 import { ARROW_MOST, arrowsAsLaid, pressedIn, seenArrow, wordsAsLaid, wordsLaidAmong, type ArrowWordsPage, type Laid } from "./arrowWords";
@@ -408,25 +409,75 @@ describe("an arrow as long as its words", () => {
     expect(laid(by([{ ...off, x: 0.2 * L }], [-3.2 * L, 3.2 * L])).breaks).toHaveLength(1);
   });
 
-  it("draws out the stretch of a turning arrow its words are by, its corners as square as they were", () => {
-    const turning = { ...arrow, corners: [{ along: 0, across: 3 * L }, { along: 1, across: 3 * L }] } as Arrow;
-    const words = { ...over("NaBH4, MeOH, 0 °C"), y: 3 * L + ARROW_CLEAR * em + wordsSet({ text: NITRATION, x: 0, y: 0 }, opts, set).halfH };
-    const pts = arrowLines(drawn(by([words], [], turning))).line;
-    const half = (wide("NaBH4, MeOH, 0 °C") + past) / 2;
-    [[-half, 0], [-half, 3 * L], [half, 3 * L], [half, 0]].forEach(([x, y], i) => {
-      expect(pts[i].x).toBeCloseTo(x, 6);
-      expect(pts[i].y).toBeCloseTo(y, 6);
-    });
+  /** An arrow bent at its middle, up by `up` bonds and down again, its two arms as long. */
+  const bent = (up: number) => ({ ...arrow, corners: [{ along: 0.5, across: up * L }] }) as Arrow;
+  /** Words put over (or, -1, under) the stretch of an arrow that turns which its words go by, half an em clear of it. */
+  const besideArm = (text: string, a: Arrow, side = 1): Caption => {
+    const c = over(text, 1, wordsLine(a) as Arrow);
+    const l = wordsLine(a);
+    const up = Math.cos(l.angle) >= 0 ? side : -side;
+    return up === 1 ? c : { ...c, x: 2 * l.x - c.x, y: 2 * l.y - c.y };
+  };
+  /** The least room between a caption's words as they are laid and the arrow's own line. */
+  const clearOf = (c: Laid, a: Arrow) => {
+    const s = halves(c);
+    const pts = arrowLines(a).line;
+    let least = Infinity;
+    for (let i = 1; i < pts.length; i++)
+      for (let t = 0; t <= 200; t++) {
+        const [x, y] = [pts[i - 1].x + ((pts[i].x - pts[i - 1].x) * t) / 200, pts[i - 1].y + ((pts[i].y - pts[i - 1].y) * t) / 200];
+        least = Math.min(least, Math.hypot(Math.max(0, Math.abs(x - c.x) - s.halfW), Math.max(0, Math.abs(y - c.y) - s.halfH)));
+      }
+    return least;
+  };
+
+  it("leaves a bent arrow as it was bent, its corner in the middle, whatever its words' length", () => {
+    for (const text of ["THF", "PCC, CH2Cl2", "NaBH4, MeOH, 0 \u00b0C", LONG]) {
+      const a = bent(1.4);
+      const p = by([besideArm(text, a)], [], a);
+      expect(drawn(p)).toBe(a);
+    }
+    const twice = { ...arrow, corners: [{ along: 0, across: 1.5 * L }, { along: 0.75, across: 1.5 * L }] } as Arrow;
+    expect(drawn(by([besideArm("NaBH4, MeOH, 0 \u00b0C", twice)], [], twice))).toBe(twice);
   });
 
-  it("draws that stretch out about its own middle, what comes past it going along as it is", () => {
-    const turning = { ...arrow, corners: [{ along: 0, across: 1.5 * L }, { along: 0.75, across: 1.5 * L }] } as Arrow;
-    const s = wordsSet({ text: "NaBH4, MeOH, 0 °C", x: 0, y: 0 }, opts, set);
-    const words = { id: 7, text: "NaBH4, MeOH, 0 °C", x: -0.5 * L, y: 1.5 * L + ARROW_CLEAR * em + s.halfH, arrow: 1 } as Caption;
-    const pts = arrowLines(drawn(by([words], [], turning))).line;
-    expect(pts[1].x).toBeCloseTo(-0.5 * L - s.halfW - past / 2, 6);
-    expect(pts[2].x).toBeCloseTo(-0.5 * L + s.halfW + past / 2, 6);
-    expect([pts[3].x - pts[2].x, pts[3].y - pts[2].y].map((v) => +(v / L).toFixed(6))).toEqual([1, -1.5]);
+  it("keeps words written as one line on one line beside a bent arrow's arm, clear of the arrow, past the arm's ends where nothing is there", () => {
+    const a = bent(1.4);
+    const words = besideArm("PCC, CH2Cl2", a);
+    // (longer than the arm is wide)
+    expect(wide("PCC, CH2Cl2")).toBeGreaterThan(Math.abs(Math.cos(wordsLine(a).angle)) * wordsLine(a).length);
+    const c = laid(by([words], [], a));
+    expect(c).toBe(words);
+    expect(clearOf(c, a)).toBeGreaterThan(0.4 * em);
+  });
+
+  it("lays words too long for one line beside the arm in lines, all of them on their side of it, none under it", () => {
+    const a = bent(1.4);
+    const c = laid(by([besideArm(LONG, a)], [], a));
+    expect(linesOf(c)).toEqual(["DMP (1.2 equiv), NaHCO3,", "CH2Cl2, 0 \u00b0C to rt, 2 h"]);
+    expect([c.apart, c.parts]).toEqual([undefined, undefined]);
+    expect(clearOf(c, a)).toBeGreaterThan(0.4 * em);
+  });
+
+  it("lays them in lines where the arrow's other arm, or what stands beside it, takes the room", () => {
+    // (over the top of an arrow that goes up, across and down again they stand free; under it, between its legs, they do not)
+    const legs = { ...arrow, corners: [{ along: 0, across: 3 * L }, { along: 1, across: 3 * L }] } as Arrow;
+    const text = "NaBH4, MeOH, 0 \u00b0C";
+    expect(wide(text)).toBeGreaterThan(legs.length);
+    const free = besideArm(text, legs);
+    expect(laid(by([free], [], legs))).toBe(free);
+    const between = laid(by([besideArm(text, legs, -1)], [], legs));
+    // (half an em clear of either leg, no two of them have room on one line)
+    expect(wide("MeOH, 0 \u00b0C")).toBeGreaterThan(legs.length - 2 * ARROW_CLEAR * em);
+    expect(linesOf(between)).toEqual(["NaBH4,", "MeOH,", "0 \u00b0C"]);
+    expect(clearOf(between, legs)).toBeGreaterThan(0.4 * em);
+    expect(drawn(by([free, { ...besideArm(text, legs, -1), id: 8 }], [], legs))).toBe(legs);
+    // (a bond standing beside the bent arrow's words, nearer than they reach)
+    const a = bent(1.4);
+    const words = besideArm("PCC, CH2Cl2", a);
+    const c = laid(by([words], [words.x + wide("PCC, CH2Cl2") / 2 - 0.2 * em], a));
+    expect(linesOf(c)).toEqual(["PCC,", "CH2Cl2"]);
+    expect(c.apart).toBeUndefined();
   });
 
   it("stands clear of the words over another arrow, and stays within a cycle it was made in", () => {
