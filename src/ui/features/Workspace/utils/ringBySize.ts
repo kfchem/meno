@@ -12,6 +12,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
+import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { canTakeBond, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readAs, valenceTakenAt } from "../chem/drawing";
@@ -242,8 +243,11 @@ function ringSides(drawing: Drawing, a: { id: number } & Pt, b: { id: number }, 
  * its angle), and how long it is (`side`, a bond as the atom's structure is
  * drawn): out of an atom of a ring, into the widest room its rings leave, on
  * its bisector, as Clean-up places a ring atom's group (./ringsByHand
- * `roomOutsideRings`); else along the middle of the widest room its bonds
- * leave round it - straight on from a lone bond; from an atom with none, up
+ * `roomOutsideRings`); at an end atom, 120 degrees from its one bond, as a
+ * bond drawn on from it goes, on the side with room (`endWays`), so that the
+ * atom is seen between the two - straight on only where it is drawn straight
+ * through (`throughEnd`); else along the middle of the widest room its bonds
+ * leave round it; from an atom with none, up
  * and to the right at 30 degrees, as a bond from empty space is drawn. Where
  * two rooms are as wide, the one whose middle points higher. What a ring or a
  * group typed in Quick Add's field is joined to an atom by
@@ -260,7 +264,9 @@ export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side
     .sort((p, q) => p - q);
   let way = Math.PI / 6;
   const outside = roomOutsideRings(ringGraph(drawing.atoms, drawing.bonds), atomId);
+  const ends = outside == null && around.length === 1 ? endWays(drawing, x, around[0]) : null;
   if (outside != null) way = outside;
+  else if (ends) way = ends[0];
   else if (around.length) {
     let best = { gap: -1, mid: way };
     for (let i = 0; i < around.length; i++) {
@@ -274,6 +280,51 @@ export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side
   return { way, side: bondLengthFrom(drawing.atoms, atomId) };
 }
 
+/** How far from an end atom's one bond a new one goes: 120 degrees, a chain's corner, as a bond drawn on goes (./extendSnap). */
+const CORNER = (2 * Math.PI) / 3;
+
+/** How near straight on from an end atom's one bond a new one never goes: the two would read as one long bond, the atom between them unseen. */
+const UNSEEN = Math.PI / 12;
+
+/** How far round an end atom what stands on either side of it is looked for, in bond lengths. */
+const BESIDE_END = 4;
+
+/**
+ * Whether an atom with one bond is drawn straight through once it has a second: by a triple bond (an alkyne's carbon, a nitrile's N+), and
+ * a metal ligands are drawn round (the core's `drawnRoundMetal`: Au, Hg, Pd), as Clean-up draws them. The end of a double bond is not,
+ * an allene's end CH2 among them: its new bond is a single one.
+ */
+function throughEnd(drawing: Drawing, x: Drawing["atoms"][number]): boolean {
+  if (x.el && drawnRoundMetal.has(readAs(x as { el: string; abbrev?: unknown }))) return true;
+  return drawing.bonds.some((b) => (b.a === x.id || b.b === x.id) && b.order === 3);
+}
+
+/**
+ * The two ways a new bond out of the end atom `x` may go, its one bond at the angle `bond`: 120 degrees from it on either side, the one with
+ * more room first - away from the atom nearest where it would end, so that a chain goes on in its zigzag; where they come as near, from
+ * what else stands about the atom, and where that is alike too, the higher. Null where the atom is drawn straight through (`throughEnd`).
+ */
+function endWays(drawing: Drawing, x: Drawing["atoms"][number], bond: number): [number, number] | null {
+  if (throughEnd(drawing, x)) return null;
+  const side = bondLengthFrom(drawing.atoms, x.id);
+  const near = drawing.atoms.filter((a) => a.id !== x.id && ownMath.hypot(a.x - x.x, a.y - x.y) <= BESIDE_END * side);
+  const [p, q] = [bond + CORNER, bond - CORNER].map((way) => {
+    const end = { x: x.x + side * ownMath.cos(way), y: x.y + side * ownMath.sin(way) };
+    const far = near.map((a) => ownMath.hypot(a.x - end.x, a.y - end.y) / side);
+    return { way, end, least: Math.min(Infinity, ...far), crowd: far.reduce((sum, d) => sum + 1 / ownMath.sq(Math.max(d, SAME_ATOM)), 0) };
+  });
+  const first = () => {
+    if (Math.abs(p.least - q.least) > ALIKE_ENDS) return p.least > q.least ? p : q;
+    if (Math.abs(p.crowd - q.crowd) > ALIKE_ENDS) return p.crowd < q.crowd ? p : q;
+    if (Math.abs(p.end.y - q.end.y) > 1e-6 * side) return p.end.y > q.end.y ? p : q;
+    return p.end.x > q.end.x ? p : q;
+  };
+  return first() === p ? [p.way, q.way] : [q.way, p.way];
+}
+
+/** How much more room, in bond lengths, one side of an end atom has than the other before it is the one with room. */
+const ALIKE_ENDS = 0.05;
+
 /** How far what is joined to an atom, or a ring drawn through it, keeps from what is drawn, where there is room for it, in bond lengths: nearer crowds it (as utils/ringsByHand has it). */
 const CLEAR = 0.5;
 
@@ -285,8 +336,9 @@ const BESIDE = Math.PI / 4;
 
 /**
  * The ways a new bond out of atom `atomId` may go, the best first: where a bond out of it goes (`bondOutOf`); turned out of the middle
- * of that room, by steps of `TURN`, a step at a time to either side; then the atom's other rooms, the widest first, each so too. Null
- * where there is no such atom.
+ * of that room, by steps of `TURN`, a step at a time to either side; then the atom's other rooms, the widest first, each so too. Out of
+ * an end atom, its corner on the other side next, then turned out of either, a step at a time - never within `UNSEEN` of straight on,
+ * where the atom would not be seen. Null where there is no such atom.
  */
 export function waysOut(drawing: Drawing, atomId: number): { ways: number[]; side: number } | null {
   const x = drawing.atoms.find((a) => a.id === atomId);
@@ -297,6 +349,18 @@ export function waysOut(drawing: Drawing, atomId: number): { ways: number[]; sid
     .filter((a) => bonded.has(a.id) && ownMath.hypot(a.x - x.x, a.y - x.y) > 1e-9)
     .map((a) => ownMath.atan2(a.y - x.y, a.x - x.x))
     .sort((p, q) => p - q);
+  const ends = drawn.length === 1 ? endWays(drawing, x, drawn[0]) : null;
+  if (ends) {
+    // (away from straight on and toward it, each corner's own steps: a turn one way at one is the other way at the other)
+    const [out1, out2] = ends.map((way) => ({ way, on: ownMath.sin(way - drawn[0]) > 0 ? 1 : -1 }));
+    const ways = [out1.way, out2.way];
+    for (let k = 1; k * TURN <= CORNER - BESIDE + 1e-9; k++)
+      for (const e of [out1, out2]) {
+        if (Math.PI - CORNER - k * TURN >= UNSEEN - 1e-9) ways.push(e.way + e.on * k * TURN);
+        ways.push(e.way - e.on * k * TURN);
+      }
+    return { ways, side: out.side };
+  }
   const rooms = drawn.map((t, i) => {
     const wide = (i + 1 < drawn.length ? drawn[i + 1] : drawn[0] + 2 * Math.PI) - t;
     return { mid: t + wide / 2, wide };

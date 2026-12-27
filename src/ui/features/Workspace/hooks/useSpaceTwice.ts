@@ -6,6 +6,7 @@ import { heardTwice, pageHasKeys, type Twice } from "../utils/spaceTwice";
 import { entryAimed } from "../utils/entryTyped";
 import { fieldAimOf } from "../utils/fieldAim";
 import { placeOver } from "../utils/stepPutIn";
+import { arrowAimed } from "../utils/wordsTyped";
 
 /** What the page is asked of to open the field: the canvas, where a point on the screen is on the page, and whether a menu or a card of its own is open. */
 export type SpaceTwicePage = {
@@ -27,7 +28,8 @@ export function pageFree(s: EditorState): boolean {
 /**
  * Quick Add as Space pressed twice opens it: its field in the middle of what of the canvas (`r`, its rectangle on the screen) the column
  * leaves seen, what it is aimed at read with the `pointer` where that is on the page seen there. Over a reaction arrow's line, a whole
- * compound typed is a step put in there (`over`: utils/stepPutIn), the field in the middle all the same. Null, with no page seen.
+ * compound typed is a step put in there (`over`: utils/stepPutIn), the field in the middle all the same; and on an arrow, or with one
+ * selected alone, words typed are its words (`arrow`: utils/wordsTyped). Null, with no page seen.
  */
 export function openedBySpace(st: EditorState, r: Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height"> | undefined, toWorld: SpaceTwicePage["toWorld"], pointer: { x: number; y: number } | null): NonNullable<EditorState["quickAdd"]> | null {
   if (!r || !(r.width > 0) || !(r.height > 0)) return null;
@@ -36,10 +38,12 @@ export function openedBySpace(st: EditorState, r: Pick<DOMRect, "left" | "right"
   const at = toWorld(r.left + x, r.top + y);
   if (!at) return null;
   const on = pointer && pointer.x >= r.left && pointer.x <= r.right - st.cover && pointer.y >= r.top && pointer.y <= r.bottom ? toWorld(pointer.x, pointer.y) : null;
-  const aim = fieldAimOf(st, on);
+  const arrow = arrowAimed(st, on);
+  // (an arrow selected alone is what is meant, not the atom or bond the pointer happens to be on)
+  const aim = arrow != null ? (on ? { at: on } : undefined) : fieldAimOf(st, on);
   const entry = entryAimed(st, aim);
   const over = on && placeOver(st, on) ? on : null;
-  return { at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}), ...(entry ? { entry } : {}), ...(over ? { over } : {}) };
+  return { at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}), ...(entry ? { entry } : {}), ...(over ? { over } : {}), ...(arrow != null ? { arrow } : {}) };
 }
 
 /**

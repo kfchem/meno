@@ -25,7 +25,7 @@ import type { Bond, Model } from "../store/types";
 import { linkShapes } from "../utils/links";
 import { pushShapes } from "../utils/pushes";
 import { ringsOf } from "../utils/rings";
-import { cleanUp, CleanUpRefused } from "./cleanUp";
+import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 
@@ -341,14 +341,15 @@ describe("arrows after a Clean-up: the same on every path", () => {
         () => [] as string[],
         (e: unknown) => {
           if (e instanceof CleanUpRefused) return e.refused.map((l) => l.formula);
+          if (e instanceof NotAllAsAsked) return [`${e.atoms.length} atoms: ${e.message}`];
           throw e;
         },
       );
       const now = doc.getState().model;
       expect(now, path).not.toEqual(m);
       expect(doc.getState().relations, path).toEqual(expected(relations, m, now));
-      // (what comes no nearer a shape is left as it lay: the ring with its one group square; the methoxide, wide already, is as asked)
-      expect(left, path).toEqual({ "shape: square": ["C6H12O"] }[path] ?? []);
+      // (what comes no nearer a shape is left as it lay: the ring with its one group square; nor does it fold any wider, said of it alone, never of the methoxide, one bond)
+      expect(left, path).toEqual({ "shape: square": ["C6H12O"], "shape: wide": ["7 atoms: This structure does not fold to that shape."] }[path] ?? []);
       // (both arrows have an end on the ring, which every other path draws anew but the one that leaves the skeleton as it lies)
       if (!left.includes("C6H12O") && path !== "skeleton: asItLies") expect(doc.getState().relations!.map((r) => [r.shape?.bend, r.shape?.side]), path).toEqual([
         [undefined, undefined],

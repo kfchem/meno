@@ -50,20 +50,26 @@ export function useSinceAMoment(on: boolean): number | null {
 
 /**
  * What a page is laying out: `begun` says that something is - said once it has taken `after` ms - and gives what says that it no longer is;
- * `shown`, those being laid out for longer than that. The page closed, every one is let go of.
+ * `shown`, those being laid out for longer than that. *Stop* ends its line itself, not waiting for the work to say so: no line is left that
+ * cannot be taken off. The page closed, every one is let go of.
  */
 export function useLayingOut(): { shown: readonly Laying[]; begun: (one: Omit<Laying, "since">, after?: number) => () => void } {
   const all = useRef<Laying[]>([]);
   const [shown, setShown] = useState<readonly Laying[]>([]);
   const begun = useCallback((one: Omit<Laying, "since">, after = LAYING_SAID_AFTER_MS) => {
-    const mine: Laying = { ...one, since: Date.now() };
-    all.current.push(mine);
-    const timer = setTimeout(() => setShown((s) => [...s, mine]), after);
-    return () => {
+    const ended = () => {
       clearTimeout(timer);
       all.current = all.current.filter((l) => l !== mine);
       setShown((s) => (s.includes(mine) ? s.filter((l) => l !== mine) : s));
     };
+    const stop = () => {
+      ended();
+      one.stop();
+    };
+    const mine: Laying = { ...one, stop, since: Date.now() };
+    all.current.push(mine);
+    const timer = setTimeout(() => setShown((s) => [...s, mine]), after);
+    return ended;
   }, []);
   useEffect(() => () => all.current.splice(0).forEach((l) => l.stop()), []);
   return { shown, begun };

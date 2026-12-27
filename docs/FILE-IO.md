@@ -638,7 +638,8 @@ definition (`writeXyz`, `lib/chem/xyzWriter.ts`):
   what it puts there. The name stands beside the frame's number on the
   molecule's chip, cut at 14rem, and whole in the chip's details as it
   opens; it names the frame's row in a set's table and its entry in a
-  workflow. A line in Meno's own form for a frame with no name - less
+  workflow, and stays that conformer's own in every set a step makes of
+  them (workflow/run `moleculesOf`): the first's names no other. A line in Meno's own form for a frame with no name - less
   the energy, `<text> frame i/n`, where `i` is the frame's place in the
   file, counted from 1, and `n` the file's frames - gives no name, so
   that a file Meno wrote reads back as it was: unnamed frames unnamed,

@@ -21,8 +21,11 @@ export function looksLikeSmiles(text: string): boolean {
   return reads(t) || [...t.matchAll(/\[\d*([A-Z][a-z]?)/g)].some(([, el]) => metal.has(el));
 }
 
+/** The units an amount is written in: a regular expression's choice of them. */
+export const UNIT = "%|mol%|C|F|K|h|min|s|d|mL|g|mg|eq|equiv|M|mM|nm|W|V|bar|atm|psi";
+
 /** A number and nothing, or a unit, after it: 8, 10%, 80C, 2h. */
-const AMOUNT = /^[-+~]?\d+(?:\.\d+)?(?:%|mol%|C|F|K|h|min|s|d|mL|g|mg|eq|equiv|M|mM|nm|W|V|bar|atm|psi)?$/;
+const AMOUNT = new RegExp(`^[-+~]?\\d+(?:\\.\\d+)?(?:${UNIT})?$`);
 
 /**
  * Whether a text is no SMILES, not even one with a slip in it, so that nothing is said of it as of one: a number, alone or with its unit

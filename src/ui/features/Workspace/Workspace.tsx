@@ -292,6 +292,7 @@ import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
+import { justOver, wordsTyped } from "./utils/wordsTyped";
 import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2784,6 +2785,8 @@ function WorkspaceContent({
             onTemplate={templateTyped(store, quickAdd)}
             // (a residue, a chain or a ligand of a PDB entry by its name or its number: selected - utils/entryTyped `partTyped`)
             onPart={partTyped(store, quickAdd)}
+            // (words: over the arrow it was opened for, or - a text that is plainly no structure - where it is aimed: utils/wordsTyped)
+            onWords={wordsTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -3867,6 +3870,8 @@ function WorkspaceContent({
               ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
               // (one more step in its scheme: a copy of its starting material, and room for it on the row - utils/stepPutIn)
               ...(stepPlace(st, a.id, menu.at)?.tail.length ? { onAddStep: () => addStep(store, a.id, menu.at) } : {}),
+              // (words over it, the caret in them: kept, they are this arrow's as any put down by it are - utils/wordsTyped)
+              onAddText: () => store.getState().setCaptionEdit({ id: null, at: justOver(a, menu.at) }),
               ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),

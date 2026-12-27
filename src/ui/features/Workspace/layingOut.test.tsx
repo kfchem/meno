@@ -57,6 +57,23 @@ describe("what is being laid out", () => {
     expect(page.now().shown).toEqual([]);
   });
 
+  it("is no longer said once its Stop is pressed, whatever became of it - and what says it is done says nothing more", async () => {
+    const page = await running(() => useLayingOut(), null);
+    const stop = vi.fn();
+    const done = page.now().begun({ what: "arriving", stop });
+    const other = page.now().begun({ what: "arriving", stop: vi.fn(), elsewhere: () => true });
+    await gone(LAYING_SAID_AFTER_MS + 10);
+    // (its work never says that it has ended)
+    await act(async () => layingLines(page.now().shown)[0].stop());
+    expect(layingLines(page.now().shown)).toEqual([]);
+    expect(page.now().shown).toHaveLength(1);
+    await act(async () => (done(), other()));
+    expect(page.now().shown).toEqual([]);
+    expect(stop).toHaveBeenCalledTimes(1);
+    await page.close();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
   it("is let go of as the page closes, said or not yet - and not what was done before", async () => {
     const page = await running(() => useLayingOut(), null);
     const [early, late, before] = [vi.fn(), vi.fn(), vi.fn()];

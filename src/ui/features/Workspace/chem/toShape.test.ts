@@ -35,6 +35,8 @@ vi.mock("../../../../lib/roles/worker", () => ({
 const OLEIC = "CCCCCCCC/C=C\\CCCCCCCC(=O)O";
 const CHOLESTEROL = "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C";
 const GLUCOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O";
+const HALF = "N[C@@H](C(C)C)C(=O)N[C@@H](CCCN)C(=O)N[C@@H](CC(C)C)C(=O)N[C@H](Cc2ccccc2)C(=O)N2CCC[C@H]2C(=O)";
+const GRAMICIDIN_S = `N1${HALF.slice(1)}${HALF}`.replace(/C\(=O\)$/, "C1=O");
 const DOES_NOT_FOLD = /^This structure does not fold to that shape\.?$/;
 
 const asked = (options: Partial<CleanUpOptions>): CleanUpOptions => ({ ...CLEAN_UP_DEFAULTS, ...options });
@@ -130,6 +132,29 @@ describe("Clean up with options, Shape", () => {
     const lone = canvas({ model: { atoms: [...chain.atoms, { id: 900, x: 0, y: 0, r: 0.9, el: "Na", charge: 1 }], bonds: chain.bonds } });
     await cleanUp(lone.store, null, wide);
     expect(at(lone.store.getState().model, 900)).toMatchObject({ x: 0, y: 0 });
+  }, 120000);
+
+  it("says that gramicidin S, a third wider than high, does not fold to a square, nor wide after it, and draws it as it comes", async () => {
+    const m = placed(GRAMICIDIN_S);
+    const plain = await cleaned(m);
+    expect(ratio(plain)).toBeGreaterThan(1.25);
+    expect(ratio(plain)).toBeLessThan(1.4);
+    // (as it was read, drawn as it comes; and again on that drawing, which stays: said each time, about its atoms)
+    for (const from of [m, plain]) {
+      const { store, doc } = canvas({ model: from });
+      for (const shape of ["wide", "square"] as const) {
+        const why = await cleanUp(store, null, asked({ shape })).then(() => null, (e: unknown) => e);
+        expect(why, shape).toBeInstanceOf(NotAllAsAsked);
+        expect((why as NotAllAsAsked).message, shape).toBe("This structure does not fold to that shape.");
+        expect(new Set((why as NotAllAsAsked).atoms).size, shape).toBe(m.atoms.length);
+        expect(same(apart(plain, store.getState().model)), shape).toBe(true);
+      }
+      doc.undo();
+    }
+    // (turned a quarter it is higher than wide: made, and nothing said; benzene is about square, and tetracene wide)
+    expect(ratio(await cleaned(m, asked({ shape: "tall" })))).toBeLessThan(0.8);
+    await cleaned(placed("c1ccccc1"), asked({ shape: "square" }));
+    await cleaned(placed("c1ccc2cc3cc4ccccc4cc3cc2c1"), asked({ shape: "wide" }));
   }, 120000);
 
   it("keeps the way round picked besides: a bond level or upright lies so; As it lies keeps the rings a quarter round; neither is turned out of it to fit", async () => {

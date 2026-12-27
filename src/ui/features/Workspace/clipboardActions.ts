@@ -14,7 +14,7 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
-import { middleWhy, smilesToCopy } from "./chem/drawnSmiles";
+import { metalsWhy, middleWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { useNotices } from "../../notices";
@@ -335,7 +335,8 @@ export function useClipboardActions(
       const doc = documentOf(store);
       const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
       const { signal } = mine.making;
-      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut)
+      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut - one line a paste, however often a
+      //  layout begins: toluene, tried as a SMILES, then laid out by its name)
       let laid: (() => void) | undefined;
       const made = () => {
         mine.begun?.end();
@@ -357,7 +358,7 @@ export function useClipboardActions(
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         under.current.push(mine);
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid = laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
+        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
         // (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile)
         if (found && !signal.aborted) {
           await new Promise<void>((go) => {
@@ -475,7 +476,8 @@ export function useClipboardActions(
             return;
           }
           // (nor has a bond to some one of several atoms, or to the middle of a ring that no metal is on: chem/etaLines)
-          const middle = middleWhy(p);
+          // (nor has a label whose formula does not say which ligands hold its metals together, Pd2(dba)3: chem/drawnSmiles)
+          const middle = metalsWhy(p) ?? middleWhy(p);
           if (middle) {
             onError(`Copy as SMILES: ${middle}.`);
             return;

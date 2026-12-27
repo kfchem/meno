@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import { storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
+import { drawnWritten, metalsWhy } from "./chem/drawnSmiles";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { identityText, type IdentityInput } from "../../../lib/chem/identity";
@@ -64,6 +65,39 @@ describe("Copy as SMILES on a metal whose ligands are not stated", () => {
     await act(async () => void (await clip.copySmiles()));
     expect(said).toEqual(["Copy as SMILES: LnPd: its ligands are not stated."]);
     expect((await readClipboard(["text"]))?.text).toBe("CCO");
+  });
+});
+
+describe("Copy as SMILES on a label whose formula does not say what holds its metals together", () => {
+  const copied = async (atoms: { el: string; x: number }[]) => {
+    const { store, said, clip } = await mounted();
+    await writeClipboard([{ flavor: "text", text: "CCO" }]);
+    const model = { atoms: atoms.map((a, i) => ({ id: i + 1, y: 0, ...a })), bonds: [] };
+    store.setState({ model, fullModel: model, sel: { atoms: new Set(model.atoms.map((a) => a.id)), bonds: new Set() } } as never);
+    await act(async () => void (await clip.copySmiles()));
+    return { said, text: (await readClipboard(["text"]))?.text };
+  };
+
+  it("says so, and writes no compound in pieces in its place: Pd2(dba)3, alone and beside a compound", async () => {
+    const why = "Copy as SMILES: the formula Pd2(dba)3 does not say which ligands hold its metals together.";
+    expect(await copied([{ el: "Pd2(dba)3", x: 0 }])).toEqual({ said: [why], text: "CCO" });
+    expect(await copied([{ el: "Br", x: 0 }, { el: "Pd2(dba)3", x: 6 }])).toEqual({ said: [why], text: "CCO" });
+  });
+
+  it("has none anywhere a drawing's SMILES is written, and why is said there; two such are named both", () => {
+    const at = (id: number, el: string) => ({ id, el, x: 6 * id, y: 0, r: 0.9 });
+    expect(drawnWritten({ atoms: [at(1, "Pd2(dba)3")], bonds: [] })).toMatchObject({ smiles: "", why: "the formula Pd2(dba)3 does not say which ligands hold its metals together" });
+    expect(metalsWhy({ atoms: [at(1, "Pd2(dba)3"), at(2, "Pt2(dba)3"), at(3, "Pd2(dba)3")], bonds: [] })).toBe("the formulas Pd2(dba)3, Pt2(dba)3 do not say which ligands hold their metals together");
+    expect(metalsWhy({ atoms: [at(1, "K2CO3"), at(2, "Pd"), at(3, "THF")], bonds: [] })).toBeNull();
+  });
+
+  it("writes one whose metals are held as is known: a Pd(PPh3)4, a dimer of one metal's halides", async () => {
+    for (const el of ["Pd(PPh3)4", "[Ir(cod)Cl]2"]) {
+      const { said, text } = await copied([{ el, x: 0 }]);
+      expect(said.filter((s) => /does not say/.test(s)), el).toEqual([]);
+      expect(text, el).toMatch(el === "Pd(PPh3)4" ? /Pd/ : /Ir.*Ir/);
+      expect(text).not.toMatch(/\./);
+    }
   });
 });
 

@@ -68,7 +68,7 @@ import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 import { ionsBeside, setsTogether } from "./ionsBeside";
 import { clearOfEachOther, type Stood } from "./keptClear";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
-import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
+import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
 
 export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
 
@@ -535,8 +535,9 @@ export type From = ({ kind: "drawn"; ids: FreeIds } | { kind: "new"; ids?: undef
  * document `drawnOutAsJudged`; none written back as it was), the groups written by name (`labels`; none where they are drawn out), the
  * structure as it was laid out (`part`, those labels drawn out and these written), and the edits that lay it out (`change`, of `part`).
  * `stayed`: asked to write or draw out every group, those it left as they were for what is tied to them or put on them (./tiedTo).
+ * `unfolded`: a shape asked for, it is drawn as it comes, no nearer that shape (./toShape `cameNoNearer`).
  */
-export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; part: Model; change: Relayout; stayed?: readonly Stayed[] };
+export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; part: Model; change: Relayout; stayed?: readonly Stayed[]; unfolded?: boolean };
 
 /**
  * A label on the drawing a Clean-up drew out to judge it: the label's atom as it was (`atom`), the first id its group's atoms and bonds
@@ -852,10 +853,16 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   ];
   const wayRound = options.wayRound === "asItLies" || named ? options.wayRound : "standard";
   const ratio = ratioAsked(options.shape);
-  const turned = (done: Cleaned): Cleaned => ({ ...(ratio ? done : wayRoundOf(m, done, wayRound)), ...(stayed.length ? { stayed } : {}) });
+  const turned = (done: Cleaned): Cleaned => ({ ...(ratio ? done : wayRoundOf(m, done, wayRound)), ...(stayed.length ? { stayed } : {}), ...(unfolded ? { unfolded } : {}) });
   // (and, a shape asked for, the drawing so made folded toward it, the way round asked for its frame: chem/toShape. One asked flat that has
-  //  no flat drawing is folded no further: `takenOn` says so)
-  const shaped = async (t: Trial): Promise<Trial> => (ratio && !t.laid.notFlat ? { ...t, laid: await laidToShape(m, t, ratio, wayRound, signal) } : t);
+  //  no flat drawing is folded no further: `takenOn` says so. One drawn as it comes, no nearer that shape: `unfolded`, said)
+  let unfolded = false;
+  const shaped = async (t: Trial): Promise<Trial> => {
+    if (!ratio || t.laid.notFlat) return t;
+    const laid = await laidToShape(m, t, ratio, wayRound, signal);
+    unfolded = cameNoNearer(t.laid, laid, ratio);
+    return { ...t, laid };
+  };
   const placed = from.kind === "new";
   const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   // (some of a complex's groups by name, and no other: laid out so, once - one of them a label of the drawing's as it was, that label)
@@ -1721,13 +1728,15 @@ export async function cleanUp(
   // (and what else was asked of a structure whose skeleton stays as it lies: said too)
   const skeletons = wholes.flatMap((part, i) => (laid[i] && skeletonAsked(part, options) ? part.atoms.map((a) => a.id) : []));
   const unshaped = ratio ? laid.flatMap((c, i) => (c && alike?.changes[i] && shapeLostBy(c.part, c.change, alike.changes[i]!, ratio) ? c.part.atoms.map((a) => a.id) : [])) : [];
-  const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, skeletons.length ? SKELETON_KEPT : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
+  // (a structure drawn as it comes, no nearer the shape asked for: said, not left to be found out)
+  const unfolded = cleaned.flatMap((c) => (c.unfolded ? c.part.atoms.map((a) => a.id) : []));
+  const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, unfolded.length ? NOT_SHAPED : undefined, skeletons.length ? SKELETON_KEPT : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
   if (named.length) throw new CleanUpRefused(named, all.length - edited, also || undefined);
   if (also) {
     // (about their atoms that are on the page: a smaller label written inside a group that stays - t-Bu on the Si of a silyl ether - has
     //  taken the others in, and a line about an atom that is gone is not shown: utils/tiedSaying)
     const there = new Set(store.getState().model.atoms.map((a) => a.id));
-    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...skeletons, ...stayed.flatMap((s) => s.atoms)].map(onPage).filter((id) => there.has(id)));
+    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...unfolded, ...skeletons, ...stayed.flatMap((s) => s.atoms)].map(onPage).filter((id) => there.has(id)));
   }
 }
 

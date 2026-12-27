@@ -848,7 +848,7 @@ describe("a set's menu", () => {
 });
 
 describe("an arrow's menu and its atom map", () => {
-  const arrowMenu = (atomMap?: object) =>
+  const arrowMenu = (atomMap?: object, own: object = {}) =>
     menu(target({ kind: "arrow", id: 1 }), {
       arrow: {
         kind: null,
@@ -862,8 +862,16 @@ describe("an arrow's menu and its atom map", () => {
         weight: "regular",
         setWeight: none,
         ...(atomMap ? { atomMap } : {}),
+        ...own,
       } as never,
     });
+  it("puts text over it by a row beside the head and the step it can have", () => {
+    const own = { onAddHead: none, onAddStep: none, onAddText: none };
+    const { listed } = arrowMenu(undefined, own);
+    const at = listed.indexOf("Add a head");
+    expect(listed.slice(at, at + 3)).toEqual(["Add a head", "Add a reaction step", "Add text"]);
+  });
+
   const map = (over: object = {}) => ({ standing: "none", shown: false, maps: 0, chosen: 0, onMake: none, onShow: none, onOther: none, onExport: none, ...over });
 
   it("makes the map of an arrow that means a reaction, and has none for one that does not", () => {

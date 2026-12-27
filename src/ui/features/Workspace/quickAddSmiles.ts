@@ -84,6 +84,12 @@ export type TemplateReading = { typed: string; as: "template"; id: string; name:
 /** A part of a PDB entry on the page named in the field (utils/entryTyped): what it is called - HIS 57 (A), Chain B - and its residues. */
 export type PartReading = { typed: string; as: "part"; name: string; residues: readonly number[] };
 
+/** The text itself, set as words: over the arrow the field is for (`over`), or where it is aimed (utils/wordsTyped). */
+export type WordsReading = { typed: string; as: "words"; over: boolean };
+
+/** What the field does with a text as words: read beside what else it is (`others`) - and whether they come before that (`first`) - and, on Enter, set on the page (utils/wordsTyped `wordsTyped`). */
+export type WordsTyped = { read: (text: string, others: readonly FieldReading[]) => { reading: WordsReading; first: boolean } | null; draw: (r: WordsReading) => void };
+
 /** What the field does with a template's name typed in it: read - and whether it is written as the name is, in its capitals (`exact`) - and, on Enter, put down whole as it was laid (utils/quickAddSmiles `templateTyped`). */
 export type TemplateTyped = { read: (text: string) => { reading: TemplateReading; exact: boolean } | null; draw: (r: TemplateReading) => void };
 
@@ -103,7 +109,7 @@ export type PartTyped = { read: (text: string) => { readings: PartReading[]; fir
  * TNT are names to nearly all who type them.
  */
 export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number; first: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part") || lookable ? readings : [];
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words") || lookable ? readings : [];
   const named = lookable && offered.every((r) => r.as === "peptide" && r.letters);
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : 0 };
 }
@@ -124,8 +130,8 @@ export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm }
 /** What the field's text reads as that goes where the field is aimed: a structure, by the one reader of them (chem/resolve), or an orbital. */
 export type GroupReading = Reading | OrbitalReading;
 
-/** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected. */
-export type FieldReading = GroupReading | TemplateReading | PartReading;
+/** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected; or words, set as they are. */
+export type FieldReading = GroupReading | TemplateReading | PartReading | WordsReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -151,8 +157,19 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
  *
  * A part of an entry (`parts`) comes first where the entry is what the field is aimed at, else last; a text that names one is never refused.
+ *
+ * Words (`words`): over an arrow any text is that arrow's words, first - but after a SMILES that is nothing else, a step to put in there -
+ * with what else it is beside it; at a point, a text that is plainly no structure (rt, 10%, reflux). Never refused.
  */
-export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped, parts?: PartTyped): FieldRead {
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped, parts?: PartTyped, words?: WordsTyped): FieldRead {
+  const read = structuresOrParts(text, named, typed, templates, parts);
+  const w = words?.read(text, read.readings) ?? null;
+  if (!w) return read;
+  return { readings: w.first ? [w.reading, ...read.readings] : [...read.readings, w.reading], group: read.refused ? null : read.group, refused: null };
+}
+
+/** `fieldReadings` of what is no words: what would be drawn, and a part of an entry. */
+function structuresOrParts(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped, parts?: PartTyped): FieldRead {
   const others = drawnReadings(text, named, typed, templates);
   const { readings: of, first } = parts?.read(text) ?? { readings: [], first: false };
   if (!of.length) return others;
@@ -205,8 +222,8 @@ function refusedAs(r: GroupReading, typed: GroupTyped): Refused | null {
   return { head, headIsFormula, why };
 }
 
-/** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, sets the text as words, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "words" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -220,6 +237,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
+  if (r?.as === "words") return "words";
   if (r?.as === "ring" && r !== group) return "spiro";
   if (r?.as === "peptide") return "peptide";
   // (a group beside the first, joined where that would be; a molecule is attached by none of its atoms)
@@ -255,8 +273,9 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
 /** The longest line of a peptide written out in its chip, in characters. */
 const LINE_SHOWN = 24;
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; one the atom is itself in, its name alone; a template, the name it was given and its formula; a part of an entry, its name. */
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; one the atom is itself in, its name alone; a template, the name it was given and its formula; a part of an entry, its name; words, that they are text, and where they go. */
 export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
+  if (r.as === "words") return { head: r.over ? "Text over the arrow" : "Text", headIsFormula: false, formula: null };
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };

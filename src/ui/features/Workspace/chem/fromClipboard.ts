@@ -32,7 +32,8 @@ import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
  * Null when there is nothing that reads as a structure. A SMILES comes laid
  * out, the stereo it leaves open still to be asked (`Arrived.opens`); what
  * is worked out for it is dropped with `signal`, and `laying` told as its
- * layout begins.
+ * layout begins - more than once where a text tried as a SMILES is then
+ * laid out by its name (toluene): one thing being laid out all the same.
  */
 export async function structureOnClipboard(style?: DrawingStyle, signal?: AbortSignal, laying?: () => void): Promise<(Drawn & Partial<Arrived>) | null> {
   return structureIn(readClipboard, true, style, signal, laying);

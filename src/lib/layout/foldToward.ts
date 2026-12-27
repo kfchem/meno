@@ -134,13 +134,32 @@ export function inSpace(laid: Layout2D): boolean {
 /** An outline, never thinner than a bond is long: a chain of two atoms has a height. */
 const thick = (o: { w: number; h: number }) => ({ w: Math.max(o.w, 1), h: Math.max(o.h, 1) });
 
+/** How far an outline is from the shape asked for: the logarithm of how many times too wide, or too high, it is. */
+const offBy = (o: { w: number; h: number }, asked: ShapeAsked) => Math.abs(ln((o.w * asked.h) / (o.h * asked.w)));
+
+/** The outline of atoms where they lie. */
+const outlineOf = (at: readonly Point[]) => {
+  const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+  return thick({ w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+};
+
+/**
+ * Whether a drawing (`now`, in bonds) came no nearer the shape asked for than it was (`was`) and is not that shape to look at: neither
+ * about it, nor, asked wide or high, so far that way already - gramicidin S, a third wider than high, asked square, and asked wide. Not
+ * benzene asked square, nor tetracene, longer still, asked wide.
+ */
+export function shapeMissed(was: readonly Point[], now: readonly Point[], asked: ShapeAsked): boolean {
+  const o = outlineOf(now);
+  const off = offBy(o, asked);
+  if (off <= AT_IT || off < offBy(outlineOf(was), asked) - 1e-6) return false;
+  const way = Math.sign(asked.w - asked.h);
+  const beyond = ln((o.w * asked.h) / (o.h * asked.w)) * way > 0;
+  return !(ln(o.w / o.h) * way > AT_IT && (off <= THERE || beyond));
+}
+
 /** Whether atoms set anew (`now`, in bonds) have lost the shape asked for that they had, or were nearer to (`was`): *Reaction*, *Alike across the arrow*, with *Shape*. */
 export function shapeLost(was: readonly Point[], now: readonly Point[], asked: ShapeAsked): boolean {
-  const off = (at: readonly Point[]) => {
-    const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
-    const o = thick({ w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
-    return Math.abs(ln((o.w * asked.h) / (o.h * asked.w)));
-  };
+  const off = (at: readonly Point[]) => offBy(outlineOf(at), asked);
   return off(now) > Math.max(THERE, off(was) + NEARER);
 }
 
