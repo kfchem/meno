@@ -713,6 +713,8 @@ export default function PartMenu({
     onStraighten?: () => void;
     /** One more step put in at it: a copy of its starting material past it, with an arrow on from there (utils/stepPutIn); where it has one. */
     onAddStep?: () => void;
+    /** Words over it, the caret in them. */
+    onAddText?: () => void;
     /**
      * Its scheme's compounds numbered in reading order, under each (docs/EDITOR-2D.md, *Numbering a scheme's compounds*): the
      * number they start at now - the lowest of the scheme's numbers, or 1 - and numbered from the one given; where a compound is
@@ -1378,6 +1380,7 @@ export default function PartMenu({
           ...(arrow?.onRemoveHead ? [{ name: "Remove this head", keys: arrow.onRemoveHead.byKey ? deleteKey : "", run: arrow.onRemoveHead.run }] : []),
           ...(arrow?.onAddHead ? [{ name: "Add a head", keys: "", run: arrow.onAddHead }] : []),
           ...(arrow?.onAddStep ? [{ name: "Add a reaction step", keys: "", run: arrow.onAddStep }] : []),
+          ...(arrow?.onAddText ? [{ name: "Add text", keys: "", run: arrow.onAddText }] : []),
           // (what it is - its kind, its heads, its line's weight - each one row the choices ease open under; dashed or not; straight again)
           ...(arrow
             ? [
@@ -1608,6 +1611,8 @@ export default function PartMenu({
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
           ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
+          // (what it holds on the page written, or a picture of it - as the menus of what lies in it have it)
+          ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
           ...(keepInFile ? [{ name: "Don't keep in the file", keys: "", run: () => keepInFile.set(!keepInFile.kept), checked: !keepInFile.kept, divider: true }] : []),

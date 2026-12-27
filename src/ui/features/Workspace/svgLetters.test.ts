@@ -184,6 +184,21 @@ describe("a picture made a bitmap has its letters drawn, not text", () => {
     expect(letters.paint).toMatch(/stroke="none"$/);
   });
 
+  it("half a letter - an emoji cut in two - is in no picture of a page: the replacement character stands for it in a file's text, nothing where letters are drawn, and every other letter is there", () => {
+    const page = (text: string): Page => ({ atoms: [], bonds: [], captions: [{ id: 8, x: 2, y: 3, text }] });
+    for (const cut of ["\uD83D", "\uDE00"]) {
+      const words = page(`82${cut} %`);
+      for (const as of [false, true, "drawn"] as const) {
+        const svg = drawingSvg(words, aromatic, meno, as);
+        // (UTF-8 has no half: this throws where one is left, as writing the file would lose it)
+        expect(() => encodeURIComponent(svg), String(as)).not.toThrow();
+        expect([...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]), String(as)).toEqual(as === "drawn" ? [] : ["82\uFFFD %"]);
+      }
+      const outlines = (text: string) => shapes(drawingSvg(page(text), aromatic, meno, "drawn")).reduce((n, { d }) => n + glyphs(d), 0);
+      expect(outlines(`82${cut} %`)).toBe(outlines("82 %"));
+    }
+  });
+
   it("leaves words with a letter no typeface has - an emoji - as text, whole, for the computer's own, and carries no typeface for them", () => {
     const page = scheme({ over: "stir \u{1F9EA} \u6C34", under: "rt" });
     const svg = drawingSvg(page, aromatic, meno, "drawn");

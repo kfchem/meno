@@ -2506,6 +2506,8 @@ export type EditorState = {
     aim?: FieldAim;
     /** Opened by Space pressed twice with the pointer over a reaction arrow's line, there: a whole compound typed in its field is a step put into the scheme at that point (utils/stepPutIn), wherever the field stands. */
     over?: { x: number; y: number };
+    /** And the arrow words typed in it go over: the one selected alone, or the one the pointer is on (utils/wordsTyped `arrowAimed`). */
+    arrow?: number;
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;

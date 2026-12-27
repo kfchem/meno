@@ -1,4 +1,10 @@
+import * as ownMath from "../../../../lib/ownMath";
+import { throughEnd } from "./ringBySize";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
+
+/** An atom and a bond as a new bond out of the atom is placed by them: with what they are, where that is known. */
+type AtomAt = { id: number; x: number; y: number; el?: string; abbrev?: unknown; charge?: number };
+type BondAt = { id?: number; a: number; b: number; order?: number };
 
 /**
  * Calculate the position for a new bond when double-clicking an atom.
@@ -163,29 +169,46 @@ export function calculateNewBondPosition(
 }
 
 /**
+ * Where a new bond of the order `order` ends out of atom `id`, an end atom drawn straight through once it has it - a triple bond's end, an
+ * allene's middle, gold (./ringBySize `throughEnd`, the rule a group typed goes by): on along its one bond, `length` long. Null for any
+ * other atom, and where an atom is there already.
+ */
+export function straightOn(atoms: readonly AtomAt[], bonds: readonly BondAt[], id: number, length: number, order = 1): { x: number; y: number } | null {
+  const own = bonds.filter((b) => b.a === id || b.b === id);
+  const base = atoms.find((a) => a.id === id);
+  const from = own.length === 1 && atoms.find((a) => a.id === (own[0].a === id ? own[0].b : own[0].a));
+  if (!base || !from || !throughEnd({ bonds: own as (BondAt & { id: number })[] }, base, order)) return null;
+  const long = ownMath.hypot(base.x - from.x, base.y - from.y);
+  if (long < 1e-9) return null;
+  const end = { x: base.x + (length * (base.x - from.x)) / long, y: base.y + (length * (base.y - from.y)) / long };
+  return taken(atoms, id, end, length) ? null : end;
+}
+
+/** Whether another atom than `id` stands where a new bond `length` long would end. */
+const taken = (atoms: readonly AtomAt[], id: number, end: { x: number; y: number }, length: number) =>
+  atoms.some((a) => a.id !== id && Math.hypot(a.x - end.x, a.y - end.y) < 0.3 * length);
+
+/**
  * Where one bond out of atom `id` ends, drawn where there is room - as a double-click on the atom draws it
  * (`calculateNewBondPosition`, from its neighbours, `toward` the pointer where it has none), as long as the bonds of its
  * structure are shown (`length`). Null where there is no such atom.
  *
  * Out of an atom of a ring it goes into the widest room its rings leave at the atom, on its bisector, as Clean-up places a ring
  * atom's group - never into a ring while there is room outside (./ringsByHand `roomOutsideRings`): the H at a ring fusion, a group
- * on a cyclopropane's or an aziridine's corner. Where an atom is already there, or every room lies in a ring, as before.
+ * on a cyclopropane's or an aziridine's corner. Out of an end atom drawn straight through once it has it (`straightOn`), a bond of
+ * the order `order`, on along its one bond. Where an atom is already there, or every room lies in a ring, as before.
  */
-export function newBondFrom(
-  atoms: readonly { id: number; x: number; y: number }[],
-  bonds: readonly { a: number; b: number }[],
-  id: number,
-  toward: { x: number; y: number },
-  length: number,
-): { x: number; y: number } | null {
+export function newBondFrom(atoms: readonly AtomAt[], bonds: readonly BondAt[], id: number, toward: { x: number; y: number }, length: number, order = 1): { x: number; y: number } | null {
   const base = atoms.find((a) => a.id === id);
   if (!base) return null;
   const room = roomOutsideRings(ringGraph(atoms, bonds), id, toward);
   if (room != null) {
     const end = { x: base.x + length * Math.cos(room), y: base.y + length * Math.sin(room) };
-    if (!atoms.some((a) => a.id !== id && Math.hypot(a.x - end.x, a.y - end.y) < 0.3 * length)) return end;
+    if (!taken(atoms, id, end, length)) return end;
   }
+  const on = straightOn(atoms, bonds, id, length, order);
+  if (on) return on;
   const at = new Map(atoms.map((a) => [a.id, a]));
-  const neighbors = bonds.flatMap((b) => (b.a === id ? [at.get(b.b)] : b.b === id ? [at.get(b.a)] : [])).filter((p): p is (typeof atoms)[number] => !!p);
+  const neighbors = bonds.flatMap((b) => (b.a === id ? [at.get(b.b)] : b.b === id ? [at.get(b.a)] : [])).filter((p): p is AtomAt => !!p);
   return calculateNewBondPosition(base, neighbors, [...atoms], toward, length);
 }

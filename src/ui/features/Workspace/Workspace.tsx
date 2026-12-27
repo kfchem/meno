@@ -279,7 +279,7 @@ import { coordinateMolecules } from "./utils/coordinates";
 import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figures";
-import { useNotices } from "../../notices";
+import { sayOfWorkspace } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, onlyAdded, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
@@ -292,6 +292,7 @@ import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
+import { justOver, wordsTyped } from "./utils/wordsTyped";
 import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -608,9 +609,9 @@ function WorkspaceContent({
       await compoundsAsked(store.getState(), of);
       store.getState().numberCompounds(of, from);
       const said = notNumberedInScheme(store.getState(), of);
-      if (said) useNotices.getState().show({ id: "number-compounds", title: "Number compounds", text: said });
+      if (said) sayOfWorkspace({ id: "number-compounds", title: "Number compounds", text: said }, tabId);
     },
-    [store],
+    [store, tabId],
   );
   /** The numbers in words that read as the compounds `of` and are not tied, for the line under *Number compounds* (utils/numbersFound): none, no line. */
   const numbersOffered = (of: Numbered): { found?: NumbersOffered } => {
@@ -800,7 +801,7 @@ function WorkspaceContent({
   const searching3d = useRef<(() => void) | null>(null);
   // A drawn reaction's atom map, made off the drawing's thread - said
   // meanwhile, and stoppable - and kept on its arrow (chem/useAtomMaps)
-  const atomMaps = useAtomMaps(store, setChemError, sayAbout, sayAboutMolecule);
+  const atomMaps = useAtomMaps(store, setChemError, sayAbout, sayAboutMolecule, tabId);
   // a molecule's bond orders sought from its shape as it comes in, where they
   // are unknown; and those given from a SMILES, asked for on its ligand
   useBondOrders();
@@ -1046,10 +1047,10 @@ function WorkspaceContent({
         return;
       }
       setChemError(null);
-      if (bare.length) useNotices.getState().show({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) });
+      if (bare.length) sayOfWorkspace({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) }, tabId);
       // (a projection drawn as a conformation: its configuration is taken, the conformation is not - the maintainer's ruling)
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
-      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
+      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId);
       try {
         // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
         const chem = stereoAsked();
@@ -1071,7 +1072,7 @@ function WorkspaceContent({
         sayAbout(`No 3D structure could be made: ${e instanceof Error ? e.message : String(e)}`, blocks.flatMap((b) => b.atoms));
       }
     },
-    [store, build3d, sayAbout],
+    [store, build3d, sayAbout, tabId],
   );
   // A molecule in 3D made again from its drawing, which has changed since:
   // in its place, as one undo step
@@ -1361,6 +1362,8 @@ function WorkspaceContent({
     layingBegun,
     sayFailed,
     works,
+    tabId,
+    viewBox,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -2359,6 +2362,8 @@ function WorkspaceContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportAsk]);
 
+  // (a set: what it holds on the page; of a number or a table, or what a set holds off the page, there is nothing to write)
+  const setDraws = (taken: { part: Drawn } | null) => !!taken && draws(taken.part);
   // (a slide right-clicked: the selection it is among, where that draws anything - else, the slide alone being a frame, what lies on it)
   const exportOnSlide = (id: number | null | undefined) => {
     const st = store.getState();
@@ -2784,6 +2789,8 @@ function WorkspaceContent({
             onTemplate={templateTyped(store, quickAdd)}
             // (a residue, a chain or a ligand of a PDB entry by its name or its number: selected - utils/entryTyped `partTyped`)
             onPart={partTyped(store, quickAdd)}
+            // (words: over the arrow it was opened for, or - a text that is plainly no structure - where it is aimed: utils/wordsTyped)
+            onWords={wordsTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -3033,7 +3040,7 @@ function WorkspaceContent({
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
-                      .then((said) => said && useNotices.getState().show({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }))
+                      .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId))
                       .catch(() => {}) } : {}),
               // (a step a plugin does runs jobs, whose files the workspace's file keeps: workflow/keptJobs)
               ...(byOf(s) !== MENO.id ? { keepRaw: { kept: s.keepRaw !== false, set: (keep: boolean) => st.keepRawOutputs(s.id, keep) } } : {}),
@@ -3054,7 +3061,7 @@ function WorkspaceContent({
             return () => {
               const made = store.getState().repeatSteps(chosen);
               // (one that cannot be made round them: why, said where the page's notices are)
-              if (made && typeof made === "object") useNotices.getState().show({ id: "repeat-steps", title: "Repeat these steps", text: made.why });
+              if (made && typeof made === "object") sayOfWorkspace({ id: "repeat-steps", title: "Repeat these steps", text: made.why }, tabId);
             };
           })()}
           onSaveProcedure={(menu.kind === "step" || menu.kind === "set") && menu.id != null ? () => {
@@ -3821,7 +3828,7 @@ function WorkspaceContent({
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
           // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
-          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) ? () => {
+          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             if (taken) startExport(taken);
           } : undefined}
@@ -3867,6 +3874,8 @@ function WorkspaceContent({
               ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
               // (one more step in its scheme: a copy of its starting material, and room for it on the row - utils/stepPutIn)
               ...(stepPlace(st, a.id, menu.at)?.tail.length ? { onAddStep: () => addStep(store, a.id, menu.at) } : {}),
+              // (words over it, the caret in them: kept, they are this arrow's as any put down by it are - utils/wordsTyped)
+              onAddText: () => store.getState().setCaptionEdit({ id: null, at: justOver(a, menu.at) }),
               ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),

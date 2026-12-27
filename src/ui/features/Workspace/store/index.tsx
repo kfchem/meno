@@ -51,7 +51,7 @@ import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
 import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -397,7 +397,7 @@ export function connectStoreToDocument(
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
       return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
-    if (lost) useNotices.getState().show({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
   };
   sync();
   return doc.subscribe(sync);

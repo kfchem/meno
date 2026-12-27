@@ -178,7 +178,8 @@ export type PageDeps = {
 };
 
 /** The print document of a frame, and what was left out of it: the PDFs whose authors do not allow printing, by name; and the pictures whose image could not be had ("a picture", "2 films"). */
-export type PrintPage = { svg: string; refused: string[]; missing: string[] };
+/** `without`: the PDFs `refused` and the pictures `missing`, by id. */
+export type PrintPage = { svg: string; refused: string[]; missing: string[]; without: number[] };
 
 /** The resolution molecules in 3D are drawn at for the printer, in dots an inch (lib/pdf/print `PRINT_DPI`). */
 export const PAPER_DPI = 300;
@@ -194,10 +195,12 @@ export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y
   const laid: { level: number; it: Laid | string }[] = [];
   const refused: string[] = [];
   const missing: Name[] = [];
+  const without: number[] = [];
   for (const p of contents.pdfs) {
     const allowed = await deps.allowed(p.sha256);
     if (allowed === "no") {
       refused.push(p.name);
+      without.push(p.id);
       continue;
     }
     for (const { page, sheet } of pagesShown(p, f)) {
@@ -207,11 +210,13 @@ export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y
   }
   for (const p of contents.pictures) {
     const had = await deps.picture(p);
-    if (!had) missing.push(p.media === "video/mp4" ? ["a film", "films"] : ["a picture", "pictures"]);
-    else laid.push({ level: levelOf(p), it: { href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn } });
+    if (!had) {
+      missing.push(p.media === "video/mp4" ? ["a film", "films"] : ["a picture", "pictures"]);
+      without.push(p.id);
+    } else laid.push({ level: levelOf(p), it: { href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn } });
   }
   for (const { level, svg } of contents.part ? await deps.drawing(contents.part, dpi) : []) laid.push({ level, it: svg });
   // (on a level, as they were put here: PDFs, pictures, the drawing - a sort that keeps that)
   laid.sort((a, b) => a.level - b.level);
-  return { svg: paperSvg(f, laid.map((l) => l.it), size), refused, missing: named(missing) };
+  return { svg: paperSvg(f, laid.map((l) => l.it), size), refused, missing: named(missing), without };
 }

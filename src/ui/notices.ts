@@ -58,6 +58,14 @@ export const useNotices = create<Notices>((set, get) => ({
   },
 }));
 
+/**
+ * A notice about a workspace, by its `tab`: where none is given - what the page in front does as it is asked - the one in front. Shown with
+ * that workspace alone, gone as it is closed; and no other's of the same `id` takes its place, nor it another's.
+ */
+export function sayOfWorkspace(n: Omit<Notice, "of">, tab: string | null | undefined = useNotices.getState().front): void {
+  useNotices.getState().show(tab ? { ...n, id: `${n.id} ${tab}`, of: tab } : n);
+}
+
 usePresentingWindow.subscribe((s, was) => {
   if (s.on || !was.on) return;
   for (const n of held.splice(0)) useNotices.getState().show(n);

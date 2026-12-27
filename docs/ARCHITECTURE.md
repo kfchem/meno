@@ -2470,7 +2470,13 @@ to be able to work with nothing going out at all.
   `CornerPill`, whose width eases as its words change: `PillWords`) - over it the notices and the network's cards, 8 px apart,
   each moving along as one under it comes or goes. A notice about one
   workspace (`ui/notices.ts` `of`, its tab) is shown while that is in
-  front, and gone as it is closed. *Two kinds of notice*: what only tells -
+  front, and gone as it is closed. What a workspace's page says is said of
+  it (`sayOfWorkspace`): of the one in front as it is asked, and what comes
+  later - an atom map, a file written - of the one it was asked in,
+  whichever is in front by then; another's of the same kind stands beside it.
+  *Not in the print*, which stays, goes with what it speaks of too: once the
+  frame is gone, or none of what was left out is on it any more
+  (`Workspace/presenting/notInSaid`). *Two kinds of notice*: what only tells -
   what was done, what was left as it is and why - has the mark of
   information and goes by itself after 9 s (`NOTICE_MS`), as the corner's
   do, unless it `stays`; what went wrong, or is to be looked at, is said in the

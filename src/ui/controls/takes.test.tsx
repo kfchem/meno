@@ -1,17 +1,24 @@
 import { container, FakeNode } from "../../test/fakeDom";
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MotionGlobalConfig } from "motion/react";
 import CornersCard from "../features/Workspace/CornersCard";
+import MeasureField from "../features/Workspace/components/MeasureField";
+import { ColourFields } from "../features/SettingsPanel/ColourSettings";
+import { Numeric } from "../features/StyleEditor/StyleEditor";
+import { PageNumber } from "../features/Workspace/TextColumn";
+import { readerOf } from "../features/Workspace/components/pdfColumnReader";
+import { createWorkspaceDocument } from "../features/Workspace/document";
+import { EditorProvider, storeOf } from "../features/Workspace/store";
 import NumberField from "./NumberField";
 import { takesSaid } from "./number";
 
 // What a number field takes, said under it as long as its edge says that it refused what was typed (docs/LOOK.md, Controls).
 
 MotionGlobalConfig.skipAnimations = true;
-Object.assign(FakeNode.prototype, { getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) });
+Object.assign(FakeNode.prototype, { getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }), select: () => undefined });
 const roots: Root[] = [];
 beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", () => 0);
@@ -24,17 +31,30 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-type Handlers = { onChange: (e: unknown) => void; onKeyDown: (e: unknown) => void };
+type Handlers = { onChange: (e: unknown) => void; onKeyDown: (e: unknown) => void; onBlur: () => void; onFocus: () => void };
 const props = (el: FakeNode) => Object.entries(el).find(([k]) => k.startsWith("__reactProps$"))![1] as Handlers;
-async function mounted(what: React.ReactElement) {
+/** What is mounted, and its field - the one said `of`, or its first. */
+async function mounted(what: React.ReactElement, of?: string) {
   const at = container();
   const root = createRoot(at as unknown as Element);
   roots.push(root);
   await act(async () => root.render(what));
-  const field = () => at.all("input")[0];
+  const field = () => at.all("input").find((x) => !of || x.getAttribute("aria-label") === of)!;
   return {
+    click: () => act(async () => (Object.entries(at.all("button")[0]).find(([k]) => k.startsWith("__reactProps$"))![1] as { onClick: () => void }).onClick()),
+    text: () => (props(field()) as unknown as { value: string }).value,
+    focus: () => act(async () => props(field()).onFocus()),
+    /** Any of its fields given the keys, as what they stand in is told. */
+    focusWithin: () =>
+      act(async () => {
+        for (let x: FakeNode | null = field(); x; x = x.parentNode as FakeNode | null) {
+          const p = Object.entries(x).find(([k]) => k.startsWith("__reactProps$"))?.[1] as { onFocus?: () => void } | undefined;
+          p?.onFocus?.();
+        }
+      }),
+    leave: () => act(async () => props(field()).onBlur()),
     type: (text: string) => act(async () => props(field()).onChange({ target: { value: text } })),
-    enter: () => act(async () => props(field()).onKeyDown({ key: "Enter" })),
+    enter: () => act(async () => props(field()).onKeyDown({ key: "Enter", stopPropagation: () => undefined, target: { blur: () => undefined } })),
     red: () => /border-accel-accent/.test(String(field().getAttribute("class"))),
     said: () => (document.body as unknown as FakeNode).all("div").filter((d) => d.getAttribute("role") === "status").map((d) => d.textContent),
   };
@@ -73,6 +93,82 @@ describe("a number field that refuses", () => {
     expect([f.red(), f.said()]).toEqual([true, ["From 0 to 12.3"]]);
     await f.type("5");
     expect([f.red(), f.said()]).toEqual([false, []]);
+  });
+
+  it("in a style: goes back to the number before it was typed over, what was typed on the way taken back too; one it takes stays, a comma read", async () => {
+    let value = 14.4;
+    const Field = () => {
+      const [v, setV] = useState(value);
+      return <Numeric value={v} min={4} max={100} step={0.1} digits={1} label="Bond length" onChange={(n) => setV((value = n))} />;
+    };
+    const f = await mounted(<Field />, "Bond length");
+    await f.focus();
+    await f.type("50");
+    expect(value).toBe(50);
+    await f.type("500");
+    await f.leave();
+    expect([value, f.text(), f.red(), f.said()]).toEqual([14.4, "14.4", true, ["From 4 to 100"]]);
+    await f.focus();
+    await f.type("20,5");
+    await f.leave();
+    expect([value, f.text(), f.red(), f.said()]).toEqual([20.5, "20.5", false, []]);
+  });
+
+  it("in a colour's red, green or blue: the colour as it was", async () => {
+    let colour = "#c81428";
+    const Fields = () => {
+      const [c, setC] = useState(colour);
+      return <ColourFields colour={c} onChange={(x) => setC((colour = x))} />;
+    };
+    const at = await mounted(<Fields />, "Red");
+    await at.focusWithin();
+    await at.type("30");
+    expect(colour).toBe("#1e1428");
+    await at.type("300");
+    await at.leave();
+    expect([colour, at.text(), at.red(), at.said()]).toEqual(["#c81428", "200", true, ["A whole number from 0 to 255"]]);
+    await at.type("7");
+    await at.leave();
+    expect([colour, at.text(), at.red(), at.said()]).toEqual(["#071428", "7", false, []]);
+  });
+
+  it("over a measurement: open still, with the value it is; one that is a number is set", async () => {
+    const set: number[] = [];
+    let done = 0;
+    const f = await mounted(<MeasureField text={"1.54 \u00c5"} onSet={(v) => set.push(v)} onDone={() => done++} />);
+    await f.type("1.5.4");
+    await f.enter();
+    expect([set, done, f.text(), f.said()]).toEqual([[], 0, "1.54", ["A number"]]);
+    await f.type("1,60");
+    expect(f.said()).toEqual([]);
+    await f.enter();
+    expect(set).toEqual([1.6]);
+  });
+
+  it("for a page to go to: open still, with the page shown; one there is is gone to", async () => {
+    vi.useFakeTimers();
+    const doc = createWorkspaceDocument();
+    const went: number[] = [];
+    vi.spyOn(readerOf(storeOf(doc)), "goTo").mockImplementation((page) => void went.push(page));
+    const at = await mounted(
+      <EditorProvider tabId="t" document={doc}>
+        <PageNumber pages={12} over />
+      </EditorProvider>,
+    );
+    await at.click();
+    await act(async () => void vi.advanceTimersByTime(600));
+    await at.type("40");
+    await at.enter();
+    expect([went, at.text(), at.said()]).toEqual([[], "1", ["A whole number from 1 to 12"]]);
+    await at.type("0");
+    expect(at.said()).toEqual([]);
+    await at.enter();
+    expect([went, at.said()]).toEqual([[], ["A whole number from 1 to 12"]]);
+    await act(async () => void vi.advanceTimersByTime(1600));
+    expect(at.said()).toEqual([]);
+    await at.type("12");
+    await at.enter();
+    expect([went, at.said()]).toEqual([[11], []]);
   });
 
   it("has a line for every number's red edge in the app", () => {

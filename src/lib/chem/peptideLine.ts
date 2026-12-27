@@ -4,6 +4,7 @@
  *
  *   line = [end -] residue (- residue)* [- end], or cyclo( residue (- residue)* )
  *   residue = [D- | L-] [Me] symbol [( group )]
+ *   salt = line . [count] acid, or [count] acid . line (./peptideSalt)
  *
  * An end not written is H at the N and OH at the C=O. A group is any with one bond that ./abbreviations knows; on a side chain it
  * stands in place of an H (Ser(tBu), Lys(Boc)) or, on an acid, of its OH (Asp(OtBu)) - or is a line itself, on an acid by its N
@@ -13,6 +14,7 @@
 import { abbreviationOf, ENDS } from "./abbreviations";
 import { kekuleOrders } from "./kekulize";
 import { AMINO_ACID_LETTERS, residueAtoms, residueRead, residueSpelt, residueUnstated } from "./residueTable";
+import { acidBeside, saltOf } from "./peptideSalt";
 import { readSmiles, smilesWritten, type SmilesAtomOut, type SmilesBond } from "./smiles";
 import { movedAtom, movedBond } from "./structureBonds";
 
@@ -31,13 +33,30 @@ type Graph = { atoms: SmilesAtomOut[]; bonds: SmilesBond[] };
 /** A label given its case, as the place it is typed in does. */
 type Cased = (label: string) => string;
 
+/** The hyphens a page is printed with, as text copied out of a PDF has them - the hyphen, the one no line breaks at, the figure and the en dash, the minus -, each read as the one a keyboard types. */
+export const hyphened = (text: string): string => text.replace(/[\u2010-\u2013\u2212]/g, "-");
+
 /**
  * `text` as a line of residues; null where it is none: no residue among its parts, or a residue's symbol alone, which ./residueTable
- * reads. A line still being typed, its last hyphen with nothing after it, is read without that hyphen. `cased`: what gives a group typed
- * in small letters its case.
+ * reads. A line still being typed, its last hyphen with nothing after it, is read without that hyphen. With an acid written beside it, it
+ * is their salt (./peptideSalt). `cased`: what gives a group typed in small letters its case.
  */
 export function peptideRead(text: string, cased: Cased = (l) => l): PeptideRead | null {
-  const typed = text.trim().replace(/(?<=.)-$/, "");
+  const typed = hyphened(text.trim());
+  const acid = acidBeside(typed);
+  const own = acid && lineRead(acid.line, cased);
+  const read = own ?? lineRead(typed, cased);
+  if (!read || "problem" in read) return read;
+  const salt = own ? saltOf(read.graph, read.line, acid!) : null;
+  if (salt && "problem" in salt) return salt;
+  const { atoms, bonds } = (salt ?? read).graph;
+  const smiles = smilesWritten(atoms, bonds).text;
+  return { line: (salt ?? read).line, residues: read.residues, ...(read.ring ? { ring: true as const } : {}), smiles: salt ? `${smiles}.${salt.beside}` : smiles };
+}
+
+/** A line with no acid beside it, as its atoms and bonds (`peptideRead`). */
+function lineRead(text: string, cased: Cased): { graph: Graph; line: string; residues: number; ring: boolean } | { problem: string } | null {
+  const typed = text.replace(/(?<=.)-$/, "");
   const ring = /^cyclo\(-?(.*?)-?\)$/i.exec(typed);
   const parts = partsOf(ring ? ring[1] : typed);
   // (a word with a residue's letters in small ones - pro-drug - is no line got wrong)
@@ -47,7 +66,7 @@ export function peptideRead(text: string, cased: Cased = (l) => l): PeptideRead 
   const sure = ring || parts.some((p) => residueRead(p.name) || unstatedOf(p.name));
   try {
     const { graph, line, residues } = built(parts, ring ? "ring" : "whole", cased);
-    return { line: ring ? `cyclo(${line})` : line, residues, ...(ring ? { ring: true as const } : {}), smiles: smilesWritten(graph.atoms, graph.bonds).text };
+    return { graph, line: ring ? `cyclo(${line})` : line, residues, ring: !!ring };
   } catch (e) {
     if (!(e instanceof NotRead)) throw e;
     return sure ? { problem: e.message } : null;

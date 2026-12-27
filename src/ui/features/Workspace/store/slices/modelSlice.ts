@@ -1,6 +1,6 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
-import { useNotices } from "../../../../notices";
+import { sayOfWorkspace } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed, namesAtoms } from "../../utils/tiedCaptions";
 import { paperNumbered } from "../../utils/compoundNumbers";
@@ -29,6 +29,7 @@ import { isQuadruple } from "../../../../../lib/chem/perception/graph";
 import { gestureLabel } from "../../../../../lib/doc/stepWords";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { newBondFrom } from "../../utils/geometry";
+import { arrowsCleared } from "../../utils/arrowsClear";
 import { bondLengthFrom } from "../../utils/magnified";
 import { appearedNow } from "../../utils/appear";
 import type { DocumentStore } from "../../../../../lib/doc";
@@ -262,10 +263,11 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
 
 /** What a Clean-up puts on the page (`relayout`): laid out at true size - the places given are -, the labels it judged drawn out first, with the ids they took when it laid them out (utils/trueSize). */
 const relaid = (d: WorkspaceDocument, { change, labels, drawnOut }: ops.LaidAnew): WorkspaceDocument =>
-  editAtTrueSize(d, (t) => {
+  // (and the arrows beside what it laid out drawn back off it: utils/arrowsClear)
+  arrowsCleared(d, editAtTrueSize(d, (t) => {
     const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
     return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
-  });
+  }));
 
 /** What was made ready of it (`relayoutAhead`): the page it was made on, and the page with it. */
 const madeAhead = new WeakMap<ops.LaidAnew, { on: WorkspaceDocument; out: WorkspaceDocument }>();
@@ -289,7 +291,7 @@ function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d
   const made = done && madeWords(before, doc.getState().model);
   if (made) {
     const text = `${wordsSaid(made.label, made.as, { has: how === "charged" ? "this atom has" : "now has", on: how === "drawn" ? "a" : "this" })} ${UNDO[how]}`;
-    useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(made.as), text });
+    sayOfWorkspace({ id: "label-read-as-nothing", title: wordsHead(made.as), text });
   }
   return !!done;
 }
@@ -358,7 +360,7 @@ export const createModelSlice = (
     const placed = projectionBond(model, id);
     if (placed === "full") return null;
     if (placed) return get().addAtomBonded(id, placed.x, placed.y, "C", order);
-    const end = newBondFrom(model.atoms, model.bonds, id, toward, bondLengthFrom(model.atoms, id));
+    const end = newBondFrom(model.atoms, model.bonds, id, toward, bondLengthFrom(model.atoms, id), order);
     if (!end) return null;
     // (one gesture, one undo step: the atom and its bond together - or the bond alone, onto the atom it ends on)
     const near = get().findAtomNear(end.x, end.y, NOMINAL_BOND_LENGTH * 0.3, id);
@@ -468,7 +470,7 @@ export const createModelSlice = (
     const one = oneAtomOrBond(get());
     const turning = one == null ? taken : fragmentOf(model, one);
     const heldBy = turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
-    if (heldBy.length) useNotices.getState().show(notMade(heldBy, "turned over"));
+    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "turned over"));
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
@@ -601,7 +603,7 @@ export const createModelSlice = (
     const atom = done ? undefined : model.atoms.find((a) => a.id === id);
     if (!atom || (atom.x === x && atom.y === y)) return;
     const heldBy = heldFrom(model, ops.placeAtoms(doc.getState(), [{ id, x, y }, ...(along ?? [])]).model);
-    if (heldBy.length) useNotices.getState().show(notMade(heldBy, "moved there"));
+    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "moved there"));
   },
 
   setAtomNumbers: (of: Parameters<typeof ops.setAtomNumbers>[1], show: boolean, drawn: readonly number[] = []) => {
@@ -1313,10 +1315,10 @@ export const createModelSlice = (
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
     cutHere.forEach((was, i) => was && (was.now = startSlide + i));
-    if (without) useNotices.getState().show({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) });
+    if (without) sayOfWorkspace({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) });
     // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
     const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
-    if (cut) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
+    if (cut) sayOfWorkspace({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };
     const model = shownModel(get().fullModel, recordsShown);

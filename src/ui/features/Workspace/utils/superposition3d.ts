@@ -721,3 +721,69 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
   says.set(fit, { of, says: out });
   return out;
 }
+
+// --- balls that lie on each other ---------------------------------------------------
+
+/** Two balls of superposed structures nearer than this, in ångströms, lie on each other: drawn both, each cuts through the other in stripes, and neither is read. */
+export const ONE_BALL_A = 0.1;
+
+type Under = { of: readonly unknown[]; balls: Map<number, ReadonlySet<number>> };
+const unders = new WeakMap<object, Under>();
+
+/**
+ * The atoms of each structure of a superposition (`laid`, all of them, the first first), by id, whose ball is not drawn, one of the same
+ * element of a structure before it lying there (`ONE_BALL_A`) and drawn at least as large: of balls that coincide one is seen, always the
+ * first's, however they are turned. One of another element there is drawn as it is: that the two differ is to be seen. `radii`: how large
+ * each atom's ball is drawn, 0 one its look leaves out - the same list while nothing about it changes. `moves`: where each is drawn, as in a
+ * picture; none given, as they are laid.
+ */
+export function ballsUnder<M extends Laid>(laid: readonly M[], frames: Readonly<Record<number, number>>, radii: (m: M) => ArrayLike<number>, moves?: ReadonlyMap<number, RigidMove>): ReadonlyMap<number, ReadonlySet<number>> {
+  const of = laid.flatMap((m) => [m.atoms, m.frames, m.superposed, framed(m, frames[m.id]).at, radii(m)]);
+  const known = moves ? undefined : unders.get(laid[0].atoms);
+  if (known && known.of.length === of.length && known.of.every((x, i) => x === of[i])) return known.balls;
+  const by = moves ?? movesOf(laid, frames);
+  const balls = new Map<number, ReadonlySet<number>>();
+  // (those drawn, by the cell of space each is in)
+  const cells = new Map<string, { p: Point; el: string; r: number }[]>();
+  const cell = (v: number) => Math.floor(v / ONE_BALL_A);
+  for (const m of laid) {
+    const { xyz } = framed(m, frames[m.id]);
+    const [move, r] = [by.get(m.superposed!.n)!, radii(m)];
+    const under = new Set<number>();
+    const own: { p: Point; el: string; r: number }[] = [];
+    m.atoms.forEach(({ el }, i) => {
+      if (!(r[i] > 0)) return;
+      const p = carried(move, pointIn(m, xyz, i));
+      const [x, y, z] = [cell(p.x), cell(p.y), cell(p.z)];
+      for (let k = 0; k < 27; k++) {
+        const there = cells.get(`${x + (k % 3) - 1} ${y + (Math.floor(k / 3) % 3) - 1} ${z + Math.floor(k / 9) - 1}`);
+        if (there?.some((b) => b.el === el && b.r >= r[i] * (1 - 1e-6) && apart(b.p, p) <= ONE_BALL_A)) return void under.add(i);
+      }
+      own.push({ p, el, r: r[i] });
+    });
+    for (const b of own) {
+      const key = `${cell(b.p.x)} ${cell(b.p.y)} ${cell(b.p.z)}`;
+      const there = cells.get(key);
+      if (there) there.push(b);
+      else cells.set(key, [b]);
+    }
+    if (under.size) balls.set(m.id, under);
+  }
+  if (!moves) unders.set(laid[0].atoms, { of, balls });
+  return balls;
+}
+
+/** `ballsUnder` of the superpositions among molecules as a copy carries them, in the frames they show, where they stand and as they are turned. */
+export function ballsUnderAmong(molecules: readonly Carried3D[], radii: (m: Carried3D) => ArrayLike<number>): ReadonlyMap<Carried3D, ReadonlySet<number>> {
+  const out = new Map<Carried3D, ReadonlySet<number>>();
+  for (const laid of superpositionsIn(molecules.map((m, id) => ({ ...m, id }))).values()) {
+    const moves = new Map(
+      laid.map((m) => {
+        const k = WORLD_PER_ANGSTROM * magnifiedOf(m);
+        return [m.superposed!.n, { q: quaternionOf(m.turn), from: middleShown(m, m.frame), to: { x: m.at.x / k, y: m.at.y / k, z: (m.at.z ?? 0) / k } }];
+      }),
+    );
+    for (const [id, under] of ballsUnder(laid, Object.fromEntries(laid.map((m) => [m.id, m.frame ?? 0])), (m) => radii(molecules[m.id]), moves)) out.set(molecules[id], under);
+  }
+  return out;
+}

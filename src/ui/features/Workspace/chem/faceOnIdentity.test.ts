@@ -9,7 +9,8 @@ import { identity } from "../../../../lib/chem/identity";
 import { complexesKept, unpacked } from "./complexesKept";
 import { byMiddles, linedFaceOn } from "./faceOnDrawn";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
-import { structureInputOf } from "./identityOf";
+import { drawingOf } from "./drawing";
+import { labelsDrawnOut, structureInputOf } from "./identityOf";
 import { FaceOnHand as Hand, CP, metallocene, ONES, typed, type How } from "./testdata/faceOnHand";
 import { CASES, inEachRing, mirrored, pair, turned } from "./testdata/planarChiral";
 
@@ -194,5 +195,15 @@ describe("the kept drawings of complexes", () => {
     const bound = [...(await complexesKept()).values()].map((k) => ({ name: k.name, m: unpacked(k) })).filter(({ m }) => m.bonds.some((b) => b.endpoints?.length));
     expect(bound.length).toBe(8);
     for (const { name, m } of bound) one({ [`${name}, as kept`]: m, [`${name}, by lines`]: byLines(m), [`${name}, by middles again`]: byMiddles(byLines(m), linedFaceOn(byLines(m))) }, 6);
+  });
+});
+
+describe("Cp* typed on a metal of the main group", () => {
+  it.each(["Li", "Na", "Mg", "Sn"])("%s: bound by its ring's five carbons, as one drawn to its middle is, C10H15 each", (el) => {
+    const twice = typed(el, ["Cp*", "Cp*"]);
+    one({ typed: twice, drawn: metallocene(el, "middle", { methyls: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]] }) });
+    const whole = labelsDrawnOut(twice, undefined, false, true);
+    expect(whole.bonds.filter((b) => b.endpoints).map((b) => b.endpoints!.length)).toEqual([5, 5]);
+    expect(drawingOf(whole).atoms.reduce((h, a) => h + (a.hs ?? 0), 0)).toBe(30);
   });
 });

@@ -75,6 +75,27 @@ describe("one bond out of an atom, where there is room (a click with Option or A
     expect(Math.hypot(end.x - NOMINAL_BOND_LENGTH, end.y)).toBeCloseTo(NOMINAL_BOND_LENGTH, 6);
   });
 
+  it("goes straight on from an atom drawn straight through once it has it, and round the corner from any other", () => {
+    // (the end atom, its charge and its bond; the new bond's order; the angle between the two - sulfur dioxide's S keeps a lone pair)
+    const ends: [string, number, 1 | 2 | 3, 1 | 2 | 3, number][] = [
+      ["C", 0, 3, 1, 180], ["N", 1, 3, 1, 180], ["C", 0, 1, 3, 180], ["C", 0, 2, 2, 180], ["N", 1, 2, 2, 180], ["Au", 0, 1, 1, 180],
+      ["C", 0, 1, 1, 120], ["C", 0, 2, 1, 120], ["C", 0, 1, 2, 120], ["S", 0, 2, 2, 120], ["N", 0, 2, 1, 120],
+    ];
+    for (const [el, charge, has, order, corner] of ends) {
+      for (const turn of [0, 25, 210]) {
+        const { st } = drawing();
+        const t = (turn * Math.PI) / 180;
+        const [a, b] = [st().addAtom(0, 0, "C"), st().addAtom(NOMINAL_BOND_LENGTH * Math.cos(t), NOMINAL_BOND_LENGTH * Math.sin(t), el)];
+        st().addBond(a, b, has);
+        if (charge) st().stepCharge(b, charge as 1 | -1);
+        const [from, base, end] = [a, b, st().bondOut(b, { x: 3, y: 4 }, order)!].map((id) => st().model.atoms.find((x) => x.id === id)!);
+        const between = (Math.atan2(from.y - base.y, from.x - base.x) - Math.atan2(end.y - base.y, end.x - base.x)) * (180 / Math.PI);
+        expect(Math.abs(((between + 540) % 360) - 180), `${has} ${el} ${order}, turned ${turn}`).toBeCloseTo(corner, 6);
+        expect(Math.hypot(end.x - base.x, end.y - base.y)).toBeCloseTo(NOMINAL_BOND_LENGTH, 6);
+      }
+    }
+  });
+
   it("out of an atom of a ring, goes into the room outside the rings, on its bisector, wherever the pointer is", () => {
     const { st } = drawing();
     const L = NOMINAL_BOND_LENGTH;

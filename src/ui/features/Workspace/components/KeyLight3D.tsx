@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { castersNow, castersOn, fitShadow, lightBoxOf, SHADOW_SOFT, type LightBox } from "../utils/shadows3d";
 import { LARGE_ATOMS, largeOn, lighterText } from "../utils/largeDrawing";
 import { pageShadow } from "../utils/pageRenderer";
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { withSharedSetting } from "../../../../lib/chem/style3d";
 import { moleculesAway, useAway } from "../presenting/talkAway";
@@ -102,7 +102,7 @@ export default function KeyLight3D({
     const said = lighter && !state.told ? lighterText(strength > 0, screen) : null;
     if (said) {
       state.told = true;
-      useNotices.getState().show({
+      sayOfWorkspace({
         id: "large-drawing",
         title: "Many atoms on the canvas",
         text: said,

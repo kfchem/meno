@@ -5,7 +5,7 @@
  * change one is taken back and said (a fault of Meno's, nothing left moved). Escape lets it go, all of it back where it was.
  */
 import type { EditorStore } from "../store";
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 import type { Held } from "./guiding";
 import { sameStereo } from "../chem/engineLayout";
 import { newmanTurn, newmansIn, turnOf } from "../projections/newman";
@@ -64,7 +64,7 @@ export function newmanTurnGesture(
     off();
     if (!letGo && !sameStereo(start, store.getState().model)) {
       store.getState().dropMoveAtoms(gesture);
-      useNotices.getState().show({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." });
+      sayOfWorkspace({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." });
     }
     done(ev);
   };

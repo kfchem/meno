@@ -14,6 +14,7 @@ import type { Model } from "../store/types";
 import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown, onlyInRing, ringsBound } from "./facesDrawn";
 import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -61,12 +62,16 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * A ring, a chain or a double bond bound to a metal at its middle is written
  * as the same compound drawn with a line to each of its atoms is
  * (./etaLines): one text for ferrocene, either way. A bond to the middle of
- * atoms that no metal is bound to so has none, and why is said.
+ * atoms that no metal is bound to so has none, and why is said; nor has a
+ * label whose formula does not say what holds its metals together
+ * (`metalsWhy`): Pd2(dba)3 is one compound, never two.
  */
 export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted"): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
   const counted = units === "counted" ? unitsWritten(given) : null;
   if (counted && "why" in counted) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: counted.why };
+  const held = counted && metalsWhy(given);
+  if (held) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: held };
   const part = counted?.model ?? given;
   // (each atom drawn out of a label, by the label's atom: the atom it is drawn in - and each of a repeat unit's copies by the atom it is a copy of)
   const from = new Map<number, number>();
@@ -264,7 +269,7 @@ export type DrawnWritten = {
   left: boolean;
   order: number[];
   unwritten: { atoms: number[]; bonds: number[] };
-  /** Why nothing is written: a repeat unit whose count is not stated, or that cannot be written out - in a sentence's end. */
+  /** Why nothing is written: a repeat unit whose count is not stated, or that cannot be written out; a bond to the middle of several atoms; a label that does not say what holds its metals together - in a sentence's end. */
   why?: string;
 };
 
@@ -277,6 +282,14 @@ function ringsByAtoms(given: Model, from?: Map<number, number>) {
 
 /** Why a drawing with a bond to the middle of several atoms has no SMILES, in a sentence's end (./etaLines `middleLeft`): null where it has none left, a ferrocene's iron to its rings written as a line to each atom. */
 export const middleWhy = (given: Model): string | null => (given.bonds.some((b) => b.endpoints?.length) && middleLeft(linesToMiddles(labelsDrawnOut(given))) ? MIDDLE_WHY : null);
+
+/** Why a drawing with a label of several metals whose formula does not say which ligands hold them together - Pd2(dba)3, read in pieces to be counted by (lib/chem/ligands `untold`) - has no SMILES, in a sentence's end: null where it has none such. */
+export function metalsWhy(given: Model): string | null {
+  const beside = standingBeside(given);
+  const untold = [...new Set(given.atoms.filter((a) => !a.abbrev && !a.list && !isElementSymbol(a.el) && labelRead(a, beside(a.id))?.untold).map((a) => a.el))];
+  if (!untold.length) return null;
+  return untold.length === 1 ? `the formula ${untold[0]} does not say which ligands hold its metals together` : `the formulas ${untold.join(", ")} do not say which ligands hold their metals together`;
+}
 
 /** A structure drawn as SMILES, as Meno writes it from the drawing (`drawnWritten`). */
 export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;

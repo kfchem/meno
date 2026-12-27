@@ -1453,6 +1453,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const calc = alike ? (first as Worked).calc : undefined;
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
+    const named = g.some((e) => e.name !== first.name);
     // (the zero its step counted its energies above from, where it said one for each, the same: else its own lowest - workflow/meno `zerosOf`)
     const zero = energies && first.zero != null && g.every((e) => e.zero === first.zero) ? first.zero : undefined;
     return {
@@ -1475,7 +1476,9 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       ...(g.some((e) => e.partOf) ? { partOf: true as const } : {}),
       ...(g.some((e) => e.partsAlone) ? { partsAlone: true as const } : {}),
       ...copiesOf(g, g.length),
-      ...(first.name ? { name: first.name } : {}),
+      // (each conformer by its own name, where they have different ones - the frames of an XYZ file, each by its comment line -: the first's is no other's)
+      ...(named ? { frameNames: g.map((e) => e.name ?? "") } : {}),
+      ...(first.name && (!named || g.every((e) => e.name)) ? { name: first.name } : {}),
       ...(madeOf ? { madeOf: [...madeOf] } : {}),
       ...keptKnown(first),
       // (each conformer's marks: why it failed, its imaginary frequencies as its calculation judged them, and whether its marks did not read)

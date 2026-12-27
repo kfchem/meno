@@ -59,7 +59,9 @@ describe("a set's table in the column", () => {
         <SetTableBody set={set} />
       </EditorProvider>,
     );
-    expect(headsOf(html)).toEqual(["#", "Compound", "Conformer", "E (Eh)", "ΔE (kcal/mol)", "From"]);
+    expect(headsOf(html)).toEqual(["#", "Compound", "Conformer", "E (Eh)", "ΔE (kcal/mol)", "Share (%)", "From"]);
+    // (what its shares are of, said in its head's tip)
+    expect(html.replace(/&#x27;/g, "'")).toContain("Its share of its compound's conformers, by its energy at 298.15 K");
     // (each energy says what worked it out; nothing chosen, nothing to put on the page)
     expect(html).toContain("Field X");
     expect(html).toContain(`${60 + FILL} conformers`);

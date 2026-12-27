@@ -1,6 +1,7 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
 import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
+import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
@@ -50,7 +51,6 @@ import { ALIKE } from "../utils/together3d";
 import type { SuperposedGlide } from "../utils/superposedGlide";
 import { CHIP_ROW } from "../workflow/look";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
-import { typedValue } from "../utils/typedValue";
 import { frontPart, type FrontPart } from "./frontPart";
 import { placeAtoms, placeBonds, placePiece } from "./placed3d";
 import { commitInstanceMatrices } from "./instances";
@@ -234,6 +234,8 @@ export type Molecule3DViewProps = {
   glide?: SuperposedGlide;
   /** One of several superposed that are told apart by paleness, and not the first of them: drawn paler (utils/memberLook). */
   pale?: boolean;
+  /** One of several superposed: its atoms whose ball is not drawn, an earlier structure's lying there (utils/superposition3d `ballsUnder`) - gone, and back, as a ball swells. */
+  under?: ReadonlySet<number>;
   /** Which of its superposition's structures' own chips its frames chip is, from the top: they hang in a column under the superposition's. */
   chipRow?: number;
   /** How lit its outline is: 0 not at all, 1 hovered or turning, 2 moving. */
@@ -797,12 +799,20 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // the atom under the pointer swells - or the one whose drawing's atom is -
   // and the one it leaves goes back
   const linkedAtom = props.linkedAtom ?? null;
+  const { under } = props;
+  const swollen = useRef(false);
   useEffect(() => {
     const lit = [hoverAtom, linkedAtom].filter((i): i is number => i != null);
-    for (const [i, s] of swell.current) s.to = lit.includes(i) ? ATOM_SWELL : 1;
-    for (const i of lit) if (!swell.current.has(i)) swell.current.set(i, { v: 1, vel: 0, to: ATOM_SWELL });
+    // (one under another's ball: shown while it is pointed at in its drawing, else none)
+    const to = (i: number) => (lit.includes(i) ? ATOM_SWELL : under?.has(i) ? 0 : 1);
+    // (put on the page so: there from the first, not seen to go)
+    const first = !swollen.current;
+    swollen.current = true;
+    for (const [i, s] of swell.current) s.to = to(i);
+    for (const i of [...lit, ...(under ?? [])]) if (!swell.current.has(i)) swell.current.set(i, { v: first ? to(i) : 1, vel: 0, to: to(i) });
+    if (first && under) dirty.current = true;
     invalidate();
-  }, [hoverAtom, linkedAtom, invalidate]);
+  }, [hoverAtom, linkedAtom, under, invalidate]);
   const onHoverAtom = props.onHoverAtom;
   useEffect(() => onHoverAtom?.(hoverAtom), [hoverAtom, onHoverAtom]);
 
@@ -1339,7 +1349,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const p = sizes.primary[i] * (1 - left.primary[i]);
       return p + (sizes.secondary[i] * (1 - left.secondary[i]) - p) * fill.current;
     };
-    const radius = (i: number) => radiusAtRest(i) * (swell.current.get(i)?.v ?? 1) * risen.current;
+    const radius = (i: number) => radiusAtRest(i) * Math.max(0, swell.current.get(i)?.v ?? 1) * risen.current;
     const fromR = bondRadiusOf(style.primary);
     const bondR = (fromR + (bondRadiusOf(style.secondary) - fromR) * fill.current) * WORLD_PER_ANGSTROM * risen.current;
     const bondsShown = bondR > 1e-6;
@@ -1847,12 +1857,13 @@ function Molecule3DView(props: Molecule3DViewProps) {
     // molecule keep clear of
     const ribbonReach = ribbonsShown ? ribbonScale : 0;
     const reachOf = (i: number) => {
-      const r = radius(i);
+      // (one whose ball is not drawn, another's lying there: that one's reach)
+      const r = under?.has(i) ? radiusAtRest(i) * risen.current : radius(i);
       return r > 0 ? r : solid.extent[look][i] > 0 ? solid.extent[look][i] * ribbonReach : 0;
     };
     // how far it reaches on the page as it is seen now: its lowest and highest points, and its rightmost - where its marks and its chip stand
     const superposition = props.glide ? m.superposed : undefined;
-    const reach = { low: Infinity, high: -Infinity, right: -Infinity };
+    const reach = { low: Infinity, high: -Infinity, left: Infinity, right: -Infinity };
     if (markAnchor.current || magAnchor.current || pill.current || superposition) {
       const at = shown.current;
       const v = new THREE.Vector3();
@@ -1866,6 +1877,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         reach.low = Math.min(reach.low, seen.y - round);
         reach.high = Math.max(reach.high, seen.y + round);
         reach.right = Math.max(reach.right, seen.x + round);
+        reach.left = Math.min(reach.left, seen.x - round);
       }
     }
     // (its top right corner; superposed, that of all of them, their signs in one row there)
@@ -1894,7 +1906,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (pill.current || superposition) {
       const at = shown.current;
       let low = reach.low;
-      if (Number.isFinite(low)) props.glide?.lows.set(m.id, { x: at.x, y: low });
+      if (Number.isFinite(low)) props.glide?.lows.set(m.id, { x: at.x, y: low, top: reach.high, x0: reach.left, x1: reach.right });
       if (pill.current) {
         const g = Math.max(grown.current.v, 1e-3);
         // (one of several superposed: in a column under the chip of them all)
@@ -2454,46 +2466,6 @@ function fillGeometry(g: THREE.BufferGeometry, m: { positions: Float32Array; nor
 const mtx = new THREE.Matrix4();
 const colour = new THREE.Color();
 const fadeCentre = new THREE.Vector3();
-
-/**
- * A measurement's value being typed, in its chip: the number as it is now,
- * selected, and its unit; Enter sets what is typed (a comma or a true minus
- * read as well), Escape or leaving the field lets it go.
- */
-function MeasureField({ text, onSet, onDone }: { text: string; onSet: (value: number) => void; onDone: () => void }) {
-  const unit = text.endsWith("Å") ? " Å" : "°";
-  const [value, setValue] = useState(() => text.replace(/\s*(Å|°)$/, "").replace("\u2212", "-"));
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
-  }, []);
-  const read = () => typedValue(value);
-  return (
-    <span className="inline-flex items-baseline">
-      <input
-        ref={field}
-        value={value}
-        inputMode="decimal"
-        aria-label="Value"
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Enter") {
-            const v = read();
-            if (Number.isFinite(v)) onSet(v);
-            else onDone();
-          } else if (e.key === "Escape") onDone();
-        }}
-        onBlur={onDone}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto w-[5ch] bg-transparent text-right tabular-nums outline-none select-text"
-        style={{ width: `${Math.max(3, value.length + 0.5)}ch` }}
-      />
-      <span>{unit}</span>
-    </span>
-  );
-}
 
 /**
  * Drawn again only where its own props have changed (utils/moleculeHandlers

@@ -145,7 +145,10 @@ The same holds for the exchange as it is saved and opened again.
     just where the pointer is, where the whole of it then lies in the frame
     and off its card, a structure over what is there too; else it is moved
     within the frame, or goes outside, whole, as a structure typed there
-    does (`utils/freePlace` `pointedPlace`), and the view eases to it. Put
+    does (`utils/freePlace` `pointedPlace`), and the view eases to it. Words
+    typed in the frame, new or written on, stay inside it as they grow, half a
+    letter from its sides: they grow away from a side they come to
+    (`utils/wordsInFrame`); words wider than the frame lie across it. Put
     down beside a frame, it stands just there unless it would reach into
     the frame; then it goes in the nearest free room clear of it. A picture,
     words or a structure, its number under it with it, carried out of a PDF

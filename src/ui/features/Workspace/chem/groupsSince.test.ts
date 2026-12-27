@@ -196,6 +196,16 @@ describe("a page saved with a group under a label, one bond out of it", () => {
     expect(asks(m)).toEqual(["ez"]);
   });
 
+  it.each(TURNS)("the C=N of a label to be checked, %s: asked of that label alone, not of one beside its other end, which turns about its own bond", (turn) => {
+    // (isobutyraldehyde O-methyl oxime)
+    const d: Drawn = {
+      atoms: [...LEVEL.atoms, ["C", LEVEL.atoms[0][1] - 1.5, LEVEL.atoms[0][2]], ["C", LEVEL.atoms[0][1], LEVEL.atoms[0][2] - 1.5]],
+      bonds: [...OXIME.bonds, [0, 5], [0, 6]],
+    };
+    const m = page(saved(d, [{ label: "CHMe2", inside: [0, 5, 6] }, ...NOME], turn)).model();
+    expect(["CHMe2", "NOMe"].map((el) => doubtsOf(m.atoms.find((a) => a.el === el)!))).toEqual([[], ["ez"]]);
+  });
+
   it.each(TURNS)("a centre stated within the group, %s: right, and no mark", (turn) => {
     const m = page(saved(CENTRE, CHFME, turn)).model();
     expect(what(m)).toBe(what(whole(CENTRE)));

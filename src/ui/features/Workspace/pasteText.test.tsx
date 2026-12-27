@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 /** What a paste of `text` at (3, 4) - or, of null, of what is on the clipboard - does to an empty page: its atoms, its words, the coordinates shown, and what is said. */
-async function pasted(text: string | null, also: Parameters<typeof writeClipboard>[0] = []) {
+async function pasted(text: string | null, also: Parameters<typeof writeClipboard>[0] = [], seen?: () => { x0: number; y0: number; x1: number; y1: number }) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
@@ -39,7 +39,7 @@ async function pasted(text: string | null, also: Parameters<typeof writeClipboar
   const shown: CoordinateStructure[] = [];
   const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s));
+    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s), undefined, undefined, undefined, undefined, seen);
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -158,6 +158,16 @@ describe("other text pasted on empty paper", () => {
       const p = await pasted(`${text}\n`);
       expect([p.said, p.captions.length, p.captions[0].text, p.captions[0].grid]).toEqual([[], 1, text, undefined]);
     }
+  });
+
+  it("goes into lines where one is wider than a column, or than what is seen of the page, that being narrower", async () => {
+    const text = "The mixture was stirred for 12 h, cooled to room temperature and poured into ice water, and the layers were parted.";
+    const wide = (await pasted(text)).captions[0];
+    expect(wide).toMatchObject({ text, x: 3, y: 4, align: "left", width: expect.any(Number) });
+    // (six units of the page seen, 6% from each side)
+    const near = (await pasted(text, [], () => ({ x0: 0, x1: 6, y0: 0, y1: 5 }))).captions[0];
+    expect([near.text, near.width]).toEqual([text, expect.closeTo(5.28, 6)]);
+    expect(near.width!).toBeLessThan(wide.width!);
   });
 
   it("is a table before the picture a spreadsheet gives of its cells, and words only after one", async () => {

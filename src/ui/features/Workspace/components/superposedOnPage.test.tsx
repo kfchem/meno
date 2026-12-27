@@ -97,11 +97,41 @@ async function page() {
     });
     return [...found].sort();
   };
-  return { store, frames, back };
+  /** How large each ball is drawn, of each molecule on the page: read off its atoms' mesh. */
+  const balls = () => {
+    const found: number[][] = [];
+    const m = new THREE.Matrix4();
+    state.scene.traverse((o) => {
+      if (!(o instanceof THREE.InstancedMesh) || !(o.geometry instanceof THREE.SphereGeometry) || o.count !== bent.atoms.length || o.userData.counted === undefined) return;
+      found.push(Array.from({ length: o.count }, (_, i) => (o.getMatrixAt(i, m), m.elements[0])));
+    });
+    return found;
+  };
+  return { store, frames, back, balls };
 }
 const lows = () => (chip.given!.glide as SuperposedGlide).lows;
 
 describe("superposed structures, on the page", () => {
+  it("show one ball where two lie on each other, the second's gone as it is laid there, eased, and back as they are taken apart", async () => {
+    const { store, frames, balls } = await page();
+    await frames(5);
+    const [one, two] = balls();
+    expect(Math.min(...one, ...two)).toBeGreaterThan(0.1);
+    await act(async () => void (await store.getState().superpose3d(1, [2])));
+    const seen: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      await frames(1);
+      seen.push(balls()[1][0] / two[0]);
+    }
+    expect(balls()[0]).toEqual(one);
+    expect(Math.max(...balls()[1])).toBeLessThan(1e-3);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...seen.map((v, i) => Math.abs(v - (seen[i - 1] ?? 1))))).toBeLessThan(0.5);
+    await act(async () => store.getState().separate3d(store.getState().molecules3d[0].superposed!.id));
+    await frames(90);
+    balls()[1].forEach((r, i) => expect(r).toBeCloseTo(two[i], 3));
+  });
+
   it("tell the chip they share how low each is drawn, though neither has a chip of its own - and again as they are moved", async () => {
     const { store, frames } = await page();
     await frames(3);

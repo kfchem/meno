@@ -27,7 +27,7 @@ import { sheetRoom } from "./textSheets";
 
 type Pt = { x: number; y: number };
 /** A line of ink, or - its two corners - a box of it. */
-type Ink = { a: Pt; b: Pt; box?: true };
+export type Ink = { a: Pt; b: Pt; box?: true };
 
 /** What the words' room is worked out from: the arrows and their words, and what may stand beside them. */
 export type ArrowWordsPage = {
@@ -342,7 +342,7 @@ function linesApart(a: Ink, b: Ink): number {
 }
 
 /** How far lines are from some ink, a box of it by its sides: an arrow made within one stays in it. */
-function offInk(lines: readonly Ink[], l: Ink): number {
+export function offInk(lines: readonly Ink[], l: Ink): number {
   if (!l.box) return Math.min(...lines.map((s) => linesApart(s, l)));
   const [p, q] = [l.a, l.b];
   const sides = linesInk([p, { x: q.x, y: p.y }, q, { x: p.x, y: q.y }, p]);
@@ -403,8 +403,8 @@ function freeBeside(ink: readonly Ink[], mid: Pt, halfH: number): number {
   return free;
 }
 
-const boxInk = (b: { x0: number; y0: number; x1: number; y1: number }): Ink => ({ a: { x: b.x0, y: b.y0 }, b: { x: b.x1, y: b.y1 }, box: true });
-const linesInk = (points: readonly Pt[]): Ink[] => points.slice(1).map((b, i) => ({ a: points[i], b }));
+export const boxInk = (b: { x0: number; y0: number; x1: number; y1: number }): Ink => ({ a: { x: b.x0, y: b.y0 }, b: { x: b.x1, y: b.y1 }, box: true });
+export const linesInk = (points: readonly Pt[]): Ink[] => points.slice(1).map((b, i) => ({ a: points[i], b }));
 
 /** What else stands on the page: its "+" signs, molecules in 3D, pictures, PDFs, sheets of text, cycles and shapes - a shape round the words, by its sides. */
 function inkOf(page: ArrowWordsPage, opts: LayoutOptions, captions: readonly Caption[]): Ink[] {

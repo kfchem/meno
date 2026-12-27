@@ -23,7 +23,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { identityInputOf, statedInput, withGroups } from "../chem/identityOf";
 import { readAs, readIn, undrawnHydrogens, wedgesHeld } from "../chem/drawing";
 import type { Model, SeriesCore, WorkflowStep } from "../store/types";
-import { calculateNewBondPosition } from "../utils/geometry";
+import { calculateNewBondPosition, straightOn } from "../utils/geometry";
 import { changedOf, changesFrom, plainWhereAlike, rewedged, unitName } from "./stereoKept";
 import type { ConfigurationUnit } from "../../../../lib/chem/perception/stereo/compare";
 import { joined, MOST_COMBINATIONS, readOption, type Enumerated, type Made, type OptionProblem, type OptionRead } from "./enumerate";
@@ -129,8 +129,8 @@ function bondLength(model: Model): number {
  * `template` with an R atom numbered k+1 at each position given in `given`:
  * a drawn H made that R in place - its bond and any wedge on it kept - and
  * at a heavy atom a new R atom where the canvas would draw a new bond from
- * it with no pointer to follow (its widest gap), after the template's
- * atoms, in the positions' order.
+ * it with no pointer to follow (its widest gap; straight on from a triple
+ * bond's end), after the template's atoms, in the positions' order.
  */
 function withRs(template: Model, positions: readonly Position[], given: readonly number[]): { model: Model; rs: Map<number, number> } {
   const L = bondLength(template);
@@ -148,7 +148,7 @@ function withRs(template: Model, positions: readonly Position[], given: readonly
     }
     const base = atoms.find((a) => a.id === p.id)!;
     const near = bonds.flatMap((b) => (b.a === p.id ? [b.b] : b.b === p.id ? [b.a] : [])).map((id) => atoms.find((a) => a.id === id)!);
-    const spot = calculateNewBondPosition(base, near, atoms, base, L);
+    const spot = straightOn(atoms, bonds, p.id, L) ?? calculateNewBondPosition(base, near, atoms, base, L);
     const id = next++;
     atoms.push({ id, x: spot.x, y: spot.y, el: "R#", rgroups: [k + 1] } as Model["atoms"][number]);
     bonds.push({ id: next++, a: p.id, b: id, order: 1 } as Model["bonds"][number]);
@@ -304,6 +304,6 @@ function markPlace(model: Model, id: number): { x: number; y: number } {
   const near = model.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : [])).map((n) => model.atoms.find((x) => x.id === n)!);
   const L = bondLength(model);
   // (a drawn H: on along its bond, beyond it)
-  const spot = a.el === "H" && near.length === 1 ? { x: 2 * a.x - near[0].x, y: 2 * a.y - near[0].y } : calculateNewBondPosition(a, near, model.atoms, a, L);
+  const spot = a.el === "H" && near.length === 1 ? { x: 2 * a.x - near[0].x, y: 2 * a.y - near[0].y } : (straightOn(model.atoms, model.bonds, id, L) ?? calculateNewBondPosition(a, near, model.atoms, a, L));
   return { x: a.x + (spot.x - a.x) * 0.5, y: a.y + (spot.y - a.y) * 0.5 };
 }

@@ -5,7 +5,7 @@
  */
 import type { CleanUpOptions, Ratio } from "../../../../lib/chem/cleanUpOptions";
 import type { Layout2D } from "../../../../lib/layout/engine";
-import { inSpace, shapeLost, stayingPart, type ShapeAsked } from "../../../../lib/layout/foldToward";
+import { inSpace, shapeLost, shapeMissed, stayingPart, type ShapeAsked } from "../../../../lib/layout/foldToward";
 import type { Model } from "../store/types";
 import type { LayoutJob } from "./engineLayout";
 import { layOutToward } from "./layOut";
@@ -13,10 +13,15 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Relayout } from "../document";
 import { BOND_NOT_DRAWN, nearestLatticeTurn, NOT_TURNED, placesAfter } from "./wayRound";
 
+const NOT_FOLDED = "This structure does not fold to that shape";
+
+/** The same, of a structure drawn all the same as it comes, no nearer that shape (`cameNoNearer`). */
+export const NOT_SHAPED = `${NOT_FOLDED}.`;
+
 /** A structure that does not come nearer the shape asked for, left as it is drawn: said as it is, a sentence of its own. */
 export class DoesNotFold extends Error {
   constructor() {
-    super("This structure does not fold to that shape");
+    super(NOT_FOLDED);
     this.name = "DoesNotFold";
   }
 }
@@ -48,6 +53,12 @@ export async function laidToShape(page: Model, t: { job: LayoutJob; laid: Layout
   if (!folded) throw new DoesNotFold();
   return folded;
 }
+
+/** Whether a structure's layout `folded` toward `shape` came no nearer it than `laid` was, and is not that shape to look at (lib/layout/foldToward `shapeMissed`). One bond, methanol's, has no shape to come nearer. */
+export const cameNoNearer = (laid: Layout2D, folded: Layout2D, shape: Ratio): boolean => {
+  const at = (l: Layout2D) => l.x.map((x, i) => ({ x, y: l.y[i] }));
+  return laid.x.length > 2 && shapeMissed(at(laid), at(folded), shape);
+};
 
 /** Said where a structure after the arrow, set as the one before it lies (chem/alikeAcross), has no longer the shape asked for. */
 export const ALIKE_NOT_SHAPED = "A structure drawn alike across the arrow does not keep the shape asked for.";

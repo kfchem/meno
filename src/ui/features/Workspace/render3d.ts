@@ -3,13 +3,13 @@ import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_
 import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
 import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
-import { drawnBonds, drawnLines, bondLines, towardEye, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
+import { ballsDrawn, drawnBonds, drawnLines, bondLines, towardEye, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
 import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
 import { ribbonMesh, ribbonsBy } from "./utils/ribbon";
 import { memberStyle } from "./utils/memberLook";
-import { laidWith } from "./utils/superposition3d";
+import { ballsUnderAmong, laidWith } from "./utils/superposition3d";
 import { ALIKE } from "./utils/together3d";
 import type { Carried3D, Molecule3D } from "./store/types";
 import { backToFront } from "./utils/backToFront";
@@ -205,6 +205,7 @@ function* renderSteps(
   values: readonly MeasureMark[] = [],
 ): Generator<Step, Rendered3D | null, void> {
   if (typeof document === "undefined" || !ms.length) return null;
+  const unders = ballsUnderAmong(ms, (m) => ballsDrawn(m, style));
   const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: overOf(ms, m).x, y: overOf(ms, m).y, z: eyeHeight });
   // (each as far as it reaches: its atoms, and the surface it shows - as the layout found it, where it is given)
   const given = eyeHeight == null && reach?.length === ms.length ? reach : null;
@@ -303,6 +304,8 @@ function* renderSteps(
         const segments = ballSegmentsFor(radii.reduce((most, r) => Math.max(most, r), 0) * pxPerWorld, m.atoms.length);
         // (an atom its look leaves out is not drawn, nor a bond to it)
         const left = solid.hidden[look];
+        // (nor a ball where one superposed with it has its own)
+        const under = unders.get(m);
         const group = new THREE.Group();
         group.position.set(m.at.x - over.x, m.at.y - over.y, heightOf(molecule, solid, look));
         if (m.turn) group.quaternion.set(...m.turn);
@@ -323,7 +326,7 @@ function* renderSteps(
         const atomsMesh = new THREE.InstancedMesh(ball, atomsMat, m.atoms.length);
         made.push(ball, atomsMat);
         m.atoms.forEach((a, i) => {
-          const r = left[i] ? 0 : radii[i];
+          const r = left[i] || under?.has(i) ? 0 : radii[i];
           atomsMesh.setMatrixAt(i, mtx.makeScale(r, r, r).setPosition(places[3 * i], places[3 * i + 1], places[3 * i + 2]));
           atomsMesh.setColorAt(i, colour.set(atomColour(a.el, drawn)));
         });

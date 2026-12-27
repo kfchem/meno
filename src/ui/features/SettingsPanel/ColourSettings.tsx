@@ -3,6 +3,9 @@ import { motion } from "motion/react";
 import clsx from "clsx";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { RISE } from "../../theme/motion";
+import Takes from "../../controls/Takes";
+import { takesSaid } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import {
   allSets,
@@ -279,9 +282,9 @@ function MenuItem({ name, run }: { name: string; run: () => void }) {
  * One colour, to change: in the system's own chooser, as hex (#rrggbb) or as
  * red, green and blue (0 to 255 each), which keep in step - what is typed
  * taken as soon as it is a colour, and put back as it was on leaving the
- * box where it is not one.
+ * box where it is not one, red, green and blue saying what they take.
  */
-function ColourFields({ colour, onChange }: { colour: string; onChange: (c: string) => void }) {
+export function ColourFields({ colour, onChange }: { colour: string; onChange: (c: string) => void }) {
   const [hex, setHex] = useState(colour);
   const [rgb, setRgb] = useState(rgbOf(colour).map(String));
   useEffect(() => {
@@ -296,34 +299,67 @@ function ColourFields({ colour, onChange }: { colour: string; onChange: (c: stri
   const typedRgb = (k: number, v: string) => {
     const next = rgb.map((x, i) => (i === k ? v : x));
     setRgb(next);
-    const n = next.map((x) => (/^\d{1,3}$/.test(x.trim()) ? Number(x) : NaN));
-    if (n.every((x) => x >= 0 && x <= 255)) onChange(hexOf(n as [number, number, number]));
+    const n = next.map(channelTyped);
+    if (n.every((x) => x != null)) onChange(hexOf(n as [number, number, number]));
   };
+  // (the colour as a box was taken: what it goes back to from one it does not take, the colour having followed what was typed till then)
+  const began = useRef(colour);
   const back = () => {
     setHex(colour);
     setRgb(rgbOf(colour).map(String));
   };
   return (
-    <div className="flex items-center gap-3 text-xs text-gh-gray">
+    <div className="flex items-center gap-3 text-xs text-gh-gray" onFocus={() => (began.current = colour)}>
       <input type="color" aria-label="Colour" value={colour} onChange={(e) => onChange(e.target.value.toLowerCase())} className="h-7 w-9 rounded-md border border-gh-line bg-white p-0.5" />
       <label className="flex items-center gap-1.5">
         Hex
         <input aria-label="Hex" value={hex} maxLength={7} onChange={(e) => typedHex(e.target.value.trim())} onBlur={back} className={clsx(BOX, "w-20 font-mono")} />
       </label>
       {(["R", "G", "B"] as const).map((name, k) => (
-        <label key={name} className="flex items-center gap-1.5">
-          {name}
-          <input
-            aria-label={name === "R" ? "Red" : name === "G" ? "Green" : "Blue"}
-            inputMode="numeric"
-            value={rgb[k]}
-            maxLength={3}
-            onChange={(e) => typedRgb(k, e.target.value)}
-            onBlur={back}
-            className={clsx(BOX, "w-12")}
-          />
-        </label>
+        <Channel
+          key={name}
+          name={name}
+          text={rgb[k]}
+          onType={(t) => typedRgb(k, t)}
+          onLeave={(taken) => {
+            back();
+            if (!taken && began.current !== colour) onChange(began.current);
+          }}
+        />
       ))}
     </div>
   );
 }
+
+/** Red, green or blue, typed: `onLeave` as its box is left, with whether what is in it is taken - where it is not, the box marked a moment, what it takes said under it. */
+function Channel({ name, text, onType, onLeave }: { name: "R" | "G" | "B"; text: string; onType: (text: string) => void; onLeave: (taken: boolean) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
+  return (
+    <label className="flex items-center gap-1.5">
+      {name}
+      <input
+        ref={field}
+        aria-label={name === "R" ? "Red" : name === "G" ? "Green" : "Blue"}
+        aria-invalid={refused || undefined}
+        inputMode="numeric"
+        value={text}
+        maxLength={3}
+        onChange={(e) => {
+          refuse(false);
+          onType(e.target.value);
+        }}
+        onBlur={() => {
+          const taken = channelTyped(text) != null;
+          onLeave(taken);
+          if (!taken) refuse(true);
+        }}
+        className={clsx("h-7 rounded-md border bg-white px-2 text-xs text-gh-black tabular-nums transition-colors duration-150 ease-meno w-12", refused ? "border-accel-accent" : "border-gh-line")}
+      />
+      <Takes field={field} refused={refused} said={takesSaid({ min: 0, max: 255, whole: true })} />
+    </label>
+  );
+}
+
+/** A colour's red, green or blue as typed: 0 to 255, or null. */
+const channelTyped = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) && Number(text) <= 255 ? Number(text) : null);

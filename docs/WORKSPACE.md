@@ -3132,6 +3132,26 @@ below).
   hydrogen, which a look may leave out, beside anything else. Or by
   paleness: the first as it is and the others paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
   look either way, and separated, its own colours are back.
+- **One ball where two lie on each other.** Two balls whose middles are
+  within 0.1 angstrom of each other cut through each other in stripes of
+  both colours. Where they are of one element, one is drawn, always that of
+  the structure that comes first, however they are turned
+  (`utils/superposition3d` `ballsUnder`): the other goes as its structure is
+  laid there, eased, and comes back as they are taken apart. Its bonds are
+  drawn as ever. Two of different elements are both drawn: that the
+  structures differ there is what is looked for. An atom whose ball is not
+  drawn is shown while its atom in the drawing is pointed at. Pictures and
+  renders are drawn so too; in a film through their frames, where they come
+  apart and together, all are.
+- **Where its chips are**: its own under the lowest of its structures,
+  theirs in a column under it. Where an atom, a bond or a label of a
+  drawing lies there, all of them stand right of the structures, left of
+  them or over them, the first of these that is clear of the drawings
+  (`utils/chipsPlace`), and under them again as soon as nothing is in the
+  way. They go there eased, while the structures or the drawing are still
+  being dragged. What finds a free place on the page, and the frame round
+  what is selected, read the same place (`workflow/selectionSet`
+  `chipsRoom`).
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
   from the least to the most. Clicked, it has a row for each by its
@@ -4029,7 +4049,8 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     a hydrazone's); an amine (a nitrogen with single bonds only, outside a
     flat ring, and not an amide's, a sulfonamide's, a nitro group's, nor
     an amino group a cyclic amidine holds), called a nitrene, and with its
-    hydrogen a nitrenium, where it has two electrons in no bond. A ring drawn with an imine on
+    hydrogen a nitrenium, where it has two electrons in no bond, and an aminyl,
+    with a hydrogen more the amine's radical cation, where it has one. A ring drawn with an imine on
     it - cytosine's or 2-aminothiazole's imino tautomer - is the same ring
     as drawn with its amine. Two sites that would move the
     hydrogens of one atom are one, their forms found together: a

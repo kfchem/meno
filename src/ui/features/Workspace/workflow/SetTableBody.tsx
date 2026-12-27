@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { DIGITS, ABOVE_DECIMALS, numberText } from "../../../../lib/calc/results";
+import { ROOM_TEMPERATURE } from "../../../../lib/units";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, WorkflowSet } from "../store/types";
 import ColumnTable, { type ShownColumn } from "./ColumnTable";
@@ -16,12 +17,19 @@ const numberOf = (v: number | undefined, decimals: number) => (v == null ? "" : 
 /** A number worked out for the table, copied as it is shown, its minus a hyphen. */
 const asShown = (v: number | undefined, decimals: number) => (v == null ? "" : v.toFixed(decimals));
 
+/** What the shares are of: those the step that made the set gave, and those of the energies at room temperature, as a chip shows them. */
+function sharesAt(rows: readonly TableRow[]): string {
+  const shared = rows.filter((r) => r.share != null || r.copies);
+  const given = shared.filter((r) => r.molecule.shares?.length === 1 + (r.molecule.frames?.length ?? 0)).length;
+  const own = `by its energy at ${ROOM_TEMPERATURE} K`;
+  return !given ? own : given < shared.length ? `as the step that made the set gave it, or else ${own}` : "as the step that made the set gave it";
+}
 
 /**
  * A set's columns after its place, as its rows have them: in a conformer
  * set its compound and conformer; its name; its energy, in hartrees, and
- * above its compound's lowest, in kcal/mol; its share, where the set was
- * given one; why it did not finish; how many forms of it were found alike;
+ * above its compound's lowest, in kcal/mol; its share, where its chip
+ * shows one; why it did not finish; how many forms of it were found alike;
  * what worked its energy out; and each property found of it (setTable
  * `foundColumns`).
  */
@@ -47,7 +55,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
     (has("share") || has("copies")) && {
       key: "share",
       name: "Share (%)",
-      title: `Its share of its compound's conformers, as the step that made the set gave it${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
+      title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
       width: "6rem",
       numeric: true,
       value: (r) => r.share ?? null,

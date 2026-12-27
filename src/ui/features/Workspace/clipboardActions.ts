@@ -1,6 +1,7 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
 import { putAndShown, putPointed } from "./utils/arrivalView";
-import { putPictures, putWords } from "./utils/putRows";
+import { putPasted, putPictures } from "./utils/putRows";
+import type { Box } from "./utils/extent";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -14,10 +15,10 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
-import { middleWhy, smilesToCopy } from "./chem/drawnSmiles";
+import { metalsWhy, middleWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
-import { useNotices } from "../../notices";
+import { sayOfWorkspace } from "../../notices";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
 import type { useLayingOut } from "./layingOut";
@@ -147,6 +148,10 @@ export function useClipboardActions(
   /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
   sayFailed?: (at: string, message: string) => void,
   works?: (at: string) => void,
+  /** The workspace's tab, whose notices what a copy lacks is said in: none given, the one in front. */
+  tab?: string,
+  /** What is seen of the page, beside the column: a long text goes into lines no wider (utils/pastedLines). */
+  seen?: () => Box | null,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -228,10 +233,10 @@ export function useClipboardActions(
       }
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
-      sayNotIn("Not in the copied picture", lacks);
+      sayNotIn("Not in the copied picture", lacks, { of: tab });
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
-      if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
+      if (quadruple) sayOfWorkspace({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple }, tab);
       works?.("copy");
       return true;
     } catch (e) {
@@ -240,7 +245,7 @@ export function useClipboardActions(
       else onError(why);
       return false;
     }
-  }, [part, busy, onError, store, sayFailed, works]);
+  }, [part, busy, onError, store, sayFailed, works, tab]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
     (only?: number, taken?: ReturnType<typeof part>) =>
@@ -335,7 +340,8 @@ export function useClipboardActions(
       const doc = documentOf(store);
       const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
       const { signal } = mine.making;
-      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut)
+      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut - one line a paste, however often a
+      //  layout begins: toluene, tried as a SMILES, then laid out by its name)
       let laid: (() => void) | undefined;
       const made = () => {
         mine.begun?.end();
@@ -357,7 +363,7 @@ export function useClipboardActions(
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         under.current.push(mine);
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid = laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
+        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
         // (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile)
         if (found && !signal.aborted) {
           await new Promise<void>((go) => {
@@ -384,7 +390,7 @@ export function useClipboardActions(
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = putWords(store, words, unpointed ? place : at, unpointed);
+            const id = putPasted(store, words, unpointed ? place : at, unpointed, seen?.());
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -431,7 +437,7 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates, laying],
+    [busy, store, onError, openFiles, onCoordinates, laying, seen],
   );
 
   /** Puts `items`, with no picture to wait for, on the clipboard: a copy begun before and still being made writes nothing over them. */
@@ -475,7 +481,8 @@ export function useClipboardActions(
             return;
           }
           // (nor has a bond to some one of several atoms, or to the middle of a ring that no metal is on: chem/etaLines)
-          const middle = middleWhy(p);
+          // (nor has a label whose formula does not say which ligands hold its metals together, Pd2(dba)3: chem/drawnSmiles)
+          const middle = metalsWhy(p) ?? middleWhy(p);
           if (middle) {
             onError(`Copy as SMILES: ${middle}.`);
             return;

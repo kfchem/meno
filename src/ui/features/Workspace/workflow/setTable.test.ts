@@ -5,6 +5,7 @@ import { convergedAt } from "./converged";
 import { entryOfSet, foundOf, frameXyz, setEntries } from "./entries";
 import { aboveSaid, chooseRows, chosenMolecules, foundColumns, MARKS_NOT_READ, rowMolecule, sortedBy, sortRows, tableRows } from "./setTable";
 import { headOf } from "./tableText";
+import { sharesOf } from "../utils/molecule3d";
 
 /** A water, its oxygen at `x`, with `frames` more geometries - each its oxygen further along - and energies where given. */
 function water(id: number, x: number, more = 0, energies?: number[], extra: Partial<Molecule3D> = {}): Molecule3D {
@@ -254,11 +255,18 @@ describe("what a set's table shows of its entries' properties", () => {
     ]);
   });
 
-  it("gives a share only where the set was given one, and none where a conformer is no minimum", () => {
+  it("gives a share where the molecule's chip does: the one given, else at room temperature; none of a part of a search, of one that is no minimum, or while copies may be among them", () => {
     const energies = [-76, -76.001];
     const given = water(1, 0, 1, energies, { conformerSet: true, shares: [0.25, 0.75] });
     expect(tableRows([given], "conformers").map((r) => r.share)).toEqual([0.25, 0.75]);
-    expect(tableRows([water(1, 0, 1, energies, { conformerSet: true })], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
+    // (by hand: 0.001 Eh over RT at 298.15 K, 0.00094419 Eh, is 1.0591; e to the minus that 0.3468; 1 / 1.3468 = 0.7425)
+    const found = water(1, 0, 1, energies, { conformerSet: true });
+    const shares = tableRows([found], "conformers").map((r) => r.share!);
+    expect(shares.map((s) => s.toFixed(4))).toEqual(["0.2575", "0.7425"]);
+    expect(shares).toEqual(sharesOf(found));
+    expect(tableRows([{ ...found, partOf: true }], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
+    expect(tableRows([{ ...found, conformerSet: undefined }], "molecules").map((r) => r.share)).toEqual([undefined, undefined]);
+    for (const mayHoldCopies of [true, "ask"] as const) expect(tableRows([{ ...found, mayHoldCopies }], "conformers").map((r) => [r.share, r.copies])).toEqual([[undefined, mayHoldCopies], [undefined, mayHoldCopies]]);
     expect(tableRows([{ ...given, imaginary: [null, [-200]] }], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
   });
 

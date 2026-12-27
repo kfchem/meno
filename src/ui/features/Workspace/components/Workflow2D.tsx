@@ -63,7 +63,8 @@ import { cardFrameOf, exitStart, wiresPass } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
-import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, NAME_DOWN, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { openTableWidth } from "../workflow/heldView";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
@@ -73,7 +74,7 @@ import { guidedAlone } from "../utils/guiding";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import RunningClocks from "../pageGl/RunningClocks";
-import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
+import { FRAME_CURSOR, FRAME_PX, lookShaped, tabInside, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf, type RunningClock } from "../pageGl/cardFace";
 import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
@@ -1478,15 +1479,20 @@ export default function Workflow2D() {
   const onMarks: HitHandlers = { hover: (key, _part, on) => setRecordPointed((was) => (on ? key : was === key ? null : was)) };
   // the sets' frames and tabs, by WebGL (pageGl/FrameTabs): a set's name and count along its top; its line darker while its tab is
   // pointed at, Meno's colour chosen - eased from one to the next (`levelOf`)
+  // (its name and count kept inside its frame, beside what else stands in their line; all of them in the tip where they are cut)
   const setTabs: FrameTab[] = onPage.map((b) => {
     const info = setInfo.get(b.id)!;
+    const box = shownOf(b);
+    const said = tabInside({ icon: "copies", name: info.name, status: info.count }, box, info.summary && b.collection ? openTableWidth() : 0);
+    if (said.whole && hoveredSet === b.id && renaming !== b.id)
+      marks.tip ??= { key: `set-name:${b.id}`, text: said.whole, x: (box.x0 + box.x1) / 2, y: box.y1 - NAME_DOWN, w: box.x1 - box.x0, h: 2 * NAME_DOWN };
     const maker = b.made ? stepById.get(b.made.step) : undefined;
     return {
       key: `set:${b.id}`,
-      box: shownOf(b),
+      box,
       tone: chosenSet === b.id || selFlow.sets.has(b.id) ? "chosen" : hoveredSet === b.id ? "hover" : "rest",
       // (its words left to the field over its tab while it is named anew)
-      tab: renaming === b.id ? { icon: maker ? kindInfo(maker.kind).icon : "copies", name: "" } : { icon: maker ? kindInfo(maker.kind).icon : "copies", name: info.name, status: info.count },
+      tab: renaming === b.id ? { icon: maker ? kindInfo(maker.kind).icon : "copies", name: "" } : { icon: maker ? kindInfo(maker.kind).icon : "copies", name: said.tab.name, status: said.tab.status },
       nameOnly: true,
       sign: signOf(b.id),
       // (its sides and corners sized by hand, where its frame is its members' room)

@@ -11,8 +11,9 @@ import type { Molecule3D, WorkflowSet } from "../store/types";
 import type { WorkspaceDocument } from "../document";
 import { compoundLetter, LARGE_SET, setMolecules, type Frame } from "./entries";
 import { setsOnPage } from "./onPage";
-import { CHIP, PX, SET_PAD, SET_TOP } from "./look";
+import { CHIP, PX, SET_PAD, SET_TOP, TAB_INSET } from "./look";
 import { hasChip } from "./selectionSet";
+import { textWidth } from "../pageGl/texts";
 
 /** Views take the ids below `-HELD_VIEWS`, each set's own span of that many: a collection's molecules are numbered from -1 down within it (`setMolecules`), well short of it. */
 export const HELD_VIEWS = 2 ** 24;
@@ -32,6 +33,11 @@ export function shownIn(b: Pick<WorkflowSet, "id" | "collection">, shown: Readon
   const k = shown[b.id];
   return k != null && Number.isInteger(k) && k >= 0 && k < n ? k : 0;
 }
+
+/** What a held set's button at the right of its tab's line says, and how much of the line it takes, in page pixels: its words and sides, the gap before it, and how much further in than the tab's own padding it ends. */
+export const OPEN_TABLE = "Open as a table";
+/** Measured as it is asked for, never as the module loads: the typeface may not have come yet. */
+export const openTableWidth = () => textWidth(OPEN_TABLE, 12) + 16 + 8 + (SET_PAD - TAB_INSET) / PX;
 
 /** The least a held set's frame is wide: its tab's name and count, and *Open as a table* beside them, in its first line. */
 export const HELD_LEAST_W = 300 * PX;

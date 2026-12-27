@@ -109,6 +109,19 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(drawAs("NBS", 1).match(/aria-checked="true"[^>]*>SMILES/)).not.toBeNull();
   });
 
+  it("words: said to be text, and over the arrow where they go over one, beside the structure the text is", () => {
+    const words = (text: string, over: boolean) => {
+      const { readings } = fieldReadings(text, true, undefined, undefined, undefined, { read: () => ({ reading: { typed: text, as: "words", over }, first: true }), draw: none });
+      return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    };
+    const html = words("THF", true);
+    expect(html).toContain('aria-label="Set or draw as"');
+    expect(html).toMatch(/aria-checked="true" aria-label="Text over the arrow"/);
+    expect(html).toMatch(/aria-checked="false" aria-label="tetrahydrofuran/);
+    expect(words("rt", false).match(/role="radio"[^>]*aria-label="([^"]+)"/g)).toHaveLength(1);
+    expect(words("rt", false)).toContain('aria-label="Text"');
+  });
+
   it("the text looked up as a name: a row of its own, last; chosen in Meno's colour; dimmed where it cannot go out", () => {
     const { readings } = resolve("CCO", "molecule");
     const row = (chosen: boolean, dim: boolean, text = "Look up \u201cCCO\u201d at Names Service") =>

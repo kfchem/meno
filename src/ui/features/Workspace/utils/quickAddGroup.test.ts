@@ -81,12 +81,11 @@ describe("a group typed in Quick Add's field, one atom selected: joined to that 
     const join = added.bonds.filter((b) => [c1, c2, o].includes(b.a) || [c1, c2, o].includes(b.b));
     expect(join).toHaveLength(1);
     expect([join[0].a, join[0].b]).toContain(c1);
-    // (a bond long, out of the CH3 carbon straight on from its one bond, where there is room - and no two atoms on each other)
+    // (a bond long, out of the CH3 carbon at 120 degrees from its one bond, away from the O - and no two atoms on each other)
     const head = now.atoms.find((a) => a.id === (join[0].a === c1 ? join[0].b : join[0].a))!;
     const from = now.atoms.find((a) => a.id === c1)!;
-    const way = { x: from.x - now.atoms.find((a) => a.id === c2)!.x, y: from.y - now.atoms.find((a) => a.id === c2)!.y };
-    const k = L / Math.hypot(way.x, way.y);
-    expect(Math.hypot(head.x - (from.x + k * way.x), head.y - (from.y + k * way.y))).toBeLessThan(1e-6);
+    const on = Math.atan2(now.atoms.find((a) => a.id === c2)!.y - from.y, now.atoms.find((a) => a.id === c2)!.x - from.x) + (2 * Math.PI) / 3;
+    expect(Math.hypot(head.x - (from.x + L * Math.cos(on)), head.y - (from.y + L * Math.sin(on)))).toBeLessThan(1e-6);
     for (const [i, a] of now.atoms.entries()) for (const b of now.atoms.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.5 * L);
     expect(doc.history().undoDepth).toBe(before.undo + 1);
     expect(doc.history().undoLabel).toBe(text === "6" ? "draw ring" : GROUP_STEP);

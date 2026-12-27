@@ -6,9 +6,9 @@ import { addMolecules3d, changeMolecule3d, createWorkspaceDocument, schemeOf } f
 import { WORLD_PER_ANGSTROM, lookOf, magnifiedOf, poseOf, seenBounds, solidOf } from "./molecule3d";
 import { pageBoxes } from "./freePlace";
 import type { Box } from "./extent";
-import { chipsUnder } from "../workflow/selectionSet";
-import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
-import { LAID_COLOURS, asSuperposed, laidSays, laidWith, pointsShown, superpositionsIn, turnsThrough } from "./superposition3d";
+import { chipsUnder, seenFrame, selectionFrame } from "../workflow/selectionSet";
+import { BETWEEN, CHIP, CHIP_CHAR, CHIP_ROW, SET_PAD } from "../workflow/look";
+import { LAID_COLOURS, asSuperposed, ballsUnder, ballsUnderAmong, laidSays, laidWith, pointsShown, superpositionsIn, turnsThrough } from "./superposition3d";
 import { notLaidWords } from "./superposedSaid";
 import { superposedRead } from "./superposedRead";
 import { CHAIN_COLOURS } from "./ribbon";
@@ -234,6 +234,25 @@ describe("structures superposed", () => {
     expect(chipsUnder(laid[0], laid, {}).wide).toBeGreaterThan(20 * CHIP_CHAR);
     const low = (st: EditorState) => Math.min(...pageBoxes(st, styleOf(DEFAULT_STYLE_CHOICE)).map((b) => b.y0));
     expect(low({ ...state(), molecules3d: framed }) - low(state())).toBeCloseTo(-CHIP_ROW, 9);
+  });
+
+  it("their chips stand beside them where a drawing lies under them: for what is put down, and for the frame round them selected", async () => {
+    const { doc, state } = editor();
+    await state().superpose3d(1, [2, 3]);
+    const laid = state().molecules3d;
+    const { x, high, wide } = chipsUnder(laid[0], laid, {});
+    const seen = laid.map((m) => seenFrame(m, STYLE_3D, state().turns3d[m.id], 0));
+    const [low, side, top] = [Math.min(...seen.map((b) => b.y0)), Math.max(...seen.map((b) => b.x1)), Math.max(...seen.map((b) => b.y1))];
+    const chips = (st: EditorState) => pageBoxes(st, styleOf(DEFAULT_STYLE_CHOICE)).filter((b) => Math.abs(b.x1 - b.x0 - wide) < 1e-9 && Math.abs(b.y1 - b.y0 - high) < 1e-9);
+    expect(chips(state())).toEqual([{ x0: x - wide / 2, x1: x + wide / 2, y0: low - high, y1: low }]);
+    const frame = () => selectionFrame(state().model, new Set(), laid, new Set(laid.map((m) => m.id)), STYLE_3D, state().turns3d, {})!;
+    expect(frame().y0).toBeCloseTo(low - high - SET_PAD, 9);
+    doc.edit("draw", (d) => ({ ...d, model: { atoms: [{ id: 900, x, y: low - high / 2, el: "C" }, { id: 901, x: x + 1, y: low - high / 2, el: "C" }], bonds: [{ id: 902, a: 900, b: 901, order: 1 }] } }) as never);
+    const mid = (low + top) / 2;
+    expect(chips(state())).toEqual([{ x0: expect.closeTo(side + BETWEEN, 9), x1: expect.closeTo(side + BETWEEN + wide, 9), y0: expect.closeTo(mid - high / 2, 9), y1: expect.closeTo(mid + high / 2, 9) }]);
+    // (the frame round them no longer down to where the chips were, and out round where they are)
+    expect(frame().y0).toBeCloseTo(Math.min(low, mid - high / 2) - SET_PAD, 9);
+    expect(frame().x1).toBeCloseTo(side + BETWEEN + wide + SET_PAD, 9);
   });
 
   it("one of three deleted: the other two as they lay - the first deleted too, with nothing said of what is gone", async () => {
@@ -788,5 +807,46 @@ describe("one that others are laid on, going from frame to frame", () => {
     const r = 1.05 * Math.SQRT1_2;
     [-r, -r, 1, 0, 0, 1, r, r, 1].forEach((v, i) => expect(goes({ from: 0, to: 1, w: 0.5 })[i]).toBeCloseTo(v, 9));
     expect(goes({ from: 1, to: 1, w: 0 })).toEqual([0, -1.1, 2, 0, 0, 2, 0, 1.1, 2]);
+  });
+});
+
+describe("balls of superposed structures that lie on each other", () => {
+  const radii = (m: { atoms: readonly unknown[] }) => (m.atoms === bent.atoms ? ones : m.atoms.map(() => 1));
+  const ones = bent.atoms.map(() => 1);
+  /** `bent` with atoms put elsewhere, or of another element. */
+  const like = (change: (a: (typeof bent.atoms)[number], i: number) => object) => ({ ...bent, atoms: bent.atoms.map((a, i) => ({ ...a, ...change(a, i) })) });
+  const laid = (...of: Superposed[]) =>
+    of.map((s, i) => ({ id: i + 1, name: "m", atoms: s.atoms, bonds: s.bonds, at: { x: 0, y: 0, z: 0 }, superposed: { id: 7, n: i + 1, colour: "#4b8bd9" } }) as unknown as Molecule3D);
+  const under = (of: Molecule3D[], r: (m: Molecule3D) => ArrayLike<number> = radii) => [...ballsUnder(of, {}, r)].map(([id, s]) => [id, [...s]]);
+  const all = bent.atoms.map((_, i) => i);
+
+  it("are drawn once, the first structure's: within a tenth of an angstrom, of one element", () => {
+    expect(under(laid(bent, like((a) => ({ x: a.x + 0.09 })), like((a) => ({ x: a.x - 0.09 }))))).toEqual([[2, all], [3, all]]);
+    // (the third on the second alone, whose ball is not drawn: it is seen)
+    expect(under(laid(bent, like((a) => ({ x: a.x + 0.09 })), like((a) => ({ x: a.x + 0.18 }))))).toEqual([[2, all]]);
+    // (the third lies on the second alone, whose ball is drawn)
+    expect(under(laid(bent, like((a) => ({ x: a.x + 0.15 })), like((a) => ({ x: a.x + 0.2 }))))).toEqual([[3, all]]);
+    expect(under(laid(bent, like((a, i) => (i === 0 ? { x: a.x + 0.11 } : {}))))).toEqual([[2, all.slice(1)]]);
+    // (an atom of another element on it is seen: that they differ is what is looked for)
+    expect(under(laid(bent, like((_, i) => (i === 0 ? { el: "S" } : {}))))).toEqual([[2, all.slice(1)]]);
+  });
+
+  it("stay both where the first's is not drawn, or smaller: nothing is left out that nothing stands for", () => {
+    const of = laid(bent, like(() => ({})));
+    expect(under(of, (m) => (m.id === 1 ? [0, 1, 1, 1] : [1, 1, 1, 1]))).toEqual([[2, [1, 2, 3]]]);
+    expect(under(of, (m) => (m.id === 1 ? [0.5, 1, 1, 1] : [1, 1, 1, 1]))).toEqual([[2, [1, 2, 3]]]);
+  });
+
+  it("are the same ones however they are turned or moved, and told by where they stand in a picture", () => {
+    const of = laid(bent, like(() => ({})));
+    const first = ballsUnder(of, {}, radii);
+    const r = new Map(of.map((m) => [m.atoms, radii(m)]));
+    expect([...ballsUnder(of, {}, (m) => r.get(m.atoms)!)]).toEqual([...first]);
+    expect(ballsUnder(of.map((m) => ({ ...m, at: { x: 9, y: 9, z: 0 } })), {}, (m) => r.get(m.atoms)!)).toBe(ballsUnder(of, {}, (m) => r.get(m.atoms)!));
+    const turn: Turn3D = [0.5, 0.5, 0.5, 0.5];
+    const seen = (b: object) => { const [m, n] = of.map((x) => ({ ...x, turn })); const second = { ...n, ...b }; return [...(ballsUnderAmong([m, second], radii).get(second) ?? [])]; };
+    expect(seen({})).toEqual(all);
+    expect(seen({ at: { x: 3, y: 0, z: 0 } })).toEqual([]);
+    expect(seen({ turn: [0, 0, 0, 1] })).toEqual([]);
   });
 });

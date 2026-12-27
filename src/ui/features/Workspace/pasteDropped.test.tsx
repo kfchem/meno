@@ -394,6 +394,27 @@ describe("a paste still being laid out", () => {
     expect(atoms()).toBe(6);
   });
 
+  // (toluene, benzene and anisole are first read as a SMILES, which they are not, and then by their names: laid out once, one line)
+  it.each([["toluene", 7], ["benzene", 6], ["anisole", 8]])("a name whose letters could be a SMILES's, %s: said once, and no longer once it stands, or is stopped", async (name, count) => {
+    const page = await mounted();
+    const { shown, atoms, said, doc } = page;
+    const waited = () => act(async () => void (await new Promise((go) => setTimeout(go, LAYING_SAID_AFTER_MS + 40))));
+    const p = await pastingHeld(page, name);
+    await waited();
+    expect(shown().map((l) => l.said)).toEqual(["Laying out the structure…"]);
+    await act(async () => void (await letLayouts(), await p.end));
+    expect([atoms(), said]).toEqual([count, []]);
+    await waited();
+    expect(shown()).toEqual([]);
+    const was = doc.getState();
+    const q = await pastingHeld(page, name, { x: 100, y: 0 });
+    await waited();
+    await act(async () => shown()[0].stop());
+    await q.end;
+    expect(shown()).toEqual([]);
+    expect(doc.getState()).toBe(was);
+  });
+
   it("is put down between two of the chemist's steps: held while a bond is drawn, and while words are typed", async () => {
     const page = await mounted();
     const { store, elements } = page;

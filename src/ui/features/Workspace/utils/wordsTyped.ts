@@ -1,0 +1,111 @@
+/**
+ * Words typed in Quick Add's field (docs/EDITOR-2D.md, *Words typed in the field*): over a reaction arrow - the one selected alone, or
+ * the one under the pointer - any text is that arrow's words, over it; at a point, a text that is plainly no structure is words there.
+ * Read beside what else the text is, by the readers a pasted text is read by (chem/fromClipboard), so that a reagent's words stay words.
+ */
+import { wordsLines } from "../../../../lib/chem/arrowBranches";
+import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { isConditionWord } from "../../../../lib/chem/conditionWords";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { styleOf } from "../../../../lib/chem/style";
+import { writtenAsMeant } from "../../../../lib/text/smartWords";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { wholeByName } from "../chem/resolve";
+import { editorLayoutOptions } from "../layoutOptions";
+import type { FieldReading, WordsReading, WordsTyped } from "../quickAddSmiles";
+import { selectedOf } from "../store/slices/selectionSlice";
+import type { Arrow, EditorState } from "../store/types";
+import { seenArrow } from "./arrowWords";
+import { plainlyNoSmiles, UNIT } from "./looksLikeSmiles";
+import { putWords } from "./putRows";
+import { readsAsName } from "./readsAsName";
+import { placeOver } from "./stepPutIn";
+
+type Pt = { x: number; y: number };
+type Store = Parameters<typeof putWords>[0];
+
+/** The arrow the words typed in the field are for, as it opens: the one selected alone; else, with nothing selected and no atom or bond under the pointer, the one the pointer is on (`on`, its place on the page). */
+export function arrowAimed(st: EditorState, on: Pt | null): number | undefined {
+  if (st.selArrows.size === 1 && !selectedOf({ ...st, selArrows: new Set() }).any) {
+    const [id] = st.selArrows;
+    if (st.arrows.some((a) => a.id === id)) return id;
+  }
+  // (a thing chosen, or an atom or bond under the pointer, is what is meant)
+  if (!on || selectedOf(st).any || st.hovered.atomId != null || st.hovered.bondId != null) return undefined;
+  return st.arrows.find((a) => a.id === st.hoveredArrow)?.id ?? placeOver(st, on)?.arrow.id;
+}
+
+/** A number and its unit written apart, or with a degree sign: 80 C, 5 mol %, 0 °C. */
+const AMOUNT_APART = new RegExp(`(\\d)\\s*°?\\s*(${UNIT.replace("mol%", "mol\\s?%")})(?![\\p{L}\\p{N}])`, "gu");
+
+/**
+ * Whether a text is plainly words and no structure, nor a name with a slip in it: a condition's word (rt, reflux), an amount (10%, 80 C),
+ * or several of these - and of reagents the dictionary knows, between them - set apart by spaces or commas: K2CO3, DMF, 80 C.
+ */
+export function plainlyWords(text: string): boolean {
+  const parts = text
+    .normalize("NFC")
+    .replace(AMOUNT_APART, (_, n: string, unit: string) => n + unit.replace(/\s/g, ""))
+    .split(/[\s,;()]+/)
+    .filter(Boolean);
+  return parts.length > 0 && parts.every((p) => isConditionWord(p) || (parts.length > 1 && wholeByName(p) != null) || (!readsAsName(p) && plainlyNoSmiles(p)));
+}
+
+/** Whether what a text reads as besides words comes before them, over an arrow: a SMILES and nothing else - a step to put in there -, or what the chemist named themselves: a template, a part of an entry, an orbital. */
+const beforeWords = (others: readonly FieldReading[]): boolean => others.length > 0 && (others.every((r) => r.as === "smiles") || ["template", "part", "orbital"].includes(others[0].as));
+
+/** The point just over the line an arrow's words go by - of several, the one nearest `by` -: words put down there are that arrow's, over it (lib/chem/captions `captionPlace`). */
+export function justOver(a: Arrow, by?: Pt): Pt {
+  const off = (l: Pt) => (by ? Math.hypot(l.x - by.x, l.y - by.y) : 0);
+  const line = wordsLines(a).reduce((best, l) => (off(l) < off(best) ? l : best));
+  // (over it: the side up the page - an upright arrow's left)
+  const [nx, ny] = [-Math.sin(line.angle), Math.cos(line.angle)];
+  const up = ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx < 0) ? 1e-3 : -1e-3;
+  return { x: line.x + nx * up, y: line.y + ny * up };
+}
+
+/**
+ * The words `r` typed in the field of Quick Add `asked`, set on the page as one step to undo, and selected: over the arrow they are for,
+ * beyond any there already, as words put down by it are - or, no arrow's, where the field is aimed. Written as they are meant, where
+ * words typed on the page are (Settings). Unless that Quick Add has gone, or its arrow has. Whether they were.
+ */
+export function putDownWords(store: Store, asked: EditorState["quickAdd"], r: WordsReading): boolean {
+  const st = store.getState();
+  if (!asked || st.quickAdd !== asked) return false;
+  const typed = r.typed.trim();
+  const text = useAppSettings.getState().words.smart ? writtenAsMeant(typed, Array<null>(typed.length).fill(null)).text : typed;
+  const arrow = st.arrows.find((a) => a.id === asked.arrow);
+  if (asked.arrow != null && !arrow) return false;
+  st.setQuickAdd(null);
+  const id = arrow ? overArrow(st, arrow, text, asked.over) : putWords(store, { text }, asked.aim && "at" in asked.aim ? asked.aim.at : asked.at);
+  const now = store.getState();
+  now.clearSel();
+  now.selectCaptions([id]);
+  return true;
+}
+
+/** Words put over the arrow `a`: their id. */
+function overArrow(st: EditorState, a: Arrow, text: string, by?: Pt): number {
+  const opts = editorLayoutOptions(styleOf(st.docStyle));
+  const set = labelSetOf(opts);
+  const half = wordsSet({ text, x: 0, y: 0 }, opts, set);
+  const others = st.captions.map((c) => {
+    const { halfW, halfH } = wordsSet(c, opts, set);
+    return { ...c, halfW, halfH };
+  });
+  const at = captionPlace(justOver(a, by), { w: half.halfW, h: half.halfH }, [a], opts.fontPx, others, seenArrow(st, opts));
+  return st.addCaption(text, at.x, at.y, at.arrow);
+}
+
+/** What Quick Add's field does with a text as words (../quickAddSmiles `WordsTyped`), for the Quick Add it is typed in (`asked`); undefined, where it is for an atom or a bond, takes a wire's step, or was opened with words of the page to be drawn. */
+export function wordsTyped(store: Store, asked: NonNullable<EditorState["quickAdd"]>): WordsTyped | undefined {
+  if (asked.wire || asked.given != null || (asked.aim && !("at" in asked.aim))) return undefined;
+  const over = asked.arrow != null;
+  return {
+    read: (text, others) => {
+      if (!text.trim() || !(over || (!others.length && plainlyWords(text)))) return null;
+      return { reading: { typed: text, as: "words", over }, first: !beforeWords(others) };
+    },
+    draw: (r) => void putDownWords(store, asked, r),
+  };
+}

@@ -208,6 +208,10 @@ function differingAt(part: Model, over: Model, asked: ReadonlySet<number>): [num
   const label = new Map([...was.groups].flatMap(([id, g]) => g.atoms.map((k): [number, number] => [k, id])));
   return others.flatMap((d): [number, LabelDoubt][] => {
     const at: readonly number[] = d.kind === "centre" ? [d.at] : d.at;
+    // (a double bond with an end in a group to be checked: that group's label alone - one beside the other end turns about its own bond,
+    //  and puts nothing on another side)
+    const within = [...new Set(at.flatMap((x) => (asked.has(label.get(x) ?? -1) ? [label.get(x)!] : [])))];
+    if (d.kind === "double" && within.length) return within.map((id) => [id, "ez"]);
     // (in a group, that group's label; at an atom beside labels, theirs)
     const its = at.flatMap((x) => (label.has(x) ? [label.get(x)!] : was.model.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : [])).flatMap((y) => (label.has(y) ? [label.get(y)!] : []))));
     return [...new Set(its)].filter((id) => asked.has(id)).map((id) => [id, d.kind === "double" ? "ez" : "rs"]);

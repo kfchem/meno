@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colourMix } from "../../../theme/colors";
 import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
-import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabCrossed, tabSaidAt, tabSaidOf, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabCrossed, tabInside, tabSaidAt, tabSaidOf, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
 import { FADE_MS } from "./presence";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";
@@ -39,6 +39,25 @@ describe("a frame with its tab, drawn as a set's", () => {
     expect(read.texts[0].x).toBeCloseTo(TAB_INSET);
     expect(read.texts[1].x).toBeCloseTo(TAB_INSET + pagePx(textWidth("Input", 11, 500) + FRAME_PX.gap));
     expect(tabWidthPx(set.tab, true)).toBeCloseTo(textWidth("Input", 11, 500) + FRAME_PX.gap + textWidth("3 structures", 11));
+  });
+
+  it("a set's is kept inside its frame: its name shortened first, then its count, all its words told for the tip; and as it is where there is room", () => {
+    const tab = { icon: "copies", name: "Conformers lowest within the window", status: "600 conformers of 3 compounds" };
+    const wide = (px: number) => ({ x0: 5, y0: 0, x1: 5 + 2 * TAB_INSET + pagePx(px), y1: 10 });
+    const all = tabWidthPx(tab, true);
+    expect(tabInside(tab, wide(all + 0.01))).toEqual({ tab });
+    // (what stands at its right takes its part of the line)
+    expect(tabInside(tab, wide(all + 100), 101).whole).toBe("Conformers lowest within the window \u00b7 600 conformers of 3 compounds");
+    for (const [px, beside] of [[all - 1, 0], [260, 0], [260, 40], [200, 0], [98, 0]]) {
+      const { tab: cut, whole } = tabInside(tab, wide(px), beside);
+      expect(tabWidthPx(cut, true), `${px}`).toBeLessThanOrEqual(px - beside);
+      expect([cut.name.endsWith("\u2026"), whole]).toEqual([true, `${tab.name} \u00b7 ${tab.status}`]);
+      // (the count whole while a few letters of the name fit before it)
+      expect(cut.status === tab.status, `${px}`).toBe(px - beside >= 40 + FRAME_PX.gap + textWidth(tab.status, 11));
+    }
+    // (a short name is left whole beside a count too long)
+    expect(tabInside({ icon: "copies", name: "Input", status: tab.status }, wide(98)).tab.name).toBe("Input");
+    expect(tabInside({ icon: "copies", name: tab.name }, wide(98)).tab.name).toMatch(/^Conformers.*\u2026$/);
   });
 
   it("starts its words where a set's name is written anew: the field over its tab stands where its name did (pageGl/PageField)", () => {

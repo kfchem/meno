@@ -18,6 +18,7 @@ import { joined } from "../utils/asConformers";
 import { calcLevel, frameXyz, setEntries, type SetEntry } from "./entries";
 import { runMeno, runMenoInTurns } from "./meno";
 import { rmsd } from "../../../../lib/chem/rigidFit";
+import { tableRows } from "./setTable";
 import { resultsOf } from "./run";
 import { atomMapSet } from "./structureSteps";
 
@@ -331,5 +332,44 @@ describe("what Join as conformers says of it", () => {
     expect(joined(set(m, mirror))).toEqual({
       why: "Not joined as conformers: which atom of one selected molecule is which of another is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them.",
     });
+  });
+});
+
+describe("the frames of one XYZ file taken as conformers", () => {
+  // (a made-up H-O-O-H turned about its O-O by three angles, each frame with a comment of its own)
+  const frame = (comment: string, deg: number) => {
+    const t = (deg * Math.PI) / 180;
+    const at = (x: number, y: number, z: number) => [x, y, z].map((v) => v.toFixed(5)).join(" ");
+    return `4\n${comment}\nO ${at(0, 0, 0)}\nO ${at(1.45, 0, 0)}\nH ${at(-0.2, 0.94, 0)}\nH ${at(1.65, 0.94 * Math.cos(t), 0.94 * Math.sin(t))}\n`;
+  };
+  const read = (comments: readonly string[]) => {
+    const text = comments.map((c, i) => frame(c, 60 + 50 * i)).join("");
+    return onPage(readStructures("xyz", "three.xyz", text).molecules3d as unknown as Molecule[]);
+  };
+  const asSet = (ms: readonly Molecule3D[]) => resultsOf(asConformers(setEntries(ms, "molecules").map((e) => ({ ...e, stereo: { perceived: true as const, elements: [], key: "A", by: { plugin: "invented", version: "1.0.0" } } }))), "as-conformers").molecules;
+
+  it("each kept one's row has its own comment, not the first's - and so on through a further step", () => {
+    const comments = ["made up, E = -155.046", "made up, E = -155.041", "made up, E = -155.039"];
+    const molecules = asSet(read(comments));
+    expect(molecules).toHaveLength(1);
+    const names = (ms: readonly Omit<Molecule3D, "id" | "at">[]) => tableRows(onPage(ms as unknown as Molecule[]), "conformers").map((r) => r.name);
+    expect(names(molecules)).toEqual(comments);
+    // (their energies are no part of it: not in Meno's own form, they are words)
+    expect(molecules[0].energies).toBeUndefined();
+    const again = runMeno("duplicates", setEntries(onPage(molecules as unknown as Molecule[]), "conformers"), "conformers");
+    if (!again.ok) throw new Error(again.said);
+    expect(names(resultsOf(again, "duplicates").molecules)).toEqual(comments);
+  });
+
+  it("a frame with no comment is named by its file, as it was, never by the first's comment; all alike, no name is any one frame's", () => {
+    const some = asSet(read(["first", "", "third"]));
+    expect(some[0].frameNames).toEqual(["first", "three.xyz", "third"]);
+    // (one with no name at all beside named ones: none, and the set takes no name that would say one for it)
+    const [one, two, three] = setEntries(read(["first", "second", "third"]), "molecules").map((e) => ({ ...e, stereo: { perceived: true as const, elements: [], key: "A", by: { plugin: "invented", version: "1.0.0" } } }));
+    const without = resultsOf(asConformers([one, { ...two, name: undefined }, three]), "as-conformers").molecules[0];
+    expect([without.frameNames, without.name]).toEqual([["first", "", "third"], undefined]);
+    const none = asSet(read(["", "", ""]));
+    expect(none[0]).not.toHaveProperty("frameNames");
+    expect(none[0].name).toBe("three.xyz");
   });
 });

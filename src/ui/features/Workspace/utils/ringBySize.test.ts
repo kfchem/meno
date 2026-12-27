@@ -295,7 +295,7 @@ describe("a ring joined to an atom", () => {
     expectRegular(cornersOf(both, made, 1), L);
   });
 
-  it("goes straight on from a lone bond, and up at 30 degrees from an atom alone", () => {
+  it("leaves a lone bond at 120 degrees, the higher side where both are alike, and an atom alone up at 30 degrees", () => {
     const line: Model = {
       atoms: [
         { id: 1, x: 0, y: 0, r: 0.9, el: "C" },
@@ -304,8 +304,8 @@ describe("a ring joined to an atom", () => {
       bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }],
     };
     const on = ringOnAtom(line, 2, 5)!.atoms[0];
-    expect(Math.abs(on.x - 2 * L)).toBeLessThan(1e-9);
-    expect(Math.abs(on.y)).toBeLessThan(1e-9);
+    expect(Math.abs(on.x - (L + L * Math.cos(Math.PI / 3)))).toBeLessThan(1e-9);
+    expect(Math.abs(on.y - L * Math.sin(Math.PI / 3))).toBeLessThan(1e-9);
     const alone = ringOnAtom({ atoms: [line.atoms[0]], bonds: [] }, 1, 5)!.atoms[0];
     expect(Math.abs(alone.x - L * Math.cos(Math.PI / 6))).toBeLessThan(1e-9);
     expect(Math.abs(alone.y - L * Math.sin(Math.PI / 6))).toBeLessThan(1e-9);

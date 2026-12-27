@@ -19,9 +19,9 @@ import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
 import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { memberStyle, paled, paledPoints } from "../utils/memberLook";
-import { framesThrough, laidWith, placesAmong, turnsThrough } from "../utils/superposition3d";
+import { ballsUnderAmong, framesThrough, laidWith, placesAmong, turnsThrough } from "../utils/superposition3d";
 import { ALIKE } from "../utils/together3d";
-import { drawnBonds, drawnLines, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
+import { ballsDrawn, drawnBonds, drawnLines, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
 import { COLORS } from "../../../theme/colors";
@@ -273,6 +273,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     return { ...m, frames: Array.from({ length: count }, (_, s) => goes(framesAt(m, frames.length, s, count))) };
   });
   const laidAt = !through.some(Boolean) ? null : Array.from({ length: count }, (_, s) => placesAmong(moments, through.map(() => s + 1)));
+  const unders = ballsUnderAmong(carried, (m) => ballsDrawn(m, style));
   for (const [mi, { m, surfaces, move }] of shown.entries()) {
     const molecule = { ...m, id: 0 } as Molecule3D;
     const solid = solidOf(molecule, style);
@@ -285,6 +286,8 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     const inked = (colour: string) => (pale ? paled(colour, ALIKE) : colour);
     const radii = solid.radii[look];
     const left = solid.hidden[look];
+    // (nor a ball where one superposed with it has its own; in a film through their frames, where they come apart, all of them)
+    const under = laidAt ? undefined : unders.get(m);
     const n = m.atoms.length;
     const shownFrame = frameOf(solid, m.frame);
     // where it stands: on the page, as high as it stands, turned as it is
@@ -364,7 +367,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
 
     // each atom drawn: a ball of its radius, placed
     for (let i = 0; i < n; i++) {
-      if (left[i] || radii[i] <= 0) continue;
+      if (left[i] || radii[i] <= 0 || under?.has(i)) continue;
       const r = radii[i] / k;
       const node = nodes.length;
       const p0 = samples[0].places;
@@ -400,7 +403,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       // (the ring lies about +Y: turned to lie about x, y and z)
       const about = [new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(1, 0, 0)), new THREE.Quaternion(), new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 0, 1))].slice(0, circles);
       for (let i = 0; i < n; i++) {
-        if (left[i] || radii[i] <= 0 || !linedBall(m.atoms[i].el, drawn)) continue;
+        if (left[i] || radii[i] <= 0 || under?.has(i) || !linedBall(m.atoms[i].el, drawn)) continue;
         const r = radii[i] / k;
         const p0 = samples[0].places;
         for (const turn of about) {

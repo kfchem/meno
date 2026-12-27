@@ -648,6 +648,14 @@ describe("Alike across the arrow: where the skeleton is not held, the product is
     // (a benzene with none of its atoms mapped, its five propyls held)
     ["a changed part has more than four bonds to what would be held", "CCC1.CCC2.CCC3.CCC4.CCC5.c61c2c3c4c5c6", "CCC1.CCC2.CCC3.CCC4.CCC5.c61c2c3c4c5c6C(C)(C)C", 15],
     // (an anilide with a trityl put on: the anilide held is less than half of the product)
+    // (a mesitylene's like with a chain on each side of the methyl the silyl is put on: held, a chain's bond would lie across one of its groups)
+    ["two bonds would cross", "CCCCCCc1cccc(CCCCCC)c1C", "CCCCCCc1cccc(CCCCCC)c1C[Si](C(C)C)(C(C)C)C(C)C", 19],
+    // (a benzene between the two made a pyrazole, whose bonds out are 144 degrees apart, not 120: its places do not meet those held)
+    ["a part put between two pieces held would not meet both", "COc7ccc8(cc7).C9CCC.c58cccc9c5", "COc7ccc8(cc7).C9CCC.c58cnn9c5", 12],
+    // (a phenol closed to a dihydrobenzofuran: held, its benzene would lie as before and the new ring be fitted to it)
+    ["a ring there before has a new one fused on it", "CC(C)CCC(C)c1ccccc1O", "CC(C)CCC(C)c1cccc2c1OCC2", 15],
+    // (an alkyne made its cis alkene: carried on its new bonds, four of the nine atoms would lie as before)
+    ["less than half would, once carried on its new bonds", "CCCCC#CCCC", "CCCC/C=C\\CCC", 9],
     ["less than half of the product would lie as before", "CC(=O)Nc1ccccc1", "CC(=O)Nc1ccccc18.C8(c%10ccccc%10)(c%11ccccc%11)c%12ccccc%12", 10],
   ])("%s", async (_why, before, after, n) => {
     const { model, arrows, ids } = schemeOf([before, after], [n]);
@@ -657,6 +665,22 @@ describe("Alike across the arrow: where the skeleton is not held, the product is
     expect(spans(alike.model, ids[1])).toEqual(spans(own.model, ids[1]));
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
   }, 60_000);
+
+  /** The angle at `b` between its bonds to `a` and to `c`, in whole degrees. */
+  const angle = (m: Model, a: number, b: number, c: number) => {
+    const at = placesOf(m);
+    const way = (q: number) => Math.atan2(at.get(q)!.y - at.get(b)!.y, at.get(q)!.x - at.get(b)!.x);
+    const by = Math.abs(((way(a) - way(c)) * 180) / Math.PI) % 360;
+    return Math.round(Math.min(by, 360 - by));
+  };
+
+  it("an atom straight before the arrow alone is bent after it: a nitrile's carbon, made an amine's", async () => {
+    const { model, arrows, ids } = schemeOf(["COc1ccc(cc1)C#N", "COc1ccc(cc1)CN"], [10]);
+    const alike = await cleaned(model, arrows, ALIKE);
+    // (the ring's carbon the group is on, the group's carbon, its nitrogen)
+    expect([0, 1].map((i) => angle(alike.model, ids[i][5], ids[i][8], ids[i][9]))).toEqual([180, 120]);
+    expect(liesAsBefore(alike.model, ids[1], ids[0], 10)).toBe(9);
+  });
 
   // an aryl glucoside cut to its phenol, and an alkyl one made an acetate: the chair's bond out stands off the lattice
   const CUT = ["CC(=O)CCc1ccc(cc1)O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O", "CC(=O)CCc1ccc(cc1)O"];
@@ -730,6 +754,21 @@ describe("Alike across the arrow: the skeleton held in a drawing made as the oth
       const alike = await cleaned(model, arrows, ALIKE);
       expect(alike.said).toBeNull();
       expect(r3(offAlike(alike.model, ids[1], ids[0], 11))).toBe(0);
+      expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
+      read.add(identityOf(alike.model, 101));
+    }
+    expect(read.size).toBe(2);
+  });
+
+  it("and where the side it was given has the less room: toward the chain beside it, either way", async () => {
+    // (a 2-isobutylcyclopentanone and the two benzylidenes made of it)
+    const read = new Set<string>();
+    for (const side of ["/", "\\"]) {
+      const { model, arrows, ids } = schemeOf(["CC(C)CC1CCCC1=O", `CC(C)CC1CCC/C1=C${side}c9ccccc9`], [9]);
+      const own = await cleaned(model, arrows, OWN);
+      const alike = await cleaned(model, arrows, ALIKE);
+      expect(liesAsBefore(own.model, ids[1], ids[0], 9)).toBeLessThan(9);
+      expect(liesAsBefore(alike.model, ids[1], ids[0], 9)).toBe(9);
       expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
       read.add(identityOf(alike.model, 101));
     }

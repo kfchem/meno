@@ -1,5 +1,5 @@
 import { newmansIn } from "../../projections/newman";
-import { useNotices } from "../../../../notices";
+import { sayOfWorkspace } from "../../../../notices";
 import type { ShowBox } from "../../utils/viewShow";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { gestureStep } from "../../../../../lib/doc/document";
@@ -72,7 +72,7 @@ export function createUiSlice(
         if (!base) return prev;
         // (the two atoms of a Newman pair are drawn at one place: neither has room for a label of its own, and both are carbon - said)
         if (newmansIn(prev.model).some((p) => p.front === atomId || p.back === atomId)) {
-          useNotices.getState().show({ id: "newman-label", title: "Newman projection", text: "The two atoms of a Newman projection are drawn at one place and have no room for a label of their own: both are carbon." });
+          sayOfWorkspace({ id: "newman-label", title: "Newman projection", text: "The two atoms of a Newman projection are drawn at one place and have no room for a label of their own: both are carbon." });
           return prev;
         }
         // (with its charge and mass number, as they are typed: N+, 13C - or the letter it is begun with, as typed)
@@ -202,7 +202,7 @@ export function createUiSlice(
         if (off.length) {
           const { has, drawn } = off[0];
           const left = HYDROGENS[has] ?? `${has} H`;
-          useNotices.getState().show({
+          sayOfWorkspace({
             id: "carbon-written-hydrogens",
             title: "Hydrogens as the bonds give them",
             text:
@@ -219,9 +219,9 @@ export function createUiSlice(
       // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: read as neither, and both ways to write it said)
       const both = changed && read.kind === "text" ? twoWays(value) : null;
       if (both) {
-        useNotices.getState().show({ id: "label-two-ways", title: "Kept as words", text: `${value} may be ${both[0]} or ${both[1]}. Type the one you mean; until then the label is words.` });
+        sayOfWorkspace({ id: "label-two-ways", title: "Kept as words", text: `${value} may be ${both[0]} or ${both[1]}. Type the one you mean; until then the label is words.` });
       } else if (changed && read.kind === "text" && labelRefused(value)) {
-        useNotices.getState().show({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
+        sayOfWorkspace({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
       } else if (changed && !named) {
         // (or a compound's name or formula on an atom of a structure - MeOH, THF, NH3 on a carbon -, which it is no part of)
         const model = get().model;
@@ -235,7 +235,7 @@ export function createUiSlice(
           const { as, label } = words;
           const was = words.was === "C" ? "carbon" : words.was;
           const undo = read.kind === "charge" ? "Undo brings its charge back as it was." : `Undo brings the ${was} back.`;
-          useNotices.getState().show({
+          sayOfWorkspace({
             id: "label-read-as-nothing",
             title: wordsHead(as),
             text:
@@ -247,7 +247,7 @@ export function createUiSlice(
         // (or a ligand's beside it, its metal another element now: NH3, PPh3 or CO on what was a palladium)
         const beside = words ? null : madeWords(beforeEdit, model);
         const was = before.get(id);
-        if (beside && was != null) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(beside.as), text: `${wordsSaid(beside.label, beside.as)} Undo brings the ${was === "C" ? "carbon" : was} back.` });
+        if (beside && was != null) sayOfWorkspace({ id: "label-read-as-nothing", title: wordsHead(beside.as), text: `${wordsSaid(beside.label, beside.as)} Undo brings the ${was === "C" ? "carbon" : was} back.` });
       }
       return changed;
     },

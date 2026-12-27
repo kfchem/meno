@@ -638,7 +638,8 @@ definition (`writeXyz`, `lib/chem/xyzWriter.ts`):
   what it puts there. The name stands beside the frame's number on the
   molecule's chip, cut at 14rem, and whole in the chip's details as it
   opens; it names the frame's row in a set's table and its entry in a
-  workflow. A line in Meno's own form for a frame with no name - less
+  workflow, and stays that conformer's own in every set a step makes of
+  them (workflow/run `moleculesOf`): the first's names no other. A line in Meno's own form for a frame with no name - less
   the energy, `<text> frame i/n`, where `i` is the frame's place in the
   file, counted from 1, and `n` the file's frames - gives no name, so
   that a file Meno wrote reads back as it was: unnamed frames unnamed,
@@ -822,7 +823,9 @@ Each point is resolved by the plan below (see *Every point resolved*).
       and "(character 2)"; a step names the SMILES and the sentence.
     - A trigonal bipyramid's arrangement, and which of two mirror images
       an octahedron is, where its mirror image is another arrangement, is
-      drawn with wedges (LAYOUT-2D.md) and nothing said; where the drawing
+      drawn with wedges (LAYOUT-2D.md) and nothing said; nor is anything
+      said of a trigonal bipyramid of five groups alike, Fe(CO)5, which has
+      one arrangement only; where the drawing
       cannot show it, it is still read and told apart by
       identity (`shaped`, `lib/chem/perception/polyhedral.ts`: the
       neighbours by the shape's corners, the same whichever of the marks

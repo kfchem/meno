@@ -3,7 +3,8 @@ import {
   MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import clsx from "clsx";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   baseOf,
   inPoints,
@@ -43,6 +44,9 @@ import TypefacePicker from "./TypefacePicker";
 import Checkbox from "../../controls/Checkbox";
 import { KEPT_ON_LEAVING } from "../../controls/keptOnLeaving";
 import Select from "../../controls/Select";
+import Takes from "../../controls/Takes";
+import { takesSaid, typedNumber } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 
 /**
  * Every drawing setting, grouped, with a preview drawn by the same layout as
@@ -833,10 +837,10 @@ function Segmented({
 
 /**
  * A number to type or slide. What is typed is taken as soon as it is a
- * number in range, so the preview follows; leaving the box brings anything
- * out of range back into it.
+ * number in range, so the preview follows; one it does not take goes back,
+ * as the box is left, to the number before, and the box says what it takes.
  */
-function Numeric({
+export function Numeric({
   value,
   min,
   max,
@@ -862,10 +866,13 @@ function Numeric({
   useEffect(() => {
     if (!editing) setText(fmt(value, digits));
   }, [value, digits, editing]);
-  const take = (t: string) => {
-    const n = Number(t);
-    if (t.trim() !== "" && Number.isFinite(n) && n >= min && n <= max)
-      onChange(n);
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
+  // (the number as its field was taken: what it goes back to from one it does not take, the drawing having followed what was typed till then)
+  const began = useRef(value);
+  const read = (t: string) => {
+    const n = typedNumber(t);
+    return n >= min && n <= max ? n : null;
   };
   return (
     <div className="flex items-center gap-2">
@@ -882,34 +889,41 @@ function Numeric({
       />
       <span className="flex items-center gap-1">
         <input
+          ref={field}
           type="text"
           inputMode="decimal"
           value={text}
           disabled={disabled}
           aria-label={label}
+          aria-invalid={refused || undefined}
           {...KEPT_ON_LEAVING}
-          onFocus={() => setEditing(true)}
+          onFocus={() => {
+            setEditing(true);
+            began.current = value;
+          }}
           onChange={(e) => {
             setText(e.target.value);
-            take(e.target.value);
+            refuse(false);
+            const n = read(e.target.value);
+            if (n != null) onChange(n);
           }}
           onBlur={() => {
             setEditing(false);
-            const n = Number(text);
-            if (Number.isFinite(n) && text.trim() !== "") {
-              const c = Math.min(max, Math.max(min, n));
-              if (c !== value) onChange(c);
-            }
+            // (as it shows the number, or one it takes: taken as it was typed)
+            if (text === fmt(value, digits) || read(text) != null) return;
+            if (began.current !== value) onChange(began.current);
+            refuse(true);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur();
             if (e.key === "Escape") {
-              setText(fmt(value, digits));
+              flushSync(() => setText(fmt(value, digits)));
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className="w-16 h-7 rounded-md border border-gh-line bg-white px-2 text-right text-sm tabular-nums outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase disabled:opacity-50"
+          className={clsx("w-16 h-7 rounded-md border bg-white px-2 text-right text-sm tabular-nums outline-none transition-colors duration-150 ease-meno focus:ring-2 focus:ring-accel-lightbase disabled:opacity-50", refused ? "border-accel-accent" : "border-gh-line focus:border-accel-base")}
         />
+        <Takes field={field} refused={refused} said={takesSaid({ min, max })} />
         {unit && (
           <span className="text-xs text-gh-gray min-w-[1.25rem]">{unit}</span>
         )}
