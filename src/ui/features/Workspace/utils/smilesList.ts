@@ -17,7 +17,7 @@ import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
 import { records } from "../../../../lib/table";
 import { formulaWritten } from "../chem/nameLookup";
 import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "../chem/resolve";
-import { joinedSmiles, looksLikeSmiles, namesByArrows, plainlyNoSmiles } from "./looksLikeSmiles";
+import { looksLikeSmiles, namesByArrows, plainlyNoSmiles } from "./looksLikeSmiles";
 import { readsAsName } from "./readsAsName";
 
 /** One line of a list: its SMILES, the name beside it (none: ""), and its formula - or why it does not read. */
@@ -126,7 +126,7 @@ function columnAt(rows: readonly string[][], at: number, read: Reader, whole: bo
 export function smilesListIn(text: string): SmilesList | null {
   const said = text.replace(/^\uFEFF/, "");
   const lines = said.split(/\r\n?|\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2 || joinedSmiles(said)) return null;
+  if (lines.length < 2) return null;
   const read = reader();
   for (const { rows: all, by } of grids(said, lines)) {
     const rows = all.filter((r) => r.some(Boolean));

@@ -3173,11 +3173,12 @@ V, as everywhere, and the same from the menus.
   a print frame they lie between its sides, and between its top and its
   bottom, or from the top down where they are higher than it. Words whose
   every line fits have no width, and stay where they were put, as do a
-  table, words typed, and the coordinates' text kept as words. A text that lists structures
-  goes on as neither, and the paste says that it holds none it reads: a
-  SMILES first on every line, alone or before a name, or a column headed
-  SMILES whose first value reads as one. A number after the SMILES on each
-  line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
+  table, words typed, and the coordinates' text kept as words. A list of
+  SMILES is asked about first (*A list of SMILES pasted*, below). One line
+  that is a SMILES before a name, with a tab or a comma between them, or a
+  column headed SMILES with one row under it, goes on as neither a table nor
+  words, and the paste says that it holds none it reads; a number after the
+  SMILES, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said -
   but one that Quick Add's field takes for a compound before a SMILES (CO, NO,
   NBS: `chem/resolve` `compoundBeforeSmiles`) is words, as CO2 is, and so are
@@ -3192,7 +3193,7 @@ V, as everywhere, and the same from the menus.
   One SMILES broken over two lines, as mail or a PDF breaks it, is read as
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
-  stay two.
+  are a list, and asked about as any list is.
   *Copy as SMILES* of several structures selected together writes each as it is
   written alone, in the order of their first atoms, a dot between them: each is
   worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
@@ -3206,6 +3207,52 @@ V, as everywhere, and the same from the menus.
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
   is (utils/looksLikeSmiles).
+- **A list of SMILES pasted** on the page, one to a line, is shown on a card
+  before anything is put down, as coordinates are (docs/FILE-IO.md,
+  *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
+  card's one, `FoundCard`). Each line is a row: its name, which can be
+  changed, its formula, and its SMILES; one that does not read is there too,
+  unticked, with why. *Place*, which has the focus, puts those ticked on the
+  page; *Paste as text* puts the whole text there as other text goes, words or
+  a table; *Cancel*, or Escape, neither.
+  - *Placed*, they are one set, *Pasted structures*, in the list's order: each
+    laid out as one SMILES pasted is, a line of several parts - a salt, a
+    hydrate - one structure (as *Make one structure* makes it), with its name
+    as the value `name` of its record (docs/WORKFLOWS.md, *A structure drawn's
+    record*). The set is laid out as a step's results are, its middle
+    where the paste goes or in the free space nearest, never in a
+    conversation's frame; it is selected, the view eases to it, and it is one
+    step to undo. While they are laid out the page says so, with *Stop*
+    ("Laying out 12 structures…"), and an undo meanwhile takes the paste back,
+    as it does one structure's. One that cannot be laid out is left out, and
+    said; the stereo they leave open is counted together. As many lines are
+    taken as there are, as every record of a file is; of a long list, the card
+    draws the rows in view.
+  - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
+    SMILES, and every line does but a heading before them - at one place on
+    each: its first word, its last word, or one column of a table with tabs,
+    semicolons or commas. At least one of them is plainly a SMILES, not what
+    a word looks like as well: of two atoms or more, no compound or group
+    chemists write so (CO, NBS, OCN), and with a double bond, a ring's digit, a
+    branch or a bracket in it - or of letters alone, at least half of them
+    carbon. So CCO and CCN are a list, and so is CO beside CCO; CO and NO,
+    ICON and BOSS, C, N and O, C-C and C-N are words, as are lists of names or
+    formulas, and a paragraph.
+  - A SMILES with a slip in it may stand among them where more lines read than
+    do not, and two are plainly SMILES. A compound's name or formula there, and
+    the text is no list. Under a heading that says SMILES, two that read are
+    enough, whatever the other lines hold, and so are two lines given as SMILES
+    on the clipboard by another program.
+  - The name is the rest of a line of words; of a table, the column headed as
+    one ("name", "compound", "ID"), else the column after the SMILES, or before
+    it, that is not numbers alone. Of several columns of SMILES, the one headed
+    so is taken, else the one more of whose cells are plainly SMILES, else the
+    first. The other columns are left, and the card says so, by their headings
+    where they have them; a heading line that says nothing of a SMILES it names
+    as left out too.
+  - Pasted anywhere else - in Quick Add's SMILES field, words being typed, a
+    table's cell, a conversation's box - it goes in as text does there; and a
+    file of them opens in the column of texts.
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as

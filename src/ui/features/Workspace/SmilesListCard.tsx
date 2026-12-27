@@ -25,8 +25,9 @@ export function leftOfList({ heading, left }: Pick<SmilesList, "heading" | "left
  */
 export default function SmilesListCard({ list, onPlace, onText, onCancel }: { list: SmilesList; onPlace: (chosen: ListedSmiles[]) => void; onText: () => void; onCancel: () => void }) {
   const { rows } = list;
+  // (one that does not read is not ticked, and its tick cannot be put)
   const { ticked, names, tick, rename } = useFoundRows(rows.map((r) => ({ ticked: !r.why, name: r.name })));
-  const chosen = () => rows.flatMap((r, i) => (ticked[i] && !r.why ? [{ ...r, name: names[i].trim() }] : []));
+  const chosen = () => rows.flatMap((r, i) => (ticked[i] ? [{ ...r, name: names[i].trim() }] : []));
   const unread = rows.filter((r) => r.why).length;
   const said = [...(unread ? [`${unread} of ${rows.length} lines ${unread === 1 ? "does" : "do"} not read as a SMILES.`] : []), ...leftOfList(list)];
   return (
@@ -53,7 +54,7 @@ export default function SmilesListCard({ list, onPlace, onText, onCancel }: { li
         );
       }}
       note={said.length > 0 && <FoundNote>{said.join(" ")}</FoundNote>}
-      placing={rows.filter((r, i) => ticked[i] && !r.why).length}
+      placing={ticked.filter(Boolean).length}
       onPlace={() => onPlace(chosen())}
       onText={onText}
       onCancel={onCancel}

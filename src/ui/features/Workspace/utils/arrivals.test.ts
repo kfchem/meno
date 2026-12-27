@@ -75,6 +75,7 @@ const OUTSIDE: [string, (p: Page) => unknown][] = [
   ["Open, a picture or a PDF (their room)", (p) => p.st().pasteModel(drawn(freeOutside(pageBoxes(p.st(), MENO), conversationRooms(p.st()), { x0: -2 * B, y0: -B, x1: 2 * B, y1: B }, MIDDLE, B)))],
   ["a paste, the pointer off the drawing", (p) => p.st().pasteModel(drawn(unpointedPaste(p.st(), MIDDLE, drawn())))],
   ["a table's rows put on the page", (p) => p.st().placeAsSet([water()], MIDDLE, "From a table")],
+  ["a list of SMILES pasted, as a set", (p) => p.st().placeDrawnAsSet([drawn(), drawn()], MIDDLE, "Pasted structures")],
   ["a PDF's compounds as a set", (p) => p.st().addSet(boxAt(compoundSetPlace([], PDF(p.frame().x0 - 210) as never, conversationRooms(p.st()))))],
   ["a slide's copy, a slide and a print's frame made in it", (p) => (["slide", "print", "column"] as const).forEach((k) => putIcon(p.store, k, MIDDLE, SEEN))],
   ["a structure typed, the pointer not in the frame", (p) => putDownSmiles(p.store, spaced(p), drawn())],

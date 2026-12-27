@@ -1724,7 +1724,8 @@ Conformers go through a workflow as any set does (decided):
   298.15 K*). Structures placed from coordinates in a text make a set named
   for where they came from - the PDF's name and its page or pages
   (*made-up-si.pdf, p. 2*), the text's name, or *Pasted structures*
-  (docs/FILE-IO.md, *Coordinates in a text*; 2026-10-15). Two clicks on a
+  (docs/FILE-IO.md, *Coordinates in a text*; 2026-10-15) - as is the set of
+  a list of SMILES pasted (docs/EDITOR-2D.md, *A list of SMILES pasted*). Two clicks on a
   chemist's set's name change it, Enter keeping the new one and Escape the
   old; emptied, it is *Input* again. A step's set is named for its step.
 
@@ -5075,7 +5076,11 @@ structure and its geometry, in 2D, so the record holds the rest
   (*Lineage in 3D*, below).
 
 All of it is optional but `id`. A structure the chemist drew in a set has
-its `id` alone.
+its `id` alone. One placed from a list of SMILES has, with it, the
+name the list gives it, as its property `name`, of the structure it was given
+for (`of`, below): a column of the set's table, an item of its record in an SD
+file, and what a Filter's condition may name; edited into another structure,
+it has the name no more.
 
 - **Where it is kept.** A set's member keeps it beside the structure's
   atoms (`Member.structure` and `.record`). A step's entries carry it in

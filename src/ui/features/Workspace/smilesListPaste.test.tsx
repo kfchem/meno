@@ -17,6 +17,7 @@ import { layingLines, useLayingOut, type Laying } from "./layingOut";
 import type { SmilesList } from "./utils/smilesList";
 import { formulaOfDrawn, formulaWritten } from "./chem/nameLookup";
 import { partOf } from "./chem/cleanUp";
+import { setStructuresTable } from "./workflow/run";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 MotionGlobalConfig.skipAnimations = true;
@@ -26,7 +27,7 @@ afterEach(async () => {
   for (const r of roots.splice(0)) await act(async () => r.unmount());
 });
 
-type Props = { onClick?: (e: unknown) => void; onChange?: (e: unknown) => void; [k: string]: unknown };
+type Props = { onClick?: (e: unknown) => void; onChange?: (e: unknown) => void; onScroll?: (e: unknown) => void; [k: string]: unknown };
 const propsOf = (el: FakeNode): Props => Object.entries(el).find(([k]) => k.startsWith("__reactProps$"))?.[1] as Props;
 
 /** A page with the paste's hook, and the card it shows as the Workspace shows it. */
@@ -123,6 +124,23 @@ describe("a list of SMILES pasted on the page", () => {
     expect(p.held().map((h) => h![1])).toEqual(["ethanol", "sodium acetate", null, "ethylamine"]);
   });
 
+  it("gives each its name as a value of its own, a column of the set's table - and none once it is edited into another structure", async () => {
+    const p = await page();
+    await p.paste("CCO ethanol\nO.CCN ethylamine hydrate");
+    await p.press("Place");
+    await p.placed();
+    const names = () => {
+      const t = setStructuresTable(p.store.getState(), p.sets()[0]);
+      const at = t.columns.findIndex((c) => c.name === "name");
+      return at < 0 ? null : t.rows.map((r) => r[at]);
+    };
+    expect(names()).toEqual(["ethanol", "ethylamine hydrate"]);
+    const [first] = p.sets()[0].members as { structure: number[] }[];
+    const oxygen = first.structure.find((id) => p.doc.getState().model.atoms.find((a) => a.id === id)!.el === "O")!;
+    await act(async () => p.store.getState().stepCharge(oxygen, 1));
+    expect(names()).toEqual([null, "ethylamine hydrate"]);
+  });
+
   it("places those ticked alone, by the names they were given on the card", async () => {
     const p = await page();
     await p.paste("CCO ethanol\nCCN ethylamine\nCCC propane");
@@ -182,7 +200,7 @@ describe("the card of a list of SMILES", () => {
     const focus = vi.spyOn(FakeNode.prototype, "focus");
     const p = await page();
     await p.paste("CCO\nCCN");
-    expect(focus.mock.contexts.map((el) => el.textContent)).toEqual(["Place 2"]);
+    expect(focus.mock.contexts.map((el) => (el as FakeNode).textContent)).toEqual(["Place 2"]);
     focus.mockRestore();
   });
 
@@ -192,7 +210,7 @@ describe("the card of a list of SMILES", () => {
     expect(p.button("Place")!.textContent).toBe("Place 600");
     expect(p.all("input").length).toBeLessThan(60);
     const list = p.all("ul")[0];
-    await act(async () => propsOf(list).onScroll!({ currentTarget: { scrollTop: 48 * 400, clientHeight: 400 } } as never));
+    await act(async () => propsOf(list).onScroll!({ currentTarget: { scrollTop: 48 * 400, clientHeight: 400 } }));
     expect(p.all("input").map((i) => propsOf(i).value)).toContain("ethanol 401");
     expect(p.all("input").map((i) => propsOf(i).value)).not.toContain("ethanol 1");
   });
