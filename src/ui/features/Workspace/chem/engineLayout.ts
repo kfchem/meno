@@ -1780,20 +1780,15 @@ export function oppositesKept(
     const slotOrder = donors.map((_, i) => i).sort((p, q) => angleOf(p) - angleOf(q));
     const slotAngle = slotOrder.map(angleOf);
     const slotOf = donors.map((_, i) => slotOrder.indexOf(i));
+    // (of four, 30 degrees off is within, whatever a rounding says: beside a large carbene the layout sets two of them that far off their line)
+    const plainly = Math.PI / 6 + (n === 4 ? 1e-6 : 0);
     const opposite = slotAngle.map((a, s) => {
       let t = -1;
       slotAngle.forEach((b, u) => {
-        if (u !== s && offOf(a, b) < Math.PI / 6 && (t < 0 || offOf(a, b) < offOf(a, slotAngle[t]))) t = u;
+        if (u !== s && offOf(a, b) < plainly && (t < 0 || offOf(a, b) < offOf(a, slotAngle[t]))) t = u;
       });
       return t;
     });
-    // (of four places, one two plainly across: the two left are across too, as in the drawing read above, though a large ligand beside them
-    //  has them set 30 degrees off their line)
-    if (n === 4) {
-      const line = opposite.findIndex((t, s) => t >= 0 && opposite[t] === s);
-      const [p, q] = slotAngle.map((_, s) => s).filter((s) => s !== line && s !== opposite[line]);
-      if (line >= 0 && offOf(slotAngle[p], slotAngle[q]) < Math.PI / 2) [opposite[p], opposite[q]] = [q, p];
-    }
     const lines = opposite.flatMap((t, s) => (s < t && opposite[t] === s ? [[s, t] as const] : []));
     const loose = slotAngle.map((_, s) => s).filter((s) => !lines.some(([p, q]) => p === s || q === s));
     // (each donor's kind: what it is, read out from it through its unit, the metal left out - a chelate's two ends told apart where they

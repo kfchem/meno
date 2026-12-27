@@ -1717,11 +1717,11 @@ they hang from.
   (`lib/layout/engine` `offForm`). A mean of the four would leave them
   halfway between the two forms, where which of them it is hangs on the
   last digit. A drawing halfway is read as the X, one the layout leaves
-  halfway too (`FORM_TIE`); and of four places round a metal, where two
-  stand plainly across, the two left are across too, though the second
-  line is bent by those 30 degrees (`oppositesKept`). So a complex is laid
-  out whichever way it is turned on the page and however the double bonds
-  of its ligands are written. A chelate's metal (two of its donors, any two of them, joined other
+  halfway too (`FORM_TIE`); and of four donors, two laid out those
+  30 degrees off a line through the metal, and no more, are across from
+  each other (`oppositesKept`). So a complex is laid out whichever way it
+  is turned on the page and however the double bonds of its ligands are
+  written. A chelate's metal (two of its donors, any two of them, joined other
   than through it, whatever the order of its bonds) goes by its own rules.
   A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
   carbon and an amine's nitrogen of one ligand, a phosphine of three
