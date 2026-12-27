@@ -52,6 +52,35 @@ describe("structures cleaned up together", () => {
     expect(asides([cross, { was: [rod(8, 0, L, 0)], now: [rod(8, L, 0, 45)] }])).toEqual([null, null]);
   });
 
+  it("that only stood near each other, touching by a label or less, do not lie across each other after: as near as they stood, no nearer", () => {
+    // (a fifth of a bond between them before; level, and turned across it, after)
+    const near: Stood = { was: [rod(8, 0, 0, 0)], now: [rod(8, 0, 0, 0)] };
+    const over = (gap: number): Stood => ({ was: [rod(6, 0, gap, 0)], now: [rod(6, 0, gap, 60)] });
+    const [stays, goes] = asides([near, over(0.2 * L)]);
+    expect(stays).toBeNull();
+    const far = Math.hypot(goes!.x, goes!.y);
+    expect(far).toBeGreaterThan(2 * L);
+    // (put there, a fifth of a bond off: what is left between them as they are moved nothing at all on)
+    const put = rod(6, goes!.x, 0.2 * L + goes!.y, 60);
+    const least = Math.min(...put.atoms.map((a) => (Math.abs(a.x) <= 4 * L ? Math.abs(a.y) : Math.hypot(Math.abs(a.x) - 4 * L, a.y))));
+    expect(least).toBeGreaterThanOrEqual(0.2 * L - 1e-6);
+    expect(least).toBeLessThan(0.25 * L);
+    // (and no nearer than they stood, but not across: both stay)
+    expect(asides([near, { was: [rod(6, 0, 0.2 * L, 0)], now: [rod(6, 0, 0.15 * L, 0)] }])).toEqual([null, null]);
+  });
+
+  it("whose labels alone lay over each other, their bonds not across, are set clear where their bonds would be", () => {
+    // (an OH at the end of each, one letter over the other; one of them turned through the other's line)
+    const ends = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a, i) => (i === m.atoms.length - 1 ? { ...a, el: "O" } : a)) });
+    const level = ends(rod(8, -4.05 * L, 0, 0));
+    const other = ends(rod(6, 3.05 * L, 0, 180));
+    const [stays, goes] = asides([{ was: [level], now: [level] }, { was: [other], now: [ends(rod(6, -2 * L, 0.3 * L, 90, other.atoms[0].id))] }]);
+    expect(stays).toBeNull();
+    expect(Math.hypot(goes!.x, goes!.y)).toBeGreaterThan(L);
+    // (their labels over each other still, their bonds not across: both stay)
+    expect(asides([{ was: [level], now: [level] }, { was: [other], now: [other] }])).toEqual([null, null]);
+  });
+
   it("left as drawn is not moved: the one laid out goes, be it the larger", () => {
     const [stays, goes] = asides([{ ...levelled(8, 8 * L, 0), stays: true }, levelled(10, 0, 0)]);
     expect(stays).toBeNull();

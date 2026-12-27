@@ -1,4 +1,5 @@
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
+import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
 import { structureInPicture } from "../picture";
@@ -107,6 +108,8 @@ async function structureIn(
     if (known) return known.named ? byName(known.label) : null;
     // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words: Ac-Phe-OMe, whose letters are a name's, too)
     if (isConditionWord(smiles) || isPeptideLine(smiles) || isLetterLine(smiles)) return null;
+    const formula = formulaNotReadSaid(smiles);
+    if (formula) throw new Error(formula.said);
     if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
     if (plainlyNoSmiles(smiles)) return null;
     throw e;

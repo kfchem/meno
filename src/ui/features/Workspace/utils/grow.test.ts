@@ -388,6 +388,12 @@ describe("grow refuses where the field does, in the field's own words: nothing d
     expect(both.field.refused?.why).toBe('Mark where it is attached with one "*".');
     expect(both.grown).toEqual({ ok: false, why: 'Mark where it is attached with one "*".' });
   });
+
+  it("a complex's formula with a part that is not read: which, and not that it is a bad SMILES", () => {
+    const both = bothWays((st) => ({ atom: ethanolDrawn(st)[0] }), "[Cp*RhXq2]2");
+    expect(both.field.refused?.why).toBe("Meno does not read \u201cXq\u201d in this formula.");
+    expect(both.grown).toEqual({ ok: false, why: "Meno does not read \u201cXq\u201d in this formula." });
+  });
 });
 
 describe("grow, given a text the field would read as something else, says why it grows nothing", () => {

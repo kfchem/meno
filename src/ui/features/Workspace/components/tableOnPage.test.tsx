@@ -395,15 +395,15 @@ describe("a column's edge on the page", () => {
     await p.pointer("pointerup", xs[0] + wide(2) - 0.1, middle);
   });
 
-  it("double-clicked, lets its column fit again, eased, as one step; clicked once, or where nothing was given, does nothing", async () => {
+  it("double-clicked, lets its column fit again, eased, as one step; clicked once, the table is selected, and where nothing was given no more", async () => {
     const p = await opened();
     const { xs, middle, top } = p.was;
     const click = async (x: number) => (await p.pointer("pointerdown", x, middle), await p.pointer("pointerup", x, middle));
     await click(xs[2]);
     await click(xs[2]);
     expect(p.table().grid).toEqual({});
-    // (nor is it a click on the words under it)
-    expect([p.st().selCaptions.size, p.st().captionEdit]).toEqual([0, null]);
+    // (the table selected by the first, as by a click on it anywhere - and not written by the second, which is the edge's)
+    expect([[...p.st().selCaptions], p.st().captionEdit]).toEqual([[p.id], null]);
     await p.pointer("pointerdown", xs[2], middle);
     await p.pointer("pointermove", xs[2] + 3, middle);
     await p.pointer("pointerup", xs[2] + 3, middle);

@@ -154,7 +154,7 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(chip?.[2]).toMatch(/grid-cols-\[auto_minmax\(0,max-content\)_auto\]/);
     expect(chip?.[2]).not.toMatch(/\btruncate\b/);
     // (split at the quotes, not where the words happen to hold the same letters)
-    expect(chip?.[3]).toBe('<span class="whitespace-pre">Look up \u201c</span><span class="truncate">Look</span><span class="whitespace-pre">\u201d at Names Service</span>');
+    expect(chip?.[3]).toBe('<span class="whitespace-pre">Look up \u201c</span><span data-typed="" class="truncate">Look</span><span class="whitespace-pre">\u201d at Names Service</span>');
     // (a reading's chip shortened only after it: shrinking as a chip does, its words cut short with an ellipsis)
     const reading = /<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
     expect(reading).toMatch(/\btruncate\b/);
@@ -338,7 +338,7 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     expect(html).not.toContain('class="flex items-center gap-0.5"');
     expect(html).not.toContain('aria-label="Calculations"');
-    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5 [^"]*"/);
     expect(html).toContain('aria-label="SMILES"');
     expect(html).not.toMatch(/inert=""><form/);
   });
@@ -347,12 +347,12 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     // (the card's padding, 4 px, and a ring of 2 px: the clip begins 4 px above the field and ends 4 px below the form, its own room given back)
     expect(html).toMatch(/class="absolute z-50 rounded-lg border border-gh-line bg-white p-1 /);
-    expect(html).toMatch(/<div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toMatch(/<div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5 [^"]*"/);
     // (Quick Add's own: the rule over the field leaves its room, the clip at its sides alone)
     const quick = renderToString(
       <QuickAdd x={10} y={10} within={{ width: 800, height: 600 }} steps={[]} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={async () => {}} onStep={none} onClose={none} />,
     );
-    expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
+    expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line [^"]*"/);
   });
 
   it("has each line under its field standing in what eases it: the chips, the compounds found, what is being laid out, what a lookup or a reading said, where chemistry stands, the offer", () => {
@@ -369,7 +369,7 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed(400, 300);
     const row = 10 * (36 + 2) + 8 + 9;
     expect(html).toMatch(new RegExp(`left:${400 - row / 2}px;top:${300 - 22}px`));
-    expect(html).toMatch(new RegExp(`<form class="pb-0.5" style="width:${row - 8}px"`));
+    expect(html).toMatch(new RegExp(`<form class="pb-0.5 [^"]*" style="width:${row - 8}px"`));
   });
 
   it("comes in eased, as Quick Add does: from nothing, a little lower and smaller, about its middle", () => {

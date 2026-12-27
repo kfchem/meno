@@ -131,7 +131,7 @@ To begin with an empty table, double-click empty space, choose *Scheme*, then *T
 - Formulas are set as you type them, as in any words. Right-click the table for *Size*, *Bold*, *Align* and the rest.
 - *Lines*, on the same menu, draws three lines (over the table, under its first row and at its foot), all of them, or none.
 - *Table*, on the same menu, opens below it: *Row above*, *Row below*, *Column left* and *Column right* put a row or a column in beside the cell you right-clicked, and *Delete row* and *Delete column* take that cell's away. The top left corner of the table stays where it is.
-- To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit, and a formula that is too wide breaks at a bracket or between its groups, its counts still low. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again. You can drag an edge while you type in the table, too.
+- To set the width of a column, drag its right edge, which shows when the pointer is on it. The words in the column break into lines to fit, and a formula that is too wide breaks at a bracket or between its groups, its counts still low. The left edge and the top of the table stay where they are, and near the width of another column the edge snaps to it. Double-click the edge to let the column fit its words again; one click selects the table. You can drag an edge while you type in the table, too.
 - An empty row goes when you press Backspace in it.
 - Move, copy, delete and undo a table as you do words. It goes into slides, SVG, PDF and copied pictures as it looks on the page.
 - To take a table to a spreadsheet or a document, right-click it and choose *Table*, then *Copy as text*. Pasted there, it is cells or a table, not a picture.
@@ -140,6 +140,8 @@ To begin with an empty table, double-click empty space, choose *Scheme*, then *T
 ## Arrows and cycles {#arrows}
 
 *Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic*, *No reaction* or *Dipole* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
+
+With the pointer on an arrow, small circles show at its ends and in its middle. Drag an end to turn the arrow or change its length, or drag the middle to give it a corner. A click selects the arrow, on a circle as anywhere else on it, and a long press takes hold of it with its words.
 
 An equilibrium has *Lengths* too: *Even*, *Forward longer* - the line to its point is the longer - or *Backward longer*, the line back. This changes how the arrow looks, not how the reaction is read.
 

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Atom, Bond, Model } from "../store/types";
-import { drawnSmiles, drawnStereo, drawnWritten } from "./drawnSmiles";
+import { drawnSmiles, drawnStereo, drawnWritten, oxygenOnMetals } from "./drawnSmiles";
 import { identityInputOf, lentFormDrawn } from "./identityOf";
 import { undrawnHydrogens } from "./drawing";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { identity } from "../../../../lib/chem/identity";
 import { measured } from "../../../../testing/timeouts";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { namedArriving } from "../utils/quickAddSmiles";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 
 // Drawings in a structure's own coordinates, y up, bonds about 1.5 long.
@@ -242,5 +244,32 @@ describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => 
       const form = lentFormDrawn(drawn);
       expect(drawn.atoms.map((a) => undrawnHydrogens(form).get(a.id))).toEqual(drawn.atoms.map((a) => undrawnHydrogens(drawn).get(a.id)));
     }
+  });
+});
+
+describe("a carbonyl whose O a metal is bound to", () => {
+  it("has no cis or trans: none is said to be left out - bridging acetates of a palladacycle's dimer, an amide on a metal", async () => {
+    for (const name of ["[Pd(OAc)(ppy)]2", "[Pd(OAc)(allyl)]2"]) {
+      const m = await namedArriving(name, styleOf(DEFAULT_STYLE_CHOICE), new AbortController().signal);
+      const written = drawnWritten({ atoms: m.atoms as Atom[], bonds: m.bonds as Bond[] });
+      expect(written.smiles, name).toMatch(/Pd.*Pd/);
+      expect([written.left, written.unwritten], name).toEqual([false, { atoms: [], bonds: [] }]);
+    }
+    // (N-methylformamide's O on a palladium: drawn with an arrow, and as a plain line)
+    const at = (id: number, x: number, y: number, el: string, charge?: number): Atom => ({ id, x, y, el, ...(charge ? { charge } : {}) }) as Atom;
+    const amide = (metalBond: object, o?: number, pd?: number): Model => ({
+      atoms: [at(1, 0, 0, "C"), at(2, 1.3, 0.75, "O", o), at(3, -1.3, 0.75, "N"), at(4, 2.6, 0, "Pd", pd), at(5, -2.6, 0, "C"), at(6, 3.9, 0.75, "Cl"), at(7, 2.6, -1.5, "Cl")],
+      bonds: [{ id: 1, a: 1, b: 2, order: 2 }, { id: 2, a: 1, b: 3, order: 1 }, { id: 3, a: 2, b: 4, order: 1, ...metalBond }, { id: 4, a: 3, b: 5, order: 1 }, { id: 5, a: 4, b: 6, order: 1 }, { id: 6, a: 4, b: 7, order: 1 }] as Bond[],
+    });
+    for (const m of [amide({ dative: true }), amide({}, 1, -1)]) expect(drawnStereo(m)).toBe(false);
+  });
+
+  it("is one whose O holds nothing but metals beside its C=O: not a methyl oxocarbenium's, nor an imine's N", () => {
+    const [C, O, Pd, N] = ["C", "O", "Pd", "N"];
+    const of = (els: string[], bonds: [number, number, number][]) => oxygenOnMetals(1, bonds.map(([a1, a2, order]) => ({ a1, a2, order })), (i) => els[i]);
+    expect(of([C, O, Pd], [[0, 1, 2], [1, 2, 1]])).toBe(true);
+    expect(of([C, O, Pd, Pd], [[0, 1, 2], [2, 1, 1], [1, 3, 1]])).toBe(true);
+    expect(of([C, O, C], [[0, 1, 2], [1, 2, 1]])).toBe(false);
+    expect(of([C, N, Pd], [[0, 1, 2], [1, 2, 1]])).toBe(false);
   });
 });

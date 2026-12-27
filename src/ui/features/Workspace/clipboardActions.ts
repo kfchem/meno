@@ -410,7 +410,11 @@ export function useClipboardActions(
         pastes.current = now;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
-        if (unpointed) at = unpointedPaste(store.getState(), place, found);
+        if (unpointed) {
+          at = unpointedPaste(store.getState(), place, found, now.count > 1);
+          // (put beside what stood there: the next one pasted here goes a step on from it)
+          if (now.count === 1) pastes.current = { ...now, off: { x: at.x - place.x, y: at.y - place.y } };
+        }
         const placed = centredAt(withoutStereoOpen(found), at);
         // (in a conversation's frame, whole there or outside: utils/freePlace `pointedPlace`)
         if (!stepDropped(store, placed, at)) {

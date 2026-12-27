@@ -67,6 +67,7 @@ import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 import { ionsBeside, setsTogether } from "./ionsBeside";
 import { clearOfEachOther, type Stood } from "./keptClear";
+import { guestsIn, guestsKept } from "./guestsKept";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
 
@@ -1665,15 +1666,19 @@ export async function cleanUp(
     // (the ions of a salt beside each other as they stood, and an ion of one atom with them, where it was asked about: chem/ionsBeside)
     const inParts = new Set(all.flatMap((part) => part.atoms.map((a) => a.id)));
     const [lone, there] = [new Set(aroundIds ?? model.atoms.map((a) => a.id)), store.getState().model];
-    const alone = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => (a.charge || a.joined != null) && lone.has(a.id) && !inParts.has(a.id) && !model.bonds.some((b) => b.a === a.id || b.b === a.id || b.endpoints?.includes(a.id)));
+    const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b, ...(b.endpoints ?? [])]));
+    const single = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => !inParts.has(a.id) && !bonded.has(a.id));
+    // (and what stands inside a ring of a structure cleaned up, asked about or not: it stays where it stood against that ring - chem/guestsKept)
+    const inside = guestsIn([...wholes.map((part) => (stands(part) ? part : null)), ...single.map((a) => ({ atoms: [a], bonds: [] }))]).filter((g) => each[g.host]);
+    const alone = single.filter((a, k) => ((a.charge || a.joined != null) && lone.has(a.id)) || inside.some((g) => g.guest === wholes.length + k));
     const pieces = [...wholes.map((part, i) => (stands(part) ? { part, laid: each[i] } : null)), ...alone.map((a) => ({ part: { atoms: [a], bonds: [] }, laid: null }))];
-    const ions = ionsBeside(
-      pieces,
-      ratioAsked(options.shape) != null,
-      store.getState().pluses,
-    );
-    // (and each kept off the others it did not touch, those that stand together as one: chem/keptClear)
-    const together = setsTogether(pieces.map((p) => p?.part ?? null), store.getState().pluses);
+    const guests = inside.map((g) => (g.guest < wholes.length ? g : { ...g, guest: wholes.length + alone.indexOf(single[g.guest - wholes.length]) }));
+    const ions = guestsKept(pieces, ionsBeside(pieces, ratioAsked(options.shape) != null, store.getState().pluses), guests);
+    // (and each kept off the others it did not touch, those that stand together as one, a guest with what it is in: chem/keptClear)
+    const together = guests.reduce((sets, { guest, host }) => {
+      const its = sets.filter((s) => s.includes(guest) || s.includes(host));
+      return [...sets.filter((s) => !its.includes(s)), [...new Set([...its.flat(), host, guest])]];
+    }, setsTogether(pieces.map((p) => p?.part ?? null), store.getState().pluses));
     const grouped = new Set(together.flat());
     const drawnSo = (part: Model, change: Relayout | null) => (change ? drawnModel({ part, change }) : part);
     const nowOf = (i: number) => drawnSo(pieces[i]!.laid?.part ?? pieces[i]!.part, ions[i]);

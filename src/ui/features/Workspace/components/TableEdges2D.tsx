@@ -27,6 +27,8 @@ export const EDGE_HOLD_PX = 10;
 export const EDGE_STRENGTH = 0.7;
 
 type Pt = { x: number; y: number };
+/** What a press on an edge of words, or of a table's column, does by itself: its drag, from the move that made the press one - and a click, where it has more to do with it than the words' own. All else of the press is theirs. */
+export type EdgePress = { drag: (first: PointerEvent) => void; click?: () => void };
 
 export function TableEdges2D({
   c,
@@ -38,6 +40,7 @@ export function TableEdges2D({
   toWorld,
   onResizing,
   onPointer,
+  onPress,
   gone,
   typed,
 }: {
@@ -52,6 +55,8 @@ export function TableEdges2D({
   onResizing: (on: boolean) => void;
   /** The pointer come onto an edge, or gone from it. */
   onPointer: (on: boolean) => void;
+  /** A press on an edge: the table's own, but for its drag and its click. None while the table is written: the press is the edge's alone. */
+  onPress?: (e: { nativeEvent: PointerEvent; stopPropagation: () => void }, grip: EdgePress) => void;
   /** Told once none is seen, the pointer off the table. */
   gone?: () => void;
   /** Whether `c` is as it is being written, not kept yet. */
@@ -88,7 +93,19 @@ export function TableEdges2D({
   useEffect(() => () => onPointer(false), [live, onPointer]);
   // (an edge clicked, and when: clicked again soon, its column fits)
   const clicked = useRef<{ k: number; t: number } | null>(null);
-  const press = (k: number, e: PointerEvent) => {
+  /** Whether a click on edge `k` is the second of two: its column fits then. */
+  const clickedTwice = (k: number) => {
+    const t = performance.now();
+    const twice = clicked.current?.k === k && t - clicked.current.t < DOUBLE_CLICK_MS;
+    clicked.current = twice ? null : { k, t };
+    if (twice) {
+      setOn({ k, seen: false });
+      columnFits(store, c.id, k);
+    }
+    return twice;
+  };
+  /** Edge `k` taken hold of at the press `e` - or at the move `first` that made it a drag, the press till then the table's. */
+  const press = (k: number, e: PointerEvent, first?: PointerEvent) => {
     const from = { x: e.clientX, y: e.clientY };
     const drag = columnDrag(store, c.id, k, toWorld, from, typed ? { text: c.text, marks: c.marks && [...c.marks] } : undefined);
     if (!drag) return;
@@ -96,7 +113,7 @@ export function TableEdges2D({
     onResizing(true);
     setHeld(k);
     const letCursorGo = holdCursor("sideways");
-    let moved = false;
+    let moved = first != null;
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < MOV_PX) return;
       moved = true;
@@ -112,13 +129,10 @@ export function TableEdges2D({
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       setHeld(null);
       onResizing(false);
-      const t = performance.now();
-      const twice = !moved && clicked.current?.k === k && t - clicked.current.t < DOUBLE_CLICK_MS;
-      clicked.current = moved || twice ? null : { k, t };
-      if (!twice) return;
-      setOn({ k, seen: false });
-      columnFits(store, c.id, k);
+      if (moved) clicked.current = null;
+      else clickedTwice(k);
     };
+    if (first) drag.step(first);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };
@@ -139,6 +153,7 @@ export function TableEdges2D({
                 onPointer(false);
               }}
               onPointerDown={(e) => {
+                if (onPress) return onPress(e, { drag: (first) => press(k, e.nativeEvent, first), click: () => void (clickedTwice(k) || store.getState().selectAlone("caption", c.id)) });
                 if (e.nativeEvent.button !== 0 || asksForMenu(e.nativeEvent, IS_MAC)) return;
                 e.stopPropagation();
                 press(k, e.nativeEvent);

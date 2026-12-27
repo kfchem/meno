@@ -7,6 +7,7 @@ import { allylEndsSet } from "../../../../lib/chem/perception/allylEnds";
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
 import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { partsOf } from "../../../../lib/chem/perception/parts";
+import { metal } from "../../../../lib/chem/perception/elements";
 import { octahedronOf } from "../../../../lib/chem/perception/polyhedral";
 import type { Standing } from "../../../../lib/chem/smilesStereo";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -52,7 +53,7 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * read or state nothing - a tert-butyl's carbon drawn with a wedge and a
  * hash, two of its groups alike (`statingNothing`) -, the side a group is on
  * of an allyl's end on a metal, syn or anti (lib/chem/perception/allylEnds), and any centre or double bond the writer cannot state
- * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
+ * (lib/chem/smiles `smilesWritten`) - but not a C=O whose O a metal is bound to, which has no cis or trans to state. An atom mapped to a reaction's atom
  * is written with its map number in its bracket ([CH3:1]). A repeat unit
  * is written as often as its count says (chem/repeatUnits); where that is
  * not stated, or it cannot be, nothing is, and why is said (`why`) - or,
@@ -157,9 +158,11 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   // (which side of an allyl's end its group is on: no mark of a text says it of an allyl on a metal)
   const endsLeft = [...allylEndsSet(input, new Map(input.bonds.flatMap((b, k) => (b.allyl ? [[k, b.allyl] as const] : []))))].filter((i) => input.bonds.some((b) => b.allyl && (b.a === i || b.b === i)));
   for (const i of endsLeft) leftAtoms.add(shownAs(drawn.atoms[i].id));
+  const heldByMetals = (i: number) => oxygenOnMetals(i, bonds, (k) => el(drawn.atoms[k]));
+  const doublesLeft = written.unwritten.bonds.filter((k) => !heldByMetals(bonds[k].a1) && !heldByMetals(bonds[k].a2));
   const leftBonds = new Set<number>();
   const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
-  for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
+  for (const k of doublesLeft) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
   for (const unit of runsLeft) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
   const left =
     notRead.length > 0 ||
@@ -168,7 +171,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     input.atoms.some((a, i) => a.tetra && (grouped.has(i) || !atoms[i].tetra)) ||
     centresLeft.length > 0 ||
     standingLeft.length > 0 ||
-    written.unwritten.bonds.length > 0 ||
+    doublesLeft.length > 0 ||
     runsLeft.length > 0;
   return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
@@ -279,6 +282,10 @@ function ringsByAtoms(given: Model, from?: Map<number, number>) {
   const hs = undrawnHydrogens(stood);
   return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
 }
+
+/** Whether atom `i` is an O every other atom of which, but what it is double-bonded to, is a metal: a carbonyl's, bound by its pair - its C=O has no cis or trans, however it lies (a bridging acetate's). */
+export const oxygenOnMetals = (i: number, bonds: readonly SmilesBond[], el: (i: number) => string): boolean =>
+  el(i) === "O" && bonds.every((b) => (b.a1 !== i && b.a2 !== i) || b.order === 2 || metal.has(el(b.a1 === i ? b.a2 : b.a1)));
 
 /** Why a drawing with a bond to the middle of several atoms has no SMILES, in a sentence's end (./etaLines `middleLeft`): null where it has none left, a ferrocene's iron to its rings written as a line to each atom. */
 export const middleWhy = (given: Model): string | null => (given.bonds.some((b) => b.endpoints?.length) && middleLeft(linesToMiddles(labelsDrawnOut(given))) ? MIDDLE_WHY : null);

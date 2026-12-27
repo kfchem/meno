@@ -153,13 +153,14 @@ export type KeyedClick = "toggle" | "path" | "click";
  * (the copy key) or the thing moved (`move`, the thing's own, where it has
  * one; else as the selection is); let go first, `click` says which click
  * it was - a path only where `path` says Shift's click is one (a structure's).
+ * `grip`: the drag of the handle of it pressed, whatever key is held - never of a copy.
  */
 export function pressWithKeys(
   store: EditorStore,
   toWorld: (cx: number, cy: number) => Pt,
   ev: PressKeys & { clientX: number; clientY: number; pointerId?: number },
   p: Pressed,
-  then: { click: (kind: KeyedClick, up: PointerEvent) => void; move?: (m: PointerEvent) => void; path?: boolean },
+  then: { click: (kind: KeyedClick, up: PointerEvent) => void; move?: (m: PointerEvent) => void; grip?: (m: PointerEvent) => void; path?: boolean },
   mac = IS_MAC,
 ): void {
   const keys: PressKeys = { shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey };
@@ -172,6 +173,7 @@ export function pressWithKeys(
   };
   onMoveOrClick(from, {
     moved: (m) => {
+      if (then.grip) return then.grip(m);
       if (keyedPress(keys, true, mac) === "copy") {
         if (!dragCopy(store, toWorld, from, p, end, m)) store.getState().endPanHold(m.pointerId);
         return;

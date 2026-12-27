@@ -6,8 +6,7 @@ import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushSha
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
-import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore, type Relation } from "../store";
 import { selectedAmong } from "../store/slices/selectionSlice";
 import { magnifiedOptions } from "../../../../lib/chem/layoutStructures";
@@ -324,22 +323,29 @@ export default function PushArrows2D() {
   const lastPress = useRef<{ id: number; t: number } | null>(null);
 
   /**
-   * A press on an end's handle: that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one step.
-   * Let go where it was pressed, a click: the arrow selected, as a click on its line selects it.
+   * A press on an end's handle: dragged, that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one
+   * step. All else of the press is the arrow's, as on its line: a click selects it, held still it is taken hold of (utils/pressSelects).
    */
   const startEnd = (id: number, end: "from" | "to", e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
     const ev = e.nativeEvent;
     if (ev.button !== 0) return;
     e.stopPropagation();
-    const s = store.getState();
-    s.beginPanHold(ev.pointerId);
-    setMoving({ of: id, end, at: toWorld(ev.clientX, ev.clientY) });
-    let went = false;
-    const onMove = (mv: PointerEvent) => {
-      went ||= Math.hypot(mv.clientX - ev.clientX, mv.clientY - ev.clientY) >= MOV_PX;
-      setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
-    };
-    // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing
+    pressSelects(store, toWorld, ev, toWorld(ev.clientX, ev.clientY), {
+      selected: () => store.getState().selPushes.has(id),
+      alone: () => store.getState().selectAlone("push", id),
+      toggle: () => store.getState().togglePushSel(id),
+      drag: (first) => drawEnd(id, end, first),
+      holdsView: true,
+      handle: true,
+      held: { kind: "push", id },
+    });
+  };
+
+  /** An end drawn out, from the move `first` that made the press on its handle a drag. */
+  const drawEnd = (id: number, end: "from" | "to", first: PointerEvent) => {
+    const onMove = (mv: PointerEvent) => setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
+    onMove(first);
+    // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing (the view, held still from the press, is let go by the press: utils/pressSelects)
     let letGo = false;
     const onKey = (k: KeyboardEvent) => {
       if (k.key !== "Escape") return;
@@ -355,15 +361,7 @@ export default function PushArrows2D() {
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("keydown", onKey, true);
       const st = store.getState();
-      st.endPanHold(up.pointerId);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (letGo) return;
-      if (!went) {
-        setMoving(null);
-        if (addsToSelection(ev)) st.togglePushSel(id);
-        else st.selectAlone("push", id);
-        return;
-      }
       const at = toWorld(up.clientX, up.clientY);
       if (st.relations.find((r) => r.id === id)?.kind === "link") {
         const target = linkTargetAt(at, st.hovered, atoms, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);

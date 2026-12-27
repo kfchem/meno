@@ -32,7 +32,7 @@ import { WholeTexts2D } from "./Labels2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
-import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D } from "./TableEdges2D";
+import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D, type EdgePress } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
 import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type CellsWay, type TableLaid } from "../../../../lib/chem/tableWords";
 import { useWayWith, wayOf } from "./wayWith";
@@ -680,7 +680,8 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
     );
   };
 
-  const onDown = (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
+  /** A press on them. On an edge of theirs (`grip`) the drag is the edge's; all else of the press is the words' there too - but a click, where the edge has more to do with it. */
+  const onDown = (e: { nativeEvent: PointerEvent; stopPropagation: () => void }, grip?: EdgePress) => {
     const ev = e.nativeEvent;
     // a right press is the menu's, or the view's to move - and on a Mac a Ctrl-press, the system's right-click
     if (ev.button !== 0 || asksForMenu(ev, IS_MAC)) return;
@@ -707,8 +708,10 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
             sk.selectCaptions(now);
             return;
           }
-          clicked(found, pressed, at, t);
+          if (grip?.click) grip.click();
+          else clicked(found, pressed, at, t);
         },
+        grip: grip?.drag,
         move: (m) => dragged(found, pressed, m),
       });
       return;
@@ -763,7 +766,8 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
       was = "moved";
       stop();
       letGo();
-      dragged(found, from, m);
+      if (grip) grip.drag(m);
+      else dragged(found, from, m);
     };
     // (let go before then: a click - selected alone, or written anew where they were selected alone)
     const onUp = (u: PointerEvent) => {
@@ -773,7 +777,8 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
       s.endPanHold(u.pointerId);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (was !== "press") return;
-      clicked(found, from, at, t);
+      if (grip?.click) grip.click();
+      else clicked(found, from, at, t);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
@@ -794,7 +799,7 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
         store.getState().setHoveredCaption(null);
         pointerOn("words", false);
       }}
-      onPointerDown={onDown}
+      onPointerDown={(e) => onDown(e)}
     >
       {/* (what a press takes: the room round its words, never drawn - over an arrow and under it, that of each part: the arrow's line between them is the arrow's) */}
       {!leaving && pressedIn(c, laid, margin).map((b, i) => (
@@ -803,12 +808,12 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
       {glowing && <LitAndShaded boxes={pressedIn(c, laid, margin, TO_ARROW * fs)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
       {edges && c.grid && (
-        <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} gone={() => setEdges(false)} />
+        <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} onPress={onDown} gone={() => setEdges(false)} />
       )}
       {(hovered || resizing) && !c.grid && (
         <>
-          <CaptionEdge side={-1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} />
-          <CaptionEdge side={1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} />
+          <CaptionEdge side={-1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
+          <CaptionEdge side={1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
         </>
       )}
     </group>
@@ -879,6 +884,7 @@ function CaptionEdge({
   margin,
   onResizing,
   onPointer,
+  onPress,
 }: {
   side: -1 | 1;
   laid: Laid;
@@ -886,6 +892,8 @@ function CaptionEdge({
   onResizing: (on: boolean) => void;
   /** The pointer come onto the edge, or gone from it: its caption gives the canvas the pointer for both. */
   onPointer: (on: boolean) => void;
+  /** A press on the edge: the words' own, but for its drag. */
+  onPress: (e: { nativeEvent: PointerEvent; stopPropagation: () => void }, grip: EdgePress) => void;
 }) {
   const { c, halfW, halfH } = laid;
   const store = useEditorStore();
@@ -908,9 +916,7 @@ function CaptionEdge({
       userData={OVER_ALL}
       onPointerOver={() => onPointer(true)}
       onPointerOut={() => onPointer(false)}
-      onPointerDown={(e) => {
-        if (e.nativeEvent.button !== 0 || asksForMenu(e.nativeEvent, IS_MAC)) return;
-        e.stopPropagation();
+      onPointerDown={(e) => onPress(e, { drag: (first) => {
         // (the other edge stays where it is; this one follows the pointer)
         const fixed = c.x - side * halfW;
         const narrowest = NARROWEST_EMS * laid.fs;
@@ -924,8 +930,8 @@ function CaptionEdge({
         const gesture = `resize-${performance.now()}`;
         const st = store.getState();
         // (as wide as something near, where it comes near: docs/PRESENTING.md, *Guides*)
-        const guide = guideWidth(store, toWorld, { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, c.id);
-        st.beginPanHold(e.nativeEvent.pointerId);
+        const guide = guideWidth(store, toWorld, { x: first.clientX, y: first.clientY }, c.id);
+        st.beginPanHold(first.pointerId);
         onResizing(true);
         const letCursorGo = holdCursor("sideways");
         const onMove = (ev: PointerEvent) => {
@@ -947,9 +953,10 @@ function CaptionEdge({
           s.suppressDoubleClick(200);
           onResizing(false);
         };
+        onMove(first);
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp, true);
-      }}
+      } })}
     >
       {/* (held as far on the screen at any zoom, and never narrower than it is seen; seen as wide on the page at every zoom) */}
       <mesh args={[SQUARE, EDGE_HELD]} renderOrder={6} scale={[reachAt(EDGE_HOLD_PX, 1 / px, pageLength(EDGE_PX)), tall, 1]} />
