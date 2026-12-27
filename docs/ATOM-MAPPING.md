@@ -1286,9 +1286,8 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   where the carbons' hydrogens are listed, has a charge for sure, and is asked
   for no length. Such a charge goes with an unpaired electron too, with no bond
   changed: the radical cation of a p-phenylenediamine is one with its electron
-  at the one N or at the other, its charge written or not. (To a compound's
-  identity, a drawing with the electron on the one of two unlike N's and one
-  with it on the other are two still.)
+  at the one N or at the other, its charge written or not, as it is to a
+  compound's identity.
   As much charge is in both, written or not: a quinone is not its
   hydroquinone. (What nothing in the record tells is not known: an acid whose
   O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
