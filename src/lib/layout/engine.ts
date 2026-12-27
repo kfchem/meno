@@ -45,7 +45,7 @@ import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { metalInSquare } from "./metalInSquare";
 import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
-import { placesAsGiven, tetrapyrrolesInOneForm } from "./tetrapyrroleForm";
+import { inOneForm } from "./oneForm";
 import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
@@ -70,7 +70,7 @@ import type { Point } from "./geometry";
 import { drawingText } from "./sameDrawing";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
-import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
+import { restored, symmetryOrbits } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
@@ -498,12 +498,10 @@ function carbonylsLaidOut(own: LayoutInput, drawn: Layout2D, again: () => Layout
   return laid;
 }
 
-/** `input` with its atoms in the molecule's own order (`layout2D`), a tetrapyrrole's double bonds in one form (./tetrapyrroleForm): the order, the molecule so, and it written as a key. */
+/** `input` with its atoms in the molecule's own order (`layout2D`), the double bonds of its aromatic rings in one form (./oneForm): the order, the molecule so, and it written as a key. */
 function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: string } {
-  const { form, ways } = tetrapyrrolesInOneForm(input);
-  const to = walkOrder(form, canonicalOrderRanks(form));
-  const own = reordered(form, to);
-  return { to: ways.length > 1 ? placesAsGiven(input, ways, to) : to, own, key: JSON.stringify(own) };
+  const { to, own } = inOneForm(input);
+  return { to, own, key: JSON.stringify(own) };
 }
 
 /**
@@ -583,9 +581,29 @@ function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[
   return out;
 }
 
-/** A drawing as it finally stands: its chelates opened, its groups on their spokes, and its labels read as `withLabelsRead` reads them. */
+/**
+ * A drawing as it finally stands: its axes marked on single bonds of `input`, its chelates opened, its groups on their spokes, and its
+ * labels read as `withLabelsRead` reads them.
+ */
 function asItStands(input: LayoutInput, laid: Layout2D): Layout2D {
-  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, laid)));
+  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, axesOnSingle(input, laid))));
+}
+
+/**
+ * `laid` with the wedge of each axis on a single bond of `input`: laid out with its double bonds in one form (./oneForm), a biaryl's wedge
+ * can lie on a ring bond that is a double one as `input` has them, where no wedge can be drawn; it goes on the end's other ring bond.
+ */
+function axesOnSingle(input: LayoutInput, laid: Layout2D): Layout2D {
+  if (!input.axes?.length) return laid;
+  const mol = perceive(input);
+  const doubled = new Set(laid.wedges.filter((w) => w.to >= 0 && orderOf(mol, w.from, w.to) !== 1));
+  if (!doubled.size) return laid;
+  const pos = new Map(laid.x.map((x, a) => [a, { x, y: laid.y[a] }]));
+  const wedges = laid.wedges.flatMap((w) => {
+    const axis = doubled.has(w) ? input.axes!.find((x) => x.atoms.includes(w.from) && !x.atoms.includes(w.to)) : undefined;
+    return axis ? (axisWedge(mol, pos, axis) ?? []) : w;
+  });
+  return { ...laid, wedges };
 }
 
 /**

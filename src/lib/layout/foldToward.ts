@@ -7,11 +7,12 @@
  * system drawn in perspective, nor a metal's surroundings, is turned over. The fewest folds that bring it there are taken, and none
  * that puts anything on anything the drawing as it came has not.
  */
-import { canonicalRanks, reordered, restored, walkOrder } from "./canonical";
+import { restored } from "./canonical";
 import { measureLaidOut, withLabelsRead, type Layout2D } from "./engine";
 import type { Point } from "./geometry";
 import { hydrogenRunsInto, hydrogensMeet, hydrogenWritten, pointToSegment, SCORE_WEIGHTS, type LayoutMetrics } from "./metrics";
 import { hydrogenSpot, isName, nameBox } from "./names";
+import { inOneForm } from "./oneForm";
 import { isMetal, key, orderOf, perceive, type LayoutInput, type Molecule } from "./perceive";
 import { readStereo, sameConfiguration } from "./drawn";
 import { drawnOf, turnedDoubleBonds } from "./readBack";
@@ -97,15 +98,14 @@ type State = { x: Float64Array; y: Float64Array; made: Uint8Array; folds: number
 
 /**
  * `laid`, the drawing `layout2D` made of `input`, folded toward the shape `asked`: that drawing itself where it has the shape already;
- * null where neither a fold nor a turn comes nearer. The same for every order of the atoms.
+ * null where neither a fold nor a turn comes nearer. The same for every order of the atoms and however its double bonds are written
+ * (./oneForm).
  */
 export function foldedToward(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layout2D | null {
-  const n = input.atoms.length;
-  const to = walkOrder(input, canonicalRanks(input));
-  const back = new Array<number>(n);
+  const { to, own } = inOneForm(input);
+  const back = new Array<number>(to.length);
   to.forEach((t, o) => (back[t] = o));
   const way = asked.way && "bond" in asked.way ? { ...asked.way, bond: [to[asked.way.bond[0]], to[asked.way.bond[1]]] as const } : asked.way;
-  const own = reordered(input, to);
   const folded = inOwnOrder(own, restored(laid, back), { ...asked, ...(way ? { way } : {}) });
   return folded && restored(folded, to);
 }
@@ -115,11 +115,11 @@ export function foldedToward(input: LayoutInput, laid: Layout2D, asked: ShapeAsk
  * end further left. What a way round is told by where a shape is asked for besides: the same before and after.
  */
 export function stayingPart(input: LayoutInput, laid: Layout2D): number[] {
-  const to = walkOrder(input, canonicalRanks(input));
+  const { to, own } = inOneForm(input);
   const back = new Array<number>(to.length);
   to.forEach((t, o) => (back[t] = o));
-  const own = restored(laid, back);
-  return stays(perceive(reordered(input, to)), own.x, own.y).map((a) => back[a]);
+  const { x, y } = restored(laid, back);
+  return stays(perceive(own), x, y).map((a) => back[a]);
 }
 
 /**

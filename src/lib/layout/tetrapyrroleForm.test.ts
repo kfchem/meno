@@ -4,9 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { layout2D } from "./engine";
-import type { LayoutInput } from "./perceive";
+import { inOneForm } from "./oneForm";
+import { key, type LayoutInput } from "./perceive";
 import { metalOfTetrapyrrole } from "./tetrapyrrole";
-import { tetrapyrrolesInOneForm } from "./tetrapyrroleForm";
+import { tetrapyrroleBonds } from "./tetrapyrroleForm";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 import { CHLOROPHYLLS, everyForm, GROUPS, porphyrin, VITAMIN_B12, withoutItsMetal } from "./testdata/tetrapyrroles";
@@ -14,6 +15,12 @@ import { measured } from "../../testing/timeouts";
 
 const HAEM = fromSmiles(porphyrin(GROUPS["haem b"], "[Fe]"));
 const orders = (g: LayoutInput) => g.bonds.map((b) => b.order);
+/** `g` with its bonds as the layout reads them, its atoms in their own order. */
+const read = (g: LayoutInput): LayoutInput => {
+  const { own, to } = inOneForm(g);
+  const order = new Map(own.bonds.map((b) => [key(b.a, b.b), b.order]));
+  return { ...g, bonds: g.bonds.map((b) => ({ ...b, order: order.get(key(to[b.a], to[b.b]))! })) };
+};
 const doubles = (g: LayoutInput) => g.atoms.map((_, a) => g.bonds.filter((b) => b.order === 2 && (b.a === a || b.b === a)).length);
 
 describe("a tetrapyrrole's double bonds in one form", () => {
@@ -22,29 +29,30 @@ describe("a tetrapyrrole's double bonds in one form", () => {
       const forms = everyForm(g);
       expect(forms.length, name).toBe(count);
       expect(new Set(forms.map((f) => orders(f).join())).size, name).toBe(count);
-      const read = new Set(forms.map((f) => JSON.stringify(tetrapyrrolesInOneForm(f).form)));
-      expect(read.size, name).toBe(1);
-      // (one of the forms it can be given in: every atom but the N with as many double bonds as it had)
-      expect(forms.map((f) => orders(f).join()), name).toContain(orders(JSON.parse([...read][0]) as LayoutInput).join());
+      expect(new Set(forms.map((f) => JSON.stringify(inOneForm(f).own))).size, name).toBe(1);
+      // (one of the forms it can be given in: every atom but the N with as many double bonds as it had - B12's benzimidazole read in one
+      //  of its own too)
+      const inRing = (f: LayoutInput) => orders({ ...f, bonds: f.bonds.filter(tetrapyrroleBonds(g)!.inSystem) }).join();
+      for (const f of forms) expect(forms.map(inRing), name).toContain(inRing(read(f)));
     }
   });
 
   it("and is the same bonds in any order of the atoms: haem b's dimethyl ester", () => {
     const ester = fromSmiles(porphyrin(GROUPS["haem b"].map((g) => (g === "CCC(=O)O" ? `${g}C` : g)), "[Fe]"));
     // (where the double bonds are, told by one drawing of it)
-    const doubled = (g: LayoutInput) => asSeen(tetrapyrrolesInOneForm(g).form, layout2D(g));
+    const doubled = (g: LayoutInput) => asSeen(read(g), layout2D(g));
     expect(new Set([ester, ...SHUFFLE_SEEDS.slice(0, 4).map((seed) => shuffled(ester, seed))].map(doubled)).size).toBe(1);
   });
 
   it("whichever two of its N a haem's charges are written on, and whether or not a side is marked at a double bond of its ring", () => {
     const { ns } = metalOfTetrapyrrole(HAEM)!;
     const charged = (on: readonly number[]): LayoutInput => ({ ...HAEM, atoms: HAEM.atoms.map((a, i) => (on.includes(i) ? { ...a, charge: -1 } : a)) });
-    const plain = JSON.stringify(tetrapyrrolesInOneForm(HAEM).form);
-    for (const on of [[ns[0], ns[2]], [ns[1], ns[3]], [ns[0], ns[1]]]) expect(JSON.stringify(tetrapyrrolesInOneForm(charged(on)).form)).toBe(plain);
+    const plain = JSON.stringify(inOneForm(HAEM).own);
+    for (const on of [[ns[0], ns[2]], [ns[1], ns[3]], [ns[0], ns[1]]]) expect(JSON.stringify(inOneForm(charged(on)).own)).toBe(plain);
     const link = HAEM.bonds.find((b) => b.order === 2 && doubles(HAEM)[b.a] === 1 && ns.every((n) => HAEM.bonds.every((c) => ![c.a, c.b].includes(n) || ![c.a, c.b].includes(b.a) || ![c.a, c.b].includes(b.b))))!;
     const beside = (end: number, other: number) => HAEM.bonds.flatMap((b) => (b.a === end ? [b.b] : b.b === end ? [b.a] : [])).find((a) => a !== other)!;
     const marked = { ...HAEM, bonds: HAEM.bonds.map((b) => (b === link ? { ...b, stereo: { refs: [beside(b.a, b.b), beside(b.b, b.a)] as [number, number], cis: true } } : b)) };
-    expect(JSON.stringify(tetrapyrrolesInOneForm(marked).form)).toBe(plain);
+    expect(JSON.stringify(inOneForm(marked).own)).toBe(plain);
   });
 
   it("and each form keeps its bonds in one drawing, the ring alike all round: zinc octaethylporphyrin and porphine in ten orders of their atoms", () => {
@@ -56,10 +64,9 @@ describe("a tetrapyrrole's double bonds in one form", () => {
     }
   }, measured(1_000));
 
-  it("leaves a molecule with no such ring as it is: a phthalimide, a peptide of four residues, a cyclam's nickel", () => {
+  it("finds none in a molecule with no such ring: a phthalimide, a peptide of four residues, a cyclam's nickel", () => {
     for (const smiles of ["O=C1NC(=O)c2ccccc12", "NCC(=O)NCC(=O)NCC(=O)NCC(=O)O", "C1CN2CCN3CCCN4CCN(C1)[Ni]234"]) {
-      const g = fromSmiles(smiles);
-      expect(tetrapyrrolesInOneForm(g).form, smiles).toBe(g);
+      expect(tetrapyrroleBonds(fromSmiles(smiles)), smiles).toBeNull();
     }
   });
 
