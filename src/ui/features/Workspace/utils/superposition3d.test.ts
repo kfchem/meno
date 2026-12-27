@@ -8,7 +8,7 @@ import { pageBoxes } from "./freePlace";
 import type { Box } from "./extent";
 import { chipsUnder } from "../workflow/selectionSet";
 import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
-import { LAID_COLOURS, asSuperposed, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { LAID_COLOURS, asSuperposed, laidSays, laidWith, pointsShown, superpositionsIn, turnsThrough } from "./superposition3d";
 import { notLaidWords } from "./superposedSaid";
 import { superposedRead } from "./superposedRead";
 import { CHAIN_COLOURS } from "./ribbon";
@@ -777,3 +777,16 @@ describe("superposed structures saved and copied", () => {
   });
 });
 
+
+describe("one that others are laid on, going from frame to frame", () => {
+  it("atoms in a line go over by the least turn: halfway between x and y they lie halfway between the two", () => {
+    // (three atoms along x, then along y and 2 to z, drawn out by a tenth)
+    const goes = turnsThrough([
+      [-1, 0, 0, 0, 0, 0, 1, 0, 0],
+      [0, -1.1, 2, 0, 0, 2, 0, 1.1, 2],
+    ]);
+    const r = 1.05 * Math.SQRT1_2;
+    [-r, -r, 1, 0, 0, 1, r, r, 1].forEach((v, i) => expect(goes({ from: 0, to: 1, w: 0.5 })[i]).toBeCloseTo(v, 9));
+    expect(goes({ from: 1, to: 1, w: 0 })).toEqual([0, -1.1, 2, 0, 0, 2, 0, 1.1, 2]);
+  });
+});

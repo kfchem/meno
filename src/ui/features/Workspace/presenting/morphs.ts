@@ -6,7 +6,7 @@
 import { pageMaps } from "../chem/structureMaps";
 import { mapStanding } from "../chem/atomMap";
 import type { EditorState, PairOf, Presenting, Slide, Thing } from "../store/types";
-import type { Part } from "../utils/becoming";
+import type { Part } from "../utils/atomsShared";
 import { doneOn } from "./talk";
 import { talkOf } from "./printFrames";
 import { clicksOf, structureNames, thingKeys } from "./slideSteps";

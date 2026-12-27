@@ -7,7 +7,7 @@
 import { readAs } from "../chem/drawing";
 import { orderSlide, type WorkspaceDocument } from "../document";
 import type { EditorState, Slide, Thing } from "../store/types";
-import { atomsShared, type Part } from "../utils/becoming";
+import { atomsShared, type Part } from "../utils/atomsShared";
 import { laidOver } from "../utils/laidOver3d";
 import { conversationRooms } from "../utils/conversationRooms";
 import type { Box } from "../utils/extent";

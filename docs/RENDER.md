@@ -128,7 +128,10 @@ down -Z (3.4). Built by `render/renderScene.ts`:
   first - and so has one of a single frame, where the first goes through
   several. How a file turns one frame of the one laid against another is
   taken away first, since halfway between two such frames its atoms would
-  be drawn in towards their middle.
+  be drawn in towards their middle. The first, laid on none, turns as its
+  file turns it from frame to frame, evenly and the shorter way round, and
+  the others with it (`utils/superposition3d` `turnsThrough`): half round,
+  it goes one of the two ways, and keeps to it till it is there.
 - **Lines on its balls**, where its look draws them (`ballLines`): great
   circles about the molecule's own axes - x and y, or all three - each a
   thin ring (`lib/scene/shapes.ts` `unitRing`) lying on its ball, as wide

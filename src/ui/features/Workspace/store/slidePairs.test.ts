@@ -13,7 +13,7 @@ import { boxOfThing } from "../presenting/stepThings";
 import { oneSeenFor } from "../presenting/stepsOnStacks";
 import { partOfStructure, turnsAt } from "../presenting/morphs";
 import { partTaken } from "../utils/partTaken";
-import { atomsShared } from "../utils/becoming";
+import { atomsShared } from "../utils/atomsShared";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Atom, Bond, Slide, SlideChange, SlideStep, Thing } from "./types";
 

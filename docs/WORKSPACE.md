@@ -3324,7 +3324,13 @@ same way.
     least 60 % of the smaller record's other atoms. It is searched as
     McGregor's backtracking does, a bounded number of steps (20,000 for two
     records; 50,000 for a whole stack as it opens, shared out among its
-    records), the largest found by then taken.
+    records), the largest found by then taken. Before it, one core for each
+    1,000 of those steps is grown at once, from the atoms about which the two
+    drawings are alike the farthest, bond by bond (`lib/layout/coreGrown`):
+    in a large molecule that is what they share, or nearly, however many
+    units it repeats, and the search has only to do better. The largest are
+    grown again by how they then lie, so that a ring or an isopropyl group
+    that matches either way about is taken as it is drawn.
 
   It is mirrored where that lies nearer, only where it has no mark a mirror
   would change: a wedge, a hash, a bold or dashed line, a double bond drawn

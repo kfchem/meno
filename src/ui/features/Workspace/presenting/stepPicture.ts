@@ -10,7 +10,7 @@ import { COLORS } from "../../../theme/colors";
 import { partOf } from "../chem/cleanUp";
 import { drawingSvg } from "../fileActions";
 import type { Drawn, EditorState, Slide, Thing } from "../store/types";
-import { atomsShared } from "../utils/becoming";
+import { sharedAsked, type SharedAsked } from "../utils/atomsShared";
 import { refPageOf } from "../utils/relations";
 import { drawingKey } from "../workflow/entries";
 import { partsOfPair } from "./morphs";
@@ -98,13 +98,14 @@ function inCommon(part: Drawn, atoms: ReadonlySet<number>, bonds: (a: number, b:
 /**
  * Two structures as small pictures, the atoms of each that are atoms of the other, and the bonds between them that both have, in
  * Meno's colour: what stays as the one becomes the other (utils/becoming). `alike` false, where they have too little in common and the
- * one only fades into the other. None, where either is not on the page, or is no structure. `slides`, those of a pair of a change.
+ * one only fades into the other. None, where either is not on the page, or is no structure. `slides`, those of a pair of a change;
+ * `share`, which atoms two share (utils/atomsSharedOff).
  */
-export function matchedPictures(page: Page & Pick<EditorState, "structureMaps">, from: Thing, into: Thing, style: DrawingStyle, slides?: { from: Slide; to: Slide }): { from: string | null; into: string | null; alike: boolean } | null {
+export async function matchedPictures(page: Page & Pick<EditorState, "structureMaps">, from: Thing, into: Thing, style: DrawingStyle, share: (two: SharedAsked) => Promise<number[] | null>, slides?: { from: Slide; to: Slide }): Promise<{ from: string | null; into: string | null; alike: boolean } | null> {
   const [a, b] = "structure" in from && "structure" in into ? [drawnOfThing(page, from), drawnOfThing(page, into)] : [null, null];
   if (!a || !b) return null;
   const two = "structure" in from && "structure" in into ? partsOfPair(page, from.structure, into.structure, slides) : null;
-  const of = two && atomsShared(two.a, two.b, two.said);
+  const of = two && (await share(sharedAsked(two.a, two.b, two.said)));
   // (each atom of the second that is one of the first, by id, and the other way round)
   const inA = new Map((of ?? []).flatMap((i, j) => (i >= 0 ? [[two!.b.atoms[j].id, two!.a.atoms[i].id] as const] : [])));
   const inB = new Map([...inA].map(([j, i]) => [i, j]));

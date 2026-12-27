@@ -15,7 +15,7 @@
 import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
 import { CHAIN_COLOURS } from "./ribbon";
-import { apart, carried, fitted, fittedNear, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
+import { apart, carried, fitted, fittedNear, fixesTurn, turnOf, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
 import { APART, heldNow, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import type { Differing } from "../../../../lib/chem/pairedUnits";
 import type { Carried3D, Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
@@ -316,6 +316,44 @@ export function framesThrough(m: Carried3D): number[][] {
       return [p.x, p.y, p.z];
     });
   });
+}
+
+/**
+ * One on which others are laid, on its way from one of `frames` (`framesThrough`) into another, `w` of the way: turned as its atoms are from the
+ * one to the other, evenly and the shorter way round - half round, by one of the two ways, kept to its end -, and what else they go taken
+ * in a straight line as it turns. Gone straight, atoms that a file turns are drawn in towards the axis, and half round run through it: those
+ * laid on them would change over at once.
+ */
+export function turnsThrough(frames: readonly number[][]): (at: { from: number; to: number; w: number }) => number[] {
+  const points = (xyz: readonly number[]): Point[] => Array.from({ length: xyz.length / 3 }, (_, i) => ({ x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] }));
+  const ways = new Map<string, { a: Point[]; b: Point[]; move: RigidMove }>();
+  const wayOf = (from: number, to: number) => {
+    const key = `${from} ${to}`;
+    const known = ways.get(key);
+    if (known) return known;
+    const [a, b] = [points(frames[from]), points(frames[to])];
+    const way = { a, b, move: fixesTurn(a) && fixesTurn(b) ? fitted(a, b) : fittedNear(a, b, STAYS.q) };
+    ways.set(key, way);
+    return way;
+  };
+  return ({ from, to, w }) => {
+    if (w === 0 || from === to) return frames[from];
+    const { a, b, move } = wayOf(from, to);
+    // (its first number never below 0: the shorter way round)
+    const { q } = move;
+    const [half, sine] = [Math.acos(Math.min(1, q[0])), Math.hypot(q[1], q[2], q[3])];
+    const by = (share: number): Q => (sine < 1e-9 ? STAYS.q : [Math.cos(half * share), ...([q[1], q[2], q[3]].map((v) => (v / sine) * Math.sin(half * share)) as [number, number, number])]);
+    const middle = { x: move.from.x + (move.to.x - move.from.x) * w, y: move.from.y + (move.to.y - move.from.y) * w, z: move.from.z + (move.to.z - move.from.z) * w };
+    // (each atom from where it is in the one, turned on so far; and from where it is in the other, turned back as far as is left)
+    const [on, off] = [
+      { q: by(w), from: move.from, to: middle },
+      { q: by(w - 1), from: move.to, to: middle },
+    ].map((m) => ({ ...m, r: turnOf(m.q) }));
+    return a.flatMap((_, i) => {
+      const [p, r] = [carried(on, a[i]), carried(off, b[i])];
+      return [p.x + (r.x - p.x) * w, p.y + (r.y - p.y) * w, p.z + (r.z - p.z) * w];
+    });
+  };
 }
 
 /** How the first of a superposition is turned where another of it (`n`) is turned to `turn`. */

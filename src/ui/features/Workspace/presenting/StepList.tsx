@@ -26,6 +26,7 @@ import MenuChoice, { ChoiceOptions, ChoicesEasing, ChoicesOpen } from "../MenuCh
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, PairOf, Slide, SlideStep, StepStart, Thing } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
+import { sharedOff } from "../utils/atomsSharedOff";
 import { around } from "../utils/guiding";
 import { pairSeen } from "./morphs";
 import { morphOffered } from "./pairs";
@@ -94,10 +95,17 @@ const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; 
 const Matched = memo(function Matched({ from: first, into: second, page, before, slide }: PairOf<Thing> & { page: EditorState; before?: Slide; slide?: Slide }) {
   const [from, into] = useMemo(() => [first, second].map(oneSeenFor(page)), [page, first, second]);
   const style = useDrawingStyle();
-  const [of, setOf] = useState<ReturnType<typeof matchedPictures>>(null);
+  const [of, setOf] = useState<Awaited<ReturnType<typeof matchedPictures>>>(null);
   useEffect(() => {
-    const t = window.setTimeout(() => setOf(matchedPictures(page, from, into, style, before && slide ? { from: before, to: slide } : undefined)), 0);
-    return () => window.clearTimeout(t);
+    const left = new AbortController();
+    const t = window.setTimeout(() => {
+      matchedPictures(page, from, into, style, (two) => sharedOff(two, left.signal), before && slide ? { from: before, to: slide } : undefined).then(
+        (now) => !left.signal.aborted && setOf(now),
+        // (not worked out in time: the two as they are, and nothing said of what they share)
+        () => !left.signal.aborted && setOf(null),
+      );
+    }, 0);
+    return () => (window.clearTimeout(t), left.abort());
   }, [page, from, into, style, before, slide]);
   const plain = useMemo(() => [from, into].map((t) => smallPicture(page, t, style)), [page, from, into, style]);
   const [a, b] = [of?.from ?? plain[0], of?.into ?? plain[1]];

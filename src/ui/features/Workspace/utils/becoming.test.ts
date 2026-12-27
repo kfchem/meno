@@ -8,7 +8,8 @@ import { easeInOut } from "../presenting/zoomPath";
 import { marksOf } from "../chem/marks";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
-import { atomsShared, becomingOf, drawnAt, inkAt, type Becoming, type Part } from "./becoming";
+import { atomsShared, type Part } from "./atomsShared";
+import { becomingOf, drawnAt, inkAt, type Becoming } from "./becoming";
 import { drawnFromSmiles } from "./smilesDrawn";
 
 const OPTS = acsWorldOptions([], [], { units: "world" });

@@ -43,7 +43,8 @@ What each kind does:
 
 - Structures: draw the two the same way round. What lies the other way round in the second is seen to turn over on its way. *Turn over left to right*, on a structure's right-click menu, puts it right; an edited copy of the first lies right from the start.
 - Open the step, or the row between the two slides, to see what two structures share, in Meno's colour. A lactone, a lactam or an anhydride opens beside its C=O, and an epoxide at the carbon that takes the new group. Where the atoms can be taken in more than one way, the fewest bonds change. In a Claisen rearrangement, the allyl group is seen to turn round only if a group on it shows that it does. Where an atom is taken for the wrong one, choose the two, right-click, and choose *Atom map* ([3D structures](3d#linked)): that map comes first.
-- Two structures that share less than 60 % of the smaller one's atoms, hydrogens left out, fade one into the other; the list says so.
+- Large molecules go over atom by atom too: a protecting group taken off a macrolide, or two halves of a peptide joined.
+- Two structures that share less than 60 % of the smaller one's atoms fade one into the other, and so do structures of more than 500 atoms, hydrogens left out in both counts; the list says so.
 - Words: a word both have goes to its place in the other, and the rest of the one fades into the rest of the other. The words of an arrow are paired by themselves.
 - Arrows and shapes: the ends, the corners, the width and the colour go over. Two arrows of different kinds, such as a reaction arrow and an equilibrium arrow, fade one into the other on the way.
 - Pictures, PDFs and handwriting are moved and sized, one fading into the other; the same picture is only moved and sized.

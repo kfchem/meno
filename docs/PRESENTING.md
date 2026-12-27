@@ -487,6 +487,14 @@ does so on its way too.
   epoxide's, an anhydride's: the other came with the nucleophile). An ester
   that becomes its acid alone keeps its O: the drawing does not say which
   bond broke. An atom map between the two puts a wrong match right.
+- **Large molecules**: a side chain put on paclitaxel, a silyl ether taken off
+  erythromycin or halichondrin B, a macrolactone closed, two halves of a
+  peptide joined each keep every atom the two have, whichever comes first and
+  however the second lies (`utils/becomingLarge.test.ts`). Which atom is which
+  is worked out off the thread the drawing runs on (`utils/atomsSharedOff`),
+  the nearest pairs first, while the page rests; a pair that waits for its
+  answer lets those after it be made ready (`presenting/talkAhead`), and
+  nothing of the talk is held by it. The list of steps asks the same way.
 - **On its way**: what the two share is there all the way, turned as one the
   shorter way round. What only the first has goes in the first two fifths;
   then the letters that differ change; what only the second has comes in the
@@ -1027,7 +1035,7 @@ The talk to send round, hand in, or give from a machine without Meno.
 ### One thing becoming another
 
 - `utils/becoming.ts`, pure: which atom of the one structure is which of the
-  other (`atomsShared`), and the drawing at every moment between the two
+  other (`utils/atomsShared`), and the drawing at every moment between the two
   (`becomingOf`, `inkAt`). Both are laid out once, where they stand, and
   their ink carried from there with their atoms. The records of a stack go
   over by the same.
@@ -1077,10 +1085,11 @@ The talk to send round, hand in, or give from a machine without Meno.
   (`presenting/talkAway.ts` `relationAway`). Marks and rings' circles stay
   where they are, the one's going as the other's come.
 - **Limits**:
-  - Two structures that differ, one of them of more than 120 atoms other than
-    hydrogens, go over atom for atom where what they share lies alike in both,
-    as in an edited copy; turned besides, they fade. The same structure does
-    up to 300 atoms, however it is turned.
+  - Two structures, one of them of more than 500 atoms other than hydrogens
+    (`CORE_MOST_ATOMS_OFF`), go over atom for atom only where what they share
+    lies alike in both, as in an edited copy; turned besides, they fade.
+    Several structures paired at once by what they share are compared up to
+    120 atoms each; larger ones are paired by where they lie.
   - One not ready as it is come to - a talk clicked through faster than it is
     worked out - fades across.
   - Where two slides overlap on the page, and one of a pair lies on both, it

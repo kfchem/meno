@@ -2,7 +2,7 @@
 // reaction, and the same however the second is drawn - as it is, turned half round or a quarter, or mirrored.
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { atomsShared } from "./becoming";
+import { atomsShared } from "./atomsShared";
 import { drawnFromSmiles } from "./smilesDrawn";
 
 type Pairs = [number, number][];
