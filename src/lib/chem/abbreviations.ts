@@ -27,7 +27,7 @@ import { kekuleOrders } from "./kekulize";
 import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
-import { notMetal } from "./perception/elements";
+import { metal, notMetal } from "./perception/elements";
 import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
 import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
 import { ionsWritten } from "./ions";
@@ -1718,6 +1718,41 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
   return runs;
 }
 
+/**
+ * The figures at the end of `body`, a formula before its sign, that go with the sign and are no count: a metal's one - Fe3+, M2+, Ln3+; a
+ * bracket's - [Fe(CN)6]4-; of two or more, the last, 2 to 9 - SO42-. (A charge is never written 0 or 1: C60- is C60 with its charge.)
+ */
+export function chargeFigures(body: string): string {
+  const ion = /^(\p{Lu}\p{Ll}?)(\d)$/u.exec(body);
+  if (ion && (metal.has(ion[1]) || ion[1] === "M" || ion[1] === "Ln")) return ion[2];
+  return (/\](\d+)$/.exec(body)?.[1] ?? /(?<=\d)[2-9]$/.exec(body)?.[0]) || "";
+}
+
+/** Whether the sign that ends a label is a charge of one: BF4-, NMe3+, [Cu(MeCN)4]+ - not SO4 2-, SO42-, Fe3+, [SiF6]2-, SO4^2- or SO4--. */
+export function chargeOfOne(text: string): boolean {
+  const ion = chargedBrackets(text);
+  if (ion) return Math.abs(ion.charge) === 1;
+  const body = /^(.*\S)\s*[+−-]$/.exec(text)?.[1];
+  return !!body && !/(?:[+−-]|(?:^|[\s^+−-])\d+)$/.test(body) && !chargeFigures(body);
+}
+
+/** Another charge written in a label before its last sign, on its line and in no parentheses: a plus or a minus sign, or a hyphen after a count (CO2-Na+). */
+const signWithin = (text: string) => /[+−]|[\p{L})\]]\d+-/u.test(text.slice(0, -1).replace(/\([^()]*\)/g, "()"));
+
+/**
+ * A label's `runs` as they are drawn where the style circles charges: the sign that ends `text`, a charge of one, a mark in its circle as an
+ * atom's is (./layout2d `TextRun`); any other raised as it was. Plain too where another charge is written on the label's line, one that is no
+ * charge to Meno (NMe3+ Cl-): the two one way.
+ */
+export function chargeCircled(runs: TextRun[], text: string): TextRun[] {
+  const k = runs.findIndex((r) => r.sup && !r.part && /^[+−]$/.test(r.text));
+  if (k < 0 || !chargeOfOne(text) || signWithin(text)) return runs;
+  return runs.map((r, i) => (i === k ? { text: r.text, mark: "charge" } : r));
+}
+
+/** `labelRuns` as a drawing whose style circles charges has them (`chargeCircled`), a charge in the label's parentheses too: CH(NH3+)CO2-. */
+export const circledRuns = (text: string): TextRun[] => chargeCircled(labelRuns(text, labelUnits, circledRuns), text);
+
 const REAGENT_NAMES = new Set(REAGENT_UNITS);
 const LIGAND_NAMES = new Set(LIGAND_UNITS);
 
@@ -1726,7 +1761,7 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
   const runs: TextRun[] = [];
   const push = (t: string, sub = false, it = false) => {
     const last = runs[runs.length - 1];
-    if (last && !!last.sub === sub && !!last.italic === it && !last.sup) last.text += t;
+    if (last && !!last.sub === sub && !!last.italic === it && !last.sup && !last.mark) last.text += t;
     else runs.push({ text: t, ...(sub ? { sub: true } : {}), ...(it ? { italic: true } : {}) });
   };
   units.forEach((unit, k) => {
@@ -1742,7 +1777,10 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
     const group = /^\((.*)\)(\d*)$/.exec(unit);
     if (group) {
       push("(");
-      for (const r of held(group[1])) push(r.text, !!r.sub, !!r.italic);
+      for (const r of held(group[1])) {
+        if (r.mark) runs.push(r);
+        else push(r.text, !!r.sub, !!r.italic);
+      }
       push(")");
       if (group[2]) push(group[2], true);
       return;

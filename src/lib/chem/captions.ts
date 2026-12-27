@@ -7,7 +7,7 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { apartAtCounts, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { apartAtCounts, chargeFigures, customAbbreviations, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -86,14 +86,11 @@ function readWord(word: string): TextRun[] {
   const charged = signed && ((formula && units.some((u) => /^[\p{Lu}([]/u.test(u))) || SYMBOLS.has(body) || GENERIC.has(body));
   if (signed && !charged) return [{ text: word }];
   if (!signed && lone && (SYMBOLS.has(lone[1]) || GENERIC.has(lone[1])) && !ELEMENTS_AS_MOLECULES.has(body)) return [{ text: word }];
-  // (the digits that go with the sign: a metal's one - Fe3+, M2+, Ln3+; a bracket's - [Fe(CN)6]4-; of two or more, the last, 2 to 9 - SO42-)
+  // (the digits that go with the sign: ./abbreviations `chargeFigures`)
   let charge = "";
   if (charged) {
     const sign = word.slice(-1).replace("-", "−");
-    const ion = /^(\p{Lu}\p{Ll}?)(\d)$/u.exec(body);
-    const bracket = /\](\d+)$/.exec(body);
-    // (a charge is never written 0 or 1: C60- is C60 with its charge)
-    const digits = ion && (metal.has(ion[1]) || ion[1] === "M" || ion[1] === "Ln") ? ion[2] : bracket ? bracket[1] : /(?<=\d)[2-9]$/.exec(body)?.[0] ?? "";
+    const digits = chargeFigures(body);
     body = body.slice(0, body.length - digits.length);
     charge = digits + sign;
   }

@@ -3611,6 +3611,25 @@ All hover-based, as above.
   an atom, or from its menu, which also gives or takes an unpaired
   electron. A number before a symbol is a mass number where the element has
   that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
+- **One drawing writes a charge one way** (the maintainer, 2026-12-26). A
+  charge of one written in a label - BF4-, NMe3+, CO2-, [Cu(MeCN)4]+,
+  the two of CH(NH3+)CO2- - is a sign in a circle where the style circles
+  an atom's, of the same circle, size and height, and plain where it does
+  not (lib/chem/abbreviations `chargeCircled`, asked by lib/chem/layout2d
+  `buildTextLabels`): NMe3+ typed is drawn as NMe3 with its charge set at
+  it, beside the label where a bond runs through its place, and where a
+  hand put it. One of more is plain in a label too: SO4 2-, PO3(2-),
+  [SiF6]2-, and SO42-, whose last figure goes with its sign as a caption's
+  does (`chargeOfOne`, `chargeFigures`). So is a sign after words with
+  another charge on their line (NMe3+ Cl-). The runs a label is read in
+  (`labelRuns`) hold the sign as a letter; the drawing alone circles it, so
+  the page, a thumbnail, a slide and its change into the next, print, SVG,
+  PNG, PDF and a copy into Office have the one drawing, and Quick Add's
+  rows and the list of abbreviations set a label the same (`FormulaText`,
+  `circled`). Words over an arrow, text on the page, tables, names and
+  formulas are text: their signs are plain. While a label is typed its sign
+  is a letter too, an atom's as a label's, and goes into its circle as the
+  label is kept.
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -3624,7 +3643,8 @@ All hover-based, as above.
   2026-10-18, as it is now). A label is written where it stands, drawn by
   Meno as words on the page are (*Text*, below; `LabelTyping2D`), but set by
   the label's own rule (utils/writtenLetters): as the drawing sets it once
-  it is kept, so that no letter changes at Enter - an azide's N₃ with its 3
+  it is kept, so that no letter changes at Enter but a charge of one, which
+  goes into its circle - an azide's N₃ with its 3
   low, R¹ with its 1 raised, Sn-Bu, butyl on sulfur on an atom, with its n
   in italics, where words on the page name tin's bond. In the drawing's
   typeface at its size, its first letter on the atom - a two-letter symbol's
@@ -7609,8 +7629,8 @@ lipids each have their own way of being drawn, which it should know.
        two, or a centre with anything else on it is drawn. Its charge is
        set as any label's is: the minus sign raised after the formula, its
        count a subscript (PF with the 6 below the line and the minus above
-       it), on the page and in every export, the charge staying text with
-       a raised baseline;
+       it), on the page and in every export: in its circle where the style
+       circles charges, else text with a raised baseline;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;

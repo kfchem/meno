@@ -10,10 +10,10 @@ import { frameClock } from "../../../theme/motion";
 
 /** Runs set alike side by side as one. */
 const joined = (runs: readonly TextRun[]) =>
-  runs.reduce<TextRun[]>((out, { text, sub, sup, italic }) => {
+  runs.reduce<TextRun[]>((out, { text, sub, sup, italic, mark }) => {
     const last = out[out.length - 1];
-    if (last && !!last.sub === !!sub && !!last.sup === !!sup && !!last.italic === !!italic) last.text += text;
-    else out.push({ text, sub, sup, italic });
+    if (last && !!last.sub === !!sub && !!last.sup === !!sup && !!last.italic === !!italic && !last.mark && !mark) last.text += text;
+    else out.push({ text, sub, sup, italic, mark });
     return out;
   }, []);
 
@@ -137,19 +137,20 @@ describe("a label's letters as they are written over its atom", () => {
   });
 
   it("sets its letters as the drawing sets them once it is kept, so that none moves or turns at Enter", () => {
-    const shown = (runs: readonly TextRun[]) => runs.map((r) => (r.sub ? `_${r.text}` : r.sup ? `^${r.text}` : r.italic ? `/${r.text}/` : r.text)).join("|");
-    const known: [string, Partial<LAtom>, string][] = [
+    const shown = (runs: readonly TextRun[]) => runs.map((r) => (r.mark ? `(${r.text})` : r.sub ? `_${r.text}` : r.sup ? `^${r.text}` : r.italic ? `/${r.text}/` : r.text)).join("|");
+    const known: [string, Partial<LAtom>, string, string?][] = [
       // (butyl on sulfur on an atom, where words on the page name tin's bond)
       ["Sn-Bu", { el: "Sn-Bu" }, "S|/n/|-Bu"],
       ["Os-Bu", { el: "Os-Bu" }, "O|/s/|-Bu"],
       ["N3", { el: "N3" }, "N|_3"],
-      ["PF6-", { el: "PF6-" }, "PF|_6|^\u2212"],
+      // (a charge of one a sign in the letters while they are written, and in its circle once kept, as NH3+'s is: the letters before it stay)
+      ["PF6-", { el: "PF6-" }, "PF|_6|^\u2212", "PF|_6|(\u2212)"],
       ["R12", { el: "R#", rgroups: [12] }, "R|^12"],
     ];
-    for (const [text, atom, as] of known) {
+    for (const [text, atom, as, kept = as] of known) {
       expect(shown(writtenLetters(text, o.fontPx, set).items[0].runs!), text).toBe(as);
       const drawn = layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: NOMINAL_BOND_LENGTH, y: 0, el: "C", ...atom }], [{ a1: 0, a2: 1, order: 1 }], o, 1).texts.filter((t) => t.atom === 1);
-      expect(drawn.map((t) => shown(joined(t.runs!))), text).toEqual([as]);
+      expect(drawn.map((t) => shown(joined(t.runs!))), text).toEqual([kept]);
     }
     // (an element with its charge as ever)
     expect(shown(writtenLetters("Fe2+", o.fontPx, set).items[0].runs!)).toBe("Fe|^2+");

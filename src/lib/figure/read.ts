@@ -8,7 +8,7 @@
  * the likeliest way, and said (`unsure`).
  */
 import { areaOf, shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
-import { chargeMarks, circledSigns, withoutMarks } from "./charges";
+import { chargeMarks, circledSigns, signsWithin, withoutMarks } from "./charges";
 import { withCurves, withoutCharts } from "./charts";
 import { endingNear } from "./near";
 import { bandsOf, withRounds } from "./rounds";
@@ -1835,9 +1835,9 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   const signs = circledSigns(all, given.letters, bond);
   // (measured by the letters where the bonds are drawn shorter than those are set for: cut short at their labels, all of them)
   const set = given.letters.map((l) => l.size).sort((a, b) => a - b);
-  const marks = [...chargeMarks(all, bond && Math.max(bond, BOND_PER_SIZE * (set[Math.floor(set.length / 2)] ?? 0))), ...signs.marks];
+  const inRings = [...chargeMarks(all, bond && Math.max(bond, BOND_PER_SIZE * (set[Math.floor(set.length / 2)] ?? 0))), ...signs.marks];
   const drawn = signs.letters.size ? { ...given, letters: given.letters.filter((l) => !signs.letters.has(l)) } : given;
-  const unmarked = withoutMarks(all, marks);
+  const unmarked = withoutMarks(all, inRings);
   // (a dative bond's arrow - its line, its head, its tail's dot - is read as one bond at the end, not as bonds and a wedge)
   const datives = dativeArrows(unmarked, bond);
   const shapes = withBluntWedges(withoutArrows(unmarked, datives), bond);
@@ -1882,7 +1882,10 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       )
     : [];
   for (const l of fromShapes) for (const f of l.from) inLetters.add(f);
-  const written = wordsOf([...drawn.letters, ...fromShapes]);
+  // (a sign in its ring with a letter of its label on either side is a letter of that label; the others are their atoms')
+  const inLabels = signsWithin(inRings, [...drawn.letters, ...fromShapes]);
+  const marks = inRings.filter((m) => !inLabels.has(m));
+  const written = wordsOf([...drawn.letters, ...fromShapes, ...inLabels.values()]);
   // (a repeat unit in brackets with its count: its brackets no bonds, its count no word - what is read of it, below)
   const repeats = repeatBrackets(shapes, written, bond, hashed);
   const words = written.filter((_, k) => !repeats.counts.has(k));

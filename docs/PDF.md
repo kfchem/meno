@@ -2188,7 +2188,16 @@ it where it lies out of view.
   an o has nothing in its hole, and a "+" set beside a ring or over its
   edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
   ring of pieces does; one farther from every atom is no atom's and no
-  letter. A charge's sign set
+  letter. A ring within a label, a letter of its line close on either side
+  (Me3N+H2C, CH(NH3+)CO2-), is a letter of that label (`signsWithin`), and
+  the label turned round is read outward from its bond: Me3N+H2C is
+  CH2NMe3+. An ion's formula with a ring by it is read with its sign: BF4
+  and a minus are BF4-. In a small picture the ring is some fourteen pixels
+  across: its outlines may be a pixel off their circles, its "+" may be a
+  pixel thick, and the sign may touch its ring, the two traced as one shape
+  - then read by where its ink is, from the middle out to either side, up
+  and down too for a "+", none between (`signByInk`), which no letter in a
+  ring has. A charge's sign set
   alone by a label that reads as an atom or a group, a word of its own, is
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's

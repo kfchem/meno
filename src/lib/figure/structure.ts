@@ -95,6 +95,10 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   // (a charge written last stays last, turned round or not: H3N+ as NH3+)
   const charged = /^(.+?)(\d*[+-]+\d*)$/.exec(drawn);
   if (charged) tries.push(`${reversedLabel(charged[1])}${charged[2]}`);
+  // (an onium's + within a label drawn turned round, after its N, P or S: Me3N+H2C is CH2NMe3+, kept as that where no label reads it)
+  const onium = /^([^+-]*\d(?:N|P|S|As))\+([A-Z][^+-]*)$/.exec(drawn);
+  const outward = onium && `${reversedLabel(onium[1] + onium[2])}+`;
+  if (outward) tries.push(outward);
   const hn = /^H(\d*)([A-Z][a-z]?)(?=[A-Z(]|$)/.exec(drawn);
   if (hn && hn[2] !== "H") tries.push(`${hn[2]}H${hn[1]}${drawn.slice(hn[0].length)}`);
   // (a group's label before one atom's with its D written out: CD3 is the group, whichever way it is read first)
@@ -108,7 +112,7 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
     if (r && !r.deuterium) return { ...r, read: true };
     atom ??= r;
   }
-  return atom ? { ...atom, read: true } : { el: drawn, read: false };
+  return atom ? { ...atom, read: true } : { el: outward ?? drawn, read: false };
 }
 
 /**
@@ -382,7 +386,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     // (a D with two bonds or more is no deuterium: a letter that stands for something else, not read)
     if (a.label === "D" && read.bonds.filter((b) => b.a === i || b.b === i).length !== 1) return { el: a.label, read: false };
     const fromRight = fromRightAt[i];
-    const first = readDrawnLabel(a.label, reads, fromRight, a.shaped);
+    const plain = readDrawnLabel(a.label, reads, fromRight, a.shaped);
+    // (an ion's formula is a label only with its sign, whose ring is by it: BF4 with a minus is BF4-)
+    const whole = !plain.read && Math.abs(a.marked ?? 0) === 1 ? readDrawnLabel(`${a.label}${a.marked === 1 ? "+" : "-"}`, reads, fromRight, a.shaped) : null;
+    const first = whole?.read ? { ...whole, signed: true as const } : plain;
     // (He or Ne with a bond to it is no reading: an M is as near to an N drawn as a shape)
     const stands = (l: { el?: string; read: boolean }) => l.read && !(l.el && BONDLESS.has(l.el) && read.bonds.some((b) => b.a === i || b.b === i));
     if (stands(first)) {
@@ -406,7 +413,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   });
   const els = labels.map((l) => l?.el ?? "C");
   // (what its label says, and a charge drawn by it in a ring)
-  const charges = labels.map((l, i) => (l?.charge ?? 0) + (read.atoms[i].marked ?? 0));
+  const charges = labels.map((l, i) => (l?.charge ?? 0) + (l && "signed" in l ? 0 : (read.atoms[i].marked ?? 0)));
   // (a radical's dots: one, its unpaired electron; two, a pair - a singlet, as a triplet is drawn the same)
   const radicals = read.atoms.map((a): Radical | undefined => (a.dots === 1 ? "doublet" : a.dots === 2 ? "singlet" : undefined));
   // (a ring drawn with its circle: its double bonds as the ring's atoms need them)
