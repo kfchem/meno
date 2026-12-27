@@ -200,4 +200,12 @@ describe("a bold ring bond of a ring in perspective stays its near edge (ST-3.3)
     expect(text(marked)).toBe(text(d));
     expect(text(marked)).toBe(text(bare));
   });
+
+  it("and beside it a bold line to a group, at an atom with its depth, is the second bold bond there it always was", () => {
+    const d = haworth([true, false, true, false, true], 30);
+    const both = { atoms: d.atoms, bonds: d.bonds.map((b) => ((b.a === 2 && b.b === 3) || (b.a === 2 && b.b > 5) ? { ...b, bold: true } : b)) };
+    expect(linesOpen(both.atoms, both.bonds).get(2)).toBe(BOLD_TWO);
+    const flat = { atoms: d.atoms.map(({ z: _z, centre: _c, ...a }) => a), bonds: both.bonds };
+    expect(linesOpen(flat.atoms, flat.bonds).has(2)).toBe(false);
+  });
 });

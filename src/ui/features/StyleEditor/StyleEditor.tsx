@@ -382,30 +382,34 @@ function PresetPicker({
   );
 }
 
-/** A style's name, being typed: Enter keeps it, Escape the old one; an empty name, or another style's, is said and not kept. */
-function NameField({ name, taken, onDone }: { name: string; taken: (name: string) => boolean; onDone: (name: string | null) => void }) {
+/** A style's name, being typed: Enter keeps it, Escape the old one; an empty name, or another style's, is said under it and not kept. */
+export function NameField({ name, taken, onDone }: { name: string; taken: (name: string) => boolean; onDone: (name: string | null) => void }) {
   const [text, setText] = useState(name);
+  const field = useRef<HTMLInputElement>(null);
   const n = text.trim();
   const wrong = !n ? "A style needs a name." : taken(n) ? "Another style has this name." : null;
   return (
-    <input
-      autoFocus
-      value={text}
-      maxLength={OWN_NAME_MOST}
-      aria-label="Style name"
-      aria-invalid={!!wrong}
-      title={wrong ?? undefined}
-      onFocus={(e) => e.currentTarget.select()}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && !wrong) onDone(n);
-        else if (e.key === "Escape") onDone(null);
-      }}
-      onBlur={() => onDone(wrong ? null : n)}
-      className={clsx("h-7 rounded-md border bg-white px-2 text-sm font-medium text-gh-black outline-none", wrong ? "border-red-500" : "border-accel-base")}
-    />
+    <>
+      <input
+        ref={field}
+        autoFocus
+        value={text}
+        maxLength={OWN_NAME_MOST}
+        aria-label="Style name"
+        aria-invalid={!!wrong}
+        onFocus={(e) => e.currentTarget.select()}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" && !wrong) onDone(n);
+          else if (e.key === "Escape") onDone(null);
+        }}
+        onBlur={() => onDone(wrong ? null : n)}
+        className={clsx("h-7 rounded-md border bg-white px-2 text-sm font-medium text-gh-black outline-none", wrong ? "border-red-500" : "border-accel-base")}
+      />
+      <Takes field={field} refused={!!wrong} said={wrong ?? ""} />
+    </>
   );
 }
 

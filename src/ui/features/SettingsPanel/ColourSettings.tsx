@@ -282,7 +282,7 @@ function MenuItem({ name, run }: { name: string; run: () => void }) {
  * One colour, to change: in the system's own chooser, as hex (#rrggbb) or as
  * red, green and blue (0 to 255 each), which keep in step - what is typed
  * taken as soon as it is a colour, and put back as it was on leaving the
- * box where it is not one, red, green and blue saying what they take.
+ * box where it is not one, the box saying what it takes.
  */
 export function ColourFields({ colour, onChange }: { colour: string; onChange: (c: string) => void }) {
   const [hex, setHex] = useState(colour);
@@ -293,8 +293,8 @@ export function ColourFields({ colour, onChange }: { colour: string; onChange: (
   }, [colour]);
   const typedHex = (v: string) => {
     setHex(v);
-    const c = (v.startsWith("#") ? v : `#${v}`).toLowerCase();
-    if (/^#[0-9a-f]{6}$/.test(c)) onChange(c);
+    const c = hexTyped(v);
+    if (c) onChange(c);
   };
   const typedRgb = (k: number, v: string) => {
     const next = rgb.map((x, i) => (i === k ? v : x));
@@ -308,31 +308,35 @@ export function ColourFields({ colour, onChange }: { colour: string; onChange: (
     setHex(colour);
     setRgb(rgbOf(colour).map(String));
   };
+  const left = (taken: boolean) => {
+    back();
+    if (!taken && began.current !== colour) onChange(began.current);
+  };
   return (
     <div className="flex items-center gap-3 text-xs text-gh-gray" onFocus={() => (began.current = colour)}>
       <input type="color" aria-label="Colour" value={colour} onChange={(e) => onChange(e.target.value.toLowerCase())} className="h-7 w-9 rounded-md border border-gh-line bg-white p-0.5" />
-      <label className="flex items-center gap-1.5">
-        Hex
-        <input aria-label="Hex" value={hex} maxLength={7} onChange={(e) => typedHex(e.target.value.trim())} onBlur={back} className={clsx(BOX, "w-20 font-mono")} />
-      </label>
-      {(["R", "G", "B"] as const).map((name, k) => (
-        <Channel
-          key={name}
-          name={name}
+      <Typed name="Hex" label="Hex" text={hex} most={7} look="w-20 font-mono" takes={(t) => hexTyped(t) != null} said="A colour as #1e90ff" onType={(t) => typedHex(t.trim())} onLeave={left} />
+      {(["Red", "Green", "Blue"] as const).map((label, k) => (
+        <Typed
+          key={label}
+          name={label[0]}
+          label={label}
           text={rgb[k]}
+          most={3}
+          number
+          look="w-12 tabular-nums"
+          takes={(t) => channelTyped(t) != null}
+          said={takesSaid({ min: 0, max: 255, whole: true })}
           onType={(t) => typedRgb(k, t)}
-          onLeave={(taken) => {
-            back();
-            if (!taken && began.current !== colour) onChange(began.current);
-          }}
+          onLeave={left}
         />
       ))}
     </div>
   );
 }
 
-/** Red, green or blue, typed: `onLeave` as its box is left, with whether what is in it is taken - where it is not, the box marked a moment, what it takes said under it. */
-function Channel({ name, text, onType, onLeave }: { name: "R" | "G" | "B"; text: string; onType: (text: string) => void; onLeave: (taken: boolean) => void }) {
+/** A colour's hex, or its red, green or blue, typed: `onLeave` as its box is left, with whether what is in it is taken - where it is not, the box marked a moment, what it takes said under it. */
+function Typed({ name, label, text, most, number, look, takes, said, onType, onLeave }: { name: string; label: string; text: string; most: number; number?: boolean; look: string; takes: (text: string) => boolean; said: string; onType: (text: string) => void; onLeave: (taken: boolean) => void }) {
   const field = useRef<HTMLInputElement>(null);
   const [refused, refuse] = useRefused(field);
   return (
@@ -340,26 +344,31 @@ function Channel({ name, text, onType, onLeave }: { name: "R" | "G" | "B"; text:
       {name}
       <input
         ref={field}
-        aria-label={name === "R" ? "Red" : name === "G" ? "Green" : "Blue"}
+        aria-label={label}
         aria-invalid={refused || undefined}
-        inputMode="numeric"
+        inputMode={number ? "numeric" : undefined}
         value={text}
-        maxLength={3}
+        maxLength={most}
         onChange={(e) => {
           refuse(false);
           onType(e.target.value);
         }}
         onBlur={() => {
-          const taken = channelTyped(text) != null;
+          const taken = takes(text);
           onLeave(taken);
           if (!taken) refuse(true);
         }}
-        className={clsx("h-7 rounded-md border bg-white px-2 text-xs text-gh-black tabular-nums transition-colors duration-150 ease-meno w-12", refused ? "border-accel-accent" : "border-gh-line")}
+        className={clsx("h-7 rounded-md border bg-white px-2 text-xs text-gh-black transition-colors duration-150 ease-meno", look, refused ? "border-accel-accent" : "border-gh-line")}
       />
-      <Takes field={field} refused={refused} said={takesSaid({ min: 0, max: 255, whole: true })} />
+      <Takes field={field} refused={refused} said={said} />
     </label>
   );
 }
 
+/** A colour as typed in hex, its # there or not: as #rrggbb, or null. */
+const hexTyped = (text: string): string | null => {
+  const digits = text.trim().toLowerCase().replace(/^#/, "");
+  return /^[0-9a-f]{6}$/.test(digits) ? `#${digits}` : null;
+};
 /** A colour's red, green or blue as typed: 0 to 255, or null. */
 const channelTyped = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) && Number(text) <= 255 ? Number(text) : null);

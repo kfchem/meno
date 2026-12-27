@@ -130,6 +130,7 @@ export type PageCalls = Pick<
   | "setLabelWeight"
   | "rewriteStructure"
   | "relayout"
+  | "relayoutAhead"
   | "justExpanded"
   | "riseMolecules3d"
   | "placeRead"

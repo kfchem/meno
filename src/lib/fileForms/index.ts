@@ -18,10 +18,12 @@ import { electronsOfMetals } from "./electronsOfMetals";
 import { groupsBoundAsDrawn } from "./groupsBoundAsDrawn";
 import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
+import { pairsLentToMetals } from "./pairsLentToMetals";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
 
 export { electronsAsFiled, electronsSaid } from "./electronsOfMetals";
 export { groupReads, groupsAsFiled, type GroupSince } from "./groupsBoundAsDrawn";
+export { pairsAsFiled, pairsSaid, type PairsTaken } from "./pairsLentToMetals";
 
 /** Saved data as JSON reads it: an object. */
 export type SavedData = { readonly [key: string]: unknown };
@@ -45,9 +47,9 @@ const ELECTRONS_MARKED: Step = [electronsAsRelations, savedUnmarked];
  * What version 0.1.37 wrote (a workspace's form 5, a copy's 3) made the next form, each thing asked once, in this order: the page's own
  * wedges first, so that a group under a label is read, as the file opens, beside centres that say what they are; the groups before what
  * reads which atoms a label's bonds are at (`arrangementsUntold`, and what the opening settles). And the unpaired electron it marked on
- * what a metal holds face-on, taken off.
+ * what a metal holds face-on, taken off. And each pair lent to a metal that it kept as a plain bond, a coordination bond.
  */
-const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals];
+const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals];
 
 /** Each arrow's atom map of its own structures, each arrow as long as its words drew it, and each set of conformers copies may be in: marked, for the page that opens it. */
 const MARKED_TO_READ: Step = [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked];
@@ -63,7 +65,7 @@ export const FORMS: Readonly<Record<SavedKind, { readonly first: number; readonl
     // 3 to 4: a conversation's tools as one table of seven; 4 to 5: atom numbers as kinds - a drawn atom's map number shown, a map
     // number a plain number; 5 to 6, from what version 0.1.37 wrote: a cage's stereocentre on a ring that looks flat, with its wedge or
     // hashes, then a group under a label bound by its own atoms, one to a bond, and turned over with its label, and no unpaired electron
-    // on a carbon a metal has it of, bound face-on;
+    // on a carbon a metal has it of, bound face-on, and each pair lent to a metal kept as a plain bond, a coordination bond;
     // 6 to 7: what the file leaves unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H
     // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form); 7 to 8: each
     // arrow's atom map of its own structures, each arrow as long as it is drawn, and whether copies of one
@@ -71,7 +73,7 @@ export const FORMS: Readonly<Record<SavedKind, { readonly first: number; readonl
     converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, MARKED_TO_READ],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4, from what version 0.1.37 wrote: a cage's
-  // stereocentre on a ring that looks flat, then a group under a label and an electron a metal has, as a workspace's; 4 to 5: what it leaves unsaid of the arrangement
+  // stereocentre on a ring that looks flat, then a group under a label, an electron a metal has and a pair lent to one, as a workspace's; 4 to 5: what it leaves unsaid of the arrangement
   // round such a centre; 5 to 6: each arrow's atom map of its own structures, and each as long as it is drawn, and whether copies are in a set of conformers
   [RECORD]: { first: 1, converters: [ELECTRONS_MARKED, numbersAsKinds, FROM_0_1_37, arrangementsUntold, MARKED_TO_READ] },
 };

@@ -16,7 +16,7 @@
  *   one of a radical, whose key went by the atom the unpaired electron and the charge were drawn on.
  */
 import { identity, identityBefore, type IdentityInput } from "../../../../lib/chem/identity";
-import { electronsAsFiled, groupsAsFiled, type SavedData } from "../../../../lib/fileForms";
+import { electronsAsFiled, groupsAsFiled, pairsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
 import { partOf } from "../chem/cleanUp";
@@ -28,7 +28,7 @@ import { ARRANGED } from "./arrangement";
 import { doubtsOf } from "./labelMarks";
 import { noting } from "./readNotes";
 
-/** A drawing read: as this Meno has it, with the groups its labels hold as the file had them, and - `marked` - with the unpaired electrons Meno had marked on what a metal holds face-on too, where it had: what its keys were made of. */
+/** A drawing read: as this Meno has it, with the groups its labels hold as the file had them, and - `marked` - with the unpaired electrons Meno had marked on what a metal holds face-on too, and each pair lent to a metal the plain bond it was, where it had: what its keys were made of. */
 type Read = { now: Model; filed: Model; marked?: Model | null };
 
 type Saved = Record<string, unknown>;
@@ -48,8 +48,12 @@ export function arrangementsSettled(data: SavedData, read: (drawn: { atoms: unkn
     // (the groups its labels hold as the file had them, where they are read otherwise: what its keys were made of)
     const had = plain.some((a: unknown) => isObject(a) && isObject(a.abbrev) && isObject(a.abbrev.since) && "filed" in a.abbrev.since);
     const electrons = plain.some((a: unknown) => isObject(a) && a.electronOfMetal === true);
-    const read = (now: Model | null, atoms: unknown[]): Read | null =>
-      now && { now, filed: (had && readOf(groupsAsFiled(atoms), m.bonds)) || now, ...(electrons ? { marked: readOf(electronsAsFiled(groupsAsFiled(atoms)), m.bonds) } : {}) };
+    const lent = Array.isArray(m.bonds) && m.bonds.some((b) => isObject(b) && b.lentAsFiled === true);
+    const read = (now: Model | null, atoms: unknown[]): Read | null => {
+      if (!now) return null;
+      const then = electrons || lent ? pairsAsFiled(electronsAsFiled(groupsAsFiled(atoms)), m.bonds as unknown[]) : null;
+      return { now, filed: (had && readOf(groupsAsFiled(atoms), m.bonds)) || now, ...(then ? { marked: readOf(then.atoms, then.bonds) } : {}) };
+    };
     const marks = model && untold.size ? marksFor(model, untold) : null;
     if (!marks?.size) return { saved: { ...m, atoms: plain }, model: read(model, plain) };
     const atoms = plain.map((a: unknown) => (isObject(a) && marks.has(a.id) ? { ...a, unsure: marks.get(a.id) } : a));

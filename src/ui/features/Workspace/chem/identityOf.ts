@@ -25,7 +25,7 @@ import { allylEndsOpen, allylsBound } from "../../../../lib/chem/perception/ally
 import { elementOf } from "../../../../lib/chem/perception/chalcogenEnds";
 import { metal as anyMetal, transitionMetal } from "../../../../lib/chem/perception/elements";
 import { allylEndsDrawn } from "./allylEnds";
-import { boundLigandStructure } from "../../../../lib/chem/boundLigand";
+import { boundByName, boundLigandStructure } from "../../../../lib/chem/boundLigand";
 import { roundRing } from "../../../../lib/chem/perception/faceHands";
 import { byMiddles, linedFaceOn } from "./faceOnDrawn";
 import { drawingOf, readAs, readIn, undrawnHydrogens } from "./drawing";
@@ -356,8 +356,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     }
     // (one bonded to a metal by its one bond, that names a ligand bound face-on: as bound, where it is asked so)
     const metal = onMetals && beside.length === 1 ? part.bonds.flatMap((b) => (b.a === a.id ? [b.b] : b.b === a.id ? [b.a] : []))[0] : undefined;
-    const onMetal = metal != null && isMetal(readAs(part.atoms.find((x) => x.id === metal) ?? a));
-    const ligand = onMetal && !a.abbrev ? boundLigandStructure(a, beside[0]) : null;
+    const on = metal == null ? undefined : (part.atoms.find((x) => x.id === metal) ?? a);
+    const onMetal = !!on && isMetal(readAs(on));
+    const ligand = on && !a.abbrev && boundByName(a, readAs(on)) ? boundLigandStructure(a, beside[0]) : null;
     // (a label Meno knows by name, read on its bonds; `before`, by its name alone, as it was)
     const named = ligand?.haptic?.length ? ligand : a.abbrev
       ? before

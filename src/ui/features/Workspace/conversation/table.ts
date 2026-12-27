@@ -714,7 +714,7 @@ export const TABLE: readonly Entry[] = [
       'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), those drawn so already and not moved ("unchanged"), the atoms "added" and "deleted", the labels asked to be drawn out that could not be and stay written ("labelsLeft": tell the person), what was "left" as drawn, and what reads otherwise.',
     ].join(" "),
     example: CLEAN_UP_EXAMPLE,
-    plan: (c, args) => planCleanUp(c.page(), c.scope(), args, () => c.calls.justExpanded()),
+    plan: (c, args) => planCleanUp(c.page(), c.scope(), args, () => c.calls.justExpanded(), c.calls.relayoutAhead),
     make: (c, p) => makeCleanUp(c.page, c.calls, c.scope(), p),
     said: SAID["change clean_up"],
   }),

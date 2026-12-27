@@ -18,7 +18,8 @@ import type { SavedData } from "./index";
  * - a record of a structure a step gave that holds a main-group atom of six bonds, a metal, or a label for either or for a group it holds,
  *   carries `ofUntold`: its key of what the structure is (`of`) was made without that atom's arrangement, with the two donors of a
  *   delocalised ligand - an acetylacetonate's oxygens - told apart by how their bonds were drawn, with an arrangement read of a label
- *   that says none (PtCl2(NH3)2), and with a group held read as it lay before its label's bond was turned, all its bonds at one atom;
+ *   that says none (PtCl2(NH3)2), with a group held read as it lay before its label's bond was turned, all its bonds at one atom, and with
+ *   a cyclopentadienyl typed on a metal of group 1 or 2 (CpLi, Cp2Mg) bound there by one carbon;
  * - any other record of a structure a step gave carries `ofUntold: "cut"`: that Meno's search for what the structure is may have run out
  *   of steps - it did for ten valines in a row, and for a metal between two tri-tert-butylphosphines - and then its key was made of the
  *   drawing too, where this one's is not.
@@ -33,7 +34,7 @@ export function arrangementsUntold(saved: SavedData): SavedData {
   const data: SavedData = unmarked === undefined ? saved : kept;
   let any = false;
   const holdsOne = (atoms: readonly unknown[]) =>
-    atoms.some((a) => isObject(a) && typeof a.el === "string" && (METALS.has(a.el) || SIX.has(a.el) || SIX_UNMARKED.has(a.el) || isObject(a.abbrev) || METAL_IN_LABEL.test(a.el)));
+    atoms.some((a) => isObject(a) && typeof a.el === "string" && (METALS.has(a.el) || SIX.has(a.el) || SIX_UNMARKED.has(a.el) || RING_NAMED.has(a.el) || isObject(a.abbrev) || METAL_IN_LABEL.test(a.el)));
   /** A drawing's atoms, those untold said so, and the ids of those a key was made otherwise with (`ofUntold`); `gave`, by an atom's id, whether a step gave its structure. */
   const drawing = (atoms: unknown, bonds: unknown, gave: (id: unknown) => boolean): { atoms: unknown; keyed: ReadonlySet<unknown> } => {
     const keyed = new Set<unknown>();
@@ -64,7 +65,7 @@ export function arrangementsUntold(saved: SavedData): SavedData {
       }
       const near = around.get(a.id) ?? [];
       const marked = isObject(a.unsure) && typeof a.unsure.as === "string" && a.unsure.as.startsWith("arrangement|");
-      if ((near.length === 6 && (SIX.has(a.el) || SIX_UNMARKED.has(a.el))) || (near.length && METALS.has(a.el))) keyed.add(a.id);
+      if ((near.length === 6 && (SIX.has(a.el) || SIX_UNMARKED.has(a.el))) || (near.length && METALS.has(a.el)) || (RING_NAMED.has(a.el) && near.some((id) => S_BLOCK.has(el(id))))) keyed.add(a.id);
       const untold =
         near.length === 6
           ? SIX_UNMARKED.has(a.el) || (SIX.has(a.el) && (marked ? gave(a.id) : unmarked === true || byFormula(a, near)))
@@ -139,6 +140,9 @@ const METALS: ReadonlySet<string> = new Set(
     "Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr"
   ).split(" "),
 );
+/** Cyclopentadienyl's names, and the metals of groups 1 and 2 it is bound to by its ring where one is typed on them. */
+const RING_NAMED: ReadonlySet<string> = new Set(["Cp", "C5H5"]);
+const S_BLOCK: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"]);
 /** A metal's symbol in a label (PtCl2(NH3)2) - but for the three that name a group in one: Pr, Ac and Fm. */
 const METAL_IN_LABEL = new RegExp(`(?:${[...METALS].filter((el) => !["Pr", "Ac", "Fm"].includes(el)).join("|")})(?![a-z])`);
 /** The metals surely square planar in one of their states. */

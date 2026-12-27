@@ -14,8 +14,10 @@ import { projectionsIn } from "./rings";
 import { isProjection } from "./projection";
 import { identityOfDrawn } from "../chem/identityOf";
 import { identityText } from "../../../../lib/chem/identity";
+import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
+import { forFlatReaders } from "../chem/drawing";
 import { blocksOf } from "../chem/make3d";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -209,6 +211,19 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
     expect(projectionsIn({ atoms: m.atoms, bonds: m.bonds })).toBe(first);
     // (a drawing changed - its atoms another array - is looked at again)
     expect(projectionsIn({ atoms: [...m.atoms], bonds: m.bonds })).not.toBe(first);
+  });
+
+  it("is in a MOL file without its bold edge, which such a file has no mark for, its configuration on wedges to its groups: the same compound, opened again", () => {
+    const drawn = betaGlucose();
+    const file = writeMolfile(forFlatReaders(drawn));
+    const marks = file.split("\n").slice(4 + drawn.atoms.length, 4 + drawn.atoms.length + drawn.bonds.length).map((l) => [Number(l.slice(0, 3)), Number(l.slice(3, 6)), Number(l.slice(9, 12))]);
+    // (atoms 1 to 6 the ring: its O, C-1 to C-5 - its six bonds plain; up at C-1, C-3 and C-5, 1, and down at C-2 and C-4, 6)
+    const ringBonds = marks.filter(([a, b]) => a <= 6 && b <= 6);
+    expect(ringBonds.map(([, , mark]) => mark)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(Object.fromEntries(marks.filter(([a, b, mark]) => mark && a <= 6 && b > 6).map(([a, , mark]) => [a, mark]))).toEqual({ 2: 1, 3: 6, 4: 1, 5: 6, 6: 1 });
+    const back = editorModelOf(moleculesToEditorModel(readMoleculesFromText(file, "mol")).model);
+    expect(back.bonds.filter((b) => b.display === "bold")).toEqual([]);
+    expect(identityOfDrawn(back).text).toBe(identityText(fromSmiles("C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O)O)O)O)O")));
   });
 
   it("is asked about for 3D as a flat MOL whose wedges read as the configuration the ring drew", () => {

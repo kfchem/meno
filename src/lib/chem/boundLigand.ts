@@ -12,7 +12,15 @@ import { NOMINAL_BOND_LENGTH } from "./acs";
 import { placedStructure, type WayOut } from "./abbreviationPlace";
 import { drawnLent, ligandWith, type Labelled } from "./labelOnBonds";
 import { ligandStructure, namedLigand } from "./ligands";
+import { bindsRingNamed, drawnRoundMetal } from "./perception/elements";
 import type { AbbreviationStructure } from "./molecule";
+
+/**
+ * Whether a label on a `metal` that names a ligand only in a complex names it there: on a transition metal any; on a metal of groups 1 and 2
+ * cyclopentadienyl alone (perception/elements `bindsRingNamed`), as Cp* is bound on any metal - an allyl on magnesium is the group.
+ */
+export const boundByName = (label: Labelled, metal: string): boolean =>
+  drawnRoundMetal.has(metal) || (bindsRingNamed.has(metal) && namedLigand((typeof label === "string" ? label : label.el).trim(), true)?.ligand.label === "Cp");
 
 /**
  * The ligand `label` names, as bound in a complex, laid off toward its

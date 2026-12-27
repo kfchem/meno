@@ -5,6 +5,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import { storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { drawnWritten, metalsWhy } from "./chem/drawnSmiles";
+import { reactionForSmiles } from "./chem/reactionFile";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { identityText, type IdentityInput } from "../../../lib/chem/identity";
@@ -140,6 +141,22 @@ describe("Copy as SMILES", () => {
       await act(async () => void (await clip.copySmiles()));
     }
     expect(said).toHaveLength(1);
+  });
+
+  it("says why a bond to the middle of a ring that no metal is on has no SMILES, alone and in a reaction, and copies nothing", async () => {
+    const { store, said, clip } = await mounted();
+    const ring = [0, 1, 2, 3, 4].map((k) => ({ id: k + 1, el: "C", x: Math.cos((2 * Math.PI * k) / 5), y: Math.sin((2 * Math.PI * k) / 5) }));
+    const model = {
+      atoms: [...ring, { id: 6, el: "*", x: 0, y: 0 }, { id: 7, el: "O", x: 0, y: 3 }, { id: 8, el: "C", x: 12, y: 0 }, { id: 9, el: "O", x: 13.5, y: 0 }],
+      bonds: [...ring.map((a, k) => ({ id: 10 + k, a: a.id, b: (a.id % 5) + 1, order: k % 2 ? 2 : 1 })), { id: 20, a: 6, b: 7, order: 1, endpoints: [1, 2, 3, 4, 5], attach: "all" }, { id: 21, a: 8, b: 9, order: 1 }],
+    };
+    const why = "Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them.";
+    const before = (await readClipboard(["text"]))?.text;
+    store.setState({ model, fullModel: model, sel: { atoms: new Set([1, 2, 3, 4, 5, 6, 7]), bonds: new Set() } } as never);
+    await act(async () => void (await clip.copySmiles()));
+    expect(said).toEqual([why]);
+    expect(reactionForSmiles({ ...model, arrows: [{ id: 30, x: 6, y: 0, angle: 0, length: 5 }] } as never)).toEqual({ why: why.slice("Copy as SMILES: ".length, -1) });
+    expect((await readClipboard(["text"]))?.text).toBe(before);
   });
 
   it("copies the N of 1-chloro-2-methylaziridine with its configuration, whichever atom was drawn first, and says nothing", async () => {

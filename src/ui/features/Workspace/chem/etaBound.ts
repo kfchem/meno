@@ -22,7 +22,7 @@
  * for it come after them, so that the 3D structure's atoms stay tied to the
  * drawing's by their place (make3d `moleculeOf`).
  */
-import { boundLigandStructure } from "../../../../lib/chem/boundLigand";
+import { boundByName, boundLigandStructure } from "../../../../lib/chem/boundLigand";
 import { boundAt, faceOnSystems, type FaceOnBond } from "../../../../lib/chem/perception/faceOn";
 import { AROMATIC_BOND, valenceOrders } from "../../../../lib/chem/perception/kekule";
 import { setValenceOrder } from "../../../../lib/chem/molecule";
@@ -105,7 +105,7 @@ function etaBoundAsDrawn(part: Model): Model {
     const touching = bondsAt.get(a.id)!;
     if (touching.length !== 1) return a;
     const other = byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a);
-    if (!other || !isMetal(readAs(other))) return a;
+    if (!other || !boundByName(a, readAs(other))) return a;
     const abbrev = boundLigand(a, other, touching[0]);
     if (abbrev?.lends?.[0]) fromDonor.set(touching[0].id, a.id);
     // (a charge set at the label is in the ligand written out, on the atom it is of)

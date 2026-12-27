@@ -798,7 +798,7 @@ export const createModelSlice = (
     if (atoms.size || bonds.size) set((prev) => ({ ...prev, sel: { atoms: new Set([...prev.sel.atoms, ...atoms]), bonds: new Set([...prev.sel.bonds, ...bonds]) } }));
   },
 
-  relayoutAhead: function* (laid: ops.LaidAnew): Steps<void> {
+  relayoutAhead: function* (laid: ops.LaidAnew): Steps<WorkspaceDocument | void> {
     const on = doc.getState();
     // (on a copy: the edit and all that settles with it, then what its structures state kept with it, as the page's own look would keep it)
     const copy = doc.fork();
@@ -816,6 +816,7 @@ export const createModelSlice = (
     const draw = drawnAheadOf(doc);
     if (draw) yield* draw(shownModel(out.model, get().recordsShown));
     madeAhead.set(laid, { on, out });
+    return out;
   },
 
   justExpanded: () =>
@@ -1016,7 +1017,7 @@ export const createModelSlice = (
       const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
       // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
       const all = slideStepsSettled(picturesOfEntries(settled), withSlides);
-      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf, ws.electronsTaken) } : all;
+      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf, ws.electronsTaken, ws.pairsTaken) } : all;
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);

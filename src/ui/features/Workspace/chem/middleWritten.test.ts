@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { drawnWritten, middleWhy, smilesToCopy } from "./drawnSmiles";
+import { drawnWritten, smilesToCopy } from "./drawnSmiles";
 import { MIDDLE_WHY } from "./etaLines";
 import { formulaByHand, Hand } from "./testdata/handDrawn";
 
@@ -55,7 +55,7 @@ describe("a ligand bound to a metal at its middle, as SMILES", () => {
   it.each(KNOWN)("%s: the formula, and one text for both drawings, which reads back to it", (_, drawn, known) => {
     const [lines, middle] = [drawn(false), drawn(true)];
     expect([formulaByHand(lines), formulaByHand(middle)]).toEqual([known, known]);
-    expect(middleWhy(middle)).toBeNull();
+    expect(smilesToCopy(middle).why).toBeUndefined();
     const text = smilesToCopy(middle);
     expect(text).toEqual(smilesToCopy(lines));
     expect(text.smiles).not.toMatch(/[*.]/);
@@ -91,7 +91,7 @@ describe("a ligand bound to a metal at its middle, as SMILES", () => {
     const oneOf = { ...ferrocene, bonds: ferrocene.bonds.map((b) => (b.endpoints ? { ...b, attach: "any" as const } : b)) };
     const noMetal = { ...ferrocene, atoms: ferrocene.atoms.map((a) => (a.el === "Fe" ? { ...a, el: "O" } : a)) };
     for (const m of [oneOf, noMetal]) {
-      expect(middleWhy(m)).toBe(MIDDLE_WHY);
+      expect(smilesToCopy(m).why).toBe(MIDDLE_WHY);
       expect(drawnWritten(m)).toMatchObject({ smiles: "", why: MIDDLE_WHY });
     }
   });

@@ -2924,9 +2924,9 @@ export type EditorState = {
   /**
    * `laid` made ready to be put on the page as it now is, in steps (utils/inTurns): the page as `relayout` leaves it, what its structures
    * state kept with it (configuration/keptAhead), and its drawing (utils/drawnAhead). Nothing of the page changes. `relayout` takes it
-   * where the page is still the one it was made for.
+   * where the page is still the one it was made for. Gives that page, or nothing where it would change nothing.
    */
-  relayoutAhead: (laid: LaidAnew) => Steps<void>;
+  relayoutAhead: (laid: LaidAnew) => Steps<WorkspaceDocument | void>;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;
