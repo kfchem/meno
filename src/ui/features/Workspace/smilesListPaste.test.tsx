@@ -181,7 +181,7 @@ describe("a list of SMILES pasted on the page", () => {
     await p.paste("CC(O)CC\nCCO\nCC(N)CC\nC[C@H](O)CC");
     await p.press("Place");
     await p.placed();
-    expect(p.said).toEqual(["2 stereocentres not specified"]);
+    expect(p.said).toEqual(["structures 1 and 3: 2 stereocentres not specified"]);
   });
 });
 

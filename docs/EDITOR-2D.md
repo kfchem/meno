@@ -3231,7 +3231,10 @@ V, as everywhere, and the same from the menus.
     step to undo. While they are laid out the page says so, with *Stop*
     ("Laying out 12 structures…"), and an undo meanwhile takes the paste back,
     as it does one structure's. One that cannot be laid out is left out, and
-    said; the stereo they leave open is counted together. As many lines are
+    said; the stereo they leave open is counted together, and said with the
+    structures that leave it - each by its name, one without by its place in
+    the set, the first three of more: "ibuprofen: 1 stereocentre not
+    specified". As many lines are
     taken as there are, as every record of a file is; of a long list, the card
     draws the rows in view.
   - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
