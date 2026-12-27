@@ -424,7 +424,69 @@ describe("the CCD's components, their atoms moved out of their places", () => {
       for (let run = 0; run < 25; run++) doubled(ordersFromGeometry(moved(c.atoms, 0.3, run), c.bonds).orders).forEach((n, i) => { if (c.atoms[i].el === "O") return; all++; right += +(n === want[i]); });
     }
     expect(all).toBe(2450);
-    expect(right).toBeGreaterThanOrEqual(1814);
+    expect(right).toBeGreaterThanOrEqual(1928);
+  });
+
+  /** How many double bonds each atom named has, and those bonds that go from the haem's ring to a group on it. */
+  const RING = /^(N[ABCD]|C[1-4][ABCD]|CH[ABCD])$/;
+  const ringRead = (c: Component, orders: readonly (number | null)[]) => {
+    const names = [...c.at.keys()];
+    const has = (n: string) => c.bonds.reduce((sum, b, k) => sum + (names[b.a1] === n || names[b.a2] === n ? orders[k]! - 1 : 0), 0);
+    const out = c.bonds.flatMap((b, k) => { const [p, q] = [names[b.a1], names[b.a2]]; return RING.test(p) !== RING.test(q) && p !== "FE" && q !== "FE" && orders[k] !== 1 ? [`${p}-${q}`] : []; });
+    return { ns: ["NA", "NB", "NC", "ND"].map(has), carbons: [...new Set(names.filter((n) => RING.test(n) && n[0] === "C").map(has))], out };
+  };
+
+  it("a haem in its own places is the CCD's: of its four N two across from each other have a double bond, and each carbon of its ring one", () => {
+    const c = component("HEM");
+    const r = ordersFromGeometry(c.atoms, c.bonds);
+    expect(ringRead(c, r.orders)).toEqual({ ns: [1, 0, 1, 0], carbons: [1], out: [] });
+    // (an acid's two O alike)
+    const outer = (orders: readonly (number | null)[]) => c.bonds.flatMap((b, k) => { const [p, q] = [b.a1, b.a2].map((i) => [...c.at.keys()][i]); return (RING.test(p) && RING.test(q)) || q[0] === "O" ? [] : [`${p}-${q}:${orders[k]}`]; });
+    expect(outer(r.orders)).toEqual(outer(c.orders));
+    // (read beside its hydrogens, which are to say it, by shape and lengths alone)
+    expect(ringRead(c, ordersFromGeometry(c.atoms, c.bonds, { hydrogens: false, bare: false }).orders).ns).toEqual([0, 0, 0, 0]);
+  });
+
+  it.each([0.05, 0.1])("a haem moved by %s A is a porphyrin still: none of its ring's double bonds goes to a methyl, a vinyl or a propionate", (by) => {
+    const c = component("HEM");
+    for (let run = 0; run < 30; run++) {
+      const { orders, decided } = ordersFromGeometry(moved(c.atoms, by, run), c.bonds);
+      const { ns, carbons, out } = ringRead(c, orders);
+      expect([decided, carbons, out], `${run}`).toEqual([true, [1], []]);
+      expect([[1, 0, 1, 0], [0, 1, 0, 1]], `${run}`).toContainEqual(ns);
+    }
+  });
+
+  it("the two N of a haem with the double bonds are those whose bonds read the shorter", () => {
+    const c = component("HEM");
+    // (each of two N across from each other moved out toward its pyrrole by 0.05 A)
+    const shorter = (pair: string[]) =>
+      c.atoms.map((a, i) => {
+        const p = pair.find((n) => c.at.get(n) === i)?.[1];
+        if (!p) return a;
+        const [u, v] = [c.atoms[c.at.get(`C1${p}`)!], c.atoms[c.at.get(`C4${p}`)!]];
+        const [x, y, z] = [(u.x + v.x) / 2 - a.x, (u.y + v.y) / 2 - a.y, (u.z + v.z) / 2 - a.z];
+        const k = 0.05 / Math.hypot(x, y, z);
+        return { ...a, x: a.x + k * x, y: a.y + k * y, z: a.z + k * z };
+      });
+    for (const [pair, ns] of [[["NA", "NC"], [1, 0, 1, 0]], [["NB", "ND"], [0, 1, 0, 1]]] as const) expect(ringRead(c, ordersFromGeometry(shorter([...pair]), c.bonds).orders).ns).toEqual(ns);
+  });
+
+  it("a haem's vinyl with its two lengths the wrong way about is a vinyl; one with both long an ethyl; one bound elsewhere as well as its own length says", () => {
+    const c = component("HEM");
+    const placed = (first: number, second: number) => {
+      const [ring, a, b] = ["C3C", "CAC", "CBC"].map((n) => c.atoms[c.at.get(n)!]);
+      const on = (p: GeoAtom, from: GeoAtom, to: GeoAtom, far: number) => { const k = far / Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z); return { ...to, x: p.x + k * (to.x - from.x), y: p.y + k * (to.y - from.y), z: p.z + k * (to.z - from.z) }; };
+      const near = on(ring, ring, a, first);
+      const far = on(near, a, b, second);
+      return c.atoms.map((x, i) => (i === c.at.get("CAC") ? near : i === c.at.get("CBC") ? far : x));
+    };
+    const read = (first: number, second: number, held?: ReadonlySet<number>) => { const { orders } = ordersFromGeometry(placed(first, second), c.bonds, held ? { held } : {}); return [orderAt(c, orders, "C3C", "CAC"), orderAt(c, orders, "CAC", "CBC")]; };
+    expect(read(1.46, 1.33)).toEqual([1, 2]);
+    expect(read(1.38, 1.47)).toEqual([1, 2]);
+    expect(read(1.51, 1.53)).toEqual([1, 1]);
+    // (a haem c's, on its protein's S: a CH(S)-CH3)
+    expect(read(1.38, 1.49, new Set([c.at.get("CAC")!]))).toEqual([1, 1]);
   });
 
   it("a haem's propionate with one carbon far from its place: an acid on two CH2, and the bonds that rest on no length told", () => {

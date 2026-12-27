@@ -7,7 +7,9 @@
  * Six donors the layout has set on three lines through the centre, each across from the one it is stated to be, stay where they are,
  * chelate rings and all: of the ways the form lies on those lines, half state the one hand and half its mirror image, so the wedges alone
  * say which. Elsewhere each ligand is taken to its places in the form: turned about the centre, a chelate's ring closed again between its two
- * bonds with the rest of it as it was. What cannot be so laid out is left to the caller, null: never another arrangement.
+ * bonds with the rest of it as it was. A macrocycle that holds the centre in its square - a porphyrin, cyclam - stays the square it is laid out as, in plain
+ * bonds, and what else the centre holds is on a solid wedge and a hashed one across from it, or on a solid one alone (`onSquare`). What
+ * cannot be so laid out is left to the caller, null: never another arrangement.
  *
  * Pure.
  */
@@ -15,7 +17,7 @@ import { byStructure } from "../../../../lib/layout/ranks";
 import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
 import { perceive } from "../../../../lib/layout/perceive";
 import { comparedTo, mirrored, rotationsOf, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
-import { usualForm, type Spoke } from "../../../../lib/chem/perception/shapeDrawn";
+import { shapeDrawn, usualForm, type Spoke } from "../../../../lib/chem/perception/shapeDrawn";
 import * as ownMath from "../../../../lib/ownMath";
 
 /** A centre to be laid out in its form, its atoms by the layout's: `propeller`, an octahedron drawn down its threefold axis, kept so; `drawn`, by the chemist - one not laid out so is refused, where one a text gives is drawn without its hand. */
@@ -61,6 +63,8 @@ export function shapeLaid(input: LayoutInput, shape: ShapeToLay, laid: Layout2D,
     // (the line in the page upright, the solid bonds below, where nothing else is laid out to stand another way)
     return lines.off && alone && !laid.reads && laid.depth.every((z) => z == null) ? turnedRound(done, m, -lines.off) : done;
   }
+  const square = onSquare(input, shape, laid);
+  if (square && clear(square.at)) return wedged(square.over ? turnedOver(laid) : laid, square.at);
   const moved = taken(input, shape, laid, clear);
   return moved && wedged(moved.laid, moved.at);
 }
@@ -78,6 +82,45 @@ function onLines(shape: ShapeToLay, laid: Layout2D, clear: (at: Placed) => boole
     return clear(at) ? [{ at, off: turn }] : [];
   });
   return ways[0] ?? null;
+}
+
+/**
+ * The bonds of a centre whose macrocycle's four donors are laid out square round it, and one other ligand or two: the four plain, the others
+ * a solid wedge and a hashed one, as they read back the arrangement stated (lib/chem/perception/shapeDrawn). `over`: only with the whole
+ * drawing seen from behind, as one other ligand, on its solid wedge, lies over the ring's one face and not its other. Null where they
+ * are not laid out so, or read as another arrangement either way.
+ */
+function onSquare(input: LayoutInput, shape: ShapeToLay, laid: Layout2D): { at: Placed; over: boolean } | null {
+  const m = shape.metal;
+  const near = input.atoms.map(() => [] as number[]);
+  for (const { a, b } of input.bonds) {
+    near[a].push(b);
+    near[b].push(a);
+  }
+  const ring = shape.sites.map((d) => reached(near, d, new Set([m]))).map((of) => shape.sites.filter((d) => of.has(d))).find((held) => held.length === 4);
+  if (!ring) return null;
+  const angle = (d: number) => ownMath.atan2(laid.y[d] - laid.y[m], laid.x[d] - laid.x[m]) / RAD;
+  const others = shape.sites.filter((d) => !ring.includes(d));
+  for (const over of [false, true]) {
+    for (const solid of others) {
+      const at: Placed = new Map(shape.sites.map((d) => [d, { angle: over ? 180 - angle(d) : angle(d), kind: ring.includes(d) ? "plain" : d === solid ? "up" : "down" }]));
+      const read = shapeDrawn([...at.values()]);
+      if (read && comparedTo(shape, { shape: read.shape, sites: read.sites.map((i) => shape.sites[i]) }) === "same") return { at, over };
+    }
+  }
+  return null;
+}
+
+/** `laid` seen from behind: left for right, and every wedge the other. */
+function turnedOver(laid: Layout2D): Layout2D {
+  const reads = laid.reads?.map((side) => (side === "left" ? "right" : side === "right" ? "left" : side));
+  return {
+    ...laid,
+    x: laid.x.map((x) => -x),
+    ...(reads ? { reads } : {}),
+    wedges: laid.wedges.map((w) => ({ ...w, stereo: w.stereo === "up" ? "down" : "up" })),
+    hydrogens: laid.hydrogens.map((h) => ({ ...h, at: { x: -h.at.x, y: h.at.y } })),
+  };
 }
 
 /** `laid` turned about its atom `m` by `deg`, in the page: every wedge on it says what it said. */

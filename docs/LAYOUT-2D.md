@@ -622,11 +622,46 @@ they hang from.
   first bond and its groups on its atoms' bisectors: of the two ways it
   can start, those that bring nothing nearer the rest, cross nothing more
   and keep each double bond along it cis or trans as it was, the one that
-  hangs furthest down. A tetrapyrrole whose N is bonded to anything
-  outside its pyrrole (a metal drawn with bonds) is laid as before. One
-  with chains between its
-  rings (vancomycin's peptide) is a chain like any other macrocycle:
-  where several run through the same ring, that ring is drawn first and
+  hangs furthest down. A metal bound to the N - a zinc porphyrin's, a
+  haem's, a chlorophyll's, a phthalocyanine's (its links N) - changes
+  nothing of it, however its bonds are drawn, plain, lent (`->`) or some
+  each way, and with two of the four N bound or more: the same square, the
+  metal at its middle, each bond along its diagonal, 1.51 bonds long
+  (`metalInSquare.ts`; a silicon or a phosphorus bound to all four, the
+  same). What else the metal holds is drawn so (2026-12-27):
+  - *Inside the square* where it has room there: straight up from the
+    metal, and a second across from it, straight down, on a metal's bond
+    of 1.4. What has the room is what the page's reading of the labels finds
+    clear there: a Cl, an oxide's O, an OH, a methyl's bare line; an H2O or
+    an H3N has not, its letters lying at a pyrrole's N.
+  - *Outside it* else, so that nothing lies over the ring unseen: out by
+    the upper side, on one long bond that crosses the ring once, over the
+    bond between a link and the carbon beside it, 11 or 16 degrees off
+    upright, as long as brings the whole ligand a bond's length clear of
+    all there is. It passes no atom nearer than 0.3 of a bond; a phenyl on
+    that link, which it would, is turned aside by two degrees (a mesityl's
+    methyl there is crossed: turning it clear would tilt the ring). What is
+    straight on from the bond (a CO, a cyanide) goes straight on; anything
+    else lies as though its bond left square to the side, a pyridine
+    upright; the second of two irons joined by an oxide has its square
+    upright too.
+  - *Two* are across the metal from each other, one with the room inside
+    above one without, else the lighter above: Ru(CO)(pyridine) has its CO
+    above and its pyridine below, on one line.
+  - Which lies in front is not known, and no gap is drawn at the crossing;
+    where wedges or a stated arrangement say it, the ring's four bonds stay
+    plain and the others are a solid wedge and a hashed one across from it,
+    or a solid one alone - the whole drawing seen from behind where that
+    is the face it lies on (`chem/shapesLaid.ts` `onSquare`).
+
+  Laid as before: a ring whose N bears something else (an
+  N-methylporphyrin), two rings on one metal (a cerium's two), and the ring
+  of fifteen of a corrole or a corrin, bound or not. A donor the ring's own
+  chain carries round to the metal (a tailed haem's imidazole) stays where
+  its chain is laid, its bond to the metal drawn to it.
+
+  A macrocycle with chains between its rings (vancomycin's peptide) is a
+  chain like any other macrocycle: where several run through the same ring, that ring is drawn first and
   each macrocycle is a zigzag from ring to ring, turning as a hexagon
   does where it runs through one, so that the ring comes out regular,
   and kept clear of where the rest of that ring will fall, and of the
@@ -3323,8 +3358,8 @@ round, as elements either).
   its two Cl on one line. A metal in a macrocycle - its donors closing a
   ring round it, cyclam's four N or a porphyrin's - keeps them square,
   as a metal of four bonds in a ring does, with its other two ligands
-  beside: four donors cannot stand on neighbouring spokes and close round
-  it. **How its donors stand, stated whole** - by a drawing's wedges, a
+  beside - a porphyrin's as *Rings of rings* says: four donors cannot stand
+  on neighbouring spokes and close round it. **How its donors stand, stated whole** - by a drawing's wedges, a
   SMILES's `@OH` or `@TB`, or places in 3D - is drawn with wedges where it
   tells one compound from another (`chem/shapesLaid.ts`, on every path):
   an octahedron as an upright line in the page, two hashed bonds above and
@@ -3336,8 +3371,10 @@ round, as elements either).
   the form lies on those lines three state each hand, and the whole is
   turned half round where that puts the solid bonds below. Five donors are
   taken to the form's bonds, a chelate's ring closed again on two bonds 90
-  degrees apart or less, what joins its donors as it was. What cannot be
-  so drawn - a ligand of three donors or more on a metal of five, a metal
+  degrees apart or less, what joins its donors as it was. A macrocycle's
+  four donors laid square, a porphyrin's or cyclam's, stay so in plain
+  bonds, the wedges on the metal's others (*Rings of rings*). What cannot be
+  so drawn - another ligand of three donors or more on a metal of five, a metal
   in perspective - is refused where the chemist drew it, and drawn plain
   and said where a text gave it. A hand nobody stated is never drawn.
   Where a chelate's two donors are labelled and carry H - ethane-1,2-

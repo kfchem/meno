@@ -3856,9 +3856,25 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   and 22,611. In their own places, and moved by 0.05 Å, none that was right
   became wrong; by 0.1 Å 23 did, by 0.2 Å 73, by 0.3 Å 211. In a ring that
   may be aromatic, shapes and lengths count as they did: its bonds say each
-  other's. The porphyrin of a badly placed haem is not mended by this, nor
-  a methyl on it read as =CH2 where the ring's own lengths leave a carbon
-  over. Where an
+  other's. **A porphyrin keeps its double bonds** (2026-12-27: a methyl
+  and a vinyl of a PDB entry's haem were read as =CH2 and =CH-CH3, where
+  the ring's own lengths left a carbon over). Four pyrroles joined in a
+  ring by four carbons, none of the twenty saturated by its shape
+  (`lib/chem/porphyrinShape.ts`), have eleven double bonds among
+  themselves: one at each carbon, and at two of the four N, across from
+  each other - the two whose bonds read the shorter. None goes to a
+  group on the ring; and where a vinyl's bond to it reads short, that
+  counts for the vinyl's own C=C. A group on a saturated carbon stands
+  out of its pyrrole's plane, by 30 degrees or more, whatever the
+  lengths: so a chlorin's ring, a bacteriochlorin's or a phlorin's, and
+  one with an O or an N at an end on it, are read as before; so are
+  phthalocyanines, their links N. The bonds of the CCD's haem that are
+  right, by either pair of N, of 50 in its own places: 46 before, all 50
+  now; of 10,000 in 200 runs, each atom moved by 0.05 Å, 9,210 and
+  9,974; by 0.1 Å, 8,968 and 9,925; by 0.2 Å, 8,545 and 9,571; by 0.3 Å,
+  8,236 and 8,958. Of these, 35 that were right are wrong now, each a
+  propionate's CH2-CH2 beside a bond that was wrong before. The haems of
+  4HHB (four) and 8CAT (two) are each read whole, where none was. Where an
   atom's shape asks for a double bond it cannot have, nothing is changed
   and the orders stay unknown. Otherwise they are drawn - with no mark
   but on a skeleton, which says its protonation is unknown (below) - and
@@ -3868,10 +3884,11 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   molecules made in 3D by RDKit with their hydrogens taken away: all
   right; 98% with each coordinate shaken by 0.01 to 0.02 Å, 68% at
   0.05 Å. Against the CCD's 41 components on their ideal coordinates, all
-  but heme. Against ligands as X-ray entries place them (1STP, 1HSG, 3PTB,
-  1M17, 1IEP, 3ERT, 4HHB, 2RH1, 1ATP, 1F88, 1A6M): 21 of 24. The three
-  wrong were two hemes (with which of the porphyrin's nitrogens carry
-  hydrogens swapped, the same in a complex) and dioxygen, read as single.
+  but heme (heme too since 2026-12-27). Against ligands as X-ray entries
+  place them (1STP, 1HSG, 3PTB, 1M17, 1IEP, 3ERT, 4HHB, 2RH1, 1ATP, 1F88,
+  1A6M): 21 of 24. The three wrong were two hemes (with which of the
+  porphyrin's nitrogens carry hydrogens swapped, the same in a complex) and
+  dioxygen, read as single.
   Tautomers are the estimate's weak point: which nitrogen of a histidine
   carries the hydrogen.
 - **Where a ligand's are given.** A right-click on an atom or a bond of a

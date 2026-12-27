@@ -43,6 +43,7 @@ import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, ma
 import { askedWay, betterForCarbonyls, carbonylsAsked, mayBeBetter, ringRead, WAYS_TRIED } from "./carbonylsOut";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
+import { metalInSquare } from "./metalInSquare";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
@@ -164,6 +165,11 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     laidOutBefore.delete(key);
     laidOutBefore.set(key, laid);
     return finished(input, given, laid, to);
+  }
+  const round = metalInSquare(own, layout2D, (out) => labelsNear(own, perceive(own), out, LABEL_CLEARANCE, readingsOf(own, perceive(own), out)));
+  if (round) {
+    kept(key, round);
+    return finished(input, given, round, to);
   }
   const drawn = () => {
     widerReading.could = false;
