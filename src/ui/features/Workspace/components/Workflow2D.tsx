@@ -1359,7 +1359,7 @@ export default function Workflow2D() {
       //  The face stays drawn under its HTML, whole, so that the HTML alone fades in over it and out off it - one layer
       //  crossing, the card never paler than it is)
       {
-        const line = wireRefused?.step === s.id ? refusedState(wireRefused.said) : cardState(state, s.ran?.said, run?.view, Date.now(), missing, from);
+        const line = wireRefused?.step === s.id ? refusedState(wireRefused.said) : cardState(state, s.ran?.said, run?.view, Date.now(), missing, from, s.ran?.anew);
         if (line.why) whyList.push({ key: s.id, why: line.why, x: s.x + CARD_W, y: s.y });
         const inputs = inputsFor(s.kind, byOf(s));
         // (under its opened HTML: its inputs' names are the HTML's, and its state's icon still - nothing drawn twice, nothing turning unseen)

@@ -12,7 +12,7 @@ import type { WorkspaceDocument } from "../document";
 import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
 import { compoundRowsIn, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
-import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../utils/compoundIndex";
+import { indexGoing, indexPlaces, indexProgress, numbersRead } from "../utils/compoundIndex";
 import { familyOf } from "../utils/pageStructures";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
@@ -55,9 +55,6 @@ const rowOf = (r: CompoundRow, n: string) => r.sources.some((s) => s.label === n
 /** The rows of the numbers `asked` (./compoundSet `compoundRows`), in their order: a number names the rows it is set by - and, of a family, the members its text names. */
 export const rowsNamed = (rows: readonly CompoundRow[], asked: readonly string[]): CompoundRow[] => rows.filter((r) => asked.some((n) => rowOf(r, n)));
 
-/** Two places of numbers in the order `read` gives a PDF's compounds (./tools `compoundsRead`): by page, then by figure, top down and left to right. */
-const inReadOrder = (u: LabelPlace, v: LabelPlace) => u.page - v.page || u.figure[1] - v.figure[1] || u.figure[0] - v.figure[0];
-
 /** A set's frame as a box, its corners in either order. */
 const boxOfSet = (b: { x0: number; y0: number; x1: number; y1: number }): Box => ({ x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1) });
 
@@ -88,12 +85,11 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
       const so = indexProgress(pdf.sha256);
       return { ok: false, why: `Meno is still reading the PDF${so ? ` (${so.read} of ${so.of} pages read)` : ""} and has found no compound numbered ${numbers} in it yet: read it again shortly for the numbers it holds` };
     }
-    // (the first numbers in the order read gives them: by page, then figure, top down and left to right)
-    const first = (ps: readonly LabelPlace[]) => [...ps].sort(inReadOrder)[0];
-    const some = [...held].sort(([a, pa], [b, pb]) => inReadOrder(first(pa), first(pb)) || a.localeCompare(b)).slice(0, 3);
+    // (the first numbers in the order `read` gives them, the PDF's: ./tools `compoundsRead`)
+    const some = [...new Set(indexPlaces(pdf.sha256).map((p) => p.label))].slice(0, 3);
     return {
       ok: false,
-      why: `The PDF has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `it holds such numbers as ${some.map(([n]) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
+      why: `The PDF has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `it holds such numbers as ${some.map((n) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
     };
   }
   // (as the set they go in has them: one filled from other PDFs too - a paper's supporting information - joined with those)

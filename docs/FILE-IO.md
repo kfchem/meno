@@ -1450,7 +1450,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     with the records it carries of them (a step's products, what was
     worked out of them) - has a record for each, titled with its number,
     its record after it as data items: `State` (finished, failed or set
-    aside) and `Failed` or `Set aside`, why; `Stale` where the structure
+    aside; or *read otherwise since*, and how, where a value of it was worked
+    out by an earlier version that read the structure otherwise) and
+    `Failed` or `Set aside`, why; `Stale` where the structure
     was edited since its values were worked out (none of them written
     then); `From`, what it was made from; and each property under its own
     name - a number worked out with its unit beside it as the page shows
@@ -2010,6 +2012,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 5 | 6 | after that, each group held under a label: the atoms its bonds out leave by (`attach`, and the electrons they lend, `lends`) in the order of the label's bonds, and which way the first of those went (`toward`), as the lengths of the bonds out tell them; what they leave open - turned over or not, another order that fits as well - and how the file had it, said beside it for the opening (`since`), and not in the file once it is saved again (docs/EDITOR-2D.md, *A group held under its label*); each label with no group under it said to come from that version (`labelSince`), for the opening to ask whether it reads otherwise now; so too in the structures a workflow keeps off the page, a large set's (`drawnCollection`) and those an earlier run of a step gave |
   | Workspace | 5 | 6 | and an unpaired electron marked on the odd carbon of what a metal holds face-on - a ring's fifth, an allyl's end - taken off, where every one that metal holds has it (`electronsOfMetals`) |
   | Workspace | 5 | 6 | and a pair lent to a metal, kept as a plain bond where a SMILES with its arrow was put down, made a coordination bond, drawn as the same line (`pairsLentToMetals`, below) |
+  | Workspace | 5 | 6 | and, last, that it may hold values worked out of a structure, or steps run on one, that is read otherwise now (`valuesToRead`), where it has any set or step: each is asked of as the file opens (below), and the mark goes |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Workspace | 7 | 8 | whether copies of one conformer are in a set of conformers (`mayHoldCopies`): each such set, on the page, held by a set off it, or given by a run kept of a step, marked to be asked of, and measured by the page that opens it (docs/WORKFLOWS.md, *No shares while copies are there*); its shares come where there are none. With it the page measures in how many ways each conformer lies on itself (`symmetryNumbers`), which its share counts by (docs/WORKFLOWS.md, *How much a conformer counts*) - as it does for any set that does not say it. A count of forms that was a search's own, and not of a mirror image counted in, which leaves the atoms it swaps (`mirrors`), is said to be so (`countsFrom`: "search"). The lowest a set's energies above are told from (`zero`) says with its energy which conformer it is and what worked it out (docs/WORKFLOWS.md, *One lowest*); a number alone, as the form before kept it, is read as that energy, of what worked the set's own out. A part of a sum that is an ensemble's value says over how many members that is (`ensemble`; docs/WORKFLOWS.md, *Ensemble energy*); one that says nothing is read as before. Each such set on the page that says no frame, said to be at its first (`conformersShownAsSaved`): saying none meant so, and one that says none now shows its lowest. And nothing else in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
@@ -2051,7 +2054,9 @@ opens: it is converted to the form this build saves as it is read, once.
     Where the structure has a metal, such an atom or such a label and has
     not changed since, that is written as this Meno has it: a step finished
     then shows its result, its values and what it said as it did. Run
-    again, it gives the result of now. Not so where the structure reads as
+    again, it gives the result of now. (What was worked out of such a
+    structure's hydrogens or bonds says that it is read otherwise now:
+    *A value of a structure read otherwise now*, below.) Not so where the structure reads as
     another compound now than that Meno had it - a group under a label bound
     otherwise or turned over, a label read otherwise: the values are not
     taken for that compound's, and the set's table says that they were for
@@ -2114,11 +2119,45 @@ opens: it is converted to the form this build saves as it is read, once.
   is now, so that it is asked once. A complex drawn in this version by plain
   lines is as it is drawn, and so is a molecule in 3D saved in that one.
 
+  A value of a structure read otherwise now: version 0.1.37 handed a step
+  ferrocene as C10H12Fe, its rings' hydrogens counted as if no metal held
+  them, and what the step worked out of that - a mass - is no value of
+  C10H10Fe. So, as such a file opens, each structure is read as that version
+  read it and as this one does (`chem/readSince` `readAnew`), and where the
+  two differ, how is said, the first of these that does:
+
+  - its formula and charge: a ring or a chain bound face-on to a metal, by a
+    line to each atom or by its middle, had there the hydrogens it has with
+    nothing holding it ("as C10H10Fe now, C10H12Fe then");
+  - its bonds to a metal: a pair lent to it was a plain bond ("with pairs lent
+    to Pd now, with plain bonds to Pd then"), and a cyclopentadienyl typed on a
+    metal of group 1 or 2 was bound by one carbon;
+  - a label that names another group now, which is marked so: the file does
+    not say what that version made of it, so what it is now is said alone.
+
+  Said of each value a plugin worked out of the structure as it was handed
+  over (`Property.anew`, `utils/valuesReadAnew`): the value stays, and its row
+  is not finished (docs/WORKFLOWS.md, *A structures set as a table*).
+  Not of a value no plugin gave - a file's, a person's -, a label, one of
+  what the structure was made from, nor one given with the SMILES it was
+  drawn from, which is of that SMILES. And said with each run kept of a
+  step that was handed such a structure or such a value (`StepRan.anew`,
+  `workflow/flow` `keysOfEarlierForm`), where that run is of what comes in
+  still: the step shows *Changed*, as one whose input has changed, and which
+  structures in its mark. Of Meno's own steps, *Check structures* and
+  *Stereoisomers* read a structure's hydrogens and bonds; the others compare
+  structures, or pass them on, and stay done where no such value comes in.
+  A structure with no metal and no label is read as it was, and is not asked
+  of. Nothing runs by itself, no value is changed, and both are kept with the
+  file saved again, until the step is run again. A molecule in 3D made of
+  such a structure holds the hydrogens it was made with, and is what it was.
+
   What version 0.1.37 wrote, a workspace of form 5 or a record of form 3,
-  is brought to the form after it by four converters in one step, in this
+  is brought to the form after it by five converters in one step, in this
   order: a cage's centres (`cageCentresMarked`), the labels
-  (`groupsBoundAsDrawn`), the electrons a metal has (`electronsOfMetals`)
-  and the pairs lent to one (`pairsLentToMetals`); the arrangements and the
+  (`groupsBoundAsDrawn`), the electrons a metal has (`electronsOfMetals`),
+  the pairs lent to one (`pairsLentToMetals`) and that there may be values to
+  ask of (`valuesToRead`); the arrangements and the
   maps follow in steps of their own. Each asks its own thing once, and one that cannot read the file
   leaves the others to run.
 

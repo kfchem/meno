@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompoundSource } from "../store/types";
-import { regionText, rowNumberKey, rowPlaceKey } from "../utils/compoundSet";
+import { placesInPdf, regionText, rowNumberKey } from "../utils/compoundSet";
 import { COMPOUND_ORDER, compoundOrder, orderPressed } from "./compoundOrder";
 
 const sha = "f".repeat(64);
@@ -53,8 +53,15 @@ describe("the order of a PDF's compounds in their table", () => {
     const order = compoundOrder(rows, { by: "source", down: false });
     expect(order.map((k) => rows[k].sources[0].label)).toEqual(["b", "f", "d", "c", "a", "e"]);
     // (a row by the first place that draws it: page 2 of 10, not page 10)
-    expect(rowPlaceKey(rows[5].sources)).toBeLessThan(rowPlaceKey(rows[0].sources)!);
-    expect(rowPlaceKey(rows[4].sources)).toBeNull();
+    const places = placesInPdf(rows.map((r) => r.sources));
+    expect(places[5]).toBeLessThan(places[0]!);
+    expect(places[4]).toBeNull();
+  });
+
+  it("takes two of one row from the left by source, and with no number, though the right one begins higher", () => {
+    const rows = [row([source(0, undefined, 100, 300)]), row([source(0, undefined, 106, 50)])];
+    expect(compoundOrder(rows, { by: "source", down: false })).toEqual([1, 0]);
+    expect(compoundOrder(rows, COMPOUND_ORDER)).toEqual([1, 0]);
   });
 
   it("puts SMILES as a reader sorts text - case aside, a digit before a letter - one with none after the rest", () => {

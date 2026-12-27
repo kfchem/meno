@@ -63,10 +63,12 @@ import { POINT_FALLBACK, SHAPES_STEP, SHAPES_Z } from "./shapeLayer";
 import { WholeTexts2D } from "./Labels2D";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { shapeWord, shapeWordBox } from "../../../../lib/chem/shapeWords";
-import { bracketsSaid, withTheirWords } from "../utils/bracketsRound";
+import { atomsIn, bracketsSaid, withTheirWords } from "../utils/bracketsRound";
+import { middleOfAtoms } from "../utils/bracketsOnWay";
 import { NoticeAt } from "./NotesMark3D";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
+import { useWayWith, wayOf, type Way } from "./wayWith";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
@@ -147,8 +149,8 @@ function lines(pieces: readonly { points: Pt[]; closed: boolean }[], width: numb
   return { positions, indices };
 }
 
-/** What is drawn of a shape: the area it fills, and over it its line - each of its `pieces`, `width` wide -, each in its own colour and as strong as it is. */
-export function ShapeInk({ area, pieces, width, fill: filled, line: lined }: { area: readonly Pt[] | null; pieces: readonly { points: Pt[]; closed: boolean }[] | null; width: number; fill: { color?: string; opacity: number }; line: { color: string; opacity: number } }) {
+/** What is drawn of a shape: the area it fills, and over it its line - each of its `pieces`, `width` wide -, each in its own colour and as strong as it is - the line, with `eases`, from frame to frame. */
+export function ShapeInk({ area, pieces, width, fill: filled, line: lined, eases = false }: { area: readonly Pt[] | null; pieces: readonly { points: Pt[]; closed: boolean }[] | null; width: number; fill: { color?: string; opacity: number }; line: { color: string; opacity: number }; eases?: boolean }) {
   const fill = useMemo(() => (area ? shapeGeometry(polygons([area as Pt[]])) : null), [area]);
   const line = useMemo(() => (pieces ? shapeGeometry(lines(pieces, width), true) : null), [pieces, width]);
   useEffect(() => () => fill?.dispose(), [fill]);
@@ -156,13 +158,14 @@ export function ShapeInk({ area, pieces, width, fill: filled, line: lined }: { a
   // its line thinner than a device pixel: a device pixel wide and as much fainter, as the drawing's (components/drawnInk)
   const thin = useContext(ThinStrokesContext);
   const lineMaterial = useRef<THREE.Material | null>(null);
+  const base = eases ? lined.opacity : undefined;
   const strokeRef = useCallback(
     (m: THREE.MeshBasicMaterial | null) => {
       if (lineMaterial.current && lineMaterial.current !== m) thin?.delete(lineMaterial.current);
       lineMaterial.current = m;
-      if (m) thin?.add(m, width);
+      if (m) thin?.add(m, width, base);
     },
-    [thin, width],
+    [thin, width, base],
   );
   return (
     <group>
@@ -181,7 +184,7 @@ export function ShapeInk({ area, pieces, width, fill: filled, line: lined }: { a
 }
 
 /** A shape as it is drawn: its fill and its line, at `z` among the shapes. */
-function ShapeLook({ s, pointPx, ink, opacity = 1 }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number }) {
+function ShapeLook({ s, pointPx, ink, opacity = 1, eases }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number; eases?: boolean }) {
   const key = JSON.stringify(s);
   const { area, pieces } = useMemo(
     () => ({ area: s.fill ? fillOutline(s, pointPx) : null, pieces: s.stroke !== "none" ? strokePieces(s, pointPx) : null }),
@@ -189,7 +192,7 @@ function ShapeLook({ s, pointPx, ink, opacity = 1 }: { s: ShapeGeometry & { stro
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, pointPx],
   );
-  return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: s.fill, opacity }} line={{ color: s.stroke && s.stroke !== "none" ? s.stroke : ink, opacity }} />;
+  return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: s.fill, opacity }} line={{ color: s.stroke && s.stroke !== "none" ? s.stroke : ink, opacity }} eases={eases} />;
 }
 
 export default function Shapes2D() {
@@ -198,7 +201,8 @@ export default function Shapes2D() {
   const hovered = useEditor((s) => s.hoveredShape);
   const draft = useEditor((s) => s.shapeDraft);
   const model = useEditor((s) => s.model);
-  const { opts } = useDrawnLayout();
+  const drawn = useDrawnLayout();
+  const { opts } = drawn;
   const pointPx = opts.pointPx ?? POINT_FALLBACK;
   const ink = opts.bondColor ?? "#000000";
   // (what the brackets say, at their upper right, and what is wrong with it: utils/bracketsRound)
@@ -235,14 +239,23 @@ export default function Shapes2D() {
   );
   // (the selected ones, their handles drawn all together)
   const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP }] : [])), [shapes, selShapes, asDrawn]);
+  // (brackets that came with what they are round, or left the page with it: as large and as strong as that is, about its middle - utils/bracketsOnWay)
+  const leaving = useEditor((s) => s.leaving);
+  const wayWith = useWayWith();
+  const wayIn = (s: Shape) => (s.kind === "brackets" && (drawn.growing || drawn.held?.size) ? wayWith(`shape:${s.id}`, middleOfAtoms(model, atomsIn(s, model))) : null);
+  const going = drawn.leaving?.size
+    ? leaving.flatMap((l) => (drawn.leaving!.has(l.atoms[0].id) ? (l.brackets ?? []) : []).map((g) => ({ g, way: wayOf(drawn, l.atoms[0].id, g.middle) }))).filter(({ g, way }) => way && !shapes.some((s) => s.id === g.s.id))
+    : [];
   const drafted = draft && !draft.pair ? asBonds({ kind: draft.kind, ...drawnShape(draft.kind, draft.from, draft.to, draft.even) }, bondLinePt) : null;
   return (
     <PartFramesProvider value={parts}>
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} />
-        ))}
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s)} />
+        )).concat(going.map(({ g, way }, i) => (
+          <ShapeItem key={g.s.id} s={asDrawn(g.s)} z={SHAPES_Z + (shapes.length + i) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={g.word} selected={g.selected} hovered={false} toWorld={toWorld} way={way} gone />
+        )))}
         {drafted && (
           <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
             <ShapeLook s={drafted} pointPx={pointPx} ink={ink} opacity={0.75} />
@@ -309,6 +322,8 @@ const ShapeItem = memo(function ShapeItem({
   selected,
   hovered,
   toWorld,
+  way = null,
+  gone = false,
 }: {
   s: Shape;
   z: number;
@@ -321,6 +336,10 @@ const ShapeItem = memo(function ShapeItem({
   selected: boolean;
   hovered: boolean;
   toWorld: (cx: number, cy: number) => Pt;
+  /** How large and how strong it is drawn while what it came or went with is on its way; there whole, none. */
+  way?: Way | null;
+  /** Off the page, going from view with what it was round: nothing of it takes the pointer. */
+  gone?: boolean;
 }) {
   const store = useEditorStore();
   // (the canvas's state taken a part at a time: the whole of it would draw every shape again as any of it changed)
@@ -462,12 +481,15 @@ const ShapeItem = memo(function ShapeItem({
 
   return (
     <group ref={there} position={[0, 0, z]} userData={atLevel(s.level)}>
-      {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
-      <ShapeLook s={look} pointPx={pointPx} ink={ink} />
-      {s.kind === "brackets" && (word || wrong) && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} />}
+      <group position={way ? [way.at.x, way.at.y, 0] : [0, 0, 0]} scale={way ? [way.size, way.size, 1] : [1, 1, 1]}>
+        {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} strength={way?.strength} gone={() => setGlowing(false)} />}
+        {/* (made anew as it is there whole: its line opaque from then on) */}
+        <ShapeLook key={way ? "on its way" : "there"} s={look} pointPx={pointPx} ink={ink} opacity={way?.strength} eases={!!way} />
+        {s.kind === "brackets" && (word || wrong) && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} strength={way?.strength} />}
+      </group>
       {going && <BoxEase key={`${s.x0},${s.y0},${s.x1},${s.y1}`} from={shownBox} to={s} onStep={setShownBox} />}
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
-      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={raycast} userData={{ takes }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
+      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={gone ? NO_RAYCAST : raycast} userData={{ takes }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && (
         <group position={[m.x, m.y, 0]}>
           <HeldGlow held={held} b={{ x0: b.x0 - m.x, x1: b.x1 - m.x, y0: b.y0 - m.y, y1: b.y1 - m.y }} at={held} z={SHAPES_STEP / 3} gone={() => setHeld(null)} />
@@ -480,7 +502,7 @@ const ShapeItem = memo(function ShapeItem({
 const NO_NOTES: readonly string[] = [];
 
 /** What is written at the upper right of brackets, and - where it says a charge that is not the one inside - the mark that says so, after it. */
-function BracketsWord({ s, wrong }: { s: Shape; wrong?: string }) {
+function BracketsWord({ s, wrong, strength }: { s: Shape; wrong?: string; /** How strong, while what they came or went with is on its way. */ strength?: number }) {
   const { opts } = useDrawnLayout();
   const fonts = useTypefaces(opts.fontFamily ?? "Arial");
   // (while it is written anew, the field stands where it did: components/BracketWord2D)
@@ -489,9 +511,15 @@ function BracketsWord({ s, wrong }: { s: Shape; wrong?: string }) {
   const words = useMemo(() => (writing ? [] : [shapeWord(s, opts)].flatMap((t) => t ?? [])), [s, opts, fonts, writing]);
   const box = words.length ? shapeWordBox(words[0], opts) : null;
   const notes = useMemo(() => (wrong ? [wrong] : NO_NOTES), [wrong]);
+  // (as strong as what they came or went with, from the first; a word that never did is asked nothing at a frame - as Captions2D's)
+  const [fadeIn] = useState(strength == null);
+  const strong = useRef(1);
+  strong.current = strength ?? 1;
+  const [eased, setEased] = useState(false);
+  if (strength != null && !eased) setEased(true);
   return (
     <>
-      <WholeTexts2D texts={words} fadeIn />
+      <WholeTexts2D texts={words} fadeIn={fadeIn} opacity={eased ? strong : undefined} />
       <NoticeAt at={[box?.x1 ?? s.x1, box ? Math.max(box.y1, s.y1) : s.y1, 0]} notes={notes} />
     </>
   );
@@ -528,9 +556,9 @@ function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r:
  * The light along a line `width` wide - a shape's, a repeat unit's brackets'
  * (UnitBrackets2D) - under it: coming as it is lit (`to`) and going as it is
  * not - `gone` told once gone; made again as what it is made from (`made`) changes.
- * One `chosen` is lit over all that covers it.
+ * One `chosen` is lit over all that covers it. `strength`: how strong what it lights is drawn, where that is on its way: the light no stronger.
  */
-export function LightAlong({ along, made, width, chosen, to, gone }: { along: () => readonly { points: Pt[]; closed: boolean }[]; made: string; width: number; chosen: boolean; to: number; gone: () => void }) {
+export function LightAlong({ along, made, width, chosen, to, strength = 1, gone }: { strength?: number; along: () => readonly { points: Pt[]; closed: boolean }[]; made: string; width: number; chosen: boolean; to: number; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, ...UNDER_INK }), []);
   useEffect(() => () => material.dispose(), [material]);
@@ -541,14 +569,14 @@ export function LightAlong({ along, made, width, chosen, to, gone }: { along: ()
     [made, width],
   );
   useEffect(() => () => band.dispose(), [band]);
+  const lit = useRef(0);
+  useLayoutEffect(() => void (material.opacity = lit.current * strength), [material, strength]);
   usePartFrame((_, dt) => {
-    if (Math.abs(material.opacity - to) < 1e-3) {
-      material.opacity = to;
-      if (to === 0) gone();
-      return;
-    }
-    material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
-    invalidate();
+    const there = Math.abs(lit.current - to) < 1e-3;
+    lit.current = there ? to : follow(lit.current, to, Math.min(dt, 1 / 20), TAU.quick);
+    material.opacity = lit.current * strength;
+    if (!there) invalidate();
+    else if (to === 0) gone();
   });
   return <mesh geometry={band} material={material} position={[0, 0, -SHAPES_STEP / 4]} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;
 }

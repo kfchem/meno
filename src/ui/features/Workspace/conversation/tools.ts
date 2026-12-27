@@ -55,7 +55,7 @@ import { reactionsRead } from "../chem/atomMap";
 import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
-import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
+import { indexGoing, indexPlaces, indexWhole } from "../utils/compoundIndex";
 import { numbersIn } from "../utils/numbersLit";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
@@ -359,17 +359,16 @@ function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readon
 }
 
 /**
- * A PDF's compounds as Meno holds them now (utils/compoundIndex `numbersRead`): each number, where a structure in its figures is
+ * A PDF's compounds as Meno holds them now (utils/compoundIndex `indexPlaces`): each number, where a structure in its figures is
  * numbered so, with the region of that figure and of the caption that gave the number - each place, a number drawn twice twice - in
- * the order of its pages; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
+ * the PDF's order, by page and then down and across it; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
  * PDF here: the table's `read` has its pages read first (./compounds `readAwhile`), as the person's Compounds as a set reads them.
  */
 function compoundsRead(sha256: string) {
   const region = (page: number, box: readonly number[]) => refText({ pdf: sha256, page, box: box.map((v) => Math.round(v * 10) / 10) as [number, number, number, number] });
-  const all = [...numbersRead(sha256)].flatMap(([number, places]) => places.map((p) => ({ number, p })));
-  all.sort((u, v) => u.p.page - v.p.page || u.p.figure[1] - v.p.figure[1] || u.p.figure[0] - v.p.figure[0] || u.number.localeCompare(v.number));
-  const compounds = all.slice(0, COMPOUNDS_MOST).map(({ number, p }) => ({
-    number,
+  const all = indexPlaces(sha256);
+  const compounds = all.slice(0, COMPOUNDS_MOST).map(({ label, place: p }) => ({
+    number: label,
     figure: region(p.page, p.figure),
     caption: region(p.page, p.caption),
     // (its drawing may stand for its number's family too: "12" under a drawing with an R group, for 12a, 12b)

@@ -73,7 +73,7 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
       .then((figure) => {
         had.set(key, figure);
         // (its compounds' numbers, for the PDF's index of them: ./compoundIndex)
-        labelsRead(sha256, page, figures[k], figure.labels, !!(figure.picture || figure.traced));
+        labelsRead(sha256, page, figures[k], labelsDrawn(figure), !!(figure.picture || figure.traced));
         came();
         for (const c of told.get(key) ?? []) c();
         told.delete(key);
@@ -162,6 +162,12 @@ async function wideDrawings(sha256: string, page: number, figures: readonly Box[
   return n;
 }
 
+/** A figure's numbers, each with where its structure is drawn: what the PDF's order of them goes by (./downAndAcross). */
+const labelsDrawn = (read: Pick<FigureStructures, "labels" | "structures">): CompoundLabel[] => read.labels.map((l) => {
+    const drawn = read.structures.find((s) => s.key === l.key)?.box;
+    return drawn ? { ...l, drawn } : l;
+  });
+
 /** A PDF's pages read for their compounds' numbers, as the column reads them (./compoundIndex `indexPdf`): each page's figures, read ahead, and each figure's structures. */
 export const pdfPageLabels =
   (sha256: string): PageLabels =>
@@ -171,7 +177,7 @@ export const pdfPageLabels =
     for (let k = 0; k < figures.length; k++) {
       const read = await figureStructuresOn(sha256, page, figures, k);
       if (!read) return null;
-      out.push({ figure: figures[k], labels: read.labels, ...(read.picture || read.traced ? { picture: true } : {}) });
+      out.push({ figure: figures[k], labels: labelsDrawn(read), ...(read.picture || read.traced ? { picture: true } : {}) });
     }
     wideRead(sha256, page, await wideDrawings(sha256, page, figures));
     return out;

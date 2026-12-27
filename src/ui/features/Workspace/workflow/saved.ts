@@ -5,7 +5,8 @@
  * not there with it.
  */
 import type { JobState } from "../../../../lib/jobs";
-import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import { readAnewIn } from "../../../../lib/entry";
+import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
@@ -174,6 +175,13 @@ function readRanOn(v: unknown): RanOn | undefined {
   return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}), ...(maps != null ? { maps } : {}) };
 }
 
+/** The structures a run ran on that an earlier version read otherwise, as a file keeps them (store/types `StepRan.anew`): each that does not read left out. */
+const readRanAnew = (v: unknown): RanAnew[] =>
+  (Array.isArray(v) ? (v as unknown[]) : []).flatMap((x) => {
+    const [anew, at] = [readAnewIn(x), (x as { structure?: unknown } | null)?.structure];
+    return anew && Number.isInteger(at) && (at as number) >= 1 ? [{ structure: at as number, ...anew }] : [];
+  });
+
 /**
  * Whether a run a file keeps brought nothing in. A file of before runs said so: one stopped, but for a Repeat, which keeps what its passes
  * gave, and one whose jobs' output Meno could not account for - not where it was kept with what stood in its step's sets as it ended,
@@ -224,6 +232,11 @@ function readRan(v: unknown): StepRan | undefined {
     })(),
     // (every seed its line counts but does not name, and each SMILES it could not read)
     ...(typeof (r as { named?: unknown }).named === "string" && (r as { named: string }).named ? { named: (r as { named: string }).named.slice(0, NAMED_KEPT) } : {}),
+    // (which of its structures an earlier version read otherwise: each that reads)
+    ...(() => {
+      const anew = readRanAnew((r as { anew?: unknown }).anew);
+      return anew.length ? { anew } : {};
+    })(),
     ...(() => {
       const kept = readKeptJobs(r.kept, new Set(jobs));
       return kept.length ? { kept } : {};

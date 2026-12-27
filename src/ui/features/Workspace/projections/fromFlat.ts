@@ -10,8 +10,10 @@
  * axial tertiary alkyl groups (a carbon of four single bonds whose three other neighbours are carbons: an axial tert-butyl costs more
  * than two small groups axial); fewer groups axial; the axial groups' kinds, largest first, the smaller axial; their sizes by their
  * non-hydrogen atoms; the group whose first atom ranks lowest in the canonical order equatorial. So cis-4-tert-butylcyclohexanol and its
- * tosylate both have the tert-butyl equatorial. It lies as near to the flat drawing as it can, a tie to form 1 (ST-3.1: from above and
- * from the right). A pyranose's ring - its ring O beside a carbon that carries an O outside
+ * tosylate both have the tert-butyl equatorial. Of the twelve ways round it can be seen, it lies the way the fewest of its groups' bonds
+ * cross a bond of the ring; then with two groups that stand 1,4 at the chair's two ends (`ringCrossed`, `atTheEnds`; asked of the one ring
+ * of its structure this tool draws: with a second, how the two lie at their link comes first); then as near to the flat drawing as it can,
+ * a tie to form 1 (ST-3.1: from above and from the right). A pyranose's ring - its ring O beside a carbon that carries an O outside
  * the ring, on a single bond - lies with that O at the back and that carbon at the right-hand end (McNaught 1996, 2-Carb-7, Chart III), in
  * either chair: so a pyranose in its 1C4 chair is the picture with its up end at the right, not form 1. The chart draws it so; it is not to
  * be mended to form 1. Where both carbons beside the ring O carry one (a 2,6-dialkoxyoxane), that rule does not choose, and the ring lies
@@ -29,6 +31,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { aromaticIn } from "../../../../lib/chem/aromaticity";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { segmentsCross } from "../../../../lib/layout/geometry";
 import { smallestRings } from "../../../../lib/layout/rings";
 import { chairsPlaced, GROUP_TURN, linkAngleHeld } from "../../../../lib/layout/chairTurns";
 import { isName } from "../../../../lib/layout/names";
@@ -302,6 +305,11 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
   });
   if (!chairs) return null;
   const idOf = (i: number) => read.atoms[i].id;
+  // (the ring atoms, by the first of each two that face each other - 1 and 4 - that both carry a group)
+  const facing = [0, 1, 2].filter((i) => groups.get(ring[i])!.length && groups.get(ring[i + 3])!.length);
+  // (one of several such rings of a structure, or beside a projection, lies by the link between them; a sugar's ring by its own rule, asked
+  //  before this one, which leaves one way alone)
+  const byItself = !sides.held.length && !part.atoms.some((a) => !inRing.has(a.id) && flatRingOf(part, a.id));
   const ways: Way[] = [];
   for (const flip of [false, true]) {
     for (const form of [0, 1] as const) {
@@ -340,7 +348,12 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
           // (and, all that tied, the new chair - its ring atoms and its other groups' first atoms - clear of every held side as it will lie:
           //  the fewest of them within half a bond of an atom of one)
           const meets = sides.held.length ? meetsHeld(sides, ring.map((r) => d.atoms[k.get(r)!]), groups, places, at, length) : 0;
-          ways.push({ d, at: k, places, wavy: way.wavy.map(idOf), key: [...way.key, way.tie, right, links, behind, meets, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
+          // (then the ring seen from where the fewest of its groups' bonds cross a bond of it, and with two groups that stand 1,4 at the
+          //  chair's two ends, not at two of the four corners between)
+          const corners = ring.map((r) => d.atoms[k.get(r)!]);
+          const crossing = !byItself ? 0 : ringCrossed(ring, corners, groups, places);
+          const between = !byItself || !facing.length || facing.some((i) => atTheEnds(corners, i)) ? 0 : 1;
+          ways.push({ d, at: k, places, wavy: way.wavy.map(idOf), key: [...way.key, way.tie, right, links, behind, meets, crossing, between, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
         }
       }
     }
@@ -459,6 +472,26 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
   const chair = withChair(part, made);
   if (identityOfDrawn(chair).text !== identityOfDrawn(part).text || !sameStereo(part, chair)) return { refused: CHAIR_CHANGED };
   return made;
+}
+
+/** How many of the bonds from a ring to its groups, drawn on `places`, cross a bond of the ring drawn on `corners`. */
+function ringCrossed(ring: readonly number[], corners: readonly { x: number; y: number }[], groups: ReadonlyMap<number, number[]>, places: ReadonlyMap<number, { x: number; y: number }>): number {
+  let crossed = 0;
+  for (const [i, r] of ring.entries()) {
+    for (const g of groups.get(r)!) {
+      const to = places.get(g);
+      if (!to) continue;
+      for (let j = 0; j < 6; j++) if (j !== i && (j + 1) % 6 !== i && segmentsCross(corners[i], to, corners[j], corners[(j + 1) % 6])) crossed++;
+    }
+  }
+  return crossed;
+}
+
+/** Whether a chair's `i`th ring atom and the one that faces it stand at its two ends: one furthest to the left, the other to the right. */
+function atTheEnds(corners: readonly { x: number }[], i: number): boolean {
+  const xs = corners.map((c) => c.x);
+  const [p, q] = [xs[i], xs[i + 3]];
+  return Math.min(p, q) <= Math.min(...xs) + 1e-9 && Math.max(p, q) >= Math.max(...xs) - 1e-9;
 }
 
 /** A group of the ring held whole: its ring atom, its first atom, every atom hanging from it, and how many of them hold a projection. */

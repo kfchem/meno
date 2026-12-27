@@ -126,7 +126,7 @@ Copy cells from a spreadsheet, or a table from a document, and paste them on emp
 
 To begin with an empty table, double-click empty space, choose *Scheme*, then *Table*. Three rows of three cells come along with the pointer and line up with what is near. Escape lets it go. Click to put the table down, and type in its first cell.
 
-- Click the table once to choose it, and again to type in it. Tab goes to the next cell, and from the last cell to a new row. Enter goes to the cell below, and in the last row it finishes the table. Shift+Enter starts a new line inside a cell.
+- Click the table once to choose it, and again to type in it. Tab goes to the next cell, and from the last cell to a new row. Enter goes to the cell below, and in the last row it finishes the table. Shift+Enter starts a new line inside a cell. ⌘A (Ctrl+A) selects what is in the cell you are typing in, so you can type it anew.
 - Escape finishes the table too, and takes back only what you typed in the cell you are in. What you typed in the cells before it stays.
 - Formulas are set as you type them, as in any words. Right-click the table for *Size*, *Bold*, *Align* and the rest.
 - *Lines*, on the same menu, draws three lines (over the table, under its first row and at its foot), all of them, or none.
@@ -151,7 +151,7 @@ An equilibrium has *Lengths* too: *Even*, *Forward longer* - the line to its poi
 
 A structure dropped on a reaction arrow does the same with that structure. Drag it over the arrow, or drag a copy with Option (Ctrl on Windows): the arrow lights and the row opens to show the room. Let go over the half towards the point to put the structure after the arrow's words, or over the half towards the tail to put it before them; move off the arrow and the row closes again. Pasting a structure with the pointer over the arrow works too, and so does pressing Space twice there and typing a SMILES, or a name with its structure chosen in the row under its text.
 
-To write conditions over an arrow, right-click it and choose *Add text*, or select it, press Space twice and type them. They go along as you make the arrow longer or bend it. An arrow or its words dragged, cut or deleted by themselves go alone; to move both, press and hold the arrow, then drag.
+To write conditions over an arrow, right-click it and choose *Add text*, or select it, press Space twice and type them. On an arrow with several heads, right-click or point at the branch the conditions are for. They go along as you make the arrow longer or bend it. An arrow or its words dragged, cut or deleted by themselves go alone; to move both, press and hold the arrow, then drag.
 
 *Dipole* draws an arrow whose tail is crossed like a plus sign, to put beside a molecule or a bond. It says nothing of which end is negative: two conventions are in use, and they point opposite ways. Say in your text which one you follow. Meno reads no reaction from it.
 

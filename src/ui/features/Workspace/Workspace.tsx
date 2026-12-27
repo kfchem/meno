@@ -292,7 +292,7 @@ import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
-import { justOver, wordsTyped } from "./utils/wordsTyped";
+import { openedOver, wordsTyped } from "./utils/wordsTyped";
 import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -3877,7 +3877,7 @@ function WorkspaceContent({
               // (one more step in its scheme: a copy of its starting material, and room for it on the row - utils/stepPutIn)
               ...(stepPlace(st, a.id, menu.at)?.tail.length ? { onAddStep: () => addStep(store, a.id, menu.at) } : {}),
               // (words over it, the caret in them: kept, they are this arrow's as any put down by it are - utils/wordsTyped)
-              onAddText: () => store.getState().setCaptionEdit({ id: null, at: justOver(a, menu.at) }),
+              onAddText: () => store.getState().setCaptionEdit({ id: null, at: openedOver(store.getState(), a, menu.at) }),
               ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),

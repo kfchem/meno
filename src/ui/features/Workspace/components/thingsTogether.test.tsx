@@ -15,9 +15,11 @@ import Arrows2D from "./Arrows2D";
 import Captions2D from "./Captions2D";
 import Labels2D from "./Labels2D";
 import Pluses2D from "./Pluses2D";
+import Shapes2D from "./Shapes2D";
 
 // What belongs to a structure, or came with it, comes and goes with it: in every frame drawn, the words under a structure, and the arrow,
-// the "+" and the words of a reaction, as strong and as large as the structure they are with (utils/appear `broughtWith`, `captionsLeft`).
+// the "+" and the words of a reaction, and the brackets round it, as strong and as large as the structure they are with (utils/appear
+// `broughtWith`, `captionsLeft`, utils/bracketsOnWay).
 // Through the real provider and the real components; the batch that draws the letters tells what it is asked to draw.
 
 vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), useCutUrls: () => ({ "": "typeface-cut.woff" }), useTypefaces: () => 0, cutName: () => "", needsFallback: () => false }));
@@ -119,7 +121,7 @@ const both = (a: ReturnType<typeof chain>, b: ReturnType<typeof chain>) => ({ at
 
 /** How something is drawn in a frame: its strength and its size, as shares of its own. */
 type Look = { strength: number; size: number };
-type Seen = { atoms: Map<number, Look>; words: Map<string, Look[]>; /** How high on the page each of the words is. */ heights: Map<string, number>; arrows: Look[]; pluses: Look[] };
+type Seen = { atoms: Map<number, Look>; words: Map<string, Look[]>; /** How high on the page each of the words is. */ heights: Map<string, number>; arrows: Look[]; pluses: Look[]; /** The lines of brackets and boxes, and where their middle is. */ shapes: (Look & { x: number })[] };
 
 /** The size `o` is drawn at, with all that holds it. */
 const sizeOf = (o: THREE.Object3D | null): number => (o ? o.scale.x * sizeOf(o.parent) : 1);
@@ -127,7 +129,10 @@ const sizeOf = (o: THREE.Object3D | null): number => (o ? o.scale.x * sizeOf(o.p
 /** How high on the page the height `y` in what `o` holds is. */
 const heightOf = (o: THREE.Object3D | null, y: number): number => (o ? heightOf(o.parent, o.position.y + o.scale.y * y) : y);
 
-async function page() {
+/** How far across the page the place `x` in what `o` holds is. */
+const acrossOf = (o: THREE.Object3D | null, x: number): number => (o ? acrossOf(o.parent, o.position.x + o.scale.x * x) : x);
+
+async function page(zoom = 40) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
@@ -142,12 +147,12 @@ async function page() {
   }
   const seen = (): Seen => {
     const { atoms, growing, held } = drawn.now!;
-    const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), heights: new Map(), arrows: [], pluses: [] };
+    const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), heights: new Map(), arrows: [], pluses: [], shapes: [] };
     for (const b of batches.all) {
       const root = (b as unknown as { root: THREE.Object3D }).root;
       if (!root.parent?.visible) continue;
       for (const h of b.held.values()) {
-        if (!h.set) continue;
+        if (!h.set || !h.runs.length) continue;
         const text = h.runs.map((r) => r.text).join("");
         out.words.set(text, [...(out.words.get(text) ?? []), { strength: h.fillOpacity, size: sizeOf(root) }]);
         out.heights.set(text, heightOf(root, h.runs[0].y));
@@ -155,6 +160,11 @@ async function page() {
     }
     scene?.traverse((o) => {
       const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (m.geometry?.attributes?.middle) {
+        m.geometry.computeBoundingBox();
+        const { min, max } = m.geometry.boundingBox!;
+        out.shapes.push({ strength: m.material.opacity, size: sizeOf(m), x: acrossOf(m, (min.x + max.x) / 2) });
+      }
       if (m.geometry?.type !== "ShapeGeometry") return;
       m.geometry.computeBoundingBox();
       const wide = m.geometry.boundingBox!.max.x - m.geometry.boundingBox!.min.x;
@@ -165,10 +175,11 @@ async function page() {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   await act(async () => {
-    await root.configure({ gl: nothingDrawn(() => void (drawn.now && frames.push(seen()))) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40, position: [0, 0, 100] } });
+    await root.configure({ gl: nothingDrawn(() => void (drawn.now && frames.push(seen()))) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom, position: [0, 0, 100] } });
     root.render(
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutProvider>
+          <Shapes2D />
           <Labels2D />
           <Arrows2D />
           <Pluses2D />
@@ -312,5 +323,67 @@ describe("what belongs to a structure comes and goes with it", () => {
     await after(() => void doc.undo(), 40);
     expect(st().captions).toHaveLength(40);
     expect(numbers()).toEqual(["n1"]);
+  });
+
+  /** Ethanol's ion, a + on its O, in brackets that follow it, or that stand round it free. */
+  const inBrackets = async (free = false, zoom = 40) => {
+    const p = await page(zoom);
+    await p.after(() => p.st().putRead(chain(0, 0) as never), 60);
+    const ids = p.st().model.atoms.map((a) => a.id);
+    await p.after(() => void p.doc.edit("charge", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === ids[0] ? { ...a, charge: 1 } : a)) } })), 40);
+    await p.after(() => void p.st().addShape({ kind: "brackets", x0: -1, y0: -1, x1: 4, y1: 2, ...(free ? {} : { around: ids }) }), 40);
+    const all = () => ({ atoms: new Set(ids), bonds: new Set<number>() });
+    return { ...p, ids, all };
+  };
+
+  it.each([["that follow it", false], ["free, round it", true]])("the brackets %s and the + at them, deleted with it, undone and done again", async (_, free) => {
+    const { doc, st, after, ids, all } = await inBrackets(free);
+    const there = (await after(() => undefined, 1))[0];
+    expect([there.shapes, there.words.get("+")]).toEqual([[{ strength: 1, size: 1, x: expect.any(Number) }], [{ strength: 1, size: 1 }]]);
+    const off: Record<string, string[]> = {};
+    const look = (name: string, f: Seen[], late = 0) => {
+      off[name] = offFrom(f, ids[0], (s) => s.shapes);
+      off[`+ ${name}`] = offFrom(f, ids[0], (s) => s.words.get("+") ?? [], late);
+    };
+    const gone = await after(() => {
+      const [s] = st().shapes;
+      st().setSel(all());
+      if (free) st().selectShapes([s.id]);
+      st().deleteSelection();
+    }, 40);
+    expect([st().model.atoms, st().shapes]).toEqual([[], []]);
+    look("deleted", gone);
+    // (about the middle of its atoms: it stays within them, however small)
+    const [mid, drawn] = [ids.map((_, i) => 1.3 * i).reduce((a, b) => a + b) / 3, there.shapes[0].x];
+    for (const f of gone) for (const s of f.shapes) expect(s.x).toBeCloseTo(mid + (drawn - mid) * s.size, 5);
+    expect(gone.filter((f) => f.shapes.length).length).toBeGreaterThan(8);
+    const back = await after(() => void doc.undo(), 40);
+    look("undone", back, 2);
+    expect(back.filter((f) => f.shapes[0]?.size < 1).length).toBeGreaterThan(8);
+    look("done again", await after(() => void doc.redo(), 40));
+    await after(() => void doc.undo(), 40);
+    look("deleted, for a moment", await after(() => void doc.redo(), 6));
+    look("undone at once", await after(() => void doc.undo(), 40));
+    expect(Object.fromEntries(Object.entries(off).filter(([, f]) => f.length))).toEqual({});
+    // (there whole, as they were: opaque, and drawn a device pixel wide where the view is out, as faint as any line)
+    expect((await after(() => undefined, 2))[1]).toMatchObject({ shapes: there.shapes });
+  });
+
+  it("brackets thinner than a device pixel come and go as faint as they are, times how strong their structure is", async () => {
+    const { doc, st, after, ids, all } = await inBrackets(false, 5);
+    const [{ shapes: [whole] }] = await after(() => undefined, 1);
+    expect(whole.strength).toBeLessThan(0.9);
+    const frames = [...(await after(() => (st().setSel(all()), st().deleteSelection()), 40)), ...(await after(() => void doc.undo(), 40))];
+    const off = frames.flatMap((f, n) => f.shapes.flatMap((s) => (Math.abs(s.strength - whole.strength * (f.atoms.get(ids[0])?.strength ?? 0)) < 1e-6 ? [] : [`frame ${n}: ${s.strength.toFixed(2)}`])));
+    expect(off).toEqual([]);
+    expect(frames[frames.length - 1].shapes).toEqual([whole]);
+  });
+
+  it("free brackets that stay as what is in them goes stay as they are, and as it comes back; a box beside it too", async () => {
+    const { doc, st, after, all } = await inBrackets(true);
+    await after(() => void st().addShape({ kind: "rect", x0: 8, y0: 0, x1: 9, y1: 1 }), 40);
+    const frames = [...(await after(() => (st().clearSel(), st().setSel(all()), st().deleteSelection()), 40)), ...(await after(() => void doc.undo(), 40))];
+    expect(st().model.atoms).toHaveLength(3);
+    expect(frames.flatMap((f, n) => (f.shapes.length === 2 && f.shapes.every((s) => s.strength === 1 && s.size === 1) ? [] : [n]))).toEqual([]);
   });
 });

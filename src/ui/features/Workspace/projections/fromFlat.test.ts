@@ -7,6 +7,7 @@ import { sameStereo } from "../chem/engineLayout";
 import { CHAIR_CHANGED, chairFromFlat, flatRingOf, type FromFlat, groupKind, NOT_DRAWN } from "./fromFlat";
 import { measured } from "../../../../testing/timeouts";
 import { cipMarksOf } from "../chem/cipMarks";
+import { segmentsCross } from "../../../../lib/layout/geometry";
 
 // *Draw as chair* (docs/EDITOR-2D.md, *Projections*): the known answers of the brief, each a flat drawing of a SMILES as Clean-up draws it.
 
@@ -222,6 +223,47 @@ describe("a flat six-ring drawn as a chair (Draw as chair)", () => {
 describe("the conventions, whichever way the flat drawing lies", () => {
   /** A flat drawing turned half round, mirrored, or both. */
   const lying = (m: Model, k: number): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: k & 1 ? -a.x : a.x, y: k & 2 ? -a.y : a.y })) });
+
+  /** The bonds of a chair's ring that a bond to one of its groups crosses, and its ring atoms with a group at its two ends, furthest left and right. */
+  const seenRound = (m: Model) => {
+    const [ring] = chairsIn(m, new Set(m.atoms.map((a) => a.id)));
+    const inRing = new Set(ring);
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const p = (id: number) => at.get(id)!;
+    const out = m.bonds.filter((b) => inRing.has(b.a) !== inRing.has(b.b));
+    const within = m.bonds.filter((b) => inRing.has(b.a) && inRing.has(b.b));
+    const crossed = out.flatMap((g) => within.filter((b) => ![b.a, b.b].some((e) => e === g.a || e === g.b) && segmentsCross(p(g.a), p(g.b), p(b.a), p(b.b)))).length;
+    const xs = ring.map((r) => p(r).x);
+    const ends = ring.filter((r) => (p(r).x < Math.min(...xs) + 1e-6 || p(r).x > Math.max(...xs) - 1e-6) && out.some((b) => (b.a === r || b.b === r) && p(b.a === r ? b.b : b.a).el !== "H"));
+    return { crossed, ends: ends.length };
+  };
+
+  it.each([
+    ["trans-4-ethylcyclohexanol", "CC[C@H]1CC[C@H](O)CC1", 3],
+    ["cis-4-ethylcyclohexanol", "CC[C@H]1CC[C@@H](O)CC1", 3],
+    ["trans-4-tert-butylcyclohexanol", "CC(C)(C)[C@H]1CC[C@H](O)CC1", 5],
+    ["cis-4-tert-butylcyclohexanol", "CC(C)(C)[C@H]1CC[C@@H](O)CC1", 5],
+    ["4,4-dimethylcyclohexanol", "CC1(C)CCC(O)CC1", 2],
+    ["menthol", "CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O", 4],
+    ["1-methyl-4-phenylpiperidine", "CN1CCC(CC1)c1ccccc1", 2],
+    ["1,4-dimethylpiperazine", "CN1CCN(C)CC1", 2],
+    ["trans-cyclohexane-1,4-dicarboxylic acid", "OC(=O)[C@H]1CC[C@@H](CC1)C(O)=O", 4],
+  ])("draws %s with its 1,4-groups at the chair's two ends, no group's bond across the ring, however the flat drawing lies", (_, smiles, id) => {
+    const flat = drawnFromSmiles(smiles);
+    // (a drawing mirrored one way states the other configuration by its wedges as they are: the other enantiomer, or the same compound)
+    for (let k = 0; k < 4; k++) expect(seenRound(asChair(lying(flat, k), id)), `${k}`).toEqual({ crossed: 0, ends: 2 });
+  }, measured(1000));
+
+  it.each([
+    ["cis-1,2-dimethylcyclohexane", "C[C@@H]1CCCC[C@@H]1C"],
+    ["trans-1,2-dimethylcyclohexane", "C[C@@H]1CCCC[C@H]1C"],
+    ["cis-1,3-dimethylcyclohexane", "C[C@@H]1CCC[C@H](C)C1"],
+    ["trans-1,3-dimethylcyclohexane", "C[C@@H]1CCC[C@@H](C)C1"],
+    ["1-tert-butyl-1-methylcyclohexane", "CC(C)(C)C1(C)CCCCC1"],
+  ])("draws %s with no group's bond across the ring, however the flat drawing lies", (_, smiles) => {
+    const flat = drawnFromSmiles(smiles);
+    for (let k = 0; k < 4; k++) expect(seenRound(asChair(lying(flat, k), flat.atoms.find((a) => flatRingOf(flat, a.id))!.id)).crossed, `${k}`).toBe(0);
+  }, measured(1000));
 
   it("lays a 2,6-dimethoxyoxane as any ring - both carbons beside its O carry one - not as a pyranose: as near the flat drawing as it can", () => {
     for (const smiles of ["CO[C@H]1CCC[C@@H](OC)O1", "CO[C@H]1CCC[C@H](OC)O1"]) {

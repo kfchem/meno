@@ -116,7 +116,7 @@ describe("a PDF's compounds by their numbers", () => {
   it("gives every number with its place in the PDF's order - by page, figure, then where it is set - a picture's marked so", () => {
     labelsRead("pdf", 2, fig(0), [label("9")]);
     labelsRead("pdf", 0, fig(200), [label("4")]);
-    labelsRead("pdf", 0, fig(0), [{ ...label("2"), box: [10, 30, 20, 38] }, label("1", "0:1")], true);
+    labelsRead("pdf", 0, fig(0), [{ ...label("2"), drawn: [10, 30, 20, 60] }, { ...label("1", "0:1"), drawn: [10, 0, 20, 25] }], true);
     expect(indexPlaces("pdf").map((p) => [p.label, p.place.page, p.place.picture ?? false])).toEqual([
       ["1", 0, true],
       ["2", 0, true],
@@ -124,6 +124,13 @@ describe("a PDF's compounds by their numbers", () => {
       ["9", 2, false],
     ]);
     expect(indexPlaces("other")).toEqual([]);
+    // (two figures side by side, and two structures in one: from the left, though the right one is drawn higher; one structure's numbers as a reader orders them)
+    const figure = (x: number, y: number): [number, number, number, number] => [x, y, x + 90, y + 50];
+    labelsRead("row", 0, figure(100, 40), [{ ...label("3"), drawn: [100, 40, 180, 80] }]);
+    labelsRead("row", 0, figure(0, 44), [{ ...label("2b"), drawn: [50, 44, 80, 84] }, { ...label("2a"), drawn: [50, 44, 80, 84] }, { ...label("9", "0:1"), drawn: [0, 48, 40, 88] }]);
+    expect(indexPlaces("row").map((p) => p.label)).toEqual(["9", "2a", "2b", "3"]);
+    expect(figuresRead("row").map((f) => f.figure[0])).toEqual([0, 100]);
+    forgetIndex("row");
   });
 
   it("tells those listening each time it grows - a figure read, numbering anything or not; one read again tells none - and how far through its pages it is", async () => {

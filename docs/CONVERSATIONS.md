@@ -1476,7 +1476,8 @@ beside it, if anywhere.
   near a place, at the nearest point there clear of every bond, label,
   arrow, words and PDF - beside its page, where the place is on one; over or under a reaction arrow, as words typed by it go
   (`"over": "arrow:2"`; one with several heads is refused, for which head
-  they are for is not said: they are put at a place by its line); under a structure as its own, as *Add text* puts
+  they are for is not said: they are put at a place by its line, and are
+  that head's there, over the line or under it); under a structure as its own, as *Add text* puts
   them (`"of": "structure:12"`); or, none of these, where there is room.
   Always inside the frame, never under its card. Words stand apart from an
   arrow they stand by: an arrow deleted, cut or dragged alone leaves them.

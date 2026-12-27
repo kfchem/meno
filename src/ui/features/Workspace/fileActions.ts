@@ -46,7 +46,7 @@ import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
 import type { Property } from "../../../lib/entry";
-import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputOf } from "./workflow/entries";
+import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordNow, recordNumber, structureInputOf } from "./workflow/entries";
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { sayOfWorkspace } from "../../notices";
@@ -497,8 +497,10 @@ function valueData(v: Property["value"]): string {
 
 /**
  * A structure's record as an SD file's data items, after its molfile: its
- * state - finished, failed or set aside, and why; that its properties were
- * taken away as it was edited (`Stale`); what it was made from (`From`);
+ * state - finished, failed or set aside, and why, or that its properties
+ * were worked out of it as an earlier version read it (workflow/entries
+ * `readSinceSaid`); that they were taken away as it was edited (`Stale`);
+ * what it was made from (`From`);
  * and each of its properties under its own name - a number worked out with
  * its unit beside it as the page shows it ("mw (g/mol)") - its number, how
  * it was made, the values of what it was made from (`made_from.nll`) among
@@ -509,7 +511,8 @@ function valueData(v: Property["value"]): string {
  */
 function recordData(r: DrawnRecord): string {
   const s = r.status;
-  const state = s == null ? [] : s === "done" ? [dataItem("State", "finished")] : "failed" in s ? [dataItem("State", "failed"), dataItem("Failed", s.failed)] : [dataItem("State", "set aside"), dataItem("Set aside", s.aside)];
+  const anew = anewOf(r);
+  const state = s == null || s === "done" ? (anew ? [dataItem("State", readSinceSaid(anew))] : s ? [dataItem("State", "finished")] : []) : "failed" in s ? [dataItem("State", "failed"), dataItem("Failed", s.failed)] : [dataItem("State", "set aside"), dataItem("Set aside", s.aside)];
   return [...state, ...(r.stale ? [dataItem("Stale", r.stale)] : []), ...(r.from?.length ? [dataItem("From", r.from.join(" "))] : [])].join("") + propertyItems(r.properties ?? {}, !!r.sources?.length);
 }
 

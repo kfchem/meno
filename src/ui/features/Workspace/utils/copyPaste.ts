@@ -18,6 +18,7 @@ import { freeOrbitalBox } from "./orbitals";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib/fileForms";
 import { arrangementsSettled } from "./arrangementsSettled";
+import { valuesReadAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
 import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
 import { atomsTaken } from "./selection";
@@ -411,8 +412,9 @@ function readRecordNoting(text: string): Drawn | null {
   const current = inCurrentForm(parsed, RECORD);
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
-  // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
-  const data = handsSettled(pairsSaid(electronsSaid(arrangementsSettled(current.data, readDrawn)).data).data, readDrawn);
+  // (and the values it carries of structures read otherwise now said to be so, and what an earlier form left unsaid of its centres'
+  //  arrangements settled: utils/valuesReadAnew, utils/arrangementsSettled)
+  const data = handsSettled(pairsSaid(electronsSaid(arrangementsSettled(valuesReadAnew(current.data, readDrawn).data, readDrawn)).data).data, readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;

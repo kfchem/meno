@@ -518,9 +518,10 @@ export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonl
  * the structure's key; and the region of the caption it was read from (`captionRegion`), which the number's card shows with the
  * structure - every label Meno reads carries one; where none is given, the number's own box stands for it. `generic`: the drawing
  * may stand for its family's every member too (`standsForFamily`) - "12" alone under a drawing with an R group, for 12a, 12b...
- * `shared`: its caption's region names another number with it, and cannot be cut to show it alone (`namesAnother`) - "4a,b".
+ * `shared`: its caption's region names another number with it, and cannot be cut to show it alone (`namesAnother`) - "4a,b". `drawn`: where
+ * its structure is drawn, said as a page's numbers are given to its PDF's index (./pdfStructures).
  */
-export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; generic?: true; shared?: true };
+export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; drawn?: Box; generic?: true; shared?: true };
 
 /** How much wider than its structure a caption's line may be and be shown whole: past it, a sentence - only the part about the number. */
 export const CAPTION_WIDE = 3;

@@ -11,7 +11,7 @@ import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./fail
 import { convergedOf, type Converged } from "./converged";
 import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../../lib/chem/molecule";
 import type { CalcInfo } from "../../../../lib/calc/output";
-import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
+import { anewSaid, FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property, type ReadAnew } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
 import { lowestKnown, lowestOf, type Lowest } from "../utils/lowest";
@@ -283,6 +283,12 @@ export function drawingKey(model: Model, ids: readonly number[], faces = true): 
 export const BEFORE_THE_EDIT = "its properties were for the structure before the edit";
 /** What a stale record says once a step has worked new values out of the structure as it is: those it had before the edit are gone still. */
 export const TAKEN_AT_THE_EDIT = "the properties it had before the edit were taken away; those it has are of it as it is";
+
+/** How the structure a record is of is read otherwise now than as any of its values was worked out (lib/entry `Property.anew`), where one was. */
+export const anewOf = (record: DrawnRecord | undefined): ReadAnew | undefined => Object.values(record?.properties ?? {}).find((p) => p.anew)?.anew;
+
+/** What a row says in place of "finished" where a value on it is of a structure read otherwise now: "read otherwise since: as C10H10Fe now, C10H12Fe then". */
+export const readSinceSaid = (anew: ReadAnew): string => `read otherwise since: ${anewSaid(anew)}`;
 
 /** A record put on a structure as it is drawn now: of that structure (`of`) - as it was, while its identity is pending. */
 export const recordOn = (record: DrawnRecord, model: Model, ids: readonly number[]): DrawnRecord => {
@@ -1522,12 +1528,15 @@ export function madeFrom(record: DrawnRecord | undefined): [string, Property][] 
  * and as a table of structures (flow `structuresAsTable`) - by `id`: its
  * record's properties, what it was made from and its status, its drawing
  * no part of it (no structure, no geometry); and Meno's `state` of it:
- * "failed: <why>" where its record says it failed, else finished (one an
- * earlier step set aside - the same as another - is no failure).
+ * "failed: <why>" where its record says it failed; that it is read
+ * otherwise since, where a value it holds is of another reading of it
+ * (`anewOf`); else finished (one an earlier step set aside - the same as
+ * another - is no failure).
  */
 export function drawnAsEntry(e: DrawnEntry, id: string): Entry {
   const status = e.record?.status;
-  const state = typeof status === "object" && "failed" in status ? `failed: ${status.failed}` : FINISHED;
+  const anew = anewOf(e.record);
+  const state = typeof status === "object" && "failed" in status ? `failed: ${status.failed}` : anew ? readSinceSaid(anew) : FINISHED;
   return {
     id,
     from: e.record?.from ?? [],

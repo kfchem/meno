@@ -148,11 +148,12 @@ export function pairMiddles(xy: readonly number[]): Float32Array {
  */
 export class ThinStrokes {
   private device = 0;
-  private readonly lines = new Map<THREE.Material, number>();
-  add(material: THREE.Material, width: number): void {
+  private readonly lines = new Map<THREE.Material, { width: number; base?: number }>();
+  /** `base`: as strong as it is now, where that comes and goes (`thinStroke`) - told again as it does. */
+  add(material: THREE.Material, width: number, base?: number): void {
     widensAbout(material);
-    this.lines.set(material, width);
-    if (this.device > 0) thinStroke(material, width, this.device);
+    this.lines.set(material, { width, base });
+    if (this.device > 0) thinStroke(material, width, this.device, base);
   }
   delete(material: THREE.Material): void {
     this.lines.delete(material);
@@ -161,7 +162,7 @@ export class ThinStrokes {
   at(device: number): void {
     if (device === this.device) return;
     this.device = device;
-    this.lines.forEach((w, m) => void thinStroke(m, w, device));
+    this.lines.forEach(({ width, base }, m) => void thinStroke(m, width, device, base));
   }
 }
 

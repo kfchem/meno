@@ -72,8 +72,9 @@ export const STRUCTURE_COLUMN = "structure";
  * write (`drawnStereo`), that it does, so that two isomers never read
  * alike unsaid;
  * its state - "finished", "failed: <why>", or edited since its properties
- * were given (`EDITED_SINCE`), never finished then; why it was set aside,
- * where any was; then each property its record holds, under its own name,
+ * were given (`EDITED_SINCE`), or read otherwise since they were (entries
+ * `readSinceSaid`), never finished then; why it was set aside, where any
+ * was; then each property its record holds, under its own name,
  * a number's with its unit - the values of the one it was made from as
  * named (`made_from.nll`). A value worked out on the structure is shown as
  * it is, whatever its state; one a step was to give and did not says so in

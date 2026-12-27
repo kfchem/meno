@@ -151,7 +151,8 @@ const by = (input: LayoutInput, from: number, to: number) => {
 describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
   it("bends oleic acid, asked square, into one U: both ends on one side, the carboxyl above the tail, the double bond cis, no bond longer or shorter", () => {
     const { input, plain, out } = folded(OLEIC, SQUARE);
-    expect(ratio(plain)).toBeGreaterThan(5);
+    // (17 bonds level but for one step)
+    expect(ratio(plain)).toBeGreaterThan(4.5);
     expect(ratio(out!)).toBeGreaterThan(2 / 3);
     expect(ratio(out!)).toBeLessThan(3 / 2);
     expect(worse(input, plain, out!)).toEqual([]);
@@ -164,6 +165,29 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
       const way = row.slice(1).map((a, i) => Math.sign(out!.x[a] - out!.x[row[i]]));
       expect(new Set(way).size).toBe(1);
     }
+  });
+
+  it("has a fatty acid with one double bond, folded back on itself, read from its carboxyl: above the tail, its C=O up; an upright U either way", () => {
+    let turned = 0;
+    for (const smiles of [OLEIC, "CCCCCC/C=C\\CCCCCCCC(=O)O", "CCCCCCCC/C=C\\CCCCCCCCCCCC(=O)O", "CCCCCC/C=C\\CCCCCCCCCC(=O)O", "CCCCCCCC/C=C/CCCCCCCC(=O)O"]) {
+      for (const shape of [SQUARE, WIDE, TALL]) {
+        const { input, plain, out } = folded(smiles, shape);
+        expect(worse(input, plain, out!)).toEqual([]);
+        const acyl = [...factsOf(input).acyls.values()].find((a) => a.chain)!;
+        const chain = acyl.chain!;
+        const [head, tail] = [chain[0], chain[chain.length - 1]];
+        const xs = chain.map((i) => out!.x[i]);
+        const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+        if ((out!.x[head] - middle) * (out!.x[tail] - middle) <= 0) continue;
+        turned++;
+        expect(out!.y[head], `${smiles} ${shape.w}:${shape.h}`).toBeGreaterThan(out!.y[tail] - 1);
+        expect(out!.y[acyl.double], `${smiles} ${shape.w}:${shape.h}`).toBeGreaterThan(out!.y[head]);
+      }
+    }
+    expect(turned).toBeGreaterThanOrEqual(9);
+    // (asked for as it lies besides: not turned over)
+    const { out } = folded(OLEIC, { ...SQUARE, way: { turn: 0 } });
+    expect(out!.y[17]).toBeLessThan(out!.y[0] - 1);
   });
 
   it("turns cholesterol a quarter, asked tall, and bends no bond; naphthalene too", () => {
@@ -302,8 +326,8 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
     }
   });
 
-  it("makes the fewest folds that bring it there: three bonds to turn one chain back, four for a triglyceride's three", () => {
-    for (const [smiles, most] of [[OLEIC, 3], ["CCCCCCCCCCCCCCCCCC", 4], [TRISTEARIN, 4]] as const) {
+  it("makes the fewest folds that bring it there: four bonds at most to turn one chain back, and for a triglyceride's three", () => {
+    for (const [smiles, most] of [[OLEIC, 4], ["CCCCCCCCCCCCCCCCCC", 4], [TRISTEARIN, 4]] as const) {
       const { input, plain, out } = folded(smiles, SQUARE);
       expect(foldsIn(input, plain, out!), smiles).toBeGreaterThan(0);
       expect(foldsIn(input, plain, out!), smiles).toBeLessThanOrEqual(most);

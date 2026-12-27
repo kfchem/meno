@@ -59,7 +59,7 @@ import type { CalcInfo, Unmarked } from "../../../../lib/calc/output";
 import type { NumberValue, Table } from "../../../../lib/table";
 import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
-import type { EntryStatus, Property } from "../../../../lib/entry";
+import type { EntryStatus, Property, ReadAnew } from "../../../../lib/entry";
 import type { PictureMedia } from "../../../../lib/picture/image";
 import type { PdfLink } from "../../../../lib/pdf/reader";
 import type { Matte } from "../../../../lib/picture/matte";
@@ -1359,7 +1359,11 @@ export type StepRan = {
   answered?: AnsweredQuestion[];
   /** Every seed its line counts but does not name - made none, or not read, with why (workflow/programs `seedsSaid`) - and every SMILES it could not read, as given, with why (`notReadNamed`), and each molecule in 3D checked beside drawings with nothing found (workflow/beside3d `clear3dNamed`): shown where the line is pointed at. */
   named?: string;
+  /** The structures it ran on, by their places among those that came in, from 1, that an earlier version of Meno read otherwise as it ran, or whose values are of such a reading: its results stand, and it has changed (workflow/flow `stateOf`). */
+  anew?: RanAnew[];
 };
+/** One of a run's structures read otherwise now (`StepRan.anew`): its place among those that came in, and how it is read now and was then (lib/entry `ReadAnew`). */
+export type RanAnew = ReadAnew & { structure: number };
 /**
  * What a run's structures drawn were (workflow/flow `ranOn`): the key of all else it ran on (`rest`), and each structure, in the order it
  * came in: its drawing's key, and after a colon its compound's (workflow/compoundOf `compoundHash`) - left out where that is not known, or
@@ -2155,6 +2159,8 @@ export type EditorState = {
   hoveredArrow: number | null;
   /** Which of a branched arrow's heads is under the pointer, by the line to it alone: none on what its heads share, or on an arrow with one (lib/chem/arrowBranches). */
   hoveredHead: number | null;
+  /** The arrow clicked last, and which of its heads its line was clicked by, as `hoveredHead`: where words typed for it go while it is selected and the pointer is elsewhere (utils/wordsTyped `headAimed`). */
+  clickedHead: { arrow: number; head: number | null } | null;
   /** The "+" under the pointer, likewise. */
   hoveredPlus: number | null;
   /** The words under the pointer, likewise. */
@@ -2522,6 +2528,8 @@ export type EditorState = {
     over?: { x: number; y: number };
     /** And the arrow words typed in it go over: the one selected alone, or the one the pointer is on (utils/wordsTyped `arrowAimed`). */
     arrow?: number;
+    /** And which of that arrow's heads they are for (utils/wordsTyped `headAimed`): null, the shaft. */
+    head?: number | null;
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;

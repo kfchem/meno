@@ -173,7 +173,14 @@ export type Property = {
    * each member's value.
    */
   ensemble?: { of: number };
+  /** That its structure is read otherwise now than as it was worked out, by an earlier version of Meno: the value stands, and is to be worked out again. */
+  anew?: ReadAnew;
 };
+
+/** How a structure is read now, and how an earlier version of Meno read it, where that is known: "as C10H10Fe" now, "C10H12Fe" then. */
+export type ReadAnew = { now: string; then?: string };
+/** That, in words to follow "read": "as C10H10Fe now, C10H12Fe then". */
+export const anewSaid = ({ now, then }: ReadAnew): string => `${now} now${then ? `, ${then} then` : ""}`;
 
 /** One part of a sum or an ensemble (`Property.parts`): the property it was, as it was - with its own parts, where it was a sum itself, one level down; and over how many members, where it was an ensemble's (`Property.ensemble`). */
 export type PropertyPart = { property: string; value: number; unit: Unit | "none"; at?: At; by?: By; parts?: PropertyPart[]; ensemble?: { of: number } };
@@ -395,7 +402,7 @@ function restraintsIn(v: unknown): { restraints: Restraint[]; start?: number[] }
  * it was opened again.)
  */
 export function propertyIn(v: unknown): Property | undefined {
-  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown } | null;
+  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown; anew?: unknown } | null;
   if (!p || typeof p !== "object") return undefined;
   const value: PropertyValue | undefined =
     (typeof p.value === "number" && Number.isFinite(p.value)) || typeof p.value === "string" || typeof p.value === "boolean"
@@ -419,6 +426,7 @@ export function propertyIn(v: unknown): Property | undefined {
   if (parts === null) return undefined;
   const ensemble = ensembleIn(p.ensemble);
   if (ensemble === null) return undefined;
+  const anew = readAnewIn(p.anew);
   // (in the order the file gives its fields: as it was written, so that what keys a step on it - workflow/flow `inputKey` - is
   //  the key it was run on)
   return inGivenOrder(
@@ -432,9 +440,16 @@ export function propertyIn(v: unknown): Property | undefined {
       status,
       ...(parts ? { parts } : {}),
       ...(ensemble ? { ensemble } : {}),
+      ...(anew ? { anew } : {}),
     },
     p,
   );
+}
+
+/** How a structure is read otherwise, as a file gives it, read back: none where it does not read. */
+export function readAnewIn(v: unknown): ReadAnew | undefined {
+  const { now, then } = (typeof v === "object" && v !== null ? v : {}) as { now?: unknown; then?: unknown };
+  return typeof now === "string" && now ? { now, ...(typeof then === "string" && then ? { then } : {}) } : undefined;
 }
 
 /**

@@ -5,7 +5,7 @@ import type { CompoundSource, Model } from "../store/types";
 import { memberBoxes } from "../workflow/fitFrames";
 import { setMembers } from "../workflow/entries";
 import { findSet } from "../workflow/flow";
-import { byPlace, regionText, type CompoundRow } from "./compoundSet";
+import { inPdfOrder, regionText, type CompoundRow } from "./compoundSet";
 import { compoundSetAdded, compoundsFilled } from "./compoundSetPage";
 
 const sha = "c".repeat(64);
@@ -68,6 +68,16 @@ describe("the order of a PDF's compounds on the page", () => {
     }
   });
 
+  it("takes two side by side from the left, though the right one's drawing begins higher - together, or the one read after the other", () => {
+    const [one, two] = [row(4, at("1", 0, 50, 104)), row(5, at("2", 0, 300, 100))];
+    const { doc, id } = made();
+    expect(numbers(compoundsFilled(doc, id, [two, one]), id)).toEqual(["1", "2"]);
+    expect(numbers(compoundsFilled(compoundsFilled(doc, id, [two]), id, [two, one]), id)).toEqual(["1", "2"]);
+    // (of two PDFs, the first's before the other's)
+    const other: CompoundSource = { at: regionText("d".repeat(64), 0, [0, 0, 60, 40]), label: "S1" };
+    expect(inPdfOrder([[other], two.sources, one.sources], [sha, "d".repeat(64)])).toEqual([2, 1, 0]);
+  });
+
   it("takes a compound to the first page that draws it, read after another that does", () => {
     const later = [row(3, at("8", 2, 50, 50))];
     const { doc, id } = made();
@@ -79,7 +89,8 @@ describe("the order of a PDF's compounds on the page", () => {
 
   it("puts a family's rows, drawn once, by their numbers", () => {
     const drawn = (label: string) => [at(label, 0, 50, 100)];
-    expect([drawn("12c"), drawn("12a"), drawn("12b")].sort((a, b) => byPlace(a, b)).map((s) => s[0].label)).toEqual(["12a", "12b", "12c"]);
+    const family = [drawn("12c"), drawn("12a"), drawn("12b")];
+    expect(inPdfOrder(family).map((k) => family[k][0].label)).toEqual(["12a", "12b", "12c"]);
   });
 
   it("holds where the set is moved, and where it is saved and opened again", () => {

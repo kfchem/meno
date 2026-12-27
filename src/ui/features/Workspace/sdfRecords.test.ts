@@ -166,6 +166,17 @@ describe("a workflow's structures drawn, written to an SD file", () => {
     ]);
   });
 
+  it("says that its values were worked out of it as an earlier version read it, in place of finished", () => {
+    const by = { plugin: "a plugin", version: "1" };
+    const mw = { value: 12.5, unit: "g/mol", by, status: "computed", anew: { now: "as C10H10Fe", then: "C10H12Fe" } } as const;
+    for (const status of [undefined, "done"] as const) {
+      expect(firstWith({ ...(status ? { status } : {}), properties: { mw } }).items).toEqual([
+        ["State", "read otherwise since: as C10H10Fe now, C10H12Fe then"],
+        ["mw (g/mol)", "12.5"],
+      ]);
+    }
+  });
+
   it("writes a text value so that no line of it ends the item or begins another: a data header, a record's end, a blank line", () => {
     const by = { plugin: "a plugin", version: "1" };
     const text = "first\n> <fake>\n99\n\n$$$$\nlast";

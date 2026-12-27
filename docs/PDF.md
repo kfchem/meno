@@ -301,7 +301,10 @@ stops being part of the work.
   each rising from the word it was toward the viewer and going to its
   place in Meno's lines, following the pointer.
   - Let go on the canvas, they settle there as words on the page (as
-    #177 made them), in the drawing's type.
+    #177 made them), in the drawing's type - by a reaction arrow, as that
+    arrow's, over it or under it, of several heads by the one they are let
+    go by, as words of the page dragged there are (docs/EDITOR-2D.md,
+    *Words typed in the field*).
   - Let go by a conversation's frame, they lie whole in it or outside it,
     never across its side, as words pasted there do (docs/CONVERSATIONS.md,
     *The frame is its scope*); so does a picture carried out.
@@ -3186,7 +3189,10 @@ certainty from the set's own port, those to check from its *To check*.
   *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
   beside the PDF, to its right and level with its top where that is clear,
-  and opened as a table in the column. The PDF's pages are then gone
+  and opened as a table in the column. It is seen beside the column,
+  whole across, and stays so as it gets wider with the compounds put in
+  it: the view eases along, or out as little as needed, until the chemist
+  presses, types or scrolls (`compoundSetFill` `shownAsFilled`). The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being
@@ -3200,7 +3206,11 @@ certainty from the set's own port, those to check from its *To check*.
   are ("1 drawing as wide as the page left out"; `wideDrawings`). Chosen again, the same set is
   opened, any page left gone through again, and filled on from where it
   was. On the page, too, its structures lie in the PDF's order, by page and
-  then down and across it, in whatever order the pages were read: one found
+  then down and across it, row by row and each row from the left, in
+  whatever order the pages were read. Two drawings are of one row where
+  they share most of the height of the less tall one, whichever begins higher
+  (`utils/downAndAcross`, the one rule for the set on the page, its table
+  and the PDF's numbers wherever they are listed). One found
   later on an earlier page goes in at its place, those after it moving on.
   Once a person has a layout of their own there - a structure moved, taken
   out, put in, drawn to another size, words set among them, or more asked
@@ -3224,12 +3234,11 @@ certainty from the set's own port, those to check from its *To check*.
   marked a moment, as a compound's card does. The table opens in number
   order, as a reader orders numbers - 2 before 10, 4a before 4b before 5,
   a row by the first of its numbers in that order - with the rows that
-  have no number after the rest, in the PDF's order: by page, then top
-  down and left to right (`COMPOUND_ORDER`, the one place that sets it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
+  have no number after the rest, in the PDF's order: by page, then row by
+  row down it, each from the left (`COMPOUND_ORDER`, the one place that sets it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
   rows in its order, up, and pressed again, down, with the chevron the
   structures table shows (`workflow/compoundOrder`, by that table's
-  `sortedRows`); *Source* goes by page, then by place on the page, top
-  down and then left to right; the drawing's column is a picture, not
+  `sortedRows`); *Source* goes in the PDF's order; the drawing's column is a picture, not
   ordered by. A row to check has the warning sign before its numbers,
   wherever it stands, and why only while the pointer rests on the sign: a
   number the PDF sets under two different structures, a number whose

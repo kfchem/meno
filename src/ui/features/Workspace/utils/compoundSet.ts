@@ -36,6 +36,7 @@ import type { Box } from "../../../../lib/pdf/figures";
 import type { CompoundSource, Model } from "../store/types";
 import { marksBetween, wordAt, type PageText } from "../../../../lib/pdf/text";
 import type { LabelPlace } from "./compoundIndex";
+import { downAndAcross } from "./downAndAcross";
 import { filledIn } from "./filledMarks";
 import { mentionAt } from "./compoundMentions";
 import { familyOf, isVariableLabel } from "./pageStructures";
@@ -274,29 +275,30 @@ export function rowNumberKey(sources: readonly CompoundSource[]): string | null 
 }
 
 /**
- * A row's place in its PDF as its rows are put in order by where they are
- * drawn: the first page that draws it, then where on that page - top down,
- * then left to right, to a tenth of a point - as one number to order by;
- * none where no source names a place. Of several PDFs (`pdfs`, in their
- * order), the first PDF's places before the next's.
+ * Where each of `rows`, by its sources, comes in the PDF's order: by the first of its places there - by page, then down and across it
+ * (./downAndAcross) -, those of one place alike; none for one no source of which names a place. Of several PDFs (`pdfs`, in their order),
+ * the first PDF's places before the next's.
  */
-export function rowPlaceKey(sources: readonly CompoundSource[], pdfs: readonly string[] = []): number | null {
-  let first: number | null = null;
-  for (const s of sources) {
-    const r = regionOf(s.at);
-    if (!r) continue;
-    const tenth = (v: number) => Math.min(99_999, Math.max(0, Math.round(v * 10)));
-    // (a PDF's place among them, its page and the place on it: each in a range of its own of one whole number)
-    const key = Math.min(89, Math.max(0, pdfs.indexOf(r.pdf))) * 1e14 + Math.min(r.page + 1, 9_999) * 1e10 + tenth(r.box[1]) * 1e5 + tenth(r.box[0]);
-    if (first == null || key < first) first = key;
+export function placesInPdf(rows: readonly (readonly CompoundSource[])[], pdfs: readonly string[] = []): (number | null)[] {
+  const at = new Map<string, { pdf: number; page: number; box: Readonly<Box> }>();
+  for (const s of rows.flat()) {
+    const r = at.has(s.at) ? null : regionOf(s.at);
+    if (r) at.set(s.at, { pdf: Math.max(0, pdfs.indexOf(r.pdf)), page: r.page, box: r.box });
   }
-  return first;
+  const all = [...at.values()];
+  const order = [...new Set(all.map((p) => p.pdf))].sort((a, b) => a - b).flatMap((k) => downAndAcross(all.filter((p) => p.pdf === k), (p) => p));
+  const nth = new Map(order.map((p, k) => [p, k]));
+  return rows.map((sources) => {
+    const its = sources.flatMap((s) => (at.has(s.at) ? [nth.get(at.get(s.at)!)!] : []));
+    return its.length ? Math.min(...its) : null;
+  });
 }
 
-/** Two rows, by their sources, in the PDF's order (`rowPlaceKey`) - those of one place, a family's drawn once, by their numbers; one in no place last. */
-export function byPlace(a: readonly CompoundSource[], b: readonly CompoundSource[], pdfs: readonly string[] = []): number {
-  const [p, q] = [rowPlaceKey(a, pdfs) ?? Infinity, rowPlaceKey(b, pdfs) ?? Infinity];
-  return p !== q ? (p < q ? -1 : 1) : naturally(rowNumberKey(a) ?? "", rowNumberKey(b) ?? "");
+/** `rows`, by their sources, in the PDF's order (`placesInPdf`), each by its place among them - those of one place, a family's drawn once, by their numbers; one in no place last. */
+export function inPdfOrder(rows: readonly (readonly CompoundSource[])[], pdfs: readonly string[] = []): number[] {
+  const place = placesInPdf(rows, pdfs).map((p) => p ?? Infinity);
+  const number = rows.map((r) => rowNumberKey(r) ?? "");
+  return rows.map((_, k) => k).sort((a, b) => (place[a] !== place[b] ? (place[a] < place[b] ? -1 : 1) : naturally(number[a], number[b]) || a - b));
 }
 
 /** Pages as a row says them: "p. 3", "p. 3 · also p. 7, p. 12". */
