@@ -30,7 +30,7 @@ const DRAWN: PictureDrawn = { width: px(184), height: px(200), bond: 14.4, lette
 type Handlers = { onClick: (e: unknown) => void; onChange: (e: unknown) => void; onKeyDown: (e: unknown) => void; disabled?: boolean };
 const props = (el: FakeNode) => Object.entries(el).find(([k]) => k.startsWith("__reactProps$"))![1] as Handlers;
 
-async function card(ownWidth?: string) {
+async function card(ownWidth?: string, drawn: PictureDrawn = DRAWN, from = "png") {
   const measured: string[] = [];
   const exported: [string, OptionValues][] = [];
   const at = container();
@@ -41,14 +41,14 @@ async function card(ownWidth?: string) {
     root.render(
       <ExportCard
         writers={Object.values(WRITERS)}
-        from="png"
+        from={from}
         what={{ solid: false, reaction: false, drawn: true }}
         selected={[]}
         known={() => ({})}
         skeletons={() => 0}
         bare={() => null}
         ownWidth={ownWidth}
-        measure={async (id) => (measured.push(id), DRAWN)}
+        measure={async (id) => (measured.push(id), drawn)}
         onExport={(w, values) => exported.push([w.id, values])}
         onCancel={() => {}}
       />,
@@ -135,4 +135,11 @@ it("says a column of the page's own width, with none to choose, and writes at it
   expect(c.row("Resolution")).toMatch(/^Resolution: /);
   await c.press("Export…");
   expect(c.exported[0][1].width).toBe("drawn");
+});
+
+it("says the typefaces an SVG only names, of a column of the page as of any drawing", async () => {
+  const line = "The SVG only names Didot: on a computer without it, its words are drawn in another typeface.";
+  expect((await card(undefined, { ...DRAWN, named: ["Didot"] }, "svg")).said()).toContain(line);
+  expect((await card("84 mm", { ...DRAWN, named: ["Didot"] }, "svg")).said()).toContain(line);
+  expect((await card("84 mm", { ...DRAWN, named: ["Didot"] })).said()).not.toContain(line);
 });
