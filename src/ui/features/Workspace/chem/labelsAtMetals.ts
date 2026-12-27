@@ -271,13 +271,15 @@ function staysDrawn(m: Model, at: number): boolean {
 
 /**
  * Metal `at` with the ligands that may be turned about it: those bound by one atom, to it alone, with nothing of them drawn in space; and the
- * donors of a chelate with a methyl or the like on them, that may be turned about its donor. None at a metal drawn in space, or with a wedge
- * on it, or of six donors. Four donors that are each a ligand of its own stand as an X or a cross for their own sake
+ * donors of a chelate with a methyl or the like on them, or a Ph by its name, that may be turned about its donor. None at a metal drawn in
+ * space, or with a wedge on it. Of six donors none is turned about the metal or set out from it, on the three lines they stand on; what is
+ * on a chelate's donor is still turned about that, and the metal set out from the chelate (`chelatesOf`), as from the dppp whose Ph stood
+ * on a Cl. Four donors that are each a ligand of its own stand as an X or a cross for their own sake
  * (docs/LAYOUT-2D.md, *At an atom in no ring*): what is on one of them is turned about it, and no donor about the metal (`stands`).
  */
 function hubsRound(m: Model, next: readonly (readonly number[])[], ligand: readonly number[], metals: ReadonlySet<number>, at: number): Hub[] {
   const donors = next[at];
-  if (staysDrawn(m, at) || donors.length > 5) return [];
+  if (staysDrawn(m, at)) return [];
   const stands = donors.length > 3 && new Set(donors.map((d) => ligand[d])).size === donors.length;
   const turned = donors.flatMap((by) => {
     const atoms = new Set(ligand.flatMap((l, a) => (l === ligand[by] ? [a] : [])));
@@ -286,7 +288,8 @@ function hubsRound(m: Model, next: readonly (readonly number[])[], ligand: reado
   });
   const held = donors.filter((d) => m.atoms[d].z == null && !metals.has(d) && donors.some((o) => o !== d && ligand[o] === ligand[d]));
   const ends = held.map((d) => ({ at: d, next: next[d], metal: false, turned: next[d].filter((a) => next[a].length === 1 && m.atoms[a].z == null).map((a) => ({ by: a, atoms: new Set([a]) })) }));
-  return [{ at, next: donors, metal: true, stands, turned: turned.sort((p, q) => p.atoms.size - q.atoms.size) }, ...ends.filter((h) => h.turned.length)];
+  const about = donors.length > 5 ? [] : [{ at, next: donors, metal: true, stands, turned: turned.sort((p, q) => p.atoms.size - q.atoms.size) }];
+  return [...about, ...ends.filter((h) => h.turned.length)];
 }
 
 /** The chelates of metal `at` that it may be set out from, each its donors and all that hangs on the metal but the chelate - the metal too -: none that another way joins to the rest, nor one with a part drawn in space or bound by a ring's face. */

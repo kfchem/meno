@@ -92,6 +92,25 @@ describe("the labels round a metal", () => {
     }
   }, 60_000);
 
+  // (six donors: the two Cl on the upright line of RuCl2(dppp)2 ran into a Ph of the dppp on their right, above and below)
+  it("are clear at a metal of six donors too, set out from its chelate, and the donors across from each other stay: RuCl2(dppp)2", async () => {
+    const m = await put("RuCl2(dppp)2");
+    expect(inEveryStyle(m)).toEqual(NOWHERE);
+    const ru = m.atoms.find((x) => isMetal(readAs(x)))!;
+    const donors = m.bonds.flatMap((x) => (x.a === ru.id ? [x.b] : x.b === ru.id ? [x.a] : [])).map((id) => m.atoms.find((x) => x.id === id)!);
+    expect(donors.map((d) => d.el).sort()).toEqual(["Cl", "Cl", "P", "P", "P", "P"]);
+    const way = (d: Atom) => (Math.atan2(d.y - ru.y, d.x - ru.x) * 180) / Math.PI;
+    // (each has one across from it, to a few degrees, a Cl a Cl and a P a P)
+    for (const d of donors) {
+      const across = donors.filter((o) => o !== d && Math.abs(((way(o) - way(d) + 540) % 360) - 180) > 170);
+      expect(across.map((o) => o.el)).toEqual([d.el]);
+    }
+    const now = await cleaned(m);
+    expect(inEveryStyle(now)).toEqual(NOWHERE);
+    expect(smilesToCopy(labelsDrawnOut(now)).smiles).toBe(smilesToCopy(labelsDrawnOut(m)).smiles);
+    expect(await cleaned(now)).toEqual(now);
+  }, 60_000);
+
   // (the mesylate is moved a little way round, away from the NH2, and read from its O: OMs, not MsO)
   it("are those a chemist writes: PPh3 Pd G3's mesylate is OMs beside the NH2", async () => {
     const m = await cleaned(await put("PPh3 Pd G3"));

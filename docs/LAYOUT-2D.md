@@ -3791,10 +3791,14 @@ writes them where a placement has the groups (`namesStanding`).
     again from there.
   - Not turned or set out: a chelate, a ligand held by a ring's face
     elsewhere too (dppf), and any ligand of a metal drawn in space, with a
-    wedge on it, or of six donors. Four donors that are each a ligand of
-    its own stand as an X or a cross, and stay there: what is on one of
-    them is turned about it, as the C(CH3)(CF3)2 on an O of Schrock's
-    catalyst is, whose F stood right after the NDipp. A bond that says
+    wedge on it, or of six donors. At a metal of six donors what is on a
+    chelate's donor is still turned about that donor, and the metal still
+    set out from such a chelate: in RuCl2(dppp)2 the two upright Cl ran
+    into a Ph of the dppp on their right, above and below, and the ruthenium
+    stands 0.2 of a bond further from that dppp for it. Four donors that
+    are each a ligand of its own stand as an X or a cross, and stay there:
+    what is on one of them is turned about it, as the C(CH3)(CF3)2 on an O
+    of Schrock's catalyst is, whose F stood right after the NDipp. A bond that says
     nothing of a wedge, as those read from a SMILES do, has none, so a
     complex pasted is cleared as the one put down by its name is. Two
     ligands' labels on each other are cleared where neither is the metal's

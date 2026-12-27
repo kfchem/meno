@@ -51,8 +51,6 @@ describe("the complexes kept", () => {
   it("lie on themselves nowhere, but these, which no name mends", async () => {
     const lying = [...(await complexesKept()).values()].flatMap((k) => (liesOnItself(unpacked(k)).length ? [k.name] : []));
     const complexes = ["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"];
-    // (two chlorides whose letters stand against the Ph beside them, its eight phenyls by name already)
-    complexes.push("RuCl2(dppp)2");
     // (a cage's bonds seen one behind another, and two phosphines whose alkyls and isopropyls have no room beside each other)
     const others = ["Selectfluor", "(S)-CBS", "(R)-CBS", "tBuBrettPhos", "AdBrettPhos"];
     expect(lying.sort()).toEqual([...complexes, ...others].sort());
