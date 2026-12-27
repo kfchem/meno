@@ -29,7 +29,7 @@ function over(x0: number, y0: number, x1: number, y1: number, cover = 0) {
 
 describe("Export's card over the page", () => {
   it("stands beside what is written, over none of it: at its right, at its left, under it, over it", () => {
-    for (const thing of [[100, 100, 400, 600], [500, 100, 950, 600], [250, 20, 750, 200], [250, 500, 750, 690]] as const) {
+    for (const thing of [[100, 100, 400, 600], [500, 100, 950, 600], [250, 20, 750, 200], [250, 500, 750, 690]] as [number, number, number, number][]) {
       const { at, covers } = over(...thing);
       expect(at).toBeDefined();
       expect(covers).toBe(false);
