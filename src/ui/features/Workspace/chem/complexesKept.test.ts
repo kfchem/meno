@@ -12,6 +12,7 @@ import { complexesKept, complexKey, lettersTakeMore, packed, unpacked, type Kept
 import { labelsDrawnOut } from "./identityOf";
 import * as layOut from "./layOut";
 import { liesOnItself } from "./namedWhereCrossed";
+import { measured } from "../../../../testing/timeouts";
 
 /** What to do where one is not as it would be drawn now. */
 const RUN = "drawn otherwise now: run `npm run complexes` (about three minutes; ONLY=<part of a name> before it draws those alone), and look at what changed";
@@ -112,7 +113,7 @@ describe("a complex put down by its name", () => {
     const [here, there] = [await namedArriving("Pd(dppf)2", MENO), await namedArriving("Pd(dppf)2", large)];
     expect(names(there)).toBe(8);
     expect(there.atoms.some((a, i) => Math.hypot(a.x - here.atoms[i].x, a.y - here.atoms[i].y) > 0.1)).toBe(true);
-  }, 60000);
+  }, measured(6800));
 
   it("is as it was made in each of Meno's styles, and laid out once more where a style's letters take more room", async () => {
     const made = await namedArriving("PPh3 Pd G3", MENO);
