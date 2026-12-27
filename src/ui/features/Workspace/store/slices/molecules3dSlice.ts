@@ -18,18 +18,19 @@ import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
 import { keepBack, nextFrame, sayKeptBack } from "../keptBack";
 import { moveDropped, moveFrame, settledAfter } from "../moveSettled";
-import { firstTurn } from "../../utils/firstTurn";
+import { firstTurn, frameUntold } from "../../utils/firstTurn";
+import { lowestFrame } from "../../utils/barsAbove";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
 import { resultKey } from "../../../../../lib/calc/results";
 import { gridPlaces, middleOf, shownOf, stackMembers, stacksKeptWhole } from "../../utils/stacks";
 import { fitResultSets } from "../../workflow/run";
-import { heldViewId, shownIn } from "../../workflow/heldView";
+import { heldAt, heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
 import { conversationRooms, freePlace, offCycles, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
-import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
+import { joinable, joined, notOneCompound } from "../../utils/asConformers";
 import { asSuperposed, besideFirst, laidWith, wholesOf } from "../../utils/superposition3d";
 import { NOT_WORKED_OUT, notLaidWords } from "../../utils/superposedSaid";
 import { superposedOff } from "../../utils/superposeOff";
@@ -777,15 +778,20 @@ function chosenStill(c: NonNullable<EditorState["chosen3d"]>, was: Molecule3D | 
  * an undo, a deletion or a file opened afresh takes the others away - their
  * turn, their frame, their place in the selection, their atoms and bonds
  * selected and the hover. One brought back as it was let go is turned, and shows the
- * frame, as it did.
+ * frame, as it did; the view of one a large result set holds (workflow/heldView) keeps its own while the set holds that molecule
+ * there; a conformer set new on the page - whatever put it there - shows its lowest (utils/firstTurn `frameUntold`).
  */
-export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<EditorState> {
+export function heldOf(prev: EditorState, molecules: Molecule3D[], sets: EditorState["sets"] = prev.sets): Partial<EditorState> {
   const by = new Map(molecules.map((m) => [m.id, m]));
+  const viewStays = (id: number) => {
+    const held = heldAt(prev.sets, id);
+    return held != null && held === heldAt(sets, id);
+  };
   const keep = <T,>(r: Record<number, T>) => {
     const out: Record<number, T> = {};
     let same = true;
     for (const k of Object.keys(r)) {
-      if (by.has(Number(k))) out[Number(k)] = r[Number(k)];
+      if (by.has(Number(k)) || viewStays(Number(k))) out[Number(k)] = r[Number(k)];
       else same = false;
     }
     return same ? r : out;
@@ -803,7 +809,8 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<Edit
   for (const m of molecules) {
     const seen = had.has(m.id) ? undefined : seenAsLetGo.get(inDocument(m));
     if (seen?.turn) turns3d = { ...turns3d, [m.id]: seen.turn };
-    if (seen?.frame != null) frames3d = { ...frames3d, [m.id]: seen.frame };
+    const frame = had.has(m.id) ? undefined : seen ? seen.frame : frameUntold(m) || undefined;
+    if (frame != null) frames3d = { ...frames3d, [m.id]: frame };
     if (seen?.overlay) overlay3d = { ...overlay3d, [m.id]: true };
     if (seen?.byShare) overlayByShare3d = { ...overlayByShare3d, [m.id]: true };
   }

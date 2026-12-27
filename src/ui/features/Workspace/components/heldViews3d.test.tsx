@@ -114,7 +114,7 @@ async function page(n: number, make: (k: number) => Omit<Molecule3D, "id" | "at"
     );
   });
   mounted.push(() => act(async () => void root.unmount()));
-  return { store, st: () => store.getState(), set: store.getState().sets[0] };
+  return { doc, store, st: () => store.getState(), set: store.getState().sets[0] };
 }
 
 describe("the molecules of a large result set, on a page", () => {
@@ -155,6 +155,25 @@ describe("the molecules of a large result set, on a page", () => {
     await act(async () => (lastOf(drawn.chips).onShow as (k: number) => void)(500));
     expect(drawn.molecules.length).toBe(before);
     expect(st().heldShown[set.id]).toBe(2);
+  });
+
+  it("show each conformer set at its lowest, and at the one picked, whatever is done to the page after", async () => {
+    const set3 = (k: number): Omit<Molecule3D, "id" | "at"> => ({ ...water(k), frames: [1, 2].map((f) => [0, 0, f, 0.76, 0.59, f, -0.76, 0.59, f]), energies: [-76, -76.002, -76.001], numbers: [1, 2, 3], conformerSet: true });
+    const { doc, st, set } = await page(LARGE_SET + 1, set3, "conformers");
+    const seen = () => lastOf(drawn.molecules).frame;
+    expect(seen()).toBe(1);
+    for (const picked of [2, 0]) {
+      await act(async () => (lastOf(drawn.molecules).onFrame as (f: number) => void)(picked));
+      expect(seen()).toBe(picked);
+      await act(async () => void st().addCaption(`picked ${picked}`, 90, picked));
+      expect(st().captions).toHaveLength(picked ? 1 : 2);
+      expect(st().frames3d[heldViewId(set.id, 0)]).toBe(picked);
+    }
+    // (the step run again, the set holding other molecules: at the lowest of what it holds now)
+    const again = Array.from({ length: LARGE_SET + 1 }, (_, k) => ({ ...set3(k), energies: [-76, -76.001, -76.002] }));
+    await act(async () => void doc.edit("run again", (d) => placeResults(d, d.steps![0], { molecules: again, rest: [], holds: "conformers" }, { extentOf })));
+    expect(st().sets[0].id).toBe(set.id);
+    expect(seen()).toBe(2);
   });
 
   it("show a conformer set's molecule with its own frames chip hanging under the stack chip, and the compound's letter in the stack's", async () => {

@@ -850,10 +850,10 @@ export function laidOver(
  * turn* gives back (utils/firstTurn): one tied to a drawing as its drawing lies, any other along its principal axes in
  * the frame it is first shown at. Only the view is turned; its coordinates are as the step gave them.
  */
-export const firstSeen = (m: Pick<Molecule3D, "atoms" | "frames" | "path" | "entryFrames" | "drawnFrom">): Turn3D | undefined => firstTurn(m);
+export const firstSeen = (m: Parameters<typeof firstTurn>[0]): Turn3D | undefined => firstTurn(m);
 
 /** Each of `molecules` turned as `turns` says (`laidOver`, `viewKept`), and where that says nothing, as it is first seen (`firstSeen`). */
-export const seenAs = (molecules: readonly Pick<Molecule3D, "atoms" | "frames" | "path" | "entryFrames" | "drawnFrom">[], turns?: readonly (Turn3D | undefined)[]): (Turn3D | undefined)[] =>
+export const seenAs = (molecules: readonly Parameters<typeof firstTurn>[0][], turns?: readonly (Turn3D | undefined)[]): (Turn3D | undefined)[] =>
   molecules.map((m, i) => turns?.[i] ?? firstSeen(m));
 
 /** How near, in angstroms, a result's atoms are to an entry's to be where they were: a step that passed it through, not one that moved it. */
@@ -877,7 +877,7 @@ export function viewKept(
 
 /** `viewKept`, and each molecule no entry has the atoms of - one a step moved or made - as it is first seen (`firstSeen`); one passed through seen as its source is, turned or not. */
 export function viewKeptOrFirst(
-  molecules: readonly Pick<Molecule3D, "atoms" | "frames" | "path" | "entryFrames" | "drawnFrom">[],
+  molecules: readonly Parameters<typeof firstTurn>[0][],
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
 ): (Turn3D | undefined)[] {

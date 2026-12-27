@@ -324,7 +324,7 @@ export function connectStoreToDocument(
         ...(change === "reset" ? { pageKey: crypto.randomUUID() } : {}),
         ...(appeared !== prev.appeared ? { appeared } : {}),
         ...(brought !== prev.brought ? { brought } : {}),
-        ...heldOf(prev, mirrored.molecules3d),
+        ...heldOf(prev, mirrored.molecules3d, mirrored.sets),
         // (a structure selected whole is so still, with what an edit, an undo or a redo - the person's or a conversation's - draws on it; not where a file is opened)
         sel: follow(prev.model, prev.sel, mirrored.model, change === "edit" || change === "travel"),
         selAnchor: prev.selAnchor != null && !mirrored.model.atoms.some((a) => a.id === prev.selAnchor) ? null : prev.selAnchor,

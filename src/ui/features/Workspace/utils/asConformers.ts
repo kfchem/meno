@@ -38,13 +38,6 @@ export function framesAlike(m: Framed): boolean {
 /** Whether *Frames are conformers* is offered on its menu: it has several frames, each alike (`framesAlike`). */
 export const conformersOffered = (m: Framed): boolean => (m.frames?.length ?? 0) > 0 && framesAlike(m);
 
-/** The frame of the lowest energy, where every frame has one; else none - the frame shown stays. */
-export function lowestFrame(m: Pick<Molecule3D, "frames" | "energies">): number | null {
-  const n = 1 + (m.frames?.length ?? 0);
-  if (m.energies?.length !== n || !m.energies.every(Number.isFinite)) return null;
-  return m.energies.reduce((lo, e, k) => (e < m.energies![lo] ? k : lo), 0);
-}
-
 /**
  * The same atoms in the same order: each atom the same element - and isotope - at the same place in the list, and the same
  * atoms bonded to each other, whatever the bonds' orders (lib/chem/atomOrder `inOneOrder`). Frames are joined atom by atom, so this is asked of molecules before

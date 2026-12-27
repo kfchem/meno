@@ -41,6 +41,7 @@ import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
 import { asSeen, bondsAt } from "./molecule3d";
+import { frameUntold } from "./firstTurn";
 import { imaginaryOf, readCalc, UNMARKED, type Unmarked } from "../../../../lib/calc/output";
 import { readWorkflow } from "../workflow/saved";
 import { partsBounds } from "../workflow/parts";
@@ -1099,6 +1100,8 @@ export function readCarried3D(given: unknown): Carried3D | null {
   if (failedRead === null || imaginaryRead === null) leftOut("frameMarks");
   const failed = marksUnread ? undefined : failedRead;
   const imaginary = marksUnread ? undefined : imaginaryRead;
+  // (a conformer set whose record says no frame shows its lowest, as at first: utils/firstTurn)
+  const shown = frame ?? (frameUntold({ conformerSet: m.conformerSet === true, frames, energies, failed, ...(marksUnread ? { marksUnread } : {}) }) || null);
   return {
     atoms: atoms as Carried3D["atoms"],
     bonds: bonds as Carried3D["bonds"],
@@ -1118,7 +1121,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(superposed ? { superposed } : {}),
     ...(m.shown === true ? { shown: true as const } : {}),
     ...(turn ? { turn } : {}),
-    ...(frame != null ? { frame } : {}),
+    ...(shown != null ? { frame: shown } : {}),
     ...(listOf(m.list) ? { list: listOf(m.list) } : {}),
     ...(drawnFrom ? { drawnFrom } : {}),
     ...(drawnFrom && typeof m.drawnAs === "string" ? { drawnAs: m.drawnAs } : {}),

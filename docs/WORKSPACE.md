@@ -1238,7 +1238,8 @@ Taken on 2026-10-13:
     is one molecule with its frames, their names and energies, and the
     mark.
   - Either way the set is as any conformer set: its lowest shown, where
-    every frame has an energy; shares where every frame has one; its
+    every frame that finished has an energy, until one is picked
+    (WORKFLOWS.md, *A conformer set shows its lowest*); shares where every frame has one; its
     conformers numbered. What was worked out of the molecules as wholes -
     a calculation's results, numbers, shares - is not carried into a
     joined set. No card, no setting; and nothing is said where every atom

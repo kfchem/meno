@@ -3322,16 +3322,30 @@ extent across, its next up, its least towards the viewer - in the frame
 it is first shown at, decided in one place (utils/firstTurn
 `firstFrame`) for a step's results and a file's molecules alike: the
 frame a file gives (a calculation's output shown at its last geometry);
-else an optimisation's path at its end, the geometry it converged on and
+else a conformer set at its lowest in energy (below), its frames sharing
+that one turn so that showing another never turns the view; else an
+optimisation's path at its end, the geometry it converged on and
 the frame on screen as its set lands; else one of a single entry among
-its frames at that entry; else its first frame - a conformer set's first
-entry, the one shown first, its frames sharing that one turn so that
-showing another never turns the view.
+its frames at that entry; else its first frame.
 So a bent three-atom molecule is seen bent and a planar one face-on, the
 same geometry is seen the same way in every card of a run, and *Reset
 turn* on a result just landed changes nothing. Only the view is turned;
 its coordinates are as the step gave them. One passed through from a source never turned is seen as
 that source is, unturned; so, for now, is one in a set held off the page.
+
+**A conformer set shows its lowest until one is picked**, whatever put it
+on the page - a search, *Remove duplicates*, *Rank*, *Filter*, *Energy
+window*, an optimisation of each, *Join as conformers*, a file - and
+wherever in the set it is: the step's order of the entries is not
+changed, so the chip may say 2 of 3 (utils/firstTurn `firstFrame`,
+utils/barsAbove `lowestFrame`; a set new on the page, molecules3dSlice
+`heldOf`). The lowest is of those that finished; where one that finished
+has no energy, or which finished is not known, the first is shown. A
+conformer picked - by the chip, the keys, a row of the set's table -
+stays, in the set it was picked in: through any edit, undone and redone,
+copied, saved and opened (a conformer set's record says its `frame`, 0
+too; one of an earlier version that says none shows the lowest). A
+set that shows its molecules one at a time does the same for each.
 
 - **By the view's turn**, not by turning the coordinates, which would
   part them from the output they were read from (its vibrations, the
