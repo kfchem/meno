@@ -219,8 +219,9 @@ describe("a picture on the page, in the page's SVG", () => {
     // (as it was before there was a width to ask for)
     expect(await p.exported(undefined, { width: "drawn", typedWidth: "50 mm" })).toBe(own);
     const made = await p.exported(undefined, { width: "typed", typedWidth: "50 mm" });
-    const size = (svg: string) => / width="([^"]+)" height="([^"]+)"/.exec(svg)!.slice(1).map(Number);
-    expect((size(made)[0] * 25.4) / 96).toBeCloseTo(50, 9);
+    // (its size in the file with its unit, in points, to a ten-thousandth)
+    const size = (svg: string) => / width="([\d.]+)pt" height="([\d.]+)pt"/.exec(svg)!.slice(1).map(Number);
+    expect((size(made)[0] * 25.4) / 72).toBeCloseTo(50, 4);
     expect(made.replace(/ width="[^"]+" height="[^"]+"/, "")).toBe(own.replace(/ width="[^"]+" height="[^"]+"/, ""));
   });
 
