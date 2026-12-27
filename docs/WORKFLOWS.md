@@ -539,8 +539,8 @@ the step's options do not keep sets it aside:
   a dot are two, and an adduct (BF3 and OEt2, BH3 and THF, CuBr and SMe2 with a
   dot) is two as well, set aside unless parts are kept. A formula of several
   metals written as one compound or one ion (Rh2(OAc)4, Al2Me6, Li4Me4, the
-  anion Al2Cl7) is one, a main-group metal's too: it does not say which ligands
-  hold the metals together, so their electrons are counted together. A salt is
+  anion Al2Cl7) is one, a main-group metal's too: where it does not say which
+  ligands hold the metals together, their electrons are counted together. A salt is
   told from such a compound by its cations, each a part: ions the formula is
   read as (K2CO3, LiAlH4); Na, K, Rb and Cs always, and Li bonded to no carbon
   and no pi ligand; and a metal of group 1 or 2 beside one of a later group

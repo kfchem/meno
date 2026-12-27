@@ -50,7 +50,8 @@ export function placedAbbreviation(
   laid?: Layout2D,
 ): AbbreviationStructure | null {
   const s = labelRead(label, waysOf(neighbour));
-  return s ? placedStructure(s, neighbour, bondLength, goesOn, laid) : null;
+  // (one compound of several metals whose formula does not say what holds them: words, never drawn as so many compounds)
+  return s && !s.untold ? placedStructure(s, neighbour, bondLength, goesOn, laid) : null;
 }
 
 /**

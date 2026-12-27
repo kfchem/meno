@@ -35,7 +35,7 @@ import { repeatState, unitsOnto } from "../../../../lib/chem/repeatCount";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { facesShown, onlyInRing } from "./facesDrawn";
 import { shapesOfDrawing } from "./shapesOfDrawing";
-import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, unplacedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { bondsFromRight } from "../../../../lib/layout/names";
@@ -367,7 +367,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
         ? null
         : before
           ? markedThen(placedByName(a.el, beside), before)
-          : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
+          : // (one of several metals that does not say what holds them is counted, though it is never drawn out: lib/chem/ligands `untold`)
+            (placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH) ?? unplacedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null)));
     // (a ligand bound face-on, its odd electron the one it shares with the metal, as a ring drawn there has it: none said of it)
     const bound = onMetal && named?.haptic?.length ? (a.abbrev ? named : { ...named, atoms: named.atoms.map(({ radical: _shared, ...x }) => x) }) : null;
     const s = bound ?? named;

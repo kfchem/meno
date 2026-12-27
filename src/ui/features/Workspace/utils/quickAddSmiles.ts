@@ -340,12 +340,15 @@ export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2
  * Add, in `style`: a complex's finished drawing, where that is kept
  * (chem/complexesKept); else as `namedDrawn` draws it, laid out off the
  * thread the page is drawn on, and a complex whose groups lie on something
- * so as one typed as a SMILES is (chem/cleanUp `complexPlaced`). Let go of
- * with `signal`.
+ * so as one typed as a SMILES is (chem/cleanUp `complexPlaced`). One
+ * compound of several metals whose formula does not say which ligands hold
+ * them together - Fe3(CO)12 - is put down as its words, with its formula
+ * known, never as so many compounds. Let go of with `signal`.
  */
 export async function namedArriving(label: string, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const s = labelRead(label, []);
-  if (!s) return namedDrawn(label);
+  // (one compound of several metals whose formula does not say what holds them is its words: lib/chem/ligands `untold`)
+  if (!s || s.untold) return namedDrawn(label);
   const kept = await complexKept(s, style, signal);
   return kept ?? complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal);
 }

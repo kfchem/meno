@@ -160,7 +160,10 @@ const NO_IDS: number[] = [];
 /** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows, on its bonds as they are drawn (BocN on the left of its bond). */
 function expandable(m: Model, id: number): boolean {
   const a = m.atoms.find((x) => x.id === id);
-  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a, standingBeside(m)(id))));
+  if (!a || a.abbrev || isElementSymbol(a.el)) return !!a?.abbrev;
+  // (one compound of several metals whose formula does not say what holds them is words: lib/chem/ligands `untold`)
+  const read = labelRead(a, standingBeside(m)(id));
+  return !!read && !read.untold;
 }
 import { nothingDeleted, useClipboardActions, useCopyingShown } from "./clipboardActions";
 import { layingLines, useLayingOut } from "./layingOut";
