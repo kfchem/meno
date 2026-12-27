@@ -4,7 +4,7 @@ import { act, useState } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
-import { tiedAfter, tiedTo, useTiedSaying } from "./tiedSaying";
+import { tiedAfter, tiedTo, useTiedSaying, stepWatched } from "./tiedSaying";
 import { NOTICE_MS } from "../../../notices";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -154,6 +154,39 @@ describe("the chemistry's line with a warning tied to a structure", () => {
     expect(out.shown).toBeNull();
     await act(async () => void doc.undo());
     expect(out.shown).toBe("Clean-up left C2H6 as drawn: made-up words.");
+  });
+
+  it("said of a step - a Clean-up, of what it left as drawn - goes as that step is undone, whatever is done then, and comes back with its redo", async () => {
+    const { doc, st, out, atoms } = await mounted();
+    const other = st().addAtom(9, 9, "O");
+    const words = "Clean-up left C2H6 as drawn: made-up words.";
+    const step = (label = "clean up") => doc.edit(label, (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === other ? { ...a, x: a.x + 1 } : a)) } }));
+    // (nothing made: said of no step)
+    await act(async () => void step());
+    expect(stepWatched(doc, "clean up")()).toEqual({});
+    const made = stepWatched(doc, "clean up");
+    await act(async () => void step());
+    expect(made()).toMatchObject({ of: { list: "atoms", id: other } });
+    await act(async () => out.sayAbout!(words, atoms, made()));
+    expect(out.shown).toBe(words);
+    // (an edit after it, of what it moved too, and that undone: still said)
+    await act(async () => void step());
+    expect(out.shown).toBe(words);
+    await act(async () => void doc.undo());
+    expect(out.shown).toBe(words);
+    await act(async () => void doc.undo());
+    expect(out.shown).toBeNull();
+    expect(out.about).toEqual([]);
+    await act(async () => void doc.redo());
+    expect(out.shown).toBe(words);
+    // (undone, and another thing done: it is not said again)
+    await act(async () => void doc.undo());
+    await act(async () => void step());
+    expect(out.shown).toBeNull();
+    // (another step on top: none of it)
+    const later = stepWatched(doc, "clean up");
+    await act(async () => void step("move"));
+    expect(later()).toEqual({});
   });
 
   it("a warning about a molecule in 3D goes as an undo takes the molecule away, comes back with the redo, and stays as the molecule is moved", async () => {

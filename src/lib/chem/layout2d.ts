@@ -684,10 +684,15 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
  * reads as the CO, CN or CNR it is, its atoms atoms still. (A carbon
  * bonded to no metal - an acylium's, a nitrile's - and one with a third
  * bond - a bridging carbonyl's - as ever.)
+ *
+ * So is a carbon with a charge at a triple bond's end - carbon monoxide's,
+ * an isocyanide's, a cyanide ion's -: three lines' bare ends with a minus
+ * over them are not read as an atom.
  */
 export function cumulatedShown(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   const doubles = atoms.map(() => 0);
   const all = atoms.map(() => 0);
+  const triple = atoms.map(() => false);
   const tripleToON = atoms.map(() => false);
   const toMetal = atoms.map(() => false);
   const metal = (el: string | undefined) => !!el && ELEMENTS.some((e) => e.symbol === el) && !notMetal.has(el);
@@ -696,11 +701,14 @@ export function cumulatedShown(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
     for (const [e, o] of [[b.a1, b.a2], [b.a2, b.a1]]) {
       all[e]++;
       if (b.order === 2) doubles[e]++;
+      if (b.order === 3) triple[e] = true;
       if (b.order === 3 && (atoms[o]?.el === "O" || atoms[o]?.el === "N")) tripleToON[e] = true;
       if (metal(atoms[o]?.el)) toMetal[e] = true;
     }
   }
-  return atoms.map((a, i) => (a.el === "C" && all[i] === 2 && (doubles[i] === 2 || (tripleToON[i] && toMetal[i])) ? { ...a, shown: true } : a));
+  const straight = (i: number) => all[i] === 2 && (doubles[i] === 2 || (tripleToON[i] && toMetal[i]));
+  const chargedEnd = (i: number) => all[i] === 1 && triple[i] && !!atoms[i].charge;
+  return atoms.map((a, i) => (a.el === "C" && (straight(i) || chargedEnd(i)) ? { ...a, shown: true } : a));
 }
 
 function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[], opts: Pick<LayoutOptions, "showCarbonLabels" | "showChargedCarbons">): Atom[] {

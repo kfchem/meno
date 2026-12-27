@@ -21,6 +21,7 @@ import BondsPick2D from "./BondsPick2D";
 import PushArrows2D from "./PushArrows2D";
 import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
+import { longPressMs } from "../longPress";
 import { heardOnMac } from "../../../../test/macCtrl";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -391,6 +392,33 @@ describe("Escape during a drag on an arrow's handles", () => {
     await act(async () => d.doc.undo());
     expect(d.doc.history().undoDepth).toBe(depth - 1);
     expect(d.st().relations[0].shape?.bend).not.toEqual(before.shape?.bend);
+  });
+
+  it("held still, takes hold of the arrow; clicked, selects it: an end is drawn out by a drag only", async () => {
+    const d = await drawn();
+    await d.light(true);
+    const was = d.st().relations;
+    for (const end of [d.from, d.to]) {
+      await act(async () => d.st().clearSel());
+      vi.useFakeTimers();
+      await d.pointer("onPointerMove", end);
+      await d.pointer("onPointerDown", end);
+      expect([...d.st().selPushes]).toEqual([]);
+      await act(async () => void vi.advanceTimersByTime(longPressMs() + 10));
+      vi.useRealTimers();
+      expect([...d.st().selPushes]).toEqual([was[0].id]);
+      await d.pointer("onPointerUp", end);
+      expect(d.st().panHold.active).toBe(false);
+    }
+    expect(d.st().relations).toBe(was);
+    // (dragged, it goes where it is let go: from the C-C bond onto the C beside it)
+    const c = d.st().model.atoms[1];
+    await d.pointer("onPointerMove", d.to);
+    await d.pointer("onPointerDown", d.to);
+    await act(async () => onWindow("pointermove", d.screen(c)));
+    await act(async () => onWindow("pointerup", d.screen(c)));
+    expect(d.st().relations[0]).toMatchObject({ ends: [was[0].ends[0], { atom: c.id }] });
+    expect(d.st().panHold.active).toBe(false);
   });
 
   it("lets an end's drag go: the end where it was, the release after it onto an atom nothing", async () => {

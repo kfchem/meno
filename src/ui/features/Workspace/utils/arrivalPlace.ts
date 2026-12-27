@@ -5,7 +5,7 @@ import type { QuickAddChoice } from "../QuickAdd";
 import type { Drawn, EditorState } from "../store/types";
 import { conversationRooms, outOfRooms } from "./conversationRooms";
 import type { Box } from "./extent";
-import { drawnFoot, roomInFrame, standing } from "./freePlace";
+import { drawnFoot, freeRoomFor, roomInFrame, standing } from "./freePlace";
 import { centredAt } from "./copyPaste";
 
 type Pt = { x: number; y: number };
@@ -69,8 +69,15 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
   return { ...s, ...outOfRooms(conversationRooms(st), { x0: -s.w / 2, y0: -s.h / 2, x1: s.w / 2, y1: s.h / 2 }, s) };
 }
 
-/** Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a conversation's frame it would lie in. `what`: what is pasted, a drawing or its box about the point it is put at, once it is known. */
-export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box): Pt {
-  const foot = !what ? about(1) : "x0" in what ? what : drawnFoot(centredAt(what, middle), middle, styleOf(st.docStyle));
-  return outOfRooms(conversationRooms(st), foot, middle);
+/**
+ * Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a
+ * conversation's frame it would lie in. `what`: what is pasted, a drawing or its box about the point it is put at, once it is known.
+ * A drawing goes over nothing that stands there: to the nearest free room, as a structure typed does (./freePlace `freeRoomFor`) - but
+ * one pasted `again`, a step on from the last (./copyPaste `pastePlace`), stays that step from it.
+ */
+export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box, again = false): Pt {
+  const style = styleOf(st.docStyle);
+  const drawing = what && !("x0" in what) ? drawnFoot(centredAt(what, middle), middle, style) : null;
+  if (drawing && !again) return freeRoomFor(st, drawing, middle, style);
+  return outOfRooms(conversationRooms(st), drawing ?? (what as Box | undefined) ?? about(1), middle);
 }

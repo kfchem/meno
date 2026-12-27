@@ -315,7 +315,7 @@ import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
-import { useFailedSaying, useTiedSaying } from "./utils/tiedSaying";
+import { stepWatched, useFailedSaying, useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
@@ -678,15 +678,17 @@ function WorkspaceContent({
       cleaningNow.current = true;
       setChemError(null);
       const shown = cleanedInView(store, camRef.current, domRef.current);
+      // (what it says is said of the step it makes, and goes as that is undone)
+      const made = stepWatched(documentOf(store), "clean up");
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
           //  chemist, nothing said; anything else, a failure)
-          if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms);
+          if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms, made());
           const said = failureSaid(e);
           // (of the structures asked, or of all that is drawn: gone with them)
           const { model } = store.getState();
-          if (said) sayAbout(said, aroundAtom == null ? model.atoms.map((a) => a.id) : [...(typeof aroundAtom === "number" ? [aroundAtom] : aroundAtom)].flatMap((a) => [...fragmentOf(model, a)]));
+          if (said) sayAbout(said, aroundAtom == null ? model.atoms.map((a) => a.id) : [...(typeof aroundAtom === "number" ? [aroundAtom] : aroundAtom)].flatMap((a) => [...fragmentOf(model, a)]), made());
         })
         .finally(() => {
           cleaningNow.current = false;

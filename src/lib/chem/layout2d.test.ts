@@ -2471,6 +2471,28 @@ describe("a carbon between two double bonds", () => {
     expect(shown[23], "Fe-CH=O").toBe(false);
     expect(shown.filter(Boolean)).toHaveLength(2);
   });
+
+  it("the C with a charge at a triple bond's end is written, its charge with it: carbon monoxide, an isocyanide, a cyanide ion", () => {
+    const L = 1.5;
+    /** Atoms in a line, each bonded to the next: the labels drawn, from the left. */
+    const written = (els: [el: string, charge?: number][], orders: number[]) => {
+      const atoms: Atom[] = els.map(([el, charge], i) => ({ id: i + 1, x: i * L, y: 0, el, ...(charge ? { charge } : {}) }));
+      const bonds: Bond[] = orders.map((order, i) => ({ a1: i, a2: i + 1, order, stereo: "none" }) as Bond);
+      return layoutMolecule(atoms, bonds, opts(), 40).texts.sort((a, b) => a.x - b.x).map((t) => t.text);
+    };
+    // (its charge over it, the bond to its right)
+    expect(written([["C", -1], ["O", 1]], [3])).toEqual(["C", "\u2212", "O+"]);
+    expect(written([["C", -1], ["N"]], [3])).toEqual(["C", "\u2212", "N"]);
+    expect(written([["C", -1], ["N", 1], ["C"]], [3, 1]).slice(0, 2)).toEqual(["C", "\u2212"]);
+    // (no charge on it, a second neighbour, or no triple bond: bare, as ever)
+    expect(written([["C"], ["N"]], [3])).toEqual(["N"]);
+    expect(written([["C"], ["C"], ["C"]], [3, 1])).toEqual([]);
+    expect(written([["C"], ["C"], ["O", 1]], [1, 3])).toEqual(["O+"]);
+    expect(written([["C", -1], ["C"], ["N"]], [1, 3])).toEqual(["\u2212", "N"]);
+    // (a bridging carbonyl's, its charges stated: three bonds)
+    const bridge: Atom[] = [{ id: 1, x: 0, y: 0, el: "Fe" }, { id: 2, x: L, y: 0.75, el: "C", charge: -1 }, { id: 3, x: 2 * L, y: 0, el: "Fe" }, { id: 4, x: L, y: 2.25, el: "O", charge: 1 }];
+    expect(cumulatedShown(bridge, [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }, { a1: 1, a2: 3, order: 3 }]).some((a) => a.shown)).toBe(false);
+  });
 });
 
 describe("where bonds crowd each other", () => {

@@ -1328,8 +1328,8 @@ function readStereo(given: unknown, atoms: number, bonds: number): Carried3D["st
 /** How far a paste asked for where the last one was goes on from it: down and to the right, by half a bond. */
 export const PASTE_STEP = NOMINAL_BOND_LENGTH / 2;
 
-/** The pastes asked for at one place, one after another: where, and how many. */
-export type PastesAt = { at: Pt; count: number };
+/** The pastes asked for at one place, one after another: where, how many, and how far off it the first was put, that place being taken (./arrivalPlace `unpointedPaste`). */
+export type PastesAt = { at: Pt; count: number; off?: Pt };
 
 /**
  * Where a paste lands, asked for at `at`: there - or, asked for where the
@@ -1341,7 +1341,8 @@ export type PastesAt = { at: Pt; count: number };
 export function pastePlace(last: PastesAt | null, at: Pt): { place: Pt; pastes: PastesAt } {
   const again = !!last && Math.abs(last.at.x - at.x) < 1e-9 && Math.abs(last.at.y - at.y) < 1e-9;
   const n = again ? last!.count : 0;
-  return { place: { x: at.x + n * PASTE_STEP, y: at.y - n * PASTE_STEP }, pastes: { at, count: n + 1 } };
+  const off = again ? last!.off : undefined;
+  return { place: { x: at.x + (off?.x ?? 0) + n * PASTE_STEP, y: at.y + (off?.y ?? 0) - n * PASTE_STEP }, pastes: { at, count: n + 1, ...(off ? { off } : {}) } };
 }
 
 /** `drawn` moved so that the middle of the box round it - its arrows and pluses too, and a workflow's sets and steps - is at `p`. */

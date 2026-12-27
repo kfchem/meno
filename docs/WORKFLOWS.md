@@ -5005,7 +5005,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   diaziridine whose two are both given: every bond of its ring is on one
   of them - its row says in *stereo in the drawing*
   ("stereo drawn, not written here"), and *Copy as SMILES*, a compound
-  set's table and a conversation's list say the same. The two SMILES are
+  set's table and a conversation's list say the same. A C=O whose O a metal is
+  bound to - a bridging acetate's - has no cis or trans, however it lies, so
+  none is said to be left out (`oxygenOnMetals`). The two SMILES are
   never mixed in one column, and two enantiomers never read alike
   unsaid.
   Then its state - "finished", "failed: <why>", or "edited

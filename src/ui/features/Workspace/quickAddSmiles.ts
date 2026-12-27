@@ -9,6 +9,7 @@ import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
 import { plainlyNoSmiles } from "./utils/looksLikeSmiles";
 import { noCompoundSaid, readsAsName } from "./utils/readsAsName";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
+import { formulaNotReadSaid } from "../../../lib/chem/formulaNotRead";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
 
@@ -30,6 +31,9 @@ export async function readSmiles(smiles: string, onSmiles: (smiles: string) => P
     return null;
   } catch (err) {
     const said = notDrawnSaid(err, where, plugin);
+    // (a complex's formula is no SMILES with a slip in it: what of it is not read, said of the formula)
+    const formula = err instanceof SmilesNotRead && where === "SMILES" ? formulaNotReadSaid(smiles) : null;
+    if (formula) return { ...said, error: formula.said, ...(formula.place ? { place: formula.place } : {}) };
     if (err instanceof SmilesNotRead && where === "SMILES" && (plainlyNoSmiles(smiles) || readsAsName(smiles))) return { ...said, error: noCompoundSaid(smiles) };
     return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
@@ -203,7 +207,10 @@ function structureReadings(text: string, named: boolean, typed?: GroupTyped): Fi
   const inRing = () => typed?.inRing?.() ?? false;
   const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > letters.length, inRing) : null;
   if (!read || !typed) return { readings: molecules, group: null, refused: null, ...(problem ? { beside: { head: text.trim(), headIsFormula: false, why: problem } } : {}) };
-  if ("problem" in read) return { readings: [], group: null, refused: { head: "SMILES", headIsFormula: false, why: read.problem } };
+  if ("problem" in read) {
+    const formula = formulaNotReadSaid(text);
+    return { readings: [], group: null, refused: { head: formula ? "Formula" : "SMILES", headIsFormula: false, why: formula?.said ?? read.problem } };
+  }
   const refused = refusedAs(read, typed);
   if (refused) return { readings: [], group: read, refused };
   const spiro = spiroBeside(read, typed.on, inRing);

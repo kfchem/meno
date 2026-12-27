@@ -882,6 +882,18 @@ electron-pushing arrow's line and a wire. A handle's drag is its own, selected
 or not: a corner, an arrow's end or middle, a table's column edge
 (`components/selectionDraggedByEach.test`).
 
+**A grip that lies on its thing takes a drag only.** A click there, a click
+with Ctrl or ⌘, a right-click and a long press are the thing's, as anywhere
+else on it, and nothing of the thing changes until the pointer has gone as far
+as a drag does (`MOV_PX`): every handle of a reaction arrow - so a click on its
+very middle chooses it -, an electron-pushing arrow's ends and middle, an
+orbital's tip, the edges of words, and the edge of a table's column, whose
+second click lets the column fit. The press is the thing's own, handed the
+grip's drag (`startMove`'s `grip` in `components/Arrows2D`, `onDown`'s in
+`components/Captions2D`, `handle` in `utils/pressSelects`), so the two cannot
+come apart (`components/gripPresses.test`). The corners of a shape, a picture
+or a slide and a cycle's handles show only where it is selected already.
+
 **Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
 space draws a box beside them, as it does with none written; a drag with no key
 held moves the view.
@@ -1515,7 +1527,9 @@ It is drawn out, its atoms and bonds, never left as a label (document
   nothing to press, says what was read and why it cannot go - an atom with
   no room, *methoxy · C has no room for another bond*; a group that is no
   ring on a bond; a SMILES with a "*" that cannot be read,
-  *SMILES · The SMILES cannot be read: ...*. Enter then draws nothing, no
+  *SMILES · The SMILES cannot be read: ...* - not a complex's formula with
+  Cp* in it, which is the compound, or says what of it is not read
+  (*Quick Add*). Enter then draws nothing, no
   name is looked up for it, and the field stays to be typed again.
 - Nothing is said after it is drawn: the group drawn is what it did.
 - A group drawn out by the field is the same atoms and bonds as one drawn
@@ -1719,8 +1733,15 @@ on an atom that keeps no configuration ("an N of three neighbours keeps no
 configuration of its own"). A text that is a name with a slip in it more
 than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
 `utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
-by the name “benzaldehide”." - and nothing in it is selected; so is one
-pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but one
+by the name “benzaldehide”." - and nothing in it is selected. Nor is a
+complex's formula a SMILES with a slip in it: its parts are read in any
+order - [Cp*RhCl2]2, [RhCp*Cl2]2, [RhCl2Cp*]2 -, the star of Cp* being no
+place to join a group at, and of one that is not read the field says which
+part is not ("Meno does not read “Xq” in this formula."), or, where each part is, that it has no compound of them together
+(`lib/chem/formulaNotRead`). A formula is told by a metal with more than
+itself round it, written with counts or in brackets, no bond of a SMILES nor
+an atom in brackets of its own in it. Each is said the same when
+pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but a name
 the dictionary has, which is drawn, or set as words (*Copy, cut and paste*),
 and one that is a word of a scheme's conditions - reflux, overnight, then,
 workup, work-up -, which is set as words (`lib/chem/conditionWords`, the one
@@ -1817,7 +1838,9 @@ field, and what it reads a text as, are the same.
 
 - *Over an arrow* - the one selected alone, or, with nothing selected and
   no atom or bond under the pointer, the one the pointer is on, read as the
-  field opens (`arrowAimed`, `quickAdd.arrow`) - any text is that arrow's
+  field opens (`arrowAimed`, `quickAdd.arrow`), or the one double-clicked,
+  where Quick Add opens as it does on empty space (`clickedOn`,
+  components/Arrows2D) - any text is that arrow's
   words, offered as *Text over the arrow*: "(5 mol%), 80 C", which nothing
   else is, alone; and before what else a text is, K2CO3, THF, DMF or
   toluene, whose structure is the row under it, taken with the down arrow
@@ -1995,9 +2018,12 @@ has none, the services are asked as they are without it. The row says so:
 none is said only where nothing was found anywhere; a failure of its own
 is said, and the services asked all the same - as they are where it is
 taken away while the field is open. The
-rows stand on one line, always: where they do not fit, the typed text in
-the lookup's quotes is shortened first, with an ellipsis, the words about it
-whole, and a reading only after that. Nothing
+rows stand on one line, always, and the card is made as wide as their words,
+eased, as far as the canvas goes (utils/readingsWide): each is read whole. Of
+a long text typed, a part alone is kept in the lookup's quotes, with an
+ellipsis, the words about it whole; a reading is shortened only where the
+canvas ends. (The residues of one number, which may be many, are moved along
+in the card's own width.) Nothing
 goes out while typing: the name is sent only when that row is chosen, by
 Enter or a click, so that a name not yet published stays on the computer,
 and the requests come at a person's pace. The first time, the person is
@@ -2949,7 +2975,9 @@ V, as everywhere, and the same from the menus.
     without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing - or,
-  that being in a conversation's frame, just outside it), comes
+  that being in a conversation's frame, just outside it, and a structure
+  over nothing that stands there: at the nearest free place, as one typed
+  is, `unpointedPaste`), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,
@@ -3572,7 +3600,9 @@ All hover-based, as above.
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
   on a metal, M-C≡O, M-C≡N, M-C≡N-R, whose two bonds lie in one line:
-  written, the ligand reads as CO, CN or CNR, its atoms atoms still. An
+  written, the ligand reads as CO, CN or CNR, its atoms atoms still. So is a
+  carbon with a charge at a triple bond's end, its charge with it: carbon
+  monoxide's (C- and O+), an isocyanide's, a cyanide ion's. An
   alkyne's carbons, a nitrile's C, an acylium's (R-C≡O+, on no metal) and a
   bridging carbonyl's (three bonds) stay bare vertices.
 - **Labels typed in place** (the maintainer, 2026-10-10: no HTML box;
@@ -4174,10 +4204,19 @@ All hover-based, as above.
     labels nearer than a third of a bond), the smaller is moved aside by the
     least way that leaves it as far from everything as it stood, up to a
     bond's length, and the rest stay (`chem/keptClear`). It goes onto no
-    other structure, arrow or "+" of the page. The ions of a salt go as one;
+    other structure, arrow or "+" of the page. The ions of a salt go as one,
+    and so does what stands inside a ring, bonded to nothing of it, with the
+    ring's structure: a metal ion in the middle of a porphyrin, a K+ in a crown
+    ether, a guest in a larger ring. It stays where it stood against that ring
+    - nearer than half a bond to the middle of its N, O and S, in the middle;
+    further off, turned with the ring and as much further out as that is wider
+    (`chem/guestsKept`) -, whether it was asked about or not;
     what is tied to a structure's atoms - words, numbers, arrows - goes with
     it; and it is all the one undo step. Two that lay across each other
     before are let be, and so is a structure left as drawn: the other goes.
+    Two that only stood nearer than a third of a bond - a letter of the one by
+    a line of the other - are not put one over the other for that: they come to
+    lie as near as they stood, no nearer.
     Where some of many are left as drawn, one line over the canvas says how
     many ("Clean-up left 5 of 108 structures as drawn"); clicked, it opens
     in place and says each by its formula, and why (`components/AlertWords`).
@@ -5594,8 +5633,9 @@ All hover-based, as above.
     an electron-pushing arrow's.
   - **Corners**, any kind (the maintainer, 2026-10-12: corners anywhere,
     not curves): the arrow under the pointer shows a handle at each corner
-    and a smaller one in the middle of each stretch, which takes a press once
-    it is seen (nearly full: `SEEN`) - before, the press is the arrow's own. An
+    and a smaller one in the middle of each stretch, which takes a drag once
+    it is seen (nearly full: `SEEN`) - before, the drag is the arrow's own, and
+    a click always is. An
     arrow selected among other things shows none: a press on it anywhere moves
     the selection (`selectedAmong`). One dragged moves its
     corner, or makes one there - snapped to horizontal and vertical on the
@@ -6647,7 +6687,7 @@ All hover-based, as above.
     column where it is now - but never one narrower than its own longest word,
     which would break in itself: a first column *Entry* beside one of *Yield*
     keeps the width it is dragged to. One step a drag.
-    Double-clicked, the column is as wide as its cells again. So too while the table is typed
+    A click on it selects the table. Double-clicked, the column is as wide as its cells again. So too while the table is typed
     in, the caret staying where it is: the drag is a step of its own, undone
     once the typing has ended. The width is in
     the page's units, and goes with the letters as the style changes.
@@ -7187,7 +7227,9 @@ lipids each have their own way of being drawn, which it should know.
      deleted, or changed (an atom of them moved or changed, a bond at them
      added or taken away). An undo or a redo that brings them back as
      they were brings the words back with them; its X lets them go for
-     good (`utils/tiedSaying.ts`). So too what is said of a formula drawn
+     good (`utils/tiedSaying.ts`). They go, too, as the Clean-up they are
+     said of is undone, though what it left as drawn is as it was all along,
+     and come back with its redo (`stepWatched`). So too what is said of a formula drawn
      from 3D (chem/make3d `formulaSaid`), as that O=O does not say oxygen's
      two unpaired electrons: gone with the drawing as it is undone. A
      formula refused is said of the molecule in 3D it was asked of, and

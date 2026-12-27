@@ -7,6 +7,8 @@ import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { resolve } from "./chem/resolve";
+import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
+import { PASTE_STEP } from "./utils/copyPaste";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 
@@ -78,6 +80,7 @@ describe("text meant as a structure, pasted on empty paper", () => {
   it.each([
     ["a SMILES mistyped", "C1CC(C", "Paste failed: This SMILES could not be read: a ring is left open: 1 is opened and not closed."],
     ["a name of one word", "aspirin", "Paste failed: Meno has no compound by the name “aspirin”."],
+    ["a complex's formula with a part not read", "[Cp*RhXq2]2", "Paste failed: Meno does not read \u201cXq\u201d in this formula."],
     ["a name with a slip in it", "4-nitrobenzaldehide", "Paste failed: Meno has no compound by the name “4-nitrobenzaldehide”."],
     ["a SMILES with a slip in it", "CCQ", "Paste failed: This SMILES could not be read: Q is not an element."],
     ["an InChI", "InChI=1S/CH4/h1H4", "Paste failed: This SMILES could not be read: h is not an element."],
@@ -250,6 +253,40 @@ describe("cells copied as HTML beside their text, pasted on empty paper", () => 
     expect([many.captions, many.said]).toEqual([[], [tooManyCells(201, 10)]]);
     expect((await pasted("a\tb", html(`<table>${row.repeat(200)}</table>`))).captions).toHaveLength(1);
     expect(await pasted("\t", html("<table><tr><td>&nbsp;</td><td></td></tr></table>"))).toMatchObject({ captions: [], said: [NOTHING] });
+  });
+});
+
+describe("a structure pasted where another stands", () => {
+  type Page = Awaited<ReturnType<typeof pasted>>;
+  const paste = (p: Page, at: { x: number; y: number }, unpointed?: boolean) => act(async () => void (await p.clip.paste(at, unpointed)));
+  /** The structures drawn, each as its atoms, in the order they came: three atoms each. */
+  const each = (p: Page) => {
+    const { atoms } = p.doc.getState().model;
+    return atoms.flatMap((_, i) => (i % 3 ? [] : [atoms.slice(i, i + 3)]));
+  };
+  const middle = (of: { x: number; y: number }[]) => ({ x: (Math.min(...of.map((a) => a.x)) + Math.max(...of.map((a) => a.x))) / 2, y: (Math.min(...of.map((a) => a.y)) + Math.max(...of.map((a) => a.y))) / 2 });
+  const apart = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => Math.min(...a.flatMap((p) => b.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+
+  it("goes beside it with the pointer off the drawing, at the nearest free place to the view's middle; pasted again, a step on from there", async () => {
+    // (ethanol, in the middle of the view)
+    const p = await pasted("CCO");
+    await paste(p, { x: 3.2, y: 4 }, true);
+    const [first, second] = each(p);
+    expect(apart(first, second)).toBeGreaterThan(NOMINAL_BOND_LENGTH);
+    expect(Math.hypot(middle(second).x - 3.2, middle(second).y - 4)).toBeLessThan(5 * NOMINAL_BOND_LENGTH);
+    await paste(p, { x: 3.2, y: 4 }, true);
+    const third = each(p)[2];
+    expect(middle(third).x - middle(second).x).toBeCloseTo(PASTE_STEP, 6);
+    expect(middle(third).y - middle(second).y).toBeCloseTo(-PASTE_STEP, 6);
+    // (nothing there: the middle itself)
+    await paste(p, { x: 60, y: 40 }, true);
+    expect(middle(each(p)[3])).toEqual({ x: expect.closeTo(60, 6), y: expect.closeTo(40, 6) });
+  });
+
+  it("goes where the pointer is, over what is there too", async () => {
+    const p = await pasted("CCO");
+    await paste(p, { x: 3.2, y: 4 });
+    expect(middle(each(p)[1])).toEqual({ x: expect.closeTo(3.2, 6), y: expect.closeTo(4, 6) });
   });
 });
 

@@ -7,6 +7,7 @@
  */
 import { groupFormula, resolve, ringReading, RING_LEAST, RING_MOST, spiroReading, type Reading } from "../chem/resolve";
 import { wordNoFormula } from "../../../../lib/chem/compoundNames";
+import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { structureFormula, type GroupStructure } from "../../../../lib/chem/ligands";
 import { joinRefused, ringOnAtom, ringOnBond, ringThroughAtom, type RingJoined } from "./ringBySize";
 import { ringGraph } from "./ringsByHand";
@@ -53,7 +54,7 @@ export const RING_STEP = "draw ring";
  * spiro only where that atom is in a ring already (`inRing`: `inRingAlready`); else, on an atom, a group read as an R group is (chem/resolve, `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or at a point, the same but
  * an element's symbol, only where the text reads as no molecule (`others`): at a point, drawn whole, an H where its bond out was (Ph,
  * benzene), by its label and formula - a group's name is not the molecule's. Why a SMILES with a "*" cannot be read, wherever it is
- * typed (`problem`); none for any other text.
+ * typed (`problem`); none for any other text, nor for one that reads as a molecule all the same.
  */
 export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: () => boolean): GroupReading | { problem: string } | null {
   const ring = ringReading(text, on === "atom" ? "group" : "molecule");
@@ -62,7 +63,8 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   if (spiro) return spiro;
   const { readings, problem } = resolve(text, "group");
   const [r] = readings;
-  if (!r) return text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
+  // (a formula's star is Cp*'s - [Cp*RhCl2]2 -, no place to join: a molecule the text reads as is that)
+  if (!r) return !others && text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
   // (an element's symbol is a group only on an atom - C, methyl; alone it is a SMILES, read as before)
   if (on !== "atom" && (others || r.as === "element")) return null;
   // (nor is a word a group on its own, letter by letter - no, bath, some: lib/chem/compoundNames)
@@ -134,7 +136,7 @@ function spiroGrown(drawing: Model, atom: number, g: GroupReading & { as: "ring"
  */
 export function grow(drawing: Model, on: GrowOn, text: string): Grown {
   const read = groupRead(text, "atom" in on ? "atom" : "bond", false, () => inRingAlready(drawing, on));
-  if (read && "problem" in read) return { ok: false, why: read.problem };
+  if (read && "problem" in read) return { ok: false, why: formulaNotReadSaid(text)?.said ?? read.problem };
   if (!read) return { ok: false, why: noGroupSaid(text) };
   // (one of two, and nobody here to choose: asked for)
   const { asks } = resolve(text, "group");

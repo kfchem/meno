@@ -2,7 +2,8 @@
  * Structures cleaned up together kept off one another (docs/EDITOR-2D.md, *Clean up*): each is laid out about its own middle, so that a
  * long one that stood at a slant between its neighbours comes to lie level - across them. Where two that did not touch before would touch
  * after, one of them is moved aside, the smaller, by the least way that leaves it clear of all there is: as far off each as it stood
- * before, up to a bond. The rest stay about their middles, and what touched before may touch after.
+ * before, up to a bond. The rest stay about their middles, and what touched before may touch after - but lie across the other only where
+ * it did: two that stood near, a letter of the one by a line of the other, are not put one over the other for that.
  */
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { centreOf, magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
@@ -15,6 +16,8 @@ type Pt = { x: number; y: number };
 
 /** Two structures touch where a line or a label of the one is nearer than this to one of the other. */
 export const TOUCH = L / 3;
+/** ... and lie on each other where it is nearer than this. */
+const ON = L / 10;
 /** How far off its neighbours, at most, one moved aside is set: a bond. */
 export const CLEAR = L;
 /** The ways aside that are tried, evenly round, and how far apart the places tried along each are. */
@@ -24,14 +27,15 @@ const STEP = L / 2;
 /** What of a page a Clean-up was asked about: one structure, or a few that stand together (`ionsBeside`), as it was and as it would be; `stays`, not to be moved: left as drawn, or only a part of it cleaned up. */
 export type Stood = { was: readonly Model[]; now: readonly Model[]; stays?: boolean };
 
-/** What a structure's lines and labels take of the page: each a line, from and to, and the box round them all. */
-type Ink = { lines: Float64Array; x0: number; y0: number; x1: number; y1: number };
+/** What a structure's lines and labels take of the page: each a line, from and to - the first `bonds` numbers its bonds' and its lone atoms' -, and the box round them all. */
+type Ink = { lines: Float64Array; bonds: number; x0: number; y0: number; x1: number; y1: number };
 
 function inkOf(models: readonly Model[], style: DrawingStyle, frames?: readonly { c: Pt; k: number }[]): Ink {
-  const out: number[] = [];
+  const [bonds, labels]: number[][] = [[], []];
   models.forEach((m, i) => {
     const { c, k } = frames?.[i] ?? { c: { x: 0, y: 0 }, k: 1 };
-    const line = (x1: number, y1: number, x2: number, y2: number) => out.push(c.x + (x1 - c.x) * k, c.y + (y1 - c.y) * k, c.x + (x2 - c.x) * k, c.y + (y2 - c.y) * k);
+    let to = bonds;
+    const line = (x1: number, y1: number, x2: number, y2: number) => to.push(c.x + (x1 - c.x) * k, c.y + (y1 - c.y) * k, c.x + (x2 - c.x) * k, c.y + (y2 - c.y) * k);
     const at = new Map(m.atoms.map((a) => [a.id, a]));
     const bonded = new Set<number>();
     for (const b of m.bonds) {
@@ -42,6 +46,7 @@ function inkOf(models: readonly Model[], style: DrawingStyle, frames?: readonly 
     }
     for (const a of m.atoms) if (!bonded.has(a.id)) line(a.x, a.y, a.x, a.y);
     // (a label: its box's edges, and across it - what lies within it is near one of them)
+    to = labels;
     for (const b of labelBoxes(m, style)) {
       line(b.x0, b.y0, b.x1, b.y0);
       line(b.x0, b.y1, b.x1, b.y1);
@@ -51,11 +56,11 @@ function inkOf(models: readonly Model[], style: DrawingStyle, frames?: readonly 
       line(b.x0, b.y1, b.x1, b.y0);
     }
   });
-  return boxed(Float64Array.from(out));
+  return boxed(Float64Array.from([...bonds, ...labels]), bonds.length);
 }
 
-function boxed(lines: Float64Array): Ink {
-  const ink = { lines, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+function boxed(lines: Float64Array, bonds = lines.length): Ink {
+  const ink = { lines, bonds, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (let i = 0; i < lines.length; i += 2) {
     ink.x0 = Math.min(ink.x0, lines[i]);
     ink.x1 = Math.max(ink.x1, lines[i]);
@@ -97,6 +102,9 @@ function apart(a: Ink, b: Ink, most: number, by: Pt = { x: 0, y: 0 }): number {
   return Math.sqrt(least);
 }
 
+/** Whether a bond of `a` and one of `b` cross. */
+const crossed = (a: Ink, b: Ink) => apart(a, b, ON) === 0 && apart(boxed(a.lines.subarray(0, a.bonds)), boxed(b.lines.subarray(0, b.bonds)), ON) === 0;
+
 /** About where, and how many times as large as laid out, a structure is shown (lib/chem/magnified2d): the page's own atoms given at their true size. */
 const frameOf = (was: Model) => ({ c: centreOf(was.atoms), k: was.atoms.length ? magnifiedOfAtom(was.atoms[0]) : 1 });
 
@@ -124,21 +132,26 @@ export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Mo
     if (d === undefined) stood.set(key, (d = apart(was[i], was[j], CLEAR)));
     return d;
   };
-  /** Those that touch the `i`th now and did not. */
-  const across = (i: number) => cleaned.flatMap((_, j) => (j !== i && apart(now[i], now[j], TOUCH) < TOUCH && before(i, j) >= TOUCH ? [j] : []));
+  /** Whether the `i`th and the `j`th, `d` apart now, lie where they are not to: touching where they did not - or, near each other before, one on the other; their labels one on the other before, their bonds across. */
+  const amiss = (i: number, j: number, d: number): boolean => {
+    if (d >= TOUCH) return false;
+    const stoodOff = before(i, j);
+    return stoodOff >= TOUCH || (stoodOff >= ON ? d < ON : d === 0 && crossed(now[i], now[j]) && !crossed(was[i], was[j]));
+  };
+  const across = (i: number) => cleaned.some((_, j) => j !== i && amiss(i, j, apart(now[i], now[j], TOUCH)));
   // (the smaller is moved first, clear of all there is: the larger then has none across it, and stays)
   const order = cleaned.map((_, i) => i).sort((p, q) => now[p].lines.length - now[q].lines.length || q - p);
   let rest: Ink[] | null = null;
   for (const i of order) {
     yield;
-    if (cleaned[i].stays || !across(i).length) continue;
+    if (cleaned[i].stays || !across(i)) continue;
     rest ??= [...others.map((m) => inkOf([m], style, [frameOf(m)])), ...lines.map(([p, q]) => boxed(Float64Array.of(p.x, p.y, q.x, q.y)))];
-    // (each it is to keep off, and by how much: no more than it is off them as it lies, where they do not touch)
+    // (each it is to keep off, and by how much: as it stood off them, but no more than it is off them as it lies, where it lies well)
     const off = [
       ...cleaned.flatMap((_, j) => {
         if (j === i) return [];
         const d = apart(now[i], now[j], CLEAR);
-        return [{ ink: now[j], least: d < TOUCH ? (before(i, j) < TOUCH ? 0 : before(i, j)) : Math.min(d, before(i, j)) }];
+        return [{ ink: now[j], least: !amiss(i, j, d) ? Math.min(d, before(i, j)) : before(i, j) >= ON ? before(i, j) : TOUCH }];
       }),
       ...rest.map((ink) => ({ ink, least: Math.min(TOUCH, apart(now[i], ink, TOUCH)) })),
     ].filter((o) => o.least > 0);
@@ -168,7 +181,7 @@ export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Mo
     }
     if (!best) continue;
     const { by } = best;
-    now[i] = boxed(now[i].lines.map((v, k) => v + (k % 2 ? by.y : by.x)));
+    now[i] = boxed(now[i].lines.map((v, k) => v + (k % 2 ? by.y : by.x)), now[i].bonds);
     // (moved as it is shown; as it is laid out, by as much less as it is shown larger)
     const { k } = frames[i][0] ?? { k: 1 };
     out[i] = { x: by.x / k, y: by.y / k };

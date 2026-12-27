@@ -1,7 +1,7 @@
 import RoleOffer from "./RoleOffer";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { CalculationsGlyph } from "./workflow/icons";
@@ -16,6 +16,7 @@ import type { StepKind } from "./workflow/kinds";
 import type { QuickGroup } from "./workflow/offered";
 import { SHAPE_KINDS, SHAPE_NAMES, type ShapeKind } from "../../../lib/chem/shapes";
 import { togglesOn } from "./utils/press";
+import { readingsWide } from "./utils/readingsWide";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
@@ -519,7 +520,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -615,6 +616,7 @@ export default function QuickAdd({
  */
 function SmilesField({
   width,
+  widest,
   open,
   alone = false,
   seed,
@@ -632,6 +634,8 @@ function SmilesField({
   onWords,
 }: {
   width: number;
+  /** The widest it may be made for the words of what it reads as. */
+  widest: number;
   open: boolean;
   /** The card's field alone, no row over it: no rule above it. */
   alone?: boolean;
@@ -860,6 +864,9 @@ function SmilesField({
   useEffect(() => {
     if (error || needs) onWaits?.();
   }, [error, needs, onWaits]);
+  // (the row of what it reads as, wider than the card: the field made as wide as its words, eased, as far as the canvas goes)
+  const [words, setWords] = useState(0);
+  const wide = rows > 0 && !several ? Math.max(width, Math.min(words, widest)) : width;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
   const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
@@ -877,8 +884,8 @@ function SmilesField({
   };
   return (
     <form
-      className={alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"}
-      style={{ width }}
+      className={`${alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"} transition-[width] duration-200 ease-meno motion-reduce:transition-none`}
+      style={{ width: wide }}
       onSubmit={(e) => {
         e.preventDefault();
         enter();
@@ -927,6 +934,7 @@ function SmilesField({
           offered={offered}
           chosen={chosen}
           onChoose={setChoice}
+          onWide={setWords}
           lookup={
             lookable
               ? {
@@ -1121,11 +1129,14 @@ export function DrawAs({
   offered,
   chosen,
   onChoose,
+  onWide,
   lookup,
 }: {
   offered: readonly FieldReading[];
   chosen: FieldReading | undefined;
   onChoose: (i: number) => void;
+  /** How wide the row has to be for its words to be read whole, as they change (utils/readingsWide). */
+  onWide?: (px: number) => void;
   /** The text looked up as a name, last: what the row says (`typed`, the text typed, where the row says it), whether it is chosen, dimmed where it cannot go out; being looked up, since when, and what Stop does. */
   lookup?: { text: string; typed?: string; chosen: boolean; dim: boolean; since?: number; onStop?: () => void; onChoose: () => void };
 }) {
@@ -1138,6 +1149,9 @@ export function DrawAs({
     const on = line.current?.children[place];
     if (on instanceof HTMLElement) line.current!.scrollTo?.({ left: on.offsetLeft - line.current!.offsetLeft - (line.current!.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
   }, [place]);
+  useLayoutEffect(() => {
+    if (line.current) onWide?.(readingsWide(line.current));
+  }, [offered, lookup?.text, lookup?.typed, onWide]);
   return (
     // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
     // (and the one the keys choose brought along into it, where the readings are more than fit: the residues of one number)
@@ -1150,6 +1164,7 @@ export function DrawAs({
           aria-checked={r === chosen}
           // (named by the words it shows, its formula's counts among them - not left to how its parts are set)
           aria-label={readingSaid(r)}
+          data-part={r.as === "part" ? "" : undefined}
           // (the field keeps the keys: Enter still draws)
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoose(i)}
@@ -1176,7 +1191,7 @@ export function DrawAs({
           {at >= 0 ? (
             <>
               <span className="whitespace-pre">{lookup.text.slice(0, at)}</span>
-              <span className="truncate">{lookup.typed}</span>
+              <span data-typed="" className="truncate">{lookup.typed}</span>
               <span className="whitespace-pre">{lookup.text.slice(at + lookup.typed!.length)}</span>
             </>
           ) : lookup.since !== undefined ? (
