@@ -6,18 +6,19 @@ import { strengthOf } from "../utils/appear";
 /**
  * How strong each of the layout's `kind` - its lines, shapes, filled circles, rings' circles or what lies behind it, `n` of them - is drawn: as its structure is (utils/appear
  * `strengthOf`: by its first atom, `atoms[part.atom]`, the size `growing` gives it and whether it is `held`), each told by where its
- * structure's part of the list ends (lib/chem/layout2d `parts`). Null where every one is whole - nothing coming in or going; whole,
+ * structure's part of the list ends (lib/chem/layout2d `parts`) - and as faint again as the layout itself has it (`faint`: on its way from one shape to another). Null where every one is whole - nothing coming in or going; whole,
  * one of a drawing laid out whole, which tells no parts.
  */
 export function partStrengths(
-  layout: Pick<Layout, "parts">,
+  layout: Pick<Layout, "parts" | "faint">,
   kind: "lines" | "polys" | "fills" | "circles" | "under",
   n: number,
   atoms: readonly { id: number }[],
   growing?: ReadonlyMap<number, number>,
   held?: ReadonlySet<number>,
 ): Float32Array | null {
-  if (!growing?.size && !held?.size) return null;
+  const faint = layout.faint?.[kind];
+  if (!growing?.size && !held?.size) return faint ?? null;
   const out = new Float32Array(n).fill(1);
   let from = 0;
   for (const p of layout.parts ?? []) {
@@ -26,6 +27,7 @@ export function partStrengths(
     if (s !== 1) out.fill(s, from, to);
     from = to;
   }
+  if (faint) for (let i = 0; i < n; i++) out[i] *= faint[i] ?? 1;
   return out;
 }
 

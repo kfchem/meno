@@ -713,7 +713,15 @@ moves together, in the same time and the same way.
   part its own way in and out, so one can go while the next comes - and
   invalidates only while something moves (see *Frame loop*). The drawing
   itself goes from shape to shape in `DrawnLayout` (`utils/glide.ts`), and
-  a fit goes there through `components/viewGoal.ts`.
+  a fit goes there through `components/viewGoal.ts`. Few structures on
+  their way are laid out at each frame as they stand; where 150 atoms or
+  more move at once - a Clean up of the page, its undo - the drawing they
+  go to is laid out once, and between it and the one they leave each line,
+  shape, cap and label goes with the atoms it is drawn by
+  (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
+  What only one of the two has - a double bond's second line that changes
+  sides, a wedge - fades out or in (`Layout.faint`). The first frame is the
+  drawing they leave and the last the one laid out, to the digit.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a

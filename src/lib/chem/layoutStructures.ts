@@ -1,5 +1,5 @@
 import { isName, nameBox } from "../layout/names";
-import { layoutMolecule, movedBy, type Atom, type Bond, type Circle, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2 } from "./layout2d";
+import { layoutMolecule, movedBy, type Atom, type Bond, type Circle, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2, type Whose } from "./layout2d";
 
 /**
  * A drawing laid out a structure at a time: what `layoutMolecule` makes of
@@ -73,36 +73,41 @@ export function layoutByStructure(
       const base = it.base ?? { atoms: it.atoms, layout: it.layout };
       const now = part.atoms.map((i) => atoms[i]);
       let layout: Layout;
+      // (shifted alone, each line and shape in its place of the lists; turned, told anew)
+      let whose = it.whose;
       if (!turns(motion)) layout = carriedLayout(base.layout, base.atoms, now, motion);
       else {
         // (the first time, all of it, and what the turn leaves as it is noted; from there after)
         const t = (base.turn ??= { atoms: now, motion, turning: {} });
         if (t.turning.kept) t.turning.motion = since(t, now, motion);
         const bondsHere = t.turning.kept ? [] : (part.atoms.forEach((i, k) => (local[i] = k)), part.bonds.map((k) => partBond(bonds[k], local)));
-        layout = layoutMolecule(now, bondsHere, magnifiedOptions(opts, k), zoom, true, t.turning);
+        layout = layoutMolecule(now, bondsHere, magnifiedOptions(opts, k), zoom, true, t.turning, (whose = noneSaid()));
       }
-      it = { atoms: now, bonds: it.bonds, at: part.atoms, layout, texts: placed(layout.texts, part.atoms), base };
+      it = { atoms: now, bonds: it.bonds, at: part.atoms, layout, whose, texts: placed(layout.texts, part.atoms), base };
     } else if (!it || !sameAs(it, part, atoms, bonds)) {
       part.atoms.forEach((i, k) => (local[i] = k));
+      const whose = noneSaid();
       const layout = layoutMolecule(
         part.atoms.map((i) => atoms[i]),
         part.bonds.map((k) => partBond(bonds[k], local)),
         magnifiedOptions(opts, k),
         zoom,
         moving,
+        undefined,
+        whose,
       );
-      it = { atoms: part.atoms.map((i) => atoms[i]), bonds: part.bonds.map((k) => bonds[k]), at: part.atoms, layout, texts: placed(layout.texts, part.atoms), ...(moving ? { held: true as const } : {}) };
+      it = { atoms: part.atoms.map((i) => atoms[i]), bonds: part.bonds.map((k) => bonds[k]), at: part.atoms, layout, whose, texts: placed(layout.texts, part.atoms), ...(moving ? { held: true as const } : {}) };
     } else if (!sameNumbers(it.at, part.atoms)) {
       // (the same structure, its atoms at other places in the drawing: its labels say which by place)
       it = { ...it, at: part.atoms, texts: placed(it.layout.texts, part.atoms) };
     }
     laid.set(key, it);
-    add(whole, part, it.layout, it.texts);
+    add(whole, part, it);
     if (byLevel) {
       const level = levelAt(part.atoms[0]);
       let own = byLevel.get(level);
       if (!own) byLevel.set(level, (own = assembly(bonds.length)));
-      add(own, part, it.layout, it.texts);
+      add(own, part, it);
     }
   }
   kept.laid = laid;
@@ -130,8 +135,8 @@ const assembly = (bonds: number): Assembly => ({
   bounds: { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } },
 });
 
-/** A structure's layout `l` put to what is there, its texts with their atoms by their places in the drawing. */
-function add(to: Assembly, part: Part, l: Layout, texts: readonly TextItem[]): void {
+/** A structure's layout put to what is there, its texts with their atoms by their places in the drawing. */
+function add(to: Assembly, part: Part, { layout: l, texts, whose }: Laid): void {
   for (const x of l.lines) to.lines.push(x);
   for (const x of l.polys) to.polys.push(x);
   for (const x of texts) to.texts.push(x);
@@ -140,7 +145,7 @@ function add(to: Assembly, part: Part, l: Layout, texts: readonly TextItem[]): v
   for (const x of l.under ?? []) to.under.push(x);
   for (const x of l.crowded ?? []) to.crowded.push(x);
   // (where its own end: what draws the drawing tells by them which structure each line, shape and filled circle is of)
-  to.parts.push({ atom: part.atoms[0], its: part, lines: to.lines.length, polys: to.polys.length, fills: to.fills.length, under: to.under.length, circles: to.circles.length, texts: to.texts.length });
+  to.parts.push({ atom: part.atoms[0], its: part, whose, lines: to.lines.length, polys: to.polys.length, fills: to.fills.length, under: to.under.length, circles: to.circles.length, texts: to.texts.length });
   part.bonds.forEach((k, j) => (to.reach[k] = l.reach[j]));
   const { min, max } = to.bounds;
   min.x = Math.min(min.x, l.bounds.min.x);
@@ -242,6 +247,8 @@ type Laid = {
   bonds: Bond[];
   at: number[];
   layout: Layout;
+  /** Whose each of its lines, shapes and filled circles is, by the places of its own atoms and bonds. */
+  whose: Whose;
   texts: TextItem[];
   /**
    * Carried while a gesture lasts: the structure as it was last laid out, and that layout (`carriedLayout`); and, once the gesture has turned it,
@@ -251,6 +258,8 @@ type Laid = {
   /** Laid out while a gesture lasted, what it reads of configuration held as last read (layout2d `layoutMolecule`'s `held`): laid out again once it ends. */
   held?: true;
 };
+
+const noneSaid = (): Whose => ({ lines: [], polys: [], fills: [] });
 
 /** Atoms and bonds, by their places in the drawing, laid out together. */
 type Part = { atoms: number[]; bonds: number[] };
