@@ -19,6 +19,13 @@ describe("the column's width", () => {
     // (a set's table: as wide as its columns, until dragged - and never wider than the canvas lets it)
     expect(columnWidthFor(1280, "table", null)).toBe(TABLE_COLUMN_WIDTH);
     expect(columnWidthFor(600, "table", null)).toBeCloseTo(600 * 0.85);
+    // (one whose columns need more opens as wide as they are, to its last - no wider than a PDF does, and as dragged once dragged)
+    expect(columnWidthFor(1280, "table", null, 884)).toBe(884);
+    expect(columnWidthFor(1280, "table", null, 400)).toBe(TABLE_COLUMN_WIDTH);
+    expect(columnWidthFor(1280, "table", null, 5000)).toBe(960);
+    expect(columnWidthFor(1280, "table", 700, 884)).toBe(700);
+    // (what a table needs is nothing to a text or a PDF read after it)
+    expect([columnWidthFor(1280, false, null, 884), columnWidthFor(1280, true, null, 884)]).toEqual([COLUMN_WIDTH, 960]);
     // (the steps of the talk: a list, narrower than a text)
     expect(columnWidthFor(1280, "steps", null)).toBeLessThan(COLUMN_WIDTH);
     expect(columnWidthFor(1280, "steps", 500)).toBe(500);

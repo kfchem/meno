@@ -63,7 +63,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
       copied: (r) => (r.share != null ? asShown(r.share * 100, SHARE_DECIMALS) : ""),
     },
     has("failed") && { key: "failed", name: "Failed", title: "Where it did not finish: why, in words - its energy no result", width: textWidth("Failed", rows.map((r) => r.failed ?? "")), quiet: true, value: (r) => r.failed ?? null, text: (r) => r.failed ?? "" },
-    has("degeneracy") && { key: "degeneracy", name: "Alike", title: "How many forms of it the search found alike", width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
+    has("degeneracy") && { key: "degeneracy", name: "Alike", title: "How many forms of it this one stands for: those a search found alike, and its mirror image where that is counted in", width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
     has("energy") && { key: "from", name: "From", title: "What worked its energy out", width: textWidth("From", rows.map(from)), quiet: true, value: (r) => from(r) || null, text: from },
   ];
   return [

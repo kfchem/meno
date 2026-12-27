@@ -139,6 +139,24 @@ describe("an Atom map set to ask which map", () => {
     expect(both.wait().map((w) => w.question.kind)).toEqual(["map", "map"]);
   });
 
+  it("asks once of two materials mapped together as one side: 1 of 1", async () => {
+    const [acid, methanol] = ester.products;
+    const [acetate, water] = ester.reactants;
+    const p = page([at3d(acid, 1, 0, 0), at3d(methanol, 2, 40, 0)], [at3d(acetate, 3, 0, 60), at3d(water, 4, 40, 60)], { moleculesAre: "together", referenceIs: "together", maps: "ask" });
+    const count = () => {
+      const w = waitingAt(p.doc.getState(), p.at());
+      return [w.waiting.length, w.answered.length, w.of];
+    };
+    await p.run();
+    expect([p.at().ran!.asked![0].pair!.side.length, count()]).toEqual([2, [1, 0, 1]]);
+    p.answer(p.wait()[0].question.choices[2]);
+    expect(count()).toEqual([0, 1, 1]);
+    // (each its own side: as many as came in)
+    const each = hydrolysis({ maps: "ask" });
+    await each.run();
+    expect(waitingAt(each.doc.getState(), each.at()).of).toBe(2);
+  });
+
   it("inside a Repeat asks nothing, and says what to choose", async () => {
     for (const [options, else_] of [[{ maps: "ask" }, "First map or Every map"], [{ maps: "ask", several: "ask", reference: "property", property: "species" }, "Set aside, and First map or Every map"]] as const) {
       const p = hydrolysis(options);

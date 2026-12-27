@@ -64,6 +64,9 @@ export const asks = (kind: StepKind, options: OptionValues | undefined, of?: str
   return by.some((id) => (of == null || id === of) && options?.[id] === ASK && shown(id));
 };
 
+/** Whether a step is set to ask by an option on its card, as the person chose: its questions' card is to be looked for under it, asked yet or not. */
+export const setToAsk = (step: Pick<WorkflowStep, "kind" | "options">): boolean => Array.isArray(ASKS[step.kind]) && asks(step.kind, step.options);
+
 /** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
 export type Open = Pick<AskedQuestion, "kind" | "said" | "atoms" | "bonds" | "choices" | "every" | "pair">;
 
@@ -203,7 +206,8 @@ export function answeredOnes(step: Pick<WorkflowStep, "kind" | "ran" | "answers"
 export type Answered = Waiting & { answer: AskedAnswer };
 
 /**
- * What waits for an answer at a step, and of how many rows: the questions its
+ * What waits for an answer at a step, and of how many rows - or sides, where
+ * several rows are mapped as one: the questions its
  * last run left, not answered since, each whose row still comes in as it was
  * drawn then. One whose row was drawn as another, or taken away, asks
  * nothing any more; the next run says what is open in it now. Nor does one
@@ -225,10 +229,12 @@ export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; 
     return row && drawn !== null ? [{ question, place, ...(row.ids ? { ids: row.ids } : { held: row.drawn() }), ...(drawn ? { drawn } : {}) }] : [];
   });
   all.sort((p, q) => p.place - q.place);
+  // (several entries mapped as one side are asked of once, by the first of them)
+  const oneSide = all.reduce((n, { question }) => n + (question.kind === "map" && question.pair ? question.pair.side.length - 1 : 0), 0);
   return {
     waiting: all.filter((w) => !had.has(w.question.key)),
     answered: all.flatMap((w) => (had.has(w.question.key) ? [{ ...w, answer: had.get(w.question.key)! }] : [])),
-    of: rows.length,
+    of: rows.length - oneSide,
   };
 }
 

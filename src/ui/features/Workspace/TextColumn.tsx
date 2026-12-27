@@ -1,7 +1,7 @@
 import ConversationBody from "./conversation/ConversationBody";
 import { COLUMN_TAB } from "./conversation/tabs";
 import type { Conversation } from "./conversation/types";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
@@ -21,6 +21,7 @@ import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
+import { ColumnsNeed } from "./workflow/columnsNeed";
 import ValueTableBody from "./workflow/ValueTableBody";
 import Select from "../../controls/Select";
 import StructuresTableBody from "./workflow/StructuresTableBody";
@@ -133,8 +134,23 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     return () => seen.disconnect();
   }, [roomEl]);
   const [textWidth, setTextWidth] = useState<number | null>(null);
-  // (a set's table: as wide as it was dragged, its own - else as wide as its columns)
+  // (a set's table: as wide as it was dragged, its own - else as wide as its columns are as it opens, told before it is painted
+  //  (workflow/columnsNeed); then it stays so while it is read, whatever its rows come to hold)
   const [tableWidth, setTableWidth] = useState<number | null>(null);
+  const [tableNeed, setTableNeed] = useState(0);
+  const tableRead = open ? table?.id : undefined;
+  const told = useRef<number | undefined>(undefined);
+  const needs = useCallback(
+    (px: number) => {
+      if (tableRead == null || told.current === tableRead) return;
+      told.current = tableRead;
+      setTableNeed(px);
+    },
+    [tableRead],
+  );
+  useLayoutEffect(() => {
+    if (tableRead == null) told.current = undefined;
+  }, [tableRead]);
   // (the slides' steps: as wide as a row of them needs, or as it was dragged)
   const [stepsWidth, setStepsWidth] = useState<number | null>(null);
   const pdfWidth = useEditor((s) => s.pdfColumnWidth);
@@ -143,7 +159,7 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const widest = Math.max(COLUMN_NARROWEST, canvas * COLUMN_WIDEST);
   // (filling the workspace: as wide as the canvas, over all of it, the tabs and its own header kept)
   const filled = useEditor((s) => s.columnFilled);
-  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : listed ? "steps" : !!pdf, pdf ? pdfWidth : table ? tableWidth : listed ? stepsWidth : textWidth);
+  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : listed ? "steps" : !!pdf, pdf ? pdfWidth : table ? tableWidth : listed ? stepsWidth : textWidth, tableNeed);
   const setWidth = pdf ? setPdfWidth : table ? setTableWidth : listed ? setStepsWidth : setTextWidth;
   const [dragging, setDragging] = useState(false);
   // (how much of the canvas it covers, as it slides and as it is dragged: what is in view is the rest)
@@ -208,7 +224,9 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
             }}
             className={clsx("absolute top-0 right-0 z-20 h-full overflow-hidden", dragging && "select-none")}
           >
-            <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} listed={listed} width={eased ?? width} />
+            <ColumnsNeed.Provider value={needs}>
+              <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} listed={listed} width={eased ?? width} />
+            </ColumnsNeed.Provider>
             {!filled && <Edge width={width} widest={widest} setWidth={setWidth} setDragging={setDragging} />}
           </motion.div>
         )}

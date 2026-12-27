@@ -35,6 +35,7 @@ import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type St
 import { rmsd } from "../../../../lib/chem/rigidFit";
 import { ASK_COPIES } from "./copies";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
+import { MirrorImages } from "./mirrorImage";
 import { least } from "../../../../lib/chem/lists";
 import { inTurns, type Turns } from "../utils/inTurns";
 import { drained } from "../../../../lib/turns";
@@ -768,12 +769,21 @@ const mirrorsOf = (options: OptionValues): Mirrors => (options.mirrors === "coun
  *
  * A conformer's mirror image (the maintainer, 2026-10-22) is kept apart -
  * an atom's average over both needs both: enantiotopic atoms swap values
- * between them - unless `mirrors` is `counted`: then it is counted in the
- * one kept, whose degeneracy it adds to (2, as a rule), the atoms the
- * mirror image swaps kept with it (`SetEntry.mirror`) so that an average by
- * atom can still be made. Only of one stereoisomer - a chiral molecule's
- * mirror image is its enantiomer, never counted in - so each entry's must
- * be known, or nothing is done.
+ * between them - unless `mirrors` is `counted`: then the two are one, whose
+ * degeneracy is 2, the atoms the mirror image swaps kept with it
+ * (`SetEntry.mirror`) so that an average by atom can still be made. It is 2
+ * whether or not the mirror image is among those that came - a search comes
+ * upon it or not by chance, and the shares would hang on that - and 1 where
+ * a conformer lies over its own mirror image, by the one definition of the
+ * same conformer: butane's anti form 1, its gauche form 2. Where it did not
+ * come, the atoms it swaps are worked out from the one geometry
+ * (./mirrorImage). Only of one stereoisomer - a chiral molecule's mirror
+ * image is its enantiomer, never counted in - so each entry's must be
+ * known, or nothing is done. A count above one that an entry came with, its
+ * search's own (CREST's), holds its forms alike, mirror images among them,
+ * and stands, those of a mirror image that came apart added to it; one that
+ * an earlier step counted both in stands too, or is halved where the
+ * conformer has come to lie over its mirror image since.
  *
  * In a conformer set, those set aside are a part of their compound's
  * conformers (`partOf`); those kept, the compound as it came, its copies
@@ -825,9 +835,9 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   //  each value of a property, saddle points are compared with saddle points, as the kinds above are kept apart)
   const notMinimum = energies && !by ? notAllMinima(entries) : null;
   if (notMinimum) return { ok: false, said: notMinimum };
-  const kept = new Map<SetEntry, { degeneracy: number; mirror?: number[] }>();
+  // (each kept: whether it lies over its own mirror image, and what that is of it (./mirrorImage) - and, where that came too, the atoms it swaps and how many forms it stood for)
+  const kept = new Map<SetEntry, { itself?: boolean; image?: number[] | "another" | null; came?: { to: number[]; forms: number } }>();
   let done = 0;
-  let counted = 0;
   // (compounds with too many ways onto themselves to try, taken atom against atom: a duplicate of one could be missed - said)
   let capped = 0;
   // (entries with more bonds half made than are tried both ways, each bonded as its distances say: a duplicate of one could be missed - said)
@@ -841,7 +851,17 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
     const isSame = (k: SetEntry, e: SetEntry) => (where ? where.same(at.get(k)!, at.get(e)!) : same.same(k.xyz, e.xyz));
     // (the mirror image's atoms by its own numbers: the kept one's atom i plays in it the part of its atom to[i])
     const mirrorTo = (k: SetEntry, e: SetEntry) => (where ? where.mirrorOf(at.get(k)!, at.get(e)!) : (same.mirrorOf(k.xyz, e.xyz)?.to ?? null));
-    if (!where && same.capped && g.length > 1) capped++;
+    // (what a mirror image is asked by an entry's own atoms and bonds: a compound's for all of them, in each value of a property each its own)
+    const images = mirrors === "counted" && !by ? new MirrorImages(g[0], same) : null;
+    // (the stereoisomers whose mirror image is another: so for every conformer of each)
+    const chiral = new Set<string | null>();
+    const imageOf = (e: SetEntry) => {
+      if (chiral.has(stereoIdentity(e.stereo))) return "another" as const;
+      const image = (images ?? new MirrorImages(e, new Sameness(e.atoms, e.bonds, e.xyz))).to(e.xyz);
+      if (image === "another") chiral.add(stereoIdentity(e.stereo));
+      return image;
+    };
+    if (!where && same.capped && (g.length > 1 || mirrors === "counted")) capped++;
     const signatureOf = (e: SetEntry) => (where ? where.signature(at.get(e)!) : same.signature(e.xyz));
     const here: { e: SetEntry; sig: Float64Array }[] = [];
     let order: readonly SetEntry[] = energies ? [...g].sort((p, q) => p.energy! - q.energy!) : g;
@@ -881,18 +901,21 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
         continue;
       }
       if (mirrors === "counted") {
-        const twin = near.find((k) => !kept.get(k.e)!.mirror && stereoIdentity(k.e.stereo) === stereoIdentity(e.stereo) && mirrorTo(k.e, e));
+        // (the mirror image of one kept - or another copy of it: a search comes upon each as often as it does)
+        const twin = near.find((k) => kept.get(k.e)!.image !== "another" && stereoIdentity(k.e.stereo) === stereoIdentity(e.stereo) && mirrorTo(k.e, e));
         if (twin) {
           const k = kept.get(twin.e)!;
-          k.mirror = mirrorTo(twin.e, e)!;
-          k.degeneracy += e.degeneracy ?? 1;
-          counted++;
+          if (!k.itself) k.came ??= { to: mirrorTo(twin.e, e)!, forms: e.degeneracy ?? 1 };
           continue;
         }
-      }
+        // (one kept whose mirror image this is, and another stereoisomer: enantiomers, each)
+        for (const k of near) if (stereoIdentity(k.e.stereo) !== stereoIdentity(e.stereo) && mirrorTo(k.e, e)) for (const one of [k.e, e]) chiral.add(stereoIdentity(one.stereo));
+        const itself = mirrorTo(e, e) != null;
+        kept.set(e, itself ? { itself } : { image: imageOf(e) });
+      } else kept.set(e, {});
       here.push({ e, sig });
-      kept.set(e, { degeneracy: e.degeneracy ?? 1 });
     }
+    for (const { e } of here) if (chiral.has(stereoIdentity(e.stereo))) kept.set(e, { image: "another" });
     if (where && g.length > 1) {
       if (where.capped.size) capped++;
       opened += where.opened.size;
@@ -904,16 +927,25 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   const values = new Map<number, Set<string | undefined>>();
   if (by) for (const e of entries) values.set(e.compound, (values.get(e.compound) ?? new Set()).add(valueOf.get(e)));
   const keptOnes = entries.filter((e) => kept.has(e)).map((e) => {
-    const k = kept.get(e)!;
     const { mayHoldCopies: _copies, ...once } = e;
     const one: SetEntry = e.mayHoldCopies && (values.get(e.compound)?.size ?? 1) === 1 ? once : e;
-    return mirrors === "counted" ? { ...one, degeneracy: k.degeneracy, ...(k.mirror ? { mirror: k.mirror } : {}) } : one;
+    if (mirrors !== "counted") return one;
+    const { itself, image, came } = kept.get(e)!;
+    const { mirror: was, ...alone } = one;
+    const forms = e.degeneracy ?? 1;
+    // (both counted in by an earlier step: as they were, or one now that the two have come to be one)
+    if (was) return itself ? { ...alone, degeneracy: Math.ceil(forms / 2) } : { ...one, degeneracy: forms };
+    if (came) return { ...one, degeneracy: forms + came.forms, mirror: came.to };
+    // (one form, not over its mirror image: that is another, as low - come upon or not)
+    if (Array.isArray(image) && forms === 1) return { ...one, degeneracy: 2, mirror: image };
+    return { ...one, degeneracy: forms };
   });
+  const counted = mirrors === "counted" ? keptOnes.filter((e) => e.mirror).length : 0;
   // (those alike, the copies taken out - in a conformer set, a part of its compound's conformers; in a compound set, copies of a
   // structure, of no search, as they came)
   const alike = entries.filter((e) => !kept.has(e));
   const twins = counted ? ` · ${counted} mirror image${counted === 1 ? "" : "s"} counted in (degeneracy 2)` : "";
-  const cap = `${capped ? ` \u00b7 ${cappedSaid(capped)}` : ""}${opened ? ` \u00b7 ${openSaid(opened)}` : ""}`;
+  const cap = `${capped ? ` \u00b7 ${cappedSaid(capped)}${mirrors === "counted" ? ", and a mirror image is counted in only where it was found" : ""}` : ""}${opened ? ` \u00b7 ${openSaid(opened)}` : ""}`;
   if (!by) {
     const aside = holds === "conformers" ? asPart(alike) : alike;
     return { ok: true, holds, kept: keptOnes, aside, said: `${keptOnes.length} of ${entries.length} kept${onesSaid(entries)}${twins}${cap}` };

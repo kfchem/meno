@@ -4217,6 +4217,11 @@ All hover-based, as above.
     Two that only stood nearer than a third of a bond - a letter of the one by
     a line of the other - are not put one over the other for that: they come to
     lie as near as they stood, no nearer.
+    Where two come nearer than a bond without touching, and nearer than they
+    stood, one goes aside too, the smaller first, until they are a bond apart
+    or as far as they stood - but by a bond at the most, and only where that
+    leaves it clear of all else by as much: on a page with no such room both
+    stay about their middles.
     Where some of many are left as drawn, one line over the canvas says how
     many ("Clean-up left 5 of 108 structures as drawn"); clicked, it opens
     in place and says each by its formula, and why (`components/AlertWords`).
@@ -6377,10 +6382,11 @@ All hover-based, as above.
       where a step put in goes, as it goes out evenly. An end dragged starts
       from where it is seen, and goes no nearer the other than the words
       draw it out to.
-    - *Which arrow.* An equilibrium as any; one that turns, by the stretch
-      its words are by, the rest going along; one with several heads, along
+    - *Which arrow.* An equilibrium as any; one with several heads, along
       its shaft (*Several heads*); an upright one, by how high the words
       beside it are. Of two that would meet, the one made first goes first.
+      One that turns is drawn as it was made, whatever its words: a stretch
+      of it drawn out would take its corners from where they were put.
   - Words too long for their arrow even so go into lines (the maintainer,
     2026-12-24), no wider than the arrow is drawn, half an em clear of what
     stands at their own height, even about their middle, and never held to
@@ -6420,9 +6426,11 @@ All hover-based, as above.
       picture of a part of the page have the lines the page has.
     - *Whose.* Words by an arrow nearer level than upright; by an upright
       one they are as they were typed. Words of a bent arrow go by its
-      longest stretch, an equilibrium's by its middle. Words made a width by
-      hand keep it, all on the side they were put; a catalytic cycle sets
-      its own.
+      longest stretch: on one line, past the ends of it where nothing
+      stands, up to twelve ems, and else in lines clear of its other
+      stretches, all of them on the side they were put. An equilibrium's
+      go by its middle. Words made a width by hand keep it, all on the side
+      they were put; a catalytic cycle sets its own.
     - While they stand on its middle part (the maintainer, 2026-12-02), the
       middle third of its length: words whose middle stands within a sixth
       of that either way of the arrow's middle (`lib/chem/captions`

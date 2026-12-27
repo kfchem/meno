@@ -7,6 +7,8 @@ import type { Property } from "../../../../lib/entry";
 import { addStep } from "./model";
 import { placeResults, type RunWith } from "./run";
 import SetTableBody from "./SetTableBody";
+import { columnsWide } from "./columnsNeed";
+import { columnWidthFor, TABLE_COLUMN_WIDTH } from "../utils/texts";
 import { chosenMolecules, tableRows } from "./setTable";
 import { countOf, readAsTable, setMolecules } from "./entries";
 
@@ -182,5 +184,50 @@ describe("a set read in the column", () => {
     st().readSetTable(set.id);
     st().stopReadingSetTable(set.id);
     expect([st().setTableShown, st().textsOpen, st().textShown]).toEqual([null, true, 7]);
+  });
+});
+
+/** A track of a grid as wide as it is made, in px, at the column's letters of 12 px: a rem 16, a "0" 7.2 (the typeface's is six tenths of its size). */
+const trackPx = (track: string) => {
+  const sum = (t: string) => t.split(" + ").reduce((s, part) => s + parseFloat(part) * (part.endsWith("rem") ? 16 : part.endsWith("ch") ? 7.2 : 1), 0);
+  // (the innermost bracket first, each worked out to px)
+  let t = track;
+  for (let m = /(max|min|calc)\(([^()]*)\)/.exec(t); m; m = /(max|min|calc)\(([^()]*)\)/.exec(t)) {
+    const parts = m[2].split(", ").map(sum);
+    t = t.replace(m[0], `${m[1] === "min" ? Math.min(...parts) : Math.max(...parts)}px`);
+  }
+  return sum(t);
+};
+
+describe("how wide a conformer set's table opens", () => {
+  it("as wide as its columns are, so that the last is seen beside the page - more than a table's least", () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    // (one compound's conformers as Remove duplicates leaves them, mirror images counted in: each with its share and how many it stands for)
+    doc.edit("run", (d) => {
+      const s = addStep(d, "duplicates", 0, 0, {}, "meno");
+      return placeResults(s, s.steps![0], { molecules: [{ ...conformers(6), name: "propane-1,3-diol", degeneracies: [2, 2, 1, 2, 2, 2] } as Omit<Molecule3D, "id" | "at">], rest: [], holds: "conformers" }, { extentOf });
+    });
+    const set = store.getState().sets[0];
+    // (the server's renderer reads a store as it began: as it is now, here)
+    Object.assign(store.getInitialState(), store.getState());
+    const html = renderToString(
+      <EditorProvider tabId="t" document={doc}>
+        <SetTableBody set={set} />
+      </EditorProvider>,
+    );
+    expect(headsOf(html)).toEqual(["#", "Compound", "Conformer", "Name", "E (Eh)", "\u0394E (kcal/mol)", "Share (%)", "Alike", "From"]);
+    const tracks = /grid-template-columns:([^;"]*)/.exec(html)![1].split("").reduce<{ out: string[]; deep: number }>(({ out, deep }, c) => {
+      // (a space outside every bracket ends a track)
+      if (c === " " && !deep) return { out: [...out, ""], deep };
+      return { out: [...out.slice(0, -1), out[out.length - 1] + c], deep: deep + (c === "(" ? 1 : c === ")" ? -1 : 0) };
+    }, { out: [""], deep: 0 }).out;
+    expect(tracks).toHaveLength(9);
+    const names = { children: tracks.map((t) => ({ offsetWidth: trackPx(t) })) };
+    const need = columnsWide(names);
+    // (in the least width the share ended past the edge, and what follows it was not seen at all)
+    expect(need).toBeGreaterThan(TABLE_COLUMN_WIDTH);
+    expect(columnWidthFor(1280, "table", null, need)).toBeGreaterThanOrEqual(need);
   });
 });

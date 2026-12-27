@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { writeClipboard } from "../../../../lib/clipboard";
 import type { Cell } from "../../../../lib/table";
 import { DURATION } from "../../../theme/motion";
 import { chooseRows, sortedBy } from "./setTable";
 import SortChevron from "./SortChevron";
+import { ColumnsNeed, columnsWide } from "./columnsNeed";
 import { cellCopied, tableCopied } from "./tableText";
 
 /** How tall a row is, in px: the column's text, one line. */
@@ -106,6 +107,11 @@ export default function ColumnTable<R extends { at: number }>(p: {
   const first = Math.max(0, Math.floor(view.top / ROW_PX) - 1 - BEYOND);
   const last = Math.min(sorted.length, Math.ceil((view.top + view.height) / ROW_PX) + BEYOND);
   const grid = columns.map((c) => c.width).join(" ");
+  const names = useRef<HTMLDivElement | null>(null);
+  const need = useContext(ColumnsNeed);
+  useLayoutEffect(() => {
+    if (names.current) need?.(columnsWide(names.current));
+  }, [need, grid]);
   const n = rows.length;
 
   const choose = (row: R, e: React.MouseEvent) => {
@@ -143,7 +149,7 @@ export default function ColumnTable<R extends { at: number }>(p: {
         {/* (one scroll for its names and its rows: they stay in line as it goes sideways, its names at the top as it goes down) */}
         <div ref={setBody} onScroll={(e) => look(e.currentTarget)} className="absolute inset-0 overflow-auto">
           <div role="grid" aria-label={p.name} aria-rowcount={n + 1} className="w-max min-w-full">
-            <div role="row" className="sticky top-0 z-10 grid pr-3 bg-white border-b border-gh-line text-gh-gray" style={{ gridTemplateColumns: grid, height: ROW_PX }}>
+            <div ref={names} role="row" className="sticky top-0 z-10 grid pr-3 bg-white border-b border-gh-line text-gh-gray" style={{ gridTemplateColumns: grid, height: ROW_PX }}>
               {columns.map((c) => {
                 const on = c.key === by.key;
                 return (

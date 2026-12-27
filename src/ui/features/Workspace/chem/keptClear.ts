@@ -3,7 +3,9 @@
  * long one that stood at a slant between its neighbours comes to lie level - across them. Where two that did not touch before would touch
  * after, one of them is moved aside, the smaller, by the least way that leaves it clear of all there is: as far off each as it stood
  * before, up to a bond. The rest stay about their middles, and what touched before may touch after - but lie across the other only where
- * it did: two that stood near, a letter of the one by a line of the other, are not put one over the other for that.
+ * it did: two that stood near, a letter of the one by a line of the other, are not put one over the other for that. Where two come
+ * nearer than a bond, and nearer than they stood, without touching, the smaller goes too, where a bond's way at the most leaves it as far
+ * off all there is as it stood - or the larger, where that has such room and the smaller has none; where neither has, both stay.
  */
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { centreOf, magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
@@ -139,21 +141,29 @@ export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Mo
     return stoodOff >= TOUCH || (stoodOff >= ON ? d < ON : d === 0 && crossed(now[i], now[j]) && !crossed(was[i], was[j]));
   };
   const across = (i: number) => cleaned.some((_, j) => j !== i && amiss(i, j, apart(now[i], now[j], TOUCH)));
+  /** Whether the `i`th comes nearer to another than they stood, up to a bond, though they do not touch (what is less than `ON` is not seen). */
+  const nearer = (i: number) =>
+    cleaned.some((_, j) => {
+      const d = j === i ? CLEAR : apart(now[i], now[j], CLEAR);
+      return d < CLEAR - ON && d >= TOUCH && d < before(i, j) - ON;
+    });
   // (the smaller is moved first, clear of all there is: the larger then has none across it, and stays)
   const order = cleaned.map((_, i) => i).sort((p, q) => now[p].lines.length - now[q].lines.length || q - p);
   let rest: Ink[] | null = null;
-  for (const i of order) {
+  // (those that touch first, however far they are to go; then those that only come near, a bond's way at the most)
+  for (const [i, touching] of [...order.map((i) => [i, true] as const), ...order.map((i) => [i, false] as const)]) {
     yield;
-    if (cleaned[i].stays || !across(i)) continue;
+    if (cleaned[i].stays || !(touching ? across(i) : nearer(i))) continue;
     rest ??= [...others.map((m) => inkOf([m], style, [frameOf(m)])), ...lines.map(([p, q]) => boxed(Float64Array.of(p.x, p.y, q.x, q.y)))];
     // (each it is to keep off, and by how much: as it stood off them, but no more than it is off them as it lies, where it lies well)
     const off = [
       ...cleaned.flatMap((_, j) => {
         if (j === i) return [];
         const d = apart(now[i], now[j], CLEAR);
+        if (!touching) return [{ ink: now[j], least: d < TOUCH ? d : before(i, j) }];
         return [{ ink: now[j], least: !amiss(i, j, d) ? Math.min(d, before(i, j)) : before(i, j) >= ON ? before(i, j) : TOUCH }];
       }),
-      ...rest.map((ink) => ({ ink, least: Math.min(TOUCH, apart(now[i], ink, TOUCH)) })),
+      ...rest.map((ink) => ({ ink, least: touching ? Math.min(TOUCH, apart(now[i], ink, TOUCH)) : apart(now[i], ink, CLEAR) })),
     ].filter((o) => o.least > 0);
     const clear = (by: Pt) => off.every(({ ink, least }) => apart(now[i], ink, least, by) >= least);
     let best: { by: Pt; far: number } | null = null;
@@ -166,7 +176,7 @@ export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Mo
       const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
       const at = (far: number): Pt => ({ x: ux * far, y: uy * far });
       let far = STEP;
-      const until: number = best ? best.far - STEP / 2 : most;
+      const until: number = best ? best.far - STEP / 2 : touching ? most : CLEAR + STEP / 2;
       while (far < until && !clear(at(far))) far += STEP;
       if (far >= until) continue;
       // (and back to where it is only just clear)
@@ -182,9 +192,9 @@ export function* clearOfEachOther(cleaned: readonly Stood[], others: readonly Mo
     if (!best) continue;
     const { by } = best;
     now[i] = boxed(now[i].lines.map((v, k) => v + (k % 2 ? by.y : by.x)), now[i].bonds);
-    // (moved as it is shown; as it is laid out, by as much less as it is shown larger)
+    // (moved as it is shown; as it is laid out, by as much less as it is shown larger - and on from where it was already moved to)
     const { k } = frames[i][0] ?? { k: 1 };
-    out[i] = { x: by.x / k, y: by.y / k };
+    out[i] = { x: (out[i]?.x ?? 0) + by.x / k, y: (out[i]?.y ?? 0) + by.y / k };
   }
   return out;
 }
