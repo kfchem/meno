@@ -8,6 +8,7 @@ import { readSmiles } from "../../../../lib/chem/smiles";
 import { tableText, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { delimiterOf, records } from "../../../../lib/table";
 import { compoundBeforeSmiles } from "../chem/resolve";
+import { headPasted } from "./headRow";
 import { namesByArrows } from "./looksLikeSmiles";
 import { SAYS_SMILES, smilesListIn, type SmilesList } from "./smilesList";
 import { tableOfHtml } from "./tableOnClipboard";
@@ -69,7 +70,7 @@ export function textPut(text: string, asWords = false): TextPut | null {
   const columns = rows.reduce((most, r) => Math.max(most, r.length), 0);
   if (rows.length * columns > MOST_CELLS) return { why: tooManyCells(rows.length, columns) };
   const cells = tableText(rows);
-  return cells.trim() ? { text: cells, grid: {} } : null;
+  return cells.trim() ? { text: cells, grid: headPasted(cells) } : null;
 }
 
 /**
@@ -84,5 +85,5 @@ export function pastePut(text: string | undefined, html: string | undefined, asW
   if (!table) return said ? textPut(said, asWords) : null;
   if ("rows" in table) return { why: tooManyCells(table.rows, table.columns) };
   if (!table.text.trim() || (!said && !asWords && givesStructures(table.text))) return null;
-  return { text: table.text, grid: {}, ...(table.marks.length ? { marks: table.marks } : {}) };
+  return { text: table.text, grid: headPasted(table.text, table.marks), ...(table.marks.length ? { marks: table.marks } : {}) };
 }

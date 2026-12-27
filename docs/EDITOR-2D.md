@@ -7027,7 +7027,14 @@ All hover-based, as above.
     the page's units, and goes with the letters as the style changes.
   - *Its lines*: over it, under its head and at its foot; round every cell;
     or none - *Lines* in its menu, one row that opens in place (*Three*,
-    *All*, *None*). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    *All*, *None*). A table pasted has a head only where its first row reads
+    otherwise than the rows beneath it (utils/headRow): in a column of
+    SMILES, one that is none, by the rule a list's heading is told by (*A
+    list of SMILES pasted*); else words over numbers, a word over formulas
+    and abbreviations, a word columns are headed with (Entry, Solvent, Yield)
+    where none beneath is one, or a row that alone is set bold. Where none of
+    these says so it has none, and no line under its first row; words over
+    words alike are told no other way. The default stands in one place (`DEFAULT_TABLE_LINES`).
     They are as wide as the bonds', in the labels' colour, drawn in WebGL
     beside the letters (components/TableRules2D), and lines in a picture.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
@@ -7058,7 +7065,7 @@ All hover-based, as above.
     out tabbed text - a cell in quotes where a line is broken in it or it
     begins with one - and an HTML table with letters as they are seen; pasted
     back it is an equal table, but for its lines, widths, colours, typefaces
-    and what its numbers are tied to. *Copy* puts out what it does of words.
+    and what its numbers are tied to, its head told anew (above). *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
     they are to be at once (`MOST_EASED`). Its letters are set about one place

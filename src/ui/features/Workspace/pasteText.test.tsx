@@ -97,7 +97,7 @@ describe("text meant as a structure, pasted on empty paper", () => {
 
   it.each([
     ["one to a line", "CCO\nCCN\n", ["CCO", "CCN"], { text: "CCO\nCCN" }],
-    ["with names after a tab", "CCO\tethanol\nCCN\tethylamine", ["CCO ethanol", "CCN ethylamine"], { text: "CCO\tethanol\nCCN\tethylamine", grid: {} }],
+    ["with names after a tab", "CCO\tethanol\nCCN\tethylamine", ["CCO ethanol", "CCN ethylamine"], { text: "CCO\tethanol\nCCN\tethylamine", grid: { head: 0 } }],
     ["in a CSV", "SMILES,name\nCCO,ethanol\nCCN,ethylamine", ["CCO ethanol", "CCN ethylamine"], { text: "SMILES,name\nCCO,ethanol\nCCN,ethylamine" }],
     ["with methanol among them", "CO\nCCO", ["CO", "CCO"], { text: "CO\nCCO" }],
   ])("a list of SMILES %s is shown first, and nothing put down or said; as text, it is what other text is, one step to undo", async (_what, text, rows, words) => {
@@ -107,7 +107,7 @@ describe("text meant as a structure, pasted on empty paper", () => {
     await act(async () => p.lists[0].asText());
     const put = p.doc.getState().captions ?? [];
     expect(put).toMatchObject([{ x: 3, y: 4, ...words }]);
-    expect(put[0].grid).toEqual("grid" in words ? {} : undefined);
+    expect(put[0].grid).toEqual("grid" in words ? words.grid : undefined);
     expect([...p.store.getState().selCaptions]).toEqual([put[0].id]);
     p.doc.undo();
     expect(p.doc.getState().captions ?? []).toEqual([]);
@@ -153,7 +153,7 @@ describe("other text pasted on empty paper", () => {
   });
 
   it("is a table of reagents and yields, though each reagent reads as a SMILES too", async () => {
-    expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({});
+    expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({ head: 0 });
   });
 
   it("is words where every line is a compound chemists write so, each a SMILES too", async () => {

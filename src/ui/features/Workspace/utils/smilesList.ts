@@ -79,7 +79,7 @@ function readCell(cell: string): Cell {
 const slipped = (word: string): boolean => looksLikeSmiles(word) && !plainlyNoSmiles(word) && !readsAsName(word) && !known(word);
 
 /** Whether a word is one chemists write that is no SMILES: a compound's name, formula or abbreviation, a condition, a peptide's letters - on one line, and no longer than a name is. */
-const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByName(word) || !!abbreviationOf(word) || isConditionWord(word) || isPeptideLine(word) || isLetterLine(word) || !!formulaNotReadSaid(word));
+export const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByName(word) || !!abbreviationOf(word) || isConditionWord(word) || isPeptideLine(word) || isLetterLine(word) || !!formulaNotReadSaid(word));
 
 /**
  * Whether a word that reads as a SMILES of `atoms` atoms is plainly one, and nothing a person writes for something else: of two atoms or
@@ -124,6 +124,13 @@ function columnAt(rows: readonly string[][], at: number, read: Reader, whole: bo
   // (of its first lines alone: enough that it may be one)
   if (!whole) return reads + slips ? { at, headed, saysSmiles, plains } : null;
   return reads >= 2 && (saysSmiles || (plains >= (slips ? 2 : 1) && slips < reads)) ? { at, headed, saysSmiles, plains } : null;
+}
+
+/** Whether the first of a table's rows is a heading over those of its columns that list SMILES: one that says SMILES, or none that is one itself. None where no column lists any. */
+export function headsSmiles(rows: readonly string[][], width: number): boolean | null {
+  const read = reader();
+  const found = Array.from({ length: width }, (_, at) => (columnAt(rows.slice(0, LINES_TRIED), at, read, false) ? columnAt(rows, at, read, true) : null)).filter((c) => c !== null);
+  return found.length ? found.some((c) => c.saysSmiles) || found.every((c) => c.headed) : null;
 }
 
 /** The list a text is, or null where it is none: one line, words, names, formulas, a table of something else, one SMILES broken over two lines. */
