@@ -7953,6 +7953,8 @@ hundred some minutes, so a layout a person asked for has ten
   arrow, a product follows the starting material as it lies by then. Every
   structure changed, or an undo that goes back to before it was asked for,
   ends it quietly, with nothing moved; an undo of what was done since does not.
+  The structures asked about, those in view and those an edit touched are found
+  in one walk through the page (`chem/pieces.ts` `eachOn`), not one for each.
 - Layouts are worked out one after another: what is asked for behind a long
   one waits for it, and says so in the same way.
 

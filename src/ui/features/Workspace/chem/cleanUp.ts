@@ -23,7 +23,7 @@ import { complexKeptOf, keptIdentity, lettersTakeMore, unpacked, type KeptComple
 import { matchesOf, type Matched } from "./keptMatched";
 import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
-import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
+import { eachOn, fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
@@ -85,17 +85,21 @@ export function piecesAsked(model: Model, around: number | Iterable<number> | nu
     around == null
       ? [...fragmentsOf(model, false), ...(lone ? model.atoms.filter((a) => !bonded.has(a.id)).map((a) => new Set([a.id])) : [])]
       : fragmentsHolding(model, typeof around === "number" ? [around] : around, false);
-  return ids.map((p) => partOf(model, p)).filter((part) => part.bonds.length > 0 || (lone && loneLabel(part)));
+  const each = eachOn(model, ids);
+  return ids.map((p, i) => heldTogether(model, p, each[i])).filter((part) => part.bonds.length > 0 || (lone && loneLabel(part)));
 }
 
 /** Some of a structure: these atoms, and the bonds between them. */
-export function partOf(model: Model, ids: Set<number>): Model {
+export const partOf = (model: Model, ids: Set<number>): Model => heldTogether(model, ids, { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds });
+
+/** `partOf`, of its atoms and the bonds that are on them, already found. */
+function heldTogether(model: Model, ids: ReadonlySet<number>, { atoms, bonds }: Model): Model {
   // (a haptic bond whose ring is not all in the part binds none in it; a residue under its label, taken with only what is at its C=O,
   //  still bonded by that: chem/heldGroup)
   return endpointsHeld(
     heldWaysKept(model, {
-      atoms: model.atoms.filter((a) => ids.has(a.id)),
-      bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
+      atoms,
+      bonds: bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
     }),
   );
 }
