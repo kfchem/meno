@@ -215,3 +215,23 @@ export function structuresApart(model: Model): Model[] {
   for (const b of model.bonds) at.get(b.a)?.bonds.push(b);
   return out;
 }
+
+/**
+ * Of each of `sets` - structures, each its atoms' ids - its atoms, and every bond one of them is an end of or a haptic bond's one of
+ * many (`Bond.endpoints`), in the page's order. In one walk through the page, however many they are: one for each of a page of hundreds
+ * held it still.
+ */
+export function eachOn(model: Model, sets: readonly ReadonlySet<number>[]): Model[] {
+  const inSets = new Map<number, number[]>();
+  sets.forEach((ids, k) => {
+    for (const id of ids) {
+      const of = inSets.get(id);
+      if (of) of.push(k);
+      else inSets.set(id, [k]);
+    }
+  });
+  const out = sets.map((): Model => ({ atoms: [], bonds: [] }));
+  for (const a of model.atoms) for (const k of inSets.get(a.id) ?? []) out[k].atoms.push(a);
+  for (const b of model.bonds) for (const k of new Set([b.a, b.b, ...(b.endpoints ?? [])].flatMap((id) => inSets.get(id) ?? []))) out[k].bonds.push(b);
+  return out;
+}

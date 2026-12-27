@@ -16,6 +16,7 @@ import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type NotShown as MarkNotShown, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
 import { octahedronUnshownSaid } from "../../../../lib/chem/smilesMeaning";
 import { drawingOf as drawingOfModel } from "./drawing";
+import { givenByMiddles } from "./faceOnDrawn";
 import { allylsLeft, identityInputOf, labelsDrawnOut } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
@@ -357,7 +358,8 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  * A SMILES as Meno's reader reads it (utils/smilesDrawn `smilesUnplaced`: its atoms in the SMILES's order, no H written on a centre it
  * marks, its * an R) laid out once - through the one door, as Clean-up lays a structure out (cleanUp `laidOut`, `unplaced`) - from what
  * the reader reads and nothing else: each centre's configuration, each double bond's, its axes and odd cumulenes, the double bonds it
- * leaves open, and each metal it marks the arrangement of, its donors set round it as the mark pairs them (`marksSet`); every group drawn
+ * leaves open, an alkene on a metal whose cis or trans it gives bound by its middle, where the drawing shows it (./faceOnDrawn
+ * `givenByMiddles`), and each metal it marks the arrangement of, its donors set round it as the mark pairs them (`marksSet`); every group drawn
  * out, its sugars as `style` draws them - where the door cannot keep a marked metal's pairs, laid out once more with none set, as a
  * structure nobody gave the arrangement of. Each metal so marked is then checked against the drawing (`marksKept`), and any centre with a
  * lone pair the text gives that the drawing states no configuration at is said (`lost`: `lonePairsUnshown`). A structure with no bond
@@ -365,7 +367,7 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  */
 async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): ReturnType<typeof unplacedLaidOut> {
   const { atoms, ...unplaced } = smilesUnplaced(smiles);
-  const laid = await unplacedLaidOut(unplaced, style, signal);
+  const laid = await unplacedLaidOut(givenByMiddles(unplaced), style, signal);
   // (`shown`, by the SMILES's atoms: a plain H it writes on a marked centre is none of the drawing's)
   return { ...laid, shown: new Set([...laid.shown].map((i) => atoms[i])) };
 }

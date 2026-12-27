@@ -26,7 +26,7 @@
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
-import { canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn, type SymmetryInput } from "./perception/symmetry";
+import { canonicalSearched, canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn, type SymmetryInput } from "./perception/symmetry";
 import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
@@ -639,6 +639,18 @@ export function hashed(text: string): string {
  */
 export function symmetryOrbits(input: LayoutInput): ReturnType<typeof orbitsAsDrawn> {
   return orbitsAsDrawn(aromaticForm(input));
+}
+
+/**
+ * Each atom's place in the order identity writes the structure in - two drawings of one structure (`identity`, one text) have it atom for
+ * atom, configurations and all - and the automorphisms met on the way, atom to atom. Null where the search was not complete, or where
+ * hydrogens drawn as atoms are folded in, so that the order is not of `input`'s own atoms.
+ */
+export function canonicalPlaces(input: IdentityInput): { text: string; places: number[]; automorphisms: number[][] } | null {
+  if (notStated(input) || plainHydrogenAtoms(input).some(Boolean)) return null;
+  const { groups: _groups, ...drawn } = input;
+  const { text, ranks, automorphisms, complete } = canonicalSearched(compared(drawn));
+  return complete ? { text, places: ranks, automorphisms } : null;
 }
 
 /** How many automorphisms `automorphismGroup` lists at most, unless told otherwise. */

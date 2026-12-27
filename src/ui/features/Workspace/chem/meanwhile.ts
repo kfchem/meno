@@ -5,8 +5,9 @@
  */
 import type { LaidAnew } from "../document";
 import { onceFree } from "../store/gesture";
-import type { Bond, EditorState, Model } from "../store/types";
+import type { EditorState } from "../store/types";
 import { same } from "../utils/samePage";
+import { eachOn } from "./pieces";
 
 /**
  * What a Clean-up reads of the page, and the one call it ends in: the editor's store, which changes meanwhile (`subscribe`) - or the page
@@ -52,7 +53,8 @@ export type Watched = {
 /** Each of `structures` - the ids of its atoms on the page `store` - watched from now on; `stop` ends all of it. */
 export function watchStructures(store: CleanUpPage, structures: readonly Iterable<number>[], stop?: AbortSignal): Watched {
   const held = store.getState().model;
-  const of = structures.map((ids) => structureIn(held, new Set(ids)));
+  const ids = structures.map((s) => new Set(s));
+  const of = eachOn(held, ids);
   const each = structures.map(() => new AbortController());
   const all = new AbortController();
   const letGo = () => {
@@ -66,7 +68,10 @@ export function watchStructures(store: CleanUpPage, structures: readonly Iterabl
     const { model } = store.getState();
     if (model === seen) return;
     seen = model;
-    of.forEach((s, k) => !each[k].signal.aborted && !standsIn(model, s) && each[k].abort());
+    // (whether each is on the page just as it was: what is not touched by an edit is the same object after it, looked into only where it is not)
+    eachOn(model, ids).forEach((now, k) => {
+      if (!each[k].signal.aborted && !(alikeById(of[k].atoms, now.atoms) && alikeById(of[k].bonds, now.bonds))) each[k].abort();
+    });
     if (each.length && each.every((c) => c.signal.aborted)) letGo();
   };
   const off = store.subscribe?.(look);
@@ -88,17 +93,7 @@ export function watchStructures(store: CleanUpPage, structures: readonly Iterabl
   };
 }
 
-/** A structure as a page has it: its atoms, and every bond that one of them is an end of. */
-type Structure = { ids: ReadonlySet<number>; atoms: Model["atoms"]; bonds: Model["bonds"] };
-
-const structureIn = (m: Model, ids: ReadonlySet<number>): Structure => ({ ids, atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => onOneOf(b, ids)) });
-const onOneOf = (b: Bond, ids: ReadonlySet<number>) => ids.has(b.a) || ids.has(b.b) || !!b.endpoints?.some((e) => ids.has(e));
-
-/** Whether `s` is on `m` just as it is. (What is not touched by an edit is the same object after it: looked into only where it is not.) */
-function standsIn(m: Model, s: Structure): boolean {
-  const now = structureIn(m, s.ids);
-  return alikeById(s.atoms, now.atoms) && alikeById(s.bonds, now.bonds);
-}
+/** Whether the same atoms, or bonds, each just as it was, in whatever order. */
 function alikeById<T extends { id: number }>(was: readonly T[], now: readonly T[]): boolean {
   if (was.length !== now.length) return false;
   if (was.every((x, i) => x === now[i])) return true;

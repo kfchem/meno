@@ -1508,8 +1508,8 @@ they hang from.
   its arrangement. A chemist's X whose donors go on - a phosphine's, a
   pyridine's - is laid out as the X: the piece is turned so that the
   metal's four bonds lie on the diagonals, its ligands set off them as
-  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors joined other than through
-  it) goes by its own rules.
+  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors, any two of them, joined other
+  than through it, whatever the order of its bonds) goes by its own rules.
   A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
   carbon and an amine's nitrogen of one ligand, a phosphine of three
   carbons, and a halide or a sulfonate: XPhos, SPhos and RuPhos Pd G1 to
@@ -3241,10 +3241,9 @@ round, as elements either).
   where the groups drawn out have no room where the names stood
   (RhCl(PPh3)3, BINAP), the names stand where the groups do (*One door*).
   Left as it came: one the key refuses, and one that would lie on itself at
-  more places so. The finished drawings kept (`chem/complexesKept`) are so
-  made for compounds with no metal and for complexes written by a formula;
-  a complex with a name of its own (HG-II, XPhos Pd G3) is put down as it is
-  kept, and may still move.
+  more places so. The finished drawings kept (`chem/complexesKept`) are all
+  so made, those of a complex with a name of its own (HG-II, XPhos Pd G3)
+  too (*A complex put down*).
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3649,7 +3648,9 @@ writes them where a placement has the groups (`namesStanding`).
   drawn out, and moves no other atom. So the key, pressed on a structure
   just placed, writes its labels and moves nothing else; pressed again,
   nothing moves; and the same structure placed by any of the ways above
-  is drawn the same. A group that holds a main-group atom of six bonds
+  is drawn the same. A group drawn out so lies flat, and its rings' edges are
+  plain, though the drawing it came from had them turned on their bonds with
+  their near edges bold (`edgesFlattened`: PdBr2(PPh3)2's phenyls). A group that holds a main-group atom of six bonds
   whose arrangement is drawn or given is written by neither: its name
   (SF4Cl) would not say which isomer it is. Where none is given it is
   written, and marked where it is drawn out.
@@ -3681,8 +3682,12 @@ writes them where a placement has the groups (`namesStanding`).
   Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
   `fewestNamed`). It is first drawn out whole, and stays so where that
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
-  another or on a bond, two atoms not bound to each other nearer than half
-  of the drawing's own middle bond, a label's letters on a bond as wide as
+  another or on a bond, a bond's bare end on a line of a double or a triple
+  one - a tenth of a bond from the line as it is drawn, as an atom is from
+  a single bond's: the CH3 of GPhos Pd G4's isopropyl ended 0.07 of one
+  from the outer line of its mesylate's S=O, which is written OMs -, two
+  atoms not bound to each other nearer than half of the drawing's own
+  middle bond, a label's letters on a bond as wide as
   it is drawn, a label inside a ring it is no part of, be it clear of every
   line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
   bound by its face) and shows
@@ -3697,9 +3702,9 @@ writes them where a placement has the groups (`namesStanding`).
   or more, on the metal or on a heteroatom of a ligand: an aryl's
   isopropyl is its ligand's skeleton. What no name would change does not
   count: a place of metals and the atoms bound to them alone, as in a
-  cluster. A complex typed by its name in the dictionary stands as the
-  dictionary draws it, and is laid out as above where that drawing lies on
-  itself (`complexPlaced`). Half a bond: a ring of a PPh3 0.42 of a bond
+  cluster. A complex typed by its name in the dictionary starts from the
+  dictionary's own drawing, laid out as above where that lies on
+  itself (`complexPlaced`), and is then as Clean up lays it out. Half a bond: a ring of a PPh3 0.42 of a bond
   from an allyl's end beside it reads as joined to it;
   the complexes that show well drawn out keep 0.51 and more.
   *Several complexes in one text* are each laid out so alone - its groups by
@@ -3722,10 +3727,28 @@ writes them where a placement has the groups (`namesStanding`).
   name that reads as another structure. `npm run complexes` draws them, in
   about four minutes (scripts/complexes; its `names.ts` says which), and is
   run again when the layout or the dictionary changes one: a test draws a
-  few anew, and says so. They stand as they were made in every style whose
+  few anew, and says so.
+  A kept complex is the drawing Clean up makes of it: it is cleaned up,
+  the names that writes drawn out where they have room, until it stays
+  (`scripts/complexes/draw.ts`), and the names are kept with it. So Clean
+  up need lay nothing out for one of these compounds, and takes the drawing
+  itself (`chem/cleanUp` `asKept`), its middle where the structure's was:
+  HG-II is the same typed by its name, by a SMILES, read from a file, made
+  from a 3D structure or drawn by hand and cleaned up. The compound is
+  found by its identity, every configuration in it
+  (`complexKeptOf`), so in whatever order its atoms come and however they
+  lie, each atom matched to the kept drawing's (`chem/keptMatched`: as the
+  two lie, where that fits, else by the canonical order). Its look is
+  Clean up's with the first choice of every option, or with every group
+  drawn out where the kept drawing has none by name; anything else is laid
+  out as ever: a compound with one group more or less, which comes out as
+  the same drawing where that group leaves the rest its room (HG-II with a
+  nitro group, PdBr2(PCy3)2); another option; larger letters; a metal of
+  four bonds the chemist drew as the other of the cross and the X; and one
+  with something on an atom a name would hide, a colour or an arrow's end.
+  They stand as they were made in every style whose
   letters take no more of a bond than Meno's own styles' do; in one of
-  larger letters, one that was laid out so is laid out once more, its names
-  as they were found.
+  larger letters, each is laid out once more, its names as they were found.
 - **The labels round a metal** lie clear of each other and of the other
   ligands' bonds, and none reads on into the next, in each of Meno's styles
   and in the page's own (`chem/labelsAtMetals` `labelsClearAtMetals`), on
@@ -3768,10 +3791,14 @@ writes them where a placement has the groups (`namesStanding`).
     again from there.
   - Not turned or set out: a chelate, a ligand held by a ring's face
     elsewhere too (dppf), and any ligand of a metal drawn in space, with a
-    wedge on it, or of six donors. Four donors that are each a ligand of
-    its own stand as an X or a cross, and stay there: what is on one of
-    them is turned about it, as the C(CH3)(CF3)2 on an O of Schrock's
-    catalyst is, whose F stood right after the NDipp. A bond that says
+    wedge on it, or of six donors. At a metal of six donors what is on a
+    chelate's donor is still turned about that donor, and the metal still
+    set out from such a chelate: in RuCl2(dppp)2 the two upright Cl ran
+    into a Ph of the dppp on their right, above and below, and the ruthenium
+    stands 0.2 of a bond further from that dppp for it. Four donors that
+    are each a ligand of its own stand as an X or a cross, and stay there:
+    what is on one of them is turned about it, as the C(CH3)(CF3)2 on an O
+    of Schrock's catalyst is, whose F stood right after the NDipp. A bond that says
     nothing of a wedge, as those read from a SMILES do, has none, so a
     complex pasted is cleared as the one put down by its name is. Two
     ligands' labels on each other are cleared where neither is the metal's
@@ -3798,7 +3825,11 @@ writes them where a placement has the groups (`namesStanding`).
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid
   out there once, as the key lays out the same structure: no drawing is
-  made before it (`laidOut`'s `unplaced`). A double bond the layout
+  made before it (`laidOut`'s `unplaced`). An alkene or a chain on a metal
+  whose cis or trans it states is bound by its middle (`chem/faceOnDrawn`
+  `givenByMiddles`): lines to both atoms of a C=C, as the text has them,
+  make a ring of three with the metal, in which the drawing would state
+  neither. One that states none has its lines, as ever. A double bond the layout
   draws in a ring of eight or more that the text neither states nor
   leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then

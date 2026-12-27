@@ -286,6 +286,49 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
 }
 
 /**
+ * The metals of `part` with four bonds, by their places in it, each kept as drawn - an upright cross or an X, whichever its bonds lie nearer
+ * to: Clean-up never turns one into the other, for any metal (docs/LAYOUT-2D.md, *At an atom in no ring*).
+ */
+export function fourForms(part: Model, drawing = drawingOf(part), bondsOf = bondsAt(drawing.bonds)): Map<number, "x" | "cross"> {
+  const fourForm = new Map<number, "x" | "cross">();
+  part.atoms.forEach((a, i) => {
+    // (a hydrogen bond to it is none of its donors: lib/chem/perception/graph `ofTheStructure`, as identity reads them)
+    const mine = (bondsOf.get(i) ?? []).filter((k) => ofTheStructure(drawing.bonds[k]));
+    if (!drawnRoundMetal.has(readAs(a)) || mine.length !== 4) return;
+    // (not a chelate's metal - two of its donors, any two, joined other than through it: its own rules lay it out)
+    const donors = mine.map((k) => (drawing.bonds[k].a === i ? drawing.bonds[k].b : drawing.bonds[k].a));
+    const reached = new Set<number>();
+    const joined = donors.some((from) => {
+      if (reached.has(from)) return true;
+      reached.add(from);
+      for (const todo = [from]; todo.length; ) {
+        const u = todo.pop()!;
+        for (const k of bondsOf.get(u) ?? []) {
+          const v = drawing.bonds[k].a === u ? drawing.bonds[k].b : drawing.bonds[k].a;
+          if (v === i || reached.has(v)) continue;
+          reached.add(v);
+          todo.push(v);
+        }
+      }
+      return false;
+    });
+    if (joined) return;
+    // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
+    //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
+    //  the same again)
+    const onSteps = donors.some((d) => readAs(part.atoms[d]) === "*" || drawnRoundMetal.has(readAs(part.atoms[d])));
+    const off = (offset: number, step: number) =>
+      donors.reduce((sum, d) => {
+        const o = part.atoms[d];
+        const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
+        return sum + Math.abs(t - step * Math.round(t / step));
+      }, 0);
+    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
+  });
+  return fourForm;
+}
+
+/**
  * What the engine is given for `part`, read from its drawing (see above); at a centre whose configuration is given beside it (`given`, by
  * atom) a wedge is no reading of it. `unplaced`: a structure nobody has drawn yet - a SMILES as Meno's reader reads it, its atoms not laid
  * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
@@ -309,38 +352,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   //  what is laid out leaves it unsaid too, rather than saying one or the other)
   const straight = unplaced ? new Set<number>() : straightEnds(drawing.atoms, drawing.bonds);
   const bondsOf = bondsAt(drawing.bonds);
-  // (a metal with four bonds kept as drawn - an upright cross or an X, whichever its bonds lie nearer to: Clean-up never turns
-  //  one into the other, for any metal - docs/LAYOUT-2D.md, *At an atom in no ring*)
-  const fourForm = new Map<number, "x" | "cross">();
-  part.atoms.forEach((a, i) => {
-    // (a hydrogen bond to it is none of its donors: lib/chem/perception/graph `ofTheStructure`, as identity reads them)
-    const mine = (bondsOf.get(i) ?? []).filter((k) => ofTheStructure(drawing.bonds[k]));
-    if (!drawnRoundMetal.has(readAs(a)) || mine.length !== 4) return;
-    // (not a chelate's metal - two of its donors joined other than through it: its own rules lay it out)
-    const donors = mine.map((k) => (drawing.bonds[k].a === i ? drawing.bonds[k].b : drawing.bonds[k].a));
-    const reached = new Set([donors[0]]);
-    for (const todo = [donors[0]]; todo.length; ) {
-      const u = todo.pop()!;
-      for (const k of bondsOf.get(u) ?? []) {
-        const v = drawing.bonds[k].a === u ? drawing.bonds[k].b : drawing.bonds[k].a;
-        if (v === i || reached.has(v)) continue;
-        reached.add(v);
-        todo.push(v);
-      }
-    }
-    if (donors.slice(1).some((d) => reached.has(d))) return;
-    // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
-    //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
-    //  the same again)
-    const onSteps = donors.some((d) => readAs(part.atoms[d]) === "*" || drawnRoundMetal.has(readAs(part.atoms[d])));
-    const off = (offset: number, step: number) =>
-      donors.reduce((sum, d) => {
-        const o = part.atoms[d];
-        const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
-        return sum + Math.abs(t - step * Math.round(t / step));
-      }, 0);
-    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
-  });
+  const fourForm = fourForms(part, drawing, bondsOf);
   // A wedge at an atom that could be a stereocentre, but says nothing the
   // engine can take: laid out, it would be lost, so it is not laid out.
   // (an octahedron drawn in one of the text's wedge forms is read - its pairs across and its hand - and kept as drawn: its wedges

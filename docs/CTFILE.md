@@ -782,7 +782,10 @@ one short (TEMPO's oxygen), and else keeps the valence it has. A carbon at
 either end of a coordination or a dative bond is the one lending its pair -
 an NHC's or a carbene's, CO's - and the pair is two of its valence, so it
 carries no H for it (`molecule.valenceOrder`); any other atom's lent pair
-takes none, as before.
+takes none, as before. The valence an atom keeps counts a pair lent to a
+metal one at the metal and none at its donor (`molecule.setValenceOrder`),
+as a file's own does: `[PdH](Cl)(<-P(C)(C)C)<-P(C)(C)C` has its hydride on the
+page, in the SMILES copied, in its formula, its files and its 3D.
 
 **Abbreviations of the user's own** are kept in Settings › Dictionary
 (`settings.json`): a label, other ways of writing it, a name, and the

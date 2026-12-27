@@ -4,11 +4,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { it, vi } from "vitest";
-import { MENO } from "../../src/lib/chem/style";
-import { asKeyLays, complexPlaced } from "../../src/ui/features/Workspace/chem/cleanUp";
-import { complexKey, packed, type KeptComplex } from "../../src/ui/features/Workspace/chem/complexesKept";
-import { namedDrawn } from "../../src/ui/features/Workspace/utils/quickAddSmiles";
-import { asKeyLaysIt, complexesToKeep } from "./names";
+import { complexKey, type KeptComplex } from "../../src/ui/features/Workspace/chem/complexesKept";
+import { compoundDrawn } from "./draw";
+import { complexesToKeep } from "./names";
 
 // (Meno's own engine draws them: no plugin is asked)
 vi.mock("../../src/lib/roles/worker", () => ({
@@ -34,11 +32,7 @@ it("draws the complexes", async () => {
       continue;
     }
     if (only && !only.test(name)) continue;
-    const drawn = namedDrawn(name);
-    const placed = await complexPlaced(drawn, MENO);
-    // (as the key lays it out, but for a complex with a name of its own)
-    if (asKeyLaysIt({ name, s })) kept.set(of, { name, of, laid: 2, ...packed(await asKeyLays(placed, MENO)) });
-    else kept.set(of, { name, of, ...(placed === drawn ? {} : { laid: 1 as const }), ...packed(placed) });
+    kept.set(of, await compoundDrawn({ name, s }));
   }
   writeFileSync(FILE, `[\n${[...kept.values()].map((k) => JSON.stringify(k)).join(",\n")}\n]\n`);
   console.log(`${kept.size} complexes kept`);

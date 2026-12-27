@@ -5117,7 +5117,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -
-  and none where the drawing leaves one open; a ring bound to a metal
+  and none where the drawing leaves one open, those of an alkene, a diene
+  or an allyl on a metal too (`alkenesOnMetals`): (E)-but-2-ene on a
+  platinum as `C/[CH]1=[CH](/C)[Pt]1`, each C=C of a metal's cod as cis,
+  as its complex holds it, a methyl syn on an allyl by the double bond of
+  its end; a ring bound to a metal
   face-on whose groups make its two faces unlike, drawn with its front
   edge (docs/LAYOUT-2D.md, section 7, *Which face the metal is on*), bound
   atom by atom with every ring of its structure bound so, each of its atoms
@@ -5152,9 +5156,10 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   diaziridine whose two are both given: every bond of its ring is on one
   of them - its row says in *stereo in the drawing*
   ("stereo drawn, not written here"), and *Copy as SMILES*, a compound
-  set's table and a conversation's list say the same. A C=O whose O a metal is
+  set's table and a conversation's list say the same. So of the side of a
+  group on an allyl's end that has no double bond in the text. A C=O whose O a metal is
   bound to - a bridging acetate's - has no cis or trans, however it lies, so
-  none is said to be left out (`oxygenOnMetals`). The two SMILES are
+  none is written, and none said to be left out (`oxygenOnMetals`). The two SMILES are
   never mixed in one column, and two enantiomers never read alike
   unsaid.
   Then its state - "finished", "failed: <why>", or "edited

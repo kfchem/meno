@@ -193,9 +193,13 @@ describe("a wavy bond at a stereocentre on an allyl's end says the centre is not
 });
 
 it("Copy as SMILES says the end whose side it leaves out, and none where a side sets nothing", () => {
-  expect(smilesToCopy(allyl({ groups: [syn] })).left).toEqual([1]);
-  expect([drawnWritten(allyl({ groups: [syn] })).left, drawnWritten(allyl()).left]).toEqual([true, false]);
-  expect(smilesToCopy(allyl({ groups: [syn, [2, "anti", "C"]] })).left).toEqual([1, 3]);
+  // (the double bond is between atoms 1 and 2: by its marks end 1 says its side; at end 3 the text has nothing to say it with)
+  expect(smilesToCopy(allyl({ groups: [syn] })).left).toEqual([]);
+  expect(smilesToCopy(allyl({ groups: [anti] })).left).toEqual([]);
+  expect(smilesToCopy(allyl({ groups: [syn] })).smiles).not.toBe(smilesToCopy(allyl({ groups: [anti] })).smiles);
+  expect(smilesToCopy(allyl({ groups: [[2, "syn", "C"]] })).left).toEqual([3]);
+  expect([drawnWritten(allyl({ groups: [[2, "syn", "C"]] })).left, drawnWritten(allyl()).left]).toEqual([true, false]);
+  expect(smilesToCopy(allyl({ groups: [syn, [2, "anti", "C"]] })).left).toEqual([3]);
   for (const o of [{}, { groups: [syn, anti] }, { ring: 6 }, { groups: [[0, "line", "C"]] }] as Drawn[]) expect(smilesToCopy(allyl(o)).left).toEqual([]);
   expect(smilesToCopy(waved(allyl({ groups: [syn] })))).toEqual(smilesToCopy(allyl({ groups: [[0, "line", "C"]] })));
 });

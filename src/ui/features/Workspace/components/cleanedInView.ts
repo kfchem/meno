@@ -3,15 +3,14 @@ import type { StoreApi } from "zustand";
 import type { EditorState, Model } from "../store/types";
 import { fragmentsHolding } from "../chem/cleanUp";
 import { boxOf } from "../chem/make3d";
+import { eachOn } from "../chem/pieces";
 import { seenWhole } from "../utils/viewRoom";
 import { actsSoFar, pressHeld } from "./pressHeld";
 
 /** The structures of `model` that hold any of `atoms`, each its atoms and its box as it is drawn. */
 function structuresOf(model: Model, atoms: Iterable<number>): { ids: Set<number>; box: ReturnType<typeof boxOf> }[] {
-  return fragmentsHolding(model, atoms).map((ids) => ({
-    ids,
-    box: boxOf({ ...model, atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }),
-  }));
+  const all = fragmentsHolding(model, atoms);
+  return eachOn(model, all).map((of, k) => ({ ids: all[k], box: boxOf({ ...model, atoms: of.atoms, bonds: of.bonds.filter((b) => all[k].has(b.a) && all[k].has(b.b)) }) }));
 }
 
 /**
