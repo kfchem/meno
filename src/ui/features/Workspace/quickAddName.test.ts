@@ -6,17 +6,17 @@ import { enterDoes, fieldRows } from "./quickAddSmiles";
 const field = (typed: string, lookable: boolean) => fieldRows(resolve(typed, "molecule").readings, lookable && typed.trim().length > 0);
 
 describe("Quick Add's field, where a plugin looks names up", () => {
-  it('"CO": methanol as a SMILES first, carbon monoxide second, the lookup after them - Enter draws methanol, nothing sent', () => {
+  it('"CO": carbon monoxide first, methanol as a SMILES second, the lookup after them - Enter draws the gas, nothing sent', () => {
     const rows = field("CO", true);
-    expect(rows.offered.map((r) => r.as)).toEqual(["smiles", "label"]);
+    expect(rows.offered.map((r) => r.as)).toEqual(["label", "smiles"]);
     expect(rows.rows).toBe(3);
-    expect([0, 1, 2].map((c) => enterDoes(rows, c, false))).toEqual(["smiles", "named", "look up"]);
+    expect([0, 1, 2].map((c) => enterDoes(rows, c, false))).toEqual(["named", "smiles", "look up"]);
   });
 
-  it('"NBS": the SMILES first, N-bromosuccinimide the dictionary\'s second, the lookup third - never chosen silently', () => {
+  it('"NBS": N-bromosuccinimide first, the SMILES second, the lookup third - never one without the other shown', () => {
     const rows = field("NBS", true);
-    expect(rows.offered.map((r) => r.as)).toEqual(["smiles", "label"]);
-    expect([0, 1, 2, 3].map((c) => enterDoes(rows, c, false))).toEqual(["smiles", "named", "look up", "look up"]);
+    expect(rows.offered.map((r) => r.as)).toEqual(["label", "smiles"]);
+    expect([0, 1, 2, 3].map((c) => enterDoes(rows, c, false))).toEqual(["named", "smiles", "look up", "look up"]);
   });
 
   it("a SMILES alone: offered beside the lookup, and first; with no plugin for names, drawn as ever with no row", () => {

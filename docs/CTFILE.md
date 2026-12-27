@@ -381,7 +381,7 @@ its sign (OTf-, BF4-) is that ion, bonded to nothing.
 A label bonded to nothing is the molecule its name is, or its group with an
 H where it would be attached. NO and NO2 are nitric oxide and nitrogen
 dioxide there, each with one electron unpaired and no H; CO, CO2, SO2, SO3,
-N2O, N2 and O2 are those molecules, SO2 a sulfonyl and CO a carbonyl on their
+N2O, N2, O2, CS2, N2H4 and NH2OH are those molecules, SO2 a sulfonyl and CO a carbonyl on their
 bonds only (`lib/chem/labelOnBonds` `moleculeAlone`); NO2 with a charge,
 and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
 its pair its own and no H on that carbon.
@@ -443,8 +443,9 @@ a list. A label of a main-group metal of groups 1, 2 and 13 (Li to Cs, Be
 to Ba, Al to Tl) with the halides or groups written on it, which reads as
 nothing else, is read the same way: MgBr, BrMg and AlCl2 on a carbon are
 the metal bonded there, with its halides (a Grignard reagent's C-Mg-Br,
-an organoaluminium's C-AlCl2), as PdCl on a carbon is. MgBr2, MeMgBr and
-n-BuLi read as the formulas they are, as before. Not tin, lead nor bismuth;
+an organoaluminium's C-AlCl2), as PdCl on a carbon is. MeMgBr and n-BuLi
+read as the formulas they are, their bonds drawn; MgBr2 and CaCl2 alone as
+their ions (below), and on a bond as the metal with its halides on it. Not tin, lead nor bismuth;
 and a metal written with L, Ln or X (LnPd, L2Mg, MgX), ligands not
 stated, reads as nothing yet. A ligand written as an anion (Cp⁻, Cp*⁻) leaves its charge on the
 metal, so that the whole is as charged as the formula says. An O with
@@ -547,7 +548,13 @@ Read by rule, besides, as whole molecules:
   (CDCl3, CD2Cl2, D2O, NaBD4), its molecular formula written with D
   after H (CDCl3). Sodium and
   potassium are bound as ions, lithium so but to carbon: NaOMe is Na⁺ and
-  MeO⁻, NaN3 Na⁺ and azide, n-BuLi keeps its C-Li bond. A label with a bond
+  MeO⁻, NaN3 Na⁺ and azide, n-BuLi keeps its C-Li bond. A metal of group 2
+  with two halides and nothing else is its ion and theirs - CaCl2, MgBr2: Ca²⁺ and two
+  Cl⁻ -, as a SMILES Meno proposes for it writes it; on a bond (MgBr2 on a
+  ketone's O) it has its halides on it (`halidesOnMetal`). MeMgBr, and any
+  other metal's halide (ZnCl2, AlCl3, FeCl3, CuI), have their bonds. Ca(Cl)Cl
+  drawn with its bonds stays drawn so, and is another compound to *Duplicates*
+  than the ions, as Na-Cl drawn is than NaCl. A label with a bond
   left free (OMe, NMe2, CH2Br) is no such formula, and stays a group;
 - a salt (`src/lib/chem/formula.ts`): alkali metals, and the rest an anion
   of as many charges - NaBH4, LiAlH4, NaBH(OAc)3, NaBF4, NaIO4, NaClO2,

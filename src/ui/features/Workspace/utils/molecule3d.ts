@@ -752,13 +752,14 @@ export function seenOnPage(pose: Pose, eye?: Eye): Seen[] {
 
 /**
  * How far a molecule reaches on the page, as it is turned and shown now, as
- * a camera sees it (`seenOnPage`): what a fit makes room for.
+ * a camera sees it (`seenOnPage`): what a fit makes room for. `of`: those
+ * of its atoms alone.
  */
-export function seenBounds(pose: Pose, eye?: Eye): { minX: number; maxX: number; minY: number; maxY: number } {
+export function seenBounds(pose: Pose, eye?: Eye, of?: ReadonlySet<number>): { minX: number; maxX: number; minY: number; maxY: number } {
   const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-  for (const { x, y, r } of seenOnPage(pose, eye)) {
+  for (const [i, { x, y, r }] of seenOnPage(pose, eye).entries()) {
     // (an atom its look leaves out takes no room)
-    if (r <= 0) continue;
+    if (r <= 0 || (of && !of.has(i))) continue;
     b.minX = Math.min(b.minX, x - r);
     b.maxX = Math.max(b.maxX, x + r);
     b.minY = Math.min(b.minY, y - r);

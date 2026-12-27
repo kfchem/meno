@@ -317,6 +317,9 @@ const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = ne
   ["SO3", { smiles: "O=S(=O)=O", name: "sulfur trioxide" }],
   ["N2", { smiles: "N#N", name: "nitrogen" }],
   ["O2", { smiles: "O=O", name: "oxygen" }],
+  ["CS2", { smiles: "S=C=S", name: "carbon disulfide" }],
+  ["N2H4", { smiles: "NN", name: "hydrazine" }],
+  ["NH2OH", { smiles: "NO", name: "hydroxylamine" }],
 ]);
 
 /**

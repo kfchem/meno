@@ -13,6 +13,7 @@ import { cleanUp, SKELETON_KEPT } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { sameStereo } from "./engineLayout";
 import { structureFromSmiles } from "./fromSmiles";
+import { liesOnItself } from "./namedWhereCrossed";
 import { groupsOnSkeleton, skeletonOf } from "./skeletonKept";
 
 const k = NOMINAL_BOND_LENGTH;
@@ -131,6 +132,32 @@ describe("Clean-up with the skeleton as it lies", () => {
     const now = await cleaned(awry, { ...LIES, labels: "byName" });
     expect(moved(awry, now.model, ring)).toBe(0);
     expect(now.model.atoms.map((a) => a.el).filter((el) => el !== "C").sort()).toEqual(["NHBoc", "O", "OMe"]);
+  }, 60_000);
+
+  it("leaves an amide between two rings where it was turned by hand, its N under the name written there; one whose name would lie on something is laid again", async () => {
+    // (atorvastatin: the pyrrole's C, the amide's C, its O and N, the anilide's ring)
+    const m = await placed("CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O");
+    const n = m.atoms.find((a) => a.el === "N" && around(m, a.id).length === 2)!.id;
+    const c = around(m, n).find((id) => els(m, around(m, id)) === "CNO")!;
+    const ring = around(m, c).find((id) => at(m, id).el === "C")!;
+    const auto: CleanUpOptions = { ...LIES, labels: "auto" };
+    for (const [about, deg] of [[ring, 22], [ring, -22], [c, 22]] as const) {
+      const bent = swung(m, about, past(m, about, about === ring ? c : n), deg);
+      const now = await cleaned(bent, auto);
+      expect(now.said).toBe("");
+      expect(at(now.model, n).el).toBe("NHPh");
+      expect(moved(bent, now.model, [...skeletonOf(bent)].filter((id) => now.model.atoms.some((a) => a.id === id))), `${about} ${deg}`).toBeLessThan(1e-9);
+      // (and once more: nothing moves)
+      const again = await cleaned(now.model, auto);
+      expect(moved(now.model, again.model, now.model.atoms.map((a) => a.id))).toBeLessThan(1e-9);
+    }
+    // (turned further, NHPh's letters would lie over the bond beside it, where N alone does not)
+    const near = swung(m, c, past(m, c, n), 40);
+    expect(liesOnItself(near)).toEqual([]);
+    const clear = (await cleaned(near, auto)).model;
+    expect(at(clear, n).el).toBe("NHPh");
+    expect(liesOnItself(clear)).toEqual([]);
+    expect(moved(near, clear, [n])).toBeGreaterThan(0.5 * k);
   }, 60_000);
 
   it("keeps a sugar drawn as a chair a chair, and every group on it on its side", async () => {

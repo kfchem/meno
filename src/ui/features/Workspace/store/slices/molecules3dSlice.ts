@@ -16,6 +16,7 @@ import { style3dOf } from "../../style3dOf";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
+import { keepBack, nextFrame, sayKeptBack } from "../keptBack";
 import { firstTurn } from "../../utils/firstTurn";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
@@ -340,9 +341,10 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const meta = { ...gestureStep(gesture), evenIfAlike: true as const };
       // (a drawing that cannot go there - a group a label holds could not say what it said - stays, and all turned with it)
       let refused = false;
+      nextFrame(doc);
       const turned = (d: WorkspaceDocument) => {
         const to = ops.movedWith(d, drawing ?? [], { ...marks, molecules3d: places });
-        refused = to === d && ops.placeAtoms(d, drawing ?? []) !== d;
+        refused = to === d && keepBack(doc, gesture, d, drawing ?? []);
         return to;
       };
       if (drawing?.length || marks) whileMoving(() => doc.edit("turn selection", turned, meta));
@@ -354,6 +356,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const after = doc.getState();
       if (after !== before) noteTurns(doc, gesture, before, after, turnsBefore, turnsAfter);
     },
+    settleTurn3d: (gesture: string) => sayKeptBack(doc, gesture),
     dropTurnMolecules3d: (gesture: string, turnsBefore: Record<number, Turn3D | undefined>) => {
       if (!doc.drop(gesture)) return;
       set((prev) => {

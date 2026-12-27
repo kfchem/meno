@@ -85,6 +85,7 @@ import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
 import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
+import { besideMolecule, CHAINS_CARD, protonationCardSize } from "./utils/besideMolecule";
 import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completeness";
 import { hydrogensAddedSaid, withHydrogensOneWay } from "./chem/hydrogensOneWay";
@@ -807,6 +808,8 @@ function WorkspaceContent({
   const [protonating, setProtonating] = useState<Protonation | null>(null);
   // (each time it is asked for, a card of its own: nothing chosen for one molecule carried to another)
   const [protonatingTurn, setProtonatingTurn] = useState(0);
+  // (where that card, or the one for a PDB entry's chains, stands: beside what it asks about, as it is seen when it opens)
+  const [hydrogensAt, setHydrogensAt] = useState<CardBeside | undefined>(undefined);
   // (while a card's hydrogens are being added, no other card: those would be added after it had gone)
   const [addingHydrogens, setAddingHydrogens] = useState(false);
   const adding = useRef(false);
@@ -1904,7 +1907,9 @@ function WorkspaceContent({
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
                 setAskingChains(null);
-                setProtonating(protonationOf(menuMolecule, menuAtom3d));
+                const p = protonationOf(menuMolecule, menuAtom3d);
+                if (p) setHydrogensAt(besideMolecule(store.getState(), p.id, p.atoms, menuAnchor, protonationCardSize(p)));
+                setProtonating(p);
               },
             }
           : {}),
@@ -1913,6 +1918,7 @@ function WorkspaceContent({
           ? {
               [canAddToChains(menuMolecule) ? "onAddToChains" : "onAddToWaters"]: () => {
                 setProtonating(null);
+                setHydrogensAt(besideMolecule(store.getState(), menuMolecule.id, null, menuAnchor, CHAINS_CARD));
                 setAskingChains(chainsAsked(menuMolecule));
               },
             }
@@ -2641,6 +2647,7 @@ function WorkspaceContent({
           <ProtonationCard
             key={`protonation-${protonatingTurn}`}
             protonation={protonating}
+            beside={hydrogensAt}
             onCancel={() => setProtonating(null)}
             onMark={markProtonated}
             onAdd={async (forms, charges) => {
@@ -2662,6 +2669,7 @@ function WorkspaceContent({
           <ChainHydrogensCard
             key={`chains-${askingChains.id}`}
             asked={askingChains}
+            beside={hydrogensAt}
             onCancel={letChainsGo}
             onMark={markChains}
             onAdd={async (chosen, waters) => {

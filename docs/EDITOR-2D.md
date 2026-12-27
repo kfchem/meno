@@ -1721,14 +1721,17 @@ et3n), as a label is given its case on the canvas; a formula in capitals
 (ET3N) is not, its elements' case being what it says; or a compound by its
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
 tetrahydrofuran, which is THF); or a small molecule whose formula is a
-group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2
-(`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
+group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
+CS2, N2H4, NH2OH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
 says that it is a formula - is drawn from the
 dictionary, as the canvas draws its label out, with no plugin asked; its
 name - or, for a formula, its label - and formula are said under the
-field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too - NBS,
-BrCN, CO (methanol, and carbon monoxide) - both are offered there, the SMILES first (the field is for
-SMILES), and Enter draws the one chosen, by a
+field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too, both are offered there, the compound
+first where chemists write it so (`lib/chem/compoundNames`
+`writtenForCompound`): CO and NO, the gases, before methanol and
+hydroxylamine; NBS, NCS, NIS, PCC, BOP, BOP-Cl and CBS, which the dictionary
+has; a cyanogen halide and two halogens (BrCN, ICl). Any other formula
+read by rule comes after the SMILES (ClOI). Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
 shown. A SMILES alone is drawn as before, nothing said under it. A word -
 letters alone, small but for the first - is never read as elements and
@@ -2948,7 +2951,11 @@ V, as everywhere, and the same from the menus.
   SMILES first on every line, alone or before a name, or a column headed
   SMILES whose first value reads as one. A number after the SMILES on each
   line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
-  SMILES is written in is read as a SMILES, and what is wrong with it said.
+  SMILES is written in is read as a SMILES, and what is wrong with it said -
+  but one that Quick Add's field takes for a compound before a SMILES (CO, NO,
+  NBS: `chem/resolve` `compoundBeforeSmiles`) is words, as CO2 is, and so are
+  lines that are each one. Methanol's SMILES is typed in that field; given as a SMILES
+  on the clipboard by the program it comes from, it is drawn.
   One line that is no SMILES and is a molecule of the dictionary's by its name
   in full is drawn from the dictionary, as Quick Add's field draws it, both by
   one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. What
@@ -2964,7 +2971,8 @@ V, as everywhere, and the same from the menus.
   worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
   that sixteen complexes take about as long as the few unlike among them.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
-  a metal (`->`, `<-`) with the rest. A word with an arrow or a `<` in it is a
+  a metal (`->`, `<-`) with the rest; only methanol's `CO` and the few others that
+  are a reagent's formula too come back as words. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
@@ -4173,7 +4181,12 @@ All hover-based, as above.
       it is changed. Beside a ring a chain is skeleton where it has as many
       atoms as the largest ring or more; a shorter one, an anisole's
       methoxy or an isobutyl, is a group. A group written as a label, or
-      drawn out of one, is a group too, and *Labels* is done as asked. An
+      drawn out of one, is a group too, and *Labels* is done as asked. But
+      a name written hides nothing of the skeleton from this: what is
+      skeleton with every label drawn out stays, so an anilide's C and N
+      between its two rings stand where they were, the N now NHPh - unless
+      that name would lie on something there, where the group is laid out
+      again if it then does not. An
       atom that says how the skeleton lies stays with it: a metal and what
       is bound to it, the two sides of a double bond or of an axis of
       chirality at its edge. *This bond level* and *This bond upright* turn
@@ -7584,8 +7597,10 @@ lipids each have their own way of being drawn, which it should know.
        frame that a group could say in no place is not drawn: the drawing
        stays as the frame before left it, and let go there, a notice says so
        once, in the turn over's words - "Not moved there", "Not turned so
-       far" (`heldFrom`, the store's `settleMove`); an atom dragged alone
-       stays where it was and says the same. A conversation is told in its
+       far" (`store/keptBack`, the store's `settleMove`; `settleTurn3d` for
+       a drawing turned together with molecules in 3D, which stay as they
+       were with it); an atom dragged alone stays where it was and says the
+       same. A conversation is told in its
        answer.
      - Where a move leaves the page showing no side of a double bond at
        a label's group - a bond in line with it, within 10 degrees, or

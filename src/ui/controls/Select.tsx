@@ -30,6 +30,7 @@ export default function Select<T extends string>({
   disabled = false,
   size = "xs",
   variant = "field",
+  onLit,
 }: {
   /** The choice made - none, where none is yet (`placeholder` shown). */
   value: T | null;
@@ -46,6 +47,8 @@ export default function Select<T extends string>({
   size?: "xs" | "sm";
   /** A form's field, framed (`field`); or, in a header among tabs and icon buttons, as quiet as they are - no frame, their height and hover (`quiet`). Its list the same either way. */
   variant?: "field" | "quiet";
+  /** Told which of its open list's rows the pointer or the keys are on, and null as the list shuts: for what a row names to be shown meanwhile. */
+  onLit?: (value: T | null) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -56,6 +59,16 @@ export default function Select<T extends string>({
   const [lit, setLit] = useState(0);
   const [place, setPlace] = useState<ListPlace | null>(null);
   const chosen = options.findIndex((o) => o.value === value);
+  const told = useRef(onLit);
+  useEffect(() => {
+    told.current = onLit;
+  });
+  const litValue = open ? (options[lit]?.value ?? null) : null;
+  useEffect(() => {
+    if (litValue == null) return;
+    told.current?.(litValue);
+    return () => told.current?.(null);
+  }, [litValue]);
   const current = chosen >= 0 ? options[chosen] : null;
 
   const openList = () => {

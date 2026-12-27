@@ -68,7 +68,17 @@ describe("a line of text pasted", () => {
     ["overnight", "words"],
     // (a SMILES, and one with a slip in it)
     ["CCO", "3 atoms"],
-    ["NBS", "3 atoms"],
+    // (a compound chemists write so, which is a SMILES too)
+    ["CO", "words"],
+    ["NO", "words"],
+    ["NBS", "words"],
+    ["PCC", "words"],
+    ["BOP-Cl", "words"],
+    ["BrCN", "words"],
+    ["ICl", "words"],
+    // (not one: aminomethane, dimethylphosphine)
+    ["CN", "2 atoms"],
+    ["CPC", "3 atoms"],
     ["c1ccccc1", "6 atoms"],
     ["CCQ", NOT_READ],
     ["C1CC(C", NOT_READ],

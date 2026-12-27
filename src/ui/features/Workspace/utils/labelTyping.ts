@@ -45,11 +45,11 @@ export function labelKey(e: KeyLike): string | null {
  * by a reagent's name where the reagents list it (TBME, CPME) - not by a
  * formula read by rule (HOAc, H2Zn, PdCl2); a ligand by its name, named
  * too; an atom carrying a group (NBoc, ONa), so marked. A group named as an element is - Ac,
- * Pr, Ts, Fm, At - is the group (the maintainer, 2026-10-10).
+ * Pr, Ts, Fm, At - is the group (the maintainer, 2026-10-10). `anyMass` as in `readLabel`.
  */
-export function labelReading(label: string): Reading {
+export function labelReading(label: string, anyMass = false): Reading {
   if (!label) return null;
-  const read = elementRead(label, isElementSymbol);
+  const read = elementRead(label, isElementSymbol, anyMass);
   const named = abbreviationOf(label);
   if (read.kind === "element" && named && isElementSymbol(label)) return { whole: false };
   if (read.kind !== "text") return { whole: false, ...(read.kind === "element" ? { element: read.el } : {}) };
@@ -97,15 +97,16 @@ function readCharge(s: string): number | null {
   return sign(c) * Number.parseInt(n);
 }
 
-export function readLabel(text: string, isElement: (s: string) => boolean): ReadLabel {
-  const read = elementRead(text, isElement);
+/** `text` as a label. `anyMass`: a number before a symbol is given as its mass though the element has no such isotope - a figure's, whose reader says so and leaves it out. */
+export function readLabel(text: string, isElement: (s: string) => boolean, anyMass = false): ReadLabel {
+  const read = elementRead(text, isElement, anyMass);
   // (a metal, or tin, with its H, the drawing giving it none: the label as typed, where Meno reads one - CuH, SnH3, as CuMe and SnMe3 are)
   const itsH = read.kind === "element" && /^\s*[A-Z][a-z]?H/.test(text) && !implicitHydrogens(read.el, 0);
   return itsH && abbreviationOf(text.trim()) ? { kind: "text", el: text.trim() } : read;
 }
 
 /** What a typed label says of its atom by its letters alone: the element, whatever H is typed on it. */
-function elementRead(text: string, isElement: (s: string) => boolean): ReadLabel {
+function elementRead(text: string, isElement: (s: string) => boolean, anyMass = false): ReadLabel {
   const t = text.trim();
   const alone = readCharge(t);
   if (t && alone != null) return { kind: "charge", charge: alone };
@@ -116,7 +117,7 @@ function elementRead(text: string, isElement: (s: string) => boolean): ReadLabel
     const charge = readCharge(m[4]);
     const isotope = m[1] ? Number.parseInt(m[1]) : null;
     // (a mass number the element has: 80C and 24h are a temperature and a time)
-    if (charge != null && (isotope == null || isotopeMass(m[2], isotope) != null)) {
+    if (charge != null && (isotope == null || anyMass || isotopeMass(m[2], isotope) != null)) {
       return { kind: "element", el: m[2], charge, ...(isotope != null ? { isotope } : {}) };
     }
   }

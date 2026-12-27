@@ -3994,7 +3994,12 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   ligand…* in its atoms': a card over the canvas, *How it is
   protonated*, with a row for each of its sites and the forms to choose
   from, the site lit on the
-  molecule while the pointer is over its row. A site is named by what it is
+  molecule while the pointer is over its row, and the atom a row of an open
+  list names - *H on atom 4*, *Nitrogen, atom 5* - while it is on that
+  row (`Select` `onLit`). The card stands beside what it asks about, as that is seen
+  when the card opens: at its right, its left, under it or over it, the first
+  with room, and where none has, at the canvas's side with more
+  (`components/cardBeside` `cardBesideThing`, `utils/besideMolecule`). A site is named by what it is
   - *Carboxyl*, *Carboxyl (2 of 3)* where several are alike -, and an atom,
   where one has to be told, by its number in the molecule, *H on atom 3*:
   never by its symbol and a number, which reads as the third of its element.
@@ -4243,8 +4248,8 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     any of them can be chosen otherwise. A histidine stands no way: H on
     Nδ, on Nε or on both is chosen, for all of them or one by one, and *Add
     hydrogens* waits for it. The residues of the row under the pointer are
-    lit on the molecule; the card stands at the canvas's side, so that they
-    are seen. Under the rows are the hydrogens and the charge that the
+    lit on the molecule; the card stands beside the entry, or at the canvas's
+    side where the entry fills the view, so that they are seen. Under the rows are the hydrogens and the charge that the
     choice gives.
   - **What is not asked, as the bonds say it.** Two cysteines bonded by
     their sulfurs have no hydrogen on them. A bond to a metal is made by a

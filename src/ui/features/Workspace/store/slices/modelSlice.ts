@@ -36,6 +36,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
+import { keepBack, nextFrame, notMade, sayKeptBack } from "../keptBack";
 import { heldDrawnOut, heldFrom, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
@@ -259,16 +260,6 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   return heldBy;
 }
 
-/** Why part of a structure was not turned over from the menu, or not moved or turned where the hand let it go (`how`), the groups under the labels `heldBy` in the way. */
-const notMade = (heldBy: readonly string[], how: "turned over" | "moved there" | "turned so far") => {
-  const labels = [...new Set(heldBy)];
-  const [named, them] = labels.length > 1 ? [`${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`, "them"] : [labels[0], "it"];
-  return { id: "held-by-a-group", title: `Not ${how}`, text: `With only this part ${how}, a double bond or a centre at ${named} would no longer be what it is. Expand abbreviation on ${named} draws ${them} out; the part can then be ${how}.` };
-};
-
-/** The last frame of a gesture that a group under a label kept from being drawn (document `heldAsMoved`), by the gesture: the drawing stays as the frame before it left it. None once a later frame is drawn. */
-const keptBack = new WeakMap<DocumentStore<WorkspaceDocument>, { gesture: string; from: Model; to: Model }>();
-
 const UNDO = {
   drawn: "Undo takes the bond away.",
   changed: "Undo brings the bond back as it was.",
@@ -385,11 +376,10 @@ export const createModelSlice = (
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
     if (movedFrom.get(doc)?.gesture !== gesture) movedFrom.set(doc, { gesture, model: get().model });
-    keptBack.delete(doc);
+    nextFrame(doc);
     const moved = (d: WorkspaceDocument) => {
       const to = ops.movedWith(d, moves, marks);
-      const asked = to === d ? ops.placeAtoms(d, moves) : d;
-      if (asked !== d) keptBack.set(doc, { gesture, from: d.model, to: asked.model });
+      if (to === d) keepBack(doc, gesture, d, moves);
       return to;
     };
     whileMoving(() => doc.edit(gestureLabel(gesture), moved, gestureStep(`move-atoms:${gesture}`)));
@@ -450,9 +440,7 @@ export const createModelSlice = (
     if (!moved.size) return;
     // (let go where a group under a label could say in no place what it says - a drag, a turn -: the drawing is not there, and why is said,
     //  once; a conversation says it in its answer)
-    const kept = keptBack.get(doc);
-    keptBack.delete(doc);
-    if (byHand && kept?.gesture === gesture) useNotices.getState().show(notMade(heldFrom(kept.from, kept.to), gesture.startsWith("turn") ? "turned so far" : "moved there"));
+    sayKeptBack(doc, gesture, byHand);
     // (and a group of a cage led to a place that says something, or away to where nothing is said: projections/shownByPlace)
     const from = movedFrom.get(doc)?.gesture === gesture ? movedFrom.get(doc)!.model : get().model;
     movedFrom.delete(doc);

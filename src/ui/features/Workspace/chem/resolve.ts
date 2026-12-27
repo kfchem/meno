@@ -26,7 +26,7 @@
  * an atom labelled 8 on the canvas is no ring.
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
-import { compoundNamed, wordNoFormula, writtenSmall } from "../../../../lib/chem/compoundNames";
+import { compoundNamed, wordNoFormula, writtenForCompound, writtenSmall } from "../../../../lib/chem/compoundNames";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
 import { moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
@@ -83,6 +83,12 @@ export function wholeByName(typed: string): { label: string; named: boolean } | 
   const bare = (name: string) => name.normalize("NFKC").trim().toLowerCase().replace(/\u2013/g, "-").replace(/^(?:n|\d+(?:,\d+)*)-/, "").replace(/s$/, "");
   return { label: r.label, named: r.name !== undefined && bare(r.name) === bare(typed) };
 }
+
+/** Whether a text that is a SMILES is before that a compound chemists write so - CO, NBS -: pasted alone, words, as another reagent's formula is (./fromClipboard, utils/textOnPage). */
+export const compoundBeforeSmiles = (typed: string): boolean => {
+  const { readings } = resolve(typed, "molecule");
+  return readings[0]?.as === "label" && readings.some((r) => r.as === "smiles");
+};
 
 /** Whether a text is a peptide's line of residues' symbols - Boc-Ala-OH -, not of one-letter ones: words where words are read, as a reagent's. */
 export const isPeptideLine = (typed: string): boolean => resolve(typed, "molecule").readings.some((r) => r.as === "peptide" && !r.letters);
@@ -241,8 +247,9 @@ function labelAsGroup(typed: string, label: string): Resolved {
  * capitals (ET3N) is not, its elements' case being what it says. Named by
  * the dictionary's name where it has one; a complex's formula and a
  * formula read by rule, by their label alone.
- * The SMILES first, where the text is both (NBS, BrCN): what the field is
- * for. A group (Me, CN) is no molecule - nor an element's symbol alone,
+ * Where the text is both, the compound first where chemists write it so
+ * (NBS, CO, BrCN: lib/chem/compoundNames `writtenForCompound`), else the
+ * SMILES. A group (Me, CN) is no molecule - nor an element's symbol alone,
  * but as a SMILES -, though a few groups' formulas are a molecule's too, and
  * at a point of the page are that: CO, SO2, NO (`aloneReading`). None where neither reads: the plugin that reads SMILES
  * may still read it, as it did before anything here. A residue's symbol is
@@ -275,10 +282,11 @@ function asMolecule(typed: string): Resolved {
   const parts = residue ? partsLabel(text) : label;
   // (what a residue's letters put together would be stays beside it, whatever word they spell: His, and H, I and S)
   const whole = readsAsResidue(parts) || (!residue && wordNoFormula(text, parts)) ? null : wholeLabel(typed, parts);
-  if (whole) readings.push(whole);
-  const alone = whole ? null : aloneReading(typed, text);
-  if (alone) readings.push(alone);
-  const named = whole || alone || residue ? null : nameTyped(typed);
+  // (a small molecule's own formula before what its letters put together are: cs2, no Cs2)
+  const compound = (residue ? null : aloneReading(typed, text)) ?? whole;
+  if (compound?.as === "label" && !residue && writtenForCompound(compound.label)) readings.unshift(compound);
+  else if (compound) readings.push(compound);
+  const named = compound || residue ? null : nameTyped(typed);
   if (named) readings.push(named);
   const letter = residueByLetter(text);
   if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));

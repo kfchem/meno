@@ -782,6 +782,24 @@ describe("a group bonded out by several of its atoms", () => {
       whole.g().turnMolecules3d([{ id: view.id, at: { x: 25, y: 3 }, turn: [0, 1, 0, 0] }], "turn", to);
       expect(whole.doc.getState()).toBe(was);
       expect(whole.g().turns3d).toEqual({});
+      // (let go there: why is said, once, in the words the same turn of the drawing alone has; let go of a frame that was drawn: nothing)
+      const alone = page(held);
+      const said = (end: () => void) => {
+        useNotices.setState({ notices: [] });
+        end();
+        return useNotices.getState().notices.map((x) => `${x.title}: ${x.text}`);
+      };
+      alone.g().moveAtoms(to, "turn-1");
+      const words2d = said(() => alone.g().settleMove("turn-1", [methyl.id]));
+      expect(words2d).toHaveLength(1);
+      expect(words2d[0]).toMatch(/^Not turned so far: /);
+      const turnWhole = (moves: { id: number; x: number; y: number }[]) => whole.g().turnMolecules3d([{ id: view.id, at: { x: 20, y: 0 }, turn: [0, 0, 0, 1] }], "turn-1", moves);
+      expect(said(() => turnWhole(to))).toEqual([]);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual(words2d);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
+      turnWhole(to);
+      turnWhole([{ id: methyl.id, x: methyl.x, y: methyl.y }]);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
       // (moved by a conversation together with a step: the step goes, and the answer names what did not)
       const talk = page(held);
       talk.doc.edit("add", (d) => ({ ...d, steps: [{ id: 700, kind: "filter", x: 5, y: 5 }] }) as never);

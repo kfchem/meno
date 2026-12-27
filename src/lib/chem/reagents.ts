@@ -156,6 +156,7 @@ export const REAGENTS: Reagent[] = [
   { label: "LAH", use: "reduction", smiles: "[Li+].[AlH4-]", name: "lithium aluminium hydride" },
   { label: "STAB", use: "reduction", smiles: "[Na+].CC(=O)O[BH-](OC(C)=O)OC(C)=O", name: "sodium triacetoxyborohydride" },
   { label: "Na2S2O3", use: "reduction", smiles: "[Na+].[Na+].[O-]S(=O)(=S)[O-]", name: "sodium thiosulfate", formula: true },
+  { label: "HCO2NH4", also: ["HCOONH4"], use: "reduction", smiles: "[NH4+].[O-]C=O", name: "ammonium formate", formula: true },
   { label: "Zn(BH4)2", use: "reduction", smiles: "[Zn+2].[BH4-].[BH4-]", name: "zinc borohydride", formula: true },
   { label: "DIBAL", also: ["DIBAL-H", "DIBALH", "DIBAH"], use: "reduction", smiles: "CC(C)C[AlH]CC(C)C", name: "diisobutylaluminium hydride" },
   { label: "Red-Al", use: "reduction", smiles: "[Na+].COCCO[AlH2-]OCCOC", name: "sodium bis(2-methoxyethoxy)aluminium hydride" },
@@ -198,6 +199,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TMG", use: "base", smiles: "CN(C)C(=N)N(C)C", name: "1,1,3,3-tetramethylguanidine" },
   { label: "imidazole", use: "base", smiles: "c1c[nH]cn1", name: "imidazole" },
   { label: "NH4OH", use: "base", smiles: "[NH4+].[OH-]", name: "ammonium hydroxide", formula: true },
+  { label: "NH4HCO3", use: "base", smiles: "[NH4+].OC(=O)[O-]", name: "ammonium bicarbonate", formula: true },
   { label: "LDA", use: "base", smiles: "[Li+].CC(C)[N-]C(C)C", name: "lithium diisopropylamide" },
   { label: "LiHMDS", also: ["LHMDS"], use: "base", smiles: `[Li+].${HMDS}`, name: "lithium bis(trimethylsilyl)amide" },
   { label: "NaHMDS", use: "base", smiles: `[Na+].${HMDS}`, name: "sodium bis(trimethylsilyl)amide" },
@@ -225,6 +227,8 @@ export const REAGENTS: Reagent[] = [
   { label: "HPF6", use: "acid", smiles: `[H+].${PF6}`, name: "hexafluorophosphoric acid", formula: true },
   { label: "NH4Cl", use: "acid", smiles: "[NH4+].[Cl-]", name: "ammonium chloride", formula: true },
   { label: "NH4OAc", also: ["AcONH4"], use: "acid", smiles: "[NH4+].CC(=O)[O-]", name: "ammonium acetate", formula: true },
+  { label: "NH4Br", use: "acid", smiles: "[NH4+].[Br-]", name: "ammonium bromide", formula: true },
+  { label: "(NH4)2SO4", use: "acid", smiles: "[NH4+].[NH4+].[O-]S(=O)(=O)[O-]", name: "ammonium sulfate", formula: true },
 
   // --- coupling, condensation and the Mitsunobu reaction -----------------------
   { label: "DCC", use: "coupling", smiles: "C(=NC1CCCCC1)=NC1CCCCC1", name: "N,N'-dicyclohexylcarbodiimide" },
@@ -290,6 +294,7 @@ export const REAGENTS: Reagent[] = [
   { label: "SO2Cl2", use: "halogenation", smiles: "O=S(=O)(Cl)Cl", name: "sulfuryl chloride", formula: true },
   { label: "Ghosez's reagent", also: ["Ghosez reagent"], use: "halogenation", smiles: "CC(C)=C(Cl)N(C)C", name: "1-chloro-N,N,2-trimethyl-1-propenylamine" },
   { label: "POCl3", use: "halogenation", smiles: "O=P(Cl)(Cl)Cl", name: "phosphoryl chloride", formula: true },
+  { label: "NH4F", use: "halogenation", smiles: "[NH4+].[F-]", name: "ammonium fluoride", formula: true },
   { label: "PCl5", use: "halogenation", smiles: "ClP(Cl)(Cl)(Cl)Cl", name: "phosphorus pentachloride", formula: true },
 
   // --- acylation, sulfonylation, silylation and alkylation -----------------------

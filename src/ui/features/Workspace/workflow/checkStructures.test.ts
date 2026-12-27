@@ -333,12 +333,14 @@ describe("Check structures, Meno's", () => {
 
   it("counts what a label writes on each side of a dot apart, and adds it up", () => {
     const count = (label: string) => readOf(typed([label])).parts;
-    for (const label of ["CuCl\u00b7ZnCl2", "PdCl2\u00b7CuCl2", "SmI2\u00b7NiI2", "ZnCl2\u00b7MgCl2", "TiCl3\u00b7AlCl3", "CuCl.ZnCl2"]) expect(count(label), label).toBe(2);
+    for (const label of ["CuCl\u00b7ZnCl2", "PdCl2\u00b7CuCl2", "SmI2\u00b7NiI2", "TiCl3\u00b7AlCl3", "CuCl.ZnCl2"]) expect(count(label), label).toBe(2);
     expect(count("Rh2(OAc)4\u00b72H2O")).toBe(3);
     expect(count("Al2Me6\u00b72THF")).toBe(3);
     expect(count("K2PtCl4\u00b7CuCl2")).toBe(4);
     expect(electrons(typed(["K2PtCl4\u00b7CuCl2"]))).toEqual([184, 63]);
     expect(count("ZnCl2\u00b72LiCl")).toBe(5);
+    // (magnesium's halide is ions, as lithium's is)
+    expect(count("ZnCl2\u00b7MgCl2")).toBe(4);
     // (Na+, BO3- and four waters, by a dot or a full stop)
     for (const label of ["NaBO3\u00b74H2O", "NaBO3.4H2O"]) expect(count(label), label).toBe(6);
     // (a phosphate's salt drawn on nothing is a group, as a sulfate's is: no metal with ligands)

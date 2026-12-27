@@ -670,6 +670,10 @@ async function drawnAsAsked(part: Model, from: From, options: CleanUpOptions, st
  * drawn out as `options.labels` asks, as the door writes them, and then only its groups laid out, round the skeleton (`partCleaned`) - each
  * ring, the longest chain and what joins them where they were, every bond of them with its look, a chair a chair. A bond named to lie
  * level or upright: the whole then turned as one. Null, where `part` has no skeleton to keep: drawn as ever.
+ *
+ * A name written now hides no atom of the skeleton from this: what the skeleton holds with every label drawn out stays, the atom a label
+ * stands at too (an anilide's C and N, between its two rings, under NHPh) - but for one whose label so lies on something, where the
+ * groups laid out with it lie on less.
  */
 async function groupsLaid(part: Model, from: From, options: CleanUpOptions, style: DrawingStyle): Promise<Cleaned | null> {
   if (!skeletonOf(part).size) return null;
@@ -679,8 +683,15 @@ async function groupsLaid(part: Model, from: From, options: CleanUpOptions, styl
   const labels = new Set(done.part.atoms.filter(labelJudged).map((a) => a.id));
   const round = skeletonOf(done.part, (id) => !there.has(id) || out.has(id) || labels.has(id));
   if (!round.size) return null;
-  const change = (await partCleaned(done.part, done.part, { round }, style, from.referred ?? new Set(), from.signal)) ?? { atoms: [], bonds: [] };
-  const laid = { ...done, change };
+  const laidRound = async (held: Set<number>): Promise<Cleaned> => ({ ...done, change: (await partCleaned(done.part, done.part, { round: held }, style, from.referred ?? new Set(), from.signal)) ?? { atoms: [], bonds: [] } });
+  const drawn = options.labels === "kept" ? new Set<number>() : skeletonOf(labelsDrawnOut(part));
+  const stay = done.part.atoms.flatMap((a) => (drawn.has(a.id) && !round.has(a.id) && !out.has(a.id) ? [a.id] : []));
+  let laid = await laidRound(new Set([...round, ...stay]));
+  const lying = stay.length ? liesOnItself(drawnModel(laid)) : [];
+  if (lying.some((of) => of.some((id) => labels.has(id) && stay.includes(id)))) {
+    const afresh = await laidRound(round);
+    if (liesOnItself(drawnModel(afresh)).length < lying.length) laid = afresh;
+  }
   return typeof options.wayRound === "object" && laid.part.bonds.some((b) => b.id === (options.wayRound as BondLies).bond) ? wayRoundOf(part, laid, options.wayRound) : laid;
 }
 

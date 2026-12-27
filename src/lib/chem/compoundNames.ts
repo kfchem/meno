@@ -82,6 +82,7 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["Br2", "bromine"],
   ["I2", "iodine"],
   ["Cl2", "chlorine"],
+  ["F2", "fluorine", "difluorine"],
   ["H2", "hydrogen", "dihydrogen"],
   ["N2", "nitrogen", "dinitrogen"],
   ["O2", "oxygen", "dioxygen"],
@@ -93,6 +94,11 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["NO2", "nitrogen dioxide"],
   ["N2O", "nitrous oxide", "dinitrogen monoxide"],
   ["H2S", "hydrogen sulfide", "hydrogen sulphide"],
+  ["CS2", "carbon disulfide", "carbon disulphide"],
+  ["N2H4", "hydrazine"],
+  ["NH2OH", "hydroxylamine"],
+  ["NH4HCO3", "ammonium hydrogencarbonate", "ammonium hydrogen carbonate"],
+  ["(NH4)2SO4", "ammonium sulphate"],
   ["PCl3", "phosphorus trichloride"],
   ["SO2Cl2", "sulphuryl chloride"],
   ["CaCl2", "calcium chloride"],
@@ -119,6 +125,17 @@ function names(): Map<string, { label: string; name: string }> {
 
 /** The compound a text names, in any case - Water, TOLUENE, tetrahydrofuran, tfa -: the dictionary's label of it, and its name. */
 export const compoundNamed = (text: string): { label: string; name: string } | null => names().get(key(text)) ?? null;
+
+/** The labels the names above are of. */
+const NAMED_LABELS: ReadonlySet<string> = new Set(COMPOUND_NAMES.map(([label]) => label));
+/** The formulas read by rule that chemists write in the letters a SMILES has: a cyanogen halide, and two halogens. */
+const HALIDES_SO = /^(?:(?:F|Cl|Br|I)CN|CN(?:Cl|Br|I)|I(?:Cl|Br|F)|Br(?:Cl|F)|ClF)$/;
+
+/**
+ * Whether a label is one chemists write for a compound - CO, NO, NBS, PCC, BrCN, ICl -, so that a text that is that and a SMILES too
+ * is the compound before it: a compound of the dictionary's own, or a formula of `HALIDES_SO`. None else read by rule: ClOI.
+ */
+export const writtenForCompound = (label: string): boolean => NAMED_LABELS.has(label) || !!reagentOf(label) || !!ligandOf(label) || HALIDES_SO.test(label);
 
 const ALKYL = "(?:n-|s-|t-|sec-|tert-|i)?(?:Me|Et|Pr|Bu|Pent|Hex)|Ph|Bn|Cy";
 const ACYL = "Ac|Bz|Piv|Ts|Ms|Tf|Ns|TMS|TES|TBS|TIPS|TBDPS|MOM|MEM|SEM|PMB|Boc|Cbz|Fmoc|Alloc|Troc";

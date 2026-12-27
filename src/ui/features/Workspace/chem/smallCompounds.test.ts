@@ -76,19 +76,29 @@ const TABLE: [string, string[], number, ...string[]][] = [
   ["NH4OH", ["NH4+", "OH-"], 35.05, "ammonium hydroxide"],
   ["NH4OAc", ["C C1 O1 O2", "CH3 C1", "NH4+", "O C2", "O- C1"], 77.08, "ammonium acetate"],
   ["PCl3", ["Cl P1", "Cl P1", "Cl P1", "P Cl1 Cl1 Cl1"], 137.33, "phosphorus trichloride"],
-  // (a metal's chlorides on it, as any metal halide's formula is drawn)
-  ["CaCl2", ["Ca Cl1 Cl1", "Cl Ca1", "Cl Ca1"], 110.98, "calcium chloride"],
+  // (a metal of group 1 or 2 and its halides are ions)
+  ["CaCl2", ["Ca2+", "Cl-", "Cl-"], 110.98, "calcium chloride"],
   ["NaNO2", ["N O1 O2", "Na+", "O N2", "O- N1"], 69.0, "sodium nitrite"],
+  ["F2", ["F F1", "F F1"], 38.0, "fluorine", "difluorine"],
+  ["CS2", ["C S2 S2", "S C2", "S C2"], 76.13, "carbon disulfide", "carbon disulphide"],
+  ["N2H4", ["NH2 N1", "NH2 N1"], 32.05, "hydrazine"],
+  ["NH2OH", ["NH2 O1", "OH N1"], 33.03, "hydroxylamine"],
+  ["NH4HCO3", ["C O1 O1 O2", "NH4+", "O C2", "O- C1", "OH C1"], 79.06, "ammonium bicarbonate", "ammonium hydrogencarbonate", "ammonium hydrogen carbonate"],
+  ["(NH4)2SO4", ["NH4+", "NH4+", "O S2", "O S2", "O- S1", "O- S1", "S O1 O1 O2 O2"], 132.13, "ammonium sulfate", "ammonium sulphate"],
+  ["NH4F", ["F-", "NH4+"], 37.04, "ammonium fluoride"],
+  ["NH4Br", ["Br-", "NH4+"], 97.94, "ammonium bromide"],
+  // (the C's H, as a formate's)
+  ["HCO2NH4", ["CH O1 O2", "NH4+", "O C2", "O- C1"], 63.06, "ammonium formate"],
   ["AgNO3", ["Ag+", "N+ O1 O1 O2", "O N2", "O- N1", "O- N1"], 169.87, "silver nitrate"],
 ];
-/** Those that are a SMILES too: methanol and hydroxylamine, offered first, as a SMILES is (NBS). */
+/** Those that are a SMILES too: methanol and hydroxylamine, offered after the gas. */
 const SMILES_TOO = ["CO", "NO"];
 
 describe("a small compound at a point of the page", () => {
   it.each(TABLE)("%s is drawn right, typed by its formula or a name", async (formula, atoms, mass, ...names) => {
     for (const text of [formula, ...names]) {
       const { first, does, label, formula: counted } = typed(text);
-      expect([label, does, first], text).toEqual([formula, "named", SMILES_TOO.includes(text) ? ["smiles", "label"] : ["label"]]);
+      expect([label, does, first], text).toEqual([formula, "named", SMILES_TOO.includes(text) ? ["label", "smiles"] : ["label"]]);
       expect(massOf(counted!), text).toBeCloseTo(mass, 1);
     }
     const drawn = await namedArriving(formula, style);
@@ -99,7 +109,7 @@ describe("a small compound at a point of the page", () => {
   it("pasted alone, its name is drawn and its formula is words, as a scheme writes a reagent; none is refused", async () => {
     for (const [formula, atoms, , ...names] of TABLE) {
       for (const name of names) expect(drawnAs((await pasted(name)) as Parameters<typeof drawnAs>[0]), name).toEqual(atoms);
-      if (!SMILES_TOO.includes(formula)) expect(await pasted(formula), formula).toBeNull();
+      expect(await pasted(formula), formula).toBeNull();
     }
   });
 

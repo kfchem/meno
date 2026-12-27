@@ -9,7 +9,7 @@ import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLi
 import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
-import { isPeptideLine, wholeByName } from "./resolve";
+import { compoundBeforeSmiles, isPeptideLine, wholeByName } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
@@ -27,6 +27,7 @@ import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
  * - a SMILES, given as one;
  * - plain text, read as what it is (lib/io/kinds) - an RXN, MOL, SD or XYZ
  *   file, a calculation's output, Meno's own record - or else as a SMILES,
+ *   but for a compound chemists write so (./resolve `compoundBeforeSmiles`),
  *   or a molecule the dictionary has by that name (./resolve `wholeByName`).
  * Null when there is nothing that reads as a structure. A SMILES comes laid
  * out, the stereo it leaves open still to be asked (`Arrived.opens`); what
@@ -97,6 +98,8 @@ async function structureIn(
     const known = NAME.test(text.trim()) ? wholeByName(text) : null;
     return known?.named ? byName(known.label) : null;
   }
+  // (a reagent's formula that is a SMILES too - CO, NBS - is words, as CO2 is; given as a SMILES, it is that)
+  if (compoundBeforeSmiles(smiles)) return null;
   return arriving(smiles).catch((e: unknown) => {
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);
