@@ -134,7 +134,7 @@ describe("Settings", () => {
     off();
     expect(h).toContain("A session is joined to one conversation, by a code you give it there.");
     expect(h).toMatch(/>Copy the command<\/button>/);
-    expect(h).toContain("Paste it once into the program&#x27;s settings, as the command for its tools.");
+    expect(h).toContain("Paste the command once into the program&#x27;s settings, as the command for its tools.");
     expect(h).toContain("Sessions joined now");
     expect(h.match(/Synthesis plan/g)).toHaveLength(2);
     expect(h).toContain("Example Client · meno · since 21:03 · K7Q2-M9XD");
