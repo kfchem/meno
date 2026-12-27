@@ -536,6 +536,7 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
       const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;
       const words = written && keptAsWords(written, atom.id);
       if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${atomSaid(atom)} has bonds, and a label on it is what is bonded there` };
+      if (words && typeof words === "object" && words.takes === 1) return { ok: false, why: `${label} takes one bond, and ${atomSaid(atom)} has none: add the atom it is bonded to first, then set the label` };
       if (words && typeof words === "object") return { ok: false, why: `${label} takes two bonds, and ${atomSaid(atom)} has one: add the atom after it first, then set the label` };
       if (words === "+" || words === "-") {
         const charged = `${label}${words}`;

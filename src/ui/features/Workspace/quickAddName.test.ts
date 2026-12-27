@@ -45,6 +45,9 @@ describe("Quick Add's field, where a plugin looks names up", () => {
     };
     for (const name of ["EDTA", "DTT", "TNT", "HEPES"]) expect([name, ...begun(name)]).toEqual([name, "peptide", "look up"]);
     expect(enterDoes(field("EDTA", true), 0, false)).toBe("peptide");
+    // (a cofactor by the three letters chemists write it with, before the residues of those letters; TPP, which several compounds are called, is a name)
+    for (const name of ["HEM", "FAD", "NAD", "ATP", "SAM", "PLP", "FMN", "GTP"]) expect([name, ...begun(name)]).toEqual([name, "label peptide", "named"]);
+    expect([begun("CoA"), begun("TPP")]).toEqual([["label", "named"], ["peptide", "look up"]]);
     // (nothing here looks names up: the one reading there is)
     expect(begun("EDTA", false)).toEqual(["peptide", "peptide"]);
     // (written in residues' own symbols, it is a peptide and no name)

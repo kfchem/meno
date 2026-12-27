@@ -54,13 +54,14 @@ const NITROGEN_OXIDES: Readonly<Record<string, GroupStructure>> = {
   NO2: { atoms: [{ el: "N", hs: 0, charge: 1 }, { el: "O", hs: 0 }, { el: "O", hs: 0 }], bonds: [1, 2].map((a2) => ({ a1: 0, a2, order: 2 })), attach: [] },
 };
 
-/** Ions of two atoms or three that no rule here makes, by formula and charge: mercury(I), the trihalides and cyanide. */
+/** Ions of two atoms or three that no rule here makes, by formula and charge: mercury(I), the trihalides, cyanide and azide. */
 const OF_FEW: ReadonlyMap<string, GroupStructure> = new Map(
   Object.entries({
     "Hg2 2": { atoms: [{ el: "Hg", hs: 0, charge: 1 }, { el: "Hg", hs: 0, charge: 1 }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [] },
     ...Object.fromEntries(
       ["Br", "I"].map((el) => [`${el}3 -1`, { atoms: [{ el, hs: 0 }, { el, hs: 0, charge: -1 }, { el, hs: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }], attach: [] }]),
     ),
+    "N3 -1": { atoms: [{ el: "N", hs: 0, charge: -1 }, { el: "N", hs: 0, charge: 1 }, { el: "N", hs: 0, charge: -1 }], bonds: [{ a1: 0, a2: 1, order: 2 }, { a1: 1, a2: 2, order: 2 }], attach: [] },
     "CN -1": { atoms: [{ el: "C", hs: 0, charge: -1 }, { el: "N", hs: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }], attach: [] },
   }),
 );

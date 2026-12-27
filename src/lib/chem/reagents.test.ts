@@ -1,3 +1,4 @@
+import { cipOf } from "./cip/testdata/cipFrom";
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { abbreviationOf, abbreviationStructure, adductOf, byRule, italicUnits, labelRuns, labelUnits, precatalystDrawn } from "./abbreviations";
@@ -67,6 +68,7 @@ describe("the reagents", () => {
     DMF: "C3H7NO", DMSO: "C2H6OS", DMA: "C4H9NO", NMP: "C5H9NO", HMPA: "C6H18N3OP", DMPU: "C6H12N2O", DME: "C4H10O2",
     diglyme: "C6H14O3", DCM: "CH2Cl2", DCE: "C2H4Cl2", MTBE: "C5H12O", CPME: "C6H12O", "2-MeTHF": "C5H10O",
     dioxane: "C4H8O2", acetone: "C3H6O", toluene: "C7H8", benzene: "C6H6", hexane: "C6H14",
+    HEM: "C34H32FeN4O4", NAD: "C21H27N7O14P2", FAD: "C27H33N9O15P2", FMN: "C17H21N4O9P", CoA: "C21H36N7O16P3S", SAM: "C15H22N6O5S", PLP: "C8H10NO6P",
     pentane: "C5H12", IPA: "C3H8O", HFIP: "C3H2F6O", TFE: "C2H3F3O",
     ethane: "C2H6", propane: "C3H8", butane: "C4H10", octane: "C8H18", nonane: "C9H20", decane: "C10H22", undecane: "C11H24", dodecane: "C12H26", tridecane: "C13H28",
     tetradecane: "C14H30", pentadecane: "C15H32", hexadecane: "C16H34", heptadecane: "C17H36", octadecane: "C18H38", nonadecane: "C19H40", icosane: "C20H42",
@@ -85,6 +87,13 @@ describe("the reagents", () => {
       expect(charge(of(r.label)), r.label).toBe(0);
       expect(of(r.label).attach, r.label).toEqual([]);
     }
+  });
+
+  it("the cofactors as they are in nature, R or S at every centre in the order each is written", () => {
+    const hands = (label: string) => cipOf(REAGENTS.find((r) => r.label === label)!.smiles!).map((c) => c.split(":")[1]).join("");
+    // (each ribose 1'R,2'R,3'S,4'R, but 4'S beside a sulfur; the ribityl 2'S,3'S,4'R; the pantoyl R; the sulfonium S)
+    expect([hands("NAD"), hands("FAD"), hands("FMN"), hands("CoA"), hands("SAM")]).toEqual(["RRRRRSSR", "SSRRRRS", "SSR", "RRRSR", "SSSRRS"]);
+    expect([hands("HEM"), hands("PLP")]).toEqual(["", ""]);
   });
 
   it("hold nothing the rules read as the same molecule (Ac2O, KOt-Bu, HOBt: by rule)", () => {

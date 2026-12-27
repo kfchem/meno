@@ -1645,7 +1645,9 @@ Clean-up lays it, so that Clean-up after it moves nothing; one step to undo.
 - *In one-letter symbols* (the twenty of the genetic code, two capitals or
   more) a line comes after whatever else the text is - a SMILES, a group, a
   reagent, a nucleotide - and first only where it is nothing else: CCCC is
-  butane, then four cysteines; GGGG is tetraglycine; TIPS is the silyl group
+  butane, then four cysteines; GGGG is tetraglycine; HEM is haem b
+  first, FAD, FMN, NAD, PLP and SAM each the cofactor, as ATP is
+  (lib/chem/reagents; TPP, which three compounds are called, is none); TIPS is the silyl group
   first. Where a plugin looks names up, that row is the one chosen at first
   beside such a line alone: EDTA, DTT and TNT are names to nearly all who type
   them, and the line is a click or an arrow key away (`fieldRows` `first`).
@@ -3814,11 +3816,12 @@ All hover-based, as above.
   says it: of two digits or more before the sign the last, where it is 2 to
   9 (SO42-, Hg22+, but C60-, a cage); a single one is a metal's or an
   element's charge where the element has that ion (Fe3+, O2-, N3-), else a
-  count (NO3-, I3-, H2+). On an atom O2- and S2- are oxide and sulfide; in
+  count (NO3-, I3-, H2+). On an atom O2- and S2- are oxide and sulfide, and
+  N3- is nitride; typed in the field, N3- is azide (nitride is N 3- there); in
   words they are set as superoxide and disulfide (*Text*, below).
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
-  I3-, Br3-, CN-, OH-, SH-); several with a space between, each counted, are
+  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
   read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
   no ion, an electron short nobody wrote. On a bond the first or the last is
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
@@ -4155,6 +4158,9 @@ All hover-based, as above.
     and PO2-, an ion's formula that no second charge makes a group;
   - "CHOH takes two bonds, and this atom has one: it is kept as words
     until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
+  - "NMe3+ takes one bond, and this atom has none: it is kept as words
+    until that is drawn" - a group's ion on an atom by itself, CO2- and
+    PPh3+ too: a compound only with an electron unpaired nobody wrote;
   - "C(O)O does not say which of its ends is on which bond" - both its
     bonds on one side, or upright;
   - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
