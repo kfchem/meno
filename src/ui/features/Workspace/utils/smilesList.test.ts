@@ -177,6 +177,8 @@ describe("a list of SMILES in a text", () => {
 
   it("is one with a slip in it only where more lines read than do not", () => {
     expect(lines("CCO\nCCN\nC1CC")).toHaveLength(3);
+    // (wherever they stand: the first fifty of a hundred and ten)
+    expect(lines([...Array.from({ length: 50 }, (_, i) => `C1CC${"C".repeat(i)}`), ...Array.from({ length: 60 }, (_, i) => `${"C".repeat(i + 1)}O`)].join("\n"))).toHaveLength(110);
     expect(lines("CCO\nC1CC\nc1ccc")).toBeNull();
     expect(lines("CCO\nCCN\nC1CC\nc1ccc")).toBeNull();
     // (and two of them plainly SMILES: CO, NO and a word with a slip's look are words)

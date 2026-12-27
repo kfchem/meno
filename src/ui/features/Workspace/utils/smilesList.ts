@@ -29,6 +29,8 @@ export type SmilesList = { rows: ListedSmiles[]; heading?: string; left: { named
 
 /** How many lines are read to tell that a text is no list, and to choose among its columns. */
 const LINES_TRIED = 40;
+/** How many of a column's cells are asked, at most, to be plainly SMILES: each is looked up as a compound's formula and abbreviation, which takes a while. */
+const PLAINS_COUNTED = 5;
 
 /** A heading over a column of SMILES: "SMILES", "canonical_smiles". */
 export const SAYS_SMILES = /(^|[^a-z])smiles?($|[^a-z])/i;
@@ -39,7 +41,7 @@ const SAYS_WHICH = /(^|[^a-z])(compounds?|molecules?|structures?|labels?|codes?|
 const NUMBERS = /^[\d.,\s%–-]+$/;
 
 /** What a cell is read as: a SMILES (with its formula), one with a slip in it (with why), or neither. */
-type Cell = { is: "smiles"; atoms: number; formula: string } | { is: "slip"; why: string } | { is: "other"; why: string };
+type Cell = { is: "smiles"; plain: () => boolean; formula: string } | { is: "slip"; why: string } | { is: "other"; why: string };
 
 type Reader = (cell: string) => Cell;
 /** `readCell`, each cell read once however often it is asked for. */
@@ -65,7 +67,8 @@ function readCell(cell: string): Cell {
       add("H", s.hydrogens[i]);
       charge += a.charge ?? 0;
     });
-    return { is: "smiles", atoms: s.atoms.length, formula: formulaWritten({ counts, charge }) };
+    let plainly: boolean | undefined;
+    return { is: "smiles", plain: () => (plainly ??= plain(cell, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
     return { is: slipped(cell) ? "slip" : "other", why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
@@ -84,9 +87,9 @@ const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByNam
  * of letters alone, at least half of them carbon (CCO, not ICON or IF). A hyphen between letters is a bond's name as well: C-C.
  */
 function plain(word: string, atoms: number): boolean {
-  if (atoms < 2 || compoundBeforeSmiles(word) || abbreviationOf(word)) return false;
-  if (/[^A-Za-z.-]/.test(word)) return true;
-  return !word.includes("-") && 2 * (word.match(/C(?!l)/g)?.length ?? 0) >= atoms;
+  if (atoms < 2) return false;
+  if (!/[^A-Za-z.-]/.test(word) && (word.includes("-") || 2 * (word.match(/C(?!l)/g)?.length ?? 0) < atoms)) return false;
+  return !abbreviationOf(word) && !compoundBeforeSmiles(word);
 }
 
 /** One way a text's lines are cut into cells: at each `by` - or, where that is null, into a word and the rest. */
@@ -99,7 +102,7 @@ function* grids(text: string, lines: readonly string[]): Generator<Grid> {
   yield { rows: lines.map((l) => /^(?:(.+)\s+)?(\S+)$/.exec(l)!.slice(1).map((w) => w ?? "")), by: null };
 }
 
-/** A column that lists SMILES: which, whether a heading is over it, how many of its first cells are plainly SMILES. */
+/** A column that lists SMILES: which, whether a heading is over it, how many of its cells are plainly SMILES, counted no further than is asked. */
 type Column = { at: number; headed: boolean; saysSmiles: boolean; plains: number };
 
 /** Whether column `at` of `rows` - all of them, or the first few - lists SMILES. */
@@ -114,12 +117,12 @@ function columnAt(rows: readonly string[][], at: number, read: Reader, whole: bo
     const c = read(cell);
     if (c.is === "smiles") {
       reads++;
-      if (plains < LINES_TRIED && plain(cell, c.atoms)) plains++;
+      if (plains < PLAINS_COUNTED && c.plain()) plains++;
     } else if (c.is === "slip") slips++;
     else if (!saysSmiles) return null;
   }
   // (of its first lines alone: enough that it may be one)
-  if (!whole) return reads ? { at, headed, saysSmiles, plains } : null;
+  if (!whole) return reads + slips ? { at, headed, saysSmiles, plains } : null;
   return reads >= 2 && (saysSmiles || (plains >= (slips ? 2 : 1) && slips < reads)) ? { at, headed, saysSmiles, plains } : null;
 }
 

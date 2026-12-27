@@ -3246,10 +3246,10 @@ V, as everywhere, and the same from the menus.
   - The name is the rest of a line of words; of a table, the column headed as
     one ("name", "compound", "ID"), else the column after the SMILES, or before
     it, that is not numbers alone. Of several columns of SMILES, the one headed
-    so is taken, else the one more of whose cells are plainly SMILES, else the
-    first. The other columns are left, and the card says so, by their headings
-    where they have them; a heading line that says nothing of a SMILES it names
-    as left out too.
+    so is taken, else the one more of whose cells are plainly SMILES, counted
+    to five, else the first. The other columns are left, and the card says so,
+    by their headings where they have them; a heading line that says nothing of
+    a SMILES it names as left out too.
   - Pasted anywhere else - in Quick Add's SMILES field, words being typed, a
     table's cell, a conversation's box - it goes in as text does there; and a
     file of them opens in the column of texts.
