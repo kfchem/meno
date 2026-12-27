@@ -12,7 +12,7 @@ import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
-import { complexPlaced, drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
+import { asKeyLays, complexPlaced, drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
 import { complexKept } from "../chem/complexesKept";
 import { layOut } from "../chem/layOut";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
@@ -358,5 +358,5 @@ export async function namedArriving(label: string, style: DrawingStyle, signal?:
   // (one compound of several metals whose formula does not say what holds them is its words: lib/chem/ligands `untold`)
   if (!s || s.untold) return namedDrawn(label);
   const kept = await complexKept(s, style, signal);
-  return kept ?? complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal);
+  return kept ?? asKeyLays(await complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal), style, signal);
 }

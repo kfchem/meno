@@ -17,6 +17,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
 import { keepBack, nextFrame, sayKeptBack } from "../keptBack";
+import { moveDropped, moveFrame, settledAfter } from "../moveSettled";
 import { firstTurn } from "../../utils/firstTurn";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
@@ -341,6 +342,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const meta = { ...gestureStep(gesture), evenIfAlike: true as const };
       // (a drawing that cannot go there - a group a label holds could not say what it said - stays, and all turned with it)
       let refused = false;
+      if (drawing?.length) moveFrame(doc, gesture);
       nextFrame(doc);
       const turned = (d: WorkspaceDocument) => {
         const to = ops.movedWith(d, drawing ?? [], { ...marks, molecules3d: places });
@@ -356,8 +358,19 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const after = doc.getState();
       if (after !== before) noteTurns(doc, gesture, before, after, turnsBefore, turnsAfter);
     },
-    settleTurn3d: (gesture: string) => sayKeptBack(doc, gesture),
+    settleTurn3d: (gesture: string, atoms: Iterable<number>) => {
+      sayKeptBack(doc, gesture);
+      const moved = new Set(atoms);
+      if (!moved.size) return;
+      const settled = settledAfter(doc, gesture, moved);
+      const before = doc.getState();
+      if (settled(before.model) === before.model) return;
+      doc.edit("turn selection", (d) => ({ ...d, model: settled(d.model) }), gestureStep(gesture));
+      // (the same step still, its end the drawing settled: an undo of it puts the molecules' turns back too)
+      noteTurns(doc, gesture, before, doc.getState(), {}, {});
+    },
     dropTurnMolecules3d: (gesture: string, turnsBefore: Record<number, Turn3D | undefined>) => {
+      moveDropped(doc);
       if (!doc.drop(gesture)) return;
       set((prev) => {
         const turns3d = { ...prev.turns3d };

@@ -32,6 +32,7 @@ describe("the reagents", () => {
     TBHP: "C4H10O2", H2O2: "H2O2", O3: "O3", "Davis oxaziridine": "C13H11NO3S",
     LAH: "AlH4Li", STAB: "C6H10BNaO6", DIBAL: "C8H19Al", "Red-Al": "C6H16AlNaO4", "L-Selectride": "C12H28BLi",
     "K-Selectride": "C12H28BK", "Super-Hydride": "C6H16BLi", "Zn(BH4)2": "B2H8Zn", "9-BBN": "C8H15B", HBcat: "C6H5BO2",
+    "N2H4·H2O": "H6N2O",
     B2pin2: "C12H24B2O4", TTMSS: "C9H28Si4", HEH: "C13H19NO4",
     DBU: "C9H16N2", DBN: "C7H12N2", TBD: "C7H13N3", DMAP: "C7H10N2", DIPEA: "C8H19N", TEA: "C6H15N", DABCO: "C6H12N2",
     NMM: "C5H11NO", pyridine: "C5H5N", "2,6-lutidine": "C7H9N", collidine: "C8H11N", "Proton-Sponge": "C14H18N2", TMG: "C5H13N3",
@@ -83,10 +84,13 @@ describe("the reagents", () => {
   });
 
   it("hold nothing the rules read as the same molecule (Ac2O, KOt-Bu, HOBt: by rule)", () => {
-    for (const r of REAGENTS) {
+    // (salts of ions a rule reads too, listed for their names)
+    const named = new Set(["KMnO4", "NH4HCO3", "(NH4)2SO4", "Meerwein's salt", "NH4Cl", "NH4Br", "NH4F", "TBAF", "TBAI", "TBAB"]);
+    for (const r of REAGENTS.filter((x) => !named.has(x.label))) {
       for (const name of [r.label, ...(r.also ?? [])]) {
         const made = byRule(name);
-        if (made) expect(structureFormula(made), name).not.toBe(formula(r.label));
+        // (one the rules only count, not draw, is listed to be drawn: (NH4)2[Ce(NO3)6])
+        if (made && !made.untold) expect(structureFormula(made), name).not.toBe(formula(r.label));
       }
     }
   });

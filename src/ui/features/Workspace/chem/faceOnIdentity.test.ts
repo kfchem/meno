@@ -40,7 +40,7 @@ const byLines = (m: Model): Model => {
 };
 
 describe("a ligand bound face-on, one compound however it is drawn", () => {
-  it("ferrocene in seven drawings; decamethylferrocene by its label; a label that names no ligand is a compound of its own, as in 3D", () => {
+  it("ferrocene in eight drawings; decamethylferrocene by its label; a label that names no ligand is a compound of its own, as in 3D", () => {
     const own = one({
       "ten lines": metallocene("Fe", "lines"),
       "the other set of double bonds": metallocene("Fe", "lines", { orders: [1, 2, 1, 2, 1] }),
@@ -48,10 +48,11 @@ describe("a ligand bound face-on, one compound however it is drawn", () => {
       "ten arrows": metallocene("Fe", "arrows"),
       "two bonds to the middles": metallocene("Fe", "middle"),
       "Cp typed twice": typed("Fe", ["Cp", "Cp"]),
+      "C5H5 typed twice": typed("Fe", ["C5H5", "C5H5"]),
       "Cp2Fe typed": typed("Cp2Fe", []),
     });
     const methyls = (how: How) => metallocene("Fe", how, { methyls: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]] });
-    apart({ own, "C5H5, no ligand's name": textOf(typed("Fe", ["C5H5", "C5H5"])), decamethyl: one({ lines: methyls("lines"), middles: methyls("middle"), typed: typed("Fe", ["Cp*", "Cp*"]) }) });
+    apart({ own, "C5H4, no ligand's name": textOf(typed("Fe", ["C5H4", "C5H4"])), decamethyl: one({ lines: methyls("lines"), middles: methyls("middle"), typed: typed("Fe", ["Cp*", "Cp*"]) }) });
   });
 
   it("methylferrocene from each carbon, by lines and by middles", () => {

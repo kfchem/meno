@@ -20,6 +20,26 @@ const USUAL_STATES: Record<string, readonly number[]> = {
   Fe: [0, 2, 3], Ru: [0, 2, 3, 4], Os: [0, 2, 3, 4], Co: [0, 1, 2, 3], Rh: [1, 2, 3], Ir: [1, 3, 5],
   Ni: [0, 2], Pd: [0, 2, 4], Pt: [0, 2, 4], Cu: [1, 2], Ag: [1], Au: [1, 3], Zn: [2], Cd: [2], Hg: [1, 2],
 };
+/** The oxidation states usual in a metal's compounds; none for an element that is no metal. */
+export const usualStates = (el: string): readonly number[] => USUAL_STATES[el] ?? [];
+
+/**
+ * The most groups of one bond each that a metal has on it in a compound without a charge, its highest halide's: three chlorides on an iron,
+ * six fluorides on a platinum. More of them are a complex ion's, whose charge is not written.
+ */
+const MOST_BOUND: Record<string, number> = {
+  Li: 1, Na: 1, K: 1, Rb: 1, Cs: 1, Fr: 1, Be: 2, Mg: 2, Ca: 2, Sr: 2, Ba: 2, Ra: 2, Al: 3, Ga: 3, In: 3, Tl: 3, Zn: 2, Cd: 2, Hg: 2,
+  Sc: 3, Y: 3, La: 3, Ce: 4, Pr: 4, Nd: 3, Pm: 3, Sm: 3, Eu: 3, Gd: 3, Tb: 4, Dy: 3, Ho: 3, Er: 3, Tm: 3, Yb: 3, Lu: 3, Th: 4, Pa: 5, U: 6, Np: 6, Pu: 6,
+  Ti: 4, Zr: 4, Hf: 4, V: 5, Nb: 5, Ta: 5, Cr: 5, Mo: 6, W: 6, Mn: 4, Tc: 6, Re: 7, Fe: 3, Ru: 6, Os: 6, Co: 3, Rh: 6, Ir: 6, Ni: 2, Pd: 4, Pt: 6, Cu: 2, Ag: 3, Au: 5,
+};
+/**
+ * Whether `n` groups of one bond each on a metal `el` are a complex ion's, its charge left out of the formula: more than any compound of it
+ * has (ZnCl4, AlF6) - or, with nothing else in the square brackets of an ion (`alone`), a number that no usual compound of it has, and four
+ * on palladium or platinum, whose ion of two charges is written so ([PdCl4]).
+ */
+export const chargeLeftOut = (el: string, n: number, alone: boolean): boolean =>
+  n > (MOST_BOUND[el] ?? Infinity) || (alone && (!usualStates(el).includes(n) || (n === 4 && (el === "Pd" || el === "Pt"))));
+
 /** States a metal has with few donors round it, or with many: at most, or at least, so many. A flat square's metal of four chlorides is no platinum(IV), nor an octahedron's of two a platinum(II). */
 const HELD: Record<string, { state: number; least?: number; most?: number }[]> = {
   Pt: [{ state: 2, most: 5 }, { state: 4, least: 6 }], Pd: [{ state: 2, most: 5 }, { state: 4, least: 6 }],

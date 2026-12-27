@@ -81,7 +81,7 @@ export function movingCN(atoms: readonly MovingAtom[], bonds: readonly MovingBon
 }
 
 /** The C=O of each carboxylate whose two O are each bonded to a metal, by bond index. */
-function carboxylatesOnMetals(atoms: readonly MovingAtom[], bonds: readonly MovingBond[]): Map<number, MovingWhy> {
+export function carboxylatesOnMetals(atoms: readonly MovingAtom[], bonds: readonly MovingBond[]): Map<number, MovingWhy> {
   const out = new Map<number, MovingWhy>();
   const onMetal = new Set(bonds.flatMap((b) => ([[b.a, b.b], [b.b, b.a]] as const).flatMap(([o, m]) => (atoms[o]?.el === "O" && atoms[m] && drawnRoundMetal.has(atoms[m].el) ? [o] : []))));
   if (!onMetal.size) return out;

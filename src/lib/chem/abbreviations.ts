@@ -19,15 +19,18 @@
 import { metalNotStated } from "./ligandsNotStated";
 import { readSmiles, smilesWritten, type Smiles, type SmilesRead } from "./smiles";
 import { substitutedAryl } from "./substitutedAryl";
-import { anionStructure, condensedStructure, halidesOnMetal, metalSaltStructure } from "./condensed";
+import { anionStructure, condensedStructure, anionsOnMetal, metalSaltStructure } from "./condensed";
 import { chainGroup, chainsInward, type GroupsAt } from "./chain";
 import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, takesTert, type GroupStructure } from "./ligands";
 import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
 import { kekuleOrders } from "./kekulize";
+import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
-import { countWithin, VALENCE } from "./formula";
+import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
+import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
+import { ionsWritten } from "./ions";
 import { CARRIERS } from "./perception/hydrogens";
 import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 import { residueEnded, residueRead } from "./residueTable";
@@ -268,28 +271,33 @@ function composedOf(label: string): Abbreviation | undefined {
   // (a metal's salt of an oxoanion - AgNO3, Cu(NO3)2, CuSO4 - read as its ions, before a complex's formula would read its O across: ./condensed)
   const salt = metalSaltStructure(label, groupStructure);
   if (salt === "unread") return undefined;
-  if (salt) return { label, name: salt.name, smiles: "", kind: "reagent" };
+  if (salt) return allOf(label, salt) ? { label, name: salt.name, smiles: "", kind: "reagent" } : undefined;
   // (a metal oxoacid, as HnMOm or with its hydroxo written out - H2CrO4, CrO2(OH)2 - read as (HO)n-M(=O)(m-n), before a complex's formula
   // would read its H as groups on the metal and every O as oxo)
   const acid = metalOxoacid(label);
   if (acid === "refused") return undefined;
-  if (acid) return { label, name: acid.name, smiles: "", kind: "reagent" };
+  if (acid) return allOf(label, acid) ? { label, name: acid.name, smiles: "", kind: "reagent" } : undefined;
   const complex = complexStructure(label, groupStructure);
-  if (complex && (refusedForOO(label, complex) || oxoPastHighest(label, complex))) return undefined;
+  if (complex && (refusedForOO(label, complex) || oxoPastHighest(label, complex) || !allOf(label, complex))) return undefined;
   if (complex) return { label, name: complex.name, smiles: "", kind: "complex" };
   const made = madeStructure(label);
   // (each molecule of an adduct was asked by itself: a peroxide listed as one, NaBO3, is one with its waters too)
   if (made && adductPieces(label).length === 1 && refusedForOO(label, made)) return undefined;
+  // (a precatalyst by its phosphine and generation - XPhos Pd G3 - is a name, no formula)
+  if (made && !precatalystStructure(label, groupStructure) && !allOf(label, made)) return undefined;
   if (made) return { label, name: made.name, smiles: "", kind: "reagent" };
   // (a main-group metal of groups 1, 2 and 13 with the groups written on it, where nothing above reads it - MgBr, AlCl2, BrMg on a
   //  carbon: the metal, bonded where the label is, with its halides - as a transition metal's formula is read; MgBr2, n-BuLi, MeMgBr
   //  read as before, above)
   const donor = complexStructure(label, groupStructure, {}, DONOR_TEXT_METAL);
-  if (donor && !refusedForOO(label, donor) && !oxoPastHighest(label, donor)) return { label, name: donor.name, smiles: "", kind: "complex" };
+  if (donor && !refusedForOO(label, donor) && !oxoPastHighest(label, donor) && allOf(label, donor)) return { label, name: donor.name, smiles: "", kind: "complex" };
   // (last of all, after every group and every formula read whole: an atom with its H and the groups it carries,
   // its other bonds the drawing's - SiH(COOH), CH(CO2Me), N(CO2Me), Si(Me)(OMe))
   return atomCarryingGroups(label);
 }
+
+/** Whether a formula's reading is all of it, every atom and charge it writes (./formulaWhole): what any reading by rule is asked before it is one. */
+const allOf = (label: string, s: GroupStructure): boolean => holdsFormula(label, s, groupStructure);
 
 /** A generation of Buchwald's precatalysts drawn with its phosphine as L (`precatalystPicture`), or null. */
 export function precatalystDrawn(generation: string): GroupStructure | null {
@@ -350,8 +358,8 @@ export function adductOf(label: string): { label: string; count: number }[] | nu
  * A whole molecule a label stands for by rule alone - what the reagent
  * dictionary need not hold: a Buchwald precatalyst (XPhos Pd G3,
  * ./reagents), an adduct of known parts joined by a middle dot (BF3·OEt2,
- * CeCl3·7H2O, each part counted), or a simple formula (./condensed). Null
- * for any other label.
+ * CeCl3·7H2O, each part counted), a simple formula (./condensed), or ions in
+ * brackets and a salt of them (./ions). Null for any other label.
  */
 export function byRule(label: string): (GroupStructure & { name: string }) | null {
   const precatalyst = precatalystStructure(label, groupStructure);
@@ -385,7 +393,8 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
   if (ion) return ion;
   const salt = metalSaltStructure(label, groupStructure);
   if (salt === "unread") return null;
-  const read = salt ?? condensedStructure(label, groupLabels(), groupStructure);
+  // (last the ions in brackets, and the salts written of them: [BF4]-, K2[PtCl4])
+  const read = salt ?? condensedStructure(label, groupLabels(), groupStructure) ?? ionsWritten(label, groupStructure);
   return read && refusedForOO(label, read) ? null : read;
 }
 
@@ -424,24 +433,6 @@ function refusedForOO(label: string, s: GroupStructure): boolean {
   REFUSED.set(label, { why: "two O bonded" });
   return true;
 }
-
-/** The highest oxidation state of the metals an oxo formula is read of, where a count of oxo past it is no reading of what is written. */
-const HIGHEST_STATE: ReadonlyMap<string, number> = new Map([
-  ["Ti", 4],
-  ["Zr", 4],
-  ["Hf", 4],
-  ["V", 5],
-  ["Nb", 5],
-  ["Ta", 5],
-  ["Tc", 7],
-  ["Cr", 6],
-  ["Mo", 6],
-  ["W", 6],
-  ["Mn", 7],
-  ["Re", 7],
-  ["Ru", 8],
-  ["Os", 8],
-]);
 
 /**
  * Whether a complex's formula read takes one of `HIGHEST_STATE`'s metals past its highest oxidation state - two for each oxo (O on it by
@@ -558,6 +549,8 @@ function wholeOf(smiles: string): GroupStructure {
 
 /** What a label stands for as a whole molecule - a ligand on its own, a complex, a reagent - or null for a group. */
 function moleculeOf(label: string): GroupStructure | null {
+  // (hydroxylamine, in a salt of it: alone it is read on the drawing - ./labelOnBonds `moleculeAlone` -, on a bond as no group)
+  if (label === "NH2OH" || label === "H2NOH" || label === "HONH2") return wholeOf("NO");
   const a = abbreviationOf(label);
   if (!a?.kind) return null;
   const s = abbreviationStructure(label);
@@ -970,6 +963,7 @@ export function setCustomAbbreviations(list: readonly CustomAbbreviation[]): voi
   NOTHING_SEEN.clear();
   READ_SEEN.clear();
   forgetComplexReadings();
+  forgetNamesHeld();
   GROUP_LABELS_SORTED = null;
   setUnits();
 }
@@ -1144,15 +1138,15 @@ export function bondedAbbreviationOf(label: string): Abbreviation | undefined {
   return BONDED.get(l);
 }
 
-/** The structure a label stands for where it is bonded (`BONDED`; a group 2 metal's halide, ions alone, with its halides on it: MgBr2), or null where it reads the same bonded or alone. */
+/** The structure a label stands for where it is bonded (`BONDED`; a group 2 metal's salt, ions alone, with its anions on it: MgBr2, Mg(OTf)2), or null where it reads the same bonded or alone. */
 export function bondedAbbreviationStructure(label: string): GroupStructure | null {
   const a = bondedAbbreviationOf(label);
   if (a) return smilesGroup(a.smiles);
   const alone = METAL_HALIDE.test(label) ? abbreviationStructure(label) : null;
-  return alone && halidesOnMetal(alone);
+  return alone && anionsOnMetal(alone);
 }
-/** A metal and two halides, or the halides first: MgBr2, CaCl2, Cl2Ca. */
-const METAL_HALIDE = /^\s*(?:(?:Be|Mg|Ca|Sr|Ba)(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){2})|(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){1,2})(?:Be|Mg|Ca|Sr|Ba)(?:F|Cl|Br|I)?)\s*$/;
+/** A metal and two halides, or the halides first: MgBr2, CaCl2, Cl2Ca; or a metal and a group twice: Mg(OTf)2. */
+const METAL_HALIDE = /^\s*(?:(?:Mg|Ca|Sr|Ba)(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){2}|\([A-Za-z0-9-]+\)2)|(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){1,2})(?:Mg|Ca|Sr|Ba)(?:F|Cl|Br|I)?)\s*$/;
 
 /**
  * A group's SMILES as its structure, the "*" taken out of it wherever it is
@@ -1703,7 +1697,8 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * A label's runs for the drawing: the counts after an element, a group or a
  * parenthesis set as subscripts (CO2Me, CH(CH3)2), a prefix such as the t
  * of t-Bu and a stereodescriptor's R and S in italics, and a sign at its
- * end as a superscript charge (NMe3+: the 3 is the methyls' count). Split
+ * end as a superscript charge (NMe3+: the 3 is the methyls' count; but behind
+ * an ion's square brackets the figure is the charge's: [Ru(bpy)3]2+). Split
  * into its units by `split`, what a parenthesis holds set by `held`.
  */
 export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
@@ -1713,6 +1708,8 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
     const [l, end] = [text.trim(), residueParts(text.trim())?.written];
     return end ? [{ text: l.slice(0, -end.length) }, ...labelRuns(end)] : [{ text: l }];
   }
+  const ion = chargedBrackets(text);
+  if (ion) return [...labelRuns(ion.body, split, held), { text: chargeText(ion.charge), sup: true }];
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
   const units = split(body);

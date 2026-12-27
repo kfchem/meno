@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { chair, haworth } from "../../../../lib/layout/testdata/projections";
 import type { DrawnAtom, DrawnBond } from "../../../../lib/layout/drawn";
@@ -14,6 +14,18 @@ import { drawn as drawnByRule } from "../../../../lib/chem/perception/projection
 import { identityOfDrawn } from "./identityOf";
 import { turned, turnedOver } from "../utils/selection";
 import type { Drawn } from "../store/types";
+
+const water = {
+  atoms: [
+    { el: "O", x: 0, y: 0, z: 0 },
+    { el: "H", x: 0.76, y: 0.59, z: 0 },
+    { el: "H", x: -0.76, y: 0.59, z: 0 },
+  ],
+  bonds: [
+    { a1: 0, a2: 1, order: 1 },
+    { a1: 0, a2: 2, order: 1 },
+  ],
+};
 
 /** A drawing with its depth taken away, as the document holds one drawn bond by bond. */
 function bare(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, scale = 1): Model {
@@ -92,6 +104,39 @@ describe("a ring in perspective with no depth, through Meno's own moves", () => 
     state().turnSelectionOver("vertical");
     doc.undo();
     expect(state().model.atoms.map((a) => [a.x, a.y, a.z])).toEqual(before.atoms.map((a) => [a.x, a.y, a.z]));
+  });
+
+  it("turned together with a molecule in 3D it is the same compound, in one step: undone, no depth stored and the molecule as it was; let go by Escape too", () => {
+    const m = drawings["a chair of menthol"];
+    for (const end of ["undo", "escape"] as const) {
+      const { doc, state } = editor(m);
+      doc.edit("add", (d) => addMolecule3d(d, { ...water, at: { x: 20, y: 0 } }));
+      const was = { atoms: state().model.atoms, identity: identityOf(state().model), turns: state().turns3d, history: doc.history() };
+      const { id } = state().molecules3d[0];
+      const gesture = "turn-both";
+      const from = state().model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y }));
+      // (as the selection's handle does, a molecule in 3D selected with the drawing: the depth held as the turn begins, then both turned, frame by frame)
+      state().holdRecognisedDepth(state().sel.atoms, gesture, true);
+      for (const deg of [60, 180]) {
+        const angle = (deg * Math.PI) / 180;
+        state().turnMolecules3d([{ id, at: { x: 20 * Math.cos(angle), y: 20 * Math.sin(angle) }, turn: [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)] }], gesture, turned(from, { x: 0, y: 0 }, angle));
+      }
+      if (end === "undo") {
+        state().settleTurn3d(gesture, from.map((a) => a.id));
+        expect(identityOf(state().model)).toBe(was.identity);
+        expect(state().model.atoms.some((a) => a.z != null)).toBe(true);
+        expect(doc.history().undoDepth).toBe(was.history.undoDepth + 1);
+        doc.undo();
+      } else state().dropTurnMolecules3d(gesture, { [id]: undefined });
+      expect(state().model.atoms, end).toEqual(was.atoms);
+      expect(state().molecules3d[0].at, end).toEqual({ x: 20, y: 0 });
+      expect(state().turns3d, end).toEqual(was.turns);
+      expect(doc.history().undoDepth, end).toBe(was.history.undoDepth);
+      if (end === "escape") continue;
+      doc.redo();
+      expect(identityOf(state().model)).toBe(was.identity);
+      expect(state().turns3d[id]).toBeDefined();
+    }
   });
 
   it("would read the mirror image turned half round or over with nothing held: why the depth is stored", () => {

@@ -29,8 +29,8 @@ afterEach(async () => {
   for (const u of unmounts.splice(0)) await u();
 });
 
-/** What a paste of `text` at (3, 4) does to an empty page: its atoms, its words, the coordinates shown, and what is said. */
-async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] = []) {
+/** What a paste of `text` at (3, 4) - or, of null, of what is on the clipboard - does to an empty page: its atoms, its words, the coordinates shown, and what is said. */
+async function pasted(text: string | null, also: Parameters<typeof writeClipboard>[0] = []) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
@@ -53,7 +53,7 @@ async function pasted(text: string, also: Parameters<typeof writeClipboard>[0] =
     root.render(<Probe />);
   });
   unmounts.push(() => act(async () => void root.unmount()));
-  await writeClipboard([...also, { flavor: "text", text }]);
+  if (text !== null) await writeClipboard([...also, { flavor: "text", text }]);
   await act(async () => void (await out.clip!.paste({ x: 3, y: 4 })));
   const s = doc.getState();
   return { doc, store, said, about, shown, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
@@ -131,6 +131,26 @@ describe("other text pasted on empty paper", () => {
   it("is words where every line is a compound chemists write so, each a SMILES too; a list of SMILES with methanol among them is none", async () => {
     for (const text of ["CO", "NO", "NBS", "CO\nNO"]) expect(await pasted(text), text).toMatchObject({ atoms: [], said: [], captions: [{ text }] });
     expect(await pasted("CO\nCCO")).toMatchObject({ atoms: [], captions: [] });
+  });
+
+  // (by hand: the atoms, and how many H the first has as drawn)
+  it.each([["CO", "CO"], ["NO", "NO"], ["C", "C"], ["N", "N"], ["O", "O"], ["CS", "CS"], ["CCO", "CCO"]])("%s copied by Copy as SMILES is that structure pasted, and words again once other words are copied", async (smiles, atoms) => {
+    const { store, clip } = await pasted("", [{ flavor: "smiles", text: smiles }]);
+    const st = store.getState();
+    expect(st.model.atoms.map((a) => a.el).join("")).toBe(atoms);
+    st.setSel({ atoms: new Set(st.model.atoms.map((a) => a.id)), bonds: new Set(st.model.bonds.map((b) => b.id)) });
+    await act(async () => void (await clip.copySmiles()));
+    expect((await readClipboard(["text"]))!.text).toBe(smiles);
+    const paste = async () => {
+      const page = await pasted(null);
+      return { atoms: page.atoms.join(""), words: page.captions.map((c) => c.text), said: page.said };
+    };
+    expect(await paste()).toEqual({ atoms, words: [], said: [] });
+    // (the same letters copied since as text: Meno's word on them is gone with the copy before)
+    if (["CO", "NO"].includes(smiles)) {
+      await writeClipboard([{ flavor: "text", text: smiles }]);
+      expect(await paste()).toEqual({ atoms: "", words: [smiles], said: [] });
+    }
   });
 
   it("is words where it has none, as typed, and a list with its levels", async () => {

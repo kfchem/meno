@@ -30,6 +30,12 @@ describe("a whole ion written as one label", () => {
     expect(l.runs![l.anchorRun!].text).toBe(centre);
   });
 
+  it("sets the figure of an ion's charge behind its square brackets raised with the sign, however typed: [Re2Cl8]2-", () => {
+    const text = (runs: TextRun[]) => runs.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
+    for (const el of ["[Re2Cl8]2-", "[Re2Cl8]^2-", "[Re2Cl8]-2"]) expect(text(alone(el).runs!), el).toBe(`[Re_2Cl_8]^2${minus}`);
+    expect(text(alone("[SiF6]2-").runs!)).toBe(`[SiF_6]^2${minus}`);
+  });
+
   it("sets the charge as an ordinary charged label does: same runs, minus sign U+2212", () => {
     for (const el of ["PF6-", "BF4-", "SbF6-", "AlCl4-", "NMe3+", "NH4+", "ClO4-", "OTf-"]) {
       const own = alone(el).runs!;

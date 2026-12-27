@@ -14,10 +14,45 @@ import { FORMULA_HIGHER as HIGHER, FORMULA_OUTER as OUTER, FORMULA_VALENCE as VA
 /** The valence each element of such a formula has first. */
 export { VALENCE };
 
+/** The highest oxidation state of the metals an oxo formula is read of, where a count of oxo past it is no reading of what is written. */
+export const HIGHEST_STATE: ReadonlyMap<string, number> = new Map([
+  ["Ti", 4],
+  ["Zr", 4],
+  ["Hf", 4],
+  ["V", 5],
+  ["Nb", 5],
+  ["Ta", 5],
+  ["Tc", 7],
+  ["Cr", 6],
+  ["Mo", 6],
+  ["W", 6],
+  ["Mn", 7],
+  ["Re", 7],
+  ["Ru", 8],
+  ["Os", 8],
+]);
+
 /** The halogens, bound by one bond in an anion. */
 const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
 
 export type Part = { kind: "element"; el: string } | { kind: "group"; label: string; s: GroupStructure };
+
+/**
+ * An ion written in square brackets, its charge behind them as chemists type it - [Ru(bpy)3]2+, [PtCl4]2-, or ^2+ or +2 there: the brackets
+ * with what they hold, and the charge. A count behind a bracket is no charge ([Ir(cod)Cl]2), nor is a sign behind any other text (NMe3+).
+ * Null of any other text.
+ */
+export function chargedBrackets(text: string): { body: string; charge: number } | null {
+  const m = /^(\[.*\])\^?(?:([1-9]\d?)?([+\u2212-])|([+\u2212-])([1-9]\d?))$/.exec(text);
+  if (!m) return null;
+  // (the first bracket closed only by the last: [CH2]n-O-[CH2]2- is a chain)
+  let depth = 0;
+  for (let i = 0; i < m[1].length - 1; i++) {
+    if (m[1][i] === "[") depth++;
+    else if (m[1][i] === "]" && !--depth) return null;
+  }
+  return { body: m[1], charge: ((m[3] ?? m[4]) === "+" ? 1 : -1) * Number(m[2] ?? m[5] ?? 1) };
+}
 
 /** Deuterium as a part of a formula: one atom, hydrogen of mass 2, bound by its one bond. */
 const DEUTERIUM: GroupStructure = { atoms: [{ el: "H", isotope: 2, hs: 0 }], bonds: [], attach: [0] };
@@ -96,7 +131,8 @@ export const longestGroup =
  * - with no oxygen, an ate anion of one charge: a centre with no lone pair
  *   left at a valence of its own takes one part more, and the charge on
  *   itself (BF4, PF6, SbF6, AlCl4, BPh4; BH4, AlH4, BH3CN, its hydrogens its
- *   own);
+ *   own) - or takes as many more as it has charges, where that makes six
+ *   (SiF6 and SnCl6 of two, AlF6 of three);
  * - with oxygens, an oxoanion: they are bound to the centre by double bonds
  *   but one for each charge, which carries it, and one for each hydrogen,
  *   which is theirs (ClO4, IO4, ClO2, CF3SO2, CO3, HCO3, PO4) - as many
@@ -122,6 +158,10 @@ export function anionOf(parts: readonly Part[], charge: number): GroupStructure 
       attach: [],
     };
   }
+  // (hydrogen difluoride, KHF2's: a fluoride and the HF it holds)
+  if (charge === 1 && parts.length === 3 && parts.filter(is("F")).length === 2 && parts.some(is("H"))) {
+    return { atoms: [{ el: "F", hs: 0, charge: -1 }, { el: "F", hs: 1 }], bonds: [], attach: [] };
+  }
   for (const centre of once) {
     const rest = parts.filter((p) => !is(centre)(p));
     const others = rest.filter((p) => !is("O")(p) && !is("H")(p));
@@ -132,10 +172,10 @@ export function anionOf(parts: readonly Part[], charge: number): GroupStructure 
     let own: SmilesAtom;
     let oxygens: { charge: number; hs: number; order: number }[] = [];
     if (m === 0) {
-      const v = valences.find((x) => others.length + h === x + 1 && OUTER[centre] === x);
+      const v = valences.find((x) => others.length + h === x + charge && OUTER[centre] === x);
       // (an atom of the second period has no more than an octet: four bonds)
-      if (charge !== 1 || v == null || (SECOND_PERIOD.has(centre) && v + 1 > 4)) continue;
-      own = { el: centre, hs: h, charge: -1 };
+      if (v == null || (charge > 1 && v + charge !== 6) || (SECOND_PERIOD.has(centre) && v + charge > 4)) continue;
+      own = { el: centre, hs: h, charge: -charge };
     } else {
       if (charge + h > m || !valences.includes(others.length + 2 * m - charge - h)) continue;
       own = { el: centre, hs: 0 };

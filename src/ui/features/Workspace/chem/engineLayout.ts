@@ -1206,7 +1206,7 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
 }
 
 /** Everything `change` places moved by (`dx`, `dy`); as it is where that is nothing but rounding. */
-function movedBy(change: Relayout, dx: number, dy: number): void {
+export function movedBy(change: Relayout, dx: number, dy: number): void {
   if (ownMath.hypot(dx, dy) < 1e-12 * NOMINAL_BOND_LENGTH) return;
   for (const q of [...change.atoms, ...(change.added ?? []), ...(change.eta ?? [])]) Object.assign(q, { x: q.x + dx, y: q.y + dy });
 }

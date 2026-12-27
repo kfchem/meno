@@ -77,6 +77,22 @@ describe("a chelate at a metal drawn as three lines", () => {
     }
   }, 60_000);
 
+  // (a CF3 at position 5 of each ppy's pyridine, laid out written by its name and drawn out after)
+  const fppy = (n: number, m: number) => `[n]${n}7cc(C(F)(F)F)ccc7c7c(F)cc(F)cc7${m}`;
+  const dtbbpy = (n: number, m: number) => `[n]${n}7ccc(C(C)(C)C)cc7c7cc(C(C)(C)C)cc[n]7${m}`;
+  it("counts a group written by name for its atoms: the two CF3 of [Ir(dF(CF3)ppy)2(dtbbpy)]+ stand clear of each other, and [Ir(ppy)2(dtbbpy)]+ stays as it was", async () => {
+    const ir = (l: (n: number, m: number) => string) => smilesDrawing(three("", "Ir", "+", (n, k) => (n === 5 ? dtbbpy : l)(n, k)), MENO);
+    const m = await ir(fppy);
+    const cf3 = m.atoms.filter((a) => a.el === "C" && m.bonds.filter((b) => (b.a === a.id || b.b === a.id) && m.atoms.some((x) => x.el === "F" && (x.id === b.a || x.id === b.b))).length === 3);
+    expect(cf3).toHaveLength(2);
+    expect(Math.hypot(cf3[0].x - cf3[1].x, cf3[0].y - cf3[1].y) / NOMINAL_BOND_LENGTH).toBeGreaterThan(3);
+    const { spokes, own, nearest } = seen(m);
+    for (const r of spokes) expect(r).toBeCloseTo(2.5, 2);
+    for (const b of own) expect(b).toBeCloseTo(1, 2);
+    expect(nearest).toBeGreaterThan(0.9);
+    for (const r of seen(await ir(ppy)).spokes) expect(r).toBeCloseTo(2, 2);
+  }, 60_000);
+
   it("lengthens only the bonds of the ligands whose rings hold their donors: an acetylacetonate beside two of them stays as it was", async () => {
     const m = await smilesDrawing(`[Ru+]123456.${at5("C(C)(C)C")(1, 2)}.${at5("C(C)(C)C")(3, 4)}.${acac(5, 6)}`, MENO);
     const { spokes, nearest } = seen(m);

@@ -30,8 +30,6 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/shapesOfDrawing.ts": 1,
   // (the layout's own input, its atoms made through readAs: a metal of six whose chelates are given their room - chelatesRoom)
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
-  // (the structure a name reads as, the dictionary's, each of its atoms an element: isKept)
-  "ui/features/Workspace/chem/complexesKept.ts": 1,
   // (a file's drawing before it is on the page, each of its atoms an element: which of its bonds are a metal's, for its size - computeScaleForMols)
   "utils/importers.ts": 2,
 };

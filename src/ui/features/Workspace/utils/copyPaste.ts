@@ -374,6 +374,23 @@ export function readPaper(v: unknown): Paper | null {
   return p.landscape === true ? { size, landscape: true } : { size };
 }
 
+/** What says of a text on the clipboard that it is a SMILES Meno wrote, beside a text that is a reagent's formula too (CO, NO): in Meno's own kind, so that it is gone with the next copy, whichever program's. */
+const SMILES_FORMAT = "meno-smiles";
+
+/** `smiles` said to be one, in Meno's own kind (`readMarkedSmiles`). */
+export const markedSmiles = (smiles: string): ClipItem => ({ flavor: "meno", text: JSON.stringify({ format: SMILES_FORMAT, smiles }) });
+
+/** The SMILES that Meno's own kind says the text beside it is (`markedSmiles`); null where it says none. */
+export function readMarkedSmiles(own: string | undefined): string | null {
+  if (!own?.includes(SMILES_FORMAT)) return null;
+  try {
+    const { format, smiles } = JSON.parse(own) as { format?: unknown; smiles?: unknown };
+    return format === SMILES_FORMAT && typeof smiles === "string" ? smiles : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The structure in Meno's own record, or null if `text` is not one this version reads. */
 export function readRecord(text: string): Drawn | null {
   const { value, left } = noting(() => readRecordNoting(text));

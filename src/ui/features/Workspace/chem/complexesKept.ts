@@ -1,6 +1,7 @@
 /**
- * The finished drawings of the dictionary's complexes, made ahead (docs/LAYOUT-2D.md, *A complex put down*): which of a complex's groups
- * are written by name, and where it all lies, takes seconds to find, and is the same each time. Made by `npm run complexes`
+ * The finished drawings of the dictionary's complexes, and of its other compounds of as many atoms, made ahead (docs/LAYOUT-2D.md, *A
+ * complex put down*): which of a complex's groups are written by name, and where it all lies, takes seconds to find, a large ligand's
+ * layout a good part of one, and is the same each time. Made by `npm run complexes`
  * (scripts/complexes) as Quick Add makes one that is not kept (utils/quickAddSmiles `namedArriving`), in complexesKept.json, a line each.
  *
  * Each is found by the structure its name reads as, not by the name: another name of the same complex has it too, and one the
@@ -9,18 +10,20 @@
 import { hashed } from "../../../../lib/chem/identity";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { bondFraction, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
-import { isMetal } from "../../../../lib/layout/perceive";
 import type { Atom, Bond, Model } from "../store/types";
-import { complexInStyle } from "./cleanUp";
+import { asKeyLays, complexInStyle } from "./cleanUp";
 
-/** One kept: the name it was made by, its structure's key, whether it was laid out on the page's own terms (`complexPlaced`) and not as the dictionary draws it, and its drawing (`packed`). */
-export type KeptComplex = { name: string; of: string; laid?: 1; atoms: KeptAtom[]; bonds: KeptBond[] };
+/**
+ * One kept: the name it was made by, its structure's key, whether it was laid out on the page's own terms (`complexPlaced`) and not as the
+ * dictionary draws it - or, one with no metal or written by its formula, as the key lays it out (`asKeyLays`: 2) - and its drawing (`packed`).
+ */
+export type KeptComplex = { name: string; of: string; laid?: 1 | 2; atoms: KeptAtom[]; bonds: KeptBond[] };
 /** An atom: where it is, its element or name where not C, and what else it has - its id where not the one after the last. */
 type KeptAtom = [x: number, y: number, el?: string, more?: Partial<Atom>];
 /** A bond, between two atoms' ids, and what else it has: its order where not 1, its stereo where it has any. */
 type KeptBond = [a: number, b: number, more?: Partial<Bond>];
 
-/** How many atoms a complex has that is kept: a smaller one is laid out in well under a tenth of a second. */
+/** How many atoms a compound has that is kept: a smaller one is laid out in well under a tenth of a second. */
 export const KEPT_FROM = 20;
 
 /** The atoms' radius on the page, every one's the same. */
@@ -31,8 +34,8 @@ export function complexKey({ atoms, bonds, attach, haptic, lends, axes, arrangem
   return hashed(JSON.stringify([atoms, bonds, attach, haptic, lends, axes, ...(arrangements ? [arrangements] : [])]));
 }
 
-/** Whether a structure is one to be kept: a complex of enough atoms. */
-export const isKept = (s: GroupStructure): boolean => s.atoms.length >= KEPT_FROM && s.atoms.some((a) => isMetal(a.el));
+/** Whether a structure is one to be kept: one of enough atoms. */
+export const isKept = (s: GroupStructure): boolean => s.atoms.length >= KEPT_FROM;
 
 /** A drawing as it is kept: places to a ten-thousandth of the page's unit, a bond being 1.8 long. */
 export function packed({ atoms, bonds }: Model): Pick<KeptComplex, "atoms" | "bonds"> {
@@ -87,5 +90,6 @@ export async function complexKept(s: GroupStructure, style: DrawingStyle, signal
   const kept = (await complexesKept()).get(complexKey(s));
   if (!kept) return null;
   const drawn = unpacked(kept);
-  return kept.laid && lettersTakeMore(style) ? complexInStyle(drawn, style, signal) : drawn;
+  if (!kept.laid || !lettersTakeMore(style)) return drawn;
+  return kept.laid === 2 ? asKeyLays(drawn, style, signal) : complexInStyle(drawn, style, signal);
 }

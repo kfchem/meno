@@ -1591,6 +1591,8 @@ they hang from.
   bond, where no ring holds it, till that third is seen clear of both
   symbols (Workspace/chem/engineLayout `roomForLabels`), as they do for a
   label at a chain's end. A bond as drawn by hand is not touched.
+- **Straight through, beryllium of two bonds**: BeCl2, in no ring, is one
+  line, as ZnCl2 is: its two bonds leave it no lone pair (`straightThrough`).
 - **Straight through, as asked**: an atom given `linear` (`perceive.ts`;
   Clean-up gives it to the end of a double bond drawn straight, its
   configuration not given - IUPAC 2006 ST-4.4) is drawn straight through,
@@ -3220,9 +3222,29 @@ round, as elements either).
   through the metals. Where one donor carries larger groups - the
   phosphorus of cyclopalladated tris(o-tolyl)phosphine - the palladacycle
   is turned 24 degrees about its metal, which takes those groups clear of
-  the carboxylate and leaves each donor plainly opposite an O. A third
+  the carboxylate and leaves each donor plainly opposite an O. The C=O of
+  each carboxylate, in the ring of eight, is neither cis nor trans however
+  it lies (`src/lib/chem/perception/stereo/movingCN.ts`): a drawing whose
+  atoms were moved about is laid out as any other. A third
   ligand across the two metals, a bond between them, or a carboxylate in
   another ring: drawn as before.
+- **A complex ion typed with its charge behind the brackets** -
+  [Ru(bpy)3]2+, [PtCl4]2- - is laid out as the same ion written as a
+  SMILES is, and as it is beside its counter-ions (docs/CTFILE.md).
+- **A compound typed by its name or its formula** - TFA, BINAP, NaOTf,
+  PdCl2(PPh3)2, [Pd(allyl)Cl]2, K2Cr2O7, SnCl2 - is put down as Clean up
+  lays it out (`chem/cleanUp` `asKeyLays`): the dictionary's drawing goes
+  through the door once more, as one of a SMILES does, its groups drawn out
+  where the key writes their names, an allyl and each donor as far out as
+  its metal's label needs, a metal's four bonds the cross or the X. So Clean
+  up, pressed on it, writes its names (CF3, PPh3) and moves nothing else;
+  where the groups drawn out have no room where the names stood
+  (RhCl(PPh3)3, BINAP), the names stand where the groups do (*One door*).
+  Left as it came: one the key refuses, and one that would lie on itself at
+  more places so. The finished drawings kept (`chem/complexesKept`) are so
+  made for compounds with no metal and for complexes written by a formula;
+  a complex with a name of its own (HG-II, XPhos Pd G3) is put down as it is
+  kept, and may still move.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3290,7 +3312,10 @@ round, as elements either).
   path; with a hand stated and without). Where a group on such a ligand
   still lies on the next - a tert-butyl, a phenyl or an ester at position 5
   of a bipyridine - those bonds are 2.5 bonds long, or 2.75: the first
-  that parts them (`RINGS_WIDER`). A 1,10-phenanthroline, whose rings hold
+  that parts them (`RINGS_WIDER`). A group laid out written by its name
+  counts for its atoms: two such names, the CF3 of the two ppy of
+  [Ir(dF(CF3)ppy)2(dtbbpy)]+, lie on each other nearer than 1.5 bonds
+  (`NAMES_MEET`). A 1,10-phenanthroline, whose rings hold
   its two donors a set way apart, cannot stand further out: such groups at
   its positions 3 and 8 can lie on each other. A ligand of three donors or more
   is left as it is. A metal of four bonds with one
@@ -3519,9 +3544,9 @@ A complex placed goes through it twice (`laidOut`):
 a metal's four bonds, as they grow among large ligands, lie between the X
 and the upright cross, and the second time it is laid out in the nearer
 one, as the key does - so what is put down is what the key gives. Where the
-names the key writes leave the skeleton another shape than the groups drawn
-out have room in (the two Cy of XPhos beside a palladacycle), the two still
-differ: a structure placed keeps every group drawn out.
+names the key writes would leave the skeleton another shape than the groups
+drawn out have room in (the two Cy of XPhos beside a palladacycle), the key
+writes them where a placement has the groups (`namesStanding`).
 
 - **What it is asked: one record** (`src/lib/chem/cleanUpOptions.ts`),
   given by whoever asks and kept nowhere - not in the style, not in the
@@ -3630,10 +3655,21 @@ differ: a structure placed keeps every group drawn out.
   written, and marked where it is drawn out.
 - **Where a group cannot be drawn out clear** - onto another atom or a
   bond, or across a bond - the placement lays the whole structure out
-  with every group drawn out instead, as the engine lays it out; the key
-  pressed on it then writes its labels on its own layout, so other atoms
-  move for that structure (a palladium with two PPh3 kept side by side:
-  drawn out in place, their phenyl rings would cross). Where the engine
+  with every group drawn out instead, as the engine lays it out
+  (`chem/cleanUp` `groupsOut`; a palladium with two PPh3 kept side by side:
+  drawn out in place, their phenyl rings would cross). So too where one so
+  drawn out would lie nearer another part than half a bond, or its letters
+  on a bond, and the whole so laid out lies on itself at fewer places
+  (Pd(OAc)2(PPh3)2). The key then writes its names there, each at the atom
+  its group is joined by (`namesStanding`): one drawing. But not where a
+  complex's groups lie on something in that one too, as it is placed with
+  those by name (*A complex put down*, below), nor, of any other structure,
+  where the names would lie on more there than in their own layout (a
+  hexitol's six OFmoc), nor where a shape, or every group by its name, is
+  asked for. A complex whose names so lie on something is laid out with the
+  fewest of them, as it is placed (tBuXPhos Pd G4). The middle of the atoms
+  drawn stays where it was, so that Clean up done again moves nothing. Where
+  the engine
   cannot lay that out either, the placement leaves the structure as it
   came and says why - but where its layout only lays an atom on another,
   every configuration kept, it is put down so, marked (*When the layout
@@ -3677,13 +3713,14 @@ differ: a structure placed keeps every group drawn out.
   laid out as one, as before. The arrangement each one's SMILES marks is
   checked against its own drawing alone too (`marksKept`).
   To find which go by name takes seconds and comes out the same each
-  time, so the finished drawings of the dictionary's complexes of twenty
-  atoms or more, of the precatalysts it reads by a phosphine and a
-  generation, and of some often written by formula are kept in the app
+  time, so the finished drawings of the dictionary's compounds of twenty
+  atoms or more, with a metal in them or not (BINAP, RuPhos, DMP), of the
+  precatalysts it reads by a phosphine and a generation, and of some
+  complexes often written by formula are kept in the app
   (`chem/complexesKept`): put down with nothing laid out. Each is found by
   the structure its name reads as, so by any of its names, and never for a
   name that reads as another structure. `npm run complexes` draws them, in
-  about three minutes (scripts/complexes; its `names.ts` says which), and is
+  about four minutes (scripts/complexes; its `names.ts` says which), and is
   run again when the layout or the dictionary changes one: a test draws a
   few anew, and says so. They stand as they were made in every style whose
   letters take no more of a bond than Meno's own styles' do; in one of
