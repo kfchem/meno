@@ -18,7 +18,7 @@ import { LEAST_GAP } from "../../../../lib/chem/schemeRoom";
 import { centreOf, magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
 import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
 import { pdfRoom } from "../../../../lib/pdf/layout";
-import type { Arrow, Atom, Caption, Model, Molecule3D, Plus, Shape, WorkspaceText } from "../store/types";
+import type { Arrow, Atom, Caption, Model, Molecule3D, Plus, Shape, WordsStand, WorkspaceText } from "../store/types";
 import { laidByArms, type Lines, type ToLay } from "./arrowArms";
 import { labelBoxesIn, labelledPart } from "./labelBoxes";
 import { magnifiedOf, solidOf, standingHeight } from "./molecule3d";
@@ -56,7 +56,7 @@ export type PartBox = { x0: number; y0: number; x1: number; y1: number };
 export type Laid = Caption & { breaks?: readonly number[]; apart?: Apart; parts?: readonly [PartBox, PartBox]; by?: string };
 
 /** A caption where it is laid, its lines as they were typed. */
-export const asTyped = (c: Laid): Caption => ({ ...c, breaks: undefined, apart: undefined, parts: undefined, by: undefined }) as Caption;
+export const asTyped = (c: Laid): Caption => ({ ...c, breaks: undefined, apart: undefined, parts: undefined, by: undefined, stands: undefined }) as Caption;
 
 /**
  * Where a caption's words are pressed, about its middle: the room of its words, `margin` round them - its arrow's line, between two parts, not
@@ -98,13 +98,15 @@ export type LaidPage = { arrows: readonly Arrow[]; captions: Laid[] };
  * they would lie on something there and would not all over it. An arrow that
  * turns is drawn as it was made, its corners where they were put: its words
  * stand beside an arm of it, all on one side, clear of every other arm, its
- * line never through them (./arrowArms `laidByArms`). All others as they are,
- * the same objects. The words of a straight arrow nearer upright than level,
+ * line never through them (./arrowArms `laidByArms`). Words an arrow was
+ * taken from, or that were taken from it, lie as they stand (`Caption.stands`,
+ * ./wordsStand), over an arrow or none, and draw none out. All others as they
+ * are, the same objects. The words of a straight arrow nearer upright than level,
  * and the lines of words made a width by hand, are left as they stand.
  */
 export function pageAsLaid(page: ArrowWordsPage, opts: LayoutOptions): LaidPage {
   const captions = (page.captions ?? []) as Caption[];
-  if (!page.arrows.length || !captions.some((c) => c.arrow != null)) return { arrows: page.arrows, captions };
+  if (!captions.some((c) => c.stands || (c.arrow != null && page.arrows.length))) return { arrows: page.arrows, captions };
   const by = [opts, page.model.atoms, page.model.bonds, page.arrows, page.pluses, page.shapes, page.pictures, page.cycles, page.pdfs, page.texts, page.molecules3d];
   const had = laidOf.get(captions);
   if (had && by.every((v, i) => v === had.by[i])) return had.laid;
@@ -127,6 +129,7 @@ export function seenArrow(page: ArrowWordsPage, opts: LayoutOptions): (a: { id: 
 
 /** One caption as it is laid over its arrow, with all else of the page (`wordsAsLaid`): words being written, in place of their own. */
 export function wordsLaidAmong(page: ArrowWordsPage, words: Caption, opts: LayoutOptions): Laid {
+  if (words.stands) return asItStands(words, opts);
   if (words.arrow == null) return words;
   const captions = [...(page.captions ?? []).filter((c) => c.id !== words.id), words];
   return laidOn({ ...page, captions }, captions, opts).captions.find((c) => c.id === words.id)!;
@@ -136,12 +139,13 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
   const set = labelSetOf(opts);
   const gap = ARROW_CLEAR * opts.fontPx;
   const out = new Map<Caption, Laid>();
+  for (const c of captions) if (c.stands) out.set(c, asItStands(c, opts));
   // (what stands on the page, gathered once some words are too long for their arrow)
   let boxes: Ink[] | undefined;
   // (the arrows as they are drawn, each beside those before it so)
   const arrows = page.arrows.slice();
   page.arrows.forEach((arrow, nth) => {
-    const own = captions.filter((c) => c.arrow === arrow.id);
+    const own = captions.filter((c) => c.arrow === arrow.id && !c.stands);
     if (!own.length) return;
     // (one that turns, drawn as it was made: each of its words by an arm of it - ./arrowArms)
     if (arrow.corners?.length && headsOf(arrow) === 1) {
@@ -237,7 +241,7 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
                 const now = Math.min(Math.max(least, widest), Math.max(floor(so.parts), 2 * (Math.min(...so.parts.map((p) => freeBeside(ink, p, p.halfH + gap / 2))) - gap)));
                 if (now >= room) return so;
                 room = now;
-                const next = wordBreaks(c.text, room, wide);
+                const next = wordBreaks(c.text, room, wide, lay === goingOn);
                 if (next.join() === so.breaks.join()) return so;
                 so = lay(next);
               }
@@ -269,6 +273,26 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
     captions: out.size ? captions.map((c) => out.get(c) ?? c) : (captions as Caption[]),
   };
 }
+
+/** Where a word begins, or what follows a comma: where a line may. */
+const lineMayBegin = (text: string, at: number) => at > 0 && at < text.length && /[\s,;]/.test(text[at - 1]) && /\S/.test(text[at]);
+
+/** Words as they stand by themselves (`Caption.stands`). */
+export function asItStands(c: Caption, opts: LayoutOptions): Laid {
+  const s = c.stands as WordsStand;
+  const had = stoodAs.get(c);
+  if (had?.opts === opts) return had.laid;
+  // (a number in them written anew: a line begins with the word it was at)
+  const breaks = [...new Set(s.breaks.map((b) => (lineMayBegin(c.text, b) ? b : b + c.text.slice(b).search(/\s\S|$/) + 1)).filter((b) => lineMayBegin(c.text, b)))];
+  const set = labelSetOf(opts);
+  const lines = breaks.length + c.text.split("\n").length;
+  const two = s.over != null && s.parts.length === 2 && s.over > 0 && s.over < lines;
+  const sizes = two ? wordsParts({ ...c, breaks }, opts, set, s.over!) : [breaks.length ? wordsSet({ ...c, breaks }, opts, set, { x: 0, y: 0 }) : sizeOf(c, opts)];
+  const laid = laidSo(c, { breaks, ...(two ? { over: s.over } : {}), parts: sizes.map(({ halfW, halfH }, i) => ({ x: c.x + s.parts[i].x, y: c.y + s.parts[i].y, halfW, halfH })) }, opts);
+  stoodAs.set(c, { opts, laid });
+  return laid;
+}
+const stoodAs = new WeakMap<Caption, { opts: LayoutOptions; laid: Laid }>();
 
 type Words = { arrow: number } & Pt & Half;
 
@@ -481,7 +505,7 @@ function inkOf(page: ArrowWordsPage, opts: LayoutOptions, captions: readonly Cap
       const b = shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0);
       return linesInk([{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }, { x: b.x0, y: b.y0 }]);
     }),
-    ...captions.filter((c) => c.arrow == null).map((c) => {
+    ...captions.filter((c) => c.arrow == null && !c.stands).map((c) => {
       const s = sizeOf(c, opts);
       return boxInk({ x0: c.x - s.halfW, y0: c.y - s.halfH, x1: c.x + s.halfW, y1: c.y + s.halfH });
     }),
@@ -491,11 +515,11 @@ function inkOf(page: ArrowWordsPage, opts: LayoutOptions, captions: readonly Cap
 /** The boxes of words as they are laid, worked out once for them laid so. */
 const laidInks = new WeakMap<Laid, { opts: LayoutOptions; ink: Ink[] }>();
 
-/** The words over the other arrows: as they are laid, where they are (`laid`); else each as wide as its arrow was made at the most, what they are laid in at the least. */
+/** The words over the other arrows, and those that stand by themselves (`Caption.stands`): as they are laid, where they are (`laid`); else each as wide as its arrow was made at the most, what they are laid in at the least. */
 function wordsInk(captions: readonly Caption[], id: number, arrows: readonly Arrow[], opts: LayoutOptions, laid: ReadonlyMap<Caption, Laid>): Ink[] {
   const long = new Map(arrows.map((a) => [a.id, a.length / 2]));
   return captions.flatMap((c) => {
-    if (c.arrow == null || c.arrow === id) return [];
+    if (!c.stands && (c.arrow == null || c.arrow === id)) return [];
     const lies = laid.get(c);
     const had = lies && laidInks.get(lies);
     if (had?.opts === opts) return had.ink;
@@ -505,7 +529,7 @@ function wordsInk(captions: readonly Caption[], id: number, arrows: readonly Arr
       return ink;
     }
     const s = sizeOf(c, opts);
-    const w = Math.min(s.halfW, long.get(c.arrow) ?? s.halfW);
+    const w = Math.min(s.halfW, (c.arrow != null ? long.get(c.arrow) : undefined) ?? s.halfW);
     return [boxInk({ x0: c.x - w, y0: c.y - s.halfH, x1: c.x + w, y1: c.y + s.halfH })];
   });
 }

@@ -416,7 +416,16 @@ export type Caption = Levelled & {
   marks?: WordsMark[];
   /** What makes them a table: tabs between their cells, line ends between their rows (lib/chem/tableWords). Never over an arrow. */
   grid?: WordsGrid;
+  /** How they stand since their arrow was taken from them, or they from it (docs/EDITOR-2D.md, *An arrow and the words over it are two things*): as they were laid by it. */
+  stands?: WordsStand;
 };
+/**
+ * How words lie that an arrow no longer lays: where their lines begin
+ * besides the typed ones, how many of them are the first part, where they
+ * are in two (over an arrow and under it), and where the middle of each part
+ * is from the words' own place.
+ */
+export type WordsStand = { breaks: number[]; over?: number; parts: { x: number; y: number }[] };
 /**
  * A change to words on the page: written anew, moved, put over an arrow or
  * taken from one (`arrow` null), made as wide as something or as their

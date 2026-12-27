@@ -251,7 +251,8 @@ export default function Arrows2D() {
       });
       return;
     }
-    const a = st.arrows.find((x) => x.id === id);
+    // (from where it is drawn: gone from its words, it is as long as they had it - utils/wordsStand)
+    const a = arrows.find((x) => x.id === id);
     if (!a) return;
     const pressed = performance.now();
     st.beginPanHold(ev.pointerId ?? null);
@@ -271,8 +272,8 @@ export default function Arrows2D() {
     const off = { x: a.x - p.x, y: a.y - p.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
-    // (it goes alone, its words left where they stand: let go of it as it moves - so that it is not drawn out to them -
-    // and over it again where it is put within their reach. Both go when both are selected: dragSelection, above)
+    // (it goes alone, as long as it is, its words left as they stand: let go of it as it moves, and over it again where it is put
+    // within their reach. Both go when both are selected: dragSelection, above)
     const words = st.captions.filter((c) => c.arrow === id).map((c) => c.id);
     const letGo = new Map(words.map((w) => [w, null]));
     // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*; its own box is what moves, so a click still selects it alone)

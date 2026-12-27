@@ -147,7 +147,7 @@ export default function Captions2D() {
           const c = asDrawn.get(was)!;
           const way = wayOf(drawnNow, l.atoms[0].id, c);
           // (set where they were, as far off their kept place: they go from there)
-          const [out, aside] = c.arrow != null ? [c.y - was.y, c.x - was.x] : [0, 0];
+          const [out, aside] = c.arrow != null || c.stands ? [c.y - was.y, c.x - was.x] : [0, 0];
           return way ? [<CaptionWords key={c.id} c={c} out={out} aside={aside} set={set} selected={false} hovered={false} writes={false} gone size={way.size} strength={way.strength} />] : [];
         }),
       );
@@ -160,7 +160,7 @@ export default function Captions2D() {
         {shown.map(({ c, at }) => {
           const way = wayWith(`caption:${c.id}`, at);
           return (
-            <CaptionWords key={c.id} c={at} size={way?.size} strength={way?.strength} out={c.arrow != null ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} numbersLit={together.letters.get(c.id)} />
+            <CaptionWords key={c.id} c={at} size={way?.size} strength={way?.strength} out={c.arrow != null || c.stands ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null || c.stands ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} numbersLit={together.letters.get(c.id)} />
           );
         }).concat(going)}
         <TableDraft2D set={set} />
@@ -300,7 +300,7 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
   };
   // (by an arm of their arrow, as before: they go with it as it goes, by the frame)
   const led = c.by != null && now.c.by === c.by;
-  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && (led || (now.out === out && now.aside === aside));
+  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && (led || (Math.abs(now.out - out) < 1e-9 && Math.abs(now.aside - aside) < 1e-9));
   if (now.c !== c || !same) {
     // (the same words set in other lines: from where they are drawn; written anew, or their size or marks changed: there at once)
     const again = !same && now.c.text === c.text && now.c.size === c.size && now.c.width === c.width;
@@ -556,7 +556,10 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
    */
   const moveFrom = (sx: number, sy: number, first?: PointerEvent) => {
     const at = toWorld(sx, sy);
-    const off = { x: c.x - at.x, y: c.y - at.y };
+    // (from their own place, and how far from it they lie: they go as they stand - utils/wordsStand)
+    const own = store.getState().captions.find((o) => o.id === c.id) ?? c;
+    const lies = { x: c.x - own.x, y: c.y - own.y };
+    const off = { x: own.x - at.x, y: own.y - at.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
     let letGo = false;
@@ -611,7 +614,7 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
       }
       if (copiesOnDrag(k, IS_MAC)) {
         const q = goes(last);
-        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), copied);
+        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - own.x, y: q.y - own.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), copied);
         if (took) {
           quit();
           guide.end();
@@ -642,14 +645,15 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
           return { ...o, halfW: r.halfW, halfH: r.halfH };
         });
       // (words that belong to a structure stay its, put down near an arrow or not; a table is no arrow's)
-      // (put down as they were typed, whatever lines they were laid in over the arrow they came from)
+      // (put down by an arrow, laid by it from what was typed, whatever lines they stand in)
       const typed = wordsSet(asTyped(c), opts, labelSetOf(opts));
       // (by an arrow as it is drawn without them: put down free by it, they would be its neighbour)
       const without = { ...s, captions: s.captions.filter((o) => o.id !== c.id) };
-      const placed = captionPlace(q, { w: typed.halfW, h: typed.halfH }, c.of || c.grid ? [] : s.arrows, opts.fontPx, others, seenArrow(without, opts));
+      const placed = captionPlace({ x: q.x + lies.x, y: q.y + lies.y }, { w: typed.halfW, h: typed.halfH }, c.of || c.grid ? [] : s.arrows, opts.fontPx, others, seenArrow(without, opts));
       // (the words of a cycle's arrow stay its, put down near where it sets them; taken well away, free - and free words put down there, those of an arrow with none, its)
       const branch = c.of || c.grid || placed.arrow != null ? null : branchDropped(s.cycles, s.captions, c, placed, { w: halfW, h: halfH });
-      s.updateCaption(c.id, { x: placed.x, y: placed.y, arrow: placed.arrow ?? null, ...(c.of ? {} : { branch }) }, gesture);
+      const to = placed.arrow != null || branch ? { x: placed.x, y: placed.y } : { x: q.x, y: q.y };
+      s.updateCaption(c.id, { ...to, arrow: placed.arrow ?? null, ...(c.of ? {} : { branch }) }, gesture);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
@@ -925,7 +929,7 @@ function CaptionEdge({
         // (a box keeps its top as its lines are broken again; words over an arrow, their middle - or, laid in lines there, their edge by it, below)
         const top = c.arrow == null ? c.y + halfH : null;
         // (on the side of the arrow they were put, all of them from now on, as wide as they are made)
-        const kept = c.breaks ? store.getState().captions.find((o) => o.id === c.id) : undefined;
+        const kept = c.breaks && c.arrow != null ? store.getState().captions.find((o) => o.id === c.id) : undefined;
         const out = c.apart || (kept && c.y > kept.y) ? 1 : -1;
         const by = kept ? kept.y - out * wordsSet(kept, opts, labelSetOf(opts)).halfH : null;
         const set = labelSetOf(opts);

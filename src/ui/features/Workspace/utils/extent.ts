@@ -96,7 +96,7 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
   }
   for (const p of among.pluses) take(p.x - opts.fontPx / 2, p.y - opts.fontPx / 2, p.x + opts.fontPx / 2, p.y + opts.fontPx / 2);
   // (words over an arrow in the lines they lie in, on both sides of it)
-  const lying = among.captions.some((c) => c.arrow != null) ? new Map(wordsAsLaid(st, opts).map((c) => [c.id, c])) : null;
+  const lying = among.captions.some((c) => c.arrow != null || c.stands) ? new Map(wordsAsLaid(st, opts).map((c) => [c.id, c])) : null;
   for (const c of among.captions) {
     // (at their own size, their letters as they are marked)
     const b = captionBox(lying?.get(c.id) ?? c, opts);

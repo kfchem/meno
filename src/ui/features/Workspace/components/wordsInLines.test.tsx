@@ -380,15 +380,20 @@ describe("words over an arrow that is bent", () => {
 });
 
 describe("words over an arrow dragged by a line under it", () => {
-  it("come away as one text, on the line it was typed in, and put down over it again are where they were", async () => {
+  it("come away as they lie, none of their letters moved by another, and put down over it again are where they were", async () => {
     const p = await page();
     await p.beside();
     await settled(p);
     const lay = p.drawn();
     const [kept] = p.st().captions;
+    const apart = (all: { x: number; y: number }[]) => all.map((d) => [expect.closeTo(d.x - all[0].x, 6), expect.closeTo(d.y - all[0].y, 6)]);
+    const was = apart(lay);
     await p.drag(0, 20);
-    await settled(p);
-    expect(p.drawn().map((d) => d.text)).toEqual([LONG]);
+    for (let i = 0; i < 2; i++) {
+      expect(p.drawn().map((d) => d.text)).toEqual(lay.map((d) => d.text));
+      expect(p.drawn().map((d) => [d.x - p.drawn()[0].x, d.y - p.drawn()[0].y])).toEqual(was);
+      await settled(p);
+    }
     expect([p.st().captions.length, p.st().captions[0].arrow]).toEqual([1, undefined]);
     await act(async () => p.undo());
     await settled(p);

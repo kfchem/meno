@@ -58,7 +58,8 @@ import { numberMarks, saysNumber } from "../utils/numberLook";
 import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { useArrowWordsPage, useWordsWriting } from "./drawnArrows";
-import { pressedIn, seenArrow, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
+import { asItStands, pressedIn, seenArrow, wordsAsLaid, wordsLaidAmong } from "../utils/arrowWords";
+import { standsWritten } from "../utils/wordsStand";
 import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
@@ -163,10 +164,12 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     if (caption && (!own?.length || (text === caption.text && fs === wordsFontPx(caption, opts)))) return { arrow: caption.arrow, x: opened.x, y: opened.y };
     return captionPlace(opened, { w: typed.halfW, h: typed.halfH }, own ?? page.arrows, opts.fontPx, others, seenArrow(page, opts));
   })();
-  const over = (t: string, m: Caption["marks"]): Caption | null => (goes?.arrow != null ? { ...(caption ?? {}), id: edit.id ?? -1, text: t, x: goes.x, y: goes.y, arrow: goes.arrow, size: own, marks: m } : null);
+  const over = (t: string, m: Caption["marks"]): Caption | null => (goes?.arrow != null ? { ...(caption ?? {}), id: edit.id ?? -1, text: t, x: goes.x, y: goes.y, arrow: goes.arrow, size: own, marks: m, ...(t !== caption?.text ? { stands: undefined } : {}) } : null);
+  // (since their arrow was taken from them: in the lines they stand in, as they will - utils/wordsStand)
+  const alone = (t: string, m: Caption["marks"]) => (caption?.stands && caption.arrow == null ? asItStands({ ...caption, text: t, size: own, marks: m, stands: standsWritten(caption.stands, caption.text, t) }, opts) : undefined);
   const there = over(shownText, shownMarks);
   useWordsWriting(there, n);
-  const lies = (t: string, m: Caption["marks"]) => (goes?.arrow != null ? wordsLaidAmong(page, over(t, m)!, opts) : left ? wordsAsLaid(page, opts).find((o) => o.id === edit.id) : undefined);
+  const lies = (t: string, m: Caption["marks"]) => (goes?.arrow != null ? wordsLaidAmong(page, over(t, m)!, opts) : left ? wordsAsLaid(page, opts).find((o) => o.id === edit.id) : alone(t, m));
   const lying = lies(shownText, shownMarks);
   const [breaks, apart] = [lying?.breaks, lying?.apart];
   const laid = breaks ? captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : typed;

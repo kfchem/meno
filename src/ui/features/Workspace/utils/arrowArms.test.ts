@@ -9,7 +9,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { emptyWorkspaceDocument, updateArrow, type WorkspaceDocument } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Atom, Caption } from "../store/types";
-import { arrowsAsLaid, wordsAsLaid, type Laid } from "./arrowWords";
+import { ARROW_MOST, arrowsAsLaid, wordsAsLaid, type Laid } from "./arrowWords";
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const set = labelSetOf(opts);
@@ -257,5 +257,48 @@ describe("the point of an arrow that turns pulled in", () => {
       const d = pulled({ x: s * LEVEL, y: 0 });
       expect(clearOf(laid(d), d.arrows[0])).toBeGreaterThan(0.9 * gap);
     }
+  });
+
+  it.each(["acs1996", "nature"])("keeps its words over its arm in the lines they came to, however short it is pulled, at the point or the tail: %s", (preset) => {
+    const o = editorLayoutOptions(styleOf({ preset, changes: {} } as Parameters<typeof styleOf>[0]));
+    const [os, clear] = [labelSetOf(o), ARROW_CLEAR * o.fontPx];
+    const size = (c: Laid | { text: string }) => wordsSet({ x: 0, y: 0, ...c }, o, os);
+    const longest = 2 * size({ text: "(1.2 equiv)," }).halfW;
+    for (const end of ["head", "tail"] as const) {
+      const points = [{ x: 0, y: 2.6 * L }, { x: 0, y: 0 }, { x: 8 * L, y: 0 }];
+      const a = through(end === "head" ? points : [...points].reverse());
+      const words: Caption = { id: 7, text: DMP, x: 4 * L, y: clear + size({ text: DMP }).halfH, arrow: 1 };
+      const at = (d: WorkspaceDocument) => wordsAsLaid(d, o)[0];
+      const to = (d: WorkspaceDocument, x: number, free = false) => updateArrow(d, 1, armTaken(a, end, { x, y: 0 }, { ...how, free }), undefined, { arrow: a, words: [words] });
+      const start = { ...doc(a, [words]), style: { preset, changes: {} } } as WorkspaceDocument;
+      let d = start;
+      let had = 0;
+      for (let x = 8; x >= 0.5; x -= 0.25) {
+        d = to(d, x * L);
+        const c = at(d);
+        const s = size(c);
+        const n = (c.breaks?.length ?? 0) + 1;
+        // (more lines as the arm grows shorter, never fewer; over it, and clear of the other arm)
+        expect(n).toBeGreaterThanOrEqual(had);
+        had = n;
+        expect(c.y - s.halfH).toBeCloseTo(clear, 6);
+        expect(c.x - s.halfW).toBeGreaterThan(clear - 1e-6);
+        if (x * L < longest) expect([n, c.x - s.halfW]).toEqual([5, expect.closeTo(clear, 4)]);
+        // (let go there, the pointer held still a moment or not: the same)
+        expect(at(to(start, x * L, true))).toMatchObject({ x: expect.closeTo(c.x, 6), y: expect.closeTo(c.y, 6), breaks: c.breaks });
+      }
+      expect(at(to(d, 8 * L))).toMatchObject({ x: expect.closeTo(at(start).x, 9), y: expect.closeTo(at(start).y, 9), breaks: at(start).breaks });
+    }
+  });
+
+  it("has them go elsewhere by it, no wider than words go over a level arm, where a structure stands past its point", () => {
+    const wall = Array.from({ length: 21 }, (_, k) => ({ id: 100 + k, x: 3 * L, y: (-1 + 0.5 * k) * L, el: "C" }));
+    const bonds = Array.from({ length: 20 }, (_, k) => ({ id: 100 + k, a: 100 + k, b: 101 + k, order: 1 as const }));
+    const d = { ...pulled({ x: 2 * L, y: 0 }), model: { ...emptyWorkspaceDocument().model, atoms: wall as Atom[], bonds } } as WorkspaceDocument;
+    const c = laid(d);
+    expect(c.by?.startsWith("1/2/1/")).toBe(false);
+    expect(c.breaks?.length).toBeGreaterThan(0);
+    expect(2 * wordsSet(c, opts, set).halfW).toBeLessThanOrEqual(ARROW_MOST * em + 1e-9);
+    expect(clearOf(c, d.arrows[0])).toBeGreaterThan(0.9 * gap);
   });
 });

@@ -108,15 +108,19 @@ export function wordUnits(line: string, at = 0): Unit[] {
  * bracket, then the fewest lines with the end of a step and the beginning of
  * another on them that has a break within it, then the fewest lines, then the
  * fewest breaks not after a comma, then each line as full as it can be, from
- * the first. Words kept together that are wider than the room have a line of
- * their own.
+ * the first - but no last word left on a line alone where it need not be
+ * (`withCompany`). Words kept together that are wider than the room have a
+ * line of their own. `goesOn`: the later half of the lines go on under the
+ * arrow, where the last of three or fewer stands by itself, and may be one
+ * word: a solvent under its reagents.
  */
-export function wordBreaks(text: string, room: number, wide: (from: number, to: number) => number): number[] {
-  const out: number[] = [];
+export function wordBreaks(text: string, room: number, wide: (from: number, to: number) => number, goesOn = false): number[] {
+  const set: { units: Unit[]; begins: number[] }[] = [];
   let at = 0;
   for (const line of text.split("\n")) {
     const units = wordUnits(line, at);
     at += line.length + 1;
+    set.push({ units, begins: [0] });
     if (units.length < 2 || wide(units[0].from, units[units.length - 1].to) <= room) continue;
     // (from the last: what is left from each unit on set best, and where its first line ends)
     const cost = new Array<number>(units.length + 1).fill(0);
@@ -135,7 +139,29 @@ export function wordBreaks(text: string, room: number, wide: (from: number, to: 
         if (c <= cost[i]) [cost[i], ends[i]] = [c, j];
       }
     }
-    for (let i = ends[0]; i < units.length; i = ends[i]) out.push(units[i].from);
+    for (let i = ends[0]; i < units.length; i = ends[i]) set[set.length - 1].begins.push(i);
+  }
+  const byItself = goesOn && set.reduce((n, l) => n + l.begins.length, 0) <= 3;
+  return set.flatMap(({ units, begins }, k) => withCompany(units, begins, wide, byItself && k === set.length - 1).slice(1).map((i) => units[i].from));
+}
+
+/**
+ * Lines beginning with the units `begins`, where the last of the words - or
+ * of a step, the next one beginning a line of its own - stands alone on its
+ * line ("1) KMnO4, NaOH, H2O," and "reflux;"): the word before it taken over
+ * to it from the line above, one of the same step, where the wider of the two
+ * is the narrower for it and the line ends no worse. As many lines as before,
+ * none wider than the widest was. `byItself`: the last line is let be.
+ */
+function withCompany(units: readonly Unit[], begins: readonly number[], wide: (from: number, to: number) => number, byItself: boolean): number[] {
+  const out = begins.slice();
+  const across = (i: number, j: number) => wide(units[i].from, units[j - 1].to);
+  for (let k = 1; k < out.length - (byItself ? 1 : 0); k++) {
+    const [above, at, end] = [out[k - 1], out[k], out[k + 1] ?? units.length];
+    const [u, before] = [units[at], units[at - 1]];
+    if (end - at !== 1 || at - above < 2 || u.step || (end < units.length && !units[end].step)) continue;
+    if (before.step || before.inBracket || (u.afterComma && !before.afterComma)) continue;
+    if (Math.max(across(above, at - 1), across(at - 1, end)) < across(above, at) - 1e-9) out[k] = at - 1;
   }
   return out;
 }

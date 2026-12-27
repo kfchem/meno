@@ -2871,6 +2871,15 @@ interface does under the press, its wider shadow drawn in to half.
   - deleted, by the key or from a menu, or cut: the words stay where they
     stand, words of their own (`withoutArrowsOf` in `document.ts`);
   - copied: the copy holds the arrow and not the words;
+  - whatever is done to the one changes the place of that one and nothing
+    else (`utils/wordsStand`): the arrow goes, is copied and pasted as long
+    as it was drawn for its words, and the words stand in the lines, over
+    and under where it was, that they lay in by it - and as much where they
+    are dragged off, moved, or copied without it. They keep that until they
+    are put over an arrow anew, given a width, or - over theirs still - it
+    is made longer, turned or bent; written on, their lines begin with the
+    words they began with. Stood over by it again just as it would lay them,
+    they are laid by it as before. A file keeps it (`captions[].stands`);
   - moved, turned or turned over with the selection, or dragged as a copy:
     the words stand where they stood, over it again where it is put within
     their reach, as when it is dragged by itself (below, *Text*) - weighed
@@ -6361,8 +6370,8 @@ All hover-based, as above.
     off it. Put down elsewhere, they stay where they are put.
   - An arrow and its words move apart, each on its own (the maintainer,
     2026-11-09): the arrow dragged by itself goes alone, its words staying
-    where they stand. They are let go of it as it moves, on the
-    lines they were typed in, and are over it again where it is put within their
+    as they stand. They are let go of it as it moves, in the
+    lines they lie in, and are over it again where it is put within their
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
@@ -6394,8 +6403,9 @@ All hover-based, as above.
       press, its box, the guides, a step's box, a picture, a copy, a
       conversation (CONVERSATIONS.md, `read`) and the figure script
       (`scripts/figure/draw`). It eases as words are written or taken
-      off, a neighbour is moved, or it is dragged away from its words - and
-      lines up, dragged so, by the length it was made, the one it goes with.
+      off, or a neighbour is moved. Dragged away from its words, or they
+      from it, it stays as long as it is drawn, and that is then the length
+      it is made (*An arrow and the words over it are two things*).
       What stands at its ends - a reaction's sides, its file, its atom map -
       is the same by either length, as it goes across nothing; and so is
       where a step put in goes, as it goes out evenly. An end dragged starts
@@ -6429,7 +6439,11 @@ All hover-based, as above.
     - *Where a line ends* (`lib/chem/arrowWordLines`): after a comma, or at
       a space; as few lines as there can be, then as few ended at a space
       with no comma as there can be, each as full as it can be from the
-      first. Never within a formula or a name (1,4-dioxane), between a
+      first. The last word of a step, or of the words, is not left alone on
+      its line where the word before it can come over to it and the wider of
+      the two lines is the narrower for it: "1) KMnO4, NaOH," and "H2O,
+      reflux;", not "reflux;" alone - the arrow then no longer than those.
+      By itself under the arrow, one word may stand. Never within a formula or a name (1,4-dioxane), between a
       number and what it counts (0 °C, 1.2 equiv, 10 mol %, 2 h), in a range
       (0 to 25 °C) or between a step's number and its step, and within a
       bracket only where the bracket is wider than the room. A word wider
@@ -6463,7 +6477,9 @@ All hover-based, as above.
       twelve ems - beside an arm nearer upright than level, as they were
       typed -, and else in as few lines as there is room for between its
       other arms and what stands near, moved along the arm within its
-      middle third where that takes fewer. Where they have no room there,
+      middle third where that takes fewer. Pulled in shorter than their
+      narrowest lines, the arm keeps them over it in those lines, going on
+      past the arrow's own point or tail. Where they have no room there,
       they go by the next longest arm that has it, on the same side of the
       line before the other. An arm bent once more leaves them where they
       are while the line is clear of them by a quarter of an em; then they
@@ -6474,10 +6490,10 @@ All hover-based, as above.
     - While they stand on its middle part (the maintainer, 2026-12-02), the
       middle third of its length: words whose middle stands within a sixth
       of that either way of the arrow's middle (`lib/chem/captions`
-      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection that
-      does not hold the arrow, or by the arrow moved alone along under
-      them - they stay its words, as they were typed; brought back over its
-      middle, they are laid in lines again.
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved along it - with a selection
+      that does not hold the arrow, or by the arrow moved alone along under
+      them - they stay its words, in the lines they lay in; brought back
+      where they were, they are laid by it again.
     - A page saved while words drew their arrow out opens with the arrow as
       long as it lay (docs/FILE-IO.md, *Files saved by earlier builds*).
   - Lit from behind under the pointer. Dragged, they move at once (the

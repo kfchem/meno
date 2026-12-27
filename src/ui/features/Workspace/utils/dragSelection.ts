@@ -1,7 +1,7 @@
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { setMembers } from "../workflow/entries";
-import { selectionScheme, wordsLeft } from "./selectionScheme";
+import { arrowsAlone, selectionScheme, wordsLeft } from "./selectionScheme";
 import { guideMove, type Held } from "./guiding";
 import { shapePlace, type MarkPlaces } from "../document";
 import { arrowDrop } from "./arrowDrop";
@@ -344,6 +344,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const words = [...among.captions, ...st.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !among.captions.some((w) => w.id === c.id)).map((c) => ({ id: c.id, x: c.x, y: c.y }))];
   // (the words over an arrow it carries that are not in it themselves: left where they stand - an arrow and its words are two things)
   const left = wordsLeft(st.captions, among.arrows, words);
+  const arrows = left.length ? arrowsAlone(st, among.arrows, among.captions) : among.arrows;
   const solids = st.molecules3d.filter((m) => takenSolids.has(m.id)).map((m) => ({ id: m.id, at: m.at }));
   const steps = st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   // (a set's pictures - a Render step's - with it)
@@ -366,7 +367,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
     return {
       atoms: atoms.map(by),
       marks: {
-        arrows: among.arrows.map(by),
+        arrows: arrows.map(by),
         pluses: among.pluses.map(by),
         captions: words.map(by),
         wordsLeft: left,

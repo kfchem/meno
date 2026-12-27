@@ -16,6 +16,17 @@ describe("where the words over an arrow go on to another line", () => {
     ["DMP (1.2 equiv), NaHCO3, CH2Cl2, 0 °C to rt, 2 h", 24, "DMP (1.2 equiv), NaHCO3,|CH2Cl2, 0 °C to rt, 2 h"],
     ["DMP (1.2 equiv), NaHCO3, CH2Cl2, 0 °C to rt, 2 h", 16, "DMP (1.2 equiv),|NaHCO3, CH2Cl2,|0 °C to rt, 2 h"],
     ["KMnO4, H2O, reflux, 4 h", 11, "KMnO4, H2O,|reflux, 4 h"],
+    // no last word alone, where the word before it can come over and the widest line is the narrower for it
+    ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 24, "1) KMnO4, NaOH,|H2O, reflux;|2) aq. HCl"],
+    ["Pd(OAc)2, SPhos, K3PO4, THF, rt", 28, "Pd(OAc)2, SPhos, K3PO4,|THF, rt"],
+    ["DMP (1.2 equiv), NaHCO3, CH2Cl2, rt, 2 h", 12, "DMP|(1.2 equiv),|NaHCO3,|CH2Cl2,|rt, 2 h"],
+    // but alone where it would only be the other line that is the wider
+    ["NaH, THF, reflux", 10, "NaH, THF,|reflux"],
+    ["NaH, THF, reflux overnight", 10, "NaH, THF,|reflux|overnight"],
+    // nor at a space for a comma, nor out of a bracket, nor from another step
+    ["LiAlH4, dry THF, reflux", 17, "LiAlH4, dry THF,|reflux"],
+    ["Mg, dry THF reflux", 15, "Mg,|dry THF reflux"],
+    ["1) NaH, THF; 2) MeI, DMF", 12, "1) NaH, THF;|2) MeI, DMF"],
     // after a comma rather than at a space, where that takes no line more
     ["HNO3, H2SO4, 0 °C to rt", 17, "HNO3, H2SO4,|0 °C to rt"],
     // at a space, where a comma is too far
@@ -37,7 +48,7 @@ describe("where the words over an arrow go on to another line", () => {
     ["1) NaH, THF, 2) LiAlH4", 8, "1) NaH,|THF,|2) LiAlH4"],
     // steps named: before a step first, whatever its sign, and only then within one, at a comma - a step so broken on lines of its own
     ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 32, "1) KMnO4, NaOH, H2O, reflux;|2) aq. HCl"],
-    ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 20, "1) KMnO4, NaOH, H2O,|reflux;|2) aq. HCl"],
+    ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 20, "1) KMnO4, NaOH,|H2O, reflux;|2) aq. HCl"],
     ["1) LDA, THF; 2) MeI; 3) HCl", 21, "1) LDA, THF; 2) MeI;|3) HCl"],
     ["i) SOCl2, ii) NH3, H2O", 18, "i) SOCl2,|ii) NH3, H2O"],
     ["a. NaH, DMF; b. BnBr, rt, 2 h", 20, "a. NaH, DMF;|b. BnBr, rt, 2 h"],
@@ -73,8 +84,10 @@ describe("where the words over an arrow go on to another line", () => {
   it("sets the lines one under the other about the middle, a caret's places on them", () => {
     const text = "Pd(PPh3)4, K2CO3, dioxane";
     const wide = partWide({ text, x: 0, y: 0 }, { fontPx: 10 });
-    const breaks = wordBreaks(text, wide(0, 17), wide);
+    // (the solvent by itself under the arrow; all over it, not left alone)
+    const breaks = wordBreaks(text, wide(0, 17), wide, true);
     expect(breaks).toEqual([18]);
+    expect(wordBreaks(text, wide(0, 17), wide)).toEqual([11]);
     const one = captionSet(text, 0, 0, 10);
     const two = captionSet(text, 0, 0, 10, ACS_LABEL_SET, undefined, undefined, undefined, 1.25, breaks);
     expect(two.items.map((t) => t.text)).toEqual(["Pd(PPh3)4, K2CO3,", "dioxane"]);

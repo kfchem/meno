@@ -159,7 +159,7 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
   const arrow = t.thing === "arrow" ? arrowsAsLaid(st, optsOf(style)).find((x) => x.id === t.id) : undefined;
   const caption = t.thing === "caption" ? st.captions.find((x) => x.id === t.id) : undefined;
   // (words over an arrow in the lines they lie in there, by all that is on the page)
-  const words: Laid | undefined = caption?.arrow != null ? (wordsAsLaid(st, optsOf(style)).find((c) => c.id === caption.id) ?? caption) : caption;
+  const words: Laid | undefined = caption && (caption.arrow != null || caption.stands) ? (wordsAsLaid(st, optsOf(style)).find((c) => c.id === caption.id) ?? caption) : caption;
   const work = () =>
     selectedBox(
       {

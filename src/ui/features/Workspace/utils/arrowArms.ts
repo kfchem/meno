@@ -153,8 +153,10 @@ function nearest(arms: readonly Arm[], w: Pt, clear: number): { arms: number[]; 
  * `most` or the arm, by one nearer level than upright; else in lines - moved along
  * the arm as far as its middle part goes, where that takes fewer - clear of
  * its other arms, of what stands near and of the words laid before them.
- * Where there is no room for them there, by the next longest arm that has it,
- * on that side of the line before the other. Words off the middle of every
+ * By an arm too short for their narrowest lines, those lines go on past its
+ * own free end, the arrow's tail or point: shortened under them, it has them
+ * over it still. Where there is no room for them there either, by the next
+ * longest arm that has it, on that side of the line before the other. Words off the middle of every
  * arm stay where they were put, unless the line comes through them, or
  * against them: then they go by the arm nearest them, or on, the same way.
  * With no room by any arm, they stand clear of the arrow alone.
@@ -168,8 +170,8 @@ export function laidByArms(points: readonly Pt[], words: readonly ToLay[], { cle
   const far = new Map<string, { out: number; lines: number }>();
   const level = (a: Arm) => Math.abs(a.u.y) <= Math.abs(a.u.x) + 1e-9;
   const covers = (a: Arm, t: number) => (level(a) ? Math.abs(a.u.x) * (a.length - 2 * Math.abs(t)) : 0);
-  /** How wide words by arm `i` go on one line, if nothing is in the way: as wide as it is, or `most` - beside one nearer upright, as they were typed. */
-  const widest = (i: number, t: number) => (level(arms[i]) ? Math.max(most, covers(arms[i], t)) : Infinity);
+  /** How wide words by arm `i` go on one line, if nothing is in the way: as wide as it is, or `most` - put beside one nearer upright (`put`), as they were typed. */
+  const widest = (i: number, t: number, put: boolean) => (level(arms[i]) ? Math.max(most, covers(arms[i], t)) : put ? Infinity : most);
   /** Where along arm `i`, from `t0`, words set so stand clear of `near`: the nearest such place on its middle part. */
   const along0 = (i: number, side: number, off: number, w: Lines, t0: number, near: readonly Ink[]): number | null => {
     const a = arms[i];
@@ -210,10 +212,37 @@ export function laidByArms(points: readonly Pt[], words: readonly ToLay[], { cle
   };
   /** The words `k` laid by arm `i`, in as few lines as `near` leaves room for: whether they are. */
   const laid = (k: number, i: number, side: number, off: number, t0: number, near: readonly Ink[]): boolean => {
-    for (const w of settings(words[k], widest(i, t0))) {
+    for (const w of settings(words[k], widest(i, t0, by[k] === i))) {
       const t = along0(i, side, off, w, t0, [...lines.filter((_, j) => j !== i), ...standing, ...near]);
       if (t == null) continue;
       stand(k, i, side, off, w, t);
+      return true;
+    }
+    return false;
+  };
+  /**
+   * The words `k` laid by arm `i`, too short for them between its other arms, on past its own free end - the arrow's tail or point -
+   * in the lines that reach least far along it, as near its middle as they are clear, some of them by it still: whether they are.
+   */
+  const pastEnd = (k: number, i: number, side: number, off: number, t0: number): boolean => {
+    const a = arms[i];
+    const ways = [...(i === 0 ? [-1] : []), ...(i === arms.length - 1 ? [1] : [])];
+    const far = (w: Half) => Math.abs(a.u.x) * w.halfW + Math.abs(a.u.y) * w.halfH;
+    const w = [...settings(words[k], widest(i, t0, true))].reduce((p, q) => (far(q) < far(p) - 1e-9 ? q : p));
+    const near = [...lines.filter((_, j) => j !== i), ...standing, ...ink()];
+    const free = (t: number) => {
+      const at = { ...placeBy(a, t, side, off, w), halfW: w.halfW, halfH: w.halfH };
+      return !near.some((l) => meets(at, l, clear, clear / 2));
+    };
+    for (const way of ways) {
+      let [shut, open] = [t0, way * (a.length / 2 + far(w))];
+      if (!free(open)) continue;
+      for (let n = 0; n < 40; n++) {
+        const half = (shut + open) / 2;
+        if (free(half)) open = half;
+        else shut = half;
+      }
+      stand(k, i, side, off, w, open);
       return true;
     }
     return false;
@@ -233,7 +262,7 @@ export function laidByArms(points: readonly Pt[], words: readonly ToLay[], { cle
         const t0 = along(a, w);
         // (no wider than the arm: whatever stands beside them, as over a straight arrow)
         const near = 2 * w.halfW <= covers(a, t0) ? [] : ink();
-        if (!laid(k, i, side, off + further, t0, near)) {
+        if (!laid(k, i, side, off + further, t0, near) && !pastEnd(k, i, side, off + further, t0)) {
           loose.push(k);
           continue;
         }
@@ -255,7 +284,7 @@ export function laidByArms(points: readonly Pt[], words: readonly ToLay[], { cle
     if (places.some(([i, s]) => laid(k, i, s, beyond(i, s), 0, ink()))) continue;
     // (no room by any for what stands beside it: clear of the arrow, no wider than the arm where they can be)
     const own = places.some(([i, s]) => {
-      const free = [...settings(words[k], widest(i, 0))].flatMap((w) => {
+      const free = [...settings(words[k], widest(i, 0, home === i))].flatMap((w) => {
         const t = along0(i, s, beyond(i, s), w, 0, [...lines.filter((_, j) => j !== i), ...standing]);
         return t == null ? [] : [{ w, t }];
       });
