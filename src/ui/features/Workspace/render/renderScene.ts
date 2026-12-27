@@ -265,14 +265,9 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
   // superposed structures in a film through their frames: laid on the first anew at each moment, by where their atoms are then, as the
   // page lays them in each frame shown. Each one's frames, of a superposition any of which has several; and where each stands, by moment
   const through = carried.map((m) => (film && motion === "frames" && laidWith(carried, m).some((x) => x.frames?.length) ? framesThrough(m) : null));
-  const laidAt = !through.some(Boolean)
-    ? null
-    : Array.from({ length: count }, (_, s) =>
-        placesAmong(
-          carried.map((m, i) => (through[i] ? { ...m, frames: [blended(through[i], framesAt(m, through[i].length, s, count))] } : m)),
-          through.map(() => 1),
-        ),
-      );
+  // (all its moments at once: one whose atoms fall in a line, as where a file turns them half round, is turned as in the moment before - utils/superposition3d `laidBy`)
+  const moments = carried.map((m, i) => (through[i] ? { ...m, frames: Array.from({ length: count }, (_, s) => blended(through[i]!, framesAt(m, through[i]!.length, s, count))) } : m));
+  const laidAt = !through.some(Boolean) ? null : Array.from({ length: count }, (_, s) => placesAmong(moments, through.map(() => s + 1)));
   for (const [mi, { m, surfaces, move }] of shown.entries()) {
     const molecule = { ...m, id: 0 } as Molecule3D;
     const solid = solidOf(molecule, style);

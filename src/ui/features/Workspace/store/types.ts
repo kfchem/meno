@@ -713,7 +713,7 @@ export type Superposed3D = {
   id: number;
   /** Which of its structures this is, counted from 1: the least, the first. */
   n: number;
-  /** The colour its carbons and its ribbon are drawn in. */
+  /** The colour its carbons - without any, its heaviest element (utils/memberLook) - and its ribbon are drawn in. */
   colour: string;
   /** Told apart by strength, not by colour: each in its elements' colours, the first at full strength and the others paler. The same of all of them. */
   pale?: true;

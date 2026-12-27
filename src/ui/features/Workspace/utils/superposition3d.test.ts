@@ -1,5 +1,5 @@
 // Structures laid on each other, through the document and the store a canvas has (docs/WORKSPACE.md, *Superposition*).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecules3d, changeMolecule3d, createWorkspaceDocument, schemeOf } from "../document";
@@ -354,6 +354,66 @@ describe("structures superposed", () => {
     expect(said(state(), 2)!.rmsd).toBeLessThan(1e-9);
   });
 
+  describe("a frame in which the atoms it was laid by are in a line, or on one point", () => {
+    const flat = (ps: readonly Point[]) => ps.flatMap((p) => [p.x, p.y, p.z]);
+    /** Three atoms it is laid by, bent by `angle` at the middle one, and two more off to a side that tell how it is turned about them. */
+    const bentBy = (angle: number): Point[] => [
+      { x: -1.2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: -1.2 * Math.cos(angle), y: 1.2 * Math.sin(angle), z: 0 }, { x: 0.3, y: -1.1, z: 0.9 }, { x: 0.3, y: -1.1, z: -0.4 },
+    ];
+    /** As a file has it, turned as it likes. */
+    const inFile = (ps: readonly Point[], q: [number, number, number, number]) => {
+      const r = turnOf(q);
+      return ps.map((p) => { const [x, y, z] = r.map((row) => row[0] * p.x + row[1] * p.y + row[2] * p.z); return { x: x + 7, y: y - 2, z: z + 1 }; });
+    };
+    const HALF = Math.SQRT1_2;
+    const [asItIs, over, round]: [number, number, number, number][] = [[1, 0, 0, 0], [HALF, HALF, 0, 0], [0.5, -0.5, 0.5, 0.5]];
+    const straight = Math.PI;
+    const both = (frames: { mine: Point[][]; theirs: Point[][] }) => {
+      const structure = (ps: Point[][]) => ({ atoms: ps[0].map((p, i) => ({ el: ["O", "C", "C", "N", "F"][i], ...p })), bonds: [], frames: ps.slice(1).map(flat), at: { x: 0, y: 0 } }) as unknown as Omit<Molecule3D, "id">;
+      const doc = createWorkspaceDocument();
+      doc.edit("add", (d) => addMolecules3d(d, [structure(frames.theirs), structure(frames.mine)]));
+      const laid: Molecule3D["superposed"][] = [{ id: 1, n: 1, colour: "#111111" }, { id: 1, n: 2, colour: "#222222", fit: { onto: 1, basis: "picked", pairs: [[0, 0], [1, 1], [2, 2]] } }];
+      doc.edit("lay", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m, i) => ({ ...m, superposed: laid[i] })) }));
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      store.getState().setTurn3d(1, skew);
+      return () => store.getState();
+    };
+    const off = (p: Point[], q: Point[]) => Math.max(...p.map((x, i) => apart(x, q[i])));
+
+    it("it is turned as in the frame before, brought on by the least - however the file turns that frame", () => {
+      for (const q of [asItIs, over, round]) {
+        const state = both({ theirs: [bentBy(2.6)], mine: [inFile(bentBy(2.6), over), inFile(bentBy(straight), q), inFile(bentBy(2.6), round)] });
+        const was = drawn(state(), 2);
+        expect(off(was, drawn(state(), 1))).toBeLessThan(1e-9);
+        state().setFrame3d(2, 1);
+        // (opened from 149 degrees to 180: its atoms go no further than that takes them)
+        expect(off(drawn(state(), 2), was), `turned ${q}`).toBeLessThan(0.65);
+        const [a, b, c] = drawn(state(), 2);
+        expect(apart(a, c)).toBeCloseTo(apart(a, b) + apart(b, c), 9);
+        // (and the number is said as in any frame, with that any turn about the line would do)
+        expect(said(state(), 2)).toMatchObject({ n: 3, inLine: true });
+        state().setFrame3d(2, 2);
+        expect(off(drawn(state(), 2), was)).toBeLessThan(1e-9);
+        expect(said(state(), 2)).toMatchObject({ n: 3, inLine: false });
+      }
+    });
+
+    it("so too where those of the one it is laid on are; and where they all come to one point", () => {
+      const theirs = both({ theirs: [bentBy(2.6), inFile(bentBy(straight), over)], mine: [inFile(bentBy(2.6), round)] });
+      expect(off(drawn(theirs(), 2), drawn(theirs(), 1))).toBeLessThan(1e-9);
+      theirs().setFrame3d(1, 1);
+      expect(off(drawn(theirs(), 2), drawn(theirs(), 1))).toBeLessThan(0.65);
+      const point = bentBy(2.6).map((p, i) => (i < 3 ? { x: 0, y: 0, z: 0 } : p));
+      const state = both({ theirs: [bentBy(2.6)], mine: [inFile(bentBy(2.6), over), inFile(point, over)] });
+      const turn = state().turns3d[2];
+      state().setFrame3d(2, 1);
+      // (its other atoms with the three that went to one place, laid on themselves as they were: a turn of a few degrees at most)
+      const [x, y] = [turn, state().turns3d[2]];
+      expect(2 * Math.acos(Math.min(1, Math.abs(x.reduce((s, v, i) => s + v * y[i], 0))))).toBeLessThan(0.5);
+    });
+  });
+
   it("magnified as one, and still on each other", async () => {
     const { state } = editor();
     await state().superpose3d(1, [2, 3]);
@@ -370,6 +430,43 @@ describe("structures superposed", () => {
     expect(laidWith(state().molecules3d, state().molecules3d[0]).map((m) => m.id)).toEqual([2, 1, 3]);
     expect(furthest(state(), 1, 2)).toBeLessThan(1e-9);
     expect(furthest(state(), 1, 3)).toBeLessThan(1e-9);
+  });
+
+  it("laid on one that was itself laid on the first: that first says how it lies on it, by the same atoms", async () => {
+    const off = { ...third, atoms: third.atoms.map((a, i) => (i === 4 ? { ...a, x: a.x + 1 } : a)) };
+    const { doc, state } = editor([bent, elsewhere, off]);
+    await state().superpose3d(1, [2, 3]);
+    const [was, rmsd] = [[1, 3].map((id) => drawn(state(), id)), said(state(), 3)!.rmsd];
+    expect(rmsd).toBeGreaterThan(0.1);
+    await state().superpose3d(3, [2]);
+    expect(laidWith(state().molecules3d, state().molecules3d[0]).map((m) => m.id)).toEqual([3, 1, 2]);
+    expect(said(state(), 1)).toMatchObject({ onto: 1, n: 5, basis: "same" });
+    expect(said(state(), 1)!.rmsd).toBeCloseTo(rmsd, 9);
+    // (as they lay, and laid by it from now on: in another frame of the first, anew)
+    const against = (a: Point[], b: Point[]) => a.map((p, i) => apart(p, b[i]));
+    against(drawn(state(), 1), drawn(state(), 3)).forEach((d, i) => expect(d).toBeCloseTo(against(was[0], was[1])[i], 9));
+    doc.edit("frames", (d) => changeMolecule3d(d, 1, (m) => ({ ...m, frames: [off.atoms.flatMap((a) => [a.x, a.y, a.z])] })));
+    state().setFrame3d(1, 1);
+    expect(said(state(), 1)!.rmsd).toBeLessThan(1e-9);
+    expect(furthest(state(), 1, 3)).toBeLessThan(1e-9);
+  });
+
+  it("three deep, and the one between laid anew: that one alone goes, the one under it is kept as it lay", async () => {
+    const { state } = editor([bent, elsewhere, third, moved(third)]);
+    await state().superpose3d(1, [2]);
+    await state().superpose3d(2, [3]);
+    await state().superpose3d(3, [4]);
+    const fitsOf = () => Object.fromEntries(laidWith(state().molecules3d, state().molecules3d[0]).map((m) => [m.id, laidWith(state().molecules3d, m).find((x) => x.superposed!.n === m.superposed!.fit?.onto)?.id]));
+    expect(fitsOf()).toEqual({ 3: undefined, 2: 3, 1: 2, 4: 3 });
+    // (2 on 4: 3 is on 4 by the atoms 4 was laid on it by, and 1, laid on 2, is kept as it lay)
+    await state().superpose3d(4, [2]);
+    expect(fitsOf()).toEqual({ 4: undefined, 3: 4, 1: undefined, 2: 4 });
+    for (const id of [1, 2, 3]) expect(furthest(state(), id, 4)).toBeLessThan(1e-9);
+    // (and 1 on 2 on 3: 2 laid on 1, the one that 2 was on is by nothing of theirs any more, and 4 is on it still)
+    const deep = editor([bent, elsewhere, third, moved(third)]);
+    for (const [stays, goes] of [[1, 2], [2, 3], [3, 4], [1, 2]]) await deep.state().superpose3d(stays, [goes]);
+    expect(laidWith(deep.state().molecules3d, deep.state().molecules3d[0]).map((m) => [m.id, m.superposed!.n, m.superposed!.fit?.onto])).toEqual([[1, 1, undefined], [3, 2, undefined], [4, 3, 2], [2, 4, 1]]);
+    for (const id of [2, 3, 4]) expect(furthest(deep.state(), id, 1)).toBeLessThan(1e-9);
   });
 
   it("not laid where they cannot be, with the reason; the others laid", async () => {
@@ -458,6 +555,30 @@ describe("structures superposed", () => {
     expect(state().molecules3d.map((m) => m.stack?.id)).toEqual([undefined, undefined, 1, 1]);
     doc.undo();
     expect(state().molecules3d.map((m) => m.stack?.id)).toEqual([undefined, 1, 1, 1]);
+  });
+
+  it("the worker that works it out failing, or not starting: nothing done, and that said", async () => {
+    const { state } = editor();
+    const failing = (how: (w: { onerror?: (e: unknown) => void; onmessage?: (e: unknown) => void }, id: number) => void) =>
+      class {
+        onerror?: (e: unknown) => void;
+        onmessage?: (e: unknown) => void;
+        postMessage({ id }: { id: number }) {
+          queueMicrotask(() => how(this, id));
+        }
+      };
+    const said = "Not superposed. How they lie on each other could not be worked out.";
+    try {
+      // (the first that fails to run is let go of; the next one answers with an error; and then none can be made)
+      vi.stubGlobal("Worker", failing((w) => w.onerror?.({ message: "out of memory" })));
+      expect(await state().superpose3d(1, [2])).toBe(said);
+      vi.stubGlobal("Worker", failing((w, id) => (id % 2 ? w.onmessage?.({ data: { id, error: "no" } }) : w.onerror?.({ message: "no" }))));
+      expect(await state().superpose3d(1, [2])).toBe(said);
+      expect(await state().superpose3d(1, [2])).toBe(said);
+      expect(state().molecules3d.some((m) => m.superposed)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("changed while it was worked out: nothing done", async () => {
@@ -556,8 +677,12 @@ describe("superposed structures saved and copied", () => {
       { onto: 1, basis: "skeleton", pairs, searched: false, mirror: [0, 0] },
       { onto: 1, basis: "sequence", pairs, rest: [[3, 3]], chains },
       { onto: 1, basis: "sequence", pairs, chains: { ...chains, numbered: true, fold: 0.6, along: 2, far: 5 } },
+      { onto: 1, basis: "sequence", pairs, chains: { ...chains, fold: 0.6, foldOf: [1] } },
       ...(["repeats", "ends", "short"] as const).map((doubt) => ({ onto: 1, basis: "sequence" as const, pairs, chains: { ...chains, doubt } })),
     ];
+    const foldOf = (which: unknown) => superposedRead({ id: 1, n: 2, colour: LAID_COLOURS[1], fit: { onto: 1, basis: "sequence", pairs, chains: { ...chains, fold: 0.6, foldOf: which } } }, 4)!.fit!.chains!.foldOf;
+    // (places of pairs of chains that are not there, or twice: which they are is not known)
+    expect([[0, 1], [2], [1, 1], [], ["A"], 1].map(foldOf)).toEqual([[0, 1], undefined, undefined, undefined, undefined, undefined]);
     for (const fit of fits) {
       const held = { id: 1, n: 2, colour: LAID_COLOURS[1], fit };
       expect(superposedRead(JSON.parse(JSON.stringify(held)), 4)).toEqual(held);

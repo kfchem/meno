@@ -28,7 +28,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
 import { asSuperposed, besideFirst, laidWith, wholesOf } from "../../utils/superposition3d";
-import { notLaidWords } from "../../utils/superposedSaid";
+import { NOT_WORKED_OUT, notLaidWords } from "../../utils/superposedSaid";
 import { superposedOff } from "../../utils/superposeOff";
 import type { Superposition } from "../../../../../lib/chem/superpose";
 import { askerFor } from "../../workflow/configurationsAsker";
@@ -513,7 +513,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       if (!one || !others.length) return null;
       const all = [one, ...others];
       const as = (m: Molecule3D) => asSuperposed(m, asked.frames3d[m.id]);
-      const answers = await superposedOff({ moves: others.map(as), stays: as(one) });
+      const answers = await superposedOff({ moves: others.map(as), stays: as(one) }).catch(() => null);
+      if (!answers) return NOT_WORKED_OUT;
       // (what was asked of may have changed while it was worked out - an atom deleted, another frame shown: then nothing is done)
       const now = get();
       const still = (m: Molecule3D) => {

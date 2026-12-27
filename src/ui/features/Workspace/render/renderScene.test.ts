@@ -140,6 +140,21 @@ describe("structures superposed, rendered", () => {
       }
     });
 
+    it("where the first's file has it exactly half round from one frame to the next, the other is turned midway as in the moment before", () => {
+      const own = { atoms: ethene().atoms.map((a, i) => ({ ...a, ...Object.fromEntries((["x", "y", "z"] as const).map((c, j) => [c, turned(1.1)[3 * i + j]])) })) };
+      // (from its own geometry; and from a frame turned already: the moment before says how, not the first frame)
+      for (const [frames, midway] of [[[turned(Math.PI)], 6], [[turned(1), turned(1 + Math.PI)], 9]] as const) {
+        const shown = two({ frames: [...frames] }, own);
+        const [first, other] = filmed(parse(renderScene(shown, STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 13, seconds: 1, motion: "frames" }).gltf));
+        // (midway the first's atoms are on one line, each halfway between where the two frames have it)
+        const line = first.placed(midway);
+        const along = new THREE.Vector3(1, 2, -1).normalize();
+        line.forEach((p: THREE.Vector3) => expect(p.clone().sub(line[0]).cross(along).length()).toBeLessThan(1e-4));
+        const gone = (s: number, t: number) => Math.max(...other.placed(s).map((p: THREE.Vector3, i: number) => p.distanceTo(other.placed(t)[i])));
+        expect(gone(midway, midway - 1), `moment ${midway}`).toBeLessThan(0.45);
+      }
+    });
+
     it("conformers one after another: at each moment one of them, none on its way to the next", () => {
       const [, other] = film(two({}, { conformerSet: true, frames: [turned(2.5, 1.5)] }));
       const long = Array.from({ length: 12 }, (_, s) => other.placed(s)[0].distanceTo(other.placed(s)[1]));

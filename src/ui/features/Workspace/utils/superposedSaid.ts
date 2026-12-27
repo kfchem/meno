@@ -44,6 +44,21 @@ const DOUBTED: Record<NonNullable<NonNullable<LaidSays["chains"]>["doubt"]>, str
   short: "Too short to show whether they are related",
 };
 
+type Chains = NonNullable<LaidSays["chains"]>;
+const several = (chains: Chains) => chains.ids[0].includes(", ");
+const NOT_ALL = "Not all of them shown to be related";
+/** That chains are alike in their fold alone: of several on several, which of them are, each by its name on its partner's - unless all are. */
+function foldWords({ ids, foldOf, doubt }: Chains): string | false {
+  const alike = "Alike in fold, not shown to be related";
+  const [mine, theirs] = ids.map((x) => x.split(", ").map((id) => id || "?"));
+  if (mine.length < 2 || foldOf?.length === mine.length) return alike;
+  // (one saved before this was held: that one at least is so - said once, where another line says it)
+  if (!foldOf) return !doubt && NOT_ALL;
+  return `${alike}: ${foldOf.length > FOLDS_NAMED_MOST ? `${foldOf.length} of the ${mine.length} pairs` : foldOf.map((k) => `${mine[k]} on ${theirs[k]}`).join(", ")}`;
+}
+/** So many pairs of chains are named on one line of the chip; more are counted. */
+const FOLDS_NAMED_MOST = 2;
+
 /** What a line is made from: what is said of the fit, an atom of the one it is on by its name - as the structure laid has it -, and whether the hydrogens there are took no part. */
 type Of = { s: LaidSays; name: (atom: number) => string; hydrogensOut: boolean };
 const along = (name: Of["name"], atoms: readonly number[]) => atoms.map(name).join("=");
@@ -60,12 +75,13 @@ const LINES: readonly ((of: Of) => string | false | 0 | undefined)[] = [
     const by = chains.numbered ? " by residue numbers" : chains.fold === undefined ? " by sequence" : "";
     return `Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")}${by}, ${chains.identical} of ${chains.aligned} identical`;
   },
-  ({ s: { chains } }) => chains?.fold !== undefined && "Alike in fold, not shown to be related",
+  ({ s: { chains } }) => chains?.fold !== undefined && foldWords(chains),
   // (of several, "A, B": one at least is so, and which is not held)
-  ({ s: { chains } }) => chains?.doubt && (chains.ids[0].includes(", ") ? "Not all of them shown to be related" : DOUBTED[chains.doubt]),
+  ({ s: { chains } }) => chains?.doubt && (several(chains) ? NOT_ALL : DOUBTED[chains.doubt]),
   ({ s: { chains } }) => chains?.along && `Repeats: ${counted(chains.along, "other place")} along them fitted nearly as well`,
   ({ s: { chains } }) => chains?.far !== undefined && `${chains.far ? `Only ${chains.far}` : "No three"} came within ${APART} Å together, so none were left out`,
   ({ s: { chains, basis }, hydrogensOut }) => !chains && `${BASIS[basis]}${hydrogensOut && basis !== "skeleton" ? ", without hydrogens" : ""}`,
+  ({ s: { inLine } }) => inLine && "In a line here: any turn about it would fit as well",
   ({ s: { opposite }, name }) => opposite.length && `Opposite configuration at ${named(opposite.map(name), "centre")}`,
   ({ s: { axes }, name }) => axes.length && `Opposite configuration along ${named(axes.map((a) => along(name, a)), "axis", "axes")}`,
   ({ s: { doubles }, name }) => doubles.length && `Opposite geometry at ${named(doubles.map((d) => along(name, d)), "double bond")}`,
@@ -102,8 +118,8 @@ export function superposedFacts(laid: readonly Molecule3D[], frames: Readonly<Re
     const s = says[k];
     const on = s && laid.find((x) => x.superposed?.n === s.onto);
     const row = { label: structureName(m), ...(pale ? {} : { dot: m.superposed!.colour }) };
-    // (the one the rest are on; one whose own fit is gone - its atoms, or the one it was laid on)
-    if (!s || !on) return [{ ...row, text: k === 0 ? `The one the other${laid.length > 2 ? "s are" : " is"} on` : "No RMSD: what it was laid by is gone" }];
+    // (the one the rest are on; one kept where it lay - the atoms it was laid by gone, or the one it was laid on gone, or itself laid on another since)
+    if (!s || !on) return [{ ...row, text: k === 0 ? `The one the other${laid.length > 2 ? "s are" : " is"} on` : "No RMSD: kept as it lies, not laid by any atoms" }];
     const onto = on === laid[0] ? "" : `, on ${structureName(on)}`;
     return [{ ...row, text: `${distance(s.rmsd)} Å over ${overWords(s)}${onto}` }, ...underRmsd(m, on, s).map((text) => ({ label: "", text }))];
   });
@@ -122,6 +138,9 @@ export const WHY_NOT: Record<NoSuperposition["none"], string> = {
   "sequences unlike": "No two of their chains are alike enough in sequence, or in a protein's fold",
   "not all compared": "Nothing in common was found, but they are too large to be compared whole",
 };
+
+/** What is said where how they lie could not be worked out at all (./superposeOff), and nothing was laid. */
+export const NOT_WORKED_OUT = "Not superposed. How they lie on each other could not be worked out.";
 
 /**
  * What is said where some, or all, of the structures asked for could not be laid (`left`, each of those: its title, and why; `of`, how many

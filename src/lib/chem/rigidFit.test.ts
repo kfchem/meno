@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apart, carried, centred, eigenvalues, fitted, fixesTurn, rmsd, rmsdCentred, rmsdOver, spread } from "./rigidFit";
+import { apart, carried, centred, eigenvalues, fitted, fittedNear, fixesTurn, rmsd, rmsdCentred, rmsdOver, spread } from "./rigidFit";
 
 // four atoms, not in a plane
 const water = [0, 0, 0, 0.96, 0, 0, -0.24, 0.93, 0, 0.3, 0.2, 0.8];
@@ -153,5 +153,25 @@ describe("the move that lays points on points", () => {
     expect(fixesTurn(points([0, 0, 0], [1, 0.4, 0]))).toBe(false);
     expect(fixesTurn(points([0, 0, 0], [1, 1, 1], [3, 3, 3], [-2, -2, -2]))).toBe(false);
     expect(fixesTurn(points([0, 0, 0], [1.5, 0, 0], [2.3, 1.2, 0]))).toBe(true);
+  });
+
+  it("points in a line: of every turn that lays the line on its like, the one nearest to the turn asked for", () => {
+    const line = points([-1, 0, 0], [0, 0, 0], [2, 0, 0]);
+    const up = points([5, -1, 1], [5, 0, 1], [5, 2, 1]);
+    const [a, b] = [Math.PI / 4, Math.PI / 9];
+    // (a quarter round about z takes x to y; then 40 degrees about y itself)
+    const [quarter, about]: [number, number, number, number][] = [[Math.cos(a), 0, 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b), 0]];
+    const both: [number, number, number, number] = [about[0] * quarter[0], about[2] * quarter[3], about[2] * quarter[0], about[0] * quarter[3]];
+    const same = (p: readonly number[], q: readonly number[]) => Math.abs(p.reduce((s, v, i) => s + v * q[i], 0));
+    for (const [as, is] of [[[1, 0, 0, 0], quarter], [both, both]] as [typeof both, typeof both][]) {
+      const move = fittedNear(line, up, as);
+      expect(same(move.q, is)).toBeCloseTo(1, 12);
+      line.forEach((p, i) => expect(apart(carried(move, p), up[i])).toBeLessThan(1e-9));
+    }
+    // (turned right round, every way is as far: one of them)
+    const back = points([1, 0, 0], [0, 0, 0], [-2, 0, 0]);
+    line.forEach((p, i) => expect(apart(carried(fittedNear(line, back, [1, 0, 0, 0]), p), back[i])).toBeLessThan(1e-9));
+    // (on one point: the turn asked for itself)
+    expect(fittedNear(points([1, 1, 1], [1, 1, 1], [1, 1, 1]), line, both)).toEqual({ q: both, from: { x: 1, y: 1, z: 1 }, to: { x: 1 / 3, y: 0, z: 0 } });
   });
 });
