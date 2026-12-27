@@ -883,9 +883,11 @@ against the width it will have in print, and is written at that width.
   together, as when a step is put into the scheme, and one dragged down
   away from the rest is out of it. Another print frame's top edge under it
   ends that room.
-- **What lies across its side edge** reaches past it, as past a paper's, and
-  is cut there in what is written: the column grows no wider for it, and
-  nothing is made smaller.
+- **What lies across its side edge, or its top one,** reaches past it, as past
+  a paper's, and is cut there in what is written: the column grows no wider
+  for it nor higher at its top, and nothing is made smaller. Export's card
+  says so before a picture of it is written: "Cut at the column's edge: a
+  structure and words." (`presenting/columnPicture` `cutSaid`).
 - **A paper made a column** keeps its middle from side to side, and its top
   edge goes 3 mm over the topmost thing that lay on it.
 - **Exported** (*Export…* on its menu) as SVG, PNG or PDF, it is its own

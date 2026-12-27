@@ -57,6 +57,14 @@ export function sizedSvg(svg: string, factor: number): string {
   return svg.replace(/<svg\b[^>]*>/, (head) => head.replace(/ (width|height)="([^"]+)"/g, (_, name: string, v: string) => ` ${name}="${Number(v) * factor}"`));
 }
 
+/**
+ * An SVG as it is written to a file: its width and height, CSS pixels as they are made, in points, with the unit, as a column's are
+ * (presenting/printPage) - a program that takes a bare number for something else than a pixel opens it as large all the same.
+ */
+export function svgInPoints(svg: string): string {
+  return svg.replace(/<svg\b[^>]*>/, (head) => head.replace(/ (width|height)="([\d.e+-]+)"/g, (_, name: string, v: string) => ` ${name}="${Number(((Number(v) * 72) / PX_PER_INCH).toFixed(4))}pt"`));
+}
+
 /** A drawing as its picture draws it at its own size: how large, in CSS pixels, and the sizes on it in points - its style's bonds, letters and lines, null where it has none, and the smallest letters on it; `named`, the typefaces of its words that an SVG only names (utils/withLetters `typefacesNamed`). */
 export type PictureDrawn = { width: number; height: number; bond: number | null; letters: number | null; smallest: number | null; line: number | null; named?: readonly string[] };
 

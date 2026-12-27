@@ -26,8 +26,9 @@ const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
  * 2026-10-10), and a plugin's writer is offered only where it holds some.
  * Options that start from what is written (lib/options `Known`) start from
  * those. A picture's are how large it is written, with what that makes of the
- * drawing (./ExportSize). A card over the canvas, as Ask3D is, so that what is written stays
- * in view - or, asked for by a button outside it, under that button.
+ * drawing (./ExportSize). A card over the canvas, as Ask3D is, beside what is written where
+ * there is room, so that it stays in view (utils/besideExported) - or, asked for by a button
+ * outside it, under that button.
  */
 export default function ExportCard({
   writers,
@@ -42,6 +43,7 @@ export default function ExportCard({
   measure,
   ownWidth,
   beside,
+  overWords = false,
   onExport,
   onCancel,
 }: {
@@ -67,8 +69,10 @@ export default function ExportCard({
   measure?: (writerId: string) => Promise<PictureDrawn>;
   /** The width of the column of the page that is written, as it is said (presenting/columnPicture): it is the picture's, with none to choose. */
   ownWidth?: string;
-  /** Where it stands beside the button that asked for it, over other words than the page's: solid there. None: over the middle of the canvas. */
+  /** Where it stands: beside what is written, or under the button that asked for it. None: over the middle of the canvas. */
   beside?: CardBeside;
+  /** Over other words than the page's, where it is solid. */
+  overWords?: boolean;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
   onCancel: () => void;
 }) {
@@ -144,7 +148,7 @@ export default function ExportCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`absolute z-50 max-w-[90%] overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${beside ? "bg-white" : "top-3 left-1/2 -translate-x-1/2 max-h-[calc(100%-1.5rem)] bg-white/95"}`}
+      className={`absolute z-50 max-w-[90%] overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${beside ? "" : "top-3 left-1/2 -translate-x-1/2 max-h-[calc(100%-1.5rem)]"} ${overWords ? "bg-white" : "bg-white/95"}`}
       style={{ width: EXPORT_CARD_W, ...beside }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -196,7 +200,7 @@ export default function ExportCard({
         </motion.div>
       )}
       {/* (kept in view at the card's foot, however many options there are above) */}
-      <div className={`sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 px-3 pb-3 pt-2 ${beside ? "bg-white" : "bg-white/95"}`}>
+      <div className={`sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 px-3 pb-3 pt-2 ${overWords ? "bg-white" : "bg-white/95"}`}>
         <button onClick={onCancel} className="rounded-md border border-gh-line px-3 py-1.5 hover:bg-gray-100">
           Cancel
         </button>
