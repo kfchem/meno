@@ -134,7 +134,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
     riseMolecules3d: (made: ({ m: Omit<Molecule3D, "id">; turn: Turn3D } & Omit<Rising3D, "start">)[], replacing: number[] = [], key?: string) => {
       if (!made.length) return [];
       const first = doc.getState().nextMolecule3dId ?? 1;
-      const label = replacing.length ? "make 3D structure again" : made.length > 1 ? "make 3D structures" : "make 3D structure";
+      const label = made.length > 1 ? `make ${made.length} 3D structures` : replacing.length ? "make 3D structure again" : "make 3D structure";
       const ids = made.map((_, i) => first + i);
       // (an undo puts back how the one made again was turned; a redo, how
       // the ones made were)
@@ -621,8 +621,9 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       //  changes (store `growingHeld`): the edit kept, nothing written over it)
       if (!g) return;
       // (written once, as its search ends: one step with its making where nothing came between, else one of its own)
+      // (the step keeps the name it was made with - how many were made at once)
       doc.edit(
-        "make 3D structure",
+        (doc.gestureOnTop() === g.key && doc.history().undoLabel) || "make 3D structure",
         (d) =>
           ops.changeMolecule3d(d, id, (m) => {
             const { frames: _frames, ...rest } = m;

@@ -103,14 +103,14 @@ export function records(text: string, delimiter: string): string[][] {
   return out;
 }
 
-/** A header's name and its unit, where it gives one in brackets: "energy (kcal/mol)" - a unit Meno's units table does not know, said. */
-export function headerOf(text: string): { name: string; unit?: Unit | "none"; unknown?: string } {
+/** A header's name and its unit, where it gives one in brackets: "energy (kcal/mol)". Whatever else a bracket holds is the name's, whole - a unit Meno's units table does not have, a share, a compound's number: "Time (h)", "yield (%)", "ee [%]". */
+export function headerOf(text: string): { name: string; unit?: Unit | "none" } {
   const m = /^(.*?)\s*[([]\s*([^)\]]*?)\s*[)\]]\s*$/.exec(text.trim());
   if (!m) return { name: text.trim() };
   const name = m[1].trim() || text.trim();
   const u = m[2];
   if (u === "" || u.toLowerCase() === "none") return { name, unit: "none" };
-  return isUnit(u) ? { name, unit: u } : { name, unknown: u };
+  return isUnit(u) ? { name, unit: u } : { name: text.trim() };
 }
 
 /** A number as a table's cell writes it: digits with a point, a sign (a minus sign too) and an exponent - nothing else (no thousands' separators: a comma means one thing or another). */
@@ -169,14 +169,13 @@ export function readTable(given: string): Table {
   });
   // (each column's kind: from its unit, else from what its cells say)
   const columns: TableColumn[] = heads.map((h, j) => {
-    if (h.unknown != null) unread.push({ row: 0, column: h.name, text: h.unknown, why: "a unit Meno's units table does not know: read as text" });
     if (h.unit) return { name: h.name, kind: "number", unit: h.unit };
     const cells = body.map((r) => r[j].trim()).filter(Boolean);
     const numbers = cells.filter((c) => numberOf(c) != null).length;
-    if (h.unknown == null && cells.length && numbers === cells.length) return { name: h.name, kind: "number", unit: "none" };
+    if (cells.length && numbers === cells.length) return { name: h.name, kind: "number", unit: "none" };
     if (cells.length && cells.every((c) => TRUE.has(c.toLowerCase()) || FALSE.has(c.toLowerCase()))) return { name: h.name, kind: "bool" };
     // (numbers but for some: read as text, and said why - with the first cell that is no number)
-    if (h.unknown == null && numbers) {
+    if (numbers) {
       const k = body.findIndex((r) => r[j].trim() && numberOf(r[j].trim()) == null);
       unread.push({ row: k + 1, column: h.name, text: body[k][j].trim(), why: `read as text: ${cells.length - numbers} of ${cells.length} cells are no number` });
     }

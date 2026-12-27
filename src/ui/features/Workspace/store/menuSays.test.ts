@@ -64,9 +64,9 @@ const OTHERWISE: Readonly<Record<string, string>> = {
   "extend bond": "Draw bond",
   "label side": "Change label side",
   "label weight": "Change label weight",
+  "make ... 3D structures": "... structures in 3D",
   "make 3D structure": "3D structure",
   "make 3D structure again": "3D structure",
-  "make 3D structures": "3D structures",
   "paper of print frame": "Change paper",
   "put brackets": "Add brackets",
   "separate structures": "Separate",
@@ -78,6 +78,8 @@ const OTHERWISE: Readonly<Record<string, string>> = {
 const WORKED_OUT = new Set([
   // (the step's own name kept, its configuration put in it)
   'step.label ?? "keep configuration"',
+  // (the name it was made with kept, as its search ends)
+  '(doc.gestureOnTop() === g.key && doc.history().undoLabel) || "make 3D structure"',
   // (given by the call: every call's name is in the table)
   "label",
   "name",

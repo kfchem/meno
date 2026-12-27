@@ -38,7 +38,7 @@ function seen(m: Model, el: string) {
   return { lines: own.length, long: to - from, clearLeft: from - Math.max(...ink(left.id)), clearRight: Math.min(...ink(right.id)) - to };
 }
 
-/** Each with how many lines its bond has, and whether those of a bond of the usual length would run into a symbol. */
+/** Each with how many lines its bond has, and whether the symbols leave less than a third of a bond of the usual length to be seen. */
 const CASES: [string, string, string, number, boolean][] = [
   ["the acetate of molybdenum, its acetates on one oxygen each", "CC(=O)O[Mo](OC(C)=O)$[Mo](OC(C)=O)OC(C)=O", "Mo", 4, true],
   ["hexamethoxydimolybdenum", "CO[Mo](OC)(OC)#[Mo](OC)(OC)OC", "Mo", 3, true],
@@ -46,7 +46,7 @@ const CASES: [string, string, string, number, boolean][] = [
 ];
 
 describe("a bond between two metals that lies along the line", () => {
-  it.each(CASES)("%s: every line of it stops clear of both symbols, a third of it seen", async (_name, smiles, el, lines, into) => {
+  it.each(CASES)("%s: every line of it stops clear of both symbols, a third of it seen", async (_name, smiles, el, lines, hidden) => {
     const m = await placed(smiles);
     const s = seen(m, el);
     const long = lengthOf(m, between(m, el));
@@ -59,7 +59,7 @@ describe("a bond between two metals that lies along the line", () => {
     const near = new Set([right.id]);
     for (const id of near) for (const b of m.bonds) if (b !== between(m, el)) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) if (p === id) near.add(q);
     const short: Model = { ...m, atoms: m.atoms.map((a) => (near.has(a.id) ? { ...a, x: a.x - (right.x - left.x - L) } : a)) };
-    expect(Math.min(seen(short, el).clearLeft, seen(short, el).clearRight) < 0).toBe(into);
+    expect(seen(short, el).long < L / 3 - 1e-6).toBe(hidden);
   });
 
   it("nothing else is longer for it, and cleaned up it is drawn the same again", async () => {

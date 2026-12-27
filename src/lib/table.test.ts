@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { geometryKey, type Entry, type Property } from "./entry";
 import { delimiterOf, headerOf, moleculesAsTable, numberOf, readTable, records, variantNames } from "./table";
+import { headOf } from "../ui/features/Workspace/workflow/tableText";
 
 describe("a delimited text's records (RFC 4180)", () => {
   it("reads quoted fields - delimiters, line breaks and doubled quotes in them - CRLF lines, and skips blank lines", () => {
@@ -14,12 +15,17 @@ describe("a delimited text's records (RFC 4180)", () => {
 });
 
 describe("a table's header", () => {
-  it("names a column and its unit, in round or square brackets; none, said or not; a unit Meno does not know, said", () => {
+  it("names a column and its unit, in round or square brackets; none, said or not; what else a bracket holds is the name's", () => {
     expect(headerOf("energy (kcal/mol)")).toEqual({ name: "energy", unit: "kcal/mol" });
     expect(headerOf("T [K]")).toEqual({ name: "T", unit: "K" });
     expect(headerOf("count (none)")).toEqual({ name: "count", unit: "none" });
     expect(headerOf("shift")).toEqual({ name: "shift" });
-    expect(headerOf("length (furlongs)")).toEqual({ name: "length", unknown: "furlongs" });
+    // (a unit Meno's units table does not have, a share, a compound's number: the name whole)
+    for (const whole of ["length (furlongs)", "Time (h)", "Time [min]", "Rf (EtOAc)", "Ligand (2a)"]) expect(headerOf(whole)).toEqual({ name: whole });
+    expect(headerOf("Yield (%)")).toEqual({ name: "Yield (%)" });
+    expect(headerOf("ee [%]")).toEqual({ name: "ee [%]" });
+    expect(headerOf("Pd (mol%)")).toEqual({ name: "Pd (mol%)" });
+    expect(headerOf("Yield (%) (none)")).toEqual({ name: "Yield (%)", unit: "none" });
   });
 });
 
@@ -52,17 +58,35 @@ describe("a table read from a file", () => {
     ]);
   });
 
-  it("reads TSV where its first line has a tab, and says a unit it does not know - its column read as text", () => {
+  it("keeps a share's head whole, its column a number's: a yield in % - its numbers sort and plot; one of a cell in words is text, and said", () => {
+    const t = readTable("entry,Yield (%)\n1,92\n2,88.5\n");
+    expect(t.columns).toEqual([{ name: "entry", kind: "number", unit: "none" }, { name: "Yield (%)", kind: "number", unit: "none" }]);
+    expect(t.columns.map(headOf)).toEqual(["entry", "Yield (%)"]);
+    expect([t.rows, t.unread]).toEqual([[[1, 92], [2, 88.5]], []]);
+    const words = readTable("Yield (%)\n92\ntrace\n");
+    expect(words.columns).toEqual([{ name: "Yield (%)", kind: "text" }]);
+    expect(words.rows).toEqual([["92"], ["trace"]]);
+  });
+
+  it("reads TSV where its first line has a tab, and keeps a unit it does not know in the name - its numbers numbers", () => {
     const t = readTable("x (furlongs)\ty (\u00c5)\n1\t2\n3\t4\n");
     expect(t.columns).toEqual([
-      { name: "x", kind: "text" },
+      { name: "x (furlongs)", kind: "number", unit: "none" },
       { name: "y", kind: "number", unit: "\u00c5" },
     ]);
     expect(t.rows).toEqual([
-      ["1", 2],
-      ["3", 4],
+      [1, 2],
+      [3, 4],
     ]);
-    expect(t.unread).toEqual([{ row: 0, column: "x", text: "furlongs", why: "a unit Meno's units table does not know: read as text" }]);
+    expect(t.unread).toEqual([]);
+    // (two columns that differ in their units alone are two names)
+    const two = readTable("Time (h),Time (min),Base (equiv)\n12,30,1.5\n1,5,two\n");
+    expect(two.columns).toEqual([
+      { name: "Time (h)", kind: "number", unit: "none" },
+      { name: "Time (min)", kind: "number", unit: "none" },
+      { name: "Base (equiv)", kind: "text" },
+    ]);
+    expect(two.unread).toEqual([{ row: 2, column: "Base (equiv)", text: "two", why: "read as text: 1 of 2 cells are no number" }]);
   });
 });
 

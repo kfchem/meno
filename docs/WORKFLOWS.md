@@ -1302,8 +1302,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   two hydrogens beside a stereocentre, count as alike: which of them moves is
   not asked. The card, *Which map?*, shows one pair to a line, each atom with
   its map number, called by the bonds the map changes, each with its atoms'
-  map numbers beside it (*C-O (2-12) formed*), then *Every map*, one
-  of each choice, and *Set aside*. A side that waits is in no exit and not
+  map numbers beside it (*C-O (2-12) formed*) - whole, on the lines they
+  need, their box as much taller -, then *Every map*, one of each choice, and *Set aside*. A side that waits is in no exit and not
   counted among those mapped; one answered says which map of how many and who
   chose it (`map_chosen`), and keeps the numbers the card showed. A
   conformer goes in one compound with the first of its compound whose map
@@ -5116,8 +5116,10 @@ is the decimal mark; one column's name may hold a semicolon) - read as
 RFC 4180 has it (quoted fields may hold the delimiter, line breaks and
 doubled quotes); a byte-order mark before it is left out.
 - The first line names the columns, each with its unit in brackets:
-  "energy (kcal/mol)", "T [K]", "count (none)". A unit Meno's units table
-  does not know is said, and its column is read as text.
+  "energy (kcal/mol)", "T [K]", "count (none)". Whatever else a bracket
+  holds - a unit Meno's units table does not have, a share, a compound's
+  number - is the column's name, whole: "Time (h)", "yield (%)", "ee [%]",
+  "Ligand (2a)"; its cells say whether it is of numbers.
 - A column is of numbers where its header gives a unit, or where every
   cell it has reads as one; of true or false where every one says so;
   else of text - and where some of its cells are numbers, why ("read as

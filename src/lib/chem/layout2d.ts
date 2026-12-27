@@ -3109,10 +3109,14 @@ export function buildTextLabels(
     if (d.x < -sideways) straightLeft.add(i);
     if (d.x > sideways) straightRight.add(i);
   };
+  /** The metals a bond of several lines to another metal leaves toward their symbol's second letter (`linesBetweenMetals`): within 60 degrees of level, where its lines meet that letter. */
+  const linesRight = new Set<number>();
   for (const b of bonds) {
     const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
     note(b.a1, b.a2, order);
     note(b.a2, b.a1, order);
+    if (!linesBetweenMetals(b, atoms)) continue;
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]]) if (vnorm(vsub(atoms[j], atoms[i])).x > 0.5 - 1e-9) linesRight.add(i);
   }
 
   const hapticCentres = new Set<number>();
@@ -3257,7 +3261,7 @@ export function buildTextLabels(
     }
     const h = hydrogensAt(a, i);
     const centreSymbol =
-      straightLeft.has(i) && straightRight.has(i) ? { centreSymbol: true } : {};
+      (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
     if (h <= 0) {
       const runs = [...head, { text: a.el }, ...tail];
       push({
@@ -3534,20 +3538,33 @@ export function seenTrims(trims: readonly [number, number], ink: readonly [numbe
   return [base[0] - d0, base[1] - d1];
 }
 
+/** The least share seen of a bond of several lines between two metals, where the letters leave less than a third of it (`trimsDrawn`). */
+export const LINES_SEEN_LEAST = 0.15;
+
+/**
+ * A bond of several lines between two metals: Mo to Mo in dimolybdenum tetraacetate. None where a charge or a radical is written at the end
+ * of either's symbol (`Atom.chargeAt` unset): it stands beside the lines, and a symbol moved would put a minus on one of them.
+ */
+const linesBetweenMetals = (b: Bond, atoms: readonly Atom[]): boolean =>
+  b.order >= 2 && b.order <= 3 && b.a1 !== b.a2 && [atoms[b.a1], atoms[b.a2]].every((a) => a && metal.has(a.el) && (a.chargeAt || !(a.charge || a.radical)));
+
 /**
  * How far a bond `length` long is drawn short of the labels at its ends, of what they ask (`labelTrims`): labels at both ends may not take
  * more than nine tenths of it between them - if they would, each gives up its share - and whatever the labels, a bond is seen for a third of
  * its length at least (BOND_SEEN_LEAST): its end may touch a label's letters or digits - 13C's - and a wedge shows its width (the
- * maintainer, 2026-10-14). How the two ends give way: `seenTrims`.
+ * maintainer, 2026-10-14). How the two ends give way: `seenTrims`. The two to four `lines` between two metals end at the letters, half a
+ * line's width clear of them, rather than run over them - a third of them seen where the letters leave that much, else what they leave,
+ * a seventh or so (LINES_SEEN_LEAST) at the least.
  */
-function trimsDrawn(asked: ReturnType<typeof labelTrims>, length: number, lineHalf: number): [number, number] {
+function trimsDrawn(asked: ReturnType<typeof labelTrims>, length: number, lineHalf: number, lines = false): [number, number] {
   let { a, b } = asked;
   if (a + b > asked.room) {
     const k = asked.room / (a + b);
     a *= k;
     b *= k;
   }
-  const seen = length * BOND_SEEN_LEAST;
+  const left = lines ? Math.max(length * LINES_SEEN_LEAST, length - asked.inkA - asked.inkB - 4 * lineHalf) : Infinity;
+  const seen = Math.min(length * BOND_SEEN_LEAST, left);
   return a + b > 0 && length - a - b < seen ? seenTrims([a, b], [asked.inkA, asked.inkB], Math.max(0, length - seen), lineHalf) : [a, b];
 }
 
@@ -3617,7 +3634,7 @@ export function buildBondPrimitives(
   const dir0 = vsub(p2o, p1o);
   const L0 = vlen(dir0);
   const dir = L0 > 1e-9 ? vscale(dir0, 1 / L0) : { x: 1, y: 0 };
-  const [trimA, trimB] = trimsDrawn(labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides), L0, lineHalf);
+  const [trimA, trimB] = trimsDrawn(labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides), L0, lineHalf, linesBetweenMetals(bond, atoms));
   const p1 = vadd(p1o, vscale(dir, trimA));
   const p2 = vadd(p2o, vscale(dir, -trimB));
   // Where a label has taken the bond's end, the line simply stops there, and

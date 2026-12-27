@@ -12,7 +12,6 @@ const SAID: Readonly<Record<string, string>> = {
   "delete selection": "delete",
   "separate structures": "separate",
   "make 3D structure": "3D structure",
-  "make 3D structures": "3D structures",
   "make 3D structure again": "3D structure",
   configuration: "keep configuration",
   "extend bond": "draw bond",
@@ -37,7 +36,9 @@ export function gestureLabel(gesture: string): string {
 const LONGEST = 40;
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-const inTable = (label: string) => (label.startsWith("move ") ? "move" : Object.prototype.hasOwnProperty.call(SAID, label) ? SAID[label] : label);
+/** Several molecules made in 3D at once: how many. */
+const MADE_3D = /^make (\S+) 3D structures$/;
+const inTable = (label: string) => (MADE_3D.test(label) ? label.replace(MADE_3D, "$1 structures in 3D") : label.startsWith("move ") ? "move" : Object.prototype.hasOwnProperty.call(SAID, label) ? SAID[label] : label);
 
 /** A step's name as it is read, begun with a capital; what it notes after ": " (a configuration it changed) with it. */
 export function stepWords(label: string): string {

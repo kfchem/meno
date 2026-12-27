@@ -503,7 +503,6 @@ const BREAKS_AFTER = /[-\u2010,)\]}]/u;
 const BREAKS_BEFORE = /[([{]/u;
 
 /** How willingly a word is broken at a place: the less, the sooner (0, as a name is) - at a formula's groups by how deep in its brackets they stand, from 1 -, or, where none of those fits: */
-const BEFORE_COMMA = 95;
 const AT_BRACKET = 96;
 const BEFORE_ATOM = 97;
 const IN_GROUP = 98;
@@ -535,7 +534,7 @@ function allFormula(units: readonly string[]): boolean {
  * How willingly a word is broken before each of its letters (the ranks above): first where a name is, or between two of its parts one of
  * which is a formula; a formula's own part only where nothing else fits, between its groups or at a bracket, the outermost first - before
  * an atom of a group where that alone does not fit either. Never before a count or a charge, a closing bracket's or a formula's symbol's
- * second letter, nor after its opening bracket - nor before a comma, a colon or a stop that follows a closing bracket.
+ * second letter, nor after its opening bracket - nor, in any word, before a comma, a colon, a stop or a closing bracket.
  */
 function breakRanks(text: string): number[] {
   const ranks = Array.from({ length: text.length }, (_, k): number => (k > 0 && (text[k] === " " || BREAKS_AFTER.test(text[k - 1]) || BREAKS_BEFORE.test(text[k])) ? 0 : AT_EDGE));
@@ -551,7 +550,6 @@ function breakRanks(text: string): number[] {
     if (from > 0 && (formula || wasFormula)) ranks[from] = 0;
     wasFormula = formula;
     if (formula) {
-      if (start < text.length && text[start] !== " ") ranks[start] = BEFORE_COMMA;
       for (let k = from + 1; k < start; k++) ranks[k] = /[([]/.test(text[k - 1]) || /[)\]]/.test(text[k]) ? NEVER : /[([]/.test(text[k]) ? AT_BRACKET : /\p{Lu}/u.test(text[k]) ? BEFORE_ATOM : IN_GROUP;
       const group = (us: readonly string[], at: number, deep: number): void => {
         us.forEach((u, k) => {
@@ -573,8 +571,9 @@ function breakRanks(text: string): number[] {
       at += r.text.length;
     }
   });
-  // (the comma after a closing bracket stays with it - "(5 mol%)," -: no line begins with one)
-  for (let k = 1; k < text.length; k++) if (/[,;:.]/.test(text[k]) && /[)\]}]/.test(text[k - 1])) ranks[k] = NEVER;
+  // (no line begins with a comma, a stop, a colon or a closing bracket: each stays with the letter before it - "(5 mol%)," - save one of a
+  // row of the same, as dots typed for a rule)
+  for (let k = 1; k < text.length; k++) if (/[,;:.)\]}]/.test(text[k]) && !/\s/.test(text[k - 1]) && text[k] !== text[k - 1]) ranks[k] = NEVER;
   return ranks;
 }
 
@@ -614,7 +613,8 @@ function breakIn(text: string, from: number, ends: readonly number[], room: numb
     if (at > from + keep && at < text.length && ranks[at] < best) [best, there] = [ranks[at], at];
   }
   if (there >= 0) return { at: there, space: text[there] === " " };
-  // (what is never parted: as far as it goes, wider than the room)
+  // (what is never parted: the letter before goes on with it, or - where none does - as far as it goes, wider than the room)
+  for (let k = lo; ranks[ends[lo]] === NEVER && k >= first; k--) if (ends[k] > from + keep && ranks[ends[k]] === AT_EDGE) lo = k;
   while (ranks[ends[lo]] === NEVER) lo++;
   const fits = ends[lo];
   // (at the edge - where that falls at a space, or just after one, the space going with the break: no line of a space alone, nor one ending in it)

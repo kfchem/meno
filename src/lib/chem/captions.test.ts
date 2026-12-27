@@ -3,6 +3,8 @@ import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLi
 import { setCustomAbbreviations } from "./abbreviations";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
 import { advanceIn } from "./labelFonts";
+import { wordBreaks } from "./arrowWordLines";
+import { tableLaid } from "./tableWords";
 import { ARIAL } from "./arial";
 import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
 
@@ -870,5 +872,23 @@ describe("letters set in a typeface of their own (docs/EDITOR-2D.md, Text)", () 
     expect(oneFace("ab", stylesOf(2, [{ from: 0, to: 1, font: "Arial" }, { from: 1, to: 2, font: "Helvetica" }]))).toBeNull();
     expect(oneFace("ab", [undefined, undefined])).toBeNull();
     expect(oneFace("", [])).toBeNull();
+  });
+});
+
+describe("a line's first sign", () => {
+  it("is never a comma, a stop, a colon or a closing bracket, however narrow the words are set - in a caption and in a table's cell - and no line is wider for it than its one letter", () => {
+    const words = ["Pd(OAc)2 (5 mol%), 80 °C", "K2CO3, DMF", "(S)-BINAP (10 mol%); toluene.", "methylbenzene, 1.5 equiv", "yield: 92%.", "[Ir(cod)Cl]2 (2 mol%): rt", "1-(4-methoxyphenyl)ethan-1-one."];
+    for (const text of words) for (let width = 0.6; width < 14; width += 0.17) {
+      const lines = captionLines(text, 1, ACS_LABEL_SET, width);
+      expect(lines.filter((l) => /^[,;:.)\]}]/.test(l)), `${text} in ${width.toFixed(2)}`).toEqual([]);
+      expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+      const cell = tableLaid({ text, grid: { widths: [width] } }, 1).items.map((i) => (i.runs ?? [{ text: i.text }]).map((r) => r.text).join(""));
+      expect(cell.filter((l) => /^[,;:.)\]}]/.test(l)), `${text} in a cell of ${width.toFixed(2)}`).toEqual([]);
+    }
+    // (nor of the lines over an arrow, which are parted at spaces and after commas alone)
+    for (const text of words) for (let room = 2; room < 14; room += 1) expect(wordBreaks(text, room, (from, to) => 0.55 * (to - from)).filter((at) => /[,;:.)\]}]/.test(text[at]))).toEqual([]);
+    // (the comma goes on with the letter before it, and a row of dots is parted where it is full)
+    expect(captionLines("methylbenzene,", 1, ACS_LABEL_SET, captionSet("methylbenzene", 0, 0, 1).halfW * 2 + 0.01)).toEqual(["methylbenzen", "e,"]);
+    expect(captionLines("........................", 1, ACS_LABEL_SET, 2).length).toBeGreaterThan(2);
   });
 });

@@ -2628,7 +2628,15 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   never more than two thirds, whatever the labels: a third of a bond is
   always seen, its end touching a label's letters or digits (13C's) where
   it must, and a wedge shows its width (`BOND_SEEN_LEAST`; the maintainer,
-  2026-10-14). What the two thirds cannot give is taken first from the
+  2026-10-14). The two to four lines between two metals are the exception:
+  run over a letter they hide it, so they end half a line's width clear of
+  the letters, a third of them seen where the letters leave that much and
+  0.15 of them at the least (`LINES_SEEN_LEAST`); and the symbol whose
+  second letter they leave toward, within 60 degrees of level, is centred
+  on its atom, which leaves them that much room: Mo to Mo in dimolybdenum
+  tetraacetate, lying as well as standing. Not where a charge is written at
+  the end of either symbol: it stands beside the lines, and both are as any
+  bond's. What the two thirds cannot give is taken first from the
   margins past the letters, down to the line's round end touching them,
   and what is still lacking is shared so that the deeper end goes in as
   little as it can - but no end goes further into its letters than taking

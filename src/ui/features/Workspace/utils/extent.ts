@@ -9,7 +9,8 @@
 import { labelSetOf, type Atom as LAtom, type Bond as LBond, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { wordsSet, type Words } from "../../../../lib/chem/captions";
-import { bondLinePtOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { bondLinePtOf, flattenedCurve, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { shapeExtent } from "../../../../lib/chem/shapeWords";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
@@ -35,7 +36,8 @@ import { selectionScheme } from "./selectionScheme";
 import { boxOf } from "../presenting/slides";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { freeOrbitals, type FreeOrbital } from "../../../../lib/chem/relation";
-import { freeOrbitalBox } from "./orbitals";
+import { freeOrbitalBox, orbitalShapes } from "./orbitals";
+import { relationsWithin } from "./relations";
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -53,7 +55,7 @@ const orbitalBox = (r: FreeOrbital, opts: LayoutOptions): Box => {
 };
 
 /** The box round what is selected, as it is drawn - or null with nothing selected. `zoom`: the view's (labels' sizes do not depend on it). */
-export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeight?: number, frames = false): Box | null {
+export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeight?: number, frames = false, orbitals = false): Box | null {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const take = (x0: number, y0: number, x1: number, y1: number) => {
     b.x0 = Math.min(b.x0, x0);
@@ -75,8 +77,15 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
       st.model.bonds.filter((x) => index.has(x.a) && index.has(x.b)),
       index,
     );
-    const r = layoutByStructure(la, lb, opts, zoom, structureLayouts()).bounds;
+    const laid = layoutByStructure(la, lb, opts, zoom, structureLayouts());
+    const r = laid.bounds;
     take(r.min.x, r.min.y, r.max.x, r.max.y);
+    // (asked for: the orbitals on them, each to its lobes' edges, half its lines' width with it - as an export's picture takes them)
+    if (orbitals) {
+      const edge = opts.lineWidthPx / 2;
+      for (const o of orbitalShapes(relationsWithin(st.relations, st.model, taken), atoms, st.model.bonds, laid, opts, opts.fontPx, NOMINAL_BOND_LENGTH))
+        for (const p of o.lobes.flatMap((l) => flattenedCurve(l.curve))) take(p.x - edge, p.y - edge, p.x + edge, p.y + edge);
+    }
   }
   // the arrows, "+" signs and words among them, and those selected for themselves
   const among = selectionScheme(st, taken);
