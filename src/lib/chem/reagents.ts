@@ -1,3 +1,4 @@
+import { COMMON_COMPOUNDS } from "./commonCompounds";
 import type { Enantiomers } from "./enantiomers";
 import { axesWith, splitDescriptor, withConfiguration } from "./enantiomers";
 import { kekuleOrders } from "./kekulize";
@@ -35,6 +36,7 @@ export type ReagentUse =
   | "organocatalyst"
   | "photocatalyst"
   | "solvent"
+  | "compound"
   | "other";
 
 /** What each use is called, in the order Settings shows them. */
@@ -52,6 +54,7 @@ export const REAGENT_USES: { use: ReagentUse; title: string }[] = [
   { use: "photocatalyst", title: "Photocatalysts" },
   { use: "solvent", title: "Solvents" },
   { use: "other", title: "Other named reagents" },
+  { use: "compound", title: "Common compounds" },
 ];
 
 export type Reagent = {
@@ -539,6 +542,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TBAF", also: ["Bu4NF"], use: "other", smiles: `${TBA}.[F-]`, name: "tetrabutylammonium fluoride" },
   { label: "TBAI", also: ["Bu4NI"], use: "other", smiles: `${TBA}.[I-]`, name: "tetrabutylammonium iodide" },
   { label: "TBAB", also: ["Bu4NBr"], use: "other", smiles: `${TBA}.[Br-]`, name: "tetrabutylammonium bromide" },
+  ...COMMON_COMPOUNDS,
 ];
 
 /** A reagent's labels as they are looked up: an apostrophe and a dash as typed or as set. */

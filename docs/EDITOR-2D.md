@@ -1806,7 +1806,8 @@ DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
 (ET3N) is not, its elements' case being what it says; or a compound by its
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
-tetrahydrofuran, which is THF; the plain alkanes, methane to icosane); or a small molecule whose formula is a
+tetrahydrofuran, which is THF; the plain alkanes, methane to icosane; and
+the common compounds of docs/CTFILE.md, oleic acid, menthol, caffeine); or a small molecule whose formula is a
 group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
 CS2, N2H4, NH2OH, and NH2NH2, H2NNH2, H2NOH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
 says that it is a formula - is drawn from the

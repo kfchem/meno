@@ -627,6 +627,22 @@ written with an apostrophe or a dash either way (Comins' or Comins’,
 Hoveyda-Grubbs or Hoveyda–Grubbs). A reagent's name is one unit of a label,
 its digits not counts (T3P, 9-BBN); a formula's are (NaBH4, B2pin2).
 
+**Common compounds** (`src/lib/chem/commonCompounds.ts`) are the last part
+of that list, and of Settings › Dictionary: a hundred and fifty known to
+every chemist by one name - the common fatty and dicarboxylic acids,
+benzocaine, menthol, cholesterol, caffeine, the amino acids, the bases of
+nucleic acids, the simple arenes, phenols, ketones and heterocycles. Each is
+a name, its SMILES and any other name it goes by, written from what the name
+means and from no list of another's. A double bond has the geometry the name
+has (oleic acid is Z). A name of one enantiomer is that one - menthol is
+(1R,2S,5R), nicotine and naproxen are S, cholesterol all eight centres
+(`plain`) -, and one of either or both has no configuration until a
+descriptor says which: ibuprofen, (S)-ibuprofen; alanine, L-alanine. A name
+that means several compounds is not in it: glucose, a chain or either of two
+rings; cresol, whose three have their own; benzoquinone. To add one: its row,
+and in `chem/commonCompounds.test.ts` its formula and each centre's R or S
+and double bond's E or Z, written by hand and read back from its drawing.
+
 The list holds only what no rule reads: Ac2O, Boc2O, Tf2O, TfOH, TsOH,
 HOBt, KOt-Bu, NaH, EtOAc, NaBH4, LiAlH4, NaIO4 and K2CO3 are read by rule
 (below), not listed - and the tests check that no name in it is read by
