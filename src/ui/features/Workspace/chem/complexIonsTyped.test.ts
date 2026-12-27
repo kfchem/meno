@@ -120,7 +120,28 @@ describe("a complex ion typed with its charge behind the brackets", () => {
     }
   });
 
-  it("is not read of an oxoanion, whose charge is on an O, nor of a charge of none", () => {
-    for (const text of ["[MnO4]-", "[RuO4]-", "[Ru(bpy)3]0+"]) expect(resolve(text, "molecule").readings, text).toEqual([]);
+  it("is not read of a charge of none", () => {
+    expect(resolve("[Ru(bpy)3]0+", "molecule").readings).toEqual([]);
   });
+
+  // (by hand: the formula, and what the drawing has on its centre)
+  it.each([
+    ["[BF4]-", "BF4-", "B", 4], ["[PF6]-", "F6P-", "P", 6], ["[AlCl4]-", "AlCl4-", "Al", 4], ["[SiF6]2-", "F6Si 2-", "Si", 6],
+    ["[MnO4]-", "MnO4-", "Mn", 4], ["[RuO4]-", "O4Ru-", "Ru", 4], ["[Fe(C5H5)2]+", "C10H10Fe+", "Fe", 2], ["trans-[Co(en)2Cl2]+", "C4H16Cl2CoN4+", "Co", 6],
+    ["[Cu(MeCN)4(PF6)]", "C8H12CuF6N4P", "Cu", 4], ["[Cu(MeCN)4][PF6]", "C8H12CuF6N4P", "P", 6], ["[NBu4][PF6]", "C16H36F6NP", "N", 4],
+    ["K2[PtCl4]", "Cl4K2Pt", "Pt", 4], ["Na2PdCl4", "Cl4Na2Pd", "Pd", 4], ["K4[Fe(CN)6]", "C6FeK4N6", "Fe", 6], ["K3[Fe(CN)6]", "C6FeK3N6", "Fe", 6],
+  ] as [string, string, string, number][])("%s, an ion in brackets or a salt of ions, is drawn as all of them, typed as after Clean up", async (text, formula, centre, round) => {
+    const m = await typed(text);
+    expect(partFormula(labelsDrawnOut(m))).toBe(formula);
+    expect(near(m, m.atoms.find((a) => a.el === centre)!.id)).toHaveLength(round);
+    expect(apart(await cleaned(m), m, centre)).toBeLessThan(0.02);
+  }, 60000);
+
+  it("trans-[Co(en)2Cl2]+ is drawn with its two Cl on one line through the metal, and nothing said of its donors not being given", async () => {
+    const m = await typed("trans-[Co(en)2Cl2]+");
+    const co = m.atoms.find((a) => a.el === "Co")!;
+    const [p, q] = m.atoms.filter((a) => a.el === "Cl").map((a) => ({ x: (a.x - co.x) / L, y: (a.y - co.y) / L }));
+    expect(Math.hypot(p.x + q.x, p.y + q.y)).toBeLessThan(0.02);
+    expect(co.unsure).toBeUndefined();
+  }, 30000);
 });

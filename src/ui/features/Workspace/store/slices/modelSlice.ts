@@ -12,7 +12,7 @@ import { wordsAsLaid } from "../../utils/arrowWords";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
-import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
+import { labelSidesIn } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
 import { bondPtOf, labelPtOf, wordsBy } from "../../restyle";
 import { centredAt, restyledDrawn } from "../../utils/copyPaste";
@@ -21,7 +21,6 @@ import { projectionBond } from "../../projections/extend";
 import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
 import { sameStereo } from "../../chem/engineLayout";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
-import { centresMovedShown } from "../../projections/shownByPlace";
 import { withDoubleHydrogens } from "../../configuration/doubleHydrogens";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
@@ -40,9 +39,10 @@ import type { Steps } from "../../utils/inTurns";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
 import { keepBack, nextFrame, notMade, sayKeptBack } from "../keptBack";
+import { moveDropped, moveFrame, settledAfter } from "../moveSettled";
 import { heldDrawnOut, heldFrom, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
-import { crossingsApart, whileMoving } from "../../chem/crossings";
+import { whileMoving } from "../../chem/crossings";
 import { useReadings } from "../../../../../lib/calc/readings";
 import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { GroupStructure } from "../../../../../lib/chem/ligands";
@@ -198,9 +198,6 @@ const haworthPuts = new WeakMap<Model, HaworthPut>();
  */
 type SlidesCut = { taken: string; on: (t: Thing) => ThingAt | null; left: ReturnType<typeof leftNamed>; slides: Map<number, { slide: Slide; now: number }> };
 const slidesCut = new WeakMap<DocumentStore<WorkspaceDocument>, SlidesCut>();
-
-/** The drawing as the move under way found it, by the move's gesture: what a group led off said before it (`settleMove`). */
-const movedFrom = new WeakMap<DocumentStore<WorkspaceDocument>, { gesture: string; model: Model }>();
 
 /** How near the chair just put down Quick Add is opened for its icon to turn that chair, in bonds from its ring's middle: on it, not beside it. */
 const CHAIR_TURN_REACH = 2;
@@ -388,7 +385,7 @@ export const createModelSlice = (
 
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
-    if (movedFrom.get(doc)?.gesture !== gesture) movedFrom.set(doc, { gesture, model: get().model });
+    moveFrame(doc, gesture);
     nextFrame(doc);
     const moved = (d: WorkspaceDocument) => {
       const to = ops.movedWith(d, moves, marks);
@@ -431,7 +428,7 @@ export const createModelSlice = (
   },
 
   dropMoveAtoms: (gesture: string) => {
-    movedFrom.delete(doc);
+    moveDropped(doc);
     doc.drop(`move-atoms:${gesture}`);
   },
 
@@ -446,18 +443,13 @@ export const createModelSlice = (
   },
 
   settleMove: (gesture: string, atoms: Iterable<number>, byHand = true) => {
-    // (a mark between two bonds the move has left apart - one with an atom it moved - taken away, in the move's own step: chem/crossings
-    // `crossingsApart`)
-    // (and each label side set by hand the move has left on a bond let go, in the same step: utils/labelSide `labelSidesKept`)
+    // (what the move has left behind settled, in the move's own step: ../moveSettled)
     const moved = new Set(atoms);
     if (!moved.size) return;
     // (let go where a group under a label could say in no place what it says - a drag, a turn -: the drawing is not there, and why is said,
     //  once; a conversation says it in its answer)
     sayKeptBack(doc, gesture, byHand);
-    // (and a group of a cage led to a place that says something, or away to where nothing is said: projections/shownByPlace)
-    const from = movedFrom.get(doc)?.gesture === gesture ? movedFrom.get(doc)!.model : get().model;
-    movedFrom.delete(doc);
-    const settled = (m: Model) => centresMovedShown(labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style))), moved, from);
+    const settled = settledAfter(doc, gesture, moved);
     if (settled(get().model) === get().model) return;
     doc.edit(gestureLabel(gesture), (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },

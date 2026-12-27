@@ -381,7 +381,7 @@ its sign (OTf-, BF4-) is that ion, bonded to nothing.
 A label bonded to nothing is the molecule its name is, or its group with an
 H where it would be attached. NO and NO2 are nitric oxide and nitrogen
 dioxide there, each with one electron unpaired and no H; CO, CO2, SO2, SO3,
-N2O, N2, O2, CS2, N2H4 and NH2OH are those molecules, SO2 a sulfonyl and CO a carbonyl on their
+N2O, N2, O2, CS2, N2H4 and NH2OH, and those two written NH2NH2, H2NNH2 and H2NOH, are those molecules, SO2 a sulfonyl and CO a carbonyl on their
 bonds only (`lib/chem/labelOnBonds` `moleculeAlone`); NO2 with a charge,
 and NO with a +, are words. IMes, SIMes, IPr and SIPr are the free carbene,
 its pair its own and no H on that carbon.
@@ -444,8 +444,40 @@ a list. A part in brackets with its charge behind them is that ion alone:
 (`src/lib/chem/formula.ts` `chargedBrackets`) and left on the metal, where
 a counter-ion leaves it. An ion of several metals, [Re2Cl8]2-, stays a
 label, its formula and charge known: which metal has the charge the formula
-does not say; and an oxoanion written so, [MnO4]-, whose charge is on an O,
-is not read. A label of a main-group metal of groups 1, 2 and 13 (Li to Cs, Be
+does not say. A counter-anion may stand in the brackets with the rest, or in
+brackets of its own: [Cu(MeCN)4(PF6)] and [Cu(MeCN)4][PF6] are
+[Cu(MeCN)4]PF6, where the anion is one that stands apart from a metal - a
+centre with fluorines or aryls alone round it (BF4, PF6, SbF6, BPh4,
+BArF). Another anion in the brackets, a perchlorate or a borohydride, may be
+bound to the metal: the formula stays a label, its atoms known. What is
+written before a formula of how its ligands lie is kept where it says all of
+it - trans-[Co(en)2Cl2]+, two alike with two chelates each the same from
+either end - and else the formula stays a label (cis-[Co(en)2Cl2]+ is two
+mirror images; trans-PtCl2(NH3)2 a drawing from a formula does not lay out).
+
+Any other ion in brackets with its charge behind them (`src/lib/chem/ions.ts`)
+is read by the rules a salt's anion is: [BF4]-, [PF6]-, [AlCl4]-, [SiF6]2-;
+an ammonium, a phosphonium, an oxonium or a sulfonium with as many hydrogens
+and groups as it takes, [NH4]+, [NBu4]+; and a metal's oxoanion, MO4 with one
+O- for each charge, no metal past its highest oxidation state ([MnO4]-,
+[RuO4]-, [CrO4]2-), and M2O7 of chromium, molybdenum and tungsten, its two
+MO3 joined by an O ([Cr2O7]2-). A salt with its cations first - alkali
+metals and such ammoniums, in brackets, in parentheses or bare - is those
+ions, its anion of the charge the cations leave it: [NBu4][PF6], K2[PtCl4],
+K4[Fe(CN)6], K3[Fe(CN)6], NH4PF6, K2Cr2O7; of a complex anion with no
+brackets about it only where one metal has halides or cyanides alone
+(Na2PdCl4, K2PtCl4). Where the charges do not come out even, nothing is read.
+
+Nothing of a formula is left out of what it is read as. Every reading made by
+rule - a complex, a salt, an adduct, a condensed formula - is counted against
+its label once, in one place (`src/lib/chem/formulaWhole.ts` `holdsFormula`,
+asked by `abbreviations.ts` `composedOf`): the label is taken apart by itself
+into the names the dictionary has and the elements, each as often as it is
+written, and one way of doing so has to come to the structure's own atoms,
+hydrogens among them, and its charge. A reading that does not is none, and
+the label stays the words it is.
+
+A label of a main-group metal of groups 1, 2 and 13 (Li to Cs, Be
 to Ba, Al to Tl) with the halides or groups written on it, which reads as
 nothing else, is read the same way: MgBr, BrMg and AlCl2 on a carbon are
 the metal bonded there, with its halides (a Grignard reagent's C-Mg-Br,
@@ -555,10 +587,14 @@ Read by rule, besides, as whole molecules:
   after H (CDCl3). Sodium and
   potassium are bound as ions, lithium so but to carbon: NaOMe is Na⁺ and
   MeO⁻, NaN3 Na⁺ and azide, n-BuLi keeps its C-Li bond. A metal of group 2
-  with two halides and nothing else is its ion and theirs - CaCl2, MgBr2: Ca²⁺ and two
-  Cl⁻ -, as a SMILES Meno proposes for it writes it; on a bond (MgBr2 on a
-  ketone's O) it has its halides on it (`halidesOnMetal`). MeMgBr, and any
-  other metal's halide (ZnCl2, AlCl3, FeCl3, CuI), have their bonds. Ca(Cl)Cl
+  but beryllium, with two halides and nothing else, is its ion and theirs - CaCl2, MgBr2: Ca²⁺ and two
+  Cl⁻ -, as a SMILES Meno proposes for it writes it; and so is one with one
+  group twice, bound by an atom that is no carbon (Mg(OTf)2, Mg(OMe)2), with two
+  hydroxides (Mg(OH)2, Ca(OH)2), or with an oxide or a sulfide (MgO, CaO). On
+  a bond (MgBr2 or Mg(OTf)2 on a ketone's O) it has its anions on it
+  (`anionsOnMetal`). KHF2 is K⁺, F⁻ and the HF that the fluoride holds.
+  BeCl2, MeMgBr, and any other metal's halide (ZnCl2, AlCl3, FeCl3, CuI, and
+  tin's of two and of four, SnCl2 and SnCl4), have their bonds. Ca(Cl)Cl
   drawn with its bonds stays drawn so, and is another compound to *Duplicates*
   than the ions, as Na-Cl drawn is than NaCl. A label with a bond
   left free (OMe, NMe2, CH2Br) is no such formula, and stays a group;

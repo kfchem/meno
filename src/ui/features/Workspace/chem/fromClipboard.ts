@@ -3,7 +3,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../li
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
 import { structureInPicture } from "../picture";
 import type { Drawn } from "../store/types";
-import { readRecord } from "../utils/copyPaste";
+import { readRecord, readMarkedSmiles } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
 import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
 import { namedArriving } from "../utils/quickAddSmiles";
@@ -98,8 +98,8 @@ async function structureIn(
     const known = NAME.test(text.trim()) ? wholeByName(text) : null;
     return known?.named ? byName(known.label) : null;
   }
-  // (a reagent's formula that is a SMILES too - CO, NBS - is words, as CO2 is; given as a SMILES, it is that)
-  if (compoundBeforeSmiles(smiles)) return null;
+  // (a reagent's formula that is a SMILES too - CO, NBS - is words, as CO2 is; given as a SMILES, or by Meno's own Copy as SMILES, it is that)
+  if (compoundBeforeSmiles(smiles) && readMarkedSmiles(own?.text) !== smiles) return null;
   return arriving(smiles).catch((e: unknown) => {
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);

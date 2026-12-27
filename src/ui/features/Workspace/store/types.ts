@@ -2008,8 +2008,8 @@ export type EditorState = {
     drawing?: { id: number; x: number; y: number }[],
     marks?: MarkPlaces,
   ) => void;
-  /** A turn made with turnMolecules3d (`gesture`) let go: where a group under a label kept its last frame back, why is said, once, in the words a turn of a drawing alone has (`settleMove`). */
-  settleTurn3d: (gesture: string) => void;
+  /** A turn made with turnMolecules3d (`gesture`) let go, the drawing's `atoms` turned by it: settled as a turn of the drawing alone is (`settleMove`), in the turn's own step - and where a group under a label kept its last frame back, why is said, once, in the same words. */
+  settleTurn3d: (gesture: string, atoms: Iterable<number>) => void;
   /** A turn made with turnMolecules3d (`gesture`) let go of by Escape: taken back, nothing left to redo, and the molecules turned as they were (`turnsBefore`). */
   dropTurnMolecules3d: (gesture: string, turnsBefore: Record<number, Turn3D | undefined>) => void;
   /**

@@ -280,7 +280,7 @@ const PI: Ligand[] = [
   { label: "dba", smiles: `O=C(C=C${PH})[CH:1]=[CH:1]${PH}`, name: "dibenzylideneacetone" },
   { label: "p-cymene", smiles: "C[c:1]1[cH:1][cH:1][c:1](C(C)C)[cH:1][cH:1]1", name: "4-isopropyltoluene" },
   { label: "Cp*", also: ["C5Me5"], smiles: "C[C-:1]1[C:1](C)=[C:1](C)[C:1](C)=[C:1]1C", name: "pentamethylcyclopentadienyl" },
-  { label: "Cp", smiles: "[CH-:1]1[CH:1]=[CH:1][CH:1]=[CH:1]1", name: "cyclopentadienyl", inComplex: true },
+  { label: "Cp", also: ["C5H5"], smiles: "[CH-:1]1[CH:1]=[CH:1][CH:1]=[CH:1]1", name: "cyclopentadienyl", inComplex: true },
   // (allyl alone is the group, bound by one bond; in a complex, through all three atoms)
   { label: "allyl", also: ["C3H5"], smiles: "[CH2:1]=[CH:1][CH2:1]", name: "allyl", inComplex: true },
   {
@@ -604,7 +604,8 @@ function itemsOf(text: string, names: Names): Item[] | null {
       const inner = text.slice(i + 1, j);
       // (square brackets around a ligand with its descriptor: RuCl[(S,S)-TsDPEN](p-cymene))
       const named = text[i] === "[" ? token(inner, names) : null;
-      if (named && named.kind === "ligand") item = named;
+      // (or around a counter-anion: [Cu(MeCN)4][PF6])
+      if (named && (named.kind === "ligand" || (named.kind === "counter" && !hasMetal(inner, names.metals)))) item = named;
       else if (text[i] === "[") {
         const items = itemsOf(inner, names);
         if (!items) return null;
@@ -763,6 +764,43 @@ function heldPair(unit: readonly Item[], groupOf: GroupOf): "lantern" | "edge" |
   return null;
 }
 
+/** Whether an anion is one that stands apart from a metal: a centre with fluorines alone round it (BF4, PF6, SbF6) or aryls alone (BPh4, BArF). */
+function standsApart(ion: GroupStructure): boolean {
+  const near = (i: number) => ion.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : []));
+  const centre = ion.atoms.findIndex((a) => a.charge === -1);
+  const round = centre < 0 || ion.atoms[centre].hs ? [] : near(centre);
+  return round.length > 3 && (round.every((i) => ion.atoms[i].el === "F") || round.every((i) => ion.atoms[i].el === "C" && near(i).length > 2));
+}
+
+/**
+ * Which donors of a complex's one metal lie across from each other, where the word before its formula says all of it: trans, two of a
+ * kind with two chelates that are alike, each the same from either end - trans-[Co(en)2Cl2]+. Null of any other: a cis one of six places
+ * is two mirror images, and fac and mer do not say of a chelate which end is where. (Four places, trans-PtCl2(NH3)2, say all of it too,
+ * but a drawing laid out from its formula does not put them so.)
+ */
+function acrossAsSaid(s: GroupStructure, word: string): [number, number][] | null {
+  if (word !== "trans" || s.haptic?.length || s.untold) return null;
+  const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])).filter((j) => j !== 0);
+  const donors = near(0);
+  /** The ligand that `d` is a donor of, attached there: its atoms, and where they were. */
+  const ligand = (d: number): { s: GroupStructure; atoms: number[] } => {
+    const atoms = [d];
+    for (const i of atoms) atoms.push(...near(i).filter((j) => !atoms.includes(j)));
+    const at = new Map(atoms.map((i, k) => [i, k]));
+    const bonds = s.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [{ ...b, a1: at.get(b.a1)!, a2: at.get(b.a2)! }] : []));
+    return { s: { atoms: atoms.map((i) => s.atoms[i]), bonds, attach: [0] }, atoms };
+  };
+  const held = donors.map((d) => ({ d, ...ligand(d) }));
+  const others = (x: (typeof held)[number]) => held.filter((y) => y.d !== x.d && x.atoms.includes(y.d));
+  const single = held.filter((x) => !others(x).length);
+  const chelate = held.filter((x) => others(x).length === 1);
+  if (single.length !== 2 || chelate.length !== 4 || !sameStructure(single[0].s, single[1].s) || !chelate.every((x) => sameStructure(x.s, chelate[0].s))) return null;
+  const [first, ...rest] = chelate;
+  const mate = others(first)[0];
+  const [p, q] = rest.filter((x) => x.d !== mate.d);
+  return [[single[0].d, single[1].d], [first.d, p.d], [mate.d, q.d]];
+}
+
 /** Whether all of `metals` are in one piece by `bonds`. */
 function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]): boolean {
   const seen = new Set([metals[0]]);
@@ -802,8 +840,14 @@ function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]):
  * the formula's own (a reagent's).
  *
  * A part in brackets with its charge behind them - [Ru(bpy)3]2+, [PtCl4]2- (./formula `chargedBrackets`) - is that ion, its charge on
- * the metal, where a counter-ion leaves it. Of several metals the formula does not say which has it (`untold`), and an oxoanion, [MnO4]-,
- * has it on an O: not read.
+ * the metal, where a counter-ion leaves it. Of several metals the formula does not say which has it (`untold`); an oxoanion, [MnO4]-,
+ * which has it on an O, is read by ./ions.
+ *
+ * A counter-anion may be written in the brackets with the rest: [Cu(MeCN)4(PF6)] is [Cu(MeCN)4]PF6, where the anion is one that stands
+ * apart from a metal (`standsApart`). Any other - a nitrate, a borohydride - may be bound to it, which the formula does not say (`untold`).
+ *
+ * How the ligands lie, written first, is kept where it says all of it (`acrossAsSaid`: trans-[Co(en)2Cl2]+), else the formula stays its
+ * words (`untold`: cis-[Co(en)2Cl2]+).
  */
 export function complexStructure(
   label: string,
@@ -815,6 +859,12 @@ export function complexStructure(
   // a long chain written out - was read at every length of every part of it,
   // for seconds, before it was found to be none)
   if (!hasMetal(label, metals)) return null;
+  const lie = /^(trans|cis|fac|mer)-(.+)$/.exec(label);
+  if (lie) {
+    const made = complexStructure(lie[2], groupOf, local, metals);
+    const pairs = made && acrossAsSaid(made, lie[1]);
+    return made && { ...made, ...(pairs ? { arrangements: [{ metal: 0, pairs }] } : { untold: true as const }), name: `${lie[1]}-${made.name}` };
+  }
   const ion = chargedBrackets(label);
   const text = ion?.body ?? label;
   // (no part in brackets, no counter-anion it may have: read first with none
@@ -952,6 +1002,10 @@ export function complexStructure(
   // a metal on its own, or metals only, is no complex
   const holds = (its: Item[]): boolean => its.some((it) => it.kind === "ligand" || it.kind === "x" || (it.kind === "unit" && holds(it.items)));
   if (!holds(items)) return null;
+  // (a counter-anion in the brackets, beside the ion as one behind them is)
+  const inside = units.flatMap((u) => u.items.flatMap((it) => (it.kind === "counter" ? [{ ...it, n: it.n * u.n }] : [])));
+  if (inside.length && (units.length > 1 || units[0].n > 1 || !inside.every((c) => standsApart(c.ion)))) untold = true;
+  counters.push(...inside);
   const firsts: number[] = [];
   for (const written of units.length ? units : [{ kind: "unit" as const, items: loose, n: 1 }]) {
     // ([Rh(OAc)2]2 is Rh2(OAc)4: a part made twice, written as one of two metals where it is known how those are held)

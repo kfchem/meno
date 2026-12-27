@@ -252,6 +252,13 @@ describe("a label's side set, let go where it can no longer be drawn", () => {
     doc.undo();
     expect(sideOf(store)).toBe("right");
     expect(store.getState().model.atoms.find((a) => a.id === 3)).toMatchObject({ x: L, y: -L });
+    // (turned together with a molecule in 3D: the same)
+    store.getState().turnMolecules3d([], "turn-test", [{ id: 3, x: 2 * L, y: 0 }]);
+    expect(sideOf(store)).toBe("right");
+    store.getState().settleTurn3d("turn-test", [3]);
+    expect(sideOf(store)).toBeUndefined();
+    doc.undo();
+    expect(sideOf(store)).toBe("right");
     // (a lone atom's drag: one move at the drop)
     store.getState().moveAtom(3, 2 * L, 0);
     expect(sideOf(store)).toBeUndefined();

@@ -3223,14 +3223,18 @@ round, as elements either).
   the carboxylate and leaves each donor plainly opposite an O. The C=O of
   each carboxylate, in the ring of eight, is neither cis nor trans however
   it lies (`src/lib/chem/perception/stereo/movingCN.ts`): a drawing whose
-  atoms were moved about is laid out as any other. An allyl stands as far
-  out as its metal's label needs (EDITOR-2D.md, *An η3-allyl*), typed as
-  after Clean up (`chem/cleanUp` `complexPlaced`). A third
+  atoms were moved about is laid out as any other. A third
   ligand across the two metals, a bond between them, or a carboxylate in
   another ring: drawn as before.
 - **A complex ion typed with its charge behind the brackets** -
   [Ru(bpy)3]2+, [PtCl4]2- - is laid out as the same ion written as a
   SMILES is, and as it is beside its counter-ions (docs/CTFILE.md).
+- **A complex typed by its formula with an allyl on a metal**, or with its
+  six donors placed by its name (trans-[Co(en)2Cl2]+), is set as Clean up
+  sets it: the allyl, and each donor, as far out as its metal's label needs
+  (EDITOR-2D.md, *An η3-allyl*; `chem/cleanUp` `complexPlaced`,
+  `setForLabels`). Typing and Clean up give one drawing. A finished drawing
+  that is kept (`chem/complexesKept`) is put down as it is.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its

@@ -514,9 +514,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       window.removeEventListener("keydown", onKey, true);
       selectionMoving.active = false;
       const s = store.getState();
-      // (a mark between two bonds the turn has left apart taken away, in its own step - chem/crossings)
+      // (what the turn has left behind settled, in its own step - a mark between two bonds left apart, a label's side: store/moveSettled)
       if (!carried.length) s.settleMove(gesture, from.map((a) => a.id));
-      else s.settleTurn3d(gesture);
+      else s.settleTurn3d(gesture, from.map((a) => a.id));
       s.endPanHold(ev.pointerId);
       // (and its end is no click on nothing, which would let it go)
       s.suppressDoubleClick(DOUBLE_CLICK_MS);

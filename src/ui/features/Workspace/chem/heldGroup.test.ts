@@ -795,11 +795,11 @@ describe("a group bonded out by several of its atoms", () => {
       expect(words2d[0]).toMatch(/^Not turned so far: /);
       const turnWhole = (moves: { id: number; x: number; y: number }[]) => whole.g().turnMolecules3d([{ id: view.id, at: { x: 20, y: 0 }, turn: [0, 0, 0, 1] }], "turn-1", moves);
       expect(said(() => turnWhole(to))).toEqual([]);
-      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual(words2d);
-      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
+      expect(said(() => whole.g().settleTurn3d("turn-1", [methyl.id]))).toEqual(words2d);
+      expect(said(() => whole.g().settleTurn3d("turn-1", [methyl.id]))).toEqual([]);
       turnWhole(to);
       turnWhole([{ id: methyl.id, x: methyl.x, y: methyl.y }]);
-      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
+      expect(said(() => whole.g().settleTurn3d("turn-1", [methyl.id]))).toEqual([]);
       // (moved by a conversation together with a step: the step goes, and the answer names what did not)
       const talk = page(held);
       talk.doc.edit("add", (d) => ({ ...d, steps: [{ id: 700, kind: "filter", x: 5, y: 5 }] }) as never);

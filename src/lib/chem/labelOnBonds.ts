@@ -319,7 +319,10 @@ const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = ne
   ["O2", { smiles: "O=O", name: "oxygen" }],
   ["CS2", { smiles: "S=C=S", name: "carbon disulfide" }],
   ["N2H4", { smiles: "NN", name: "hydrazine" }],
+  ["NH2NH2", { smiles: "NN", name: "hydrazine" }],
+  ["H2NNH2", { smiles: "NN", name: "hydrazine" }],
   ["NH2OH", { smiles: "NO", name: "hydroxylamine" }],
+  ["H2NOH", { smiles: "NO", name: "hydroxylamine" }],
 ]);
 
 /**
@@ -452,6 +455,8 @@ function standsOnBonds(text: string, s: GroupStructure, bonds: readonly BondOut[
     if (ALKALI.has(el) && !text.startsWith(el)) return false;
     // (an O or an S written before the metal is what is bonded here, the metal on it: OAg, ONp are no metal with an =O)
     if (/^[OS][A-Z]/.test(text) && s.bonds.some((b) => b.order === 2 && (b.a1 === at || b.a2 === at) && OXO_FIRST.has(s.atoms[b.a1 === at ? b.a2 : b.a1].el))) return false;
+    // (tin's two halides alone are its chloride of two bonds, SnCl2: on a bond of its own it is the tin of Bu2SnCl2, two bonds left - `atomWritten`)
+    if (el === "Sn" && s.bonds.length === 2 && s.atoms.length === 3 && !bonds.every(drawnLent)) return false;
     const most = FORMULA_VALENCE[el];
     // (full - AlCl3, MgBr2 - it takes a pair, from an O or an N, and is bonded to nothing else)
     return most == null || ownBonds(s, at) + (s.atoms[at].hs ?? 0) < most ? !charge || bonds.every((b) => lent(b, el)) : bonds.every((b) => b.dative || b.coordination || LENDS.has(elementAt(b) ?? ""));

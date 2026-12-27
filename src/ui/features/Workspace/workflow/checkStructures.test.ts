@@ -324,10 +324,10 @@ describe("Check structures, Meno's", () => {
     for (const label of ["Na2Cl2", "Li2Cl2", "Li2(OMe)2"]) expect(count(label), label).toBe(4);
     // (a lithium on carbon is none, whatever else it holds, nor one on a pi ligand)
     for (const label of ["Li2Ph2", "Li2Ph2(THF)4", "Li4Me4(THF)4", "Li2Cp2"]) expect(count(label), label).toBe(1);
-    // (kept, its electrons the whole formula's: 2 x 19 + 78 + 4 x 17, and 2 x 3 + 29 + 4 x 17)
-    expect(electrons(typed(["K2PtCl4"]))).toEqual([184]);
-    expect(ofDrawing(typed(["K2PtCl4"]), parts)).toEqual({ as: "drawn", untold: ["Pt"] });
-    expect(electrons(typed(["Li2CuCl4"]))).toEqual([103]);
+    // (kept, the electrons of each ion: K+ 19 - 1, PtCl4 2- 78 + 4 x 17 + 2; Li+ 3 - 1, CuCl4 2- 29 + 4 x 17 + 2)
+    expect(electrons(typed(["K2PtCl4"]))).toEqual([18, 18, 148]);
+    expect(ofDrawing(typed(["K2PtCl4"]), parts)).toEqual({ as: "drawn" });
+    expect(electrons(typed(["Li2CuCl4"]))).toEqual([2, 2, 99]);
     expect(ofDrawing(typed(["Li2CuCl4"]), parts)).toEqual({ as: "drawn", odd: ["Cu"] });
   });
 
@@ -337,7 +337,7 @@ describe("Check structures, Meno's", () => {
     expect(count("Rh2(OAc)4\u00b72H2O")).toBe(3);
     expect(count("Al2Me6\u00b72THF")).toBe(3);
     expect(count("K2PtCl4\u00b7CuCl2")).toBe(4);
-    expect(electrons(typed(["K2PtCl4\u00b7CuCl2"]))).toEqual([184, 63]);
+    expect(electrons(typed(["K2PtCl4\u00b7CuCl2"]))).toEqual([18, 18, 148, 63]);
     expect(count("ZnCl2\u00b72LiCl")).toBe(5);
     // (magnesium's halide is ions, as lithium's is)
     expect(count("ZnCl2\u00b7MgCl2")).toBe(4);

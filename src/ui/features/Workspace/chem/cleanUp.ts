@@ -41,7 +41,6 @@ import type { Relayout } from "../document";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
-import { carboxylatesOnMetals } from "../../../../lib/chem/perception/stereo/movingCN";
 import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
@@ -1937,29 +1936,31 @@ export async function laidOut(
  * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
  * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
  * (`laidOut`) where that lies on itself at fewer places; and the labels at its metal clear of each other and of the other ligands' bonds, as
- * Clean-up has them (./labelsAtMetals). One of two metals held by carboxylates with an allyl on them is set as the key sets it, the allyl
- * as far out as its metal's label needs in `style` (`allylsOnHeldMetals`). Dropped with `signal`.
+ * Clean-up has them (./labelsAtMetals). One with an allyl on a metal, or with its six donors placed by its name, is set as the key sets
+ * it: the allyl, and each donor, as far out as the metal's label needs in `style` (`setForLabels`). Dropped with `signal`.
  */
 export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const placed = await complexSettled(drawn, style, signal);
-  return style && allylsOnHeldMetals(placed) ? eachAgain(placed, { ...PLACED, labels: "kept" }, style, signal) : placed;
+  return style && setForLabels(placed) ? eachAgain(placed, { ...PLACED, labels: "kept" }, style, signal) : placed;
 }
 
-/** Whether a drawing has two metals held by carboxylates, each on both, and an allyl on one: [Pd(OAc)(allyl)]2. */
-function allylsOnHeldMetals({ atoms, bonds }: Model): boolean {
-  if (!bonds.some((b) => allylChain(b, bonds)) || atoms.filter((a) => isMetal(readAs(a))).length < 2) return false;
-  const at = new Map(atoms.map((a, i) => [a.id, i]));
-  const plain = bonds.filter((b) => !b.endpoints?.length).map((b) => ({ a: at.get(b.a)!, b: at.get(b.b)!, order: b.order }));
-  return carboxylatesOnMetals(atoms.map((a) => ({ el: readAs(a) })), plain).size > 0;
+/** Whether a drawing has an allyl on a metal ([Pd(allyl)Cl]2), or a metal whose six donors lie across from each other as its name says (trans-[Co(en)2Cl2]+): how far out they are, the metal's label says. */
+function setForLabels(m: Model): boolean {
+  if (m.bonds.some((b) => allylChain(b, m.bonds))) return true;
+  const arranged = arrangedByName(m);
+  return m.atoms.some((a) => arranged.has(a.id) && m.bonds.filter((b) => b.a === a.id || b.b === a.id).length === 6);
 }
 
-/** `complexPlaced`, before an allyl is set as far out as a style asks. */
+/** The metals of a drawing from the dictionary whose donors lie across from each other as its name says: those a drawing nobody arranged would be marked at, and this one is not. */
+function arrangedByName(drawn: Model): Set<number> {
+  const open = arrangementsMarked(drawn).atoms;
+  return new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
+}
+
+/** `complexPlaced`, before its allyls and donors are set as far out as a style asks. */
 async function complexSettled(drawn: Model, style?: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   if (!complexToLay(drawn)) return inPageTurns(labelsClearing(drawn, style), signal);
-  // (its donors as its name gives them: those a drawing nobody arranged would be marked at, and this one is not)
-  const open = arrangementsMarked(drawn).atoms;
-  const arranged = new Set(drawn.atoms.flatMap((a, i) => (open[i] !== a && !a.unsure ? [a.id] : [])));
-  const laid = await laidOut(drawn, style, undefined, undefined, true, arranged, undefined, signal).catch((e: unknown) => {
+  const laid = await laidOut(drawn, style, undefined, undefined, true, arrangedByName(drawn), undefined, signal).catch((e: unknown) => {
     if (signal?.aborted) throw e;
     return drawn;
   });

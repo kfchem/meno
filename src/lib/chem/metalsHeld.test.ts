@@ -121,7 +121,7 @@ describe("a formula of one compound of two metals", () => {
 });
 
 describe("a formula of one compound that does not say what holds its metals", () => {
-  const untold = ["Ru2(OAc)4Cl", "Pd3(OAc)6", "[Pd(OAc)2]3", "Al2Me6", "Pd2(dba)3", "Pd2(dba)3\u00b7CHCl3", "Co2(CO)8", "Fe2(CO)9", "Fe3(CO)12", "Zn2(OAc)4", "W2(OtBu)6", "[CpFe(CO)2]2", "Al2Cl7", "K2PtCl4"];
+  const untold = ["Ru2(OAc)4Cl", "Pd3(OAc)6", "[Pd(OAc)2]3", "Al2Me6", "Pd2(dba)3", "Pd2(dba)3\u00b7CHCl3", "Co2(CO)8", "Fe2(CO)9", "Fe3(CO)12", "Zn2(OAc)4", "W2(OtBu)6", "[CpFe(CO)2]2", "Al2Cl7", "K2[Re2Cl8]"];
   it.each(untold)("is counted, and never drawn out as several: %s", (label) => {
     expect(of(label).untold).toBe(true);
     expect(abbreviationOf(label)).toBeDefined();

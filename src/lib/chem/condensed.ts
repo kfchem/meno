@@ -18,8 +18,10 @@ import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
  * Its hydrogens are the centre's, or the other part's. Sodium, potassium,
  * rubidium and caesium are bound as ions, and lithium as one to anything
  * but carbon: NaOMe is Na⁺ and MeO⁻, and n-BuLi has its C-Li bond. So is a
- * metal of group 2 where halides alone are on it, two of them (CaCl2, Ca²⁺ and
- * two Cl⁻); MeMgBr has its bonds, and on a bond MgBr2 has (`halidesOnMetal`). A label
+ * metal of group 2, but beryllium, where halides alone are on it, two of them (CaCl2, Ca²⁺ and
+ * two Cl⁻), or a group twice by an atom that is no carbon (Mg(OTf)2), two hydroxides (Ca(OH)2), or an oxide (MgO);
+ * BeCl2 and MeMgBr have their bonds, and on a bond MgBr2 has (`anionsOnMetal`). Tin has two halides as
+ * it has four (SnCl2). A label
  * with a free valence (OMe, NMe2, CH2Br) makes no molecule, and is no such
  * formula: it stays the group it is.
  *
@@ -40,7 +42,7 @@ export function condensedStructure(
 ): (GroupStructure & { name: string }) | null {
   const parts = partsOf(label, (text, i) => labels.find((l) => text.startsWith(l, i)), groupOf);
   if (!parts || parts.length < 2) return null;
-  return moleculeOf(parts) ?? saltOf(parts);
+  return moleculeOf(parts) ?? groupTwoSalt(parts) ?? saltOf(parts);
 }
 
 /**
@@ -59,31 +61,51 @@ export function anionStructure(
   return ion && { ...ion, name: label };
 }
 
-/** The metals of group 2, whose two halides are ions beside them; and the halogens. */
-const GROUP_2: ReadonlySet<string> = new Set(["Be", "Mg", "Ca", "Sr", "Ba"]);
+/** The metals of group 2 that are ions beside their anions - beryllium, whose bonds are covalent, is none -; the halogens; and the elements an anion of two charges is of alone. */
+const GROUP_2: ReadonlySet<string> = new Set(["Mg", "Ca", "Sr", "Ba"]);
 const HALOGENS: ReadonlySet<string> = new Set(["F", "Cl", "Br", "I"]);
+const CHALCOGENS: ReadonlySet<string> = new Set(["O", "S", "Se", "Te"]);
 
 /**
- * A group 2 metal's halide, read as its ions (`moleculeOf`), as it is where it takes a bond - MgBr2 on a ketone's O -: the metal with its
- * two halides bonded to it, no charge on any. Null for any other structure.
+ * A group 2 metal's halide, or its salt of a group twice, read as its ions (`moleculeOf`), as it is where it takes a bond - MgBr2 or
+ * Mg(OTf)2 on a ketone's O -: the metal with its two anions bonded to it, no charge on any. Null for any other structure.
  */
-export function halidesOnMetal(s: GroupStructure): GroupStructure | null {
+export function anionsOnMetal(s: GroupStructure): GroupStructure | null {
   const at = s.atoms.findIndex((a) => GROUP_2.has(a.el) && a.charge === 2);
-  if (at < 0 || s.bonds.length || s.atoms.length !== 3 || s.atoms.some((a, i) => i !== at && !(HALOGENS.has(a.el) && a.charge === -1))) return null;
+  const anions = s.atoms.flatMap((a, i) => (a.charge && i !== at ? [i] : []));
+  if (at < 0 || anions.length !== 2 || anions.some((i) => s.atoms[i].charge !== -1)) return null;
   return {
     ...s,
     atoms: s.atoms.map(({ charge: _charge, ...a }) => a),
-    bonds: s.atoms.flatMap((_, i) => (i === at ? [] : [{ a1: at, a2: i, order: 1 }])),
+    bonds: [...s.bonds, ...anions.map((i) => ({ a1: at, a2: i, order: 1 }))],
   };
+}
+
+/**
+ * A group 2 metal with an oxide or a sulfide (MgO, CaS), or with two hydroxides (Mg(OH)2), as its ions; null for any other parts. Read
+ * as they are written, the metal first.
+ */
+function groupTwoSalt([metal, ...rest]: Part[]): (GroupStructure & { name: string }) | null {
+  if (metal.kind !== "element" || !GROUP_2.has(metal.el)) return null;
+  const said = rest.map((p) => (p.kind === "element" ? p.el : "?"));
+  const anions: SmilesAtom[] | null =
+    said.length === 1 && CHALCOGENS.has(said[0]) ? [{ el: said[0], hs: 0, charge: -2 }] : said.join(" ") === "O H O H" ? [0, 1].map(() => ({ el: "O", hs: 1, charge: -1 })) : null;
+  if (!anions) return null;
+  const s: GroupStructure = { atoms: [{ el: metal.el, hs: 0, charge: 2 }, ...anions], bonds: [], attach: [] };
+  return { ...s, name: structureFormula(s) };
 }
 
 /** Parts as one molecule: a centre and its valence's parts, or two univalent parts. */
 function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const valence = (p: Part) => (p.kind === "element" ? VALENCE[p.el] : 1);
+  const isTin = (p: Part) => p.kind === "element" && p.el === "Sn";
+  const isHalide = (p: Part) => p.kind === "element" && HALOGENS.has(p.el);
   const centres = parts.filter((p) => valence(p) > 1);
   const others = parts.filter((p) => valence(p) === 1);
   if (centres.length > 1) return null;
-  if (centres.length === 1 ? others.length !== valence(centres[0]) : others.length !== 2) return null;
+  // (tin has two halides as well as four: SnCl2)
+  const tin = centres.length === 1 && others.length === 2 && isTin(centres[0]) && others.every(isHalide);
+  if (centres.length === 1 ? others.length !== valence(centres[0]) && !tin : others.length !== 2) return null;
 
   const atoms: SmilesAtom[] = [];
   const bonds: StructureBond[] = [];
@@ -114,8 +136,10 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   // the hub: the centre, or of two, the one that is not H (H2 and a hydride's H stay atoms)
   const [hub, ...rest] =
     centres.length === 1 ? [centres[0], ...others] : isH(others[0]) && !isMetal(others[1]) ? [others[1], others[0]] : others;
-  // (a group 2 metal with halides alone: their ions, as K2CO3 is its)
-  const halides = hub.kind === "element" && GROUP_2.has(hub.el) && rest.every((p) => p.kind === "element" && HALOGENS.has(p.el));
+  // (a group 2 metal with halides alone, or with a group twice by an atom that is no carbon: their ions, as K2CO3 is its)
+  const [one, two] = rest;
+  const twice = one.kind === "group" && two?.kind === "group" && one.label === two.label && one.s.atoms[one.s.attach[0]].el !== "C";
+  const ionsOfTwo = hub.kind === "element" && GROUP_2.has(hub.el) && (twice || rest.every(isHalide));
   const at = add(hub);
   // (a hub that is a hydrogen itself, HD's D, carries none: the H beside it is an atom)
   const carries = atoms[at].el !== "H";
@@ -128,8 +152,8 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
     }
     const to = add(p);
     // an ion pair: the metal's charge and its partner's
-    const [metal, other] = isMetal(p) ? [to, at] : isMetal(hub) || halides ? [at, to] : [-1, -1];
-    const ions = metal >= 0 && (halides || alwaysIonic.has(atoms[metal].el) || atoms[other].el !== "C");
+    const [metal, other] = isMetal(p) ? [to, at] : isMetal(hub) || ionsOfTwo ? [at, to] : [-1, -1];
+    const ions = metal >= 0 && (ionsOfTwo || alwaysIonic.has(atoms[metal].el) || atoms[other].el !== "C");
     on(at, ions ? undefined : to);
     on(to, ions ? undefined : at);
     if (ions) {

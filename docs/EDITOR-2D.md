@@ -1722,7 +1722,7 @@ et3n), as a label is given its case on the canvas; a formula in capitals
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
 tetrahydrofuran, which is THF); or a small molecule whose formula is a
 group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
-CS2, N2H4, NH2OH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
+CS2, N2H4, NH2OH, and NH2NH2, H2NNH2, H2NOH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
 says that it is a formula - is drawn from the
 dictionary, as the canvas draws its label out, with no plugin asked; its
 name - or, for a formula, its label - and formula are said under the
@@ -2971,8 +2971,10 @@ V, as everywhere, and the same from the menus.
   worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
   that sixteen complexes take about as long as the few unlike among them.
   What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
-  a metal (`->`, `<-`) with the rest; only methanol's `CO` and the few others that
-  are a reagent's formula too come back as words. A word with an arrow or a `<` in it is a
+  a metal (`->`, `<-`) with the rest, methanol's `CO` too: beside one that is a
+  reagent's formula as well, Meno's own kind on the clipboard says that it is a
+  SMILES (`utils/copyPaste` `markedSmiles`), until anything else is copied, in Meno
+  or elsewhere. A word with an arrow or a `<` in it is a
   SMILES where it reads as one, or holds a metal in brackets - a complex
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
@@ -3328,7 +3330,8 @@ Both go together, because both touch every layer.
     it again where nobody said it. While a move goes on it is kept: the
     bonds dragged apart are drawn whole, and dragged back across, the gap
     is there again. A move that ENDS with the two no longer crossing takes
-    it away, in the move's own step (undone, both come back), and so does
+    it away, in the move's own step (undone, both come back) - a turn made
+    together with molecules in 3D as well (`store/moveSettled`) -, and so does
     any other edit that takes them from crossing to not crossing - an atom
     moved by Clean-up or a command, an end given another atom - in its own
     step. Deleting
@@ -7619,7 +7622,8 @@ lipids each have their own way of being drawn, which it should know.
        once, in the turn over's words - "Not moved there", "Not turned so
        far" (`store/keptBack`, the store's `settleMove`; `settleTurn3d` for
        a drawing turned together with molecules in 3D, which stay as they
-       were with it); an atom dragged alone stays where it was and says the
+       were with it, and which is settled as it ends by the one rule for
+       both, `store/moveSettled`); an atom dragged alone stays where it was and says the
        same. A conversation is told in its
        answer.
      - Where a move leaves the page showing no side of a double bond at

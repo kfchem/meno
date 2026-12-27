@@ -39,7 +39,8 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { pastePut, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -105,7 +106,7 @@ export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): st
  *   to be placed in 3D (`onCoordinates`; lib/io/coordinates). Text with
  *   tabs, as cells are copied from a spreadsheet, goes on the page as a
  *   table, and other text as words, selected (utils/textOnPage).
- * - `copySmiles` puts the SMILES alone on the clipboard, as plain text.
+ * - `copySmiles` puts the SMILES alone on the clipboard, as plain text - with it, where it is a reagent's formula too (CO), that it is a SMILES.
  */
 /** How long a copy is made before "Copying…" is shown: a small one is done first, with nothing flashed. */
 export const COPYING_SHOWN_AFTER_MS = 250;
@@ -487,7 +488,8 @@ export function useClipboardActions(
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
           const { smiles, left } = reaction ?? smilesToCopy(p);
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
-          await putNow([{ flavor: "text", text: smiles }]);
+          // (one that is a reagent's formula too - methanol's CO - said to be a SMILES, for a paste in Meno: chem/fromClipboard)
+          await putNow([...(compoundBeforeSmiles(smiles) ? [markedSmiles(smiles)] : []), { flavor: "text", text: smiles }]);
           // (what stands apart from the reaction's arrow, and stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
           const apart = reaction && notInReaction(p);
           if (apart || left?.length) onError(`Copy as SMILES: ${[apart?.said, left?.length ? `${STEREO_NOT_WRITTEN}.` : ""].filter(Boolean).join(" ")}`, [...(apart?.atoms ?? []), ...(left ?? [])]);
