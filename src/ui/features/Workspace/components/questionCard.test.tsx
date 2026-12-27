@@ -13,11 +13,11 @@ import type { Atom, Bond, Model } from "../store/types";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { cameIn } from "../workflow/flow";
 import { offeredAll, offeredOf, questionOf, waitingAt, type Waiting } from "../workflow/asked";
-import { answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, FOOT, proposedHigh, rowsLaid, whyLines, type ProposedShown } from "../workflow/askedCard";
+import { ANSWERS, answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, FOOT, lineOver, lineWords, proposedHigh, rowsLaid, whyLines, type ProposedShown } from "../workflow/askedCard";
 import { placeCard } from "../workflow/place";
 import { CARD_TALL, PX } from "../workflow/look";
 import { hitAt, type Rect } from "../pageGl/hits";
-import { placed } from "../pageGl/texts";
+import { placed, textWidth } from "../pageGl/texts";
 import PageHits from "../pageGl/PageHits";
 import { answeredKey, answerPart, questionCard, type AnsweredRow, type QuestionCardOf } from "../pageGl/questionCard";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
@@ -387,6 +387,28 @@ describe("the card of what a step asks", () => {
     expect([alone.texts.map((t) => t.text), alone.icons.map((i) => i.icon), part(alone, ASKED.pad + 10)]).toEqual([["3 answered"], ["chevron-down"], "answered"]);
     expect(alone.rect.y1 - alone.rect.y0).toBeCloseTo(askedHigh(0, FOOT.line), 9);
     expect(high(alone)).toBe(2 * ASKED.pad + FOOT.line);
+  });
+
+  it("says an answer whole on its closed line, on the lines that takes: the row's chevron, its answers and the rows under it lower by them", () => {
+    const name = "C-O (12-3) broken, C-N (12-24) formed, C=O (7-8) to C-O, C-C (7-19) formed, N-H (24-31) broken";
+    const more = lineOver(name);
+    expect([lineWords(name).length > 1, more, lineOver("Set aside")]).toEqual([true, (lineWords(name).length - 1) * ANSWERS.line, 0]);
+    const nothing = { waiting: [], answered: [], of: 7 };
+    const card = (line: number) => rest(nothing, { head: 0, answered: { ...folded, out: 1, count: 3, rows: hadRows([0, line, 0]).map((r, i) => (i === 1 ? { ...r, line, answer: { choice: "map", name, drawn: false } } : r)) } });
+    const [long, short] = [card(more), card(0)];
+    const part = `choice:${answeredKey("q1")}`;
+    const lines = long.texts.filter((t) => t.key.includes(part));
+    expect(lines.map((t) => t.text).join(" ")).toBe(name);
+    const box = (c: typeof long, of = part) => c.regions.flatMap((r) => (r.part === of && "rect" in r && r.rect ? [r.rect] : []))[0];
+    for (const t of lines) {
+      expect(textWidth(t.text, 11) * PX).toBeLessThan(box(long).x1 - t.x);
+      expect([t.y < box(long).y1, t.y > box(long).y0, t.opacity]).toEqual([true, true, 1]);
+    }
+    expect([box(long).y1 - box(long).y0, box(short).y1 - box(short).y0].map((h) => h / PX)).toEqual([expect.closeTo(ASKED.choice + more, 9), expect.closeTo(ASKED.choice, 9)]);
+    // (the row under it, by as much; none above it)
+    const under = (c: typeof long, i: number) => box(c, `choice:${answeredKey(`q${i}`)}`).y1 / PX;
+    expect([under(short, 0) - under(long, 0), under(short, 2) - under(long, 2)]).toEqual([expect.closeTo(0, 9), expect.closeTo(more, 9)]);
+    expect((long.rect.y1 - long.rect.y0 - short.rect.y1 + short.rect.y0) / PX).toBeCloseTo(more, 9);
   });
 
   it("eased open, has their rows under that line, each with the answer it has - drawn, or in words -, its choices on it; and the way to more", async () => {

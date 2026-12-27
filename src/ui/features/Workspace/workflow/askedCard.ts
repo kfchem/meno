@@ -67,6 +67,9 @@ export const answersHigh = (lines: readonly number[]): number => lines.reduce((s
 export type Offered = { of?: AskedQuestion["kind"]; pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
 /** The one answer a question offers, in words, where it has no other: its row's line is that answer, pressed at once - nothing to choose among. */
 export const soleAnswer = (o: Offered | undefined): readonly [choice: string, name: string] | undefined => (o && !o.pictures.length && o.words.length === 1 ? o.words[0] : undefined);
+/** What the closed line of one answered says, whole, on the lines it needs - a map's changes of bonds -, clear of the chevron at its end; and how much taller than on one line that makes its row, in page px. */
+export const lineWords = (text: string): string[] => wrapText(text, ANSWERS.size, ASKED_W / PX - 2 * ASKED.side - 28).map((l) => l.text);
+export const lineOver = (text: string): number => (lineWords(text).length - 1) * ANSWERS.line;
 /** What one drawn is called, on the lines it needs where it has a line of the card to itself - a map's changes of bonds, whole -, else on one. */
 const calledOn = (o: Offered, i: number): string[] => {
   const called = o.called?.[i];

@@ -70,6 +70,19 @@ export function resolve(typed: string, where: Where, rings?: Where): Resolved {
   return where === "group" ? asGroup(typed) : asMolecule(typed);
 }
 
+/**
+ * What the dictionary has by a word that is no SMILES - `typed` pasted on the page (./fromClipboard) -, by the reader Quick Add's field
+ * asks: its label there, to be drawn as that field draws it, and whether it is `named` so in full - toluene, dioxane, hexanes: its name
+ * but for a locant or an n- before it and an s after it. The rest are what a scheme writes of a reagent - THF, dmf, K2CO3 -, words
+ * where words are read. Null where the dictionary has none, or a peptide's symbols alone.
+ */
+export function wholeByName(typed: string): { label: string; named: boolean } | null {
+  const r = resolve(typed, "molecule").readings.find((x) => x.as === "label");
+  if (r?.as !== "label") return null;
+  const bare = (name: string) => name.normalize("NFKC").trim().toLowerCase().replace(/\u2013/g, "-").replace(/^(?:n|\d+(?:,\d+)*)-/, "").replace(/s$/, "");
+  return { label: r.label, named: r.name !== undefined && bare(r.name) === bare(typed) };
+}
+
 /** The smallest ring a number typed draws, and the largest. */
 export const RING_LEAST = 3;
 export const RING_MOST = 20;

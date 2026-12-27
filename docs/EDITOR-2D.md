@@ -1687,7 +1687,7 @@ than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
 `utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
 by the name “benzaldehide”." - and nothing in it is selected; so is one
 pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but one
-the dictionary has: more than
+the dictionary has, which is drawn, or set as words (*Copy, cut and paste*): more than
 half of its letters are in words, in which some letter is no atom's, and it
 has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
@@ -2931,6 +2931,10 @@ V, as everywhere, and the same from the menus.
   SMILES whose first value reads as one. A number after the SMILES on each
   line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said.
+  One line that is no SMILES and is a molecule of the dictionary's by its name
+  in full is drawn from the dictionary, as Quick Add's field draws it, both by
+  one reader (`chem/resolve` `wholeByName`): toluene, dioxane, hexanes. What
+  else is written for a reagent - THF, dmf, K2CO3 - is words on the page.
   One SMILES broken over two lines, as mail or a PDF breaks it, is read as
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
@@ -3440,7 +3444,8 @@ All hover-based, as above.
   larger ones plainly (2+), after the label and above the line or, where a
   bond runs there - one of the atom's own, or another beside it, as the
   near edge of the ring a phosphonium's P hangs from - beside it, where it
-  covers no bond; a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
+  covers no bond's line, of the atom's own or of another (a minus crossed by one
+  reads as a plus: octachlorodirhenate); a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
   Two electrons of an atom's own (Brecher 2008, GR-5.3): a triplet's two
   unpaired electrons on two opposite sides of the symbol, well apart -
   above and below, or left and right where a bond or its H is in the way;

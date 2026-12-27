@@ -92,10 +92,13 @@ describe("text meant as a structure, pasted on empty paper", () => {
     expect([p.atoms, p.captions, p.said]).toEqual([[], [], [said]]);
   });
 
-  it("a name Quick Add's field draws is never said to be none Meno has", async () => {
+  it("a name Quick Add's field draws is drawn, one step to undo, and nothing said; a reagent's other words are words", async () => {
     expect(resolve("toluene", "molecule").readings).toHaveLength(1);
-    const { said, atoms } = await pasted("toluene");
-    expect([atoms, said.length, said[0].includes("no compound")]).toEqual([[], 1, false]);
+    const { doc, said, atoms, captions } = await pasted("toluene");
+    expect([atoms.join(""), captions, said]).toEqual(["CCCCCCC", [], []]);
+    doc.undo();
+    expect(doc.getState().model.atoms).toEqual([]);
+    expect(await pasted("THF")).toMatchObject({ atoms: [], said: [], captions: [{ text: "THF" }] });
   });
 
   it("coordinates are shown first, with tabs between them too", async () => {

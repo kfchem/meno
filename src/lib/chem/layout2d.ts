@@ -3217,6 +3217,14 @@ export function buildTextLabels(
       const more = Math.max(0, wide / 2 - (MARK_WIDTH / 2) * size);
       // (the sides its two electrons of its own take, as bonds would: the charge kept off them)
       const unit = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
+      const hulls = labelHulls(bare, opts.fontPx, set, false);
+      /** How far the letters reach along `dir`. */
+      const lettersTo = (dir: Vec2) => hulls.reduce((far, hull) => hull.reduce((most, p) => Math.max(most, p.x * dir.x + p.y * dir.y), far), 0);
+      // (its own bonds' lines, from where they leave the letters)
+      const own = (ways.get(i) ?? []).map((w) => {
+        const from = Math.min(w.len, lettersTo(w.dir));
+        return { p: { x: a.x + w.dir.x * from, y: a.y + w.dir.y * from }, q: { x: a.x + w.dir.x * w.len, y: a.y + w.dir.y * w.len }, order: w.order };
+      });
       const occupied = [...(ways.get(i) ?? []), ...(two?.sides ?? []).map((side) => ({ dir: unit[side], len: ways.get(i)?.[0]?.len ?? 1 }))];
       out.push({
         ...besideVertex(
@@ -3224,16 +3232,13 @@ export function buildTextLabels(
           occupied,
           tail,
           opts,
-          (dir) => {
-            let far = 0;
-            for (const hull of labelHulls(bare, opts.fontPx, set, false)) {
-              for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-            }
-            return far + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x);
-          },
+          (dir) => lettersTo(dir) + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x),
           undefined,
-          // (and off the bonds near it that are none of its own)
-          others.length ? (dir, far) => others.filter((o) => offLine({ x: a.x + dir.x * far, y: a.y + dir.y * far }, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length : undefined,
+          // (and off the lines of its own bonds - one between two metals has up to four -, and off the bonds near it that are none of its own)
+          (dir, far) => {
+            const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
+            return [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
+          },
         ),
         markOf: i,
       });
