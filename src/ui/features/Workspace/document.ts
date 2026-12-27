@@ -1172,7 +1172,9 @@ const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weight ? { 
  * structure the label was a part of. `alone`: the layout of a label
  * bonded to nothing, made already (lib/chem/abbreviationPlace
  * `aloneInput`). `onward`: on the end atom of a chain, the group goes on
- * in the chain's zigzag, whichever way that is (utils/zigzag).
+ * in the chain's zigzag, whichever way that is (utils/zigzag), as one
+ * typed there and one drawn out by the label's menu do; one held as it was
+ * drawn lies as it was drawn.
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D, onward = false): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -1188,9 +1190,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // (bonded to one atom that is bonded to nothing else - one atom itself, not a label for more - laid out as the molecule's end: a
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
+  const laidOut = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone) : a.abbrev ? null : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
   // (one held as it was drawn, as it lies now: turned with its bond out)
-  const typed = group && placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
-  const s = typed ? (onward && all.length === 1 && out ? onInZigzag(typed, { x: a.x - out.x, y: a.y - out.y }, chainBefore(doc.model, out, id)) : typed) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end, all.length ? undefined : alone);
+  const s = !laidOut ? a.abbrev && heldAsItLies(a.abbrev, now) : onward && all.length === 1 && out ? onInZigzag(laidOut, { x: a.x - out.x, y: a.y - out.y }, chainBefore(doc.model, out, id)) : laidOut;
   if (!s || !s.atoms.length) return doc;
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;

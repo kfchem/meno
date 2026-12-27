@@ -91,7 +91,7 @@ describe("a table from Quick Add", () => {
     expect(p.st().guides).toBeNull();
     expect([...p.st().selCaptions]).toEqual([c.id]);
     const edit = p.st().captionEdit!;
-    expect(edit.id).toBe(c.id);
+    expect([edit.id, edit.put]).toEqual([c.id, true]);
     // (up and to the left of its middle: the first of its nine cells)
     expect(edit.press!.at.x).toBeLessThan(c.x);
     expect(edit.press!.at.y).toBeGreaterThan(c.y);

@@ -25,7 +25,7 @@
  * is in (`spiroReading`). Not the dictionary's (lib/chem/abbreviations):
  * an atom labelled 8 on the canvas is no ring.
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, isOwnLabel, readsAsResidue, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { chargeWritten } from "../../../../lib/chem/chargeWritten";
 import { compoundNamed, wordNoFormula, writtenForCompound, writtenSmall } from "../../../../lib/chem/compoundNames";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -35,6 +35,7 @@ import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { hyphened, peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
+import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
@@ -272,7 +273,8 @@ function labelAsGroup(typed: string, label: string): Resolved {
  *
  * A word is no formula (lib/chem/compoundNames): "water" is not W, At and Er,
  * but water, by its name, as any compound the dictionary has is read by its
- * name in any case (`nameTyped`); "nacl" and "meoh", written so, are formulas.
+ * name in any case (`nameTyped`); "nacl" and "meoh", written so, are formulas. A common compound's name (lib/chem/commonCompounds) is that
+ * compound's only where the text is no label of the chemist's own: with an abbreviation Menthol of theirs, menthol is that group.
  *
  * A peptide's line of symbols (Boc-Ala-Gly-OMe: lib/chem/peptideLine) is read
  * after those, and where it is one but a symbol of it is not known, why is
@@ -299,7 +301,7 @@ function asMolecule(typed: string): Resolved {
   const compound = (residue ? null : aloneReading(typed, text)) ?? whole;
   if (compound?.as === "label" && !residue && writtenForCompound(compound.label)) readings.unshift(compound);
   else if (compound) readings.push(compound);
-  const named = compound || residue ? null : nameTyped(typed);
+  const named = compound || residue ? null : nameTyped(typed, isOwnLabel(label));
   if (named) readings.push(named);
   const letter = residueByLetter(text);
   if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));
@@ -325,11 +327,12 @@ function compoundOf(typed: string, label: string, name: string): Reading {
   return { typed, as: "label", label, group, formula: structureFormula(group), name };
 }
 
-/** A compound by its name, or by a label of it, in any case (lib/chem/compoundNames): Water, tetrahydrofuran, tfa; and NACL, a formula of letters alone written all in capitals. Null for any other text. */
-function nameTyped(typed: string): Reading | null {
+/** A compound by its name, or by a label of it, in any case (lib/chem/compoundNames): Water, tetrahydrofuran, tfa; and NACL, a formula of letters alone written all in capitals. Null for any other text, and for a common compound's name that is a label of the chemist's own (`own`). */
+function nameTyped(typed: string, own: boolean): Reading | null {
   const text = typed.normalize("NFKC").trim();
   const named = compoundNamed(text);
   if (named) {
+    if (own && isCommonCompound(named.label)) return null;
     const whole = wholeLabel(typed, named.label) ?? aloneReading(typed, named.label);
     return whole?.as === "label" ? { ...whole, name: named.name } : null;
   }

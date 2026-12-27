@@ -34,6 +34,7 @@ export default function CoordinatesCard({
         return (
           <FoundRow
             name={names[i]}
+            unnamed={s.name || undefined}
             ticked={ticked[i]}
             placeless={placeless(s)}
             onTick={(on) => tick(i, on)}
@@ -41,7 +42,7 @@ export default function CoordinatesCard({
             beside={
               <>
                 <span className="shrink-0 text-gh-gray tabular-nums">{s.atoms.length === 1 ? "1 atom" : `${s.atoms.length} atoms`}</span>
-                <FoundFormula>{formulaOf(s.atoms)}</FoundFormula>
+                <FoundFormula formula={formulaOf(s.atoms)} />
               </>
             }
           >

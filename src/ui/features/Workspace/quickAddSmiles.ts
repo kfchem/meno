@@ -10,6 +10,7 @@ import { plainlyNoSmiles } from "./utils/looksLikeSmiles";
 import { noCompoundSaid, readsAsName } from "./utils/readsAsName";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { formulaNotReadSaid } from "../../../lib/chem/formulaNotRead";
+import { isCommonCompound } from "../../../lib/chem/reagents";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
 
@@ -158,7 +159,8 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * reading: a name such as Glu-urea-Lys may still be looked up.
  *
  * A template's name (`templates`), typed as it was given, is the template first, and what else the text is beside it - never refused,
- * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
+ * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph"),
+ * but before a common compound of that name (lib/chem/commonCompounds): cholesterol, with one named "Cholesterol".
  *
  * A part of an entry (`parts`) comes first where the entry is what the field is aimed at, else last; a text that names one is never refused.
  *
@@ -190,7 +192,10 @@ function drawnReadings(text: string, named: boolean, typed?: GroupTyped, templat
   if (!template) return others;
   // (typed as it was given it is the template: nothing is said of a ring it might have been)
   if (template.exact) return { readings: [template.reading, ...others.readings], group: others.refused ? null : others.group, refused: null };
-  return others.refused ? others : { ...others, readings: [...others.readings, template.reading] };
+  if (others.refused) return others;
+  const compound = others.readings.findIndex((r) => r.as === "label" && isCommonCompound(r.label));
+  const at = compound < 0 ? others.readings.length : compound;
+  return { ...others, readings: [...others.readings.slice(0, at), template.reading, ...others.readings.slice(at)] };
 }
 
 /** `fieldReadings` without the templates: an orbital, by its name, or else the structures the text reads as, by the reader of them. */

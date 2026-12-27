@@ -121,9 +121,9 @@ function rolesDrawn(drawn: Drawn, flat: WriterModel) {
 /**
  * What a drawing written as its one reaction leaves out, each structure by its atoms' ids: drawn neither at the arrow's ends, nor joined to
  * what is, nor over or under it - and that in words; null where nothing is, or where the
- * drawing is written as no reaction.
+ * drawing is written as no reaction. `ahead`: said before it is written.
  */
-export function notInReaction(drawn: Drawn): { atoms: number[]; said: string } | null {
+export function notInReaction(drawn: Drawn, ahead = false): { atoms: number[]; said: string } | null {
   if (notOneReaction(drawn)) return null;
   const roles = rolesDrawn(drawn, forFlatReaders(drawn));
   const written = new Set(Object.values(roles).flat(2));
@@ -133,7 +133,7 @@ export function notInReaction(drawn: Drawn): { atoms: number[]; said: string } |
   const named = left.length > NAMED_MOST ? `${left.length.toLocaleString("en-US")} structures` : structuresNamed(drawn as Model, left);
   return {
     atoms: left.flat(),
-    said: `${named} ${one ? "stands" : "stand"} apart from the arrow and what is beside it, so ${one ? "it was" : "they were"} not written. To take ${one ? "it" : "one"} in, draw a plus sign between it and the structure beside it, or move it nearer.`,
+    said: `${named} ${one ? "stands" : "stand"} apart from the arrow and what is beside it, so ${one ? (ahead ? "it is" : "it was") : ahead ? "they are" : "they were"} not written. To take ${one ? "it" : "one"} in, draw a plus sign between it and the structure beside it, or move it nearer.`,
   };
 }
 

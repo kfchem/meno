@@ -47,6 +47,6 @@ describe("a set read as a table in the column", () => {
     vi.stubGlobal("window", { innerWidth: 1500, addEventListener: () => {}, removeEventListener: () => {} });
     expect(column((store) => store.getState().placeTable(readTable("name,energy (kcal/mol)\na,1.5\n"), { x: 0, y: 0 }, "a.csv")!)).toEqual(["#", "name", "energy (kcal/mol)"]);
     expect(column(run("filter", { molecules: [water], rest: [], holds: "molecules" }))).toEqual(["#", "E (Eh)", "From"]);
-    expect(column(run("check-structures", { molecules: [], rest: [], holds: "structures", drawn: { made: [ethane], rest: [] } }))).toEqual(["#", "structure", "SMILES (drawing)", "state"]);
+    expect(column(run("check-structures", { molecules: [], rest: [], holds: "structures", drawn: { made: [ethane], rest: [] } }))).toEqual(["#", "SMILES (drawing)", "state"]);
   });
 });

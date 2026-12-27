@@ -1034,6 +1034,12 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
     expect(m.listed).toEqual(["Make one structure", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Use as input", "Save as abbreviation…", "Save as template…"]);
   });
 
+  it("of two offers them as a table right under Use as input, in its group; of one, none", () => {
+    const m = onStructure({ ...all, onSelectionAsTable: none }, "2 structures");
+    expect(m.listed.slice(m.listed.indexOf("Use as input"))).toEqual(["Use as input", "Open as a table", "Save as abbreviation…", "Save as template…"]);
+    expect(onStructure({ ...all }).listed).not.toContain("Open as a table");
+  });
+
   it("on the page beside them is the same menu, Paste first - nothing of the page's own", () => {
     const scope = { menu: "structure" as const, thing: "This structure", count: "This structure", more: true, ofKind: "", whole: true };
     const page = menu(target({ selection: "here", drawing: true }), { ...all, scope, canvas: [{ name: "Fit to content", keys: "", run: none }] });

@@ -19,7 +19,8 @@ import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } fro
 import { isHeld, unseenSets } from "./onPage";
 import { emptyAt, setsAside, TO_CHECK } from "./flow";
 import { gapPast } from "./exitNames";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
+import { intoNamed } from "./inputNames";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath, type WireEnds } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -105,16 +106,20 @@ export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
   return s && set.made ? exitStart(s, set.made.exit) : givesAt(set, exit);
 }
 
+/** The sets on the page (`shown`) that the exits of step `by` above its exit `exit` give: what a wire out of that exit passes under (look `WireEnds` `above`). */
+export const givenAbove = <T extends Frame & Pick<WorkflowSet, "made">>(shown: readonly T[], by: Pick<WorkflowStep, "id" | "kind">, exit: string): T[] =>
+  shown.filter((b) => b.made?.step === by.id && exitPlace(by.kind, b.made.exit) < exitPlace(by.kind, exit));
+
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
 export const cardFrameOf = (s: { x: number; y: number; kind: StepKind }): Frame => frameAt(s.x, s.y, CARD_W, cardHighOf(s.kind));
 
 /** A wire as Workflow2D draws it - but for its going past the names beside its card's ports (exitNames `exitWords`), between the card and what stands `gapPast` from it, where nothing is placed -: round its ends, and the sets and cards near it (look `nearWire`) - its whole path, close enough everywhere to stand for it (look `wirePath`). */
-const routed = (p: Pt, q: Pt, e: { from?: Frame; to?: Frame; lead?: number }, round: readonly Frame[]) => wirePath(p, q, e, nearWire(p, q, e, round));
+const routed = (p: Pt, q: Pt, e: WireEnds, round: readonly Frame[]) => wirePath(p, q, e, nearWire(p, q, e, round));
 
 
 type Pt = { x: number; y: number };
-/** What a frame keeps clear of: frames - a card's with its step - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
-type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; lead?: number }[] };
+/** What a frame keeps clear of: frames - a card's with its step, and its own step's questions, which it may stand `beside` - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
+type Taken = { frames: (Frame & { card?: number; beside?: true })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names"> }[] };
 
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
@@ -176,11 +181,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const steps = new Map((doc.steps ?? []).map((s) => [s.id, s]));
   const takes = (s: { x: number; y: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => stepTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
   // (into a card that names its inputs: in level under the name, as Workflow2D draws it)
-  const lead = (s: { id: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => {
-    const inputs = inputsOf(s.kind);
-    const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
-    return name ? { lead: inputLead(name, (doc.wires ?? []).filter((w) => w.to.step === s.id && w.to.port === port).length) } : {};
-  };
+  const lead = (s: WorkflowStep, port: string) => intoNamed(s, port, (id) => (doc.wires ?? []).filter((w) => w.to.step === s.id && w.to.port === id).length);
   // (a set drawn nowhere lies nowhere: held off the page, or an exit's for what its step sets aside, holding nothing - workflow/held)
   const unseen = unseenSets(doc);
   const shown = (doc.sets ?? []).filter((b) => !own(b.id) && !unseen.has(b.id));
@@ -188,7 +189,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const checks = shown.filter((b) => hasChecks(doc, b));
   const round = wiresPass(shown, doc.steps ?? [], undefined, checks);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card || s.id === self?.step ? askedFrame(s) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card ? askedFrame(s) : s.id === self?.step ? askedFrame(s).map((f) => ({ ...f, beside: true as const })) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
@@ -198,9 +199,9 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
     const s = steps.get(w.to.step);
     if (!b || !s) continue;
     const by = b.made ? steps.get(b.made.step) : undefined;
-    if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), ...lead(s, w.to.port) });
+    if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), into: lead(s, w.to.port) });
     else if (by || !own(b.id)) {
-      const e = { from: by ? cardFrameOf(by) : b, to: cardFrameOf(s), ...lead(s, w.to.port) };
+      const e = { ...(by ? { from: cardFrameOf(by), above: givenAbove(shown, by, b.made!.exit) } : { from: b }), to: cardFrameOf(s), ...lead(s, w.to.port) };
       const p = wireStart(steps, b, w.from.exit);
       const q = takes(s, w.to.port);
       points.push(...wirePath(p, q, e, nearWire(p, q, e, round)));
@@ -244,16 +245,17 @@ function inkOf(doc: WorkspaceDocument, own: (id: number) => boolean, along?: { x
  * its own lines, to it from its step and from it to the steps it goes into,
  * cross no card, set or structure's ink but those they meet - nor `f`
  * itself: a wire from it into a step to the left of its right side would
- * turn back over what it holds.
+ * turn back over what it holds. Beside its own step's questions it may stand as near as they reach (askedCard `ASKED_W`, 8 px short of
+ * where it goes): they come under the step's card once its run asks, and it stays beside that card.
  */
 function clearIn(taken: Taken, f: Frame, lines = true): boolean {
   const near = { x0: f.x0 - BETWEEN, x1: f.x1 + BETWEEN, y0: f.y0 - BETWEEN, y1: f.y1 + BETWEEN };
-  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > near.x0 && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
+  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > (t.beside ? f.x0 : near.x0) && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
   if (!lines) return true;
   const over = [...taken.frames, f];
   const crosses = (pts: readonly Pt[], meets: number) => pts.some((p) => over.some((t) => (t as { card?: number }).card !== meets && p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1));
   if (taken.from && crosses(routed(taken.from.at, setTakes(f), { from: taken.from.card, to: f }, taken.round), taken.from.step)) return false;
-  return !taken.to.some((w) => crosses(routed(setGives(f), w.at, { from: f, to: w.card, lead: w.lead }, taken.round), w.step));
+  return !taken.to.some((w) => crosses(routed(setGives(f), w.at, { from: f, to: w.card, ...w.into }, taken.round), w.step));
 }
 
 /**

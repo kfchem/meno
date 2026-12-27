@@ -1,4 +1,5 @@
-import type { ListedSmiles, SmilesList } from "./utils/smilesList";
+import { useState } from "react";
+import { listedAgain, type ListedSmiles, type SmilesList } from "./utils/smilesList";
 import FoundCard, { FoundFormula, FoundNote, FoundRow, useFoundRows } from "./FoundCard";
 
 /** A row's height: its name, and its SMILES under it. */
@@ -20,14 +21,20 @@ export function leftOfList({ heading, left }: Pick<SmilesList, "heading" | "left
 
 /**
  * The structures of a list of SMILES pasted on the page (utils/smilesList), before any is placed: each with its name - to be changed -,
- * its formula and its SMILES, one that does not read unticked with why; those ticked placed as a set, laid out, as one step, or the list put
- * on the page as words (./FoundCard).
+ * its formula and its SMILES, one that does not read unticked with why, its SMILES a field to put it right in - read again as it is typed,
+ * and ticked as it reads; those ticked placed as a set, laid out, as one step, or the list put on the page as words (./FoundCard).
  */
 export default function SmilesListCard({ list, onPlace, onText, onCancel }: { list: SmilesList; onPlace: (chosen: ListedSmiles[]) => void; onText: () => void; onCancel: () => void }) {
-  const { rows } = list;
+  const [rows, setRows] = useState(list.rows);
   // (one that does not read is not ticked, and its tick cannot be put)
   const { ticked, names, tick, rename } = useFoundRows(rows.map((r) => ({ ticked: !r.why, name: r.name })));
-  const chosen = () => rows.flatMap((r, i) => (ticked[i] ? [{ ...r, name: names[i].trim() }] : []));
+  const chosen = () => rows.flatMap((r, i) => (ticked[i] ? [{ ...r, smiles: r.smiles.trim(), name: names[i].trim() }] : []));
+  const retype = (i: number, smiles: string) => {
+    const now = listedAgain(rows[i], smiles);
+    setRows((all) => all.map((r, k) => (k === i ? now : r)));
+    // (ticked as it comes to read, not again where the person took that tick away)
+    if (!now.why !== !rows[i].why) tick(i, !now.why);
+  };
   const unread = rows.filter((r) => r.why).length;
   const said = [...(unread ? [`${unread} of ${rows.length} lines ${unread === 1 ? "does" : "do"} not read as a SMILES.`] : []), ...leftOfList(list)];
   return (
@@ -39,11 +46,26 @@ export default function SmilesListCard({ list, onPlace, onText, onCancel }: { li
       row={(i) => {
         const r = rows[i];
         return (
-          <FoundRow name={names[i]} called={names[i].trim() || r.smiles} ticked={ticked[i]} placeless={!!r.why} onTick={(on) => tick(i, on)} onName={(name) => rename(i, name)} beside={<FoundFormula>{r.formula}</FoundFormula>}>
+          <FoundRow name={names[i]} called={names[i].trim() || r.smiles} ticked={ticked[i]} placeless={!!r.why} onTick={(on) => tick(i, on)} onName={(name) => rename(i, name)} beside={<FoundFormula formula={r.formula} />}>
             <div className="flex gap-2 text-xs">
-              <span className={r.why ? "shrink-0 max-w-[50%] truncate text-gh-gray" : "min-w-0 truncate text-gh-gray"} title={r.smiles}>
-                {r.smiles}
-              </span>
+              {/* (one that did not read as the list came is open to the hand, and stays so once it does) */}
+              {list.rows[i].why ? (
+                <input
+                  className="min-w-0 w-3/5 shrink-0 bg-white rounded px-1 -mx-1 text-gh-black outline-none ring-1 ring-gh-line focus:ring-accel-base placeholder:text-gh-gray truncate"
+                  aria-label="SMILES"
+                  placeholder="SMILES"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  value={r.smiles}
+                  onChange={(e) => retype(i, e.target.value)}
+                />
+              ) : (
+                <span className="min-w-0 truncate text-gh-gray" title={r.smiles}>
+                  {r.smiles}
+                </span>
+              )}
               {r.why && (
                 <span className="min-w-0 truncate text-accel-accent" title={r.why}>
                   {r.why}

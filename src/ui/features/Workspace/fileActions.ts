@@ -39,14 +39,14 @@ import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } fr
 import { forFlatReaders } from "./chem/drawing";
 import { notInReaction, reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
-import { factorFor, mmOfPx, sizedSvg, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
+import { factorFor, mmOfPx, sizedSvg, svgInPoints, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState } from "./store/types";
 import type { Property } from "../../../lib/entry";
-import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordNumber, structureInputOf } from "./workflow/entries";
+import { anewOf, drawnHashesAsked, imaginaryOf, readSinceSaid, recordName, recordNumber, structureInputOf } from "./workflow/entries";
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { sayOfWorkspace } from "../../notices";
@@ -331,10 +331,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const ids = "ids" in r ? new Set(r.ids) : null;
     const one = "model" in r ? r.model : { ...loose, atoms: loose.atoms.filter((a) => ids!.has(a.id)), bonds: loose.bonds.filter((b) => ids!.has(b.a) && ids!.has(b.b)) };
     const number = recordNumber(r.record);
-    // (a structure a step numbered titled with that number; a PDF's compound with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
+    // (a structure with a name of its own - a list pasted gave it - titled with it; one a step numbered, with that number; a PDF's compound with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
     const sources = r.record.sources;
     const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
-    return { own: sources?.length ? compoundTitle(sources) : number == null ? undefined : `${title} ${number}`, as: (title) => writeMolfile(forFlatReaders(one), { title, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n" };
+    return { own: sources?.length ? compoundTitle(sources) : (recordName(r.record) ?? (number == null ? undefined : `${title} ${number}`)), as: (title) => writeMolfile(forFlatReaders(one), { title, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n" };
   });
   const ofOwn = own.map((ids): Written => ({ as: (title) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n" }));
   const all: Written[] = [
@@ -1409,7 +1409,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           if (kind === "svg") await embeddableFacesReady();
           const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            made = kind === "svg" ? await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
+            made = kind === "svg" ? svgInPoints(await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide)) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
@@ -1426,8 +1426,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (a MOL or RXN file - one molfile - cannot hold a set's records: what it holds off the page, said not written)
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
         if (notWritten) sayOfWorkspace({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten }, tabId);
-        // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written)
-        const apart = kind === "rxn" ? notInReaction(seenDrawing(drawn)) : null;
+        // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written - of a part, Export's card has said it)
+        const apart = kind === "rxn" && !part ? notInReaction(seenDrawing(drawn)) : null;
         sayNotIn("Not in the RXN file", apart?.said ?? null, { of: tabId });
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
         if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"), tabId);
