@@ -39,7 +39,7 @@ import { atomCalled, bondedOut, calledIn } from "./bondedOut";
 import { chargeWords } from "./make3d";
 import { offerOrders, type Offer } from "./ordersOffered";
 import { frameBondsOf } from "../utils/molecule3d";
-import { ordersSaid } from "./ordersSaid";
+import { guessedSaid, ordersSaid } from "./ordersSaid";
 
 /** What is asked of the plugin, and how long it may take, in ms. */
 const ORDERS_MS = 30_000;
@@ -249,14 +249,20 @@ export function ordersRefused(e: unknown): { error: string; place?: { at: number
  * a PDB entry; else all of it - estimated from its atoms' distances and
  * shape (lib/chem/ordersFromGeometry), as one undo step. Throws, changing
  * nothing, where they cannot all be told so: they stay unknown, and say so.
+ * Answers with what the chemist is to know of them - where some rest on no
+ * length, as atoms beside them stand where no bond has them (`guessedSaid`)
+ * - null where there is nothing.
  */
-export function estimateOrders(store: EditorStore, id: number, atom: number | null): void {
+export function estimateOrders(store: EditorStore, id: number, atom: number | null): string | null {
   const m = store.getState().molecules3d.find((x) => x.id === id);
   const atoms = m && partOf(m, atom);
   if (!m || !atoms) throw new Error("Point at the ligand whose bond orders these are.");
+  const bonds = bondsAmong(m, atoms);
+  const at = new Map(atoms.map((i, k) => [i, k]));
   const r = ordersFromGeometry(
     atoms.map((i) => m.atoms[i]),
-    bondsAmong(m, atoms),
+    bonds,
+    { held: new Set(bondedOut(m, atoms).flatMap((b) => (metal.has(m.atoms[b.to].el) ? [] : [at.get(b.atom)!]))) },
   );
   if (!r.decided) throw new Error("Some of these bond orders cannot be told from the distances: give them from a SMILES.");
   store.getState().changeMolecule3d("set bond orders", id, (cur) => {
@@ -265,6 +271,9 @@ export function estimateOrders(store: EditorStore, id: number, atom: number | nu
     const { unknownOrders: _was, ...rest } = withOrdersBy(next, atoms, "estimated");
     return left.length ? { ...rest, bondOrders: "unknown", unknownOrders: left } : { ...rest, bondOrders: "estimated" };
   });
+  if (!r.guessed.length) return null;
+  const nameOf = calledIn(m, atoms);
+  return guessedSaid(r.misread.map((k) => { const { a1, a2 } = bonds[k]; const [p, q] = [m.atoms[atoms[a1]], m.atoms[atoms[a2]]]; return { bond: `${nameOf(atoms[a1])}-${nameOf(atoms[a2])}`, length: Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) }; }));
 }
 
 /** Whether a part of a molecule (`atoms`) can be given its bond orders from a SMILES: they are unknown there. */

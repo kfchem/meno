@@ -18,6 +18,7 @@ export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string
   ["H2O", "water"],
   ["Et2O", "diethyl ether", "ether", "ethyl ether"],
   ["NH3", "ammonia"],
+  ["CH4", "methane"],
   ["CHCl3", "chloroform", "trichloromethane"],
   ["CCl4", "carbon tetrachloride", "tetrachloromethane"],
   ["DCM", "methylene chloride"],

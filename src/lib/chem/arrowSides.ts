@@ -3,6 +3,7 @@ import { headArrows, headsInOrder, headsOf, reactionsOf, type HeadReaction, type
 import { onCycle, type Cycle } from "./cycle";
 import { alike, goesOn, LIKE, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
 import { arrowEnds, arrowPoints, betweenStructures, inReadingOrder, reactionMeant, reactionRoles, wordsLine, type SchemePlus } from "./reactionScheme";
+import { SALT_APART_BONDS, saltsByNearest } from "./salts";
 
 /**
  * Which structures of a page stand at an arrow's two sides (docs/ATOM-MAPPING.md, *Beside the page's other arrows*): one reading, of where
@@ -57,13 +58,11 @@ const SALT_BONDS = 1;
 const CLOSE_BONDS = 1.5;
 /** How near its counter-ion over an arrow an ion past the arrow's end stands, to be drawn beside it: in bonds. */
 const BESIDE_BONDS = 3;
-/** So many pairs of ions near each other are paired otherwise than by the nearest, where that leaves ions over: a row's, not a page's. */
-const PAIRS_TRIED = 24;
 
 type Pt = { x: number; y: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 const boxAround = (of: readonly Box[]): Box => ({ x0: Math.min(...of.map((b) => b.x0)), y0: Math.min(...of.map((b) => b.y0)), x1: Math.max(...of.map((b) => b.x1)), y1: Math.max(...of.map((b) => b.y1)) });
-const gap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x0 - p.x1, p.x0 - q.x1), Math.max(0, q.y0 - p.y1, p.y0 - q.y1));
+export const gap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x0 - p.x1, p.x0 - q.x1), Math.max(0, q.y0 - p.y1, p.y0 - q.y1));
 /** Whether two structures stand near enough for one to stand on from the other (`SIDE_GAP_BONDS`). */
 const beside = (p: Box, q: Box) => {
   const near = SIDE_GAP_BONDS * NOMINAL_BOND_LENGTH;
@@ -197,7 +196,7 @@ function structuresBoxed(model: Model): { all: Placed[]; charges: number[]; clos
 }
 
 /** Whether arrow `b` stands between two places: one before its tail, the other past its point, and its middle between them. */
-function standsBetween(b: Arrow, p: Box, q: Box): boolean {
+export function standsBetween(b: Arrow, p: Box, q: Box): boolean {
   const by = BETWEEN_BONDS * NOMINAL_BOND_LENGTH;
   if (!(b.x > Math.min(p.x0, q.x0) - by && b.x < Math.max(p.x1, q.x1) + by && b.y > Math.min(p.y0, q.y0) - by && b.y < Math.max(p.y1, q.y1) + by)) return false;
   const near = NOMINAL_BOND_LENGTH / 100;
@@ -206,7 +205,7 @@ function standsBetween(b: Arrow, p: Box, q: Box): boolean {
 }
 
 /** Whether a "+" stands between two of the `structures`: on the line from the middle of one to the other's, near both or midway between them (`midway`: how far from it, in bonds), and none of the rest nearer it on either side. */
-function plusJoins(p: Box, q: Box, pluses: readonly Plus[], structures: readonly { box: Box }[], midway = MIDWAY_BONDS): boolean {
+export function plusJoins(p: Box, q: Box, pluses: readonly Plus[], structures: readonly { box: Box }[], midway = MIDWAY_BONDS): boolean {
   const [c, d] = [middleOf(p), middleOf(q)];
   const [dx, dy] = [d.x - c.x, d.y - c.y];
   const len2 = dx * dx + dy * dy;
@@ -892,25 +891,8 @@ class ArrowSides {
     const canBe = may ?? this.ofOneSalt ?? (() => true);
     const pairs = charged.flatMap((s, i) => charged.slice(i + 1).flatMap((t) => (charge([s]) * charge([t]) < 0 && canBe(s, t) ? [{ s, t, off: gap(s.box, t.box) }] : [])));
     const arrows = arrow ? this.others(arrow) : this.arrows;
-    const near = pairs.filter(({ s, t, off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH && !plusJoins(s.box, t.box, this.pluses, this.page().all) && !arrows.some((b) => standsBetween(b, s.box, t.box))).sort((p, q) => p.off - q.off);
-    const read = (by: typeof near) => {
-      const salt = new Map(of.map((s) => [s, [s]]));
-      for (const { s, t } of by) {
-        const [p, q] = [salt.get(s)!, salt.get(t)!];
-        if (p === q || !(charge(p) * charge(q) < 0)) continue;
-        const both = [...p, ...q];
-        for (const k of both) salt.set(k, both);
-      }
-      const salts = [...new Set(salt.values())].flatMap((ions) => (charge(ions) === 0 ? [ions] : ions.map((s) => [s])));
-      return { salts, over: salts.filter((ions) => charge(ions)).length };
-    };
-    let best = read(near);
-    for (let by = near; best.over && by.length <= PAIRS_TRIED; ) {
-      const other = by.map((p) => by.filter((q) => q !== p)).map((without) => ({ without, ...read(without) })).filter(({ over }) => over < best.over).sort((p, q) => p.over - q.over)[0];
-      if (!other) break;
-      [best, by] = [other, other.without];
-    }
-    return best.salts;
+    const near = pairs.filter(({ s, t, off }) => off < SALT_APART_BONDS * NOMINAL_BOND_LENGTH && !plusJoins(s.box, t.box, this.pluses, this.page().all) && !arrows.some((b) => standsBetween(b, s.box, t.box))).sort((p, q) => p.off - q.off);
+    return saltsByNearest(of, charge, near);
   }
 
   /**

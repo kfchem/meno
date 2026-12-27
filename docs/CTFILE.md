@@ -611,7 +611,8 @@ Schwartz, Stryker; Grubbs I to III, Hoveyda–Grubbs I and II, Schrock,
 Wilkinson, Vaska, Crabtree, PEPPSI-IPr, Jacobsen, Karstedt and Krische's
 π-allyliridium C,O-benzoate; ferrocene), organocatalysts and chiral reagents (proline,
 MacMillan's, Hayashi–Jørgensen, CBS, Shi's ketone), solvents (DMF, DMSO,
-NMP, DCM, dioxane, toluene ...) and named reagents (Burgess, Martin's
+NMP, DCM, dioxane, toluene ...), the plain alkanes to icosane (methane by its
+formula, CH4) and named reagents (Burgess, Martin's
 sulfurane, Lawesson's, Bestmann–Ohira, TBAF) and platinum's drugs
 (cisplatin, carboplatin, oxaliplatin; transplatin beside them). Where a
 name says which donors lie across a metal - cisplatin's chlorides side by

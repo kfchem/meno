@@ -44,6 +44,20 @@ export function ordersSaid(r: ToSay, name: Name, called: string, out: Round["out
   return said.length ? ["The bond orders are given.", ...said.map(capital)].join(" ") : null;
 }
 
+/** At most so many bonds by their names; more are counted. */
+const MOST_NAMED = 3;
+
+/**
+ * What the chemist is to know of bond orders estimated from distances where some rest on none: the bonds that are longer or shorter than
+ * any bond of their two atoms (`off`), by name and length.
+ */
+export function guessedSaid(off: readonly { bond: string; length: number }[]): string {
+  const more = off.length - MOST_NAMED;
+  const named = off.slice(0, more > 0 ? MOST_NAMED : undefined).map((x) => `${x.bond} (${x.length.toFixed(2)} Å)`);
+  const one = off.length === 1;
+  return `${listed([...named, ...(more > 0 ? [`${more} more`] : [])])} ${one ? "is" : "are"} too long or too short for a bond, so the bond orders beside ${one ? "it" : "them"} are a guess. Check them, or undo and give them from a SMILES.`;
+}
+
 const lengthOf: Record<Told, string> = { 1: "the length of a single bond", 1.5: "a length between a single and a double bond's", 2: "the length of a double bond", 3: "the length of a triple bond" };
 const orderOf: Record<Told, string> = { 1: "a single one", 1.5: "an aromatic one", 2: "a double one", 3: "a triple one" };
 const bondsOf: Record<Told, string> = { 1: "single bonds", 1.5: "aromatic bonds", 2: "double bonds", 3: "triple bonds" };

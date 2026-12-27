@@ -7,6 +7,7 @@ import { barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars,
 import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
 import type { PageView } from "../pageGl/PagePlaced";
 import { PAGE_PX } from "../utils/pageScale";
+import { framesChipAt } from "../utils/molecule3d";
 
 /** How long a single geometry's chip stays once its molecule is let go - time to reach it - in milliseconds. */
 const LINGER_MS = 400;
@@ -44,6 +45,7 @@ export function useFramesChip({
   onLowest,
   onOpened,
   raised: raisedFrom,
+  setFoot,
   namedElsewhere = false,
 }: {
   chipKey: string;
@@ -60,6 +62,8 @@ export function useFramesChip({
   onOpened?: (opened: boolean) => void;
   /** Its molecule is taking it back up after it shut: it stays over the rest till then. */
   raised?: boolean;
+  /** The foot of the set it goes clear of as it is opened, where its molecule is in one (utils/molecule3d `framesChipAt`): the room it has is the room there. */
+  setFoot?: number;
   /** Its name said by another chip now, beside its colour - a structure's, superposed: a single geometry's is seen only while its molecule is pointed at, and only with more than its name to say. */
   namedElsewhere?: boolean;
 }): {
@@ -192,7 +196,7 @@ export function useFramesChip({
     raised,
     seen: shown,
   };
-  // (the room round it as it opens, which it keeps till it is shut: it stays by its molecule as the view moves)
+  // (the room round where it opens, which it keeps till it is shut: it stays by its molecule as the view moves)
   const room = useRef<{ under: number; over: number } | null>(null);
   if (!opened && !(read.grown > 0)) room.current = null;
   if (room.current) state.room = room.current;
@@ -200,7 +204,10 @@ export function useFramesChip({
   // (where it was last drawn: its bars and slider, for what a pointer over them or a drag along them is at)
   const last = useRef<LiveDrawn | null>(null);
   const draw = (at: { x: number; y: number }, view: PageView) => {
-    if (opened && !room.current && view.seen) state.room = room.current = { under: at.y - view.seen.y0, over: view.seen.y1 - at.y };
+    if (opened && !room.current && view.seen) {
+      const goes = framesChipAt(at.y, setFoot);
+      state.room = room.current = { under: goes - view.seen.y0, over: view.seen.y1 - goes };
+    }
     return (last.current = liveChip(state, at, view));
   };
   const barsFrame = (x: number) => {

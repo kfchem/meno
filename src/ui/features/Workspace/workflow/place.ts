@@ -18,6 +18,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
 import { emptyAt, setsAside, TO_CHECK } from "./flow";
+import { gapPast } from "./exitNames";
 import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
@@ -35,9 +36,10 @@ export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({
  * set not made yet. `self`: the set it is, where it was made before, and
  * what goes with it.
  */
-export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; y: number }, exit: string, width: number, height: number, self?: Self): Frame {
+export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; y: number; kind?: StepKind }, exit: string, width: number, height: number, self?: Self): Frame {
   // (half a card at a time, down to below all that is on the page)
-  return placeBelow(doc, step.x + CARD_W + GAP, step.y, width, height, { ...self, step: step.id, exit });
+  const kind = step.kind ?? doc.steps?.find((s) => s.id === step.id)?.kind;
+  return placeBelow(doc, step.x + CARD_W + (kind ? gapPast(kind, exit) : GAP), step.y, width, height, { ...self, step: step.id, exit });
 }
 
 /**
@@ -106,7 +108,7 @@ export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
 export const cardFrameOf = (s: { x: number; y: number; kind: StepKind }): Frame => frameAt(s.x, s.y, CARD_W, cardHighOf(s.kind));
 
-/** A wire as Workflow2D draws it: round its ends, and the sets and cards near it (look `nearWire`) - its whole path, close enough everywhere to stand for it (look `wirePath`). */
+/** A wire as Workflow2D draws it - but for its going past the names beside its card's ports (exitNames `exitWords`), between the card and what stands `gapPast` from it, where nothing is placed -: round its ends, and the sets and cards near it (look `nearWire`) - its whole path, close enough everywhere to stand for it (look `wirePath`). */
 const routed = (p: Pt, q: Pt, e: { from?: Frame; to?: Frame; lead?: number }, round: readonly Frame[]) => wirePath(p, q, e, nearWire(p, q, e, round));
 
 
@@ -417,7 +419,7 @@ export function selfOfWire(doc: WorkspaceDocument, from: { set: number }): Self 
  * there is no such card.
  */
 export function columnWidth(doc: WorkspaceDocument, step: { id: number; x: number; y: number; kind: StepKind }): number {
-  const x = step.x + CARD_W + GAP;
+  const x = step.x + CARD_W + gapPast(step.kind);
   const next = (doc.steps ?? []).filter((s) => s.id !== step.id && s.x > step.x && s.y - cardHighOf(s.kind) < step.y && s.y > step.y - cardHighOf(step.kind)).map((s) => s.x);
   return next.length ? Math.min(...next) - BETWEEN - x : Infinity;
 }

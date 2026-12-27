@@ -167,7 +167,45 @@ export const VALUE_SLACK_PX = 3;
 export const VALUE_OFF_PX = 3;
 
 /** A measurement's value on the screen: its point (`o`), its half size, the way off it it goes where it must (a distance's square to its line, an angle's out from its atoms), and where it stood last about its point, if it has been placed. */
-export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout; /** The half width of a stick its point is on, on the screen: it stands beside that, never on it. */ stick?: number };
+export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout; /** The stick its point is on, where it is on one: it stands beside that, never on it. */ stick?: StickUnder };
+
+/** A forming bond's stick as a value on its middle keeps clear of it, on the screen: its half width, the balls of its two atoms, and what else of the molecule is about it - the other atoms' balls, their bonds' middles. */
+export type StickUnder = { r: number; ends: readonly [Ball, Ball]; others: readonly Ball[] };
+export type Ball = { x: number; y: number; r: number };
+
+/** How many half heights further off a value goes from its stick where one before it stands on either side. */
+const STICK_FARTHER = 4;
+
+/** How far a box is from a ball on the screen: less than nothing where it lies over it. */
+const boxToBall = (box: LabelBox, b: Ball) => Math.hypot(Math.max(Math.abs(b.x - box.x) - box.hx, 0), Math.max(Math.abs(b.y - box.y) - box.hy, 0)) - b.r;
+
+/**
+ * Where a value may stand beside the stick `v` is on: square to it, either
+ * side, its box clear of the whole stick - not of its middle alone - by
+ * `off`, and of the balls at its two ends; the side with more room about
+ * it first - the farther from the nearest of the molecule's other atoms -
+ * the side it stood on while the other has no more by `slack`.
+ */
+function besideSpots(v: ValueAt, { r, ends, others }: StickUnder, off: number, slack: number): SpotAbout[] {
+  const way = Math.atan2(v.way.y, v.way.x);
+  const sides = [way, way + Math.PI].map((a) => {
+    const u = { x: Math.cos(a), y: Math.sin(a) };
+    const box = (t: number): LabelBox => ({ x: v.o.x + u.x * t, y: v.o.y + u.y * t, hx: v.half.x, hy: v.half.y });
+    const least = r + off + Math.abs(u.x) * v.half.x + Math.abs(u.y) * v.half.y;
+    let [lo, hi] = [least, least + Math.max(ends[0].r, ends[1].r, 0)];
+    const clear = (t: number) => ends.every((b) => boxToBall(box(t), b) >= 0);
+    if (clear(lo)) hi = lo;
+    for (let i = 0; i < 30 && hi > lo; i++) {
+      const mid = (lo + hi) / 2;
+      if (clear(mid)) hi = mid;
+      else lo = mid;
+    }
+    const stood = v.was && v.was.r > 0 && Math.cos(v.was.a - a) > 0;
+    return { a, r: hi, room: others.reduce((least, b) => Math.min(least, boxToBall(box(hi), b)), Infinity), stood };
+  });
+  const [one, two] = sides[1].stood ? [sides[1], sides[0]] : sides;
+  return (two.room > one.room + (one.stood ? slack : 0) ? [two, one] : [one, two]).map(({ a, r }) => ({ a, r }));
+}
 
 /**
  * Where the measurements' values are to stand about their points, in
@@ -175,7 +213,9 @@ export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: numbe
  * running into one before it by no more than VALUE_SLACK_PX; one moved off
  * it stays where it is while that is clear, and goes back once its point is
  * clear by VALUE_SLACK_PX; else off it, the way it goes, clear of them
- * (labelSpot). Two close together, the view turning slowly, keep their
+ * (labelSpot). One on a forming bond's stick is always beside it, on the
+ * side with more room (besideSpots) unless one before it is there. Two
+ * close together, the view turning slowly, keep their
  * places rather than trade them frame by frame. All on the screen, `page`
  * screen pixels to a page pixel: the values and how far apart they keep
  * scaled with the page alike.
@@ -194,13 +234,14 @@ export function valueSpots(values: readonly ValueAt[], page = 1): SpotAbout[] {
     const home: SpotAbout = { a: v.was?.a ?? Math.atan2(v.way.y, v.way.x), r: 0 };
     const off = v.was && v.was.r > 0;
     let goal: SpotAbout;
-    const beside = v.stick ? labelSpot(v.o, v.stick + VALUE_OFF_PX * page, v.half, v.way, [], placed) : null;
-    if (beside) goal = { a: Math.atan2(beside.y - v.o.y, beside.x - v.o.x), r: Math.hypot(beside.x - v.o.x, beside.y - v.o.y) };
-    else if (off && into(boxAt(v, home)) < -slack) goal = home;
-    else if (off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
-    else if (!off && into(boxAt(v, home)) <= slack) goal = home;
+    const besides = v.stick ? besideSpots(v, v.stick, VALUE_OFF_PX * page, slack) : [];
+    const beside = besides.find((s) => into(boxAt(v, s)) <= slack);
+    if (beside) goal = beside;
+    else if (!v.stick && off && into(boxAt(v, home)) < -slack) goal = home;
+    else if (!v.stick && off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
+    else if (!v.stick && !off && into(boxAt(v, home)) <= slack) goal = home;
     else {
-      const spot = labelSpot(v.o, VALUE_OFF_PX * page, v.half, v.way, [], placed);
+      const spot = labelSpot(v.o, (v.stick?.r ?? 0) + VALUE_OFF_PX * page, v.half, v.way, [], placed, v.stick ? [{ a: v.stick.ends[0], b: v.stick.ends[1], r: v.stick.r }] : [], v.stick ? STICK_FARTHER : 1);
       goal = { a: Math.atan2(spot.y - v.o.y, spot.x - v.o.x), r: Math.hypot(spot.x - v.o.x, spot.y - v.o.y) };
     }
     placed.push(boxAt(v, goal));

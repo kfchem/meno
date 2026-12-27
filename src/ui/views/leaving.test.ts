@@ -11,6 +11,7 @@ import { saverOf, setSaver } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../features/Workspace/document";
 import { storeOf } from "../features/Workspace/store";
+import { setUnsent } from "../features/Workspace/conversation/unsent";
 import { setRunning } from "../features/Workspace/workflow/model";
 import { leavingOf, questionKey, type Leave, type LeavingAsked } from "./leaving";
 
@@ -84,6 +85,8 @@ function windowOf(tabs: Record<string, string[]>) {
     logs: (id: string, text: string) => docOf(id).amend((d) => ({ ...d, texts: [{ id: 7, name: "Optimise log", text, of: { step: 1 } }] }) as never, { unsaved: true }),
     /** A conversation on tab `id`'s page scrolled: no change to be saved. */
     scrolls: (id: string) => docOf(id).amend((d) => ({ ...d, conversations: [{ id: 5, said: [], scrolled: {} }] }) as never),
+    /** A message typed in the box of a conversation on tab `id`'s page, and not sent. */
+    types: (id: string, words: string, box: "card" | "column" = "card") => setUnsent(storeOf(docOf(id)), 5, box, words),
     draws: (id: string) => docOf(id).edit("draw", (d) => ({ ...d, captions: [...(d.captions ?? []), {}] }) as never),
     /** The jobs tab `id`'s step has from now on: one that ended is gone from it, one begun is there. */
     runs: (id: string, ...jobs: string[]) => docOf(id).amend((d) => setRunning(d, 1, jobs.length ? ({ at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j, entries: [] })) } as never) : undefined), { unsaved: true }),
@@ -308,9 +311,11 @@ describe("closing the window while a workspace is being saved", () => {
     await settle();
     expect([w.front(), w.seen.said]).toEqual(["Route", []]);
     await w.saving("Route");
-    w.leaving.closing.asked();
+    // (its tab closed at once, not waited for: *Close now*)
     w.leaving.closeTab("Route");
+    await aWhile();
     w.asked()!.onDiscard();
+    w.leaving.closing.asked();
     await settle();
     await w.saves.Route[1].end("fails");
     await settle();
@@ -545,6 +550,7 @@ describe("closing a tab", () => {
     await w.saving("Other");
     expect(w.leaving.lastAsWritten("Route")).toBe(false);
     w.leaving.closeTab("Other");
+    await aWhile();
     w.asked()!.onDiscard();
     await settle();
     expect(w.seen.closed).toEqual(["Other"]);
@@ -559,5 +565,185 @@ describe("closing a tab", () => {
     await w.saves.Other[0].end();
     await settle();
     expect(app.told).toEqual(["left: none"]);
+  });
+});
+
+describe("closing a tab while it is saved", () => {
+  /** Two tabs, Route's changes being saved, and that tab closed. */
+  const closedAsSaved = async () => {
+    const w = windowOf({ Route: ["r1"], Other: [] });
+    w.draws("Route");
+    await w.saving("Route");
+    w.leaving.closeTab("Route");
+    return w;
+  };
+
+  it("asks nothing and closes once it is saved, its jobs going on; what takes long is shown", async () => {
+    const w = await closedAsSaved();
+    expect([w.seen.shown, w.seen.closed]).toEqual([null, []]);
+    await aWhile();
+    expect(w.asked()).toMatchObject({ title: 'Closing once "Route.meno" is saved', message: "Its tab closes by itself as soon as it is saved. Close it now, and the save goes on, but nothing says so if it fails: the changes are lost then.", discardLabel: "Close now" });
+    // (closed again by its key: the same wait)
+    w.leaving.closeTab("Route");
+    await w.saves.Route[0].end();
+    await settle();
+    expect([w.seen.closed, w.seen.shown, app.told, w.seen.said]).toEqual([["Route"], null, [], ['A job of "Route.meno" goes on. Open it again to see what it gives.']]);
+  });
+
+  it("stays open where that is called off", async () => {
+    const w = await closedAsSaved();
+    await aWhile();
+    w.asked()!.onCancel();
+    await w.saves.Route[0].end();
+    await aWhile();
+    expect([w.seen.closed, w.seen.shown]).toEqual([[], null]);
+  });
+
+  it("asks where the save fails, saying so, and brings the tab in front where its save asks something", async () => {
+    const w = await closedAsSaved();
+    w.select("Other");
+    await w.saves.Route[0].end("fails");
+    await settle();
+    expect([w.seen.closed, w.front(), w.asked()!.message]).toEqual([[], "Route", "It was not saved. Closing it throws its changes away, and stops the job it is running - saved first, it goes on."]);
+    w.asked()!.onCancel();
+    await w.saving("Route");
+    w.leaving.closeTab("Route");
+    w.select("Other");
+    let answer!: (a: string) => void;
+    void w.saves.Route[1].asks(new Promise<string>((a) => (answer = a)));
+    await settle();
+    expect([w.front(), w.seen.shown]).toEqual(["Route", null]);
+    answer("all");
+    await w.saves.Route[1].end();
+    await settle();
+    expect(w.seen.closed).toEqual([]);
+  });
+
+  it("asks about what was changed while it waited, that alone", async () => {
+    const w = await closedAsSaved();
+    w.draws("Route");
+    await w.saves.Route[0].end();
+    await settle();
+    expect(w.asked()!.message).toMatch(/^What was changed in it since its save began has not been saved\./);
+    expect(w.seen.closed).toEqual([]);
+  });
+
+  it("asks at once about what was changed since the save began; let go of, closes once that save is written - and asks again where it is not", async () => {
+    for (const how of ["saved", "fails"] as const) {
+      const w = windowOf({ Route: [], Other: [] });
+      w.draws("Route");
+      await w.saving("Route");
+      w.draws("Route");
+      w.leaving.closeTab("Route");
+      expect(w.asked()!.message).toBe("What was changed in it since its save began has not been saved. Closing it throws that away.");
+      w.asked()!.onDiscard();
+      await settle();
+      expect(w.seen.closed, how).toEqual([]);
+      await w.saves.Route[0].end(how);
+      await settle();
+      expect([w.seen.closed, w.asked()?.message], how).toEqual(how === "saved" ? [["Route"], undefined] : [[], "It was not saved. Closing it throws its changes away."]);
+    }
+  });
+
+  it("is seen to by the window's closing, where that is asked for meanwhile", async () => {
+    const w = await closedAsSaved();
+    w.leaving.closing.asked();
+    await w.saves.Route[0].end();
+    await settle();
+    expect([w.seen.closed, app.told]).toEqual([[], ["left: none"]]);
+  });
+});
+
+describe("a message typed and not sent", () => {
+  it("is asked about as its tab closes, that alone where all else is saved: the jobs go on", async () => {
+    const w = windowOf({ Route: ["r1"], Other: [] });
+    w.scrolls("Route");
+    w.types("Route", "Which of these is the most stable?");
+    expect(w.leaving.anyUnsent()).toBe(true);
+    w.leaving.closeTab("Route");
+    expect(w.asked()).toMatchObject({ title: 'Close "Route.meno"?', message: "A message not sent is lost.", discardLabel: "Close anyway", onSave: undefined });
+    w.asked()!.onCancel();
+    expect(w.seen.closed).toEqual([]);
+    w.leaving.closeTab("Route");
+    w.asked()!.onDiscard();
+    await settle();
+    expect([w.seen.closed, app.told, w.seen.said.length]).toEqual([["Route"], [], 1]);
+  });
+
+  it("is none of blanks alone, none once it is sent, and none of a conversation that is gone", () => {
+    const w = windowOf({ Blank: [], Sent: [], Gone: [], Left: [] });
+    for (const id of ["Blank", "Sent"]) w.scrolls(id);
+    w.types("Blank", "  \n ");
+    w.types("Sent", "Is it aromatic?");
+    w.types("Sent", "");
+    w.types("Gone", "Is it aromatic?");
+    expect(w.leaving.anyUnsent()).toBe(false);
+    for (const id of ["Blank", "Sent", "Gone"]) w.leaving.closeTab(id);
+    expect([w.seen.closed, w.seen.shown]).toEqual([["Blank", "Sent", "Gone"], null]);
+  });
+
+  it("is said with the changes, and is not asked about again once these are saved - unless more was typed", async () => {
+    for (const more of [false, true]) {
+      const w = windowOf({ Route: [], Other: [] });
+      w.scrolls("Route");
+      w.draws("Route");
+      w.types("Route", "one");
+      w.types("Route", "two", "column");
+      w.leaving.closeTab("Route");
+      expect(w.asked()!.message).toBe("Its changes have not been saved. Closing it throws them away. 2 messages not sent are lost.");
+      w.asked()!.onSave!();
+      await settle();
+      if (more) w.types("Route", "one more");
+      await w.saves.Route[0].end();
+      await settle();
+      expect([w.seen.closed, w.asked()?.message]).toEqual(more ? [[], "2 messages not sent are lost."] : [["Route"], undefined]);
+    }
+  });
+
+  it("is asked about as the window closes, by itself or with what else would go; saved first, that is saved, and it goes", async () => {
+    const w = windowOf({ Route: ["r1"], Other: [] });
+    w.scrolls("Route");
+    w.types("Route", "Which is it?");
+    w.leaving.closing.asked();
+    expect(w.asked()).toMatchObject({ title: "Close Meno?", message: "A message not sent is lost.", discardLabel: "Close anyway", onSave: undefined });
+    w.asked()!.onDiscard();
+    await settle();
+    // (all of Route's is saved: its job goes on)
+    expect(app.told).toEqual(["left: discarded"]);
+    app.told.length = 0;
+    w.draws("Other");
+    w.leaving.closing.asked();
+    expect(w.asked()!.message).toBe("Some tabs have changes that have not been saved. Closing the window throws them away. A message not sent is lost.");
+    w.asked()!.onSave!();
+    await settle();
+    expect(w.saves.Route).toEqual([]);
+    await w.saves.Other[0].end();
+    await settle();
+    expect(app.told).toEqual(["left: saved"]);
+  });
+
+  it("keeps the changes of a tab being saved all the same, where that save fails, or asks something, after the message was let go of", async () => {
+    for (const how of ["fails", "asks"] as const) {
+      app.told.length = 0;
+      const w = windowOf({ Route: [] });
+      w.scrolls("Route");
+      w.types("Route", "Which is it?");
+      w.draws("Route");
+      await w.saving("Route");
+      w.leaving.closing.asked();
+      expect(w.asked()!.message).toBe("A message not sent is lost. Route.meno is still being saved: Meno closes once it is.");
+      w.asked()!.onDiscard();
+      if (how === "fails") await w.saves.Route[0].end("fails");
+      else {
+        let answer!: (a: string) => void;
+        void w.saves.Route[0].asks(new Promise<string>((a) => (answer = a)));
+        await settle();
+        expect(app.told).toEqual(["left: unsaved"]);
+        answer("cancel");
+        await w.saves.Route[0].end("cancelled");
+      }
+      await settle();
+      expect(app.told, how).toEqual(["left: unsaved"]);
+    }
   });
 });

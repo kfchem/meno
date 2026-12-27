@@ -278,6 +278,22 @@ describe("the dictionary's names", () => {
     expect(shape((r as { group: Parameters<typeof shape>[0] }).group)).toEqual(shape((drawn as { group: Parameters<typeof shape>[0] }).group));
   });
 
+  it("the plain alkanes, methane to icosane, are had by name, each its chain; icosane by its other name too", async () => {
+    const names = "methane ethane propane butane pentane hexane heptane octane nonane decane undecane dodecane tridecane tetradecane pentadecane hexadecane heptadecane octadecane nonadecane icosane eicosane".split(" ");
+    for (const [i, name] of names.entries()) {
+      const n = Math.min(i + 1, 20);
+      const [r] = resolve(name, "molecule").readings;
+      expect(r, name).toMatchObject({ as: "label", formula: `C${n > 1 ? n : ""}H${2 * n + 2}` });
+      const { atoms, bonds } = (r as { group: { atoms: { el: string }[]; bonds: { a1: number; a2: number; order: number }[] } }).group;
+      // (a chain: every carbon with one neighbour or two, and none left out)
+      const degrees = atoms.map((_, k) => bonds.filter((b) => b.a1 === k || b.a2 === k).length).sort();
+      expect([name, atoms.every((a) => a.el === "C"), degrees]).toEqual([name, true, n === 1 ? [0] : [1, 1, ...Array<number>(n - 2).fill(2)]]);
+    }
+    expect([await typed("Butane"), await pasted("butane"), await pasted("methane")]).toEqual(["C4H10", "4 atoms", "1 atoms"]);
+    // (a word such a name ends, no compound of the dictionary's, is none still)
+    for (const word of ["isobutane", "cyclooctane", "bromoethane", "urethane"]) expect(compoundNamed(word), word).toBeNull();
+  });
+
   it("each draw what their label does", () => {
     for (const [label, ...names] of COMPOUND_NAMES)
       for (const name of names) {

@@ -1349,7 +1349,26 @@ they hang from.
   acid came down past its double bond and up again two bonds on, back onto
   the old line: three bends where there is one. So it is one step and no
   other bend, wherever the double bond is (`fattyAcidStep.test.ts`); two
-  with one carbon between step out and back (linoleic acid). A triple bond runs straight, and so
+  with one carbon between step out and back (linoleic acid). **A chain with
+  something on it is one chain** (`mainChain.ts`): the longest chain of an
+  open carbon skeleton lies level, in its zigzag, and a methyl, an OH, a
+  C=O, an ethyl stands on it, wherever it is - phytanic acid,
+  12-hydroxystearic acid, sorbitol; an acid at its right end, its C=O
+  straight up, as on the same chain with nothing on it. It runs on through a
+  branch point where what branches off is no more, in atoms, than the chain
+  has on its shorter side of there. Read as two chains that end at the
+  branch, its halves were laid side by side, as a lipid's two chains are,
+  the whole an upside-down V with its acid pointing down. A cis double bond
+  on it is a step as above, what hangs past the step moved with it
+  (ricinoleic acid), and a cyclopropane on it stands on the chain, a corner
+  up or down, the chain level either side (lactobacillic acid); one on a
+  chain with double bonds too is left as it was. Nor is it one chain where
+  a ceramide's or a glyceride's two lie side by side, or where a chain
+  hangs on a ring by its end, as a prostaglandin's. Three chains as long as
+  each other on one carbon (trioctylmethanol) have no main one. And two
+  halves alike of eight heavy atoms or more are drawn as each other's mirror
+  image all the same (*Symmetry made plain*, above): squalane, a shallow V
+  about its middle bond. A triple bond runs straight, and so
   do two double bonds on an atom bonded to nothing else that they leave with
   no lone pair - its valence electrons, less its charge, less the four the
   two double bonds take, none: two places about it and no lone pair, linear
@@ -1904,9 +1923,10 @@ made after could put an H that was clear into something (`squareUp` in
     one laid level by bending the chain counts as no more up - and which
     is the canonical order's; where an acid's and a ketone's cannot both
     be (levulinic acid, 2-oxoglutaric acid), the acid's is up and the
-    ketone's down, the acid's never laid level for it. An acid with no
-    such C=O on its chain - a fatty acid, folded or not - is drawn as
-    before. (A peptide's C end is the one exception: below.) Only a C=O is
+    ketone's down, the acid's never laid level for it. So too the acid's on
+    a chain of eight carbons or more with anything on it and no ring beside
+    it. An acid with nothing on its chain - a fatty acid, folded or not - is
+    drawn as before. (A peptide's C end is the one exception: below.) Only a C=O is
     counted so: a C=N, a C=C or an S=O branch goes where the rest puts it;
   - peptides from N-terminus to C-terminus, left to right, as their
     sequences are written - the N end left of the C end, however the ends

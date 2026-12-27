@@ -63,7 +63,8 @@ const SAME: [string, () => [Model, Model]][] = [
   ["a sugar flat and as a chair", () => ((s) => [drawnFromSmiles(s, "flat"), drawnFromSmiles(s, "chairs")])("OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O")],
   ["a meso compound from its other end", () => [of("O[C@H](C)[C@@H](C)O"), of("C[C@@H](O)[C@H](O)C")]],
   ["the other Kekule form of azulene, its ring of ten", () => ((m) => [m, { ...m, bonds: m.bonds.map((b) => (azuleneRim(m, b) ? { ...b, order: b.order === 2 ? 1 : 2 } : b)) as Bond[] }])(of("Cc1ccc2cccccc12"))],
-  ["a salt's two parts apart", () => ((m) => [m, atoms(m, (a) => (a.el === "Na" ? { ...a, x: a.x + 5 } : a))])(of("CC(=O)[O-].[Na+]"))],
+  // (still as near as a salt's ions stand: farther off they are two structures, lib/chem/salts)
+  ["a salt's two parts apart", () => ((m) => [m, atoms(m, (a) => (a.el === "Na" ? { ...a, x: a.x + 2 } : a))])(of("CC(=O)[O-].[Na+]"))],
   ["turned", () => ((m) => [m, turned(m, 37)])(of("C[C@H](O)/C=C/c1ccccc1"))],
   ["moved", () => ((m) => [m, moved(m)])(of("C[C@H](O)/C=C/c1ccccc1"))],
   ["restyled: a colour, a label's side", () => ((m) => [m, atoms(m, (a) => ({ ...a, color: "#c00", labelSide: "left" }) as Atom)])(of("C[C@H](O)CC"))],

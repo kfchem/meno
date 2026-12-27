@@ -435,7 +435,7 @@ describe("a plugin's step on structures drawn", () => {
   });
 
   it("gives a lone ion as drawn - a block of its own, never none, with no hydrogens a reader would add", async () => {
-    // (methylammonium and two chlorides drawn beside it: each a structure of the set, each given as its block -
+    // (methylammonium, a chloride and a sodium too far from one another to be a salt: each a structure of the set, each given as its block -
     //  a chloride before none, read as a structure with no atoms)
     const doc = createWorkspaceDocument();
     doc.edit("draw", (d) => ({
@@ -444,8 +444,8 @@ describe("a plugin's step on structures drawn", () => {
         atoms: [
           { id: 1, el: "C", x: -400, y: 0, r: 0.9 },
           { id: 2, el: "N", x: -398.5, y: 0, r: 0.9, charge: 1 },
-          { id: 3, el: "Cl", x: -396, y: 0, r: 0.9, charge: -1 },
-          { id: 4, el: "Na", x: -380, y: 0, r: 0.9, charge: 1 },
+          { id: 3, el: "Cl", x: -300, y: 0, r: 0.9, charge: -1 },
+          { id: 4, el: "Na", x: -200, y: 0, r: 0.9, charge: 1 },
         ],
         bonds: [{ id: 5, a: 1, b: 2, order: 1 }],
       },

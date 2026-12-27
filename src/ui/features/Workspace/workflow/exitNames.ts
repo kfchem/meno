@@ -10,7 +10,7 @@ import type { Box } from "../pageGl/shapes";
 import { textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
 import { exitsOf } from "./kinds";
-import { CARD_W, GAP, portDown, PX } from "./look";
+import { CARD_W, GAP, portDown, PX, WORD_TURN, type WireEnds } from "./look";
 
 /** How far out from the card's side a name begins, as an input's (StepCard), and how large its letters are, in page px. */
 export const EXIT_NAME_OUT = 8;
@@ -104,15 +104,32 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
 export const NAME_CLEAR = { side: 2, over: 6, under: 4.5 } as const;
 
 /**
- * What lies under each name, over the wires: a box of the page's own colour as long as its letters. The wire from the port above that turns
- * down to a set put below or beside runs through where the name stands, whichever way it goes; it is let go for the name's height and is
- * whole again past it, and the name is read.
+ * What lies under each name, over the wires: a box of the page's own colour as long as its letters. The wires of its own card go past it
+ * (`exitWords`); one that cannot - what it goes into dragged up against the name - and any other wire that crosses there is let go for
+ * the name's height and is whole again past it, and the name is read.
  */
 export function nameBacks(names: readonly PageText[]): Box[] {
   return names.map((t) => {
     const w = textWidth(t.text, t.sizePx);
     return { kind: "box", key: `back:${t.key}`, x0: t.x - NAME_CLEAR.side * PX, x1: t.x + (w + NAME_CLEAR.side) * PX, y0: t.y - NAME_CLEAR.under * PX, y1: t.y + NAME_CLEAR.over * PX, radiusPx: 0, fill: COLORS.background, fillAlpha: 1 };
   });
+}
+
+/** The room each step's exits' names take beside its card (`nameBacks`), by step: what no wire leaving it runs through (look `WireEnds` `words`). */
+export function exitWords(names: readonly PageText[]): Map<number, NonNullable<WireEnds["words"]>> {
+  const of = new Map<number, Box[]>();
+  nameBacks(names).forEach((back, i) => {
+    const step = Number(names[i].key.split(":")[1]);
+    of.set(step, [...(of.get(step) ?? []), back]);
+  });
+  return of;
+}
+
+/** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`). */
+export function gapPast(kind: WorkflowStep["kind"], exit?: string): number {
+  const exits = exitsOf(kind);
+  const under = exits.slice(Math.max(0, exits.findIndex((x) => x.id === exit)) + 1);
+  return Math.max(GAP, ...under.map((x) => (EXIT_NAME_OUT + textWidth(x.name, EXIT_NAME_PX) + NAME_CLEAR.side) * PX + WORD_TURN));
 }
 
 /**

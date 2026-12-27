@@ -708,7 +708,12 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   - A search that takes no draws is asked once, as before. So is one
     whose conformers come back with no energies: there is nothing to
     tell a new low one by. A *Conformers* step on molecules in 3D, run
-    as jobs, asks each once with its own count, and says so.
+    as jobs, asks each once with its own count, and says so; its card
+    asks for no window, first round or most of it (`askedOnce`), and says
+    under *As many as the molecule needs* what that is before it runs.
+    What comes in decides, as soon as anything does (workflow/flow
+    `searchesSolids`): the values the step holds are kept for structures
+    drawn wired into it later.
   - Each stereoisomer is asked for alone, in rounds of its own.
 - **No rule of the plugin's leaves a conformer out.** A program that makes
   conformers may hold some torsions one way as it makes them: RDKit's

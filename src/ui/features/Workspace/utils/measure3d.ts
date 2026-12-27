@@ -9,7 +9,7 @@ import { COLORS } from "../../../theme/colors";
 import { partedValues, VALUE_CHIP, valueAt, valueChipSize, valuesPlaced, VALUES_APART_PX } from "../pageGl/valueChip";
 import { pagePx } from "../pageGl/units";
 import type { Carried3D, Molecule3D } from "../store/types";
-import { frameOf, heightOf, isForming, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
+import { bondsAt, drawnBonds, frameOf, heightOf, isForming, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM, type Ball, type StickUnder } from "./molecule3d";
 import { PAGE_PX } from "./pageScale";
 import { seenAt, type Eye } from "./page";
 
@@ -139,8 +139,25 @@ export function measureMarks(places: ArrayLike<number>, atoms: number[], forming
   return { lines, dashed: false, fan, label: centre.clone().addScaledVector(middle, radius * 1.6) };
 }
 
-/** How far from its point a measurement's value has a stick of radius `r` to stand clear of: a distance's along a forming bond, that bond's; else none. */
-export const besideStick = (m: Pick<Molecule3D, "forming">, atoms: readonly number[], r: number): number => (atoms.length === 2 && isForming(m, atoms[0], atoms[1]) ? r : 0);
+/**
+ * The stick a measurement's value has to stand beside: a distance's along a
+ * forming bond, that bond's, `r` its half width on the screen; else none.
+ * With what of the molecule is about it, by which the value takes the side
+ * with more room: each atom's ball (`ball`, null for one not drawn), and
+ * the middle of each of `bonds`, as thick.
+ */
+export function besideStick(m: Pick<Molecule3D, "forming" | "atoms">, atoms: readonly number[], r: number, ball: (i: number) => Ball | null, bonds: readonly { a1: number; a2: number }[]): StickUnder | null {
+  if (!(r > 0) || atoms.length !== 2 || !isForming(m, atoms[0], atoms[1])) return null;
+  const balls = m.atoms.map((_, i) => ball(i));
+  const ends = [balls[atoms[0]], balls[atoms[1]]] as const;
+  if (!ends[0] || !ends[1]) return null;
+  const others = balls.filter((b, i): b is Ball => !!b && !atoms.includes(i));
+  for (const { a1, a2 } of bonds) {
+    const [a, b] = [balls[a1], balls[a2]];
+    if (a && b && !(atoms.includes(a1) && atoms.includes(a2))) others.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r });
+  }
+  return { r, ends: [ends[0], ends[1]], others };
+}
 
 /** A line from `a` to `b` (world units) cut into a distance's dashes, each as its two ends. */
 export function dashesOf(a: THREE.Vector3, b: THREE.Vector3): [THREE.Vector3, THREE.Vector3][] {
@@ -207,6 +224,7 @@ export function measurePictureMarks(m: Carried3D, style: Style3D, eye?: Eye): Me
   const hidden = solid.unseen[look];
   // (the screen's way round: y down)
   const down = (p: { x: number; y: number }) => ({ x: p.x, y: -p.y });
+  const ball = (i: number) => (hidden[i] ? null : { ...down(seen(at(places, i))), r: solid.radii[look][i] * mag });
   const made = measures
     .filter((x) => x.atoms.length >= 2 && x.atoms.every((i) => i >= 0 && i < n && !hidden[i]))
     .map((x) => {
@@ -227,7 +245,7 @@ export function measurePictureMarks(m: Carried3D, style: Style3D, eye?: Eye): Me
         color: COLORS.highlight,
         chip: { w: pagePx(w), h: pagePx(h) },
       };
-      return { mark, own: x.atoms.map((i) => down(seen(at(places, i)))), stick: besideStick(m, x.atoms, bondRadiusOf(style[look]) * WORLD_PER_ANGSTROM * mag) };
+      return { mark, own: x.atoms.map((i) => down(seen(at(places, i)))), stick: besideStick(m, x.atoms, bondRadiusOf(style[look]) * WORLD_PER_ANGSTROM * mag, ball, drawnBonds(m, bondsAt(m, frameOf(solid, m.frame)))) };
     });
   const placed = valuesPlaced(made.map(({ mark, own, stick }) => valueAt(down(mark.label), own, mark.text, PAGE_PX, undefined, stick)), PAGE_PX);
   return made.map(({ mark }, k) => ({ ...mark, label: down(placed[k].at) }));

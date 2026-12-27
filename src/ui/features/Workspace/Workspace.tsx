@@ -80,6 +80,7 @@ import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereo
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
+import { leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
@@ -1901,7 +1902,8 @@ function WorkspaceContent({
               onEstimateOrders: () => {
                 setChemError(null);
                 try {
-                  estimateOrders(store, menuMolecule.id, menuAtom3d);
+                  const said = estimateOrders(store, menuMolecule.id, menuAtom3d);
+                  if (said) sayAboutMolecule(said, menuMolecule.id);
                 } catch (e: unknown) {
                   sayAboutMolecule(e instanceof Error ? e.message : String(e), menuMolecule.id);
                 }
@@ -2752,7 +2754,11 @@ function WorkspaceContent({
               const state = store.getState();
               return skeletonsWritten(carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id)), marked);
             }}
-            said={(id) => (id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : [])}
+            said={(id) => [
+              // (what is chosen and has no room in this kind of file first; then what the file does not say of what it holds)
+              ...leftOutOfFileSaid(exporting.writers.find((w) => w.id === id)!, exporting.part.part),
+              ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
+            ]}
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
@@ -2764,7 +2770,7 @@ function WorkspaceContent({
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
-              void files.exportAs(writer, options, molecules, exporting.part.part);
+              void files.exportAs(writer, options, molecules, saidOnCard(writer, exporting.part.part));
             }}
           />
         )}

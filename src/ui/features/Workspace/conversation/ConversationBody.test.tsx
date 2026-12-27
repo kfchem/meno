@@ -7,8 +7,9 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { createWorkspaceDocument } from "../document";
-import { EditorProvider } from "../store";
+import { EditorProvider, madeStoreOf } from "../store";
 import ConversationBody, { Reply } from "./ConversationBody";
+import { setUnsent, unsentOf } from "./unsent";
 import type { Conversation, Said } from "./types";
 
 // (every fold open: what is below its line is written too)
@@ -102,5 +103,24 @@ describe("a reply in the column", () => {
     const table = (coming: boolean) => renderToString(<Reply text={"| A  | 10 |\n| B"} coming={coming} />);
     expect(table(true)).toContain('<div class="overflow-x-auto whitespace-pre font-mono text-xs leading-5">| A  | 10 |\n| B</div>');
     expect(table(false)).not.toContain("font-mono");
+  });
+});
+
+describe("the column's box", () => {
+  it("has the words typed in it and not sent, kept by the page's store: there again as the column comes back, and asked about as the page closes", () => {
+    const doc = createWorkspaceDocument();
+    const html = () =>
+      renderToString(
+        <EditorProvider tabId="body-tab" document={doc}>
+          <ConversationBody conversation={conversation} />
+        </EditorProvider>,
+      );
+    expect(html()).toMatch(/<textarea[^>]*><\/textarea>/);
+    const store = madeStoreOf(doc)!;
+    setUnsent(store, 1, "column", "Which is the ylide?");
+    setUnsent(store, 1, "card", "another");
+    expect(html()).toMatch(/<textarea[^>]*>Which is the ylide\?<\/textarea>/);
+    expect(unsentOf(store, [conversation])).toEqual(["another", "Which is the ylide?"]);
+    expect(unsentOf(store, [])).toEqual([]);
   });
 });

@@ -45,6 +45,24 @@ pub(crate) fn library_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pdfium").join(system)
 }
 
+/// White, as paper is, on the last column and the last row of a part drawn
+/// (`w` pixels wide, RGBA) where nothing was painted: a page rarely comes to
+/// a whole number of pixels, and the picture is as large as holds all of it,
+/// while PDFium paints it to the nearest whole number - a pixel short, of a
+/// page that ends in the first half of its last one. Left as they were,
+/// those pixels are black with nothing of it seen, and drawn as a dark line
+/// at the page's foot or its right side.
+fn paper_to_the_edge(rgba: &mut [u8], w: usize) {
+    let white = |p: &mut [u8]| {
+        if p[3] == 0 {
+            p.fill(255);
+        }
+    };
+    let last = rgba.len().saturating_sub(w * 4);
+    rgba[last..].chunks_exact_mut(4).for_each(white);
+    rgba.chunks_exact_mut(w * 4).for_each(|row| white(&mut row[(w - 1) * 4..]));
+}
+
 /// Whether a letter is set in a bold face: its font's weight 600 or more
 /// (semibold and heavier), as the font says it - or, where it says none, or
 /// may say it wrong (pdfium-render's note, of built-in fonts), its font's
@@ -366,7 +384,8 @@ fn answer(docs: &mut HashMap<String, PdfDocument<'static>>, pdfium: &'static Pdf
                 .set_clear_color(PdfColor::WHITE)
                 .render_annotations(true);
             page.render_into_bitmap_with_config(&mut bm, &cfg).map_err(|e| e.to_string())?;
-            let rgba = bm.as_raw_bytes();
+            let mut rgba = bm.as_raw_bytes();
+            paper_to_the_edge(&mut rgba, w as usize);
             let drawn_ms = ms(t);
             let packed = ask["packed"].as_bool().unwrap_or(false);
             let bytes = if packed { png_of(&rgba, w as u32, h as u32)? } else { rgba };
@@ -1699,6 +1718,48 @@ mod tests {
         }
         drop(docs);
         let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn a_page_is_white_to_the_last_pixel_of_its_picture() {
+        let Ok(bindings) = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&library_dir())) else {
+            eprintln!("PDFium is not here: node scripts/fetch-pdfium.mjs");
+            return;
+        };
+        let pdfium: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
+        let cache = std::env::temp_dir().join(format!("meno-pdf-edge-{}", std::process::id()));
+        std::fs::create_dir_all(&cache).unwrap();
+        let sha = "e".repeat(64);
+        std::fs::write(cache.join(format!("{sha}.pdf")), linked_pdf()).unwrap();
+        let mut docs = HashMap::new();
+        // (595 by 842 points: at 360 pixels wide, as its small picture is, 509.4 tall - and at 1.01, 600.95 by 850.4; at 1.0002, 595.1 by
+        //  842.2, both short; the parts of a page drawn in parts end alike)
+        for (scale, part, size) in [
+            (360.0 / 595.0, json!({}), (360, 510)),
+            (1.01, json!({}), (601, 851)),
+            (1.0002, json!({}), (596, 843)),
+            (1.0002, json!({"x": 512, "y": 512, "w": 512, "h": 512}), (84, 331)),
+        ] {
+            let mut ask = json!({"op": "render", "sha": sha, "page": 2, "scale": scale});
+            ask.as_object_mut().unwrap().extend(part.as_object().unwrap().clone());
+            let (head, rgba) = answer(&mut docs, pdfium, &cache, &ask).unwrap();
+            let (w, h) = (head["w"].as_u64().unwrap() as usize, head["h"].as_u64().unwrap() as usize);
+            assert_eq!((w, h), size);
+            let at = |x: usize, y: usize| <[u8; 4]>::try_from(&rgba[(y * w + x) * 4..][..4]).unwrap();
+            assert!((0..w).all(|x| at(x, h - 1) == [255; 4]), "the foot at {scale}");
+            assert!((0..h).all(|y| at(w - 1, y) == [255; 4]), "the right side at {scale}");
+        }
+        drop(docs);
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn only_what_was_not_painted_is_made_paper() {
+        // (three by three: ink stays at the last row and column, and nothing within is touched)
+        let (ink, none, paper) = ([10, 20, 30, 255], [0; 4], [255; 4]);
+        let mut rgba = [ink, ink, none, none, ink, ink, ink, none, none].concat();
+        paper_to_the_edge(&mut rgba, 3);
+        assert_eq!(rgba, [ink, ink, paper, none, ink, ink, ink, paper, paper].concat());
     }
 
     #[test]

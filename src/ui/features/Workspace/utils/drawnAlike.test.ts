@@ -227,6 +227,81 @@ describe("a group written by its label, or drawn out of it", () => {
   });
 });
 
+describe("a double bond and a charge changed over between two ends on one atom", () => {
+  /** `m` with the charge and the double bond of `ends`, on one atom, changed over; and with an N's =O and O- both double, the N of five bonds. */
+  const changedOver = (m: Model, [double, single]: [number, number]): Model => ({
+    atoms: m.atoms.map((a) => (a.id === double ? { ...a, charge: -1 } : a.id === single ? { ...a, charge: undefined } : a)),
+    bonds: m.bonds.map((b) => ([b.a, b.b].includes(double) ? { ...b, order: 1 as const } : [b.a, b.b].includes(single) ? { ...b, order: 2 as const } : b)),
+  });
+  const uncharged = (m: Model, n: number, o: number): Model => ({
+    atoms: m.atoms.map((a) => (a.id === n || a.id === o ? { ...a, charge: undefined } : a)),
+    bonds: m.bonds.map((b) => ([b.a, b.b].includes(n) && [b.a, b.b].includes(o) ? { ...b, order: 2 as const } : b)),
+  });
+  const said = (was: Model, now: Model) => {
+    expect(structureText(now, allOf(now))).not.toBe(structureText(was, allOf(was)));
+    return [linked(was, now), linked(now, was)];
+  };
+
+  it("is its molecule's still: a nitro group's O, a carboxylate's, a sulfonate's, a nitrate's, a dithiocarboxylate's S", () => {
+    for (const [smiles, ends] of [
+      ["O=[N+]([O-])C1=CC=C(C)C=C1", [1, 3]],
+      ["CC(=O)[O-]", [3, 4]],
+      ["CS(=O)(=O)[O-]", [3, 5]],
+      ["O=[N+]([O-])OC", [1, 3]],
+      ["CC(=S)[S-]", [3, 4]],
+    ] as const) {
+      const was = drawnFromSmiles(smiles);
+      expect(said(was, changedOver(was, [...ends])), smiles).toEqual(["live", "live"]);
+    }
+  });
+
+  it("is its molecule's still with the N of five bonds: a nitro group's N(=O)=O, a pyridine N-oxide's and a trimethylamine oxide's N=O, an H drawn elsewhere or not", () => {
+    for (const [smiles, n, o] of [["O=[N+]([O-])C1=CC=C(C)C=C1", 2, 3], ["[O-][N+]1=CC=CC=C1", 2, 1], ["C[N+](C)(C)[O-]", 2, 5]] as const) {
+      const was = drawnFromSmiles(smiles);
+      expect(said(was, uncharged(was, n, o)), smiles).toEqual(["live", "live"]);
+    }
+    const was = drawnFromSmiles("O=[N+]([O-])C1=CC=C(C)C=C1");
+    const five = uncharged(was, 2, 3);
+    const h: Model = { atoms: [...five.atoms, { id: 50, el: "H", x: 9, y: 9, r: 0.9 }], bonds: [...five.bonds, { id: 51, a: 5, b: 50, order: 1, stereo: "none" }] };
+    expect(linked(was, h)).toBe("live");
+  });
+
+  it("is so together with the other ways: the ring in its other Kekule form, the group written by its label or drawn out of it, another group written", () => {
+    const was = drawnFromSmiles("O=[N+]([O-])C1=CC=C(C(=O)OC)C=C1");
+    const ring = [4, 5, 6, 7, 12, 13];
+    expect(was.bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b))).toHaveLength(6);
+    const over = changedOver(was, [1, 3]);
+    expect(linked(was, otherKekule(over, ring))).toBe("live");
+    const label = (m: Model) => writtenAsLabels(page(m), [{ at: 2, atoms: [1, 2, 3], label: "NO2" }]);
+    for (const m of [over, uncharged(was, 2, 3)]) {
+      expect(linked(m, label(was).model)).toBe("live");
+      expect(linked(label(was).model, uncharged(expandAbbreviation(label(was), 2).model, 2, expandAbbreviation(label(was), 2).model.atoms.find((a) => a.charge === -1)!.id))).toBe("live");
+      expect(linked(was, writtenAsLabels(page(m), [{ at: 8, atoms: [8, 9, 10, 11], label: "CO2Me" }]).model)).toBe("live");
+    }
+  });
+
+  it("is another's where more than that is another: the charge taken, a C=O and an O- on two atoms, an H moved from one O to the other, an O made S, two atoms' isotopes, a double bond more, two N's with more on them", () => {
+    const acetate = drawnFromSmiles("CC(=O)[O-]");
+    expect(linked(acetate, { ...acetate, atoms: acetate.atoms.map((a) => ({ ...a, charge: undefined })) })).toBe("changed");
+    // (glycolaldehyde's anion: the O- on one carbon, the =O on the next)
+    const enolate = drawnFromSmiles("O=CC[O-]");
+    expect(linked(enolate, changedOver(enolate, [1, 4]))).toBe("changed");
+    const acid = drawnFromSmiles("CC(=O)O");
+    expect(linked(acid, { ...acid, bonds: acid.bonds.map((b) => (b.a === 3 || b.b === 3 ? { ...b, order: 1 as const } : b.a === 4 || b.b === 4 ? { ...b, order: 2 as const } : b)) })).toBe("changed");
+    // (an amidinate's two N's with a methyl on each: its C=N has sides, and which is which is said)
+    const amidinate = drawnFromSmiles("CC(=NC)[N-]C");
+    expect(linked(amidinate, changedOver(amidinate, [3, 5]))).toBe("changed");
+    // (a thioacetate: the charge on O or on S, each its own)
+    const thio = drawnFromSmiles("CC(=O)[S-]");
+    expect(linked(thio, changedOver(thio, [3, 4]))).toBe("changed");
+    const labelled = drawnFromSmiles("CC(=[18O])[O-]");
+    expect(linked(labelled, changedOver(labelled, [3, 4]))).toBe("live");
+    expect(linked(labelled, drawnFromSmiles("CC(=O)[18O-]"))).toBe("changed");
+    const sulfonate = drawnFromSmiles("CS(=O)(=O)[O-]");
+    expect(linked(sulfonate, { ...sulfonate, atoms: sulfonate.atoms.map((a) => (a.id === 3 ? { ...a, charge: -1 } : a)), bonds: sulfonate.bonds.map((b) => (b.a === 3 || b.b === 3 ? { ...b, order: 1 as const } : b)) })).toBe("changed");
+  });
+});
+
 describe("an atom map", () => {
   it("stands while each atom it numbers is drawn: in another Kekule form, not with a group written by its label or a bond another", () => {
     const nitro = drawnFromSmiles("O=[N+]([O-])C1=CC=CC=C1");

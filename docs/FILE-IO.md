@@ -1293,6 +1293,24 @@ How these behave:
     `Large.meno`) are not looked for: nothing tells whose they are. The next
     save of that file takes away those six hours old, as above; else a person
     may.
+- **A tab waits for its save too** (`ui/views/leaving.ts` `closeTab`). A tab
+  closed - its ×, Cmd/Ctrl+W - while all it holds is being saved asks nothing:
+  it closes by itself once it is saved, its jobs going on. Where that takes
+  more than 0.4 s, "Closing once "Large.meno" is saved" says so: *Cancel* keeps
+  it open, *Close now* closes it, the save going on. It is asked about only
+  where there is something to lose: a save that fails ("It was not saved."),
+  or what was changed since the save began, that alone - let go of, the tab
+  still waits for the save itself. A save that asks something keeps the tab,
+  in front, with its question. The window asked to close meanwhile sees to
+  that tab as to the others.
+- **Not closed on a message not sent** (`conversation/unsent.ts`). Words typed in
+  a conversation's box - its card's or the column's - and not sent are in no
+  file. Closing the tab, the window or Meno while there are any asks as for
+  changes not saved, and says it: "A message not sent is lost." - after what is
+  said of changes, or alone where the rest is saved; then there is nothing to
+  save first, the answer is *Close anyway*, and the tab's jobs go on. Blanks
+  alone are no message, nor is what was sent, nor what was typed for a
+  conversation since deleted.
 - **The save keys, from wherever the keys are** (`saveKey.ts`,
   `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
   in every field too. A field typed in on the page - a question's, a set's
@@ -1311,7 +1329,9 @@ How these behave:
     words saved.
   - What its field does not keep on leaving is not put in the workspace: a
     question not sent, a SMILES not given yet, a page's number, a distance or
-    an angle not entered with Enter. It stays in its field.
+    an angle not entered with Enter. It stays in its field. A question not
+    sent is asked about as its page is closed (*Not closed on a message not
+    sent*, above).
   - Nothing is saved while an input method composes a word, while a question
     over the window waits for its answer, while a save asks about the file's
     size (it was asked a second time after *Cancel*), or while a talk is
@@ -1363,6 +1383,15 @@ As this part of step 5 was built (#155, from main beside step 3):
     only where the page holds them.
   - The last choices are remembered in the settings, by role
     (`options`: `export`, `write:sdf`, ...).
+  - **What a kind of file has no room for** of what is chosen is said on the
+    card, in the line it has for that, before anything is written: "Not in the
+    PDB file: a structure drawn and an arrow." (`utils/leftOutOfFile`). A PDB
+    or XYZ file, and a plugin's, holds the molecules in 3D alone; a MOL file
+    the structures drawn; an SD file both, and a structure's own words; an RXN
+    file the reaction. A picture's line names what has no drawing in it, as a
+    print's does (PRESENTING.md) - what is found only as it is made, a picture
+    that cannot be read, is said after it, that alone. An RXN file's
+    structures apart from the arrow are said once it is written, as before.
   - **MOL, SD and RXN files** may be written in V3000. Otherwise they are
     written in V2000, or in V3000 where they need more than V2000 holds,
     as before.

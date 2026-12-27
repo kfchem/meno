@@ -12,7 +12,7 @@ import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/cleanUp";
 import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
-import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property, ReadAnew } from "../../../../lib/entry";
 import type { HeldAnew } from "../utils/valuesReadAnew";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
@@ -163,6 +163,23 @@ export function givesOf(doc: Flow, end: WireEnd, seen: ReadonlySet<number> = new
   return into ? givesOf(doc, into.from, new Set([...seen, step.id])) : null;
 }
 
+/**
+ * Whether a *Conformers* step searches molecules in 3D: what comes into it, as soon as anything does, is that and no structure drawn. It
+ * runs them as jobs, each asked once (store/slices/stepRuns), so that its card asks nothing of rounds (lib/chem/conformersSought
+ * `askedOnce`). Nothing wired in, or a set that holds nothing yet: not known, so not.
+ */
+export function searchesSolids(doc: Flow, step: Pick<WorkflowStep, "id" | "kind">): boolean {
+  if (step.kind !== "conformers") return false;
+  const into = wiresInto(doc, step.id);
+  return (
+    into.length > 0 &&
+    into.every(({ from }) => {
+      const set = findSet(doc, from.set);
+      const gives = givesOf(doc, from);
+      return !!set && (gives === "molecules" || gives === "conformers") && (!!set.made || holdsMolecules(doc, set));
+    })
+  );
+}
 
 /**
  * Whether a wire lands inside a Repeat's frame - into its *Again* or *Done* (workflow/repeat `LANDING`): what its steps give, read by it

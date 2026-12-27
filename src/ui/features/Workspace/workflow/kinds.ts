@@ -1648,6 +1648,15 @@ export function optionsTaking(kind: StepKind, options: readonly Option[], holds:
 /** What a step's line calls an option: its `brief`, else its label without what it says in brackets. */
 export const briefOf = (o: Option) => o.brief ?? o.label.replace(/\s*\([^)]*\)/g, "").trim();
 
+/** An option and its value `v` by name, in few words: what sets one run of a step apart from another ("New conformers within 10 kcal/mol", "Method: GFN2-xTB", "Solvent: off"). */
+export function optionSaid(o: Option, v: string | number | boolean): string {
+  const name = briefOf(o);
+  if (o.type === "switch") return v ? name : `${name}: off`;
+  if (o.type === "number") return typeof v === "number" ? (Number.isFinite(v) ? `${name} ${numberText(v)}${o.unit ? ` ${o.unit}` : ""}` : `${name}: none given`) : `${name} ${v}`;
+  if (o.type === "choice") return `${name}: ${o.choices.find((c) => c.value === v)?.label.split(": ")[0] ?? v}`;
+  return `${name}: ${String(v).trim().replace(/\s*\n\s*/g, "; ") || "none"}`;
+}
+
 /**
  * How a step does its work, in a line: each option that applies (`shownOptions`) - a number by its value with its unit, a
  * switch on by its label, a choice by its name and what is chosen ("Method: GFN2-xTB"), so that two choices alike never
@@ -1655,20 +1664,21 @@ export const briefOf = (o: Option) => o.brief ?? o.label.replace(/\s*\([^)]*\)/g
  * choices with one value said once, the options after it ("Set aside: parts, radicals"), after the rest. One of none, a number
  * that sets nothing (its `unset`), a number not given yet and a `quiet` one that is as it is without being chosen - its
  * default, or what a choice made sets it to (a look's parts) - left out; or as `said` says it (a kind's `how`, where Meno
- * does it).
+ * does it). Those of `apart` are left out: said beside it (runRows).
  */
 export function howOf(
   options: readonly Option[],
   own: Record<string, string | number | boolean> | undefined,
   said?: KindInfo["how"],
   bound?: Bound,
+  apart?: ReadonlySet<string>,
 ): string {
   const values = optionsOf(options, own);
   if (said) return said(values, bound);
   const applying = shownOptions(options, values);
   const unchosen = new Map(applying.map((o): [string, string | number | boolean] => [o.id, o.default]));
   for (const o of applying) if (o.type === "choice") for (const [id, v] of Object.entries(o.choices.find((c) => c.value === values[o.id])?.sets ?? {})) unchosen.set(id, v);
-  const shown = applying.filter((o) => !o.quiet || values[o.id] !== unchosen.get(o.id));
+  const shown = applying.filter((o) => !apart?.has(o.id) && (!o.quiet || values[o.id] !== unchosen.get(o.id)));
   // (each choice's value as said, and how many choices say it)
   const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label.split(": ")[0] ?? String(values[o.id])) : null);
   const alike = new Map<string, Option[]>();

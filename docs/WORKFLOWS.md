@@ -232,7 +232,9 @@ As Meno's own things look (decided: 15), not as the figures here do:
   stays the screen's size. The R and S beside atoms are the drawing's, not
   chips. A frames chip opened by a click (2026-10-24) goes down, eased,
   to half a bond below the foot of the set its molecule is in - over none
-  of the set's other molecules and their chips - and back up as it shuts;
+  of the set's other molecules and their chips - or, with too little of the
+  page in view below there, only as far as keeps it whole in view
+  (docs/WORKSPACE.md, *Frames*) - and back up as it shuts;
   opened, and until it is back, it lies over all else on the page, the
   workflow's ports too, and nothing shows through it (shut, the page
   shows through a little). Its bars are named over them (*Energy above
@@ -283,6 +285,8 @@ pointer does; put back by an undo, they glide back.
 - made, a set holds what lies inside its frame - a structure, a molecule
   in 3D or a picture whose middle is inside it - in the order it lies
   (top to bottom, left to right);
+- the ions of one salt are one member of it, wherever a set is made (*A salt
+  is one structure*, below);
 - dragged into a set the chemist made, a structure or a molecule joins it,
   at its place in that order among the members; dragged wholly out of any
   set - a structure with none of its atoms left inside, a molecule or a
@@ -388,6 +392,43 @@ A set's entries are its members, in their order. A set the chemist makes is a
 **compound set**: each entry a compound of its own, however alike two
 are (*Compound sets and conformer sets*).
 
+**A salt is one structure.** Choline chloride put down as one SMILES, sodium
+acetate, K2CO3 typed as a formula and drawn as its three ions: each is one
+entry of a set, not two or three, and so in all that is read of the set - its
+count, what goes into a step, a table's rows, a file of several records. The
+page keeps no note of what was put down together, so it is read from the
+drawing (`lib/chem/salts`, `chem/saltsDrawn`), by the reading a compound's
+number goes by (EDITOR-2D.md, *Numbering a scheme's compounds*):
+
+- Ions are one salt where their charges come to nothing together and each
+  stands less than five bonds from another of them, with no "+" and no
+  reaction arrow between them. A label's charge counts as its atoms' does
+  (PF6-).
+- A neutral molecule beside a salt is its own structure; so is one ion with
+  nothing of the other sign near it, or whose counter-ion lies outside the
+  set's frame. A zwitterion is one structure already.
+- Two salts side by side are two. Which ion is whose is told by where they
+  stand: those of one salt are the ones nearest one another, taken all
+  together, along the row they are written in.
+- Where that does not tell - Na+, K+, Cl- and Br- one after another in a row,
+  so that NaCl and KBr stand no nearer (by a bond) than KCl and NaBr - none is
+  guessed: each ion stays a structure by itself, and the set's count line says
+  so: "4 ions that could pair in more than one way, each counted alone: move
+  each salt's ions together". Moved apart from the rest, or made one (*Make
+  one structure*), each salt is one entry.
+- What a file gave as one record, drawn on the page (WORKSPACE.md, *Stacks of
+  drawings*), is one entry with every part of it, neutral ones too - a hydrate's
+  water. Of a hydrate or a cocrystal put down as a SMILES the page knows only
+  the drawing, and its neutral parts are entries of their own: *Make one
+  structure* joins them.
+- An ion held to its counter-ion by a drawn hydrogen bond alone stays an entry
+  of its own (CTFILE.md, *Drawing*).
+- In a set already made, an ion drawn or moved beside its counter-ion joins it
+  as one member, and one dragged five bonds away is a member again. A set of an
+  earlier version, whose ions are members each, keeps them so, with what each
+  one's record holds, until one of them is moved up to the other from farther
+  away.
+
 **A set around a drawn reaction** says each structure's part in it
 (`workflow/schemeRoles.ts`). Where the set's frame holds an arrow, each
 structure carries two properties, worked out from the drawing each time it
@@ -432,8 +473,10 @@ arrow in its frame has no properties added and nothing said.
 - A structure of two arrows has no role, said: a scheme of several steps is
   drawn as one drawing for each reaction. A structure on no arrow, in a set
   with an arrow, has none either, said.
-- A salt drawn as its ions is one molecule: each ion carries the role, and the
-  count line counts one ("1 product (2 ions)").
+- A salt drawn as its ions is one structure of the set (*A salt is one
+  structure*, above): it carries one role, and is counted once. Where a set
+  holds its ions as several, each carries the role, and the count line still
+  counts one ("1 product (2 ions)").
 - A number written before a structure ("2 A") is not a coefficient: draw the
   structure twice. An Atom map refuses the unbalanced side, so nothing passes
   silently. Reagents get a role and nothing uses it yet.
@@ -531,7 +574,8 @@ Each structure is read as it is drawn, by Meno alone (`workflow/checkStructures`
 the step's options do not keep sets it aside:
 
 - **Parts.** As many as the canvas tells apart: a counter-ion is a part of its
-  own, a hydrogen bond joins none, and a ring bound to a metal through all its
+  own - choline chloride, one structure of a set, is two parts, and is set aside
+  whole, never an ion of it passed as a compound -, a hydrogen bond joins none, and a ring bound to a metal through all its
   atoms is one with it. A label that writes several ions or molecules is as many
   parts as it writes: K2CO3 is three, TsOH and H2O with a dot between them two.
   In a label alone, what stands on each side of a dot is counted apart and added
@@ -1073,7 +1117,12 @@ again, or by Enter - as a molecule's frames chip opens to its slider
   which is the chemist's own (*The window is the chemist's*) - or *No
   options*;
 - its runs, where it has more than one: each when, and what it said,
-  with *Show* to put its results back on the page (*Results*).
+  with *Show* to put its results back on the page (*Results*); under it
+  how it was set, first what differs from its other runs of the same kind,
+  by name and whole ("New conformers within 10 kcal/mol"), then the rest
+  on one line (workflow/runRows `howEach`). A kind that Meno says in words
+  of its own is said by those, and by what differs too where they begin
+  alike.
 
 The charge and the unpaired electrons are not on the card: each entry's
 are read as Export reads them (`pluginEntry`), and given with it. *Show
@@ -3980,11 +4029,21 @@ own port - 6 px above its wire, nearer it than the port above, so that a
 name never reads as the one beside the other (2026-11-11; it stood half a
 port's step up, between two ports) - between the wire that leaves the
 port level and the line above it, through neither - in the quiet words an
-input's name is in. The wire of the port above that turns down there, to a
-set put below or beside, passes under it: a piece of the page as long and
-as high as its letters lies between them (`nameBacks`), and the wire is
-whole again past it.
+input's name is in.
 
+- **No wire of its own card runs through one** (look `pastWords`; it ran
+  through the name of the exit below its own, and what a step gave read as
+  what failed). A wire that would is level to the end of the name and turns
+  up or down past it, wherever what it goes into lies: beside the card,
+  lower, straight below, to its left. One that meets no name goes as it
+  would without them. Where what it goes into stands close beside the
+  names, it turns in the room there is, 12 px at least (`WORD_TURN`); a
+  step's result is put that much further out where the names under its exit
+  are longer than the usual gap leaves room for (`gapPast`).
+- Dragged nearer than that, and for any other wire that crosses there, the
+  wire passes under the name: a piece of the page as long and as high as its
+  letters lies between them (`nameBacks`), and the wire is whole again past
+  it.
 - **None is cut.** The first is on the lines it needs, each short of where
   its set's frame, or the next step's card, would stand (`GAP` out from the
   card; `nameLines`): broken at its spaces and after a hyphen, and a word

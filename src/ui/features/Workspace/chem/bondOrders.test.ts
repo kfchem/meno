@@ -12,6 +12,7 @@ import { protonated } from "../../../../lib/chem/protonation";
 import { byLengths } from "../../../../testing/byLengths";
 import { addHydrogensAsChosen, protonatedSpecies, protonationOf } from "./protonate";
 import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
+import { guessedSaid } from "./ordersSaid";
 import { offeredWords, takeOffered } from "./ordersOffered";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */
@@ -796,6 +797,58 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     });
     expect(() => estimateOrders(flat.store, flat.molecule().id, null)).toThrow(/cannot be told/);
     expect(flat.molecule().bondOrders).toBe("unknown");
+  });
+});
+
+describe("a ligand's orders estimated where some of its atoms are far from their places", () => {
+  /** Propanoic acid as an entry's ligand, C1 to C2 as near as a C=C, and C2 this far from the acid's carbon. */
+  const propanoic = (far: number, names = ["C1", "C2", "C3", "O1", "O2"]): Omit<Molecule3D, "id"> => ({
+    atoms: [
+      { el: "C", x: 0, y: 0, z: 0 },
+      { el: "C", x: 1.28, y: 0, z: 0 },
+      { el: "C", x: 1.28 + far / 2, y: (far * Math.sqrt(3)) / 2, z: 0 },
+      { el: "O", x: 1.28 + far / 2 + 1.44, y: (far * Math.sqrt(3)) / 2, z: 0 },
+      { el: "O", x: 1.28 + far / 2 - 0.7, y: (far * Math.sqrt(3)) / 2 + 1.2, z: 0 },
+    ],
+    bonds: [[0, 1], [1, 2], [2, 3], [2, 4]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+    at: { x: 0, y: 0 },
+    bondOrders: "unknown",
+    biopolymer: { names, residueOf: [0, 0, 0, 0, 0], residues: [{ name: "PPI", chain: "A", seq: 1, iCode: "", standard: false }], structure: [null] },
+  });
+
+  it("an acid, one C=O and one O that may carry H; what rests on no length said by the bonds that are too long", () => {
+    const { store, molecule } = editor(propanoic(2.3));
+    expect(estimateOrders(store, molecule().id, 0)).toBe("C2-C3 (2.30 Å) is too long or too short for a bond, so the bond orders beside it are a guess. Check them, or undo and give them from a SMILES.");
+    expect(molecule().bonds.map((b) => b.order)).toEqual([1, 1, 1, 2]);
+    expect(protonationOf(molecule(), 0)!.sites.map((s) => s.forms.map((f) => `${f.name}: ${f.where}`))).toEqual([["Carboxylic acid: H on O1", "Carboxylic acid: H on O2", "Carboxylate: no H"]]);
+  });
+
+  it("an acid bonded to a chain by one oxygen is its ester: the C=O is the other, though farther", () => {
+    const m = propanoic(1.52);
+    const o = m.atoms[4];
+    // (a chain of two residues, its first bonded to O2)
+    const chain = [{ el: "C", x: o.x - 0.7, y: o.y + 1.25, z: 0 }, { el: "C", x: o.x - 0.7, y: o.y + 5.05, z: 0 }];
+    const residue = (seq: number) => ({ name: "SER", chain: "A", seq, iCode: "", standard: true });
+    const held = {
+      ...m,
+      atoms: [...m.atoms, ...chain],
+      bonds: [...m.bonds, { a1: 4, a2: 5, order: 1 }],
+      biopolymer: { ...m.biopolymer!, names: [...m.biopolymer!.names, "CA", "CA"], residueOf: [0, 0, 0, 0, 0, 1, 2], residues: [...m.biopolymer!.residues, residue(2), residue(3)], structure: [null, null, null] },
+    };
+    const { store, molecule } = editor(held);
+    estimateOrders(store, molecule().id, 0);
+    expect(molecule().bonds.slice(1).map((b) => b.order)).toEqual([1, 2, 1, 1]);
+  });
+
+  it("said by nothing where every length is a bond's", () => {
+    const { store, molecule } = editor(propanoic(1.52));
+    expect(estimateOrders(store, molecule().id, 0)).toBeNull();
+  });
+
+  it("three bonds by their names, more counted", () => {
+    const off = (n: number) => guessedSaid(Array.from({ length: n }, (_, k) => ({ bond: `C${k}-O${k}`, length: 0.8 + k / 10 })));
+    expect(off(2)).toMatch(/^C0-O0 \(0\.80 Å\) and C1-O1 \(0\.90 Å\) are too long or too short for a bond, so the bond orders beside them are a guess\./);
+    expect(off(5)).toMatch(/^C0-O0 \(0\.80 Å\), C1-O1 \(0\.90 Å\), C2-O2 \(1\.00 Å\) and 2 more are /);
   });
 });
 

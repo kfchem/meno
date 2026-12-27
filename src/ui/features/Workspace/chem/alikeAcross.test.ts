@@ -470,7 +470,8 @@ describe("Alike across the arrow: the skeleton both structures share held where 
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
     expect(alike.said).toBeNull();
-    expect(liesAsBefore(own.model, ids[1], ids[0], 8)).toBe(3);
+    // (each laid out level by itself: its chain falls on the other's, but for the end of the short arm and what hangs from the centre)
+    expect(liesAsBefore(own.model, ids[1], ids[0], 8)).toBe(6);
     expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
     const wedge = (from: number) => pieceOf(alike.model, from).bonds.flatMap((b) => (b.stereo ? [b.stereo] : []));
@@ -554,7 +555,7 @@ describe("Alike across the arrow: the skeleton held whatever else the two struct
     const { plain, model, arrows, ids } = withHydrogens(smiles, n);
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
-    expect(liesAsBefore(own.model, ids[1], ids[0], n)).toBeLessThan(5);
+    expect(liesAsBefore(own.model, ids[1], ids[0], n)).toBeLessThan(held);
     expect(liesAsBefore(alike.model, ids[1], ids[0], n)).toBe(held);
     // (read off the drawings alone, not from what the page keeps of them)
     const drawn = (m: Model) => identityOf({ atoms: m.atoms.map(({ config: _c, ...a }) => a), bonds: m.bonds.map(({ config: _c, ...b }) => b) }, 101);

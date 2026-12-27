@@ -17,6 +17,14 @@
  *   a ring is far more often than not: a phosphole's P and a tellurophene's
  *   Te give it their lone pair as a pyrrole's N and a thiophene's S do.
  *
+ * - **Groups.** Without its hydrogens, some groups say their bonds whatever
+ *   their lengths: a carbon with two oxygens at an end is an acid's, one C=O
+ *   and one C-O (`usualOf`). Which oxygen has the C=O stays the lengths'.
+ *
+ * A length that no bond of its two atoms has is a place that is wrong: it
+ * says nothing of an order, nor do the other lengths and the angles there
+ * (`misplaced`). What is chosen without them is told (`guessed`).
+ *
  * The orders chosen are those, of all an atom's shape allows, that cost
  * least against the lengths, less what aromatic rings bring - a search
  * over each conjugated part. Where no choice gives an atom what its shape
@@ -35,10 +43,14 @@ import { valencesAt } from "./perception/hydrogens";
 export type GeoAtom = { el: string; x: number; y: number; z: number };
 export type GeoBond = { a1: number; a2: number };
 
-/** Each bond's order (one to three) and each atom's formal charge; `decided`, whether every atom was given what its shape asks, `open` the atoms of the conjugated parts where one was not, `tired` those of them the search gave up on. */
-export type GeometryOrders = { orders: number[]; charges: number[]; decided: boolean; open: number[]; tired: number[] };
-/** `hydrogens`: whether every hydrogen is there (else, where any is); `ions`: with its hydrogens, an atom may be an ion's that no neutral compound has - an azolate's N, a thiolate's S, an isocyanide's end carbon, a phosphonium's P; `most`: how many nodes the search may visit for one conjugated part. */
-export type Within = { hydrogens?: boolean; ions?: boolean; most?: number };
+/**
+ * Each bond's order (one to three) and each atom's formal charge; `decided`, whether every atom was given what its shape asks, `open` the
+ * atoms of the conjugated parts where one was not, `tired` those of them the search gave up on; `misread`, the bonds no two such atoms
+ * have the length of, and `guessed`, the bonds that could be double and whose lengths, for those, say nothing.
+ */
+export type GeometryOrders = { orders: number[]; charges: number[]; decided: boolean; open: number[]; tired: number[]; misread: number[]; guessed: number[] };
+/** `hydrogens`: whether every hydrogen is there (else, where any is); `bare`: whether nothing is known of them, so that groups are read by their heavy atoms and wrong lengths left out (else, where `hydrogens` is not); `held`: the atoms bonded to one not given - a ligand's to its chain; `ions`: with its hydrogens, an atom may be an ion's that no neutral compound has - an azolate's N, a thiolate's S, an isocyanide's end carbon, a phosphonium's P; `most`: how many nodes the search may visit for one conjugated part. */
+export type Within = { hydrogens?: boolean; bare?: boolean; held?: ReadonlySet<number>; ions?: boolean; most?: number };
 
 /*
  * The angles, flatness and costs below are a heuristic's weights: no
@@ -67,6 +79,21 @@ const UNMET = 2;
 const SPREAD = 0.5;
 const CHARGED = 0.2;
 const AROMATIC = 0.6;
+
+/** A length that no bond of its two atoms has: shorter by this, in angstroms, than their double bond's radii - their triple's, where they could have one; a P's or an S's bonds to O are short of theirs by nature - or longer than their single bond's. */
+const TOO_SHORT = 0.15;
+const TOO_SHORT_HYPER = 0.25;
+const TOO_LONG = 0.25;
+/** How far out such a length halves what its atoms' places say, in angstroms; and what is left where they say nothing more. */
+const OUT = 0.15;
+const TRUSTED = 0.5;
+/** What a double bond costs where no length speaks for it; and a double bond of an amidine's carbon to another carbon. */
+const PLAIN = 0.5;
+const ENE = 0.5;
+/** An order read of a length with some double bond in it, at least. */
+const SOME_DOUBLE = 1.1;
+/** A bond read as single: `orderFromLength` below this (./skeleton `SINGLE_MOST`, by the same measure). */
+const SINGLE = 1.36;
 
 /** How many nodes the search may visit for one conjugated part before it gives up. */
 const MOST_NODES = 200_000;
@@ -188,6 +215,52 @@ function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, 
   }
 }
 
+/**
+ * What a group of heavy atoms says of its middle atom's bonds (`usualOf`): how many of them are double (`doubles`), to which of its
+ * neighbours (`to`; any, unset), and which others only at a cost (`dear`).
+ */
+type Usual = { doubles: number; to?: ReadonlySet<number>; dear?: true };
+
+/**
+ * The groups whose heavy atoms leave one reading of their bonds, whatever the lengths (docs/WORKSPACE.md, *Estimated from distances*):
+ * two oxygens at an end of a carbon are an acid's, one C=O and one C-O; of a phosphorus with three oxygens or four one is P=O; of a
+ * sulfur with two or three two are S=O (one, of a sulfur with three neighbours); a nitrogen's two are a nitro group's. A carbon between
+ * a nitrogen and an oxygen at an end is an amide's, with two nitrogens an amidine's, with three a guanidine's - but where its shape and
+ * each of its lengths say a saturated carbon (`saturated`: a hemiaminal, an aminal), and, in a ring that may be aromatic (`inRing`),
+ * with its double bond where the ring has it: a lactam and its lactim are both compounds. Null, where the group says nothing.
+ */
+function usualOf(i: number, atoms: readonly GeoAtom[], near: number[][], held: ReadonlySet<number>, inRing: boolean, saturated: () => boolean, plane: () => boolean): Usual | null {
+  const el = atoms[i].el;
+  const n = near[i];
+  if (held.has(i)) return null;
+  const alone = n.filter((k) => atoms[k].el === "O" && near[k].length === 1);
+  const ends = alone.filter((k) => !held.has(k));
+  const os = n.filter((k) => atoms[k].el === "O").length;
+  if (!ends.length && !(el === "C" && n.length === 3)) return null;
+  const to = new Set(ends);
+  if (el === "C") {
+    if (n.length > 3) return null;
+    // (carbon dioxide's two are in a line: its shape's to say)
+    if (alone.length >= 2) return n.length === 3 || !plane() ? { doubles: 1, to } : null;
+    const ns = n.filter((k) => atoms[k].el === "N");
+    if (!ns.length || (n.length === 2 && plane()) || saturated()) return null;
+    if (alone.length && !ends.length) return null;
+    if (ends.length) return inRing ? { doubles: 1 } : { doubles: 1, to };
+    if (n.length < 3 || ns.length < 2) return null;
+    // (a nitrogen with room for it before one that would be charged)
+    const free = ns.filter((k) => near[k].length < 3 && !held.has(k));
+    return inRing ? { doubles: 1 } : { doubles: 1, to: new Set(free.length ? free : ns), dear: true };
+  }
+  if (el === "N") return n.length <= 3 && alone.length >= 2 ? { doubles: 1, to } : null;
+  if (el === "P" || el === "As") return os >= 3 && (n.length === 4 || (n.length === 3 && !(plane() && alone.length > 1))) ? { doubles: 1, to } : null;
+  if (el === "S" || el === "Se") {
+    if (os < 2) return null;
+    if (n.length === 4) return ends.length >= 2 ? { doubles: 2, to } : null;
+    return n.length === 3 && !(plane() && alone.length === 3) ? { doubles: 1, to } : null;
+  }
+  return null;
+}
+
 /** The molecule's rings of three to six atoms, each its atoms in order around it. */
 function smallRings(atoms: readonly GeoAtom[], near: number[][]): number[][] {
   const seen = new Set<string>();
@@ -220,6 +293,8 @@ const isFlat = (atoms: readonly GeoAtom[], r: number[]) =>
 const ANION = new Set(["S", "Se", "Te"]);
 const ONIUM = new Set(["P", "As", "Sb"]);
 
+const NONE: ReadonlySet<number> = new Set();
+
 /** The steps the estimate has taken: each ring entry looked through, each node of the search - counted so that a test can tell work in step with size from work that is not, which time on a busy machine cannot. */
 export const work = { steps: 0 };
 
@@ -228,7 +303,7 @@ export const work = { steps: 0 };
  * places (see above). Bonds to metals stay single; so does every bond of a
  * conjugated part where the estimate is not decided.
  */
-export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], { hydrogens = atoms.some((a) => a.el === "H"), ions = false, most: nodes = MOST_NODES }: Within = {}): GeometryOrders {
+export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], { hydrogens = atoms.some((a) => a.el === "H"), bare = !hydrogens, held = NONE, ions = false, most: nodes = MOST_NODES }: Within = {}): GeometryOrders {
   const counted = (i: number) => inValenceSums.has(atoms[i].el);
   const near: number[][] = atoms.map(() => []);
   bonds.forEach((b) => {
@@ -244,6 +319,34 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
   const range: Range[] = atoms.map((a, i) =>
     counted(i) ? rangeOf(a.el, near[i].map((k) => atoms[k]), a, near[i].filter(terminalHetero).length, hydrogens, !!inSmallRing[i], ions) : { min: 0, max: 0 },
   );
+  // (a ring of five or six with no atom of four neighbours: what its shape and lengths make of it, the whole ring says)
+  const maybeAromatic = new Uint8Array(atoms.length);
+  if (bare) for (const r of allRings) if (r.length >= 5 && r.every((x) => near[x].length <= 3)) for (const x of r) maybeAromatic[x] = 1;
+  const { misread, trust } = bare ? misreadOf(atoms, bonds, near) : { misread: [], trust: null };
+  /** Whether an atom's angles say something: it and its neighbours stand where they may. */
+  const shapely = (i: number) => !trust || (trust[i] >= TRUSTED && near[i].every((k) => trust[k] >= TRUSTED));
+  if (trust)
+    atoms.forEach((a, i) => {
+      if (a.el !== "C" || maybeAromatic[i] || !(range[i].strong || range[i].cost)) return;
+      // (spread as a double bond's, and each of its bonds as long as a single one: spread by something else)
+      const long = !!range[i].cost && near[i].every((k) => (orderFromLength(a.el, atoms[k].el, dist(a, atoms[k])) ?? 1) < SOME_DOUBLE);
+      if (long || !shapely(i)) range[i] = { min: 0, max: 1 };
+    });
+  const usual: (Usual | null)[] = atoms.map(() => null);
+  if (bare) {
+    atoms.forEach((a, i) => {
+      if (!counted(i) || near[i].length < 2) return;
+      const around = near[i].map((k) => atoms[k]);
+      const sum = near[i].length === 3 ? angle(a, around[0], around[1]) + angle(a, around[0], around[2]) + angle(a, around[1], around[2]) : 0;
+      const plane = () => (near[i].length === 2 ? angle(a, around[0], around[1]) >= LINE : sum >= PLANE_SUM);
+      const saturated = () => shapely(i) && (near[i].length === 2 ? angle(a, around[0], around[1]) < TRIGONAL : sum <= PYRAMID_SUM) && around.every((b) => (orderFromLength(a.el, b.el, dist(a, b)) ?? 1) < SINGLE);
+      const u = usualOf(i, atoms, near, held, !!maybeAromatic[i], saturated, plane);
+      if (!u) return;
+      usual[i] = u;
+      range[i] = { min: u.doubles, max: u.doubles, ...(range[i].strong || u.to ? { strong: true } : {}) };
+    });
+  }
+  const guessed = new Set<number>();
   // the bonds that may be more than single, each with what each order costs against its length
   const candidates: Candidate[] = [];
   bonds.forEach((bd, k) => {
@@ -252,7 +355,13 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     if (!counted(a1) || !counted(a2) || a1 === a2 || atoms[a1].el === "H" || atoms[a2].el === "H") return;
     const ra = range[a1];
     const rb = range[a2];
-    const hyper = !!(ra.terminalOnly || rb.terminalOnly);
+    const [ua, ub] = [usual[a1], usual[a2]];
+    const outA = !!ua?.to && !ua.to.has(a2);
+    const outB = !!ub?.to && !ub.to.has(a1);
+    // (a bond the group has single: to an amidine's other carbon only at a cost)
+    if ((outA && !(ua!.dear && atoms[a2].el === "C")) || (outB && !(ub!.dear && atoms[a1].el === "C"))) return;
+    const dear = outA || outB ? ENE : 0;
+    const hyper = !!(ra.terminalOnly || rb.terminalOnly || (ua?.to && !["C", "N"].includes(atoms[a1].el)) || (ub?.to && !["C", "N"].includes(atoms[a2].el)));
     if ((ra.terminalOnly && !terminalHetero(a2)) || (rb.terminalOnly && !terminalHetero(a1))) return;
     const most = Math.min(ra.max, rb.max, hyper ? 1 : 2);
     if (most < 1) return;
@@ -260,7 +369,14 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     // (a sulfonyl's or phosphate's bonds are shorter than the radii say whatever their order: there, the shortest is the double)
     const n = hyper ? null : orderFromLength(atoms[a1].el, atoms[a2].el, d);
     if (!hyper && n == null) return;
-    const costs = Array.from({ length: most + 1 }, (_, e) => (hyper ? (e ? d : 0) : (1 + e - n!) ** 2));
+    // (a length that says nothing: single, where nothing else asks for more - but between two atoms of rings that may be aromatic it is
+    //  one bond of many that say each other's, and is read as it is)
+    const read = trust && !(maybeAromatic[a1] && maybeAromatic[a2]) ? Math.min(trust[a1], trust[a2]) : 1;
+    if (read < TRUSTED && !ua?.to?.has(a2) && !ub?.to?.has(a1)) guessed.add(k);
+    // (of a group's ends both as long as a single bond, the nearer)
+    const nearer = ua?.to || ub?.to ? d / 1000 : 0;
+    const plain = hyper ? 0 : (1 - read) * PLAIN;
+    const costs = Array.from({ length: most + 1 }, (_, e) => (hyper ? (e ? (bare ? d / 4 : d) : 0) : read * (1 + e - n!) ** 2) + e * (plain + dear + nearer));
     candidates.push({ bond: k, a: a1, b: a2, costs });
   });
 
@@ -355,7 +471,32 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     if (charges[other] !== 1 || atoms[other].el !== "N") return;
     if ((a.el === "O" && orders[k] === 1) || (a.el === "N" && orders[k] === 2)) charges[i] = -1;
   });
-  return { orders, charges, decided: !undecided.size, open: [...undecided], tired };
+  return { orders, charges, decided: !undecided.size, open: [...undecided], tired, misread, guessed: [...guessed].sort((p, q) => p - q) };
+}
+
+/**
+ * The bonds of a length no bond of their two atoms has (`TOO_SHORT`, `TOO_LONG`), and how far each atom's place is to be trusted: one
+ * where none of its bonds is such, less the farther one of them is out (`OUT`) - one of its two atoms at least stands where it does not in
+ * the molecule, and none of its lengths or angles says much.
+ */
+function misreadOf(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], near: number[][]): { misread: number[]; trust: Float64Array } {
+  const misread: number[] = [];
+  const trust = new Float64Array(atoms.length).fill(1);
+  bonds.forEach(({ a1, a2 }, k) => {
+    if (!near[a1].includes(a2)) return;
+    const [ra, rb] = [elementOf(atoms[a1].el)?.radii, elementOf(atoms[a2].el)?.radii];
+    if (!ra || !rb || ra[0] == null || rb[0] == null) return;
+    const sum = (n: 0 | 1 | 2) => (ra[n] == null || rb[n] == null ? null : (ra[n]! + rb[n]!) / 100);
+    const mostTwo = (i: number) => ["O", "S", "Se", "Te"].includes(atoms[i].el) && near[i].length > 1;
+    const triple = near[a1].length <= 2 && near[a2].length <= 2 && !mostTwo(a1) && !mostTwo(a2);
+    const hyper = [a1, a2].some((i) => ["P", "S", "As", "Se", "Sb", "Te"].includes(atoms[i].el));
+    const d = dist(atoms[a1], atoms[a2]);
+    const out = Math.max(((triple ? sum(2) : null) ?? sum(1) ?? sum(0)!) - (hyper ? TOO_SHORT_HYPER : TOO_SHORT) - d, d - sum(0)! - TOO_LONG);
+    if (out <= 0) return;
+    misread.push(k);
+    for (const i of [a1, a2]) trust[i] = Math.min(trust[i], 1 / (1 + (out / OUT) ** 2));
+  });
+  return { misread, trust };
 }
 
 type Candidate = { bond: number; a: number; b: number; costs: number[] };

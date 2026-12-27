@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readComponent } from "./ccd";
 import { orderFromLength, ordersFromGeometry, work, type GeoAtom } from "./ordersFromGeometry";
 
 // Molecules as RDKit's ETKDG and MMFF lay them out in 3D, hydrogens taken
@@ -267,5 +269,179 @@ describe("bond orders estimated from where atoms stand", () => {
     expect(small).toBeGreaterThan(0);
     // (eight times the copies: about eight times the steps, not sixty-four)
     expect(large / small).toBeLessThan(10);
+  });
+});
+
+// A middle atom with its neighbours round it, laid out by hand: two or three in its plane 120 degrees apart, or as a tetrahedron's corners.
+type Around = [el: string, length: number];
+const TETRA = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.map((x) => x / Math.sqrt(3)));
+const round = (el: string, around: Around[], shape: "plane" | "corners"): { atoms: GeoAtom[]; bonds: { a1: number; a2: number }[] } => ({
+  atoms: [{ el, x: 0, y: 0, z: 0 }, ...around.map(([e, d], k) => { const v = shape === "plane" ? [Math.cos((k * 2 * Math.PI) / 3), Math.sin((k * 2 * Math.PI) / 3), 0] : TETRA[k]; return { el: e, x: d * v[0], y: d * v[1], z: d * v[2] }; })],
+  bonds: around.map((_, k) => ({ a1: 0, a2: k + 1 })),
+});
+const ordersOf = (m: ReturnType<typeof round>, held?: ReadonlySet<number>) => { const r = ordersFromGeometry(m.atoms, m.bonds, held && { held }); return r.decided ? r.orders : null; };
+
+describe("a group of heavy atoms that has one reading, whatever its lengths", () => {
+  it("two oxygens at an end of a carbon are an acid's: one C=O, to the nearer, and never two C-OH", () => {
+    // (as it should be; both as long as a C-OH, and pyramidal; one far too near and one far too far)
+    for (const [a, b] of [[1.23, 1.32], [1.44, 1.55], [1.43, 1.42], [0.83, 1.8], [1.75, 0.87]])
+      for (const shape of ["plane", "corners"] as const) {
+        const r = ordersOf(round("C", [["C", 1.52], ["O", a], ["O", b]], shape))!;
+        expect(r[0], `${a} ${b} ${shape}`).toBe(1);
+        expect([r[1], r[2]].sort(), `${a} ${b} ${shape}`).toEqual([1, 2]);
+        if (a > 1.2 && b > 1.2) expect(r[a < b ? 1 : 2], `${a} ${b} ${shape}`).toBe(2);
+      }
+  });
+
+  it("nor a C=C in its place: a chain's end C, C, O and O whose C-C reads as double", () => {
+    // (CH3-CH2-COOH with its CH2-C drawn in to 1.30 A)
+    const m = round("C", [["C", 1.3], ["O", 1.42], ["O", 1.4]], "plane");
+    const chain = { atoms: [...m.atoms, { el: "C", x: 2.1, y: 1.3, z: 0 }], bonds: [...m.bonds, { a1: 1, a2: 4 }] };
+    expect(ordersFromGeometry(chain.atoms, chain.bonds).orders).toEqual([1, 1, 2, 1]);
+  });
+
+  it("a nitro group, a phosphate, a phosphonate, a sulfonate, a sulfonamide, a sulfinic acid, an amide, an amidine and a guanidine", () => {
+    // (lengths all as long as a single bond, but for the one that is to be double, a little less so)
+    const cases: [string, ReturnType<typeof round>, number[]][] = [
+      ["nitro", round("N", [["C", 1.48], ["O", 1.45], ["O", 1.4]], "corners"), [1, 1, 2]],
+      ["phosphate", round("P", [["O", 1.9], ["O", 1.92], ["O", 2.0], ["O", 2.1]], "corners"), [2, 1, 1, 1]],
+      ["phosphonate", round("P", [["C", 1.8], ["O", 1.7], ["O", 1.6], ["O", 1.75]], "corners"), [1, 1, 2, 1]],
+      ["phosphonic acid, its H on P", round("P", [["O", 1.6], ["O", 1.55], ["O", 1.62]], "corners"), [1, 2, 1]],
+      ["sulfonate", round("S", [["C", 1.77], ["O", 1.7], ["O", 1.6], ["O", 1.65]], "corners"), [1, 1, 2, 2]],
+      // (the N nearer than the O's: no S=N)
+      ["sulfonamide", round("S", [["C", 1.77], ["N", 1.4], ["O", 1.6], ["O", 1.65]], "corners"), [1, 1, 2, 2]],
+      ["sulfinic acid", round("S", [["C", 1.77], ["O", 1.7], ["O", 1.6]], "corners"), [1, 1, 2]],
+      ["amide", round("C", [["C", 1.4], ["O", 1.38], ["N", 1.3]], "plane"), [1, 2, 1]],
+      ["amidine", round("C", [["C", 1.42], ["N", 1.45], ["N", 1.4]], "plane"), [1, 1, 2]],
+      ["guanidine", round("C", [["N", 1.45], ["N", 1.44], ["N", 1.4]], "corners"), [1, 1, 1]],
+    ];
+    for (const [name, m, orders] of cases) expect(ordersOf(m), name).toEqual(orders);
+    // (the last as three amines on a carbon: every length and the shape say so; one length that does not, and it is a guanidine's)
+    expect(ordersOf(round("C", [["N", 1.45], ["N", 1.44], ["N", 1.36]], "corners"))).toEqual([1, 1, 2]);
+  });
+
+  it("where the shape and every length say a saturated carbon, a hemiaminal and an aminal stay what they are", () => {
+    expect(ordersOf(round("C", [["C", 1.53], ["O", 1.42], ["N", 1.46]], "corners"))).toEqual([1, 1, 1]);
+    expect(ordersOf(round("C", [["C", 1.53], ["N", 1.46], ["N", 1.46]], "corners"))).toEqual([1, 1, 1]);
+  });
+
+  it("two nitrogens on a C=C plainly a double bond's length leave it one; a ring's C-OH beside its N stays the aromatic ring's", () => {
+    // (1,1-diamino-2-nitroethene's middle: C=C 1.36, C-N 1.40)
+    expect(ordersOf(round("C", [["C", 1.33], ["N", 1.42], ["N", 1.42]], "plane"))).toEqual([2, 1, 1]);
+    // (pyridine with an O 1.36 A out from the carbon beside its N: 2-hydroxypyridine, and at 1.24 A 2-pyridone)
+    const f = MOLECULES.pyridine;
+    const at = atomsOf(f);
+    const centre = ["x", "y", "z"].map((d) => at.reduce((sum, a) => sum + a[d as "x"], 0) / 6);
+    const out = ["x", "y", "z"].map((d, k) => at[2][d as "x"] - centre[k]);
+    const withO = (length: number) => ordersFromGeometry([...at, { el: "O", x: at[2].x + (out[0] * length) / Math.hypot(...out), y: at[2].y + (out[1] * length) / Math.hypot(...out), z: at[2].z + (out[2] * length) / Math.hypot(...out) }], [...bondsOf(f), { a1: 2, a2: 6 }]).orders[6];
+    expect([withO(1.36), withO(1.24)]).toEqual([1, 2]);
+  });
+
+  it("an oxygen bonded to what is not given is an ester's: the C=O is the other, though farther", () => {
+    const m = round("C", [["C", 1.52], ["O", 1.3], ["O", 1.36]], "plane");
+    expect(ordersOf(m)).toEqual([1, 2, 1]);
+    expect(ordersOf(m, new Set([2]))).toEqual([1, 1, 2]);
+    // (and a carbon with a fourth bond out of these is no acid's)
+    expect(ordersOf(round("C", [["C", 1.53], ["O", 1.42], ["O", 1.42]], "corners"), new Set([0]))).toEqual([1, 1, 1]);
+  });
+
+  it("a carbon flat round one that is far off, and two spread between bonds as long as single ones, ask for no double bond", () => {
+    expect(ordersOf(round("C", [["C", 1.53], ["C", 1.53], ["C", 2.3]], "plane"))).toEqual([1, 1, 1]);
+    // (butane, 1.49 A and 120 degrees)
+    const s = 1.49 * Math.sin(Math.PI / 3);
+    const butane: GeoAtom[] = [{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: s, y: 0.745, z: 0 }, { el: "C", x: 2 * s, y: 0, z: 0 }, { el: "C", x: 3 * s, y: 0.745, z: 0 }];
+    expect(ordersFromGeometry(butane, [0, 1, 2].map((k) => ({ a1: k, a2: k + 1 }))).orders).toEqual([1, 1, 1]);
+  });
+
+  it("with its hydrogens there, each valence says it: no length is left out", () => {
+    // (ethane drawn out to 2.0 A)
+    const r = ordersFromGeometry([{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 2, y: 0, z: 0 }, ...[0, 1].flatMap((e) => [0, 1, 2].map((k) => ({ el: "H", x: e ? 2.36 : -0.36, y: 1.03 * Math.cos((k * 2 * Math.PI) / 3), z: 1.03 * Math.sin((k * 2 * Math.PI) / 3) })))], [{ a1: 0, a2: 1 }, ...[2, 3, 4].map((a2) => ({ a1: 0, a2 })), ...[5, 6, 7].map((a2) => ({ a1: 1, a2 }))]);
+    expect([r.decided, r.misread, r.orders]).toEqual([true, [], [1, 1, 1, 1, 1, 1, 1]]);
+  });
+
+  it("with nothing known to be missing (`bare` false), by shape and lengths alone", () => {
+    const m = round("C", [["C", 1.52], ["O", 1.42], ["O", 1.42]], "corners");
+    expect(ordersFromGeometry(m.atoms, m.bonds, { hydrogens: false, bare: false }).orders).toEqual([1, 1, 1]);
+  });
+});
+
+describe("the CCD's components, their atoms moved out of their places", () => {
+  const component = (id: string) => {
+    const c = readComponent(readFileSync(new URL(`./testdata/ccd/${id}.cif`, import.meta.url), "utf8"))!;
+    const heavy = c.atoms.filter((a) => a.element !== "H");
+    const at = new Map(heavy.map((a, i) => [a.name, i]));
+    const kept = c.bonds.filter((b) => at.has(b.a) && at.has(b.b));
+    return { at, atoms: heavy.map((a): GeoAtom => ({ el: a.element, ...a.at! })), bonds: kept.map((b) => ({ a1: at.get(b.a)!, a2: at.get(b.b)! })), orders: kept.map((b) => b.order) };
+  };
+  type Component = ReturnType<typeof component>;
+  /** Each atom moved by so much, each a way of its own, the same each run. */
+  const moved = (atoms: GeoAtom[], by: number, run: number) =>
+    atoms.map((a, i) => { const [t, z] = [2.399963 * (i * 7 + run * 13 + 1), ((i * 37 + run * 53) % 100) / 50 - 0.99]; const s = Math.sqrt(1 - z * z); return { ...a, x: a.x + by * s * Math.cos(t), y: a.y + by * s * Math.sin(t), z: a.z + by * z }; });
+  const orderAt = (c: Component, orders: readonly (number | null)[], p: string, q: string) => orders[c.bonds.findIndex((b) => (b.a1 === c.at.get(p) && b.a2 === c.at.get(q)) || (b.a1 === c.at.get(q) && b.a2 === c.at.get(p)))];
+
+  it("in their own places, each order as the CCD gives it", () => {
+    for (const id of ["ACT", "GLY", "ATP", "STI"]) {
+      const c = component(id);
+      const r = ordersFromGeometry(c.atoms, c.bonds);
+      const sum = (orders: readonly (number | null)[]) => c.atoms.map((_, i) => c.bonds.reduce((n, b, k) => n + (b.a1 === i || b.a2 === i ? orders[k]! : 0), 0));
+      expect([r.decided, r.misread, r.guessed], id).toEqual([true, [], []]);
+      // (a ring's Kekule forms alike, and an acid's oxygens, a phosphate's)
+      const alike = (s: number[]) => s.map((n, i) => (c.atoms[i].el === "O" ? 0 : n));
+      expect(alike(sum(r.orders)), id).toEqual(alike(sum(c.orders)));
+    }
+  });
+
+  it.each([0.1, 0.2, 0.3])("moved by %s A: every acid keeps one C=O, every phosphate one P=O, and the amide its C=O", (by) => {
+    const groups: [string, string, string[], number[]][] = [
+      ["ACT", "C", ["O", "OXT", "CH3"], [1, 2, 1]],
+      ["GLY", "C", ["O", "OXT", "CA"], [1, 2, 1]],
+      ["HEM", "CGA", ["O1A", "O2A", "CBA"], [1, 2, 1]],
+      ["HEM", "CGD", ["O1D", "O2D", "CBD"], [1, 2, 1]],
+      ["ATP", "PG", ["O1G", "O2G", "O3G", "O3B"], [1, 1, 2, 1]],
+      ["ATP", "PB", ["O1B", "O2B", "O3B", "O3A"], [1, 2, 1, 1]],
+    ];
+    for (let run = 0; run < 20; run++) {
+      const read = new Map(["ACT", "GLY", "HEM", "ATP", "STI"].map((id) => { const c = component(id); return [id, { c, orders: ordersFromGeometry(moved(c.atoms, by, run), c.bonds).orders }]; }));
+      for (const [id, middle, round, want] of groups) {
+        const { c, orders } = read.get(id)!;
+        const got = round.map((x) => orderAt(c, orders, middle, x)!);
+        const ends = want.lastIndexOf(2) + 1;
+        expect([got.slice(0, ends).sort(), got.slice(ends)], `${id} ${middle} ${run}`).toEqual([want.slice(0, ends).sort(), want.slice(ends)]);
+      }
+      const sti = read.get("STI")!;
+      expect([orderAt(sti.c, sti.orders, "C22", "O29"), orderAt(sti.c, sti.orders, "C22", "N21"), orderAt(sti.c, sti.orders, "C22", "C23")], `STI ${run}`).toEqual([2, 1, 1]);
+    }
+  });
+
+  it("moved by 0.3 A, how many atoms have the double bonds the CCD gives them: no fewer than were counted", () => {
+    // (an O's own left out, as an acid's two are alike; read by shape and lengths alone, 1,780 of the 2,450 are)
+    let right = 0;
+    let all = 0;
+    for (const id of ["ACT", "GLY", "ATP", "HEM", "STI"]) {
+      const c = component(id);
+      const doubled = (orders: readonly (number | null)[]) => c.atoms.map((_, i) => c.bonds.reduce((n, b, k) => n + (b.a1 === i || b.a2 === i ? orders[k]! - 1 : 0), 0));
+      const want = doubled(c.orders);
+      for (let run = 0; run < 25; run++) doubled(ordersFromGeometry(moved(c.atoms, 0.3, run), c.bonds).orders).forEach((n, i) => { if (c.atoms[i].el === "O") return; all++; right += +(n === want[i]); });
+    }
+    expect(all).toBe(2450);
+    expect(right).toBeGreaterThanOrEqual(1814);
+  });
+
+  it("a haem's propionate with one carbon far from its place: an acid on two CH2, and the bonds that rest on no length told", () => {
+    const c = component("HEM");
+    const [ca, cb] = [c.at.get("CAA")!, c.at.get("CBA")!];
+    // (its CBA drawn in along its bond to CAA until that is 1.28 A long, as a C=C's; its bond to the acid's carbon is then 2 A and more)
+    const [p, q, acid] = [c.atoms[ca], c.atoms[cb], c.atoms[c.at.get("CGA")!]];
+    const away = Math.hypot(q.x - acid.x, q.y - acid.y, q.z - acid.z);
+    const atoms = c.atoms.map((a, i) => (i === cb ? { ...a, x: p.x + ((q.x - acid.x) / away) * 1.28, y: p.y + ((q.y - acid.y) / away) * 1.28, z: p.z + ((q.z - acid.z) / away) * 1.28 } : a));
+    const r = ordersFromGeometry(atoms, c.bonds);
+    const names = [...c.at.keys()];
+    const named = (ks: number[]) => ks.map((k) => [names[c.bonds[k].a1], names[c.bonds[k].a2]].sort().join("-"));
+    expect(["CAA", "CGA"].map((x) => orderAt(c, r.orders, x, "CBA"))).toEqual([1, 1]);
+    expect([orderAt(c, r.orders, "CGA", "O1A"), orderAt(c, r.orders, "CGA", "O2A")].sort()).toEqual([1, 2]);
+    expect(named(r.misread)).toEqual(["CBA-CGA"]);
+    expect(named(r.guessed)).toEqual(["CAA-CBA"]);
+    // (and with its hydrogens' word nothing of it is asked)
+    expect(ordersFromGeometry(atoms, c.bonds, { hydrogens: false, bare: false })).toMatchObject({ misread: [], guessed: [] });
   });
 });

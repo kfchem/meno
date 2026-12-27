@@ -179,6 +179,13 @@ stops being part of the work.
   half its pixels or fewer: shown larger, its letters were all but white
   (a page put on the canvas small, found on Windows, 2026-10-16), and the
   page is drawn in tiles, as at any size.
+- **A page is white to its picture's last pixel.** A page rarely comes to a
+  whole number of pixels: the picture is as large as holds all of it, and
+  PDFium paints it to the nearest whole number, so that the last row or
+  column could stay unpainted, black - an A4 page's small picture had such a
+  row at its foot, seen as a dark line while the column was opened or
+  dragged. What is unpainted there is made paper (`pdf.rs`
+  `paper_to_the_edge`).
 - **While a pinch or a zoom goes on**, the tiles there are scaled on the
   graphics card, and drawn again sharper once it stops. Nothing waits
   for PDFium.
