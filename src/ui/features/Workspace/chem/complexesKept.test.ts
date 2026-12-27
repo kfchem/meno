@@ -53,7 +53,9 @@ describe("the complexes kept", () => {
     const complexes = ["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"];
     // (a cage's bonds seen one behind another, and two phosphines whose alkyls and isopropyls have no room beside each other)
     const others = ["Selectfluor", "(S)-CBS", "(R)-CBS", "tBuBrettPhos", "AdBrettPhos"];
-    expect(lying.sort()).toEqual([...complexes, ...others].sort());
+    // (the H of a ring fusion, 8 and 9, stands inside the ring beside it, as in every drawing of a steroid)
+    const steroids = ["cholesterol", "testosterone", "estradiol"];
+    expect(lying.sort()).toEqual([...complexes, ...others, ...steroids].sort());
   });
 });
 
