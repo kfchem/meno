@@ -529,13 +529,34 @@ does so on its way too.
   line for line. Of several, each goes whole to its own part, turned the
   shorter way round by itself, all at the same time; the bonds between them come
   with what only the second has. One with no atom in the product goes where it
-  lies. What lies the other way round in the second - a ring whose
-  groups go round it the other way - is seen to turn over, edge-on half way.
+  lies.
   What stands on the first and is none of its drawing - an arrow between
   atoms, an electron-pushing arrow, an orbital, a hydrogen bond - goes along
   with its atoms, and goes as what only the first has; the second's comes so.
   One that is paired itself - *Duplicate* pairs each with its copy - goes over
   into its own other instead, there all the way.
+- **What lies the other way over turns over, as a card does**
+  (`utils/cardsTurned.ts`), and no atom goes straight through the one it is
+  bonded to. A group whose ends change sides, as an ester's =O and its OMe do,
+  turns about the bond it hangs by: seen on its edge half way, its two ends on
+  one line for that moment. Told by where the atoms lie alone, never by what
+  they are: what the two share is cut at its single bonds of no ring into the
+  parts that are drawn in one piece, and each lies in the second as it lay in
+  the first, moved and turned in the page, or as its mirror image, its
+  farthest atom within 0.35 of a bond. Past a bond between two that differ,
+  all turns over in one piece: a ring with what is on it, a Boc, a side chain
+  about its first bond. Two groups turn each about its own bond; on a group
+  that turns, one that lies in the page as it did turns back about its own. A
+  structure that lies mirrored as a whole turns about its own long line.
+  Nothing turns about a bond of a ring or a double bond, so a ring stays a
+  ring, and an oxime's OH that changes sides goes straight there. A group that
+  looks the same turned over - a phenyl, an isopropyl, a CF3 - does not turn.
+  What stays in the page is the part that lies just as it lay, else the one by
+  which the others go the least way about the fewest bonds. A wedge on what
+  turns is the first's up to half way and the second's from there on, no wider
+  than a line where the one gives way to the other. Letters stay upright.
+  Where neither reading fits - a chain that becomes part of a ring -, what is
+  left of each atom's way is taken in a straight line, as anywhere.
 - **Too different**: where the two share less than 60 % of the smaller's atoms
   other than hydrogens, and are not the same atoms joined alike, the one fades as it goes to the other's place, and the
   other fades in on it. The list says so. Several are counted together. Where
@@ -1074,6 +1095,12 @@ The talk to send round, hand in, or give from a machine without Meno.
   (`becomingOf`, `inkAt`). Both are laid out once, where they stand, and
   their ink carried from there with their atoms. The records of a stack go
   over by the same.
+- `utils/cardsTurned.ts`, pure: what of the one lies the other way over in the
+  other, the bond each such group turns about, and where its atoms are seen on
+  the way (`cardsOf`, `heldAt`, `placeOn`). Worked out once, with the pair;
+  what shows a change - a step, a slide's change, either taken back or broken
+  off, and a stack's records - has it from `becomingOf`. The presenter's view
+  shows the slides standing, and nothing on its way.
 - `presenting/drawnBetween.ts`, `wordsBetween.ts`, pure: the arrow, the curved
   arrow, the shape and the words between two of their kind, each as what the
   page's own layers draw; `InBetween.tsx` draws it by them, over and under

@@ -30,7 +30,7 @@ What is on a slide can come one thing after another. A step says what comes or g
 
 ## One thing becoming another {#slide-morph}
 
-A thing can turn into another in front of the audience. A structure does so atom by atom: what the two share stays and moves, what only the first has goes, and what only the second has comes. Words, arrows, shapes, pictures and 3D structures go to the place, the size and the colour of the other.
+A thing can turn into another in front of the audience. A structure does so atom by atom: what the two share stays and moves, what only the first has goes, and what only the second has comes. A group drawn the other way over in the second, such as an ester with its C=O up in the one and down in the other, turns over about the bond it hangs by, as a card is turned. Words, arrows, shapes, pictures and 3D structures go to the place, the size and the colour of the other.
 
 - On one slide: choose the two, right-click, and choose *Add a step*, then *Morph into…*. The click that brings the step turns the first into the second, which is not on the slide until then. Of the two, the first is the one more to the left; *Swap the two*, in the step's choices, turns it round.
 - With one thing chosen, *Morph into…* leads a dashed line from it to the pointer: click what it becomes. A click on nothing, or Escape, lets it go.
