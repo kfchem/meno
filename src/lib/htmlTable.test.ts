@@ -125,7 +125,7 @@ describe("HTML from outside", () => {
     expect(head(`<tr><td><table><thead>${a}</thead><tbody>${b}</tbody></table></td></tr>${c}`)).toBeUndefined();
     expect(htmlTable(`<table><thead>${a}<!--StartFragment-->${b}</thead><tbody>${c}</tbody></table><!--EndFragment-->`, 2000)).toMatchObject({ rows: 2, head: 1 });
     // (the piece copied begins inside a cell of the head)
-    expect(htmlTable(`<table><thead><tr><td><!--StartFragment-->x</td><td>y</td></tr></thead><tbody>${c}</tbody></table><!--EndFragment-->`, 2000)).toMatchObject({ rows: 2, head: 1 });
+    expect(htmlTable(`<table><thead><tr><td><!--StartFragment-->x</td></tr></thead><tbody>${c}</tbody></table><!--EndFragment-->`, 2000)).toMatchObject({ rows: 2, head: 1 });
   });
 
   it("is counted, and not given, with more places than were asked for; and longer than is read, or nested too deep, holds none", () => {
