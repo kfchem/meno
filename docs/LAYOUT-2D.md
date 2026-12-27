@@ -3756,6 +3756,10 @@ writes them where a placement has the groups (`namesStanding`).
   groups drawn out. The mesylate of PPh3 Pd G3 wrote its MsO onto the 2 of
   the NH2 beside it, and its Pd-O bond ran over that 2; the H2 of PCy3 Pd
   G3's NH2, set over its N, stood right before the palladium and read H2Pd.
+  Clear is more than a pixel at the size a drawing prints, 0.05 of a bond
+  (`JOINED_WITHIN`): the Cl of DavePhos Pd G2, 0.027 from a corner of the
+  cyclohexyl beside it, read there as bonded to it. What was cleared once is
+  kept for as long as the complex is laid out, and not worked out again.
   - *Two labels read as one word* (`lib/layout/labelsRead`
     `labelsReadingOn`) where a line of the one stands on the height of a
     line of the other - they share more than a third of a letter's height
@@ -4045,6 +4049,16 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    2026-10-29). Only there: inside the search a drawing part made has
    clashes the passes after it clear, and weighed above everything they
    steer it off.
+   What is worked out is worked out once (`workedOutOnce`): of the ways
+   round a metal, those that draw it alike but for which of two like
+   ligands is where are one drawing (`sameDrawing.ts`), grown and set
+   right once, the first; and what the rules' drawing and the one by
+   the score alone have in common is not done again for the second. Of
+   the moves of a round, those that leave the fewest known faults are
+   measured first, and one whose faults left there, bonds, rings and
+   names already show it no better than the best so far is measured no
+   further (`scoreAtLeast`). Neither changes a drawing: a move is left
+   only where what is read of it proves it no better.
 5. Last, turn a macrolide's sugars to their face, set a sugar's root on
    its bisector, and make room for the
    H's of labels and the letters of names, each by a small local move

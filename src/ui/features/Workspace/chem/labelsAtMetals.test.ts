@@ -18,7 +18,7 @@ import { smilesToCopy } from "./drawnSmiles";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { labelsDrawnOut } from "./identityOf";
-import { labelsClearAtMetals, labelsClearing } from "./labelsAtMetals";
+import { forgetCleared, JOINED_WITHIN, labelsClearAtMetals, labelsClearing } from "./labelsAtMetals";
 import { measured } from "../../../../testing/timeouts";
 
 /** How many times a drawing was judged for labels landing in one another (lib/layout/labelsRead), since it was last set to nought. */
@@ -47,13 +47,13 @@ const cleaned = async (m: Model, options: Partial<CleanUpOptions> = {}): Promise
   return store.getState().model;
 };
 
-/** Each label at a metal of `m` that lies on another label, or on a line not its own, or reads on into another label, as `style` draws it: `O~N`, `N/Pd-O`. `any`: any label, at a metal or not. */
-const lying = (m: Model, style: DrawingStyle, any = false): string[] => {
+/** Each label at a metal of `m` that lies on another label, or on a line not its own, or reads on into another label, as `style` draws it: `O~N`, `N/Pd-O`. `any`: any label, at a metal or not; `within`, nearer than so much of a bond. */
+const lying = (m: Model, style: DrawingStyle, any = false, within?: number): string[] => {
   const metals = new Set(m.atoms.filter((a) => isMetal(readAs(a))).map((a) => a.id));
   const round = new Set([...metals, ...m.bonds.flatMap((b) => (metals.has(b.a) ? [b.b] : metals.has(b.b) ? [b.a] : []))]);
   const drawn = [m.atoms.map((a) => layoutAtomOf(a)), layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])))] as const;
   const as = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
-  return [...new Set([...labelsLandingIn(...drawn, as), ...labelsReadingOn(...drawn, as)])]
+  return [...new Set([...labelsLandingIn(...drawn, as, String, within, undefined, within), ...labelsReadingOn(...drawn, as)])]
     .filter((k) => any || k.split("/")[0].split("~").some((i) => round.has(m.atoms[Number(i)].id)))
     .map((k) => k.replace(/\d+/g, (i) => m.atoms[Number(i)].el))
     // (dppf's own iron beside a phenyl's name on its phosphorus: a ligand held by a ring's face, drawn as it is)
@@ -126,6 +126,13 @@ describe("the labels round a metal", () => {
   });
 
   // (as the dictionary draws it, the H2 stands beside the palladium and reads H2Pd)
+  it("stand off another ligand's bond by more than a pixel at the size it prints: DavePhos Pd G2's Cl and the cyclohexyl beside it", async () => {
+    const m = await put("DavePhos Pd G2");
+    expect(STYLE_PRESETS.map((p) => [p.id, lying(m, p.style, false, JOINED_WITHIN)])).toEqual(NOWHERE);
+    // (and what stands further off already is left: AdBrettPhos Pd G3's O by its Ad, 0.086)
+    const ad = await put("AdBrettPhos Pd G3");
+    expect(labelsClearAtMetals(ad, MENO)).toBe(ad);
+  });
   it("are not read on into the metal: CPhos Pd G3's NH2 has its H clear of it", async () => {
     const drawn = namedDrawn("CPhos Pd G3");
     expect(inEveryStyle(drawn).flatMap(([, on]) => on)).toContain("Pd~N");
@@ -188,7 +195,17 @@ describe("a ligand set where there is room", () => {
     expect(moved.length).toBe(1);
     expect(Math.hypot(moved[0].x, moved[0].y)).toBeCloseTo(L, 9);
   });
+  it("where two stand a hair apart, under a pixel at the size they print, too: they read as joined", () => {
+    const joined = (m: Model) => STYLE_PRESETS.map((p) => [p.id, lying(m, p.style, false, 0.05)]);
+    const angle = Array.from({ length: 200 }, (_, k) => -50 - k / 4).find((d) => {
+      const m = chelate([["PMe3", -30], ["Cl", d]]);
+      return JSON.stringify(inEveryStyle(m)) === JSON.stringify(NOWHERE) && JSON.stringify(joined(m)) !== JSON.stringify(NOWHERE);
+    })!;
+    const m = labelsClearAtMetals(chelate([["PMe3", -30], ["Cl", angle]]), MENO);
+    expect(joined(m)).toEqual(NOWHERE);
+  });
   it("goes a step at a time, each a drawing judged in one style, to the same drawing", () => {
+    forgetCleared();
     const steps = labelsClearing(crowded, MENO);
     let [n, longest] = [0, 0];
     for (;;) {
@@ -203,6 +220,24 @@ describe("a ligand set where there is room", () => {
     }
     expect(n).toBeGreaterThan(20);
     expect(longest).toBe(1);
+  });
+  it("once for one drawing, whatever its atoms are numbered; and again for one that differs, or in another style", () => {
+    const clear = labelsClearAtMetals(crowded, MENO);
+    const asked = (m: Model, style?: DrawingStyle, still = false) => {
+      judged.n = 0;
+      const done = labelsClearAtMetals(m, style, still);
+      return { done, judged: judged.n };
+    };
+    const again = asked(crowded, MENO);
+    expect(again).toEqual({ done: clear, judged: 0 });
+    const numbered: Model = { atoms: crowded.atoms.map((a) => ({ ...a, id: a.id + 100 })), bonds: crowded.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 })) };
+    const other = asked(numbered, MENO);
+    expect(other.judged).toBe(0);
+    expect(other.done.atoms.map((a) => ({ ...a, id: a.id - 100 }))).toEqual(clear.atoms);
+    expect(asked({ ...crowded, atoms: crowded.atoms.map((a, i) => (i === 1 ? { ...a, x: a.x + 0.01 } : a)) }, MENO).judged).toBeGreaterThan(0);
+    expect(asked(crowded, { ...MENO }).judged).toBe(0);
+    expect(asked(crowded, STYLE_PRESETS.find((p) => p.style !== MENO)!.style).judged).toBeGreaterThan(0);
+    expect(asked(crowded, MENO, true).judged).toBeGreaterThan(0);
   });
   it("not where nothing may move, nor at a metal drawn in space or with a wedge on it", () => {
     expect(labelsClearAtMetals(crowded, MENO, true).atoms.map((a) => [a.x, a.y])).toEqual(crowded.atoms.map((a) => [a.x, a.y]));

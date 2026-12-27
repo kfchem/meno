@@ -3641,7 +3641,12 @@ All hover-based, as above.
   hand put it, in a circle or plain. Beside the label it stands as near its
   atom, the way its bonds leave most room, as it is clear of the letters
   there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
-  of NMe3+ Cl- alike, whatever else the label says. One of more is plain in a label too:
+  of NMe3+ Cl- alike, whatever else the label says. Nor does it stand on
+  another atom's charge or letters: two atoms near each other may each send
+  theirs to one place - the two N+'s of Selectfluor, a cage drawn in space,
+  one before the other - and one of the two then goes where it is clear
+  (`chargesApart`), the first of them from the left, whatever the atoms are
+  numbered; one put by hand stays, and the others go round it. One of more is plain in a label too:
   SO42-, SO4 2-, PO3(2-), [SiF6]2- - and it, as the sign of an ion beside
   the group, is of the label's letters: a bond stops short of it, and it
   is not taken hold of. Of ions side by side - NMe3+ Cl- - each single charge

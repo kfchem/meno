@@ -424,6 +424,15 @@ export function scoreParts(m: Omit<LayoutMetrics, "score">): Record<keyof typeof
   return parts;
 }
 
+/** `scoreParts` in all, summed in their order. */
+function scoreOf(m: Omit<LayoutMetrics, "score">): number {
+  let sum = 0;
+  for (const [k, weight] of WEIGHED) sum += weight * (k === "aspect" || k === "macroAspect" ? Math.max(0, m[k] - 1) : m[k]);
+  return sum;
+}
+
+const WEIGHED = Object.entries(SCORE_WEIGHTS) as [keyof typeof SCORE_WEIGHTS, number][];
+
 /**
  * How near, in bond lengths, a labelled atom may lie to a bare vertex it is
  * not bonded to before its letter crowds the bonds meeting there; half a
@@ -1070,6 +1079,11 @@ type Structure = {
    * one piece placed a little otherwise each time, nearly in order already.
    */
   sorted: { atoms: Int32Array | null; bonds: Int32Array | null };
+  /** Whether any of its labels is a name (OTBS, PPh3); and whether they alone say which way each reads - no label at the end of one bond has an H that may be put on either side of it. */
+  named: boolean;
+  namesAlone: boolean;
+  /** Where the drawings of it measured so far were at fault, by number (`faultsOf`), as many as are kept (`FAULTS_KEPT`). */
+  faults: Set<number>;
   /** What each atom's angles add to the angle error, and how far each ring of `small` is off its polygon and each of `shapedRings` from its shape, as they were last placed. */
   angleAt: ReturnType<typeof keptWhere<number[]>>;
   ringOff: ReturnType<typeof keptWhere<number>>;
@@ -1516,6 +1530,9 @@ function readStructure(g: Geometry): Structure {
     fusedMain,
     ownOf,
     sorted: { atoms: null, bonds: null },
+    named: !!g.elements?.some((e) => isName(e)),
+    namesAlone: !g.elements?.some((e, a) => e !== "C" && !isName(e) && (g.hydrogens?.[a] ?? 0) > 0 && neighbours[a].length === 1),
+    faults: new Set(),
   };
 }
 
@@ -1793,6 +1810,18 @@ export function scoreUnder(g: Omit<Geometry, "reads">, under: number, reads: (ce
   return measured(g, under, reads).score;
 }
 
+/**
+ * What a drawing's score is no less than, read only of the places its structure's drawings measured so far were at fault at
+ * (`Structure.faults`), its bonds' and rings' shape and its names' letters: a small part of the work of measuring it.
+ */
+export function scoreAtLeast(g: Omit<Geometry, "reads">): number {
+  const s = structureOf(g);
+  const lengths = s.lengthsAt(g.x, g.y);
+  const at = { g, s, L: median(lengths) };
+  const { bondSpread, ringError } = evenlyDrawn(at, lengths);
+  return SCORE_WEIGHTS.bondSpread * bondSpread + SCORE_WEIGHTS.ringError * ringError + namesAtLeast(at) + faultsStillThere(at, Infinity);
+}
+
 /** How far past `under` the measures so far must come before the rest is left (`scoreUnder`): above what the order of a sum can make. */
 const SURELY = 1e-9;
 
@@ -1808,13 +1837,31 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
   // chelate's ring, which is drawn regular; not in a ring through two
   // metals, their bridges', drawn with a metal's bonds - section 7)
   const s = structureOf(g);
-  const { inRing, neighbours, orderOf, small, shapedRings, tiedSets, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringOff, ringLost } = s;
+  const { inRing, neighbours, orderOf, shapedRings, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringLost } = s;
   const lengths = s.lengthsAt(x, y);
   const L = median(lengths);
-  const mean = lengths.reduce((s, v) => s + v, 0) / Math.max(lengths.length, 1);
-  const bondSpread = lengths.length
-    ? Math.sqrt(lengths.reduce((s, v) => s + ownMath.sq(v - mean), 0) / lengths.length) / mean
-    : 0;
+  const at: Placed = {
+    g,
+    s,
+    L,
+    cx: x.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
+    cy: y.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
+  };
+  const { bondSpread, ringError } = evenlyDrawn(at, lengths);
+  // (a drawing of which only one under `under` is of use left as soon as what is read shows it to be none, the parts that show it
+  // soonest first: the places its structure's drawings measured before were at fault at - most moves tried leave most of those as
+  // they are - with its bonds' and its rings' shape; then, where any was at fault, all it draws over something else; then the rest)
+  const shape = SCORE_WEIGHTS.bondSpread * bondSpread + SCORE_WEIGHTS.ringError * ringError;
+  let over: ReturnType<typeof drawnOver> | null = null;
+  if (under < Infinity) {
+    const least = shape + faultsStillThere(at, under + SURELY - shape);
+    if (least >= under + SURELY) return { ...UNMEASURED, score: least };
+    if (s.faults.size) {
+      over = drawnOver(at, under + 2 * SURELY - shape);
+      const faults = shape + faultsCost(over);
+      if (faults >= under + SURELY) return { ...UNMEASURED, score: faults };
+    }
+  }
 
   // angles: at an atom in no ring, its bonds evenly spread (a pair at 120°,
   // or 180° across a triple bond or at an atom two double bonds leave with
@@ -1878,16 +1925,6 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
   }
   const angleError = angleCount ? angleSum / angleCount : 0;
 
-  // (a bridged system's rings as the smallest set that fits the drawing
-  // best, where it has more than one - which of them the rings were
-  // found as goes by the order of the atoms, and the same drawing reads
-  // the same either way: shortest first, then the most regular, each kept
-  // where it is no sum of those kept - quinuclidine drawn flat, its two
-  // regular hexagons, not the arc round its bridge)
-  const shaped = tiedSets.length ? [...small.filter((r) => !tiedSets.some((t) => t.own.includes(r))), ...tiedSets.flatMap((t) => bestFitting(t, x, y, L))] : small;
-  const ringError = shaped.length
-    ? shaped.reduce((s, r, i) => s + (shaped === small ? ringOff(i, x, y, L, () => ringIrregularity(x, y, r, L)) : ringIrregularity(x, y, r, L)), 0) / shaped.length
-    : 0;
   const misshapenRings = shapedRings.filter((r, i) => ringLost(i, x, y, L, () => ringMisshapen(x, y, r, L))).length;
 
   // round a macrocycle: each atom that is in no smaller ring, its angle
@@ -1916,13 +1953,6 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
     return a != null && ringBonds.has(pair(a, b)) && (groupsAt(a) >= 4 || groupsAt(b) >= 4);
   }).length;
 
-  const at: Placed = {
-    g,
-    s,
-    L,
-    cx: x.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
-    cy: y.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
-  };
   const { tilt, gridError } = latticeMissed(at);
   const substituentError = substituentsOff(at);
   const { chainFold, chainSplay, chainTilt, strands } = chainsLaid(at);
@@ -1935,10 +1965,10 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
     bondSpread,
     angleError,
     ringError,
-    overlaps: 0,
-    crossings: 0,
+    overlaps: over?.overlaps ?? 0,
+    crossings: over?.crossings ?? 0,
     wrongDoubles,
-    clashes: 0,
+    clashes: over?.clashes ?? 0,
     misshapenRings,
     macroAngleError,
     ringWedges,
@@ -1962,19 +1992,78 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
     rowRise: g.bends === false ? 0 : rowsFalling(ringRowsOfGeometry(g).rows, (a) => ({ x: x[a], y: y[a] })),
     systemsOrder: g.bends === false ? 0 : pairsOutOfOrder(ringRowsOfGeometry(g).pairs, (a) => ({ x: x[a], y: y[a] }), L),
   };
-  const score = () => Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
+  const score = () => scoreOf(measures);
   const scored = () => ({ ...measures, score: score() });
   const enough = () => under < Infinity && score() >= under + SURELY;
   if (enough()) return scored();
+  if (!over) {
+    Object.assign(measures, drawnOver(at, under + 2 * SURELY - score()));
+    if (enough()) return scored();
+  }
+  if (under < Infinity && s.named) {
+    const names = score() + namesAtLeast(at);
+    if (names >= under + SURELY) return { ...measures, score: names };
+  }
   // (a label put to read one way on its upright bond is measured as the page draws it: as if its side were set so)
   const cells = cellsOf(x, y, edges, L);
   const read = reads(cells);
   const { crowdedLabels, hydrogensInTheWay } = labelsInTheWay(read ? { ...at, g: { ...g, sides: sidesRead({ ...g, reads: read }) } } : at, cells);
   Object.assign(measures, { crowdedLabels, hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay });
-  if (enough()) return scored();
-  Object.assign(measures, drawnOver(at));
   return scored();
 }
+
+/** How alike a drawing's bonds are in length, and how regular its rings are (`bondSpread`, `ringError`). */
+function evenlyDrawn({ g, s, L }: Pick<Placed, "g" | "s" | "L">, lengths: readonly number[]): { bondSpread: number; ringError: number } {
+  const { x, y } = g;
+  const { small, tiedSets, ringOff } = s;
+  const mean = lengths.reduce((s, v) => s + v, 0) / Math.max(lengths.length, 1);
+  const bondSpread = lengths.length
+    ? Math.sqrt(lengths.reduce((s, v) => s + ownMath.sq(v - mean), 0) / lengths.length) / mean
+    : 0;
+  // (a bridged system's rings as the smallest set that fits the drawing
+  // best, where it has more than one - which of them the rings were
+  // found as goes by the order of the atoms, and the same drawing reads
+  // the same either way: shortest first, then the most regular, each kept
+  // where it is no sum of those kept - quinuclidine drawn flat, its two
+  // regular hexagons, not the arc round its bridge)
+  const shaped = tiedSets.length ? [...small.filter((r) => !tiedSets.some((t) => t.own.includes(r))), ...tiedSets.flatMap((t) => bestFitting(t, x, y, L))] : small;
+  const ringError = shaped.length
+    ? shaped.reduce((s, r, i) => s + (shaped === small ? ringOff(i, x, y, L, () => ringIrregularity(x, y, r, L)) : ringIrregularity(x, y, r, L)), 0) / shaped.length
+    : 0;
+  return { bondSpread, ringError };
+}
+
+/** What nothing of a drawing measured yet comes to (`measured`). */
+const UNMEASURED: Omit<LayoutMetrics, "score"> = {
+  bondSpread: 0,
+  angleError: 0,
+  ringError: 0,
+  overlaps: 0,
+  crossings: 0,
+  wrongDoubles: 0,
+  clashes: 0,
+  misshapenRings: 0,
+  macroAngleError: 0,
+  ringWedges: 0,
+  crowdedLabels: 0,
+  tilt: 0,
+  gridError: 0,
+  substituentError: 0,
+  chainFold: 0,
+  chainSplay: 0,
+  chainTilt: 0,
+  axisTilt: 0,
+  aspect: 0,
+  macroAspect: 0,
+  readingOrder: 0,
+  ringOrder: 0,
+  face: 0,
+  trigonalBend: 0,
+  bisectorMiss: 0,
+  hydrogensInTheWay: 0,
+  rowRise: 0,
+  systemsOrder: 0,
+};
 
 /**
  * A drawing as its parts are measured (`layoutMetrics`, each part of it a function below): its atoms' places and what they are, what
@@ -2091,45 +2180,54 @@ function labelsInTheWay({ g, s, L }: Placed, cells: Cells): { crowdedLabels: num
       if (len - covered * L < 0.05 * L) crowdedLabels++;
     }
   }
-  // and a label that is a name (OTBS, NHBz, PPh3), its letters clear of
-  // every other atom, bond and name, with a space's paper beside another
-  // label (NHBz O reads as one word): for each it runs into, one crowding
-  // - for an atom or a name, as much of one as it is in, up to a third of
-  // a bond deep, so that a little clear of it is a little better
-  const nameRoom = g.nameRoom ?? 1;
-  if (g.labelled && g.elements && nameRoom > 0) {
-    const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}) }, L)];
-    // (and a label's H, where the drawing sets it: OH's H in BzO's way as much as its O)
-    const spots: { a: number; x: number; y: number }[] = [];
-    for (let a = 0; a < n && named.length; a++) {
-      if (!g.labelled[a] || g.elements[a] === "C" || isName(g.elements[a]) || !((g.hydrogens?.[a] ?? 0) > 0) || !neighbours[a].length) continue;
-      const h = spotAt(x, y, a, g.sides?.[a]);
-      spots.push({ a, x: x[a] + h.x * L, y: y[a] + h.y * L });
-    }
-    for (const [i, [a, { box }]] of named.entries()) {
-      for (let b = 0; b < n; b++) {
-        if (b === a || bonded.has(pair(a, b)) || named.some(([o]) => o === b)) continue;
-        const deep = atomDepth(box, { x: x[b], y: y[b] }, g.labelled[b] && g.elements[b] !== "*", L);
-        if (deep > 0) crowdedLabels += nameRoom * Math.min(1, deep / (0.3 * L));
-      }
-      for (const h of spots) {
-        if (bonded.has(pair(a, h.a))) continue;
-        const deep = atomDepth(box, h, true, L);
-        if (deep > 0) crowdedLabels += nameRoom * Math.min(1, deep / (0.3 * L));
-      }
-      for (const [p, q] of edges) {
-        if (p === a || q === a) continue;
-        if (segmentMeetsBox({ x: x[p], y: y[p] }, { x: x[q], y: y[q] }, box)) crowdedLabels += nameRoom;
-      }
-      for (const [, o] of named.slice(i + 1)) {
-        const deep = boxesDepth(box, o.box, L);
-        if (deep > 0) crowdedLabels += nameRoom * Math.min(1, deep / (0.3 * L));
-      }
-    }
+  // and a label that is a name (OTBS, NHBz, PPh3), its letters clear of every other atom, bond and name (`namesCrowded`)
+  // (and a label's H, where the drawing sets it: OH's H in BzO's way as much as its O)
+  const spots: { a: number; x: number; y: number }[] = [];
+  for (let a = 0; a < n && s.named; a++) {
+    if (!g.labelled?.[a] || g.elements![a] === "C" || isName(g.elements![a]) || !((g.hydrogens?.[a] ?? 0) > 0) || !neighbours[a].length) continue;
+    const h = spotAt(x, y, a, g.sides?.[a]);
+    spots.push({ a, x: x[a] + h.x * L, y: y[a] + h.y * L });
   }
+  for (const by of namesCrowded({ g, s, L }, spots)) crowdedLabels += by;
 
   return { crowdedLabels, hydrogensInTheWay };
 }
+
+/**
+ * What each name's letters (OTBS, NHBz, PPh3) run into weighs, one after another: they are to lie clear of every other atom, bond and name,
+ * with a space's paper beside another label (NHBz O reads as one word), and of the H's of the labels at `spots`. For each it runs into,
+ * one crowding - for an atom or a name, as much of one as it is in, up to a third of a bond deep, so that a little clear of it is a little
+ * better.
+ */
+function namesCrowded({ g, s, L }: Pick<Placed, "g" | "s" | "L">, spots: readonly { a: number; x: number; y: number }[]): number[] {
+  const nameRoom = g.nameRoom ?? 1;
+  if (!s.named || !g.labelled || !g.elements || !(nameRoom > 0)) return [];
+  const { x, y, edges } = g;
+  const n = x.length;
+  const pair = (p: number, q: number) => (p < q ? p * n + q : q * n + p);
+  const { bonded } = s;
+  const out: number[] = [];
+  const depth = (deep: number) => deep > 0 && out.push(nameRoom * Math.min(1, deep / (0.3 * L)));
+  const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}) }, L)];
+  const written = new Set(named.map(([a]) => a));
+  for (const [i, [a, { box }]] of named.entries()) {
+    for (let b = 0; b < n; b++) {
+      if (b === a || written.has(b) || bonded.has(pair(a, b))) continue;
+      depth(atomDepth(box, { x: x[b], y: y[b] }, g.labelled[b] && g.elements[b] !== "*", L));
+    }
+    for (const h of spots) if (!bonded.has(pair(a, h.a))) depth(atomDepth(box, h, true, L));
+    for (const [p, q] of edges) {
+      if (p === a || q === a) continue;
+      if (segmentMeetsBox({ x: x[p], y: y[p] }, { x: x[q], y: y[q] }, box)) out.push(nameRoom);
+    }
+    for (const [, o] of named.slice(i + 1)) depth(boxesDepth(box, o.box, L));
+  }
+  return out;
+}
+
+/** What the names' letters cost at least, with no label's H read: nothing where one may turn which way a name reads. */
+const namesAtLeast = (at: Pick<Placed, "g" | "s" | "L">): number =>
+  at.s.namesAlone ? SCORE_WEIGHTS.crowdedLabels * namesCrowded(at, []).reduce((sum, v) => sum + v, 0) : 0;
 
 /** How far a drawing is tilted off the 30 degree lattice, and how far its bonds lie off it after that turn (`tilt`, `gridError`). */
 function latticeMissed({ g, s }: Placed): { tilt: number; gridError: number } {
@@ -2910,14 +3008,30 @@ function facesMissed({ g, s }: Placed): { face: number; wrongDoubles: number } {
   return { face, wrongDoubles };
 }
 
-/** What a drawing draws over something else: atoms on atoms, bonds across bonds, atoms on bonds (`overlaps`, `crossings`, `clashes`). */
-function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; clashes: number } {
-  const { x, y, edges } = g;
+/** What a fault is, by its place in `FAULT_WEIGHTS`: two atoms on each other, two bonds that cross, an atom on a bond. */
+const [OVERLAP, CROSSING, CLASH] = [0, 1, 2];
+const FAULT_WEIGHTS = [SCORE_WEIGHTS.overlaps, SCORE_WEIGHTS.crossings, SCORE_WEIGHTS.clashes];
+
+/** What so many of each cost. */
+const faultsCost = (m: { overlaps: number; crossings: number; clashes: number }) => FAULT_WEIGHTS[OVERLAP] * m.overlaps + FAULT_WEIGHTS[CROSSING] * m.crossings + FAULT_WEIGHTS[CLASH] * m.clashes;
+
+/** The most places at fault kept of one structure (`Structure.faults`): more than a drawing of eighty atoms grown over itself has. */
+const FAULTS_KEPT = 256;
+
+/**
+ * Whether a drawing is at fault at one place, each kind asked by itself (`drawnOver` asks them of all that may be): two atoms `p` < `q`
+ * on each other, two bonds `p` < `q`, by their places, that cross, an atom `p` on the bond `q`; and the number a fault is kept by.
+ */
+function faultsOf({ g, s, L }: Pick<Placed, "g" | "s" | "L">) {
+  const { x, y, edges, perspective: solid, depth: z, elements, labelled } = g;
   const n = x.length;
-  const pair = (p: number, q: number) => (p < q ? p * n + q : q * n + p);
-  const { neighbours, bonded, systemOf, insideRings, passedInside, sorted } = s;
+  const { neighbours, bonded, systemOf } = s;
+  // (atoms of one solid drawn in perspective - a cage, a ring turned on
+  // its bond - may lie over each other's ink as the solid is seen; atoms
+  // of two such, two phenyls of PPh3 turned as a propeller's blades, are
+  // two things drawn one on the other, as anywhere else)
+  const oneSolid = (a: number, b: number) => !!solid && !!solid[a] && !!solid[b] && systemOf.get(a) === systemOf.get(b);
   // one bond in front of the other, where the drawing gives depth
-  const z = g.depth;
   const passes = (a: number, b: number, c: number, d: number) => {
     if (!z) return false;
     const za = z[a];
@@ -2927,11 +3041,73 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
     if (za == null || zb == null || zc == null || zd == null) return false;
     return Math.abs((za + zb) / 2 - (zc + zd) / 2) > 0.25;
   };
-  // (atoms of one solid drawn in perspective - a cage, a ring turned on
-  // its bond - may lie over each other's ink as the solid is seen; atoms
-  // of two such, two phenyls of PPh3 turned as a propeller's blades, are
-  // two things drawn one on the other, as anywhere else)
-  const oneSolid = (...atoms: number[]) => inPerspective(g, ...atoms) && atoms.every((a) => systemOf.get(a) === systemOf.get(atoms[0]));
+  // (a crossing too: an atom laid on a bond of the atom it is bonded to, the two bonds along one line - a ligand's bond drawn on
+  // through its neighbour's donor - whichever side of that line the last bits of its place put it, so the count and every choice
+  // made by it come out as exact arithmetic has them; not a pi system's star, drawn on the middle of its own bond by design)
+  const onBond = (p: number, u: number, v: number) =>
+    elements?.[p] !== "*" && (neighbours[p].includes(u) || neighbours[p].includes(v)) && pointToSegment(x[p], y[p], x[u], y[u], x[v], y[v]) <= TOUCH;
+  // (each a test of its own, its boxes first: most of what is asked lies far apart)
+  const overlap = (a: number, b: number) => {
+    const dx = x[a] - x[b];
+    const dy = y[a] - y[b];
+    return !(dx * dx + dy * dy >= 0.25 * L * L) && !bonded.has(a * n + b) && !oneSolid(a, b);
+  };
+  const crossing = (i: number, j: number) => {
+    const [a, b] = edges[i];
+    const [c, d] = edges[j];
+    if (a === c || a === d || b === c || b === d) return false;
+    // (each box taken TOUCH wider: an atom on a level or upright bond, a last bit outside that bond's box, is on it all the same)
+    if (Math.min(x[c], x[d]) > Math.max(x[a], x[b]) + TOUCH || Math.max(x[c], x[d]) < Math.min(x[a], x[b]) - TOUCH) return false;
+    if (Math.min(y[c], y[d]) > Math.max(y[a], y[b]) + TOUCH || Math.max(y[c], y[d]) < Math.min(y[a], y[b]) - TOUCH) return false;
+    if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d]) && !onBond(c, a, b) && !onBond(d, a, b) && !onBond(a, c, d) && !onBond(b, c, d)) return false;
+    return !(oneSolid(a, b) && oneSolid(a, c) && oneSolid(a, d)) && !passes(a, b, c, d);
+  };
+  // (a label - an atom's letters, a wedge's H - on a bond a little further
+  // off than a bare vertex: its letter is ink half a bond high)
+  const clash = (p: number, e: number) => {
+    const [a, b] = edges[e];
+    if (p === a || p === b) return false;
+    const near = (labelled?.[p] ? LABEL_ON_BOND : 0.3) * L;
+    if (x[p] > Math.max(x[a], x[b]) + near || x[p] < Math.min(x[a], x[b]) - near || y[p] < Math.min(y[a], y[b]) - near || y[p] > Math.max(y[a], y[b]) + near) return false;
+    return !(pointToSegment(x[p], y[p], x[a], y[a], x[b], y[b]) >= near) && !(oneSolid(p, a) && oneSolid(p, b));
+  };
+  const most = Math.max(n, edges.length);
+  return { overlap, crossing, clash, number: (kind: number, p: number, q: number) => (kind * most + p) * most + q, most };
+}
+
+/**
+ * What the places the last drawings of the structure were at fault at (`Structure.faults`) cost where this one is at fault there too, as
+ * far as `most`: no more than all its faults cost, whatever else it is at fault at.
+ */
+function faultsStillThere(at: Pick<Placed, "g" | "s" | "L">, most: number): number {
+  const { faults } = at.s;
+  if (!faults.size) return 0;
+  const of = faultsOf(at);
+  let cost = 0;
+  for (const k of faults) {
+    const q = k % of.most;
+    const rest = (k - q) / of.most;
+    const p = rest % of.most;
+    const kind = (rest - p) / of.most;
+    if (kind === OVERLAP ? of.overlap(p, q) : kind === CROSSING ? of.crossing(p, q) : of.clash(p, q)) {
+      cost += FAULT_WEIGHTS[kind];
+      if (cost >= most) break;
+    }
+  }
+  return cost;
+}
+
+/**
+ * What a drawing draws over something else: atoms on atoms, bonds across bonds, atoms on bonds (`overlaps`, `crossings`, `clashes`); as
+ * soon as those found cost `most`, those found, and no more is looked for. Where they are is kept (`Structure.faults`).
+ */
+function drawnOver(at: Placed, most: number): { overlaps: number; crossings: number; clashes: number } {
+  const { g, s, L } = at;
+  const { x, y, edges } = g;
+  const n = x.length;
+  const { systemOf, insideRings, passedInside, sorted } = s;
+  const { overlap, crossing, clash, number } = faultsOf(at);
+  const found: number[] = [];
   // (the atoms from left to right, to pass over pairs far apart across -
   // every pair, where a place is not a number)
   const sweep = L > 0 && x.every(Number.isFinite) && y.every(Number.isFinite);
@@ -2941,13 +3117,21 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
     for (let j = i + 1; j < n && !(sweep && x[byX[j]] - x[byX[i]] >= L); j++) {
       const a = Math.min(byX[i], byX[j]);
       const b = Math.max(byX[i], byX[j]);
-      const dx = x[a] - x[b];
-      const dy = y[a] - y[b];
-      if (dx * dx + dy * dy >= 0.25 * L * L) continue;
-      if (bonded.has(pair(a, b)) || oneSolid(a, b)) continue;
+      if (!overlap(a, b)) continue;
+      found.push(number(OVERLAP, a, b));
       overlaps++;
     }
   }
+  let crossings = 0;
+  let clashes = 0;
+  const cost = () => faultsCost({ overlaps, crossings, clashes });
+  /** Those found, where they are kept for the next drawing. */
+  const kept = () => {
+    if (s.faults.size + found.length > FAULTS_KEPT) s.faults.clear();
+    for (const k of found) s.faults.add(k);
+    return { overlaps, crossings, clashes };
+  };
+  if (cost() >= most) return kept();
   // and in a complex, where crowded ligands meet round their metal, an atom
   // of something else inside a ring of six or fewer drawn flat: hidden in it
   // as much as on an atom (a Cl inside a cyclohexyl). (Not inside a larger
@@ -2957,12 +3141,13 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
   // perspective, set by it - Cp*'s methyls; nor a stereocentre's drawn H,
   // set by its own rule.)
   for (const { ring: r, system: own } of insideRings) {
-    const xs = r.map((a) => x[a]);
-    const ys = r.map((a) => y[a]);
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
+    let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const a of r) {
+      minX = Math.min(minX, x[a]);
+      maxX = Math.max(maxX, x[a]);
+      minY = Math.min(minY, y[a]);
+      maxY = Math.max(maxY, y[a]);
+    }
     // (only the atoms between the ring's left and right, from left to right, where every place is a number)
     let first = 0;
     for (let hi = sweep ? n : 0; first < hi; ) {
@@ -2976,13 +3161,17 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
       if (x[p] <= minX || x[p] >= maxX || y[p] <= minY || y[p] >= maxY || passedInside[p] || systemOf.get(p) === own) continue;
       let inside = false;
       for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        const [xi, yi, xj, yj] = [x[r[i]], y[r[i]], x[r[j]], y[r[j]]];
+        const xi = x[r[i]];
+        const yi = y[r[i]];
+        const xj = x[r[j]];
+        const yj = y[r[j]];
         if (yi > y[p] !== yj > y[p] && x[p] < ((xj - xi) * (y[p] - yi)) / (yj - yi) + xi) inside = !inside;
       }
       if (inside) overlaps++;
     }
   }
 
+  if (cost() >= most) return kept();
   // (each bond's box, to pass over pairs far apart without more ado)
   const E = edges.length;
   const lox = new Float64Array(E);
@@ -3000,32 +3189,21 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
   const bondsByX = (sorted.bonds = sortedBy(sorted.bonds, E, lox));
   let widest = 0;
   for (let e = 0; e < E; e++) widest = Math.max(widest, hix[e] - lox[e]);
-  // (a crossing too: an atom laid on a bond of the atom it is bonded to, the two bonds along one line - a ligand's bond drawn on
-  // through its neighbour's donor - whichever side of that line the last bits of its place put it, so the count and every choice
-  // made by it come out as exact arithmetic has them; not a pi system's star, drawn on the middle of its own bond by design)
-  const onBond = (p: number, u: number, v: number) =>
-    g.elements?.[p] !== "*" && (neighbours[p].includes(u) || neighbours[p].includes(v)) && pointToSegment(x[p], y[p], x[u], y[u], x[v], y[v]) <= TOUCH;
-  let crossings = 0;
-  for (let s = 0; s < E; s++) {
-    // (each box taken TOUCH wider: an atom on a level or upright bond, a last bit outside that bond's box, is on it all the same)
-    for (let t = s + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[s]] + TOUCH); t++) {
-      const i = Math.min(bondsByX[s], bondsByX[t]);
-      const j = Math.max(bondsByX[s], bondsByX[t]);
-      const [a, b] = edges[i];
+  for (let u = 0; u < E; u++) {
+    if (cost() >= most) return kept();
+    for (let t = u + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[u]] + TOUCH); t++) {
+      const i = Math.min(bondsByX[u], bondsByX[t]);
+      const j = Math.max(bondsByX[u], bondsByX[t]);
       if (lox[j] > hix[i] + TOUCH || hix[j] < lox[i] - TOUCH || loy[j] > hiy[i] + TOUCH || hiy[j] < loy[i] - TOUCH) continue;
-      const [c, d] = edges[j];
-      if (a === c || a === d || b === c || b === d) continue;
-      if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d]) && !onBond(c, a, b) && !onBond(d, a, b) && !onBond(a, c, d) && !onBond(b, c, d)) continue;
-      if (oneSolid(a, b, c, d) || passes(a, b, c, d)) continue;
+      if (!crossing(i, j)) continue;
+      found.push(number(CROSSING, i, j));
       crossings++;
     }
   }
 
-  // (a label - an atom's letters, a wedge's H - on a bond a little further
-  // off than a bare vertex: its letter is ink half a bond high)
-  let clashes = 0;
   const reach = (g.labelled ? LABEL_ON_BOND : 0.3) * L;
   for (let p = 0; p < n; p++) {
+    if (cost() >= most) return kept();
     const px = x[p];
     const py = y[p];
     const near = (g.labelled?.[p] ? LABEL_ON_BOND : 0.3) * L;
@@ -3036,18 +3214,16 @@ function drawnOver({ g, s, L }: Placed): { overlaps: number; crossings: number; 
       if (lox[bondsByX[mid]] < px - reach - widest - L) lo = mid + 1;
       else hi = mid;
     }
-    for (let s = lo; s < E; s++) {
-      const e = bondsByX[s];
+    for (let t = lo; t < E; t++) {
+      const e = bondsByX[t];
       if (sweep && px < lox[e] - near) break;
       if (px > hix[e] + near || py < loy[e] - near || py > hiy[e] + near) continue;
-      const [a, b] = edges[e];
-      if (p === a || p === b) continue;
-      if (pointToSegment(px, py, x[a], y[a], x[b], y[b]) >= near) continue;
-      if (oneSolid(p, a, b)) continue;
+      if (!clash(p, e)) continue;
+      found.push(number(CLASH, p, e));
       clashes++;
     }
   }
-  return { overlaps, crossings, clashes };
+  return kept();
 }
 
 /** How near the page's axes, in degrees, a bond of a four-bond stereocentre counts as on one. */

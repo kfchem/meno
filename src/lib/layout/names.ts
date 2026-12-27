@@ -44,12 +44,25 @@ const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
  * about 0.42 of a bond across, a count's digit 0.28, its line 0.6 high.
  */
 export function nameBox(el: string, left: boolean): Box {
-  const rest = [...el.slice(1)].reduce((t, ch) => t + (ch === HELD_NAME ? 0 : /[0-9]/.test(ch) ? 0.28 : 0.42), 0);
+  const rest = lettersAfter(el);
   return left ? { x0: -0.25 - rest, x1: 0.25, y0: -0.3, y1: 0.3 } : { x0: -0.25, x1: 0.25 + rest, y0: -0.3, y1: 0.3 };
 }
 
+/** How far a name's letters after its first reach, in bond lengths: each name's kept, read of every drawing it is in. */
+function lettersAfter(el: string): number {
+  let rest = afterFirst.get(el);
+  if (rest === undefined) afterFirst.set(el, (rest = [...el.slice(1)].reduce((t, ch) => t + (ch === HELD_NAME ? 0 : /[0-9]/.test(ch) ? 0.28 : 0.42), 0)));
+  return rest;
+}
+const afterFirst = new Map<string, number>();
+
+/** How far past a box's side a segment lies clear of it without more ado: above what rounding makes of one that touches it. */
+const CLEAR = 1e-9;
+
 /** Whether the segment from `p` to `q` passes through a box. */
 export function segmentMeetsBox(p: { x: number; y: number }, q: { x: number; y: number }, b: Box): boolean {
+  // (clear of it on one side: most are)
+  if (Math.max(p.x, q.x) < b.x0 - CLEAR || Math.min(p.x, q.x) > b.x1 + CLEAR || Math.max(p.y, q.y) < b.y0 - CLEAR || Math.min(p.y, q.y) > b.y1 + CLEAR) return false;
   let t0 = 0;
   let t1 = 1;
   const dx = q.x - p.x;
