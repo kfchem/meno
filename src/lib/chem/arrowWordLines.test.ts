@@ -35,6 +35,21 @@ describe("where the words over an arrow go on to another line", () => {
     // a step's number with its step
     ["1) NaH, THF, 2) MeI", 9, "1) NaH,|THF,|2) MeI"],
     ["1) NaH, THF, 2) LiAlH4", 8, "1) NaH,|THF,|2) LiAlH4"],
+    // steps named: before a step first, whatever its sign, and only then within one, at a comma - a step so broken on lines of its own
+    ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 32, "1) KMnO4, NaOH, H2O, reflux;|2) aq. HCl"],
+    ["1) KMnO4, NaOH, H2O, reflux; 2) aq. HCl", 20, "1) KMnO4, NaOH, H2O,|reflux;|2) aq. HCl"],
+    ["1) LDA, THF; 2) MeI; 3) HCl", 21, "1) LDA, THF; 2) MeI;|3) HCl"],
+    ["i) SOCl2, ii) NH3, H2O", 18, "i) SOCl2,|ii) NH3, H2O"],
+    ["a. NaH, DMF; b. BnBr, rt, 2 h", 20, "a. NaH, DMF;|b. BnBr, rt, 2 h"],
+    // (with nothing but a space before a step, or none after its sign)
+    ["(1) NaH, DMF (2) BnBr, rt", 17, "(1) NaH, DMF|(2) BnBr, rt"],
+    ["a) O3, CH2Cl2, \u221278 \u00b0C b) PPh3", 24, "a) O3, CH2Cl2, \u221278 \u00b0C|b) PPh3"],
+    ["1)NaH, THF 2)MeI, THF", 14, "1)NaH, THF|2)MeI, THF"],
+    // (a bracket that only looks like one: no step without the one before it)
+    ["LiAlH4 (a) in THF", 11, "LiAlH4 (a)|in THF"],
+    // (steps gone on with from another arrow's, and a sign that is no unit of the number before it)
+    ["2) MeI, DMF; 3) HCl, rt", 20, "2) MeI, DMF;|3) HCl, rt"],
+    ["a) HCl, pH 2 b) PPh3, rt", 15, "a) HCl, pH 2|b) PPh3, rt"],
     // a formula and a name are whole, wider than the room or not
     ["Pd(PPh3)4, K2CO3", 5, "Pd(PPh3)4,|K2CO3"],
     ["1,4-dioxane, N,N-dimethylaniline", 6, "1,4-dioxane,|N,N-dimethylaniline"],

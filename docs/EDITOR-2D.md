@@ -6419,6 +6419,13 @@ All hover-based, as above.
       they would lie on something under it, or right against its own branch,
       and over it would not. The words beyond them on their side stand as
       much further out as they reach.
+    - *Steps.* Words that name them - "1) ...; 2) ...", "a) b)", "i) ii)",
+      "(1) (2)", "a. b." - go on before a step first: "1) KMnO4, NaOH, H2O,
+      reflux;" and under it "2) aq. HCl". Only a step wider than the room by
+      itself is broken within, at a comma, and then has its lines to
+      itself. A sign and what follows it stay together. A step is one whose
+      sign goes on from the one before it (1, 2; a, b; i, ii), or begins
+      the line or follows a comma or a semicolon.
     - *Where a line ends* (`lib/chem/arrowWordLines`): after a comma, or at
       a space; as few lines as there can be, then as few ended at a space
       with no comma as there can be, each as full as it can be from the
