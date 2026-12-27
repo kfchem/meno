@@ -4,7 +4,7 @@
  */
 import { gapsLetGo } from "../chem/crossings";
 import type { Model } from "../store/types";
-import type { Steps } from "../utils/inTurns";
+import { atOnce, type Steps } from "../utils/inTurns";
 import { changedCentres, partsTouched } from "./changes";
 import { keptFrom, withKept } from "./kept";
 import { readAgainAs, readingAhead, readingOf } from "./readings";
@@ -23,13 +23,19 @@ export const isKept = (before: Model, after: Model): boolean => keptFor.get(afte
 /** `after` with what the structures an edit from `before` touched state kept on them, and no other changed: the same model where they keep it already. */
 export function keptAfter(before: Model, after: Model): Model {
   const parts = partsTouched(before, after);
-  if (!parts) return after;
-  const ids = new Set(parts.now.atoms.map((a) => a.id));
-  const kept = keptFrom(parts.now, readingOf(parts.now));
+  return parts ? atOnce(keeping(before, after, parts.now)) : after;
+}
+
+function* keeping(before: Model, after: Model, now: Model): Steps<Model> {
+  const ids = new Set(now.atoms.map((a) => a.id));
+  const kept = keptFrom(now, readingOf(now));
+  yield;
   // (and where the step changed the configuration at a crossing, the gap Clean-up laid there from it goes with it: chem/crossings `gapsLetGo`)
-  const changed = parts.now.bonds.some((b) => b.behindLaid) ? changedCentres(before, after) : new Set<number>();
+  const changed = now.bonds.some((b) => b.behindLaid) ? changedCentres(before, after) : new Set<number>();
+  yield;
   const out = gapsLetGo(withKept(after, ids, kept), changed, before);
-  if (out !== after) readAgainAs(parts.now, { atoms: out.atoms.filter((a) => ids.has(a.id)), bonds: out.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) });
+  yield;
+  if (out !== after) readAgainAs(now, { atoms: out.atoms.filter((a) => ids.has(a.id)), bonds: out.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) });
   return out;
 }
 
@@ -40,7 +46,7 @@ export function* keepingAhead(before: Model, after: Model): Steps<Model> {
   yield;
   yield* readingAhead(parts.now);
   yield* readingAhead(parts.was);
-  return keptAfter(before, after);
+  return yield* keeping(before, after, parts.now);
 }
 
 /** `after`, an edit from `before`, said to keep what it states: `isKept`. */

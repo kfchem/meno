@@ -360,3 +360,24 @@ describe("Enter in Quick Add's field", () => {
     expect(enter("21", false)).toBe("smiles");
   });
 });
+
+describe("a silyl group's short name typed in Quick Add's field", () => {
+  const said = (text: string, on: "point" | "atom") => readingSaid(fieldReadings(text, true, { on, draw: () => {} }).readings[0]);
+  it("alone, TMS is tetramethylsilane, by its name and its formula; the others are their silanes, as before", () => {
+    expect(["TMS", "tms"].map((t) => said(t, "point"))).toEqual(Array(2).fill("tetramethylsilane \u00b7 C4H12Si"));
+    expect(["TES", "TBS", "TIPS"].map((t) => said(t, "point"))).toEqual(["TES \u00b7 C6H16Si", "TBS \u00b7 C6H16Si", "TIPS \u00b7 C9H22Si"]);
+  });
+  it("on an atom, TMS is the group", () => {
+    expect(said("TMS", "atom")).toBe("trimethylsilyl \u00b7 C3H9Si");
+  });
+  it("put down alone, it is a silicon with four carbons on it", () => {
+    const { store, st } = editor();
+    const asked = opened(st);
+    const { group } = fieldReadings("TMS", true, { on: "point", draw: () => {} });
+    expect(putDownGroup(store, asked, group!)).toBe(true);
+    const { atoms, bonds } = st().model;
+    const si = atoms.find((a) => a.el === "Si")!;
+    expect(atoms.map((a) => a.el).sort()).toEqual(["C", "C", "C", "C", "Si"]);
+    expect(bonds.map((b) => [b.order, b.a === si.id || b.b === si.id])).toEqual(Array(4).fill([1, true]));
+  });
+});

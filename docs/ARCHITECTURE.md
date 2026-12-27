@@ -748,9 +748,13 @@ moves together, in the same time and the same way.
   first, in the same turns and on a copy of the document (store
   `relayoutAhead`): the edit and all that settles with it, what its
   structures state (`configuration/keptAhead`), and the page as it will be
-  drawn - laid out, with the way there (`utils/drawnAhead`, which
-  `components/DrawnLayout` answers). `relayout` then takes it as it is, and
-  the move starts at once and goes evenly. Made for the page as it was: one
+  drawn (`utils/drawnAhead`): laid out, with the way there and its first
+  step (`components/DrawnLayout`), its marks read
+  (`components/DrawingMarks2D`), and where each structure will lie, for the
+  view (`components/cleanedInView`) - each answered by the part of the page
+  that draws it. `relayout` then takes it as it is, and
+  the move starts at once and goes evenly: a label set as it was is taken
+  along, not set again (`components/textBatch` `carry`). Made for the page as it was: one
   edited in the meantime has it made again, twice at most and then at once.
   What a drawing states is read a structure at a time and kept while its
   atoms and bonds are the same objects, up to 40,000 atoms of the

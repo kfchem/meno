@@ -10,6 +10,7 @@ import { EditorProvider } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { PageText } from "./texts";
 import PagePlaced, { usePlaced } from "./PagePlaced";
+import type { SeenBox } from "../components/keepInView";
 
 const words = vi.hoisted(() => ({ layers: [] as { text: string }[][] }));
 vi.mock("./PageTexts", () => ({
@@ -35,9 +36,11 @@ afterEach(async () => {
 });
 
 const ANCHOR = new THREE.Object3D();
+/** What of the page was in view, each time the chip was drawn. */
+const seen: (SeenBox | null)[] = [];
 /** A chip saying `says`, under the key `k`; none, where it says nothing. */
 function Chip({ k, says }: { k: string; says: string | null }) {
-  usePlaced(says == null ? null : { key: k, anchor: ANCHOR, draw: (at) => ({ shapes: [], texts: [{ key: k, x: at.x, y: at.y, text: says } as unknown as PageText] }) });
+  usePlaced(says == null ? null : { key: k, anchor: ANCHOR, draw: (at, view) => (seen.push(view.seen ?? null), { shapes: [], texts: [{ key: k, x: at.x, y: at.y, text: says } as unknown as PageText] }) });
   return null;
 }
 
@@ -70,5 +73,12 @@ describe("a thing placed on the page", () => {
     await put({ k: "a", says: "here" });
     expect(await put({ k: "a", says: null })).toEqual([]);
     expect(await put({ k: "a", says: "again" })).toEqual(["again"]);
+  });
+
+  it("is told what of the page is in view as it is drawn, to find its room there", async () => {
+    const put = await page();
+    await put({ k: "a", says: "here" });
+    // (a camera at the page's middle, a pixel a unit)
+    expect(seen[seen.length - 1]).toEqual({ x0: -400, x1: 400, y0: -300, y1: 300 });
   });
 });

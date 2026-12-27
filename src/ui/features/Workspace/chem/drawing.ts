@@ -23,7 +23,8 @@ import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
 import type { Bond, Model } from "../store/types";
 import { notGivenWritten } from "../utils/arrangementInFiles";
-import { byStructure, type StructureValues } from "../utils/byStructure";
+import { byStructure, eachStructure, type StructureValues } from "../utils/byStructure";
+import type { Steps } from "../utils/inTurns";
 import { greatest } from "../../../../lib/chem/lists";
 import { degrees, drawingOf, narrowEnd, readAs, statedHydrogens, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
 import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
@@ -423,6 +424,13 @@ export function unsureOf(model: Model, kept?: StructureValues<Unsure>, moving = 
   // (a structure at a time, what was found in each kept while it is the same - see byStructure)
   const found = kept ? byStructure(model, kept, unsureIn, moving) : [unsureIn(model)];
   return { atoms: new Set(found.flatMap((f) => f.atoms)), bonds: new Set(found.flatMap((f) => f.bonds)), said: new Map(found.flatMap((f) => f.said ?? [])) };
+}
+
+/** What `unsureOf` finds in `model`, a structure a step, before it is on the page (utils/drawnAhead): what it keeps then, `kept` as it was left as it is. */
+export function* unsureAhead(model: Model, kept: StructureValues<Unsure>): Steps<StructureValues<Unsure>> {
+  const next = { ...kept };
+  yield* eachStructure(model, next, unsureIn);
+  return next;
 }
 
 /**

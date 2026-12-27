@@ -12,6 +12,7 @@ import { layingByStructure, layoutByStructure, structureLayouts, type LaidOut } 
 import { editorLayoutOptions, layoutAtomOf, layoutBond } from "../layoutOptions";
 import type { Atom, Bond, Model } from "../store/types";
 import { drawsAhead } from "../utils/drawnAhead";
+import { trianglesOf } from "./polyTriangles";
 import type { Steps } from "../utils/inTurns";
 import { tellPageMoving } from "../utils/pageMoving";
 import { useDrawingStyle } from "../useDrawingStyle";
@@ -99,8 +100,11 @@ type Ahead = {
   layout: LaidOut;
   kept: ReturnType<typeof structureLayouts>;
   /** From where, and how: none where too few atoms move for it. */
-  from?: { shown: readonly LAtom[]; was: LaidDrawing; plan: GlidePlan; way: LayoutWay };
+  from?: { shown: readonly LAtom[]; from: Map<number, Pt>; was: LaidDrawing; plan: GlidePlan; way: LayoutWay; first: { atoms: LAtom[]; layout: LaidOut } };
 };
+
+/** An atom of the drawing at `p`, on its way. */
+const movedTo = (a: LAtom, p: Pt): LAtom => ({ ...a, x: p.x, y: p.y, ...(a.z != null && p.z != null ? { z: p.z } : {}) });
 
 /** An atom of the page as the layout takes it, the same object while the atom is; its charge beside it where it stands at brackets round it (`aside`). */
 function takenOf(kept: WeakMap<Atom, LAtom>, a: Atom, aside: boolean): LAtom {
@@ -380,44 +384,51 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       if (atOnce) {
         glide.current = null;
       } else {
-        const from = new Map<number, Pt>();
-        const to = new Map<number, Pt>();
-        for (let i = 0; i < atoms.length; i++) {
-          const a = atoms[i];
-          const s = was(a, i);
-          if (!s || led.has(a.id) || a.id < 0) continue;
-          from.set(a.id, { x: s.x, y: s.y, ...(s.z != null ? { z: s.z } : {}) });
-          to.set(a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) });
-        }
-        // (the structures that moved: the rest stay as they are drawn, laid out as they were)
-        const parts = partsOf(model.atoms, model.bonds).filter((part) => part.some((id) => moved.has(id)));
-        // (and how large each was shown, where that changes: it goes over to it as it goes - docs/WORKSPACE.md, *Magnified display*)
+        // (how large each was shown, where that changes: it goes over to it as it goes - docs/WORKSPACE.md, *Magnified display*)
         const sizes = new Map<number, number>();
         for (let i = 0; i < atoms.length; i++) {
           const s = was(atoms[i], i) as (Pt & { magnified?: number }) | undefined;
           if (s && (s.magnified ?? 1) !== (atoms[i].magnified ?? 1)) sizes.set(atoms[i].id, s.magnified ?? 1);
         }
         const leaves = moved.size >= WAY_LEAST && !sizes.size && lastLaid.current ? { was: lastLaid.current } : {};
+        const planOf = (): { plan: GlidePlan; from: Map<number, Pt> } => {
+          const from = new Map<number, Pt>();
+          const to = new Map<number, Pt>();
+          for (let i = 0; i < atoms.length; i++) {
+            const a = atoms[i];
+            const s = was(a, i);
+            if (!s || led.has(a.id) || a.id < 0) continue;
+            from.set(a.id, { x: s.x, y: s.y, ...(s.z != null ? { z: s.z } : {}) });
+            to.set(a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) });
+          }
+          // (the structures that moved: the rest stay as they are drawn, laid out as they were)
+          return { from, plan: planGlide(from, to, partsOf(model.atoms, model.bonds).filter((part) => part.some((id) => moved.has(id)))) };
+        };
+        // (planned before it was put on the page: taken as it is)
         const a = ahead.current;
-        const plan = a?.from && a.atoms === atoms && a.from.shown === last && !led.size && !sizes.size ? a.from.plan : planGlide(from, to, parts);
+        const { plan, from } = a?.from && a.atoms === atoms && a.from.shown === last && !led.size && !sizes.size ? a.from : planOf();
         glide.current = { plan, from, start: moveClock.now(), sizes, e: 0, ...leaves };
       }
     }
     const g = glide.current;
     const e = g ? easeOut((moveClock.now() - g.start) / GLIDE_MS) : 1;
     if (g) g.e = e;
-    const on = g ? glideAt(g.plan, g.from, e) : null;
-    const out = on
-      ? atoms.map((a) => {
-          const k0 = g?.sizes?.get(a.id);
-          // (one going over to another magnification: straight there, each atom from where it was - a growing is no turn)
-          const f = k0 != null ? g?.from.get(a.id) : undefined;
-          const p = f ? { x: f.x + (a.x - f.x) * Math.min(1, e), y: f.y + (a.y - f.y) * Math.min(1, e) } : on.get(a.id);
-          // (as large as it is shown on its way: k going over with its places)
-          const k = k0 == null ? null : Math.round((k0 + ((a.magnified ?? 1) - k0) * Math.min(1, e)) * 100) / 100;
-          return p ? { ...a, x: p.x, y: p.y, ...(a.z != null && p.z != null ? { z: p.z } : {}), ...(k != null ? { magnified: k } : {}) } : a;
-        })
-      : atoms;
+    // (its first step worked out before it was put on the page: taken as it is)
+    const first = g && e === 0 && !g.sizes?.size && ahead.current?.from?.plan === g.plan ? ahead.current.from.first : undefined;
+    const on = g && !first ? glideAt(g.plan, g.from, e) : null;
+    const out = first
+      ? first.atoms
+      : on
+        ? atoms.map((a) => {
+            const k0 = g?.sizes?.get(a.id);
+            // (one going over to another magnification: straight there, each atom from where it was - a growing is no turn)
+            const f = k0 != null ? g?.from.get(a.id) : undefined;
+            const p = f ? { x: f.x + (a.x - f.x) * Math.min(1, e), y: f.y + (a.y - f.y) * Math.min(1, e) } : on.get(a.id);
+            // (as large as it is shown on its way: k going over with its places)
+            const k = k0 == null ? null : Math.round((k0 + ((a.magnified ?? 1) - k0) * Math.min(1, e)) * 100) / 100;
+            return p ? { ...movedTo(a, p), ...(k != null ? { magnified: k } : {}) } : a;
+          })
+        : atoms;
     shown.current = out;
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
     const clock = appearClock.now();
@@ -770,7 +781,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const there = f && f.plan === g.plan && f.way.end === end && f.was.layout === g.was.layout && f.was.atoms === g.was.atoms && f.was.bonds === g.was.bonds;
       g.way = there ? f.way : wayBetween(g.was, { atoms: ended, bonds, layout: end }, g.plan);
     }
-    return layoutOnWay(g.way, g.e);
+    const f = ahead.current?.from;
+    return g.e === 0 && f?.first && f.way === g.way ? f.first.layout : layoutOnWay(g.way, g.e);
   }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel]);
   lastLaid.current = { atoms: written, bonds: shownBonds, layout };
   // (a page put on that something else was drawn ahead of, or what was, drawn: let go of once the page is that one and its move is over)
@@ -804,10 +816,17 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const moved = new Set(atoms.flatMap((a) => (there.has(a.id) && Math.hypot(a.x - there.get(a.id)!.x, a.y - there.get(a.id)!.y) > ARRIVED ? [a.id] : [])));
     if (!was || moved.size < WAY_LEAST) return;
     const at = (list: readonly LAtom[], ids: { has(id: number): boolean }) => new Map(list.flatMap((a) => (ids.has(a.id) ? [[a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) }] as const] : [])));
-    const plan = planGlide(at(from, new Set(atoms.map((a) => a.id))), at(atoms, there), partsOf(next.atoms, next.bonds).filter((part) => part.some((id) => moved.has(id))));
+    const places = at(from, new Set(atoms.map((a) => a.id)));
+    const plan = planGlide(places, at(atoms, there), partsOf(next.atoms, next.bonds).filter((part) => part.some((id) => moved.has(id))));
     yield;
     const way = yield* wayFound(was, { atoms: ended, bonds, layout }, plan);
-    if (ahead.current === made) made.from = { shown: from, was, plan, way };
+    // (and its first step, with what is drawn of it cut into triangles)
+    const on = glideAt(plan, places, 0);
+    const start = atoms.map((a) => (on.has(a.id) ? movedTo(a, on.get(a.id)!) : a));
+    yield;
+    const first = { atoms: start, layout: layoutOnWay(way, 0) };
+    for (const p of first.layout.polys) trianglesOf(p);
+    if (ahead.current === made) made.from = { shown: from, from: places, was, plan, way, first };
   };
   const value = useMemo(
     () => {

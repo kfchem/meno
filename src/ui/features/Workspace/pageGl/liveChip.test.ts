@@ -4,7 +4,7 @@ import { colourHex, COLORS } from "../../../theme/colors";
 import type { ChipFacts } from "../utils/chipSaid";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { CHIP, CHIP_SHUT } from "./chips";
-import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
+import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
 import type { Box } from "./shapes";
 import { textWidth, wrapRuns, wrapText } from "./texts";
 import { pagePx } from "./units";
@@ -379,5 +379,36 @@ describe("a set whose copies of one conformer may be there", () => {
     expect(seen(/%/) / seen(/kcal/)).toBeCloseTo(0.4, 10);
     // (opened, its rows say it)
     expect(liveChip(state(c, { pointedAt: true, read: { grown: 1, shown: 1 } }), at, VIEW).tip).toBeUndefined();
+  });
+});
+
+describe("a chip opened near the lower edge of what is in view", () => {
+  const c: ChipFacts = { count: 14, frame: 2, conformers: true, energies: Array.from({ length: 14 }, (_, i) => kcal(i * 0.3)), about: "Tight" };
+  const at = { x: 3, y: 2 };
+  const px = pagePx(1);
+  const whole = chipHeights(opened(c)).height;
+  /** Hung `under` page px over the lower edge, `over` under the upper one. */
+  const room = (under: number, over = 900) => ({ under: under * px, over: over * px });
+  const box = (d: ReturnType<typeof liveChip>) => d.box;
+
+  it("stands whole in view, its bars over its line, as much higher as it would run out - and where there is room, where it hangs", () => {
+    const low = liveChip(opened(c, { room: room(60) }), at, VIEW);
+    expect(box(low).y0).toBeGreaterThanOrEqual(at.y - 60 * px);
+    expect((box(low).y0 - (at.y - 60 * px)) / px).toBeCloseTo(8, 6);
+    expect((box(low).y1 - box(low).y0) / px).toBeCloseTo(whole, 6);
+    expect(low.bars!.foot).toBeGreaterThan(low.texts.find((t) => /kcal/.test(t.text) && !/above|Above/.test(t.text))!.y);
+    const free = liveChip(opened(c, { room: room(whole + FRAMES_CHIP_GAP + 9) }), at, VIEW);
+    expect(free.box).toEqual(liveChip(opened(c), at, VIEW).box);
+  });
+
+  it("goes there as it opens, from where it hangs, no step in it; shut, it hangs as ever", () => {
+    const rises = [0, 0.25, 0.5, 0.75, 1].map((grown) => chipRise(opened(c, { read: { grown, shown: 1 }, room: room(60) })));
+    const all = whole + FRAMES_CHIP_GAP + 8 - 60;
+    rises.forEach((r, i) => expect(r).toBeCloseTo((all * i) / 4, 6));
+  });
+
+  it("never runs out above for it: in a view too low for all of it, its top is what is seen", () => {
+    const d = liveChip(opened(c, { room: room(60, 20) }), at, VIEW);
+    expect((at.y + 20 * px - d.box.y1) / px).toBeCloseTo(8, 6);
   });
 });

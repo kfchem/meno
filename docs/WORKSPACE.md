@@ -426,6 +426,11 @@ Taken while stage 1 was built, on 2026-10-03:
     Clicked, the chip opens to a slider; clicked again, or with a press
     anywhere else or Escape, it shuts (the maintainer, 2026-10-13: it
     opens on a click, not as its molecule is pointed at or selected).
+    Opened near the lower edge of what is in view, it rises as it opens by
+    as much as it would run out there, its bars over its line, and never so
+    far that its top runs out above (`pageGl/liveChip` `chipRise`). It takes
+    the room there is as it opens and keeps its place by its molecule as
+    the view moves; what hangs under it follows its foot.
   - The old viewer's ladder of energies became bars above the slider:
     each frame as high as it is above the lowest, and the chip says by
     how much in kcal/mol. One control serves both a trajectory and a

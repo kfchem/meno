@@ -1,5 +1,6 @@
 import { rigidMotion } from "../../../../lib/chem/layoutStructures";
 import type { Atom, Bond, Model } from "../store/types";
+import { atOnce, type Steps } from "./inTurns";
 
 /** What of an atom and of a bond says where a mark put by hand on it stands: a turn takes it round with its structure (utils/selection `marksAtOf`). */
 const MARKS_OF_ATOM: ReadonlySet<string> = new Set(["chargeAt", "stereoAt", "labelSide"]);
@@ -37,6 +38,11 @@ export function structureValues<T>(): StructureValues<T> {
  * but for the way it lies on the page.
  */
 export function byStructure<T>(model: Model, kept: StructureValues<T>, of: (part: Model) => T, moving = false): T[] {
+  return atOnce(eachStructure(model, kept, of, moving));
+}
+
+/** The same, a structure a step: what is made of a drawing before it is put on the page (./drawnAhead). */
+export function* eachStructure<T>(model: Model, kept: StructureValues<T>, of: (part: Model) => T, moving = false): Steps<T[]> {
   // (split again only where the bonds or the atoms there are changed: a
   // drag moves atoms, and keeps both - the bonds the same objects, in a
   // list made anew at each change)
@@ -63,6 +69,7 @@ export function byStructure<T>(model: Model, kept: StructureValues<T>, of: (part
     const value = of({ atoms, bonds });
     made.set(key, { atoms, bonds, value });
     out.push(value);
+    yield;
   }
   kept.made = made;
   return out;

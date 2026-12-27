@@ -28,7 +28,7 @@ export type ArrowMeasures = {
   headWidth: number;
   /** How far the head's back is drawn in, as a fraction of its length. */
   inset: number;
-  /** Whether its tail is round, as every end is in a style with round ends. */
+  /** Whether its tail and its corners are round, as every end and join is in a style with round ends. */
   round: boolean;
 };
 
@@ -242,30 +242,124 @@ function trimmed(points: readonly P[], tail: number, head: number): P[] {
   return out;
 }
 
-/** A line through `points` moved `d` to its left, its corners where the moved stretches meet. */
+/**
+ * How far off a corner its mitre's point may lie, in halves of the line's width: as the page's bonds are joined (./layout2d
+ * `mitreJoinPolys`). A sharper corner, of less than 29 degrees, is cut off.
+ */
+const MITRE_LIMIT = 4;
+
+/**
+ * The corner at `i` of a line through `points`: the ways into it and out of it, the way from it to where the edges on the line's left
+ * meet (`m`) and how far that is, in shares of how far off the line they are (`far`, endless where the line doubles back); how far that
+ * is along either stretch, in the same shares (`along`); and which side is the outer one, the left (1) or the right (-1).
+ */
+function cornerOf(points: readonly P[], i: number) {
+  const a = unitOf(points[i - 1], points[i]);
+  const b = unitOf(points[i], points[i + 1]);
+  const sum = { x: -a.y - b.y, y: a.x + b.x };
+  const l = Math.hypot(sum.x, sum.y);
+  const m = l < 1e-9 ? { x: a.x, y: a.y } : { x: sum.x / l, y: sum.y / l };
+  const cos = l / 2;
+  const outer: 1 | -1 = a.x * b.y - a.y * b.x > 0 ? -1 : 1;
+  return { a, b, m, far: cos > 1e-9 ? 1 / cos : Infinity, along: cos > 1e-9 ? Math.sqrt(Math.max(0, 1 - cos * cos)) / cos : Infinity, outer };
+}
+
+/** `p` moved `d` to the left of the way `u`. */
+const leftOf = (p: P, u: P, d: number): P => ({ x: p.x - u.y * d, y: p.y + u.x * d });
+
+/** How long the stretch before the corner `i` is, or the one after it, whichever is the shorter - one between two corners, half of it. */
+function roomAt(points: readonly P[], i: number): number {
+  const before = dist(points[i - 1], points[i]) / (i > 1 ? 2 : 1);
+  const after = dist(points[i], points[i + 1]) / (i < points.length - 2 ? 2 : 1);
+  return Math.min(before, after);
+}
+
+/**
+ * A line through `points` moved `d` to its left, as far off every stretch of it: its corners where the moved stretches meet; round the
+ * outside of one too sharp for that (`MITRE_LIMIT`), across it as far off; on its inside, no further along than there is room.
+ */
 function offsetPath(points: readonly P[], d: number): P[] {
   if (points.length < 2 || d === 0) return points.slice();
   const out: P[] = [];
   for (let i = 0; i < points.length; i++) {
-    const prev = i > 0 ? unitOf(points[i - 1], points[i]) : null;
-    const next = i < points.length - 1 ? unitOf(points[i], points[i + 1]) : null;
-    const a = prev ?? next!;
-    const b = next ?? prev!;
-    let m = { x: -a.y - b.y, y: a.x + b.x };
-    const ml = Math.hypot(m.x, m.y);
-    m = ml < 1e-9 ? { x: -b.y, y: b.x } : { x: m.x / ml, y: m.y / ml };
-    const cos = Math.max(m.x * -b.y + m.y * b.x, 1 / 3);
-    out.push({ x: points[i].x + (m.x * d) / cos, y: points[i].y + (m.y * d) / cos });
+    if (i === 0 || i === points.length - 1) {
+      out.push(leftOf(points[i], i ? unitOf(points[i - 1], points[i]) : unitOf(points[0], points[1]), d));
+      continue;
+    }
+    const { a, b, m, far, along, outer } = cornerOf(points, i);
+    if (Math.sign(d) === outer && far > MITRE_LIMIT) {
+      const on = Math.abs(d) * (far === Infinity ? 1 : along / (1 + far));
+      const [p, q] = [leftOf(points[i], a, d), leftOf(points[i], b, d)];
+      out.push({ x: p.x + a.x * on, y: p.y + a.y * on }, { x: q.x - b.x * on, y: q.y - b.y * on });
+      continue;
+    }
+    const room = far === Infinity ? 0 : (roomAt(points, i) * far) / (Math.abs(d) * along || 1e-9);
+    const k = Math.sign(d) === outer ? far : Math.min(far, Math.max(3, room));
+    out.push({ x: points[i].x + m.x * d * k, y: points[i].y + m.y * d * k });
   }
   return out;
 }
 
-/** The outline of a line `width` wide through `points`, its corners mitred: what a picture fills for it. */
-export function strokeOutline(points: readonly P[], width: number): P[] {
+/** What goes round the outside of a corner of a line, `half` its width: an arc where the page's lines meet round, a mitre's point, or - too sharp for one - both edges' ends. */
+function outsideOf(c: P, { a, b, m, far, outer }: ReturnType<typeof cornerOf>, half: number, round: boolean): P[] {
+  const d = half * outer;
+  const ends = [leftOf(c, a, d), leftOf(c, b, d)];
+  if (!round) return far <= MITRE_LIMIT ? [{ x: c.x + m.x * d * far, y: c.y + m.y * d * far }] : ends;
+  const turn = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+  const n = Math.max(1, Math.ceil(Math.abs(turn) / (Math.PI / 8)));
+  const from = { x: ends[0].x - c.x, y: ends[0].y - c.y };
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const [cos, sin] = [Math.cos((turn * k) / n), Math.sin((turn * k) / n)];
+    return { x: c.x + from.x * cos - from.y * sin, y: c.y + from.x * sin + from.y * cos };
+  });
+}
+
+/** The right and the left edge of a line `width` wide through `points`, the way it goes, its corners joined `round` or mitred. */
+function edgesOf(points: readonly P[], width: number, round: boolean): { right: P[]; left: P[] } {
+  const half = width / 2;
+  const edges = { right: [] as P[], left: [] as P[] };
+  points.forEach((p, i) => {
+    if (i === 0 || i === points.length - 1) {
+      const u = i ? unitOf(points[i - 1], p) : unitOf(p, points[1]);
+      edges.right.push(leftOf(p, u, -half));
+      edges.left.push(leftOf(p, u, half));
+      return;
+    }
+    const corner = cornerOf(points, i);
+    const { m, far, outer } = corner;
+    const [outside, inside] = outer === 1 ? [edges.left, edges.right] : [edges.right, edges.left];
+    outside.push(...outsideOf(p, corner, half, round));
+    // (no further in than the line can be: `partsOf` parts it where its inner edges do not meet on it)
+    const k = Math.min(far, 1e6) * half * -outer;
+    inside.push({ x: p.x + m.x * k, y: p.y + m.y * k });
+  });
+  return edges;
+}
+
+/** The outline of a line `width` wide through `points`, its corners mitred, or `round`: what a picture fills for it. */
+export function strokeOutline(points: readonly P[], width: number, round = false): P[] {
   if (points.length < 2 || !(width > 0)) return [];
-  const left = offsetPath(points, width / 2);
-  const right = offsetPath(points, -width / 2);
+  const { right, left } = edgesOf(points, width, round);
   return [...right, ...left.reverse()];
+}
+
+/**
+ * A line `width` wide through `points`, parted at each corner whose inner edges meet further along than one of its stretches is long -
+ * a dash that ends just past a sharp corner -, where one outline of it would cross itself: its parts, and what joins them at each.
+ */
+function partsOf(points: readonly P[], width: number, round: boolean): { parts: P[][]; joins: P[][] } {
+  const parts: P[][] = [];
+  const joins: P[][] = [];
+  let from = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const corner = cornerOf(points, i);
+    if (corner.along * (width / 2) <= roomAt(points, i)) continue;
+    parts.push(points.slice(from, i + 1));
+    joins.push([points[i], ...outsideOf(points[i], corner, width / 2, round)]);
+    from = i;
+  }
+  parts.push(points.slice(from));
+  return { parts, joins };
 }
 
 /** A round end, `r` across, about `c`. */
@@ -359,16 +453,18 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const first = points[0];
     const last = points[points.length - 1];
     const near = (p: P, q: P) => dist(p, q) <= 1e-9 * (1 + Math.abs(q.x) + Math.abs(q.y));
-    for (const piece of form.dash ? dashes(points) : [points.slice()]) {
-      const o = strokeOutline(piece, 2 * t);
-      if (o.length <= 2) continue;
+    const drawn = (form.dash ? dashes(points) : [points.slice()]).filter((p) => t > 0 && p.length > 1).map((p) => partsOf(p, 2 * t, m.round));
+    for (const piece of drawn.flatMap((p) => p.parts)) {
+      const { right, left } = edgesOf(piece, 2 * t, m.round);
+      const o = [...right, ...left.reverse()];
       const n = piece.length;
+      const r = right.length;
       // (the outline runs up the right edge, then back down the left)
       if (end && near(piece[n - 1], last) && (end.left > 0 || end.right > 0)) {
         const reach = dist(piece[n - 2], piece[n - 1]);
         const u = unitOf(piece[n - 2], piece[n - 1]);
         const back = (p: P, k: number): P => ({ x: p.x - u.x * Math.min(k, reach), y: p.y - u.y * Math.min(k, reach) });
-        o.splice(n - 1, 2, back(o[n - 1], end.right), piece[n - 1], back(o[n], end.left));
+        o.splice(r - 1, 2, back(o[r - 1], end.right), piece[n - 1], back(o[r], end.left));
       }
       if (start && near(piece[0], first) && (start.left > 0 || start.right > 0)) {
         const reach = dist(piece[0], piece[1]);
@@ -380,6 +476,7 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
       }
       out.push(o);
     }
+    out.push(...drawn.flatMap((p) => p.joins));
   };
   /** A head with its point at `s` along `points`, pointing along them (or back, `back`), whole or half - `side` 1 its left half, -1 its right - as large as `size` says. */
   const head = (points: readonly P[], s: number, back: boolean, side: 0 | 1 | -1 = 0, size = { h, w, d }) => {
@@ -495,7 +592,7 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const ends = [1, -1].map((k): P => ({ x: at.x - u.y * r * k, y: at.y + u.x * r * k }));
     const bar = strokeOutline(ends, 2 * t);
     if (form.dash && s > 0 && 2 * s + dashGap(2 * t) < total - tip.cut) {
-      out.push(strokeOutline(trimmed(path, 0, total - 2 * s), 2 * t));
+      line(trimmed(path, 0, total - 2 * s), undefined, undefined, (p) => [p.slice()]);
       line(trimmed(path, 2 * s + dashGap(2 * t), tip.cut), undefined, tip.edges);
     } else line(trimmed(path, 0, tip.cut), undefined, tip.edges);
     if (bar.length > 2) out.push(bar);

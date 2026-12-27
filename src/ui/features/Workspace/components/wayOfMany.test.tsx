@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { act, useLayoutEffect } from "react";
+import { act, useLayoutEffect, type ReactNode } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
 import { createWorkspaceDocument, type LaidAnew } from "../document";
 import { pageMoving } from "../utils/pageMoving";
+import DrawingMarks2D from "./DrawingMarks2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import type { Drawn } from "../store/types";
@@ -21,6 +22,21 @@ const ways = vi.hoisted(() => ({ found: 0 }));
 vi.mock("../utils/layoutOnWay", async (original) => {
   const real = await original<typeof import("../utils/layoutOnWay")>();
   return { ...real, wayBetween: (...of: Parameters<typeof real.wayBetween>) => (ways.found++, real.wayBetween(...of)) };
+});
+
+/** How many structures' stereochemistry was read for its marks, how often the drawing was gone through for too many bonds, and the first steps of a way. */
+const read = vi.hoisted(() => ({ structures: 0, valences: 0, steps: 0, plans: 0 }));
+vi.mock("../../../../lib/layout/drawn", async (original) => {
+  const real = await original<typeof import("../../../../lib/layout/drawn")>();
+  return { ...real, unsureStereo: (...of: Parameters<typeof real.unsureStereo>) => (read.structures++, real.unsureStereo(...of)) };
+});
+vi.mock("../chem/marks", async (original) => {
+  const real = await original<typeof import("../chem/marks")>();
+  return { ...real, marksOf: (...of: Parameters<typeof real.marksOf>) => (read.valences++, real.marksOf(...of)) };
+});
+vi.mock("../utils/glide", async (original) => {
+  const real = await original<typeof import("../utils/glide")>();
+  return { ...real, glideAt: (...of: Parameters<typeof real.glideAt>) => (read.steps++, real.glideAt(...of)), planGlide: (...of: Parameters<typeof real.planGlide>) => (read.plans++, real.planGlide(...of)) };
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,11 +63,12 @@ function nothing(): object {
 const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 /** A page of `n` phenols in rows, drawn; each frame's drawing noted. */
-async function page(n: number) {
+async function page(n: number, beside: ReactNode = null) {
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   const doc = createWorkspaceDocument();
@@ -71,6 +88,7 @@ async function page(n: number) {
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutProvider>
           <Seen />
+          {beside}
         </DrawnLayoutProvider>
       </EditorProvider>,
     );
@@ -162,6 +180,53 @@ describe("many structures on their way at once", () => {
     await act(async () => doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id < 8 ? { ...a, x: a.x + 9 } : a)) } })));
     for (let i = 0; i < 20; i++) await frame();
     expect(laid.out).toBeGreaterThan(0);
+  });
+
+  it("made ready before they are put on, have their marks read then too, a structure a step, their way planned and its first step taken: nothing of it is left to do as they are", async () => {
+    // (one with a carbon of five bonds, and one more bond changed, so that both kinds of marks are read again)
+    const { doc, frame, now } = await page(24, <DrawingMarks2D active />);
+    const store = storeOf(doc);
+    const marks = () => store.getState().shownMarks;
+    const firstOf = (order: 1 | 2) => act(async () => doc.edit("bond", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b, i) => (i ? b : { ...b, order })) } })));
+    await firstOf(2);
+    for (let i = 0; i < 30; i++) await frame();
+    expect(marks()?.valence.size).toBe(1);
+    const { atoms, bonds } = doc.getState().model;
+    const toO = bonds[6].id;
+    const at = new Map(atoms.map((a) => [a.id, a]));
+    const laidAnew: LaidAnew = {
+      change: { atoms: atoms.map((a) => { const f = at.get(a.id - ((a.id - 1) % 7))!; return { id: a.id, x: f.x - (a.y - f.y) + 5, y: f.y + (a.x - f.x) }; }), bonds: [{ id: toO, stereo: "up", narrow: 1 }] },
+      labels: [],
+      drawnOut: [],
+    };
+    const none = () => Object.assign(read, { structures: 0, valences: 0, steps: 0, plans: 0 });
+    none();
+    const steps = store.getState().relayoutAhead(laidAnew);
+    for (let was = read.structures; !steps.next().done; was = read.structures) expect(read.structures - was).toBeLessThanOrEqual(1);
+    expect(read).toEqual({ structures: 24, valences: 1, steps: 1, plans: 1 });
+    none();
+    await act(async () => store.getState().relayout(laidAnew));
+    expect(read).toEqual({ structures: 0, valences: 0, steps: 0, plans: 0 });
+    expect([doc.getState().model.bonds[6].stereo, marks()?.valence.size]).toEqual(["up", 1]);
+    await frame();
+    expect(read).toEqual({ structures: 0, valences: 0, steps: 1, plans: 0 });
+    for (let i = 0; i < 20; i++) await frame();
+    expect(now().way).toBeUndefined();
+    // (changed since by hand: read again, that structure alone)
+    none();
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    await firstOf(1);
+    expect([read.structures, read.valences, marks()?.valence.size]).toEqual([1, 1, 0]);
+  });
+
+  it("made ready, and the page changed otherwise since: its marks are those of the page as it is", async () => {
+    const { doc, frame } = await page(24, <DrawingMarks2D active />);
+    const store = storeOf(doc);
+    const { atoms, bonds } = doc.getState().model;
+    for (const _ of store.getState().relayoutAhead({ change: { atoms: atoms.map((a) => ({ id: a.id, x: a.x + 5, y: a.y })), bonds: [{ id: bonds[6].id, stereo: "up", narrow: 1 }] }, labels: [], drawnOut: [] }));
+    await act(async () => doc.edit("bond", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b, i) => (i ? b : { ...b, order: 2 as const })) } })));
+    expect(store.getState().shownMarks?.valence.size).toBe(1);
+    await frame();
   });
 
   it("go on from where they are drawn, sent back on the way", async () => {

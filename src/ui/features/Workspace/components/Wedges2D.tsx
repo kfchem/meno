@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import type { Poly } from "../../../../lib/chem/layout2d";
-import { polyTriangles } from "./polyTriangles";
+import { trianglesOf } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import OnEachLevel from "./OnEachLevel";
 import { drawnInk, inkOnce } from "./drawnInk";
@@ -26,26 +25,12 @@ function LevelWedges() {
   // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
   const faint = useRef(false);
   faint.current = !!(growing?.size || held?.size);
-  // (each shape's triangles, kept while the layout keeps the shape: a
-  // structure not laid out again - lib/chem/layoutStructures - is not cut
-  // into triangles again either)
-  const triangles = useRef(new WeakMap<Poly, Float32Array>());
   const geometry = useMemo(() => {
-    const kept = triangles.current;
     const shapes: Float32Array[] = [];
     let n = 0;
     for (const p of layout.polys) {
       if (p.points.length < 3) continue;
-      let t = kept.get(p);
-      if (!t) {
-        const at = polyTriangles(p.points);
-        t = new Float32Array(at.length * 3);
-        at.forEach((i, k) => {
-          t![3 * k] = p.points[i].x;
-          t![3 * k + 1] = p.points[i].y;
-        });
-        kept.set(p, t);
-      }
+      const t = trianglesOf(p);
       shapes.push(t);
       n += t.length;
     }
@@ -85,7 +70,7 @@ function LevelWedges() {
     const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
     let v = 0;
     layout.polys.forEach((p, i) => {
-      const end = v + (triangles.current.get(p)?.length ?? 0) / 3;
+      const end = v + trianglesOf(p).length / 3;
       for (; v < end; v++) colors.setW(v, strengths ? strengths[i] : 1);
     });
     colors.needsUpdate = true;

@@ -220,6 +220,8 @@ export type ChipState = {
   shuts: boolean;
   opens: boolean;
   raised: boolean;
+  /** Opened: how far down the page is in view from where it hangs, and how far up, as it was when it opened. */
+  room?: { under: number; over: number };
   /** It is seen: hidden - a single geometry's, its molecule let go - it takes no pointer, even as it fades, and covers nothing under it. */
   seen: boolean;
 };
@@ -288,6 +290,21 @@ export function chipHeights(s: Pick<ChipState, "measures" | "facts" | "read" | "
   return { barsH, saidH, detailsH, height: 2 * CHIP.border + 2 * CHIP.pad + s.read.grown * barsH + saidH + s.read.grown * detailsH };
 }
 
+/** From an opened chip to the edges it is kept in, in page px. */
+const EDGE = 8;
+
+/**
+ * How much higher a chip opened near the lower edge of what is in view stands, in page px, as far as it has opened: by as much as the whole
+ * of it would run out there, so that its bars open over its line - never so far that its top would run out above.
+ */
+export function chipRise(s: Pick<ChipState, "measures" | "facts" | "read" | "made" | "room">): number {
+  if (!s.room || !(s.read.grown > 0)) return 0;
+  const whole = chipHeights({ ...s, read: { grown: 1, shown: 1 } }).height;
+  const past = FRAMES_CHIP_GAP + whole + EDGE - s.room.under / pagePx(1);
+  const over = s.room.over / pagePx(1) + FRAMES_CHIP_GAP - EDGE;
+  return s.read.grown * Math.max(0, Math.min(past, over));
+}
+
 /** A chip as drawn: its boxes, words, icons and profile; its box on the page; how tall it is, in page px; and where its bars and slider lie. */
 export type LiveDrawn = Drawn & { box: Rect; heightPx: number; bars: { left: number; foot: number; laid: BarsLaid } | null; slider: { left: number; width: number } | null };
 
@@ -295,7 +312,8 @@ export type LiveDrawn = Drawn & { box: Rect; heightPx: number; bars: { left: num
  * The chip `s` hung from `at` - its molecule's lowest point -
  * `FRAMES_CHIP_GAP` page px below it, as its HTML hung: opened, a set's bars
  * and slider over its words and its details under them, each in as far as it
- * has come; at rest, as `chips` `shutChip` draws it.
+ * has come, and all of it as much higher as it would run out of view
+ * (`chipRise`); at rest, as `chips` `shutChip` draws it.
  */
 export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageView): LiveDrawn {
   const { measures: m, facts: c } = s;
@@ -315,7 +333,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
   const { barsH, saidH, height } = chipHeights(s);
   const made = m.details.made;
   const cx = at.x;
-  const top = at.y - P(FRAMES_CHIP_GAP);
+  const top = at.y - P(FRAMES_CHIP_GAP - chipRise(s));
   const box = { x0: cx - P(width) / 2, y0: top - P(height), x1: cx + P(width) / 2, y1: top };
   shapes.push({ kind: "box", key: s.key, ...box, radiusPx: CHIP.radius, fill: COLORS.background, fillAlpha: s.fill, line: { widthPx: CHIP.border, color: COLORS.hairline }, shadow: CHIP.shadow, opacity: o, z: zBase });
   regions.push({ key: s.key, part: "chip", rect: box, z: zBase, ...(s.opens ? { cursor: "pointer" } : {}) });

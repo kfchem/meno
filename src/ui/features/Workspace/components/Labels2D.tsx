@@ -480,6 +480,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const under = useRef<unknown[]>([]);
   // (how far each label going, or coming back, has come: 1 whole, 0 gone)
   const out = useRef(new Map<string, number>());
+  // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
+  const setBy = useRef(new Map<string, object>());
+  const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, runFonts, cuts]);
   // (the labels not drawn at all yet, for want of a file still being read)
   const late = useRef(new Set<string>());
   useLayoutEffect(() => {
@@ -519,6 +522,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       const back = out.current.get(key);
       // (set at its size, drawn as large as its structure is by its own transform: the same letters at every size, set once)
       const k = scale ? scale(t, key) : 1;
+      const strongNow = back != null ? Math.min(level, fadedOpacity(back)) : level;
+      if (k === 1 && setBy.current.get(key) === by && b.carry(key, t)) return b.fadeKey(key, strongNow);
+      setBy.current.set(key, by);
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const runs: BatchRun[] = placeLabel(t, fontWorld, set)
         .filter((run) => !run.mark)
@@ -531,9 +537,10 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
             color: run.color ?? t.color ?? labelColor,
           })),
         );
-      b.set(key, t, runs, back != null ? Math.min(level, fadedOpacity(back)) : level);
+      b.set(key, t, runs, strongNow);
     });
     b.keepOnly(keep);
+    for (const key of [...setBy.current.keys()]) if (!keep.has(key)) setBy.current.delete(key);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
   }, [items, opts, own, labelZoom, labelColor, batch, runFonts, cuts, invalidate, growing, holding]);
