@@ -800,7 +800,12 @@ against the width it will have in print, and is written at that width.
   there is in it too, so that a scheme goes on down row by row. It goes by
   where a thing lies and not by how fast it was dragged there. Something
   that was in it and has not moved stays in it, though what lay between was
-  deleted. Another print frame's top edge under it ends that room.
+  deleted; and moved, it does so as long as it is no farther under the rest
+  than the farthest that anything in the column was from what was over it.
+  So rows more than 20 mm apart stay in it as they go aside, up or down
+  together, as when a step is put into the scheme, and one dragged down
+  away from the rest is out of it. Another print frame's top edge under it
+  ends that room.
 - **What lies across its side edge** reaches past it, as past a paper's, and
   is cut there in what is written: the column grows no wider for it, and
   nothing is made smaller.

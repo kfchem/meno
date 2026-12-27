@@ -212,6 +212,46 @@ describe("tied centres: one place", () => {
     for (const smiles of ["C1CC2CCC1C2", "OC1C2CC3CC(C2)CC1C3", "C12C3C4C1C5C2C3C45", "C1CN2CCC1CC2"]) expect([smiles, opened(smiles)]).toEqual([smiles, none]);
   });
 
+  /** Bicycles and cages whose bridgeheads stand one way only, by the atoms of their bridges, and what is open in each: worked out by hand from whether turning both over gives the same compound. */
+  const BRIDGED: [name: string, smiles: string, open: number[]][] = [
+    // (a mirror plane takes the one bridgehead onto the other: turned over together, the same compound)
+    ["[2.2.1]: norbornane", "C1CC2CCC1C2", []],
+    ["[2.2.1]: norbornene", "C1CC2C=CC1C2", []],
+    ["[2.2.1]: norbornan-7-one", "C1CC2CCC1C2=O", []],
+    ["[2.2.2]: bicyclooctane", "C1CC2CCC1CC2", []],
+    ["[2.2.2]: quinuclidine", "C1CN2CCC1CC2", []],
+    ["[2.2.2]: bicyclooctene", "C1CC2C=CC1CC2", []],
+    ["[3.2.1]: bicyclooctane", "C1CC2CCC(C1)C2", []],
+    ["[3.2.1]: tropane", "CN1C2CCC1CCC2", []],
+    ["[3.2.1]: tropinone", "CN1C2CCC1CC(=O)C2", []],
+    ["[3.3.1]: 9-azabicyclononane", "C1CC2CCCC(C1)N2", []],
+    ["[3.3.1]: its N-oxyl", "C1CC2CCCC(C1)N2[O]", []],
+    ["[3.3.1]: its 3-ketone", "O=C1CC2CCCC(C1)N2", []],
+    ["[3.3.1]: the N-oxyl of that", "O=C1CC2CCCC(C1)N2[O]", []],
+    ["[3.3.3]: manxane", "C1CC2CCCC(C1)CCC2", []],
+    ["adamantane", "C1C2CC3CC1CC(C2)C3", []],
+    ["adamantanone", "O=C1C2CC3CC(C2)CC1C3", []],
+    ["[3.1.0]: bicyclohexane, joined only cis", "C1CC2CC2C1", []],
+    // (the butyl's own centre alone: with either sense of it, the bridgeheads changed over are the same compound)
+    ["[3.2.1]: N-sec-butyl", "CCC(C)N1C2CCC1CCC2", [2]],
+    // (no plane: the two ways are mirror images)
+    ["[2.2.1]: norbornan-2-one", "O=C1CC2CCC1C2", [3, 6]],
+    ["[2.2.1]: norbornane-2,5-dione, a half turn alone", "O=C1CC2CC1CC2=O", [3, 5]],
+    // (the plane goes through C3: its OH stands on the side of the N or on the other)
+    ["[3.2.1]: tropan-3-ol", "CN1C2CCC1CC(O)C2", [2, 5, 7]],
+    // (joined cis or trans; a bridge of four atoms or more: out,out or in,out)
+    ["[3.3.0]: bicyclooctane", "C1CC2CCCC2C1", [2, 6]],
+    ["[4.3.0]: hydrindane", "C1CCC2CCCC2C1", [3, 7]],
+    ["[4.4.0]: decalin", "C1CCC2CCCCC2C1", [3, 8]],
+    ["[4.4.4]: bicyclotetradecane", "C1CCC2CCCCC(C1)CCCC2", [3, 8]],
+    ["[8.8.8]: bicyclohexacosane", "C1CCCC2CCCCCCCCC(CCC1)CCCCCCCC2", [4, 13]],
+  ];
+  it.each(BRIDGED)("bridgeheads that stand one way only are open where turning both over makes another compound: %s", (_name, smiles, centres) => {
+    const p = placesOf(smiles);
+    expect([openOf(p), p.complete]).toEqual([{ centres, bonds: [] }, true]);
+    expect(deciding(smiles)).toEqual(centres);
+  });
+
   it("camphor: C1 and C4 with nothing read; C1 read, both stated and none open (row 26)", () => {
     expect(opened("CC1(C)C2CCC1(C)C(=O)C2")).toEqual({ centres: [3, 6], bonds: [] });
     const p = placesOf("CC1(C)C2CC[C@@]1(C)C(=O)C2");

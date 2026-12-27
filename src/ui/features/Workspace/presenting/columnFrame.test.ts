@@ -88,6 +88,49 @@ describe("a column", () => {
     }
   });
 
+  it("keeps rows more than 20 mm apart as they are moved: aside, together, and no farther from the rest than they were; past that, one is out", () => {
+    // (three rows, 5 to 15, 30 to 40 and 55 to 65 mm down; the middle one taken away: 40 mm between the two)
+    const rows = () => {
+      const e = editor();
+      e.put();
+      const [first, second, third] = [5, 30, 55].map((y) => e.square(y));
+      e.drop(second);
+      expect(e.col().high).toBeCloseTo(68 + e.line(), 6);
+      const move = (ids: number[], dx: number, dy: number) =>
+        e.doc.edit("move", (d) => ({ ...d, shapes: d.shapes!.map((q) => (ids.includes(q.id) ? { ...q, x0: q.x0 + dx * e.mm, x1: q.x1 + dx * e.mm, y0: q.y0 - dy * e.mm, y1: q.y1 - dy * e.mm } : q)) }));
+      return { ...e, first, third, move };
+    };
+    for (const steps of [1, 40]) {
+      const by = (e: ReturnType<typeof rows>, ids: number[], dx: number, dy: number) => { for (let i = 0; i < steps; i++) e.move(ids, dx / steps, dy / steps); };
+      const aside = rows();
+      by(aside, [aside.third], 30, 0);
+      expect(aside.col()).toMatchObject({ top: expect.closeTo(0, 6), high: expect.closeTo(68 + aside.line(), 5) });
+      const both = rows();
+      by(both, [both.first, both.third], 0, 12);
+      expect(both.col().high).toBeCloseTo(80 + both.line(), 5);
+      const up = rows();
+      by(up, [up.third], 0, -8);
+      expect(up.col().high).toBeCloseTo(60 + up.line(), 5);
+      const down = rows();
+      by(down, [down.third], 0, 4);
+      expect(down.col().high).toBeCloseTo(20, 5);
+      // (out of its side, it is out of it)
+      const out = rows();
+      by(out, [out.third], 120, 0);
+      expect(out.col().high).toBeCloseTo(20, 5);
+    }
+    // (what never was in it is not taken in for the rows' sake: one 25 mm under the last)
+    const e = rows();
+    const under = e.square(90);
+    e.move([e.first, e.third], 1, 0);
+    expect(e.col().high).toBeCloseTo(68 + e.line(), 5);
+    // (nor over another frame under it)
+    e.state().addSlide(columnAt({ width: 84 }, { x: 0, y: (-50 - ROOM_MM / 2) * e.mm }, ROOM_MM, e.mm / mmPt));
+    e.drop(under);
+    e.move([e.third], 1, 0);
+    expect(e.col().high).toBeCloseTo(20, 5);
+  });
+
   it("holds what a print frame holds: a thing across its side edge too, which makes it no wider; one beside it not", () => {
     const e = editor();
     e.put(84);

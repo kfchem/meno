@@ -42,7 +42,7 @@ export function leftOutOfPrint({ undrawn = [], refused, missing }: Pick<PrintPag
 }
 
 /** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile, with the workspace the frame is in, by its `tab` - and `say` told why it could not be printed. */
-export function usePrintFrame(store: EditorStore, tab: string, say: (words: string) => void): (id: number) => Promise<void> {
+export function usePrintFrame(store: EditorStore, tab: string, say: (words: string) => void, works?: () => void): (id: number) => Promise<void> {
   const busy = useRef(false);
   return useCallback(
     async (id: number) => {
@@ -60,6 +60,7 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         const left = leftOutOfPrint({ ...page, undrawn: notDrawnOn(st, f) });
         sayNotIn("Not in the print", left, { stays: true, of: tab });
         await showPageToPrinter(page.svg, framePt({ ...f, paper: f.paper }));
+        works?.();
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
@@ -68,6 +69,6 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         busy.current = false;
       }
     },
-    [store, tab, say],
+    [store, tab, say, works],
   );
 }

@@ -1,8 +1,9 @@
 import { styleOf } from "../../../../lib/chem/style";
 import type { EditorStore } from "../store";
-import type { EditorState } from "../store/types";
+import type { Drawn, EditorState } from "../store/types";
+import { centredAt } from "./copyPaste";
 import type { Box } from "./extent";
-import { pageBoxes } from "./freePlace";
+import { pageBoxes, pointedFoot, pointedPlace } from "./freePlace";
 
 /** What a thing put down may be, by the page's lists (a conversation's frame shows itself: store/slices/conversationsSlice). */
 const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "sets", "steps"] as const;
@@ -33,4 +34,14 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   const room = arrivedRoom(was, store.getState());
   if (room) store.getState().requestShow(room);
   return made;
+}
+
+/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere. */
+export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string): void {
+  const st = store.getState();
+  const style = styleOf(st.docStyle);
+  const to = pointedPlace(st, pointedFoot(st, centredAt(drawn, at), at, style), at, style);
+  const put = () => st.pasteModel(centredAt(drawn, to), step);
+  if (to === at) put();
+  else putAndShown(store, put);
 }

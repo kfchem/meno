@@ -20,14 +20,19 @@ export const anyOver = (some: readonly RoomBox[], others: readonly RoomBox[]) =>
  * another that has gone: up or down the page, or, of a row that is itself
  * `upright`, to a side of it. A group goes to the side of the row's `line`
  * its middle is on; one that another runs into, the way that went. `gap` is
- * left to what it cleared, and to nothing it did not run into.
+ * left to what it cleared, and to nothing it did not run into. Nor does one
+ * that goes come to lie on any of `stays`, nor nearer it than `gap`: it goes
+ * on past that. What it stood nearer already it only keeps off; what it lay
+ * on already does not hold it.
  */
-export function givenWay(put: readonly RoomBox[], groups: readonly (readonly RoomBox[])[], { upright, line, gap }: { upright: boolean; line: number; gap: number }): number[] {
+export function givenWay(put: readonly RoomBox[], groups: readonly (readonly RoomBox[])[], { upright, line, gap, stays = [] }: { upright: boolean; line: number; gap: number; stays?: readonly RoomBox[] }): number[] {
   const low = (b: RoomBox) => (upright ? b.x0 : b.y0);
   const high = (b: RoomBox) => (upright ? b.x1 : b.y1);
   const off = groups.map(() => 0);
   const at = (k: number): RoomBox[] => groups[k].map((b) => (upright ? { ...b, x0: b.x0 + off[k], x1: b.x1 + off[k] } : { ...b, y0: b.y0 + off[k], y1: b.y1 + off[k] }));
   const side = groups.map((g) => (Math.min(...g.map(low)) + Math.max(...g.map(high)) < 2 * line ? -1 : 1));
+  const apart = (b: RoomBox): RoomBox => ({ x0: b.x0 - gap, x1: b.x1 + gap, y0: b.y0 - gap, y1: b.y1 + gap });
+  const past = (g: readonly RoomBox[]) => stays.flatMap((b) => (!anyOver([apart(b)], g) ? [apart(b)] : anyOver([b], g) ? [] : [b]));
   const next: (number | null)[] = [null];
   // (each goes but one way, so that it ends; a page of many is stopped all the same)
   for (let i = 0; i < next.length && i < 20 * groups.length; i++) {
@@ -36,8 +41,10 @@ export function givenWay(put: readonly RoomBox[], groups: readonly (readonly Roo
       if (k === by || !anyOver(by == null ? put : at(by), at(k))) continue;
       const way = Math.sign(off[k]) || (by == null ? side[k] : Math.sign(off[by]));
       const clears = by == null ? put : [...put, ...at(by)];
+      const kept = past(groups[k]);
       for (;;) {
-        const more = Math.max(0, ...at(k).flatMap((q) => clears.flatMap((p) => (over(p, q) ? [(way < 0 ? high(q) - low(p) : high(p) - low(q)) + gap] : []))));
+        const clear = (some: readonly RoomBox[], left: number) => at(k).flatMap((q) => some.flatMap((p) => (over(p, q) ? [(way < 0 ? high(q) - low(p) : high(p) - low(q)) + left] : [])));
+        const more = Math.max(0, ...clear(clears, gap), ...clear(kept, 0));
         if (!more) break;
         off[k] += way * more;
       }

@@ -336,7 +336,12 @@ docs/EDITOR-2D.md).
 - **Centres a ring system ties to each other are one place**: a cage's
   bridgeheads, a small fused bicycle's junctions. Norbornane's, adamantane's
   and cubane's are no place; camphor's two are open, and both are stated
-  when either is.
+  when either is. They are no place either where both turned over are the
+  same compound, though neither has two groups alike: the bridgeheads of
+  tropane, of 9-azabicyclo[3.3.1]nonan-3-one and its N-oxyl, of norbornene,
+  which a mirror plane takes onto each other. The two of decalin and
+  hydrindane, joined cis or trans, are open, and so are those of a cage
+  with a bridge of four atoms or more, where in,out forms begin.
 - **Three or four alike arms** on a centre, each of which can come out only
   two ways, leave it saying nothing: two of the arms always come out alike
   (tris(sec-butyl)methane's middle carbon). Arms alike in their atoms but
@@ -346,7 +351,7 @@ docs/EDITOR-2D.md).
   or charged, so a phosphate diester's P is no place (*Which structures are
   the same*, docs/WORKFLOWS-FOUNDATION.md).
 
-No stereoisomer is written to find it, so the size of the structure is no
+No stereoisomer is written to find it but the two ways of tied centres, so the size of the structure is no
 limit: two groups that are chains with no ring and no configuration in
 them - an isopropyl's methyls, a branched ester's arms - are told alike by
 their classes, with no search, and the rest by a search that follows an

@@ -34,7 +34,13 @@ export type MapToMake = CycleStep & { cycle?: number };
  * says how far it has got and can be stopped; and kept on the arrow, what it
  * shows put on the drawing, as one undo step.
  */
-export function useAtomMaps(store: Store, setChemError: (e: string | null) => void) {
+export function useAtomMaps(
+  store: Store,
+  setChemError: (e: string | null) => void,
+  /** Said of atoms, and of an arrow: gone with them (utils/tiedSaying). None given, said as anything else is. */
+  sayAbout: (text: string, atoms: Iterable<number>) => void = setChemError,
+  sayAboutThing: (text: string, id: number, among: "arrows") => void = setChemError,
+) {
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -77,14 +83,14 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
       // (an arrow that means no reaction - crossed out, retrosynthetic, headless, two-headed - is mapped by no route)
       const noMap = noMapSaid(arrow);
       if (noMap) {
-        setChemError(noMap);
+        sayAboutThing(noMap, arrowId, "arrows");
         return;
       }
       const model = st.model;
       const read = reactionOf(model, arrow, st.pluses, st.arrows, st.cycles);
       const { reactants, products, left, either, doubted } = read;
       if (!reactants.length || !products.length) {
-        setChemError("An atom map is made for a reaction drawn with what reacts before its arrow and what it gives after it.");
+        sayAboutThing("An atom map is made for a reaction drawn with what reacts before its arrow and what it gives after it.", arrowId, "arrows");
         return;
       }
       setChemError(null);
@@ -123,13 +129,13 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         const said = mapMadeSaid(model, read, kept);
         if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
       } catch (e: unknown) {
-        if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);
+        if (!(e instanceof MappingStopped) && !stopped) sayAboutThing(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, arrowId, "arrows");
       } finally {
         stopRef.current = null;
         setMapping(null);
       }
     },
-    [store, setChemError, sideOf],
+    [store, setChemError, sayAboutThing, sideOf],
   );
 
   /**
@@ -205,13 +211,13 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         const partial = new Set(made.flatMap((k, i) => partialSaid(k, maps[i].cycle == null ? ["Before", "After"] : ["the reactants", "the products"]) ?? []));
         if (partial.size) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") });
       } catch (e: unknown) {
-        if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);
+        if (!(e instanceof MappingStopped) && !stopped) sayAbout(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, ids);
       } finally {
         stopRef.current = null;
         setMapping(null);
       }
     },
-    [store, setChemError, sideOf],
+    [store, setChemError, sayAbout, sideOf],
   );
 
   const stopMapping = useCallback(() => stopRef.current?.(), []);

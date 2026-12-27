@@ -6,6 +6,7 @@ import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
+import { readsAsName } from "./utils/readsAsName";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
@@ -19,7 +20,8 @@ export type SmilesRead = null | { error: string; needs: RoleId | null; place?: {
 /**
  * A SMILES read and drawn (`onSmiles`), or why not - where Meno's own reader refused it, its words and where (lib/chem/smilesWhy
  * `SmilesNotRead`). Read again once the plugin offered for it is added (./RoleOffer `done`): what was typed is drawn then, not typed
- * again. A name of the dictionary's drawn likewise, said as a compound (`where`).
+ * again. A name of the dictionary's drawn likewise, said as a compound (`where`). A text that is a name with a slip in it more than a SMILES
+ * with one (utils/readsAsName) is said to be no name Meno has: the reader's fault in it would be a letter of the name.
  */
 export async function readSmiles(smiles: string, onSmiles: (smiles: string) => Promise<void>, plugin: string, where: "SMILES" | "compound" = "SMILES"): Promise<SmilesRead> {
   try {
@@ -27,6 +29,7 @@ export async function readSmiles(smiles: string, onSmiles: (smiles: string) => P
     return null;
   } catch (err) {
     const said = notDrawnSaid(err, where, plugin);
+    if (err instanceof SmilesNotRead && where === "SMILES" && readsAsName(smiles)) return { ...said, error: `Meno has no compound by the name “${smiles}”.` };
     return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
 }

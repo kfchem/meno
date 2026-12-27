@@ -273,11 +273,11 @@ describe("a structure put down on an arrow", () => {
 describe("a structure carried over an arrow", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  /** The structure `k` of the scheme carried, the pointer from its middle to each of `way`, `ms` between; the drag's own step. */
-  function carried(k: number) {
+  /** The structure `k` of the scheme carried, the pointer from its middle to each of `way`, `ms` between; the drag's own step. `tick`: how far the clock goes on each time it is read. */
+  function carried(k: number, tick = 0) {
     const e = scheme();
     let now = 1000;
-    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.spyOn(performance, "now").mockImplementation(() => (now += tick));
     const atoms = new Set(e.at(k));
     e.store.setState({ sel: { atoms, bonds: new Set() } });
     const [from, gesture] = [{ x: [0, 11, 22, 0, 11][k] + 1.56, y: k > 2 ? -13.55 : 0.45 }, "drag-1"];
@@ -289,7 +289,15 @@ describe("a structure carried over an arrow", () => {
       now += ms;
       return [going, drop.step(gesture, { x, y }, mover.atoms)];
     };
-    return { ...e, before, atoms, to, xOf: (id: number) => e.st().arrows.find((a) => a.id === id)!.x, letGo: () => drop.drop(gesture, mover.atoms) };
+    /** A frame of the drag with the pointer at (x, y): when it is, whether it asks for another, and how far the first arrow and the second have gone. */
+    const frame = (x: number, y: number) => {
+      const at = now;
+      mover.to(x - from.x, y - from.y);
+      const going = drop.step(gesture, { x, y }, mover.atoms);
+      const [p, q] = [e.a1, e.a2].map((id) => e.st().arrows.find((a) => a.id === id)!.x);
+      return { at, going, first: p - 7, second: q - 18 };
+    };
+    return { ...e, before, atoms, to, frame, xOf: (id: number) => e.st().arrows.find((a) => a.id === id)!.x, letGo: () => drop.drop(gesture, mover.atoms) };
   }
 
   it("opens the row as it is when come upon: a compound taken off it since the drag first came near stays where it is", () => {
@@ -325,6 +333,58 @@ describe("a structure carried over an arrow", () => {
     const now = things(e.st());
     for (const [key, p] of was) if (!e.at(3).some((id) => key === `atom ${id}`)) expect(now.get(key), key).toEqual({ x: expect.closeTo(p.x, 9), y: expect.closeTo(p.y, 9) });
     expect(e.letGo()).toBe(false);
+  });
+
+  // (a clock on which each piece of the room's work takes a frame's time: 10 ms each time it is read)
+  it("is not held back while the row's room is worked out, a piece in a frame: opened for the half under the pointer, and gone over to the other once that is worked out", () => {
+    const e = carried(3, 10);
+    const all = Array.from({ length: 60 }, () => e.frame(6, 0.45));
+    expect(e.st().hoveredArrow).toBe(e.a1);
+    const opens = all.findIndex((f) => f.second > 0);
+    expect(opens).toBeGreaterThan(3);
+    // (another frame asked for all along, the pointer held still)
+    expect(all.slice(0, opens + 1).every((f) => f.going)).toBe(true);
+    // (before the arrow's words: the arrow there goes on with the rest, from the first frame on)
+    for (const f of all) expect(f.first).toBeCloseTo(f.second, 9);
+    const whole = all[59].second;
+    expect([all[59].going, whole > 3]).toEqual([false, true]);
+    const over = Array.from({ length: 40 }, () => e.frame(8, 0.45));
+    expect(over[39]).toMatchObject({ going: false, first: expect.closeTo(0, 9), second: expect.closeTo(whole, 9) });
+    expect(e.letGo()).toBe(true);
+    // (gone to the other half as the row begins to open, that half - of a row with eight words more on it - not worked out for a while yet: over to it all the same, no faster)
+    const early = carried(3, 10);
+    early.doc.edit("more", (d) => ({ ...d, nextCaptionId: 900, captions: [...d.captions!, ...Array.from({ length: 8 }, (_, k) => ({ id: 800 + k, x: 27 + 2 * k, y: 0.45, text: "w" }))] }) as never);
+    const most = (of: { at: number; first: number }[]) => Math.max(...of.slice(1).map((f, k) => Math.abs(f.first - of[k].first) / (f.at - of[k].at)));
+    const went = [early.frame(6, 0.45)];
+    while (went[went.length - 1].second === 0 && went.length < 60) went.push(early.frame(6, 0.45));
+    went.push(...Array.from({ length: 60 }, () => early.frame(8, 0.45)));
+    expect(went[went.length - 1]).toMatchObject({ going: false, first: expect.closeTo(0, 9), second: expect.closeTo(whole, 9) });
+    expect(most(went)).toBeLessThan(1.01 * Math.max(most(all), most(over)));
+  });
+
+  it("is a step put in all the same where it is let go before the room is worked out", () => {
+    for (const x of [8, 6]) {
+      const [e, late] = [carried(3), carried(3, 10)];
+      e.to(x, 0.45);
+      late.frame(x, 0.45);
+      expect([late.xOf(late.a2), late.st().model.atoms.find((a) => a.id === late.at(1)[0])!.x]).toEqual([18, e.before.model.atoms.find((a) => a.id === e.at(1)[0])!.x]);
+      expect([e.letGo(), late.letGo()]).toEqual([true, true]);
+      expect([...things(late.st())].map(([key, p]) => [key, +p.x.toFixed(6), +p.y.toFixed(6)])).toEqual([...things(e.st())].map(([key, p]) => [key, +p.x.toFixed(6), +p.y.toFixed(6)]));
+    }
+  });
+
+  it("reads the page once in a drag, ahead where it comes near an arrow: come over it from there or a second time, the row opens sooner", () => {
+    const e = carried(3, 10);
+    const framesToOpen = (e: ReturnType<typeof carried>) => Array.from({ length: 60 }, () => e.frame(8, 0.45)).findIndex((f) => f.second > 0);
+    const first = framesToOpen(e);
+    for (let k = 0; k < 40; k++) e.frame(8, 30);
+    expect(e.xOf(e.a2)).toBe(18);
+    // (what stands at each of its three arrows, and its words)
+    expect(first - framesToOpen(e)).toBe(4);
+    const near = carried(3, 10);
+    for (let k = 0; k < 10; k++) near.frame(8, 4.4);
+    expect(near.st().hoveredArrow).toBeNull();
+    expect(first - framesToOpen(near)).toBe(4);
   });
 
   it("is a step put in where it is let go, all of it the drag's one step", () => {

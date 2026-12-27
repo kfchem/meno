@@ -4,11 +4,11 @@ import { Elapsed } from "../../../controls/Elapsed";
 import { FADE } from "../../../theme/motion";
 import type { LayingLine } from "../layingOut";
 
-/** What a line of what is being laid out says (../layingOut): its words, how long, and *Stop*. */
+/** What a line of what is being laid out says (../layingOut): its words, how long, and *Stop*. New words are there from the first frame, the old faded over them out of the line, so that the pill eases to their width (../../../CornerStack `CornerPill`). */
 export function LayingSaid({ line }: { line: LayingLine }) {
   return (
     <>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         <motion.span key={line.said} {...FADE} className="block">
           {line.said}
         </motion.span>

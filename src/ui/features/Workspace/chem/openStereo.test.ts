@@ -30,6 +30,13 @@ describe("what a structure leaves open, and the stereoisomers to make of it", ()
     expect((await openStereo(null, [block])).left.atoms).toHaveLength(4);
   });
 
+  it("leaves nothing open of bridgeheads that their rings hold one way: keto-ABNO, tropinone; and says those of two ways", async () => {
+    for (const [smiles, atoms] of [["O=C1CC2CCCC(C1)N2[O]", 0], ["CN1C2CCC1CC(=O)C2", 0], ["O=C1CC2CCC1C2", 2], ["C1CCC2CCCCC2C1", 2]] as const) {
+      const { left } = await openStereo(null, [writeMolfile(drawnFromSmiles(smiles))]);
+      expect([smiles, left.atoms.length, left.bonds]).toEqual([smiles, atoms, []]);
+    }
+  });
+
   it("reads a large set of small structures with no wait for a frame of the page for any of them", async () => {
     // (aryl ethers R1-O-C6H4-R2, 3 x 17 = 51: each told in well under a millisecond, where a wait is a frame, or 50 ms with none drawn)
     const r2 = ["F", "Cl", "Br", "I", "C", "CC", "CCC", "C(C)C", "C#N", "N", "C=O", "C(F)(F)F", "S", "C(=O)C", "N(C)C", "C=C", "C#C"];

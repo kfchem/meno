@@ -18,6 +18,7 @@ import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { inkOnce } from "./drawnInk";
+import { useWayWith, wayOf } from "./wayWith";
 import { devicePx, thinLine } from "../pageGl/units";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
@@ -38,7 +39,10 @@ export default function Pluses2D() {
   const endPanHold = useEditor((s) => s.endPanHold);
   const setHoveredPlus = useEditor((s) => s.setHoveredPlus);
   const style = useDrawingStyle();
-  const { opts } = useDrawnLayout();
+  const drawn = useDrawnLayout();
+  const { opts } = drawn;
+  // (those that went with a structure, drawn on as it leaves: utils/appear `plusesLeft`)
+  const leaving = useEditor((s) => s.leaving);
   const { camera, gl } = useThree();
   const canvas = gl.domElement as HTMLCanvasElement;
   const toWorld = (cx: number, cy: number) => {
@@ -62,7 +66,9 @@ export default function Pluses2D() {
   const thin = useDrawnZoom((z) => thinLine(measures.thickness, devicePx(z, dpr)).ink);
   const thickness = measures.thickness / thin;
   // (each material at its strength as it is drawn: every "+" has its own)
-  const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin));
+  const ink = (strength: number) => (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin * strength));
+  // (one put down with a structure, coming into view as that does)
+  const wayWith = useWayWith();
   const geometry = useMemo(() => {
     const outline = plusOutline({ x: 0, y: 0 }, { ...measures, thickness });
     return new THREE.ShapeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y))));
@@ -72,10 +78,13 @@ export default function Pluses2D() {
 
   return (
     <group>
-      {pluses.map((p) => (
+      {pluses.map((p) => {
+        const way = wayWith(`plus:${p.id}`, p);
+        return (
         <ThingGroup key={p.id} thing={`plus:${p.id}`}>
         <group
           position={[p.x, p.y, 0.02]}
+          scale={way ? [way.size, way.size, 1] : 1}
           userData={atLevel(p.level)}
           onPointerOver={() => setHoveredPlus(p.id)}
           onPointerOut={() => setHoveredPlus(null)}
@@ -206,13 +215,13 @@ export default function Pluses2D() {
           }}
         >
           <mesh geometry={geometry}>
-            <meshBasicMaterial ref={ink} color={fill} toneMapped={false} depthTest={false} depthWrite={false} />
+            <meshBasicMaterial ref={ink(way?.strength ?? 1)} color={fill} toneMapped={false} depthTest={false} depthWrite={false} />
           </mesh>
           {/* (selected: lit round, as a shape is) */}
           {selPluses.has(p.id) && (
             <mesh position={[0, 0, -0.006]} userData={OVER_ALL}>
               <circleGeometry args={[0.55, 32]} />
-              <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={0.38} depthTest={false} depthWrite={false} toneMapped={false} />
+              <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={0.38 * (way?.strength ?? 1)} depthTest={false} depthWrite={false} toneMapped={false} />
             </mesh>
           )}
           {/* an invisible square round it, easier to take hold of */}
@@ -222,7 +231,25 @@ export default function Pluses2D() {
           </mesh>
         </group>
         </ThingGroup>
-      ))}
+        );
+      })}
+      {/* (nothing of these takes the pointer) */}
+      {drawn.leaving?.size
+        ? leaving.flatMap((l) =>
+            (drawn.leaving!.has(l.atoms[0].id) ? (l.pluses ?? []) : []).flatMap((p) => {
+              const way = pluses.some((x) => x.id === p.id) ? null : wayOf(drawn, l.atoms[0].id, p);
+              return way
+                ? [
+                    <group key={`gone-${p.id}`} position={[p.x, p.y, 0.02]} scale={[way.size, way.size, 1]} userData={atLevel(p.level)}>
+                      <mesh geometry={geometry}>
+                        <meshBasicMaterial ref={ink(way.strength)} color={fill} toneMapped={false} depthTest={false} depthWrite={false} />
+                      </mesh>
+                    </group>,
+                  ]
+                : [];
+            }),
+          )
+        : null}
     </group>
   );
 }

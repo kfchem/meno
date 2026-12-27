@@ -14,7 +14,9 @@
  *   there is in it as well, and so one after another down the page. How fast
  *   something is dragged makes no difference: only where it lies.
  * - What was in it and has not moved in it stays in it, though what lay
- *   between was taken away.
+ *   between was taken away; and moved, as long as it is no farther under the
+ *   rest than the farthest that anything in it was from what was over it: so
+ *   rows that are farther apart than an empty one's room go on together.
  * - Another print frame's top edge under it ends that room.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
@@ -65,6 +67,16 @@ export function thingsIn(col: { x0: number; x1: number; top: number }, things: r
     bottom = Math.min(bottom, t.box.y0);
   }
   return found;
+}
+
+/** How far under what is over it - `top`, for the first - the farthest of `things` lies, from the top down. */
+function farthest(things: readonly OnPage[], top: number): number {
+  let [bottom, far] = [top, 0];
+  for (const t of [...things].sort((a, b) => b.box.y1 - a.box.y1)) {
+    far = Math.max(far, bottom - t.box.y1);
+    bottom = Math.min(bottom, t.box.y0);
+  }
+  return far;
 }
 
 /** The lists of the page whose things lie in a print frame, but for the drawing's structures: each with the selection that measures one of it. */
@@ -156,6 +168,7 @@ export function columnsSettled(doc: WorkspaceDocument, before?: WorkspaceDocumen
   const point = pointOfStyle(doc.style);
   const things = thingsOn(doc);
   let was: Map<string, { x: number; y: number }> | undefined;
+  let old: OnPage[] | undefined;
   const slides = doc.slides.map((f): Slide => {
     if (!isColumn(f.paper)) return f;
     const had = before?.slides?.find((s) => s.id === f.id);
@@ -185,6 +198,21 @@ export function columnsSettled(doc: WorkspaceDocument, before?: WorkspaceDocumen
       const known = new Set(found);
       const kept = things.filter((t) => !known.has(t) && meet(t.box, b) && still(t));
       if (kept.length) found = thingsIn(col, things, new Set(kept), room, floor);
+      // (what was in it, has moved, and is not found so: no farther under the rest than things in it were)
+      const now = new Set(found);
+      const gone = things.filter((t) => !now.has(t) && t.box.y1 < top && t.box.x0 < b.x1 && b.x0 < t.box.x1 && !still(t));
+      if (gone.length) {
+        const box = boxOfFrame(had);
+        old ??= thingsOn(before!);
+        const were = old.filter((t) => meet(t.box, box));
+        const names = new Set(were.flatMap((t) => [...t.at().keys()]));
+        const back = gone.filter((t) => [...t.at().keys()].some((name) => names.has(name)));
+        const far = back.length ? farthest(were, box.y1) : 0;
+        if (far > room) {
+          const more = thingsIn(col, [...found, ...back], now, far + EPS, floor);
+          if (more.length > found.length) found = thingsIn(col, things, new Set(more), room, floor);
+        }
+      }
     }
     const low = lowest(found);
     const h = Math.max(room, top - low + FOOT_MM * mmPt * point);

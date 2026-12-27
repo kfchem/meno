@@ -265,17 +265,40 @@ export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingSt
 }
 
 /**
+ * Where a drawing goes that the person pastes or drops at `at`, or a file's
+ * with a box `foot` of its own: just there, over what is there too. In a
+ * conversation's frame, where that would lay it past a side of the frame or
+ * over its card: as one typed there goes (`freeRoomFor`), in the frame where
+ * there is room, else outside.
+ */
+export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
+  if (!conversationRooms(st).some((f) => holds(f, at))) return at;
+  const bare = roomInFrame(st, foot, at, [at], () => []);
+  return bare?.x === at.x && bare.y === at.y ? at : freeRoomFor(st, foot, at, style, at);
+}
+
+/** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */
+export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle): Box {
+  const solids = (drawn.molecules3d ?? []).map((m) => seenBox(m as Molecule3D, style3dOf(st), m.turn ?? firstTurn(m), m.frame));
+  const flat = drawnFoot(drawn, at, style);
+  return solids.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0 - at.x), y0: Math.min(u.y0, b.y0 - at.y), x1: Math.max(u.x1, b.x1 - at.x), y1: Math.max(u.y1, b.y1 - at.y) }), flat);
+}
+
+/**
  * Where what a file brings goes, opened onto `st`'s page near `at` - the
  * middle of the view: in free space (`freePlace`), clear of all there is
  * (`pageBoxes`) by a bond's length, and out of every conversation's frame,
  * `at` inside it or not. `scheme` places its arrow, "+" signs and molecules
  * in 3D about the middle of its atoms. `dropped`: `at` is where the person
  * let the files go, or pasted them, not the view's middle - a frame round
- * it is the one they put them in, and so is a catalytic cycle.
+ * it is the one they put them in, where that has room for the whole of it
+ * (`roomInFrame`), and so is a catalytic cycle.
  */
 export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle, dropped = false): Pt & { beyond: boolean } {
   const reach = 24;
-  const place = freeOutside(pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle), conversationRooms(st, dropped ? at : undefined), footOf(result, scheme, drawingStyle, style3dOf(st)), at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
+  const there = pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle);
+  const foot = footOf(result, scheme, drawingStyle, style3dOf(st));
+  const place = (dropped ? roomInFrame(st, foot, at, [at], () => there) : null) ?? freeOutside(there, conversationRooms(st), foot, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
   // (put past the edge of all there is, out of the view, perhaps: the view is to go to it)
   const beyond = Math.max(Math.abs(place.x - at.x), Math.abs(place.y - at.y)) > reach * NOMINAL_BOND_LENGTH;
   return { ...place, beyond };

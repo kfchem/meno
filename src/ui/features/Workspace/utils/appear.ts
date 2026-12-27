@@ -12,7 +12,7 @@
  */
 import type { Ref } from "../../../../lib/chem/reference";
 import type { Relation } from "../../../../lib/chem/relation";
-import type { Arrow } from "../store/types";
+import type { Arrow, Caption, Plus } from "../store/types";
 import { DURATION, easeOut } from "../../../theme/motion";
 
 /** How long a structure takes to come into view, in ms: as long as the drawing takes to go to a new shape. */
@@ -274,7 +274,7 @@ export const LEAVE_MOST = APPEAR_MOST;
 /**
  * A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then
  * (below 1 where it was still coming into view), what of it was selected - and its rings' circles and fills, by the rings' keys, where the
- * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), and the reaction arrows that went in the same step (`arrowsLeft`): they leave with it.
+ * step that took it took those from the document too (`ringsLeft`), the arrows and orbitals on it (`relationsLeft`), the reaction arrows and "+" signs that went in the same step (`arrowsLeft`, `plusesLeft`), and the words that belong to it or to those, or to nothing (`captionsLeft`): they leave with it.
  */
 export type Left<A extends { id: number }, B> = {
   atoms: readonly A[];
@@ -286,6 +286,8 @@ export type Left<A extends { id: number }, B> = {
   fills?: Readonly<Record<string, string>>;
   relations?: readonly Relation[];
   arrows?: readonly Arrow[];
+  pluses?: readonly Plus[];
+  captions?: readonly Caption[];
 };
 
 /** How large a structure that left at `left` is, `from` to `LEAVE_TO` of its size, at `now`: the time-reverse of `appearLevel`, so eased in; 0 once its time is up. */
@@ -484,18 +486,100 @@ export function shrunkAbout(middle: { x: number; y: number }, k: number, faded: 
  */
 export function arrowsLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Arrow[], after: readonly Arrow[]): readonly Left<A, B>[] {
   if (left === was || before === after) return left;
+  const by = goneBy(freshOf(left, was), goneOf(before, after));
+  return by.size ? left.map((l) => (by.has(l) ? { ...l, arrows: by.get(l) } : l)) : left;
+}
+
+/** `left` with the "+" signs that went in the step that took its structures, each with the one nearest it, as an arrow is (`arrowsLeft`). */
+export function plusesLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Plus[], after: readonly Plus[]): readonly Left<A, B>[] {
+  if (left === was || before === after) return left;
+  const by = goneBy(freshOf(left, was), goneOf(before, after));
+  return by.size ? left.map((l) => (by.has(l) ? { ...l, pluses: by.get(l) } : l)) : left;
+}
+
+/** The structures of `left` that this step took: those not in `was`. */
+function freshOf<L>(left: readonly L[], was: readonly L[]): readonly L[] {
   const had = new Set(was);
-  const fresh = left.filter((l) => !had.has(l));
-  const there = new Set(after.map((a) => a.id));
-  const gone = fresh.length ? before.filter((a) => !there.has(a.id)) : [];
-  if (!gone.length) return left;
-  const far = (l: Left<A, B>, a: Arrow) => Math.min(...l.atoms.map((p) => Math.hypot(p.x - a.x, p.y - a.y)));
-  const by = new Map<Left<A, B>, Arrow[]>();
-  for (const a of gone) {
-    const l = fresh.reduce((n, o) => (far(o, a) < far(n, a) ? o : n));
-    by.set(l, [...(by.get(l) ?? []), a]);
+  return left.filter((l) => !had.has(l));
+}
+
+/** What is in `before` and no more in `after`, by id. */
+function goneOf<T extends { id: number }>(before: readonly T[], after: readonly T[]): readonly T[] {
+  const there = new Set(after.map((x) => x.id));
+  return before.filter((x) => !there.has(x.id));
+}
+
+/** Each thing of `gone` with the structure of `fresh` nearest it, by its nearest atom. */
+function goneBy<L extends { atoms: readonly Placed[] }, T extends Placed>(fresh: readonly L[], gone: readonly T[]): Map<L, T[]> {
+  const by = new Map<L, T[]>();
+  if (!fresh.length) return by;
+  const far = (l: L, x: T) => l.atoms.reduce((n, p) => Math.min(n, Math.hypot(p.x - x.x, p.y - x.y)), Infinity);
+  for (const x of gone) {
+    const l = fresh.reduce((n, o) => (far(o, x) < far(n, x) ? o : n));
+    by.set(l, [...(by.get(l) ?? []), x]);
   }
-  return left.map((l) => (by.has(l) ? { ...l, arrows: by.get(l) } : l));
+  return by;
+}
+
+/**
+ * `left` with the words that went in the step that took its structures and belong to one of them - its name, its number - or stood over
+ * an arrow that goes with it (`arrowsLeft`), and with those that belong to nothing, each with the structure nearest it: gone from view
+ * as it goes, not a frame before it.
+ */
+export function captionsLeft<A extends Placed & { id: number }, B>(left: readonly Left<A, B>[], was: readonly Left<A, B>[], before: readonly Caption[], after: readonly Caption[]): readonly Left<A, B>[] {
+  if (left === was || before === after) return left;
+  const all = goneOf(before, after);
+  if (!all.length) return left;
+  const gone = all.filter((c) => c.arrow != null || (c.of && "atom" in c.of));
+  const fresh = new Set(freshOf(left, was));
+  const free = goneBy([...fresh], all.filter((c) => c.arrow == null && !c.of && !c.branch));
+  return left.map((l) => {
+    if (!fresh.has(l)) return l;
+    const atoms = new Set(l.atoms.map((a) => a.id));
+    const arrows = new Set(l.arrows?.map((a) => a.id));
+    const own = [...gone.filter((c) => (c.arrow != null ? arrows.has(c.arrow) : c.of && "atom" in c.of && atoms.has(c.of.atom))), ...(free.get(l) ?? [])];
+    return own.length ? { ...l, captions: own } : l;
+  });
+}
+
+/**
+ * What came onto the page in one step with a structure - a reaction's arrows, "+" signs and words, a structure's name - by the key it is
+ * drawn under (`arrow:3`, as presenting/AwayGroup has it): an atom of that structure, whose way into view it goes (`Appeared`).
+ */
+export type Brought = ReadonlyMap<string, number>;
+export const NONE_BROUGHT: Brought = new Map();
+type BroughtPage = { model: { atoms: readonly (Placed & { id: number })[] }; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions: readonly Caption[] };
+
+/**
+ * `was` once the page went from `before` to `after`: less what came with an atom that is gone, and with each arrow, "+" and words that
+ * came as new atoms did - words by the structure or the arrow they belong to, the rest by the nearest of those atoms. Not an arrow like
+ * one that moved in the step: that comes out of it (utils/thingWays), and the words over it by themselves. Whether they come into view
+ * at all is the structure's to say: with one that is there at once, so are they.
+ */
+export function broughtWith(was: Brought, before: BroughtPage, after: BroughtPage): Brought {
+  if (before.model.atoms === after.model.atoms) return was;
+  const had = new Set(before.model.atoms.map((a) => a.id));
+  const fresh = after.model.atoms.filter((a) => !had.has(a.id));
+  const there = was.size ? new Set(after.model.atoms.map((a) => a.id)) : NONE;
+  const kept = [...was].filter(([, atom]) => there.has(atom));
+  const newOf = <T extends { id: number }>(a: readonly T[], b: readonly T[]) => {
+    if (!fresh.length || a === b) return [];
+    const ids = new Set(a.map((x) => x.id));
+    return b.filter((x) => !ids.has(x.id));
+  };
+  const near = (p: { x: number; y: number }) => fresh.reduce((n, a) => (Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(n.x - p.x, n.y - p.y) ? a : n)).id;
+  const came = new Map<string, number>();
+  const wereAt = new Map(before.arrows.map((a) => [a.id, a]));
+  const moved = after.arrows.filter((a) => wereAt.has(a.id) && (wereAt.get(a.id)!.x !== a.x || wereAt.get(a.id)!.y !== a.y));
+  const newArrows = newOf(before.arrows, after.arrows);
+  for (const a of newArrows) if (!moved.some((b) => Math.abs(b.angle - a.angle) < 1e-9 && Math.abs(b.length - a.length) < 1e-6)) came.set(`arrow:${a.id}`, near(a));
+  for (const p of newOf(before.pluses, after.pluses)) came.set(`plus:${p.id}`, near(p));
+  const freshIds = new Set(fresh.map((a) => a.id));
+  for (const c of newOf(before.captions, after.captions)) {
+    const atom = c.arrow != null ? came.get(`arrow:${c.arrow}`) : c.of ? ("atom" in c.of && freshIds.has(c.of.atom) ? c.of.atom : undefined) : c.branch ? undefined : near(c);
+    if (atom != null) came.set(`caption:${c.id}`, atom);
+  }
+  return !came.size && kept.length === was.size ? was : new Map([...kept, ...came]);
 }
 
 /**

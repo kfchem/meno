@@ -12,7 +12,7 @@ import { CARD_TALL, CARD_W, PORT_DOWN } from "../workflow/look";
 import { besideSlide } from "../presenting/pairs";
 import { slideOfView, WIDE } from "../presenting/slides";
 import { ICON_ROOMS, iconPlace, unpointedPaste } from "./arrivalPlace";
-import { arrivedRoom, putAndShown } from "./arrivalView";
+import { arrivedRoom, putAndShown, putPointed } from "./arrivalView";
 import { cardRect } from "../pageGl/conversationCard";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { putDownFound, putDownGroup, putDownSmiles, putDownTemplate } from "./quickAddSmiles";
@@ -86,7 +86,11 @@ const OUTSIDE: [string, (p: Page) => unknown][] = [
 ];
 /** Each way the person puts a thing at a place of their own in the frame, about its middle: in it, every one. */
 const INSIDE: [string, (p: Page) => unknown][] = [
-  ["a file dropped", async (p) => putStructure(p.st(), (await read("a.xyz", XYZ)).result, { x: -4 * B, y: 0 }, "dropped")],
+  ["one of several files dropped", async (p) => putStructure(p.st(), (await read("a.xyz", XYZ)).result, { x: -4 * B, y: 0 }, "dropped")],
+  ["a file dropped by the frame's side", async (p) => putStructure(p.st(), (await read("a.mol", MOL)).result, { x: p.frame().x0 + 0.2 * B, y: 0 }, false)],
+  ["a structure pasted by the frame's side", (p) => putPointed(p.store, drawn(), { x: p.frame().x0 + 0.2 * B, y: 0 })],
+  ["a molecule in 3D pasted by the frame's side", (p) => putPointed(p.store, { atoms: [], bonds: [], molecules3d: [{ atoms: [-4, 4].map((k) => ({ el: "C", x: k * B, y: 0, z: 0 })), bonds: [], at: MIDDLE }] } as never, { x: p.frame().x0 + 2 * B, y: 0 })],
+  ["a record dropped with other files", (p) => putSeveral(p.st, [{ kind: "record", name: "a.json", drawn: drawn() }, { kind: "failed", name: "b", error: "b" }], { x: -4 * B, y: 0 }, to)],
   ["a structure typed", (p) => putDownSmiles(p.store, opened(p), drawn())],
   ["a group typed", (p) => putDownGroup(p.store, opened(p), groupRead("Ph", "point", false, () => false) as never)],
   ["a template by its name", (p) => {
@@ -291,6 +295,46 @@ describe("where the person points, a thing goes in", () => {
     putAnswered(frames.st(), [[await read("a.xyz", XYZ)], [await read("b.xyz", XYZ)]] as never, "each", { x: -10 * B, y: 0 });
     expect(frames.seen()).toHaveLength(2);
   });
+  it("a structure too large for the frame, pasted, dropped, or drawn from words there: outside it, whole, and seen; where the frame has room for it, in it", async () => {
+    const long = { atoms: Array.from({ length: 40 }, (_, k) => ({ id: k + 1, el: "C", x: (k - 19.5) * B, y: 0, r: 0.9 })), bonds: Array.from({ length: 39 }, (_, k) => ({ id: 50 + k, a: k + 1, b: k + 2, order: 1 as const, stereo: "none" as const })) };
+    const result = { model: long, centroid: MIDDLE } as never;
+    const at = { x: -4 * B, y: B };
+    const WAYS: Record<string, (p: Page) => unknown> = {
+      pasted: (p) => putPointed(p.store, long, at),
+      "a file dropped": (p) => putStructure(p.st(), result, at, false),
+      "one of several files dropped": (p) => putStructure(p.st(), result, at, "dropped"),
+      "a record dropped with others": (p) => putSeveral(p.st, [{ kind: "record", name: "a.json", drawn: long }, { kind: "failed", name: "b", error: "b" }], at, to),
+    };
+    for (const [name, put] of Object.entries(WAYS))
+      for (const w of [24, 90]) {
+        const p = page(w, 20);
+        p.st().addCaption("what stands there", at.x, at.y - 3 * B);
+        const was = p.st();
+        await put(p);
+        const room = arrivedRoom(was, p.st())!;
+        expect([w === 24 ? off(room, p.frame()) : inFrame(p, room), p.st().model.atoms.length], `${name}, ${w}`).toEqual([true, 40]);
+        if (w === 24) expect(p.st().showRequest!.n, name).toBeGreaterThan(was.showRequest!.n);
+        p.doc.undo();
+        expect(p.st().model.atoms, name).toEqual([]);
+      }
+    const p = page();
+    p.st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, given: "words", aim: { at } });
+    putDownSmiles(p.store, p.st().quickAdd!, long);
+    expect(off(arrivedRoom(page().st(), p.st())!, p.frame())).toBe(true);
+    expect(p.st().showRequest!.n).toBeGreaterThan(page().st().showRequest!.n);
+  });
+
+  it("pasted where it lies whole in the frame, it is just there, over what is there too, and the view stays; and so beside the frame", () => {
+    const p = page();
+    const shown = p.st().showRequest;
+    for (const at of [{ x: -4 * B, y: B }, { x: -3.5 * B, y: B }, { x: p.frame().x0 - B, y: 20 * B }]) {
+      putPointed(p.store, drawn(), at);
+      const [, middle] = p.st().model.atoms.slice(-3);
+      expect([middle.x, middle.y]).toEqual([expect.closeTo(at.x, 9), expect.closeTo(at.y, 9)]);
+    }
+    expect(p.st().showRequest).toBe(shown);
+  });
+
   it("several dropped beside the frame: none in it", async () => {
     const p = page();
     const at = { x: p.frame().x0 - 2 * B, y: 0 };

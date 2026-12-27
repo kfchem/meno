@@ -35,7 +35,7 @@ export function CornerPill({ said, className = "px-3 py-1.5", children }: { said
   return (
     <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0, transition: LEAVE }} transition={{ duration: DURATION.base, ease: EASE }}>
       <div className="pt-2">
-        <motion.div {...RISE} layout layoutDependency={said} role="status" className={`pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${className}`}>
+        <motion.div {...RISE} layout layoutDependency={said} role="status" className={`pointer-events-auto relative flex items-center gap-2 whitespace-nowrap rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${className}`}>
           {children}
         </motion.div>
       </div>

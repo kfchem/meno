@@ -1,5 +1,5 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
-import { putAndShown } from "./utils/arrivalView";
+import { putAndShown, putPointed } from "./utils/arrivalView";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -142,6 +142,9 @@ export function useClipboardActions(
   openFiles?: (files: File[], at: Pt) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
   laying?: ReturnType<typeof useLayingOut>["begun"],
+  /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
+  sayFailed?: (at: string, message: string) => void,
+  works?: (at: string) => void,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -227,12 +230,15 @@ export function useClipboardActions(
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
       if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
+      works?.("copy");
       return true;
     } catch (e) {
-      onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);
+      const why = `Copy failed: ${e instanceof Error ? e.message : String(e)}`;
+      if (sayFailed) sayFailed("copy", why);
+      else onError(why);
       return false;
     }
-  }, [part, busy, onError, store]);
+  }, [part, busy, onError, store, sayFailed, works]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
     (only?: number, taken?: ReturnType<typeof part>) =>
@@ -398,7 +404,11 @@ export function useClipboardActions(
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
         if (unpointed) at = unpointedPaste(store.getState(), place, found);
         const placed = centredAt(withoutStereoOpen(found), at);
-        if (!stepDropped(store, placed, at)) shown(() => store.getState().pasteModel(placed));
+        // (in a conversation's frame, whole there or outside: utils/freePlace `pointedPlace`)
+        if (!stepDropped(store, placed, at)) {
+          if (unpointed) shown(() => store.getState().pasteModel(placed));
+          else putPointed(store, placed, at);
+        }
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)

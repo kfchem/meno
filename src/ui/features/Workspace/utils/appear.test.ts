@@ -18,10 +18,12 @@ import {
   appearedNow,
   appearedOnClock,
   bringingNow,
+  broughtWith,
   comingIntoView,
   fadedLeft,
   fadedOf,
   grownIn,
+  NONE_BROUGHT,
   arrowsLeft, shrunkAbout, leaveLevel,
   leftNow,
   leftOnClock,
@@ -577,5 +579,28 @@ describe("the reaction arrows that go with a structure", () => {
   it("are as large and strong as it, about their own middle; with one that goes by its strength alone, at their own size", () => {
     expect(shrunkAbout({ x: 10, y: -4 }, 0.25, false)).toEqual({ size: 0.25, at: { x: 7.5, y: -3 }, strength: 0.5 });
     expect(shrunkAbout({ x: 10, y: -4 }, 0.25, true)).toEqual({ size: 1, at: { x: 0, y: -0 }, strength: 0.5 });
+  });
+});
+
+describe("what came onto the page with a structure (broughtWith)", () => {
+  const at = (id: number, x: number) => ({ id, x, y: 0 });
+  const pageOf = (atoms: { id: number; x: number; y: number }[], arrows: object[] = [], pluses: object[] = [], captions: object[] = []) => ({ model: { atoms }, arrows, pluses, captions }) as never;
+  const arrow = (id: number, x: number) => ({ id, x, y: 0, angle: 0, length: 4 });
+
+  it("is each arrow, + and words new in the step, by the nearest new atom or the one they belong to", () => {
+    const before = pageOf([at(1, -20)], [arrow(1, -10)]);
+    const after = pageOf([at(1, -20), at(2, 0), at(3, 10)], [arrow(1, -10), { ...arrow(2, 4), length: 5 }], [at(1, 9)], [{ ...at(1, 4), arrow: 2 }, { ...at(2, 0), of: { atom: 3 } }, { ...at(3, 0), of: { atom: 1 } }]);
+    expect([...broughtWith(NONE_BROUGHT, before, after)]).toEqual([["arrow:2", 2], ["plus:1", 3], ["caption:1", 2], ["caption:2", 3]]);
+  });
+
+  it("is not the arrow of a step put in, which comes out of the one that moved on", () => {
+    const got = broughtWith(NONE_BROUGHT, pageOf([at(1, 0)], [arrow(1, 5)]), pageOf([at(1, 0), at(2, 10)], [arrow(1, 15), arrow(2, 5)], [], [{ ...at(1, 5), arrow: 2 }]));
+    expect(got.size).toBe(0);
+  });
+
+  it("is what it was where no atom came or went, and nothing of an arrow drawn by itself", () => {
+    const page = [at(1, 0)];
+    const was = new Map([["arrow:1", 1]]);
+    expect(broughtWith(was, pageOf(page), pageOf(page, [arrow(2, 5)]))).toBe(was);
   });
 });

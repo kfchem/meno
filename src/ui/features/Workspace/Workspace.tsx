@@ -309,7 +309,7 @@ import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
-import { useTiedSaying } from "./utils/tiedSaying";
+import { useFailedSaying, useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
@@ -486,6 +486,7 @@ function WorkspaceContent({
   const openedFiles = useRef<(files: OpenedFile[]) => Promise<void>>(async () => {});
   openedFiles.current = async (opened) => {
     // (opened onto a page with nothing on it: Save suggests the first file's name beside it, as for a file opened on a canvas of its own)
+    askedNext();
     const blank = isBlankDocument(store.getState().writing());
     for (const [i, f] of opened.entries()) {
       const put = () => openFilesAt([new File([f.bytes as BlobPart], f.name)], viewMiddle(), () => void put(), { path: f.path, free: true });
@@ -570,10 +571,25 @@ function WorkspaceContent({
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
-  // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
-  const printFrame = usePrintFrame(store, tabId, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout, sayAboutMolecule, about: chemAbout, tells: chemTells } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, asked: nextAsked, sayAbout, sayAboutMolecule, about: chemAbout, tells: chemTells } = useTiedSaying(documentOf(store), chemError, setChemError);
+  // (what Meno or a program it runs failed at - a save, a print, a copy: in a line of its own till the same works - utils/tiedSaying)
+  const { failed, sayFailed, works, dismiss: dismissFailed } = useFailedSaying();
+  /** `run` done, or what it failed at said, as `at`: put away once the same is done and works. */
+  const trying = useCallback((at: string, what: string, run: Promise<unknown>) => void run.then(() => works(at), (e: unknown) => sayFailed(at, `${what} failed: ${e instanceof Error ? e.message : String(e)}`)), [works, sayFailed]);
+  /** A PDF printed: why it could not be is said till it is. */
+  const printPdfNow = useCallback((p: { sha256: string; pages: Parameters<typeof printed>[1] }) => void printed(p.sha256, p.pages).then((said) => (said ? sayFailed(`print ${p.sha256}`, said) : works(`print ${p.sha256}`))), [sayFailed, works]);
+  // (*Print…* on a print frame's menu: why it failed, said as a PDF's print says it)
+  const printFrame = usePrintFrame(store, tabId, useCallback((said: string) => sayFailed("print frame", said), [sayFailed]), useCallback(() => works("print frame"), [works]));
+  // (the next thing asked - a paste, a file opened or dropped, a structure typed or named: what could not be done of the one before, a file not
+  //  read too, is said no longer)
+  const askedNext = () => {
+    nextAsked();
+    dismissImportError();
+  };
+  useEffect(() => {
+    if (dropping) nextAsked();
+  }, [dropping, nextAsked]);
   /** A scheme's compounds, or a cycle's, numbered from `from`, and those that have no number said (utils/compoundNumbers `notNumberedSaid`). */
   const numberAndSay = useCallback(
     (of: Numbered, from: number) => {
@@ -654,7 +670,9 @@ function WorkspaceContent({
           //  chemist, nothing said; anything else, a failure)
           if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms);
           const said = failureSaid(e);
-          if (said) setChemError(said);
+          // (of the structures asked, or of all that is drawn: gone with them)
+          const { model } = store.getState();
+          if (said) sayAbout(said, aroundAtom == null ? model.atoms.map((a) => a.id) : [...(typeof aroundAtom === "number" ? [aroundAtom] : aroundAtom)].flatMap((a) => [...fragmentOf(model, a)]));
         })
         .finally(() => {
           cleaningNow.current = false;
@@ -692,7 +710,7 @@ function WorkspaceContent({
         })
         .catch((e: unknown) => {
           const said = failureSaid(e);
-          if (said) setChemError(said);
+          if (said) sayAbout(said, rings.flat());
         })
         .finally(() => {
           cleaningNow.current = false;
@@ -752,7 +770,7 @@ function WorkspaceContent({
   // (what the plugin is doing for it, said meanwhile)
   const [working3d, setWorking3d] = useState<string | null>(null);
   // (*Slides as PDF…*, on a slide's menu and on the save icon's: what was left out, or why there is none, said likewise)
-  const writeSlides = useSlidesPdf(store, setChemError, setWorking3d);
+  const writeSlides = useSlidesPdf(store, setChemError, setWorking3d, sayFailed, works);
   useEffect(() => (ownTab ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [ownTab, tabId, store, writeSlides]);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
@@ -769,7 +787,7 @@ function WorkspaceContent({
   const searching3d = useRef<(() => void) | null>(null);
   // A drawn reaction's atom map, made off the drawing's thread - said
   // meanwhile, and stoppable - and kept on its arrow (chem/useAtomMaps)
-  const atomMaps = useAtomMaps(store, setChemError);
+  const atomMaps = useAtomMaps(store, setChemError, sayAbout, sayAboutMolecule);
   // a molecule's bond orders sought from its shape as it comes in, where they
   // are unknown; and those given from a SMILES, asked for on its ligand
   useBondOrders();
@@ -801,14 +819,14 @@ function WorkspaceContent({
       setChemError(null);
       try {
         const r = await ordersFromDictionary(store, id);
-        if (r && !r.given) setChemError("No residue of this entry is in the CCD as the entry draws it.");
+        if (r && !r.given) sayAboutMolecule("No residue of this entry is in the CCD as the entry draws it.", id);
       } catch (e: unknown) {
-        setChemError(`The CCD could not be looked up: ${e instanceof Error ? e.message : String(e)}`);
+        sayAboutMolecule(`The CCD could not be looked up: ${e instanceof Error ? e.message : String(e)}`, id);
       } finally {
         setWorking3d(null);
       }
     },
-    [store],
+    [store, sayAboutMolecule],
   );
   const build3d = useCallback(
     async (blocks: Block[], isomers: "one" | "all", replacing?: Molecule3D, since?: number, outer?: AbortSignal) => {
@@ -843,7 +861,7 @@ function WorkspaceContent({
       // (a search goes on while its molecules are on the page: an undo that took them away, or a 3D structure made again, ends it)
       let gone = () => false;
       // (on the page: what fails after is its search's, not its making's)
-      let on3d = false;
+      let on3d: readonly number[] = [];
       let unlisten = () => {};
       setMaking3d(since ?? Date.now());
       try {
@@ -944,7 +962,7 @@ function WorkspaceContent({
         searching3d.current = () => {
           stopped = true;
         };
-        on3d = true;
+        on3d = growths.flatMap(idsOf);
         await growOn(
           growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(moleculeOf(withinWindow(c, g.window3d), g.block, g.several)) })),
           {
@@ -957,7 +975,10 @@ function WorkspaceContent({
         );
       } catch (e: unknown) {
         const why = e instanceof Error ? e.message : String(e);
-        if (!stopped) setChemError(on3d ? `The search for more conformers stopped: ${why}` : `No 3D structure could be made: ${why}`);
+        if (stopped) return;
+        // (of the molecules it searched for, or of the drawing: gone with them)
+        if (on3d.length) sayAboutMolecule(`The search for more conformers stopped: ${why}`, on3d);
+        else sayAbout(`No 3D structure could be made: ${why}`, blocks.flatMap((b) => b.atoms));
       } finally {
         // (every search let go, its worker with it: ended, or never on the page - stopped, the drawing changed, a failure)
         unlisten();
@@ -972,7 +993,7 @@ function WorkspaceContent({
         }
       }
     },
-    [store, viewBox, camRef],
+    [store, viewBox, camRef, sayAbout, sayAboutMolecule],
   );
   // (a structure given its molecule in 3D beside it, one conformer: before a map between structures is made of it, chem/useAtomMaps)
   const place3d = useCallback((atoms: number[], signal: AbortSignal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), [build3d, store]);
@@ -1005,7 +1026,7 @@ function WorkspaceContent({
       // (a bare atom - Na+, Cl- - left out, and the chemist told: alone, that it has none; beside others made, which)
       const bare = bareAtomsOf(model, around);
       if (!blocks.length) {
-        if (bare.length) setChemError(bareWords(bare, false));
+        if (bare.length) sayAbout(bareWords(bare, false), bare.map((a) => a.id));
         done();
         return;
       }
@@ -1032,10 +1053,10 @@ function WorkspaceContent({
       } catch (e: unknown) {
         if (sign.cancelled()) return;
         done();
-        setChemError(`No 3D structure could be made: ${e instanceof Error ? e.message : String(e)}`);
+        sayAbout(`No 3D structure could be made: ${e instanceof Error ? e.message : String(e)}`, blocks.flatMap((b) => b.atoms));
       }
     },
-    [store, build3d],
+    [store, build3d, sayAbout],
   );
   // A molecule in 3D made again from its drawing, which has changed since:
   // in its place, as one undo step
@@ -1286,6 +1307,7 @@ function WorkspaceContent({
   const putOutput = async (text: string, source: string, at: { x: number; y: number }) => {
     const kind = outputKindIn(text);
     if (!kind) return;
+    askedNext();
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
@@ -1322,6 +1344,8 @@ function WorkspaceContent({
       },
     }),
     layingBegun,
+    sayFailed,
+    works,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -1403,6 +1427,7 @@ function WorkspaceContent({
         st.setHoveredMeasure3d(null);
       } else if (isDeleteKey(e) && selected) {
         e.preventDefault();
+        nextAsked();
         if (!busy) st.deleteSelection();
       } else if (isDeleteKey(e) && entryPartSelected(st)) {
         // atoms or bonds selected in a PDB entry: those, wherever the pointer is
@@ -1413,7 +1438,11 @@ function WorkspaceContent({
         // PDF, as well: no part of either can go. Nothing there, that is said
         e.preventDefault();
         const pointed = pointedAt(st);
-        if (pointed) deletePointed(st, pointed);
+        if (pointed) {
+          nextAsked();
+          deletePointed(st, pointed);
+        }
+        else if (st.chosen3d) sayAboutMolecule(nothingDeleted(st), st.chosen3d.id);
         else setChemError(nothingDeleted(st));
       } else if (!busy && st.hoveredPdf != null && isBackKey(e) && goBack(store, st.hoveredPdf)) {
         // Back, over a PDF: to where it was before a link was followed in it
@@ -1443,7 +1472,10 @@ function WorkspaceContent({
         if (what === "copy" && !selected && selects(st.pdfSel)) void copyWords();
         else if (what === "copy") void clip.copy();
         else if (what === "cut") void clip.cut();
-        else void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
+        else {
+          askedNext();
+          void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
+        }
       } else if (isFillKey(e) && st.textsOpen && (st.pdfShown != null || st.textShown != null)) {
         // the PDF or text in the column filling the workspace, or back beside the canvas
         e.preventDefault();
@@ -1452,7 +1484,7 @@ function WorkspaceContent({
         // the PDF in the column printed (docs/PDF.md, *Printing*)
         e.preventDefault();
         const p = st.pdfs.find((x) => x.id === st.pdfShown)!;
-        void printed(p.sha256, p.pages).then((said) => said && setChemError(said));
+        printPdfNow(p);
       } else if (isFindKey(e) && st.pdfs.length) {
         // looking for words in the PDFs (docs/PDF.md, *Search*)
         e.preventDefault();
@@ -1623,7 +1655,7 @@ function WorkspaceContent({
         }
       }
     } catch (e) {
-      setChemError(e instanceof Error ? e.message : String(e));
+      sayAboutMolecule(e instanceof Error ? e.message : String(e), molecule);
     }
   };
   // (a record of a stack of drawings out of sight is still the drawing it was made from: utils/stacks)
@@ -1752,7 +1784,7 @@ function WorkspaceContent({
     ? () => {
         setChemError(null);
         // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`; joined, any atoms put in another order)
-        void store.getState().joinAsConformers(joinIds).then((said) => said && setChemError(said));
+        void store.getState().joinAsConformers(joinIds).then((said) => said && sayAboutMolecule(said, joinIds));
       }
     : undefined;
   // (the molecules selected laid on the one right-clicked, or on the first of them; and a superposition's own rows: utils/superposeOffered)
@@ -1761,7 +1793,7 @@ function WorkspaceContent({
     ? () => {
         setChemError(null);
         // (worked out off the page's thread; where one cannot be laid, why not, in one plain sentence)
-        void store.getState().superpose3d(superposing.stays, superposing.ids).then((why) => why && setChemError(why));
+        void store.getState().superpose3d(superposing.stays, superposing.ids).then((why) => why && sayAboutMolecule(why, [...new Set([superposing.stays, ...superposing.ids])]));
       }
     : undefined;
   const superposed = menu ? superpositionOffered(store.getState().molecules3d, store.getState().sel3d, menu) : null;
@@ -1850,7 +1882,7 @@ function WorkspaceContent({
                 try {
                   estimateOrders(store, menuMolecule.id, menuAtom3d);
                 } catch (e: unknown) {
-                  setChemError(e instanceof Error ? e.message : String(e));
+                  sayAboutMolecule(e instanceof Error ? e.message : String(e), menuMolecule.id);
                 }
               },
             }
@@ -2178,6 +2210,7 @@ function WorkspaceContent({
   const alerts = canvasAlerts({
     import: importError ? { text: importError.text, dismiss: dismissImportError } : null,
     files: { text: files.error, dismiss: files.dismissError },
+    failed: { text: failed, dismiss: dismissFailed },
     chem: {
       text: chemShown,
       tells: chemTells,
@@ -2663,7 +2696,8 @@ function WorkspaceContent({
             onRender={(ask, options) => {
               const ids = rendering.ids;
               setRendering(null);
-              startRender(store, ids, ask, options).catch((e: unknown) => setChemError(`Render failed: ${e instanceof Error ? e.message : String(e)}`));
+              setChemError(null);
+              startRender(store, ids, ask, options).catch((e: unknown) => sayAboutMolecule(`Render failed: ${e instanceof Error ? e.message : String(e)}`, ids));
             }}
           />
         )}
@@ -2780,6 +2814,7 @@ function WorkspaceContent({
               tableFrom(store, press, clientToWorld);
             }}
             onSmiles={async (smiles, drawing) => {
+              askedNext();
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
               // have gone while it was read, or its Stop been pressed: utils/quickAddSmiles - its field says that it is laid out)
               const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
@@ -2791,6 +2826,7 @@ function WorkspaceContent({
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read))) sayPutDown(read, had);
             }}
             onNamed={async (label, drawing) => {
+              askedNext();
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is, waited for and let go
               //  of as one is: chem/resolve, utils/quickAddSmiles `namedArriving`)
               const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
@@ -2801,6 +2837,7 @@ function WorkspaceContent({
               if (putDownSmiles(store, quickAdd, drawn)) sayPutDown({ ...drawn, opens: opensDrawn(drawn) }, had);
             }}
             onFound={async (found, service, ask, drawing) => {
+              askedNext();
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
@@ -3060,7 +3097,9 @@ function WorkspaceContent({
               working: setWorking3d,
               say: (why: string | null) => {
                 said = why;
-                setChemError(why);
+                // (of the picture or the PDF it was asked of: gone with it)
+                if (why && menu.id != null && (menu.kind === "picture" || menu.kind === "pdf")) sayAboutMolecule(why, menu.id, menu.kind === "pdf" ? "pdfs" : "pictures");
+                else setChemError(why);
                 setChemOffer(null);
               },
               offer: (what: string, run: () => void) => setChemOffer({ what, run, beside: said }),
@@ -3214,7 +3253,7 @@ function WorkspaceContent({
               film,
               playing: film ? filmPlaying(p.sha256) : null,
               onPlay: (on: boolean) => playFilm(p.sha256, on),
-              onSave: () => void savePictureFile(p).catch((e: unknown) => setChemError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)),
+              onSave: () => trying(`save ${p.sha256}`, "Save", savePictureFile(p)),
             };
           })()}
           slide={(() => {
@@ -3378,7 +3417,7 @@ function WorkspaceContent({
             return () =>
               void combined(chosen)
                 .then(({ held, name, first }) => putBeside(store.getState(), held, name, first))
-                .catch((e: unknown) => setChemError(`Combine failed: ${e instanceof Error ? e.message : String(e)}`));
+                .catch((e: unknown) => sayAboutMolecule(`Combine failed: ${e instanceof Error ? e.message : String(e)}`, chosen.map((p) => p.id), "pdfs"));
           })()}
           unit={(() => {
             const id = menu.kind === "unit" ? menu.id : null;
@@ -3511,8 +3550,8 @@ function WorkspaceContent({
               onCompounds: () => void compoundsAsSet(store, ofKind(menu, st.selPdfs, p.id)),
               onNumbers: () => setPdfCard({ kind: "numbers", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onPages: () => setPdfCard({ kind: "pages", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
-              onSave: () => void savePdfFile(p).catch((e: unknown) => setChemError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)),
-              onPrint: () => void printed(p.sha256, p.pages).then((said) => said && setChemError(said)),
+              onSave: () => trying(`save ${p.sha256}`, "Save", savePdfFile(p)),
+              onPrint: () => printPdfNow(p),
               ...(printingKnown(p.sha256) === "no" ? { printNot: true } : {}),
               ...(selects(st.pdfSel) && st.pdfSel.id === p.id ? { onCopy: () => void copyWords() } : {}),
               // (the coordinates in the words selected, or in the box drawn: the structures they hold, shown before they are placed)
@@ -3534,7 +3573,7 @@ function WorkspaceContent({
                     const models = picked.map((s) => s.model);
                     // (a pick whose figure is no longer read - and kept - is said, never left out unsaid)
                     const missing = st.pdfStructures.picks.length - models.length;
-                    const said = () => missing && setChemError(missing === 1 ? "1 picked structure is not available: point at it again to read it." : `${missing} picked structures are not available: point at them again to read them.`);
+                    const said = () => (missing ? sayAboutMolecule(missing === 1 ? "1 picked structure is not available: point at it again to read it." : `${missing} picked structures are not available: point at them again to read them.`, p.id, "pdfs") : nextAsked());
                     if (!models.length) return { onPutStructures: said, onCopyStructures: said };
                     const model = inRow(models, NOMINAL_BOND_LENGTH);
                     return {
@@ -3546,7 +3585,7 @@ function WorkspaceContent({
                       },
                       onCopyStructures: () => {
                         said();
-                        void writeClipboard(clipItems(model)).catch((e: unknown) => setChemError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`));
+                        trying("copy", "Copy", writeClipboard(clipItems(model)));
                       },
                     };
                   })()
@@ -4032,7 +4071,10 @@ function WorkspaceContent({
             onCut: () => void clip.cut(),
             onCopy: () => void clip.copy(),
             onCopySmiles: () => void clip.copySmiles(),
-            onPaste: () => void whileOnItsWay(tabId, () => clip.paste(menu.at)),
+            onPaste: () => {
+              askedNext();
+              void whileOnItsWay(tabId, () => clip.paste(menu.at));
+            },
             onSelectAll: () => store.getState().selectAll(marksShown(store).keys()),
           }}
         />
