@@ -2117,7 +2117,9 @@ page's tip over them says both whole (pageGl/frameParts `tabInside`).
   how many in their frame, as they did; they are drawn one at a time by a
   later change.
 
-*Open as a table*, on the set's menu or in the line of its tab, reads them in
+*Open as a table*, on the set's menu or in the line of its tab - and on the
+menu of two compounds or more chosen, all drawn or all in 3D, under *Use as
+input*, whose set it makes in the same press (`tableOfFrame`) -, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
 set is (2026-10-21) - of a small set laid out on the page as of one held
 off it. The column opens as wide as the table's columns are, up to three

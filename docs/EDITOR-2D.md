@@ -2828,7 +2828,7 @@ interface does under the press, its wider shadow drawn in to half.
     after the thing's own icons, and under a line its listed items, each where
     it applies: *Copy as SMILES*, *Export…* (what is selected written),
     *Render…*, *Line up*, *Turn over left to right*, *Turn over top to bottom*, *Slide
-    around these*, *Box around these*, *Use as input*, *Save as
+    around these*, *Box around these*, *Use as input*, *Open as a table*, *Save as
     abbreviation…*.
   - On empty space beside a selection of several kinds, the page's menu, the selection kept: its first line counts it, and the selection's own are
     added - *Cut*, *Copy*, *Clean up these structures*, *3D structures*,

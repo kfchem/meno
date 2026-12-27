@@ -9,7 +9,7 @@ import { readStructures } from "../../../../lib/io/structures";
 import { appendModel, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { exportedDrawn, structureFileText } from "../fileActions";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Drawn, Model } from "../store/types";
+import type { Drawn, DrawnRecord, Model } from "../store/types";
 import { drawnHash, drawnIn, numberedRecord, structureMember } from "../workflow/entries";
 import { addSet } from "../workflow/model";
 import { partTaken } from "./partTaken";
@@ -118,7 +118,7 @@ describe("the names of an SD file's records", () => {
   it("are the names a list pasted gave its structures, whatever a step numbered them; one without a name goes by the count, one edited since too - and the stack opened from it reads them", () => {
     const { store, doc, written } = page([["CCO", "CCN", "CCCl", "CCC"]]);
     const drawn = drawnIn(store.getState().model).map((s) => s.ids);
-    const named = (ids: number[], name: string, of = store.getState().model) => ({ of: drawnHash(of, ids)!, properties: { name: { value: name, unit: "none", status: "computed" as const } } });
+    const named = (ids: number[], name: string) => ({ of: drawnHash(store.getState().model, ids)!, properties: { name: { value: name, unit: "none", status: "computed" } } }) satisfies DrawnRecord;
     const [ethanol, amine, chloride, propane] = drawn;
     const numbered = numberedRecord(7, "R1 = Cl");
     const members = [structureMember(ethanol, named(ethanol, "ethanol")), structureMember(amine), structureMember(chloride, { ...numbered, properties: { ...numbered.properties, ...named(chloride, "ethyl chloride").properties } }), structureMember(propane, named(propane, "propane"))];

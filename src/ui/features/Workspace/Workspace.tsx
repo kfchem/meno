@@ -257,7 +257,7 @@ import Workflow2D from "./components/Workflow2D";
 import PageScale from "./components/PageScale";
 import GuideStructure from "./components/GuideStructure";
 import { guideNotice } from "../../../lib/guide/guide";
-import { selectionFrame } from "./workflow/selectionSet";
+import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
 import AskCard2D from "./components/AskCard2D";
@@ -3145,6 +3145,16 @@ function WorkspaceContent({
             store.getState().addSet(frame);
             store.getState().clearSel();
           } : undefined}
+          onSelectionAsTable={(() => {
+            const frame = menu.selection === "here" ? selectionAsSet() : null;
+            if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
+            // (the set as Use as input makes it, one step to undo, and its own Open as a table)
+            return () => {
+              const st = store.getState();
+              st.readSetTable(st.addSet(frame));
+              st.clearSel();
+            };
+          })()}
           onReadStructure={(() => {
             const st = store.getState();
             // (what it says lets go of what was offered before; an offer comes after it)
