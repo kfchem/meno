@@ -423,8 +423,9 @@ system by a haptic bond to the star at its centre. Where it binds, it is
 neutral, its charge left to the bond drawn (acac's O, Cp*'s ring, dppf's
 iron and rings), and the odd carbon of a pi system there - a ring's fifth,
 an allyl's end - gives its electron to the bond: it has no radical's mark,
-as one drawn there by hand has none (a Cp* bound to no metal is a radical,
-and is marked); a charge apart from where it binds is the ligand's own
+as one drawn there by hand has none (a Cp* bound to nothing is a radical,
+and is marked; one on an atom that is no metal is the group bound by its sp3
+carbon, docs/EDITOR-2D.md); a charge apart from where it binds is the ligand's own
 and kept: sSPhos is written with its sulfonate's O- and its Na+. A chiral ligand is
 given as one enantiomer, and named as one by its descriptor:
 (S,S)-DPEN, (R,R)-DPEN (see *Configurations* below). Each ligand's formula,

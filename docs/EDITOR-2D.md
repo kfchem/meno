@@ -181,7 +181,11 @@ and in particular:
     allyl on magnesium is the group, bound by one carbon; so is Cp on
     beryllium and on a metal of groups 13 to 15, which binds it either way
     (Cp2Sn by its rings, CpSnMe3 by one carbon): the name alone does not
-    say, and the ring drawn bound by its middle does.
+    say, and the ring drawn bound by its middle does. On an atom that is
+    no metal Cp* is the group too, bound by one carbon, the sp3 one, which
+    bears its methyl: Cp*-SiMe3, Cp*-CH3 and Cp*-H are each one structure,
+    as Cp-SiMe3 is. A page of version 0.1.37, which read them as two pieces,
+    opens with such a label marked to be checked.
   - **An η3-allyl** (the maintainer, 2026-10-18; IUPAC 2008 GR-1.7.2 and
     GR-6) is drawn as its three carbons - a bent chain of two single
     bonds, its middle carbon away from the metal - with its delocalisation

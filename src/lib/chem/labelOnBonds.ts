@@ -132,7 +132,7 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   }
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
-  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
+  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? (GROUP_TOO[text] ?? ringToo(text, bonds)) : charge === 1 ? GROUP_WITH_PLUS[text] : anionWritten(text, charge);
   const end = own || !charge ? null : chargedEnd(text, charge);
   if (end) return ordersOf(bonds) === 1 ? kept(smilesGroup(end.smiles), 1, bonds) : null;
   if (own) return ordersOf(bonds) ? kept(smilesGroup(own), 1, bonds) : null;
@@ -187,6 +187,14 @@ export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: numbe
 
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
+
+/**
+ * Ligands a metal holds by their ring that are a group on an atom that is no metal: Cp* on a silicon, a carbon, a boron or an H is bound by
+ * one carbon, the sp3 one, which bears its methyl (1,2,3,4,5-pentamethylcyclopenta-2,4-dien-1-yl), as Cp there is by its CH.
+ */
+const RING_TOO: Record<string, string> = { "Cp*": "*C1(C)C(C)=C(C)C(C)=C1C", C5Me5: "*C1(C)C(C)=C(C)C(C)=C1C" };
+/** The group such a ligand is on these bonds: where each is to an atom whose element is said (`readOnBonds` asks it of no metal's). */
+const ringToo = (text: string, bonds: readonly BondOut[]): string | undefined => (RING_TOO[text] && bonds.every((b) => elementAt(b)) ? RING_TOO[text] : undefined);
 
 /** What is a group only with a + set at it: the diazonium, N2 with a +, its charge on the N at the bond. */
 const GROUP_WITH_PLUS: Record<string, string> = { N2: "*[N+]#N" };
