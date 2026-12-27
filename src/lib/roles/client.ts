@@ -217,8 +217,8 @@ export type Conformers = {
   cip: { atoms: Record<string, string>; bonds: Record<string, string>; said?: { atoms: Record<string, string>; bonds: Record<string, string> } };
   chosen: { atoms: Record<string, string>; bonds: Record<string, string> };
   smiles: string;
-  /** Each frame's rotational symmetry number, or that they cannot be told: Meno's own, as the page shows them (Workspace/chem/pageConformers) - what the plugin sends here is never read. */
-  symmetryNumbers?: number[] | "unknown";
+  /** Each frame's rotational symmetry number: Meno's own, as the page shows them (Workspace/chem/pageConformers) - what the plugin sends here is never read. */
+  symmetryNumbers?: number[];
 };
 
 export type ChemOp = keyof ChemRequests;

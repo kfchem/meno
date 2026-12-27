@@ -121,13 +121,12 @@ describe("a conformer that does not read", () => {
     expect(m.symmetryNumbers).toEqual([2, 1, 1]);
   });
 
-  it("keeps whose count it is and that symmetry could not be told; numbers that do not read are none, to be measured again, and nothing is said", () => {
+  it("keeps whose count it is; symmetry numbers that do not read, or say they could not be told, are none, to be measured again, and nothing is said", () => {
     const whole = (more: object) => readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, ...more })] }))!;
     const of = (more: object) => whole(more).drawn.molecules3d![0];
     expect(of({ degeneracies: [1, 2], countsFrom: "search" }).countsFrom).toBe("search");
     expect(of({ countsFrom: "elsewhere" }).countsFrom).toBeUndefined();
-    expect(of({ symmetryNumbers: "unknown" }).symmetryNumbers).toBe("unknown");
-    for (const symmetryNumbers of [[1], [1, 0], [1, 1.5], "many", 2]) {
+    for (const symmetryNumbers of ["unknown", [1], [1, 0], [1, 1.5], "many", 2]) {
       expect(of({ symmetryNumbers }).symmetryNumbers).toBeUndefined();
       expect(whole({ symmetryNumbers }).leftOut ?? {}).toEqual({});
     }

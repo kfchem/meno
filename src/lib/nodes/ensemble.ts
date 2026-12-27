@@ -43,6 +43,7 @@ const partOf = (name: string, p: Property): PropertyPart => ({
   ...(p.at ? { at: p.at } : {}),
   ...(p.by ? { by: p.by } : {}),
   ...(p.parts ? { parts: p.parts } : {}),
+  ...(p.ensemble ? { ensemble: p.ensemble } : {}),
 });
 
 /**

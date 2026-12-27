@@ -10,13 +10,14 @@ import { labelBox, labelSetOf, labelWritten, pxToWorld, type LabelBox, type Labe
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
 import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
-import { symmetrySaid } from "./forms";
+import { symmetryAsKnown } from "./forms";
 import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_ROW, CHIP_SIDES } from "./look";
 import { chipsBox, chipsPlace, drawnIn } from "../utils/chipsPlace";
 import { laidWith } from "../utils/superposition3d";
 import { superposedFacts } from "../utils/superposedSaid";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { aboveSaid, barsAbove } from "../utils/barsAbove";
+import { lowestElsewhere } from "../utils/lowest";
 
 /** Whether a molecule in 3D shows a frames chip below it (Molecule3DView): it has frames, or a calculation it was read from. */
 export const hasChip = (m: Pick<Molecule3D, "frames" | "calc"> & Partial<Pick<Molecule3D, "title" | "stack" | "failed" | "conformerSet">>) => setShown(m) || !!m.calc || named3d(m) || !!m.failed?.some(Boolean);
@@ -42,10 +43,10 @@ export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | 
   if (!setShown(m)) return named3d(m) ? `${m.title}${m.energies?.length === 1 ? " · -1234.567890" : ""}`.length * CHIP_CHAR + CHIP_SIDES : 0;
   const numbered = m.numbers?.length === n && m.numbers.some((k, i) => k !== i + 1) ? `#${Math.max(...m.numbers)} · ` : "";
   // (room for them already while its conformers' symmetry is still being measured: nothing beside it moves as they come - workflow/forms)
-  const shares = sharesOf({ ...m, symmetryNumbers: symmetrySaid(m) ?? "unknown" }) ? " · 100%" : "";
+  const shares = sharesOf(symmetryAsKnown(m)) ? " · 100%" : "";
   // (each frame's energy as it says it - its height above the lowest, or why it has none - and what it says of the frame after
   //  that: why it failed, its imaginary frequencies, its warnings. The widest, as any frame may be the one shown)
-  const bars = m.energies?.length === n ? barsAbove(m.energies, m.failed, m.marksUnread, m.zero) : null;
+  const bars = m.energies?.length === n ? barsAbove(m.energies, m.failed, m.marksUnread, lowestElsewhere(m)?.energy) : null;
   // (a path whose highest point was refined says each frame's energy from its start, as Molecule3DView tells its chip)
   const fromStart = refinedFrame(m) != null;
   const said = Math.max(0, greatest(Array.from({ length: n }, (_, k) => {

@@ -1,6 +1,6 @@
 import { boltzmann, weightsOf } from "../../../../lib/boltzmann";
 import { COPIES_WHY } from "../workflow/copies";
-import { countedFrames, symmetrySaid } from "../workflow/forms";
+import { countedFrames, symmetryAsKnown } from "../workflow/forms";
 import { imaginaryWords } from "../../../../lib/calc/output";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
 import { easeInOut, easeOut } from "../../../theme/motion";
@@ -301,7 +301,7 @@ export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet
 }
 
 /** The shares a molecule would have, were nothing of its frames still to be measured and no copies among them (`sharesOf`): for whether it has any to come, never for their numbers. */
-export const sharesOnceKnown = (m: Parameters<typeof sharesOf>[0]): number[] | undefined => sharesOf({ ...m, mayHoldCopies: undefined, symmetryNumbers: symmetrySaid(m) ?? "unknown" });
+export const sharesOnceKnown = (m: Parameters<typeof sharesOf>[0]): number[] | undefined => sharesOf({ ...symmetryAsKnown(m), mayHoldCopies: undefined });
 
 /** Whether *Paleness by share* is offered on a molecule's menu: its conformers are shown together (`together`), and it has shares for them to be as pale as. */
 export const byShareOffered = (m: Parameters<typeof sharesOf>[0], together: boolean): boolean => together && (m.frames?.length ?? 0) > 0 && !!sharesOf(m);

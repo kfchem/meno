@@ -223,6 +223,17 @@ describe("Descriptors on molecules in 3D", () => {
     expect(step.ran).toMatchObject({ said: "2 of 2 with values" });
   });
 
+  it("gives its plugin how many equal forms of each conformer there are, beside its count as it stands - and of molecules, none", async () => {
+    // (water as it is, of two turns, and one O-H drawn out to 1.2 A, of one, its mirror image counted in: 1/2 to 2/1, 1 and 4)
+    const m = water(1, 0, undefined, true);
+    await ran([{ ...m, frames: [[0, 0, 0, 0, 0.95, 0.73, 0, -0.76, 0.59]], degeneracies: [1, 2] }]);
+    const said = (asked[0].entries as unknown as { degeneracy?: number; forms?: number }[]).map((e) => [e.degeneracy, e.forms]);
+    expect(said).toEqual([[1, 1], [2, 4]]);
+    await ran([water(1, 0)]);
+    expect(asked[asked.length - 1]).toMatchObject({ holds: "molecules" });
+    expect(asked[asked.length - 1].entries[0]).not.toHaveProperty("forms");
+  });
+
   it("sets aside, by name and before anything is sent, an entry whose bond orders are not known or are estimated", async () => {
     const { step, out, rest } = await ran([water(1, 0), water(2, 20, "unknown"), water(3, 40, "estimated"), water(4, 60, "perceived")]);
     // (two sent, two never sent)

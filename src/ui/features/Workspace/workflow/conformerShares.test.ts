@@ -8,10 +8,11 @@ import { sharesOf } from "../utils/molecule3d";
 import { measuredOf, copiesMeasured, withCopiesKnown } from "./copies";
 import { frameXyz, setEntries, type SetEntry } from "./entries";
 import { ensembleSet } from "./ensembleStep";
+import { formsGiven } from "./forms";
 import { runMeno } from "./meno";
 import { isFailure, workedOf } from "./programs";
 import { resultsOf } from "./run";
-import { alkane, butane, chairOver, dichloroethane, diol, neopentane, reflected, ring, set, type Shape, twistOver } from "./shapes.fixtures";
+import { alkane, butane, chairOver, dichloroethane, diol, neopentane, reflected, ring, set, type Shape, triButylPhosphine, twistOver } from "./shapes.fixtures";
 import { framesMolecule, tableRows } from "./setTable";
 
 /*
@@ -193,6 +194,38 @@ describe("What an energy has in it already is not counted again", () => {
   });
 });
 
+describe("A molecule that maps onto itself in more than 1,000 ways", () => {
+  // (tri-tert-butylphosphine, 1,296 ways: its propeller, of three turns, at 0, and one group turned otherwise, of one, at 0.6 kcal/mol:
+  //  1/3 to 0.363246, 0.333333 / 0.696579 = 47.9%; uncounted, 1 to 0.363246 would be 73.4%)
+  const two = conformers([triButylPhosphine(20, 20, 20), triButylPhosphine(20, 20, 50)], [0, 0.6]);
+
+  it("has its conformers' symmetry counted as any other, on the page, in its table and in a step, and nothing said of it", () => {
+    const m = held(two);
+    expect(m.symmetryNumbers).toEqual([3, 1]);
+    expect(percent(sharesOf(m))).toEqual([47.9, 52.1]);
+    expect(tableRows([m], "conformers").map((r) => r.degeneracy)).toEqual([1, 3]);
+    const out = populated(two);
+    expect(percent(out.shares)).toEqual([47.9, 52.1]);
+    expect(out.said).toBe("1 compound at 298.15 K, from energies");
+  });
+});
+
+describe("What a plugin is told of each conformer's forms", () => {
+  it("how many there are beside the others of its compound - pentane's 1, 4, 2 and 2 - each compound by itself", () => {
+    const one = countedIn(PENTANE, PENTANE_KCAL);
+    expect(formsGiven(one)).toEqual([1, 4, 2, 2]);
+    // (not measured yet: measured here. No mirror images counted in: by their symmetry alone)
+    expect(formsGiven(conformers(PENTANE, PENTANE_KCAL))).toEqual([1, 2, 1, 2]);
+    const both = [one[1], { ...conformers([ring(chairOver)], [0])[0], compound: 1 }, one[0], { ...conformers([ring(twistOver)], [0])[0], compound: 1 }];
+    expect(formsGiven(both)).toEqual([4, 2, 1, 3]);
+  });
+
+  it("a search's own count as it gave it", () => {
+    const own = conformers(PENTANE, PENTANE_KCAL).map((e, k) => ({ ...e, degeneracy: [2, 8, 4, 4][k], countsFrom: "search" as const }));
+    expect(formsGiven(own)).toEqual([2, 8, 4, 4]);
+  });
+});
+
 describe("Where symmetry is not counted", () => {
   const kept = countedIn(PENTANE, PENTANE_KCAL);
 
@@ -200,6 +233,7 @@ describe("Where symmetry is not counted", () => {
     // (a search that counted 1, 4, 2 and 2 of them alike itself: those by the energies, no symmetry over them)
     const own = kept.map((e, k) => ({ ...e, degeneracy: [1, 4, 2, 2][k], countsFrom: "search" as const, symmetryNumber: undefined }));
     expect(percent(populated(own).shares)).toEqual([35.2, 51.2, 13.0, 0.6]);
+    expect(percent(populated(own.map((e, k) => ({ ...e, symmetryNumber: [2, 1, 2, 1][k] }))).shares)).toEqual([35.2, 51.2, 13.0, 0.6]);
     const m = held(own, { countsFrom: "search" });
     expect(m.symmetryNumbers).toBeUndefined();
     expect(percent(sharesOf(m))).toEqual([35.2, 51.2, 13.0, 0.6]);
@@ -208,14 +242,6 @@ describe("Where symmetry is not counted", () => {
     // (its own numbers, not made the smallest)
     const twice = held(own, { countsFrom: "search", degeneracies: [2, 8, 4, 4] });
     expect(tableRows([twice], "conformers").map((r) => r.degeneracy)).toEqual([2, 8, 4, 4]);
-  });
-
-  it("a molecule of too many symmetric ways is weighed by its counts alone, and it is said", () => {
-    const untold = kept.map((e) => ({ ...e, symmetryNumber: "unknown" as const }));
-    const out = populated(untold);
-    expect(percent(out.shares)).toEqual([47.5, 34.5, 17.6, 0.4]);
-    expect(out.said).toBe("1 compound at 298.15 K, from energies · 1 compound has more than 1,000 symmetric ways: its conformers' own symmetry is not counted");
-    expect(percent(sharesOf(held(kept, { symmetryNumbers: "unknown" })))).toEqual([47.5, 34.5, 17.6, 0.4]);
   });
 
   it("nor is a share given before it is measured: none, never one that is changed after", () => {

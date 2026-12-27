@@ -8,7 +8,6 @@ import { setName } from "./doers";
 import { holdsOf, setMolecules } from "./entries";
 import { aboveSaid, chosenMolecules, foundColumns, tableRows, type FoundColumn, type TableRow } from "./setTable";
 import { COPIES_WHY } from "./copies";
-import { SYMMETRY_UNKNOWN } from "./forms";
 import { cellText, decimalsInFull, headOf, numbersWidth, textWidth } from "./tableText";
 
 /** The share of a compound a conformer is, as its molecule's chip writes one: "61.2", in per cent. */
@@ -26,17 +25,13 @@ function sharesAt(rows: readonly TableRow[]): string {
   return !given ? own : given < shared.length ? `as the step that made the set gave it, or else ${own}` : "as the step that made the set gave it";
 }
 
-/** Said of these rows' shares, or their numbers of forms, where a compound's are without its conformers' own symmetry. */
-const untoldSaid = (rows: readonly TableRow[]): string => (rows.some((r) => r.molecule.symmetryNumbers === "unknown") ? ` - of a compound with ${SYMMETRY_UNKNOWN}` : "");
-
 /** What the numbers of forms are: beside the others of a compound, or as a search counted them. */
 function formsSaid(rows: readonly TableRow[]): string {
   const counted = rows.filter((r) => r.degeneracy != null);
   const search = counted.filter((r) => r.molecule.countsFrom === "search").length;
   const beside = "Equal forms of it, beside the others of its compound: by its symmetry, and with its mirror image where that is counted in";
   const found = "how many forms of it its search found alike";
-  const said = !search ? beside : search < counted.length ? `${beside} - or ${found}` : `${found.charAt(0).toUpperCase()}${found.slice(1)}`;
-  return `${said}${untoldSaid(counted)}`;
+  return !search ? beside : search < counted.length ? `${beside} - or ${found}` : `${found.charAt(0).toUpperCase()}${found.slice(1)}`;
 }
 
 /**
@@ -69,7 +64,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
     (has("share") || has("copies")) && {
       key: "share",
       name: "Share (%)",
-      title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}${untoldSaid(rows.filter((r) => r.share != null && !r.molecule.shares))}`,
+      title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
       width: "6rem",
       numeric: true,
       value: (r) => r.share ?? null,

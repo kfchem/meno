@@ -394,7 +394,7 @@ export function readCollected(raw: unknown, count: number): (ReaderOutput | Fail
  * conformer's free energy, its vibrations (entries `CALC_CARRIED`) - which
  * the new one reads again, or is no longer so.
  */
-const anew = ({ calc: _calc, keep: _keep, failed: _failed, imaginary: _imaginary, marksUnread: _unread, end: _end, sides: _sides, paired: _paired, converged: _converged, ...entry }: SetEntry): SetEntry => withoutCarried(entry);
+const anew = ({ zero: _zero, calc: _calc, keep: _keep, failed: _failed, imaginary: _imaginary, marksUnread: _unread, end: _end, sides: _sides, paired: _paired, converged: _converged, ...entry }: SetEntry): SetEntry => withoutCarried(entry);
 
 /** The property a path search writes on each path: how its start and end were paired ("in order, by place: start a #2 with end b #2"). */
 export const PAIRED = "path.paired";

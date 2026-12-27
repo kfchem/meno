@@ -220,17 +220,13 @@ describe("the numbers of forms in a set's table", () => {
   };
   const BESIDE = "Equal forms of it, beside the others of its compound: by its symmetry, and with its mirror image where that is counted in";
 
-  it("say how many each has beside the others, or as its search counted them - and where symmetry is not counted, that", () => {
+  it("say how many each has beside the others, or as its search counted them", () => {
     const own = drawn({ degeneracies: [1, 2, 2], symmetryNumbers: [2, 1, 2] });
     expect(own.alike).toEqual(["1", "4", "2"]);
     expect(own.html).toContain(BESIDE);
-    expect(own.html).not.toContain("symmetric ways");
     const search = drawn({ degeneracies: [2, 4, 6], countsFrom: "search" });
     expect(search.alike).toEqual(["2", "4", "6"]);
     expect(search.html).toContain("How many forms of it its search found alike");
-    const untold = drawn({ degeneracies: [1, 2, 2], symmetryNumbers: "unknown" });
-    expect(untold.alike).toEqual(["1", "2", "2"]);
-    expect(untold.html.split("of a compound with more than 1,000 symmetric ways: its conformers' own symmetry is not counted")).toHaveLength(3);
   });
 
   it("keep their column, empty, while the conformers' symmetry is measured - and have none where each has as many", () => {

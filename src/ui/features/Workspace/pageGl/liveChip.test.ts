@@ -4,7 +4,7 @@ import { colourHex, COLORS } from "../../../theme/colors";
 import type { ChipFacts } from "../utils/chipSaid";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { CHIP, CHIP_SHUT } from "./chips";
-import { barsLaid, barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
+import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
 import type { Box } from "./shapes";
 import { textWidth, wrapRuns, wrapText } from "./texts";
 import { pagePx } from "./units";
@@ -100,6 +100,14 @@ describe("a frames chip opened", () => {
       }
     expect(words(liveChip(opened({ count: 4, frame: 0, energies: [0, 1e-3, 2e-3, 3e-3] }), { x: 0, y: 0 }, VIEW))).toContain("Energy above the lowest, each frame");
     expect(words(liveChip(opened({ count: 2, frame: 0, energies: [0, 1e-3], conformers: true }), { x: 0, y: 0 }, VIEW))).toContain("each conformer");
+    // (told from a conformer that is none of these: which, in no more than the bars' width - its number of four figures too)
+    const rest = { count: 2, frame: 0, energies: [0.0017, 0.003], conformers: true, zero: { energy: 0, number: 10, by: "" } };
+    expect(words(liveChip(opened(rest), { x: 0, y: 0 }, VIEW))).toContain("Above the lowest, #10, not among these");
+    expect(textWidth(barsName({ zero: { number: 1000, energy: 0, by: "" } }), LIVE.groupSize)).toBeLessThanOrEqual(LIVE.width);
+    // (and each bar as tall as that: 4 px at the lowest, and the rest by its energy above it - 17 parts of 30 here, none at the foot)
+    const tall = boxes(liveChip(opened(rest), { x: 0, y: 0 }, VIEW), ":bar:").map((b) => b.y1 - b.y0);
+    expect(tall[1]).toBeCloseTo(pagePx(LIVE.bars), 1);
+    expect(tall[0]).toBeCloseTo(pagePx(4 + ((LIVE.bars - 4) * 17) / 30), 1);
   });
 
   it("colours the frame shown in Meno's colour and the one pointed at a shade of it, and puts the slider's thumb at the frame shown", () => {

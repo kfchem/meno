@@ -149,10 +149,14 @@ describe("a set as a table", () => {
     // (all of a compound's conformers chosen: the whole set, its shares with it)
     const whole = chosenMolecules(rows, new Set([0, 1, 2, 3]))[0];
     expect([whole.conformerSet, whole.partOf, whole.shares]).toEqual([true, undefined, [0.1, 0.4, 0.2, 0.3]]);
-    // (and a part of a part, a part still - its table saying no energy above a lowest it may not hold)
+    // (and a part of a part, a part still - its energies above told from the lowest of the four, by hand: 0.003 and 0.002 Eh above #9, at
+    //  627.5095 kcal/mol each; one that does not say the lowest it was chosen beside tells none)
     const part = { ...water(3, 0, 1, [-76.2, -76.1]), ...ms[0], id: 3, at: { x: 0, y: 0 } };
     expect(chosenMolecules(tableRows([part], "conformers"), new Set([0, 1, 2]))[0].partOf).toBe(true);
-    expect(tableRows([part], "conformers").map((r) => r.above)).toEqual([undefined, undefined, undefined]);
+    expect(tableRows([part], "conformers").map((r) => r.above?.toFixed(2))).toEqual(["1.88", "1.26", "0.00"]);
+    const { zero, ...unsaid } = part;
+    expect(zero).toMatchObject({ energy: -76.004, number: 9 });
+    expect(tableRows([unsaid], "conformers").map((r) => r.above)).toEqual([undefined, undefined, undefined]);
   });
 });
 

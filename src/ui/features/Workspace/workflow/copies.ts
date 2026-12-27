@@ -17,10 +17,10 @@
  *
  * With it is measured in how many ways each of them lies on itself, its
  * rotational symmetry number (./forms), which its share counts by: by the
- * same ways, of the same frames, asked and kept as one answer.
+ * same limit, of the same frames, asked and kept as one answer.
  */
 import { SAME_CONFORMER, Sameness } from "./sameConformer";
-import { numbersOf, symmetrySaid, symmetryToAsk, type Counted, type SymmetryNumbers } from "./forms";
+import { numbersOf, symmetrySaid, symmetryToAsk, type Counted } from "./forms";
 
 /** A molecule's, or an entry's, mark: copies of one conformer are among its set's - or whether they are is still to be asked. */
 export type MayHoldCopies = { mayHoldCopies?: true | "ask" };
@@ -64,7 +64,7 @@ export function copiesAmong({ atoms, bonds, frames }: Geometries, same = new Sam
 }
 
 /** What is measured of a compound's conformers: whether copies of one are among them - and, where none are, in how many ways each lies on itself (./forms). */
-export type Measured = { copies: boolean; symmetry?: SymmetryNumbers };
+export type Measured = { copies: boolean; symmetry?: number[] };
 export function measuredOf(of: Geometries): Measured {
   const same = new Sameness(of.atoms, of.bonds, of.frames[0]);
   return copiesAmong(of, same) ? { copies: true } : { copies: false, symmetry: numbersOf(same, of.frames) };
@@ -84,7 +84,7 @@ export function copiesMark(m: Framed): MayHoldCopies["mayHoldCopies"] {
 }
 
 /** A molecule's symmetry numbers as far as they are known now: its own, else those measured of its frames. */
-export const symmetryMark = (m: Framed): SymmetryNumbers | undefined => symmetrySaid(m) ?? (symmetryToAsk(m) ? measured.get(m.frames!)?.symmetry : undefined);
+export const symmetryMark = (m: Framed): readonly number[] | undefined => symmetrySaid(m) ?? (symmetryToAsk(m) ? measured.get(m.frames!)?.symmetry : undefined);
 
 /** Whether something of a molecule's frames is still to be measured before its conformers are weighed. */
 export const toMeasure = (m: Framed): boolean => copiesMark(m) === "ask" || (copiesMark(m) === undefined && symmetryToAsk(m) && !measured.has(m.frames!));

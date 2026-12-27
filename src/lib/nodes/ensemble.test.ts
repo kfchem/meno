@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Property } from "../entry";
+import { propertyIn, type Property } from "../entry";
+import { add } from "./add";
 import { ensemble } from "./ensemble";
 import { rank } from "./rank";
 import { entry, quantity } from "./testEntries";
@@ -42,6 +43,35 @@ describe("Ensemble energy", () => {
     const sum: Property = { ...g(0), parts: [{ property: "energy", value: -1, unit: "Eh" }, { property: "thermo.g-correction", value: 0.1, unit: "Eh" }] };
     const out = ensemble([entry("x", { G: sum })], { property: "G", within: "all", as: "G-ens" });
     expect(out.ok && out.exits.done[0].properties["G-ens"].parts?.[0].parts).toEqual(sum.parts);
+  });
+
+  it("counts the forms of an ensemble's members once: an ensemble of ensembles is the ensemble of all their members - by hand", () => {
+    // (RT = 0.5924849 kcal/mol. a: 0, of two forms, and 1: sum 2 + 0.1849247, G -0.4630752; b: 0.3 alone. The three as one: 2 + 0.1849247 +
+    //  0.6026962 = 2.7876209, G -0.6074088. Were a's two forms counted again as it stands for its group, -0.9503055)
+    const members = [entry("a1", { g: g(0), degeneracy: degeneracy(2) }, "a"), entry("a2", { g: g(1), degeneracy: degeneracy(1) }, "a"), entry("b1", { g: g(0.3), degeneracy: degeneracy(1) }, "b")];
+    const each = ensemble(members, { property: "g", within: "each group", as: "G" });
+    if (!each.ok) throw new Error(each.said);
+    expect(each.exits.done.map((e) => +(e.properties.G.value as number).toFixed(6))).toEqual([-0.463075, 0.3]);
+    const whole = (es: typeof members, property: string) => {
+      const out = ensemble(es, { property, within: "all", as: "all" });
+      if (!out.ok || !out.exits.done.length) throw new Error(out.said);
+      return out.exits.done[0].properties.all.value as number;
+    };
+    expect(whole(members, "g")).toBeCloseTo(-0.6074088, 6);
+    expect(whole(each.exits.done, "G")).toBeCloseTo(-0.6074088, 6);
+    // (nor its symmetry: a1 of two turns by a G worked out with 1, its two forms then one, 1 + 0.1849247 + 0.6026962 = 1.7876209)
+    const turning = members.map((e, i) => ({ ...e, properties: { ...e.properties, g: { ...e.properties.g, by: { ...by, symmetryNumber: 1 } }, "symmetry-number": degeneracy(i ? 1 : 2) } }));
+    const symmetric = ensemble(turning, { property: "g", within: "each group", as: "G" });
+    if (!symmetric.ok) throw new Error(symmetric.said);
+    expect(whole(turning, "g")).toBeCloseTo(-0.3441660, 6);
+    expect(whole(symmetric.exits.done, "G")).toBeCloseTo(-0.3441660, 6);
+    // (nor of a sum with an ensemble's value in it, one number added to each: as far up as that)
+    const summed = add(each.exits.done, { parts: ["G"], as: "Gs", given: [{ name: "number", value: 1, unit: "kcal/mol" }] });
+    if (!summed.ok) throw new Error(summed.said);
+    expect(whole(summed.exits.done, "Gs")).toBeCloseTo(1 - 0.6074088, 6);
+    // (as a file holds it, too)
+    const kept = summed.exits.done.map((e) => ({ ...e, properties: { ...e.properties, Gs: propertyIn(JSON.parse(JSON.stringify(e.properties.Gs)))! } }));
+    expect(whole(kept, "Gs")).toBeCloseTo(1 - 0.6074088, 6);
   });
 
   it("assumes no temperature: a group whose values say none, or differ in it, is set aside whole, saying so", () => {

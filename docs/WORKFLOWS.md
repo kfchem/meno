@@ -1604,19 +1604,41 @@ Conformers go through a workflow as any set does (decided):
   its chip saying the entry, its energy and population; entries set aside
   are not among its frames - they are in the second exit's set. A compound set's entries are separate
   molecules, each its own.
-- **One zero**: a conformer's energy on its chip, above the lowest, is
-  counted from one zero in every frame an *Energy window* puts out: the
-  lowest of its compound's conformers the step was given, the same in
-  *Within* and *Outside it*. So a conformer reads one energy in both, and
-  the first outside a window of 5 kcal/mol reads more than 5, never 0.00.
-  The step writes that zero with each conformer it puts out, of the same
-  energy the chip shows, in hartrees; a frame no step put out, or one a
-  step gave no zero, counts from its own lowest, as before. It changes
-  only what the chip says: a later step that reads the lowest of a set -
-  a sort, a second window, *Choose one* - works on the energies alone, as
-  before. Shares are as before: none is shown of only a part of a
-  compound's conformers, so a compound the window splits shows none in
-  either frame, and one kept whole shows its shares over all of them.
+- **One lowest** (the maintainer's ruling): where a step splits a
+  compound's conformers between its exits - *Rank* into *The first* and
+  *The rest*, a *Filter*, an *Energy window*, *Remove duplicates*' *Alike*,
+  *Choose one*, any step with a second exit - the energies above of each
+  part are told from the lowest before the split. So a conformer reads one
+  energy above in every set it goes on in: propane-1,3-diol's *The rest*
+  begins at 1.07 kcal/mol, and the first outside a window of 5 kcal/mol
+  reads more than 5, never 0.00.
+  - One function says it (utils/lowest) wherever an energy above is told:
+    a chip and its bars, the energies copied, a set's table, what a
+    conversation reads of a molecule.
+  - The lowest is kept with the set (`zero`: its energy in hartrees, its
+    number among its compound's conformers, and what worked it out) where
+    the set is a part of its compound's conformers, or where that lowest is
+    not one of its own; it goes on through each step after, a part split
+    again included, and is saved and copied with the set. Any other set is
+    told from its own lowest, of those that finished.
+  - It is used only of energies the same program, version and level worked
+    out (`energiesFrom`). A step that works out new energies keeps none of
+    it, by the same method too: its set is told from its own lowest.
+  - Sets put together again are told from the lowest of them: joined as
+    conformers on the page, or one compound's from two branches in one
+    step (*Merge*, or two wires into one input) - of one structure drawn,
+    one stereoisomer, one calculation (entries `toldTogether`).
+  - Where the lowest is none of the set's own conformers, what tells the
+    energies says which it is: "Above the lowest, #10, not among these" -
+    without a number where it was one of another set's.
+  - A page saved before keeps what its sets say: an *Energy window*'s the
+    lowest it was given, any other its own.
+  - It changes only what is told: a later step that reads the lowest of a
+    set - a sort, a second window, *Choose one* - works on the energies
+    alone. Shares are as before, each set's own: none is shown of a part of
+    a compound's conformers (`partOf`), so a compound the window splits
+    shows none in either set, and one kept whole shows its shares over all
+    of them.
 - **A set's count says what it holds**: a compound set of molecules in
   3D, its compounds (*2 compounds*); a conformer set, its compounds and
   its conformers (*81 conformers of 2 compounds*); structures drawn, or a
@@ -2025,7 +2047,9 @@ while it is read; past that they go on to the right, a fade saying so:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
   conformers; its name; its energy in hartrees; in a conformer set its
-  energy above its compound's lowest, in kcal/mol; how many equal forms it
+  energy above its compound's lowest, in kcal/mol, as its chip tells it
+  (*One lowest*, above; the line at the top says which where it is none of
+  the rows'); how many equal forms it
   has beside the others of its compound (*Alike*; *How much a conformer
   counts*, below), where they differ or a count was given; and *From*,
   what worked its energy out ("not stated" where nothing says). Its *Share* of its compound,
@@ -2075,8 +2099,9 @@ while it is read; past that they go on to the right, a fade saying so:
   conformers chosen stay one conformer set, so that the new set counts
   them as the step's did ("5 conformers of 2 compounds"). Where some of the
   compound's conformers are left out, the set is a part of a search
-  (below), and the table shows no energy above the compound's lowest,
-  which may not be among them. All of a compound's conformers chosen are
+  (below), its energies above told from the lowest of the set they were
+  chosen from. A part a page saved before holds, which does not say that
+  lowest, shows none in the table: it may not be among them. All of a compound's conformers chosen are
   the whole set, its shares with it.
 - The tab closes as a text's does, and goes when its set is deleted. It
   is the view's, not saved with the workspace.
@@ -2209,11 +2234,11 @@ them; it is there where they differ, or where a count was given.
 
 Each number is worked out once for a geometry and goes with it
 (`symmetryNumbers`): in the set it is in, in what a step keeps of it, in a
-part chosen of its table, in the file. *Remove duplicates* works it out by
-the ways it compares conformers by; else it is measured with whether copies
+part chosen of its table, in the file. *Remove duplicates* works it out as
+it compares conformers; else it is measured with whether copies
 are there, by the same function and at the same time, off the page's drawing
-thread (workflow/copies `measuredOf`; 200 conformers of 68 atoms 10 ms, 50 of
-cyclosporin A 6 ms, measured). Until it is there no share is given, never one
+thread (workflow/copies `measuredOf`; 200 conformers of 68 atoms 15 ms, 1,000 of
+tri-tert-butylphosphine 10 ms, one chain of 19,000 atoms 2.6 s, measured). Until it is there no share is given, never one
 that is changed after: the chip keeps the room for it, the table its column.
 A geometry a step moved is measured anew, and a molecule edited by hand, or
 several joined, start with none. The page's own 3D structure has its numbers
@@ -2223,13 +2248,19 @@ on - but where the drawing says more of its atoms than the search's answer
 does (an isotope, a coordination bond, a ring held by a metal): those are
 measured of the molecule as its search ends.
 
-Two limits. Of a molecule with more than 1,000 symmetric ways (three
-tert-butyls on a benzene ring, a metal's three PPh3) s is not told, and
-never taken as 1: all of the compound's conformers are weighed by their
-counts alone, and the step's line, and the tips of the table's *Share*
-and *Alike*, say so ("more than 1,000 symmetric ways: its conformers' own
-symmetry is not counted"). And a geometry not settled to within 0.01 Å of its
-symmetry counts as one without it.
+The turns are found from where the atoms stand, not by listing the ways the
+molecule maps onto itself, which three tert-butyls make 1,296 of and a
+metal's three PPh3 663,552: a turn is said by where it takes two atoms that
+stand on no line with the middle, each to an atom of its kind as far from
+the middle, and as far from each other. Each such turn is laid over all the
+atoms, and counts where every atom comes onto one of its own kind, every
+bond onto one of its order, and all lie within the 0.01 Å
+(`Sameness.turnsOf`). So the size of the molecule and the number of its ways
+set no limit: tri-tert-butylphosphine's propeller 3, tetrakis(trimethylsilyl)silane
+12, buckminsterfullerene 60.
+
+One limit: a geometry not settled to within 0.01 Å of its symmetry counts
+as one without it.
 
 Meno's own steps take no time to speak of and are done at once, all but
 Remove duplicates (2026-10-14) and As conformers. Thousands of conformers
@@ -5833,6 +5864,12 @@ members' values state.
   at one level, of any sizes, are ranked and summed together; two at
   different levels, or an ensemble and one geometry's G, are not. The
   others go out of *The rest*, each saying whose ensemble it is in.
+- **An ensemble's value counts once.** Its members' forms are in it, so
+  what stands for an ensemble is one, whatever its conformer's degeneracy
+  and symmetry number, wherever its value is weighed again - and so is a
+  sum with an ensemble's value in it, each part of a sum saying where it
+  is one (`PropertyPart.ensemble`): an ensemble of ensembles is the
+  ensemble of all their members (lib/nodes/base `symmetryHeld`).
 - **No temperature is assumed**: members whose values state none, or
   differ in it, or were worked out differently in any other way, set
   their group aside whole, saying how. A member that is no result -

@@ -131,12 +131,14 @@ const NO_ROTATION: ReadonlySet<string> = new Set([PROPERTY.energy, "thermo.entha
  * `Formed`): none, 1, of an electronic energy, an enthalpy, a zero-point
  * energy; else the one its program said it used, or "its own", where none is
  * said. A sum's is that of its part with an entropy of rotation - a number
- * given to every entry alike, a standard state's, is no conformer's own - and
- * an ensemble's members have each been counted with theirs.
+ * given to every entry alike, a standard state's, is no conformer's own. An
+ * ensemble's value, and a sum with one in it, has "its forms": its members
+ * have each been counted by theirs, and what stands for them counts once.
  */
-export function symmetryHeld(name: string, p: Pick<Property, "by" | "parts" | "ensemble">): number | "its own" {
+export function symmetryHeld(name: string, p: Pick<Property, "by" | "parts" | "ensemble">): number | "its own" | "its forms" {
+  if (p.ensemble || p.parts?.some((q) => q.ensemble)) return "its forms";
   if (NO_ROTATION.has(name)) return 1;
-  if (p.ensemble || !p.parts?.length) return p.by?.symmetryNumber ?? "its own";
+  if (!p.parts?.length) return p.by?.symmetryNumber ?? "its own";
   const turning = p.parts.filter((q) => q.at && !NO_ROTATION.has(q.property));
   if (!turning.length) return 1;
   return turning.find((q) => q.by?.symmetryNumber != null)?.by?.symmetryNumber ?? "its own";

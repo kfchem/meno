@@ -20,8 +20,8 @@ export type Formed = {
   count?: number;
   /** In how many ways it lies on itself, turned alone. Not given where it cannot be told, or where its count is its search's own, which has it in it already. */
   symmetryNumber?: number;
-  /** The symmetry number its energy was worked out with, and so has in it: none, 1 - an electronic energy, a force field's, an enthalpy; a free energy's, the one its program used; "its own", where the free energy does not say which. */
-  held?: number | "its own";
+  /** The symmetry number its energy was worked out with, and so has in it: none, 1 - an electronic energy, a force field's, an enthalpy; a free energy's, the one its program used; "its own", where the free energy does not say which - or "its forms", where every form of it is counted in the value already, as in an ensemble's: it counts once, whatever its count and its number. */
+  held?: number | "its own" | "its forms";
 };
 
 /**
@@ -32,9 +32,9 @@ export type Formed = {
  * be weighed by two measures.
  */
 export function weightsOf(of: readonly Formed[]): number[] {
-  const counts = of.map((f) => f.count ?? 1);
+  const counts = of.map((f) => (f.held === "its forms" ? 1 : (f.count ?? 1)));
   if (of.some((f) => f.symmetryNumber == null)) return counts;
-  return of.map((f, i) => (f.held === "its own" ? counts[i] : (counts[i] * (f.held ?? 1)) / f.symmetryNumber!));
+  return of.map((f, i) => (f.held === "its own" || f.held === "its forms" ? counts[i] : (counts[i] * (f.held ?? 1)) / f.symmetryNumber!));
 }
 
 const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);

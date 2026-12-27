@@ -12,6 +12,7 @@ import type { Molecule3D } from "../store/types";
 import type { Biopolymer } from "../../../../lib/chem/biopolymer";
 import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { ASK_COPIES } from "../workflow/copies";
+import { energiesFrom, lowestKept, lowestKnown, ownLowest } from "./lowest";
 import { frameBondsOf } from "./molecule3d";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
@@ -182,7 +183,11 @@ export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: stri
     return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
   };
   // (whether one of them is another's copy is asked: workflow/copies)
-  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const, ...ASK_COPIES };
+  const set: Molecule3D = { ...framesJoined(ms, asFirst), conformerSet: true, ...ASK_COPIES };
+  // (their energies told from the lowest any of them was, where that is none of these: utils/lowest - its number was among other conformers)
+  const by = energiesFrom(set);
+  const zero = lowestKept([...ms.flatMap((m) => (m.conformerSet ? [{ zero: lowestKnown(m) }] : [])), { energy: ownLowest(set)?.energy }], by);
+  if (zero) set.zero = { energy: zero.energy, by };
   if (why != null) return { why: `${JOIN_REFUSED.atoms} ${why}.` };
   const { moved } = matched;
   const said = [...(moved ? [`atoms of ${moved} ${moved === 1 ? "frame" : "frames"} put in the first's order`] : []), ...matchedSaid(matched, "frame", "frames")];

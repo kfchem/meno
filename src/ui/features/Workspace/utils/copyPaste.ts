@@ -21,6 +21,7 @@ import { arrangementsSettled } from "./arrangementsSettled";
 import { handsSettled } from "./handsSettled";
 import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
 import { atomsTaken } from "./selection";
+import { energiesFrom } from "./lowest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
 import { isMatte } from "../../../../lib/picture/matte";
@@ -910,6 +911,20 @@ function howMade(v: unknown): Carried3D["made"] {
   return rows.length || Object.keys(said).length ? { ...said, how: rows } : undefined;
 }
 
+/**
+ * The lowest a set's energies are told from (utils/lowest), as a file
+ * carries it: its energy, its number, and what worked it out. A number
+ * alone, as an *Energy window* of an earlier file left it, is that energy,
+ * of what worked the set's own out. None where it does not read.
+ */
+function zeroRead(v: unknown, of: Parameters<typeof energiesFrom>[0]): Pick<Carried3D, "zero"> {
+  if (!of.energies?.some(Number.isFinite)) return {};
+  if (isNum(v)) return { zero: { energy: v, by: energiesFrom(of) } };
+  const z = v as { energy?: unknown; number?: unknown; by?: unknown } | null | undefined;
+  if (!z || !isNum(z.energy) || typeof z.by !== "string") return {};
+  return { zero: { energy: z.energy, ...(Number.isInteger(z.number) && (z.number as number) > 0 ? { number: z.number as number } : {}), by: z.by } };
+}
+
 /** How many rows of what a text said of a molecule a file is read for, and how long each may be: as a calculation's notes of what was not read (lib/calc/output `readCalc`). */
 const SAID_MOST = 100;
 const SAID_TEXT_MOST = 500;
@@ -1108,6 +1123,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     at: { x: at.x, y: at.y, ...(isNum(at.z) ? { z: at.z } : {}) },
     ...(frames.length ? { frames } : {}),
     ...(energies?.some(Number.isFinite) ? { energies } : {}),
+    ...zeroRead(m.zero, { energies, calc, made: howMade(m.made) }),
     ...(frameNames?.some(Boolean) ? { frameNames } : {}),
     ...(m.atomsDiffer === true ? { atomsDiffer: true as const } : {}),
     ...(m.look === "secondary" ? { look: m.look } : {}),
@@ -1166,8 +1182,8 @@ export function readCarried3D(given: unknown): Carried3D | null {
       const numbers = perFrame<number>(m.numbers, (k) => Number.isInteger(k));
       const shares = perFrame<number>(m.shares, isNum);
       const degeneracies = perFrame<number>(m.degeneracies, (d) => Number.isInteger(d) && (d as number) >= 1);
-      // (each frame's own symmetry: measured of its geometry, so that one that does not read is measured again, and nothing said)
-      const symmetry = m.symmetryNumbers === "unknown" ? m.symmetryNumbers : Array.isArray(m.symmetryNumbers) && m.symmetryNumbers.length === keep.length && m.symmetryNumbers.every((s) => Number.isInteger(s) && s >= 1) ? (m.symmetryNumbers as number[]).filter((_, i) => keep[i]) : undefined;
+      // (each frame's own symmetry: measured of its geometry, so that one that does not read - or says it could not be told, as an earlier page's may - is measured again, and nothing said)
+      const symmetry = Array.isArray(m.symmetryNumbers) && m.symmetryNumbers.length === keep.length && m.symmetryNumbers.every((s) => Number.isInteger(s) && s >= 1) ? (m.symmetryNumbers as number[]).filter((_, i) => keep[i]) : undefined;
       // (each frame's properties, one map each - a frame with none, an empty one; a property that does not read left out, and counted)
       const maps = perFrame<Record<string, unknown>>(m.properties, (p) => !!p && typeof p === "object" && !Array.isArray(p));
       const read = maps?.map((p) => propertiesIn(p) ?? {});

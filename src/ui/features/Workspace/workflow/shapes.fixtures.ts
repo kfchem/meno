@@ -219,6 +219,90 @@ export function phosphine(...ws: number[]): Shape {
   return b;
 }
 
+/** Three on atom `on`, at 109.5 degrees from the bond that comes to it along `u`, the first turned by `w` about that bond from `e` (across `u`): where each is, and the way its bond goes. */
+function three(b: Build, el: string, on: number, u: V, e: V, w: number, long: number): [number, V][] {
+  const f = cross(u, e);
+  return [0, 120, 240].map((t): [number, V] => {
+    const way = unit(add(add([u[0] * Math.cos(rad(70.5)), u[1] * Math.cos(rad(70.5)), u[2] * Math.cos(rad(70.5))], e, Math.sin(rad(70.5)) * Math.cos(rad(t + w))), f, Math.sin(rad(70.5)) * Math.sin(rad(t + w))));
+    return [b.at(el, add(b.xyz[on], way, long), [on]), way];
+  });
+}
+/** The part of `p` across `u`, one long. */
+export const acrossOf = (p: V, u: V): V => unit(add(p, u, -(p[0] * u[0] + p[1] * u[1] + p[2] * u[2])));
+/** A tert-butyl on atom `on` along `u` - or a trimethylsilyl (`el` Si) - turned by `w` about its bond from `e`, its methyls staggered to that bond. */
+export function bulky(b: Build, on: number, u: V, e: V, w: number, long = 1.54, el = "C"): void {
+  const middle = b.at(el, add(b.xyz[on], u, long), [on]);
+  for (const [m, way] of three(b, "C", middle, u, acrossOf(e, u), w, el === "Si" ? 1.87 : 1.54)) three(b, "H", m, way, acrossOf(u, way), 0, 1.09);
+}
+/** Tri-tert-butylphosphine, each group turned by its own of `ws` about its P-C bond: alike turns are a propeller. */
+export function triButylPhosphine(...ws: number[]): Shape {
+  const b = new Build();
+  b.at("P", [0, 0, 0]);
+  ws.forEach((w, j) => bulky(b, 0, [Math.sin(rad(68)) * Math.cos(rad(120 * j)), Math.sin(rad(68)) * Math.sin(rad(120 * j)), -Math.cos(rad(68))], [0, 0, 1], w, 1.9));
+  return b;
+}
+/** Four trimethylsilyls on an atom, each turned by its own of `ws` about its bond from the way another goes: 60 is staggered. */
+export function fourSilyls(centre: string, long: number, ...ws: number[]): Shape {
+  const b = new Build();
+  b.at(centre, [0, 0, 0]);
+  CORNERS.forEach((u, j) => bulky(b, 0, u, CORNERS[(j + 1) % 4], ws[j], long, "Si"));
+  return b;
+}
+/** A benzene ring with a tert-butyl on every carbon, each turned by its own of `ws` about its bond from the ring's upper side. */
+export function hexaButylBenzene(...ws: number[]): Shape {
+  const b = new Build();
+  const at = (k: number): V => [Math.cos(rad(60 * k)), Math.sin(rad(60 * k)), 0];
+  for (let k = 0; k < 6; k++) b.at("C", add([0, 0, 0], at(k), 1.42), k ? [k - 1] : [], k % 2 ? 2 : 1);
+  b.bonds.push({ a1: 5, a2: 0, order: 1 });
+  ws.forEach((w, k) => bulky(b, k, at(k), [0, 0, 1], w));
+  return b;
+}
+/** `ligand`'s atoms, its first bonded to a metal: once for each of `places`, each laid there by its own. */
+export function onMetal(metal: string, ligand: Shape, places: readonly ((p: V) => V)[]): Shape {
+  const b = new Build();
+  b.at(metal, [0, 0, 0]);
+  for (const to of places) {
+    const first = b.atoms.length;
+    ligand.atoms.forEach((a, i) => b.at(a.el, to(ligand.xyz[i]), i ? [] : [0]));
+    for (const o of ligand.bonds) b.bonds.push({ a1: first + o.a1, a2: first + o.a2, order: o.order });
+  }
+  return b;
+}
+/** Buckminsterfullerene, every bond as long as the others: those two six-rings share double. */
+export function fullerene(): Shape {
+  const g = (1 + Math.sqrt(5)) / 2;
+  const b = new Build();
+  const signs = [1, -1];
+  for (const [x, y, z] of [[0, 1, 3 * g], [1, 2 + g, 2 * g], [g, 2, 2 * g + 1]])
+    for (const sx of x ? signs : [1])
+      for (const sy of signs)
+        for (const sz of signs) for (const p of [[sx * x, sy * y, sz * z], [sy * y, sz * z, sx * x], [sz * z, sx * x, sy * y]]) b.at("C", p.map((v) => 0.72 * v) as V);
+  const near = b.xyz.map((p, i) => b.xyz.flatMap((q, j) => (i !== j && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1.5 ? [j] : [])));
+  // (a bond of a five-ring: from its two ends a step on, and a step on again, to one atom)
+  const five = (i: number, j: number) => near[i].some((p) => p !== j && near[j].some((q) => q !== i && near[p].some((r) => r !== i && near[q].includes(r))));
+  near.forEach((of, i) => of.forEach((j) => i < j && b.bonds.push({ a1: i, a2: j, order: five(i, j) ? 1 : 2 })));
+  return b;
+}
+/** A chain of `n` leucine-like residues wound in a helix, once for each of `places`: a protein's size, no geometry a protein has. */
+export function helices(n: number, places: readonly ((p: V) => V)[]): Shape {
+  // (N, CA, C, O, CB, CG, CD1, CD2, and the hydrogens on N, CA, CB, CG and the two CD)
+  const heavy: [string, V, number][] = [["N", [1.5, 0, 0], -1], ["C", [2.3, 1.2, 0.3], 0], ["C", [1.7, 2.3, 1.1], 1], ["O", [1.6, 2.4, 2.3], 2], ["C", [3.7, 1.0, 0.9], 1], ["C", [4.7, 2.1, 0.6], 4], ["C", [6.0, 1.7, 1.2], 5], ["C", [4.9, 2.5, -0.9], 5]];
+  const hs: [V, number][] = [[[1.4, -0.7, 0.7], 0], [[2.4, 1.6, -0.7], 1], [[3.6, 0.9, 2.0], 4], [[4.1, 0.1, 0.5], 4], [[4.3, 3.0, 1.1], 5], [[6.4, 0.8, 0.7], 6], [[6.7, 2.5, 1.1], 6], [[5.9, 1.5, 2.3], 6], [[5.3, 1.7, -1.5], 7], [[5.6, 3.3, -1.0], 7], [[4.0, 2.8, -1.4], 7]];
+  const b = new Build();
+  for (const to of places) {
+    let last = -1;
+    for (let k = 0; k < n; k++) {
+      const [c, s] = [Math.cos(rad(100 * k)), Math.sin(rad(100 * k))];
+      const at = ([x, y, z]: V): V => to([c * x - s * y, s * x + c * y, z + 1.5 * k]);
+      const first = b.atoms.length;
+      for (const [el, p, on] of heavy) b.at(el, at(p), on < 0 ? (last < 0 ? [] : [last]) : [first + on], el === "O" ? 2 : 1);
+      for (const [p, on] of hs) b.at("H", at(p), [first + on]);
+      last = first + 2;
+    }
+  }
+  return b;
+}
+
 /** Ferrocene - or 1,1'-dichloroferrocene - its one ring turned by `w` against the other. */
 export function ferrocene(w: number, chloro = false): Shape {
   const b = new Build();

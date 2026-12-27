@@ -477,7 +477,6 @@ describe("withinWindow", () => {
     ]);
     // (each one's symmetry number with it; those of other frames than its own, none of its)
     expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3, 4] }, 30).symmetryNumbers).toEqual([2, 1]);
-    expect(withinWindow({ ...made(four), symmetryNumbers: "unknown" }, 30).symmetryNumbers).toBe("unknown");
     expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3] }, 66).symmetryNumbers).toBeUndefined();
     // (wide enough: none set aside, the window still said)
     const all = withinWindow(made(four), 100);

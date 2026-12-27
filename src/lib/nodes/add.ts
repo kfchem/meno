@@ -94,7 +94,7 @@ function sumOf(e: Entry, names: readonly string[], given: readonly GivenPart[], 
     if (!p!.at?.geometry) return `its ${propertyWords(name)} is of no geometry: only values of its own geometry are summed`;
     if (p!.at.geometry !== geometry) return `its ${propertyWords(name)} was worked out at another geometry than its own`;
     sum += v.value;
-    parts.push({ property: name, value: p!.value as number, unit: p!.unit, at: p!.at, ...(p!.by ? { by: p!.by } : {}) });
+    parts.push({ property: name, value: p!.value as number, unit: p!.unit, at: p!.at, ...(p!.by ? { by: p!.by } : {}), ...(p!.ensemble ? { ensemble: p!.ensemble } : {}) });
   }
   for (const g of given) {
     if (!convertible(g.unit, unit)) continue;

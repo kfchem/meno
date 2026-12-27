@@ -427,7 +427,7 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
   // (each one's own symmetry, as found of the plugin's atoms and bonds: none where what is drawn says more of them than those do - an
   //  isotope, a coordination bond, a star that is no atom - which the page then measures of the molecule itself: workflow/copiesWatch)
   const asAnswered = !stars.size && !isotopes.some(Boolean) && !block.coordination?.length && !block.quadruple?.length;
-  const symmetry = asAnswered && !c.partsAlone && (c.symmetryNumbers === "unknown" || c.symmetryNumbers?.length === c.frames.length) ? c.symmetryNumbers : undefined;
+  const symmetry = asAnswered && !c.partsAlone && c.symmetryNumbers?.length === c.frames.length ? c.symmetryNumbers : undefined;
   // (its energies the force field's the plugin named - none where it used none)
   const energiesFrom = c.energies?.length && c.field && c.field !== "none" ? c.field : undefined;
   return {
@@ -1331,7 +1331,7 @@ export function withinWindow(c: Conformers, kcal: number): Conformers {
   const aside = keep.filter((k) => !k).length;
   const said = { label: "Energy window", text: `within ${kcal} kcal/mol of the lowest${aside ? `, ${aside} above it set aside` : ""}` };
   // (each one's symmetry number with it; a list of another length is of other frames, and none)
-  const symmetryNumbers = c.symmetryNumbers === "unknown" ? c.symmetryNumbers : c.symmetryNumbers?.length === keep.length ? c.symmetryNumbers.filter((_, i) => keep[i]) : undefined;
+  const symmetryNumbers = c.symmetryNumbers?.length === keep.length ? c.symmetryNumbers.filter((_, i) => keep[i]) : undefined;
   return { ...c, frames: c.frames.filter((_, i) => keep[i]), energies: energies.filter((_, i) => keep[i]), ...(c.symmetryNumbers ? { symmetryNumbers } : {}), how: [...(c.how ?? []), said] };
 }
 

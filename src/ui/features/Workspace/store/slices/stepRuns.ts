@@ -62,7 +62,7 @@ import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type Ste
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { drawnTaken } from "../../workflow/drawnTaken";
 import { setRan, setRunning } from "../../workflow/model";
-import { asideOf, asideSaid, bondsSaidOn, stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, type PluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { asideOf, asideSaid, bondsSaidOn, stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
@@ -71,6 +71,7 @@ import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { beside3dSaid } from "../../workflow/beside3d";
 import { toMeasure } from "../../workflow/copies";
+import { formsGiven } from "../../workflow/forms";
 import { copiesMeasuredFirst } from "../../workflow/copiesWatch";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
@@ -138,6 +139,9 @@ function entryChecks(e: Pick<SetEntry, "atoms" | "bonds">) {
   const g = holdsGraphOf3d(e.atoms, e.bonds, COORDINATION_BOND);
   return madeChecks(g.atoms, g.bonds, metalHolds(g.atoms, g.bonds));
 }
+
+/** An entry of a set as a step done at once gives it its plugin (docs/PLUGINS.md, `run`): with its compound, its count as it stands and, of a conformer set, how many equal forms of it there are (`formsGiven`). */
+const ofItsSet = (e: SetEntry, forms?: number) => ({ ...pluginEntry(e), compound: e.compound, ...(e.degeneracy != null ? { degeneracy: e.degeneracy } : {}), ...(forms != null ? { forms } : {}) });
 
 /** The restraints wired into step `id`'s Restraints input, each entry's own, as its plugin holds them (workflow/heldRows); none where none are wired in, or its kind holds none. */
 function restraintsWired(d: Flow, id: number, kind: StepKind, plugin: PythonPlugin, entries: readonly SetEntry[]): HeldRows | { why: string } | null {
@@ -1662,10 +1666,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!grouped.groups.length && !refusedAll.length && byAnswer.length) return void bringIn(id, [], gives, { at, ok: true, said: [...asideSaid(byAnswer.length), ...(toAnswer ? [toAnswer] : [])].join(" \u00b7 "), input: key, kind: step.kind, ...asideOf(byAnswer.length, byAnswer.length), ...(step.options ? { options: step.options } : {}) }, byAnswer.map((r) => withSaid(entries[r.entry], SET_ASIDE, r.why)), [], left, plugin.id);
     if (!grouped.groups.length) return void fail(id, refusedAll.length > 1 ? `${refusedAll[0].why}; and ${refusedAll.length - 1} more cannot be worked out` : (refusedAll[0]?.why ?? "Nothing came in"), at, key, undefined, left, plugin.id);
     const keep = new Set<number>();
+    // (how many forms of each there are, beside all of its compound that came in: ../../workflow/forms)
+    const forms = input.holds === "conformers" ? formsGiven(entries) : undefined;
     try {
       const client = await pluginClient(plugin);
       for (const g of grouped.groups) {
-        const given = g.entries.map((i) => entries[i]).map((e) => ({ ...pluginEntry(e), compound: e.compound, ...(e.energy != null ? { energy: e.energy } : {}), ...(e.degeneracy != null ? { degeneracy: e.degeneracy } : {}) }));
+        const given = g.entries.map((i) => ({ e: entries[i], i })).map(({ e, i }) => ({ ...ofItsSet(e, forms?.[i]), ...(e.energy != null ? { energy: e.energy } : {}) }));
         const kept = readKept(await client.run(step.kind, given, g.values, input.holds), g.entries.length);
         if (typeof kept === "string") return void fail(id, kept, at, key);
         for (const k of kept) keep.add(g.entries[k]);
@@ -1719,7 +1725,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const whyOf = new Map(input.molecules.map((m) => [m.id, { why: notDescribedWhy(m), bare: isSkeleton(m) }]));
     const notSent = new Map<number, { why: string; counted: string }>();
     const sendIdx: number[] = [];
-    const given: (PluginEntry & { compound: number; degeneracy?: number })[] = [];
+    const given: ReturnType<typeof ofItsSet>[] = [];
+    const forms = input.holds === "conformers" ? formsGiven(entries) : undefined;
     for (const [i, e] of entries.entries()) {
       const of = whyOf.get(e.from!);
       // (one given its hydrogens has its bonds' orders known besides: nothing else is said against it)
@@ -1729,7 +1736,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         continue;
       }
       try {
-        given.push({ ...pluginEntry(e), compound: e.compound, ...(e.degeneracy != null ? { degeneracy: e.degeneracy } : {}) });
+        given.push(ofItsSet(e, forms?.[i]));
         sendIdx.push(i);
       } catch (x) {
         notSent.set(i, { why: message(x), counted: "it could not be made ready" });

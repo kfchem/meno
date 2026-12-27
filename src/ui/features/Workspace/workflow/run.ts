@@ -13,6 +13,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
+import { energiesFrom, lowestKept } from "../utils/lowest";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { copiesOf } from "./copies";
 import { countsAlike } from "./forms";
@@ -1446,7 +1447,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     //  and each one's own symmetry, where it is known already: ./forms)
     const degeneracies = countsAlike(g) && g.some((e) => e.degeneracy !== 1) ? g.map((e) => e.degeneracy!) : undefined;
     const countsFrom = first.countsFrom && g.every((e) => e.countsFrom === first.countsFrom) ? first.countsFrom : undefined;
-    const symmetry = g.some((e) => e.symmetryNumber === "unknown") ? ("unknown" as const) : g.every((e) => typeof e.symmetryNumber === "number") ? g.map((e) => e.symmetryNumber as number) : undefined;
+    const symmetry = g.every((e) => e.symmetryNumber != null) ? g.map((e) => e.symmetryNumber!) : undefined;
     // (each conformer's properties, as it came, and what its own calculation read - its free energy, its vibrations - which
     //  the molecule's one calculation below cannot keep for each (entries `calcProperties`): an empty map where it had none)
     const carried = g.map((e) => ({ ...e.properties, ...calcProperties(e) }));
@@ -1459,14 +1460,15 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
     const named = g.some((e) => e.name !== first.name);
-    // (the zero its step counted its energies above from, where it said one for each, the same: else its own lowest - workflow/meno `zerosOf`)
-    const zero = energies && first.zero != null && g.every((e) => e.zero === first.zero) ? first.zero : undefined;
+    const alikeKept: ReturnType<typeof keptAlike> = alike ? keptAlike(g) : {};
+    // (the lowest its energies are told from, where it is a part of its compound's conformers or that is not one of these: utils/lowest)
+    const zero = energies && lowestKept(g, energiesFrom({ calc, energies, made: alikeKept.made }));
     return {
       atoms: atomsAt(first),
       bonds: first.bonds.map((b) => ({ ...b })),
       ...(g.length > 1 ? { frames: g.slice(1).map((e) => [...e.xyz]) } : {}),
       ...(energies ? { energies } : {}),
-      ...(zero != null ? { zero } : {}),
+      ...(zero ? { zero } : {}),
       numbers: g.map((e) => e.number),
       ...(shares ? { shares } : {}),
       ...(degeneracies ? { degeneracies } : {}),
@@ -1492,7 +1494,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       ...marksOf(g.map((e) => ({ failed: e.failed, imaginary: imaginaryOfEntry(e), marksUnread: e.marksUnread }))),
       // (where a run ended converged at each conformer: its own)
       ...(g.some((e) => e.converged) ? { converged: g.map((e) => e.converged ?? null) } : {}),
-      ...(alike ? keptAlike(g) : {}),
+      ...alikeKept,
     };
   });
 }
