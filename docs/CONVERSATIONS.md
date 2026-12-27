@@ -595,6 +595,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step of its own asks the person;
+  - a structure put beside a label (`conversation/putClear.test.ts`): NH2, OH, CO2Me, Boc and NMe3+ at either end of a chain, in each of the five styles, are kept clear of by a gap from their letters; fluoroethane beside an NH2, as it was once put against it;
   - *Discard* where the page has changed since (`conversation/takenBack.test.ts`): two conversations at once, their sets made in either order, the first discarded, the second, or both in either order - what the other did stays to the byte, and both discarded give the page as it was; one undo brings a set back, one redo takes it again; an atom taken away, words, an arrow, a step with its wire and a table's words put back; refused, the page untouched and the set still offered, where its things were moved, something was put in its frame, an atom outside was bonded to it, words were tied to it, or the other conversation built on it; and a refused set told along with the next;
   - on a page of a conformer and transition-state search:
     - after a *Frequencies* that is done, the conversation adds *Rank* and *Ensemble* and wires them, and nothing runs until the person clicks *Run*;
@@ -892,7 +893,10 @@ Given only where the person has let the conversation propose changes
   lies wholly inside the frame and on no PDF; else clear of what is there
   (`clearSpot`); else - the frame full - nothing: it is refused, saying the
   frame has no room left (`NO_ROOM`). Nothing is ever put over what lies
-  there (a piece over another reads as a mistake), nor outside the frame. A
+  there (a piece over another reads as a mistake), nor outside the frame.
+  What is there reaches as far as its letters do: a label as the page
+  draws it - NH2, CO2Me, NMe3+ (`utils/labelBoxes`, as Quick Add keeps
+  clear of it) - and words over all their lines (`lettersCover`). A
   PDF is kept clear of by all it covers - a stack, each page of one spread
   out, an icon with its name (`pdfsCover`, `onPdf`) - by everything put
   down: a structure drawn, made in 3D or read, an arrow, a plus, a text,
