@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelKey, labelReading, labelTextOf, readLabel, wordsKey } from "./labelTyping";
+import { labelKey, labelReading, labelTextOf, mayWrite, readLabel, wordsKey } from "./labelTyping";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { ELEMENTS } from "../../../../lib/chem/elements";
 
@@ -37,6 +37,19 @@ describe("wordsKey", () => {
     expect([ime("Digit8", "\uff08", true), ime("Digit9", "(", true), ime("Digit8", "Process", true)]).toEqual(["(", "(", null]);
     expect([ime("Space", "\u3000"), ime("Enter"), ime("ArrowLeft")]).toEqual([null, null, null]);
     expect(wordsKey({ key: "Process", code: "Digit8", isComposing: true })).toBe("8");
+  });
+
+  it("with Option or AltGr held takes the sign the key gives, never the letter on the key; a label takes a letter it gives alone", () => {
+    const AltGraph = (k: string) => k === "AltGraph";
+    // (Option and 8, K and D on a Mac; AltGr and 7 or Q, as a browser may say it: Ctrl and Alt held)
+    for (const e of [{ key: "\u2022", code: "Digit8", altKey: true }, { key: "\u02da", code: "KeyK", altKey: true }, { key: "\u2206", code: "KeyD", altKey: true, keyCode: 229 }, { key: "{", code: "Digit7", ctrlKey: true, altKey: true, getModifierState: AltGraph }, { key: "@", code: "KeyQ", getModifierState: AltGraph }]) {
+      expect([mayWrite(e, true), wordsKey(e), labelKey(e)]).toEqual([true, e.key, null]);
+    }
+    for (const key of ["Dead", "Process", "\u00a0", "ArrowLeft"]) expect(wordsKey({ key, code: "KeyE", altKey: true, keyCode: 229 })).toBeNull();
+    // (a command's: with \u2318 or Ctrl, and with Alt where it is no Mac's Option)
+    const held = [{ key: "c", metaKey: true }, { key: "c", ctrlKey: true }, { key: "\u00e7", altKey: true, metaKey: true }, { key: "c", altKey: true, ctrlKey: true }];
+    for (const e of held) expect([mayWrite(e, true), mayWrite(e, false)]).toEqual([false, false]);
+    expect([mayWrite({ key: "f", altKey: true }, false), mayWrite({ key: "f" }, false)]).toEqual([false, true]);
   });
 });
 

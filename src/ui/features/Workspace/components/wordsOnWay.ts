@@ -1,33 +1,42 @@
 /**
  * Words being written over an arrow that go into other lines as they grow (docs/EDITOR-2D.md, *Text*): a second line come, the later half
  * gone on under the arrow, another of its arms the one they stand by. Each word goes over from where it is drawn to where it now stands,
- * as words kept do (Captions2D `useRelaid`) - and the caret and the light round them with them. Written on within their lines, they are
- * where they are to be at once.
+ * as words kept do (Captions2D `useRelaid`) - and the caret and the light round them with them. One whose way there would take it through
+ * the arrow's line does not go: it fades where it was drawn and comes where it now stands. Written on within their lines, they are where
+ * they are to be at once.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import type { TextItem } from "../../../../lib/chem/layout2d";
+import { segmentsCross } from "../../../../lib/layout/geometry";
 import { TAU, follow } from "../../../theme/motion";
 
 type Pt = { x: number; y: number };
 /** The room of some words: its middle, and how far it reaches. */
 export type Room = Pt & { halfW: number; halfH: number };
 
-/** Words as they stand on the page: what they say, where each place in them lies and on which line, and the room they take. `over`: what they are laid by - an arrow, an arm of it -; null, by none. */
-export type WordsStand = { text: string; at: readonly (Pt & { line: number })[]; lines: number; over: string | null; room: Room };
+/** The lines an arrow is drawn with, its own and each branch's, each from point to point. */
+export type Lines = readonly (readonly Pt[])[];
+
+/** Words as they stand on the page: what they say, where each place in them lies and on which line, and the room they take. `over`: what they are laid by - an arrow, an arm of it -; null, by none; `past`: that arrow's lines, which they go through on no way. */
+export type WordsStand = { text: string; at: readonly (Pt & { line: number })[]; lines: number; over: string | null; room: Room; past: Lines };
 
 /** The words `text` as they stand with their places lying at `places`. */
-export const standing = (text: string, places: CaptionPlaces, over: string | null, room: Room): WordsStand => ({
+export const standing = (text: string, places: CaptionPlaces, over: string | null, room: Room, past: Lines = []): WordsStand => ({
   text,
   at: places.at.map((a) => ({ x: a.x, y: places.lines[a.line].y, line: a.line })),
   lines: places.lines.length,
   over,
   room,
+  past,
 });
 
-/** On their way: how far each place in them was from where it now lies as they set out, and their room from its own; how much of that is left. */
-export type WordsWay = { off: readonly Pt[]; room: Room; left: number };
+/** What a word on its way has besides how far it goes, where it came by a line: how strongly it was drawn as it set out, and where it still fades - how far that is from where it now stands, and how strongly it was drawn there. */
+type Faded = { from: number; gone?: Pt & { k: number } };
+
+/** On their way: how far each place in them was from where it now lies as they set out, and their room from its own; how much of that is left. `faded`: of each place, null where it is drawn whole. */
+export type WordsWay = { off: readonly Pt[]; faded: readonly (Faded | null)[]; room: Room; left: number };
 
 const none: Pt = { x: 0, y: 0 };
 
@@ -48,7 +57,8 @@ function placesBefore(was: string, now: string): { before: (i: number) => number
 /**
  * The way words are on, `way`, as they come to stand as `now`: begun where they went into other lines, or over an arrow, or by another arm
  * of it - from where each word is drawn, on its way still or not -; gone on with, what is left of it, as they are written on within
- * their lines. Null where they are over no arrow.
+ * their lines. A word that would go through the arrow's line comes where it stands instead, fading where it was. Null where they are over
+ * no arrow.
  */
 export function wayOn(way: WordsWay | null, was: WordsStand, now: WordsStand): WordsWay | null {
   if (now.over == null) return null;
@@ -62,16 +72,35 @@ export function wayOn(way: WordsWay | null, was: WordsStand, now: WordsStand): W
     if (!relaid) return o;
     return { x: was.at[p].x + o.x * k - now.at[i].x, y: was.at[p].y + o.y * k - now.at[i].y };
   };
-  const off: Pt[] = [];
-  let word = none;
+  const through = (p: Pt, q: Pt) => now.past.some((l) => l.some((b, k) => k > 0 && segmentsCross(p, q, l[k - 1], b)));
+  // (a word of `now` whose first letter is the place `i`, a way of its letters through the arrow's line from `d` off where they stand)
+  const crosses = (i: number, d: Pt) => {
+    for (let k = i; k < now.at.length && (k === i || /\S/.test(now.text[k - 1] ?? " ")) && now.at[k].line === now.at[i].line; k++) if (through({ x: now.at[k].x + d.x, y: now.at[k].y + d.y }, now.at[k])) return true;
+    return false;
+  };
+  const wayOf = (i: number): { off: Pt; faded: Faded | null } => {
+    const o = offAt(i);
+    const p = before(i);
+    const f = way?.faded[p] ?? null;
+    // (where it fades, on the page as it is)
+    const gone = f?.gone && { x: was.at[p].x + f.gone.x - now.at[i].x, y: was.at[p].y + f.gone.y - now.at[i].y, k: f.gone.k };
+    if (!relaid) return { off: o, faded: f && { ...f, gone } };
+    const left = way?.left ?? 0;
+    const drawn = f ? 1 - (1 - f.from) * left : 1;
+    const going = gone && { ...gone, k: gone.k * left };
+    if (!crosses(i, o)) return { off: o, faded: f && { from: drawn, gone: going } };
+    // (back to the side it fades on: on from there, as strong as it still is)
+    const back = going && !crosses(i, going);
+    return { off: back ? { x: going.x, y: going.y } : none, faded: { from: back ? going.k : 0, gone: { ...o, k: drawn } } };
+  };
+  const words: { off: Pt; faded: Faded | null }[] = [];
   now.at.forEach((_, i) => {
     // (a word whole, from where its first letter was; a space, on from the word before it - and a line begun, none in it yet, from where the caret was)
-    if (beginsAt(now, i) || i === 0 || now.at[i - 1].line !== now.at[i].line) word = offAt(i);
-    off.push(word);
+    words.push(beginsAt(now, i) || i === 0 || now.at[i - 1].line !== now.at[i].line ? wayOf(i) : words[i - 1]);
   });
   const [b, k] = [way?.room, way?.left ?? 0];
   const from = (key: keyof Room) => (relaid ? was.room[key] + (b?.[key] ?? 0) * k - now.room[key] : (b?.[key] ?? 0));
-  return { off, room: { x: from("x"), y: from("y"), halfW: from("halfW"), halfH: from("halfH") }, left: relaid ? 1 : k };
+  return { off: words.map((w) => w.off), faded: words.map((w) => w.faded), room: { x: from("x"), y: from("y"), halfW: from("halfW"), halfH: from("halfH") }, left: relaid ? 1 : k };
 }
 
 /** How far the place `i` of words on their way is from where it goes. */
@@ -81,14 +110,20 @@ export const offNow = (way: WordsWay | null, i: number): Pt => (way ? { x: (way.
 export const roomNow = (way: WordsWay | null, room: Room): Room =>
   way ? { x: room.x + way.room.x * way.left, y: room.y + way.room.y * way.left, halfW: room.halfW + way.room.halfW * way.left, halfH: room.halfH + way.room.halfH * way.left } : room;
 
-/** Words' own texts, one to each word (lib/chem/captions `captionWords`), each where it is on its way; as they are given, where they are not as many as the words. */
+/** Words' own texts, one to each word (lib/chem/captions `captionWords`), each where it is on its way - and once more where it still fades, one that came by a line -; as they are given, where they are not as many as the words. */
 export function itemsOnWay(way: WordsWay, w: WordsStand, items: readonly TextItem[]): readonly TextItem[] {
   const begins = w.at.flatMap((_, i) => (beginsAt(w, i) ? [i] : []));
   if (begins.length !== items.length) return items;
-  return items.map((t, k) => {
+  const gone: TextItem[] = [];
+  const there = items.map((t, k) => {
     const o = offNow(way, begins[k]);
-    return { ...t, x: t.x + o.x, y: t.y + o.y };
+    const at = { ...t, x: t.x + o.x, y: t.y + o.y };
+    const f = way.faded[begins[k]];
+    if (!f) return at;
+    if (f.gone) gone.push({ ...t, x: t.x + f.gone.x, y: t.y + f.gone.y, opacity: f.gone.k * way.left });
+    return { ...at, opacity: 1 - (1 - f.from) * way.left };
   });
+  return [...there, ...gone];
 }
 
 const sameStand = (a: WordsStand, b: WordsStand) =>

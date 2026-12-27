@@ -785,7 +785,9 @@ ligand is given as one enantiomer, with the descriptors that name it and
 its mirror image: (S,S)-DPEN and (R,R)-DPEN, (1S)-CSA, L- and D-proline,
 (R)- and (S)-CBS, (R,R)- and (S,S)-Jacobsen's catalyst. Its label alone
 says no configuration, and none is drawn - unless its name is of one
-enantiomer (Shi's ketone, made from D-fructose); (±) says none too. An
+enantiomer (Shi's ketone, made from D-fructose); (±) says none too. One
+given no descriptors is one compound whoever writes it - NAD, FAD, FMN,
+CoA, SAM - and is drawn with every centre its SMILES says. An
 axially chiral one - BINAP, SEGPHOS, DTBM-SEGPHOS, and so Krische's
 catalyst and RuCl2[(S)-BINAP][(S,S)-DPEN] - has its axis given with it,
 beside its SMILES: the bond C1-C1' (BINAP's), and the

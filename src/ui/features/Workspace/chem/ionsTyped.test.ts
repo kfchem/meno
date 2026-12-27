@@ -14,6 +14,8 @@ import { writtenLetters } from "../utils/writtenLetters";
 import { readingParts } from "../quickAddSmiles";
 import type { Model } from "../store/types";
 import { smilesToCopy } from "./drawnSmiles";
+import { labelRuns } from "../../../../lib/chem/abbreviations";
+import { keptAsWords, wordsSaid } from "./keptAsWords";
 import { resolve } from "./resolve";
 import { filesOf, formulaOf } from "./testdata/labelPlaces";
 import { labelOfWords } from "./wordsAsLabel";
@@ -107,9 +109,10 @@ describe("an ion typed", () => {
     expect(shown("Cl-")).toEqual(["chloride", false]);
     for (const l of ["SO42-", "Cr2O72-", "BF4-", "Ca2+ 2Cl-"]) expect(shown(l), l).toEqual([l, true]);
     // (no molecule without its charge, and a count of H the ion has not)
-    // (nor azide's formula taken for nitride's)
+    // (azide's formula, not taken for nitride's: that says its charge apart)
+    expect(shown("N3-")).toEqual(["N3-", true]);
     expect(shown("N(3-)")).toEqual(["nitride", false]);
-    for (const t of ["Fe", "Na", "NH2+", "OH2-", "N3-"]) expect(resolve(t, "molecule").readings.filter((x) => x.as === "label"), t).toEqual([]);
+    for (const t of ["Fe", "Na", "NH2+", "OH2-"]) expect(resolve(t, "molecule").readings.filter((x) => x.as === "label"), t).toEqual([]);
   });
 
   it("C60 has no charge, and C60- is a cage with one, no carbon with sixty", () => {
@@ -133,6 +136,30 @@ describe("an ion typed", () => {
     const m = { atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.9 }, { id: 2, el: "OPO32-", x: NOMINAL_BOND_LENGTH, y: 0, r: 0.9 }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as unknown as Model;
     expect(formulaOf(m)).toBe("CH3O4P-2");
     expect(chargeIn(filesOf(m).V2000)).toBe(-2);
+  });
+
+  it("N3- typed in the field is azide, drawn whole as the ions there are, its row's 3 low and its charge raised; on an atom it stays the N of that charge", async () => {
+    const m = await namedArriving("N3-", ACS_1996);
+    expect(m.atoms.map((a) => [a.el, a.charge ?? 0])).toEqual([["N", -1], ["N", 1], ["N", -1]]);
+    expect([formulaOf(m), m.bonds.map((b) => b.order)]).toEqual(["N3-", [2, 2]]);
+    expect(said(labelRuns("N3-"))).toBe("N|_3|^-");
+    expect(typedAlone("N3-").atoms).toMatchObject([{ el: "N", charge: -3 }]);
+    const [salt] = resolve("Na+ N3-", "molecule").readings;
+    expect(salt).toMatchObject({ as: "label", formula: "N3Na" });
+  });
+
+  it("a cofactor by its three letters is put down whole: haem b with its iron, no His-Glu-Met", async () => {
+    const m = await namedArriving("HEM", ACS_1996);
+    expect(formulaOf(m)).toBe("C34H32FeN4O4");
+  });
+
+  it("a group's ion on an atom by itself is words, and why is said: it takes a bond, and there is none; with its counterion, or whole, it is the ion", () => {
+    for (const label of ["NMe3+", "PPh3+", "CO2-", "SO3-"]) {
+      const m = typedAlone(label);
+      expect([m.atoms[0].el, wordsSaid(label, keptAsWords(m, m.atoms[0].id) as Parameters<typeof wordsSaid>[1])]).toEqual([label, `${label} takes one bond, and this atom has none: it is kept as words until that is drawn.`]);
+    }
+    for (const label of ["NMe3+ Cl-", "NMe4+", "OMe"]) expect(keptAsWords(typedAlone(label), typedAlone(label).atoms[0].id), label).toBeNull();
+    expect(keptAsWords(typedAlone("Xyz+"), typedAlone("Xyz+").atoms[0].id)).toBe("nothing");
   });
 
   it("an ammonium's chloride written behind it is there on its bond: NMe3+ Cl- on a methyl is tetramethylammonium chloride", () => {

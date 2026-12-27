@@ -36,6 +36,7 @@ export type ReagentUse =
   | "organocatalyst"
   | "photocatalyst"
   | "solvent"
+  | "cofactor"
   | "compound"
   | "other";
 
@@ -53,6 +54,7 @@ export const REAGENT_USES: { use: ReagentUse; title: string }[] = [
   { use: "organocatalyst", title: "Organocatalysts and chiral reagents" },
   { use: "photocatalyst", title: "Photocatalysts" },
   { use: "solvent", title: "Solvents" },
+  { use: "cofactor", title: "Cofactors" },
   { use: "other", title: "Other named reagents" },
   { use: "compound", title: "Common compounds" },
 ];
@@ -487,6 +489,17 @@ export const REAGENTS: Reagent[] = [
   { label: "IPA", use: "solvent", smiles: "CC(C)O", name: "2-propanol" },
   { label: "HFIP", use: "solvent", smiles: "OC(C(F)(F)F)C(F)(F)F", name: "1,1,1,3,3,3-hexafluoro-2-propanol" },
   { label: "TFE", use: "solvent", smiles: "OCC(F)(F)F", name: "2,2,2-trifluoroethanol" },
+
+  // --- cofactors ------------------------------------------------------------------
+  // (each neutral, its acids and phosphates with their H, but for the one minus a pyridinium or a sulfonium has beside it; the nucleotides
+  // are ./residueTable's. TPP is not here: thiamine diphosphate, tetraphenylporphyrin and triphenylphosphine are all written so)
+  { label: "HEM", use: "cofactor", smiles: "Cc1c2n3c(c1CCC(=O)O)C=C4C(=C(C5=[N]4[Fe]36[N]7=C(C=C8N6C(=C5)C(=C8C)C=C)C(=C(C7=C2)C)C=C)C)CCC(=O)O", name: "haem b" },
+  { label: "NAD", use: "cofactor", smiles: "NC(=O)c1ccc[n+](c1)[C@@H]1O[C@H](COP(=O)([O-])OP(=O)(O)OC[C@H]2O[C@H]([C@H](O)[C@@H]2O)n2cnc3c(N)ncnc23)[C@@H](O)[C@H]1O", name: "nicotinamide adenine dinucleotide" },
+  { label: "FAD", use: "cofactor", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)OP(=O)(O)OC[C@H]3O[C@H]([C@H](O)[C@@H]3O)n3cnc4c(N)ncnc34)c2cc1C", name: "flavin adenine dinucleotide" },
+  { label: "FMN", use: "cofactor", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)O)c2cc1C", name: "flavin mononucleotide" },
+  { label: "CoA", use: "cofactor", smiles: "CC(C)(COP(=O)(O)OP(=O)(O)OC[C@H]1O[C@H]([C@H](O)[C@@H]1OP(=O)(O)O)n1cnc2c(N)ncnc12)[C@@H](O)C(=O)NCCC(=O)NCCS", name: "coenzyme A" },
+  { label: "SAM", use: "cofactor", smiles: "C[S@@+](CC[C@H](N)C(=O)[O-])C[C@H]1O[C@H]([C@H](O)[C@@H]1O)n1cnc2c(N)ncnc12", name: "S-adenosyl-L-methionine" },
+  { label: "PLP", use: "cofactor", smiles: "Cc1ncc(COP(=O)(O)O)c(C=O)c1O", name: "pyridoxal 5'-phosphate" },
 
   // --- other named reagents --------------------------------------------------------
   // (the plain alkanes to icosane that are nobody's solvent; methane's name is its formula's, CH4: ./compoundNames)

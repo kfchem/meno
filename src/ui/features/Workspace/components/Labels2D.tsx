@@ -499,7 +499,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       // (as strong as its structure - at none, made still, so that its letters are set: a structure is held till they are drawn)
-      const strong = strength ? strength(t, key) : 1;
+      const strong = (strength ? strength(t, key) : 1) * (t.opacity ?? 1);
       // (one let go with a structure that left: gone with it, not shown again as it fades)
       if (strong <= 0 && leaving?.has(key)) return;
       keep.add(key);
