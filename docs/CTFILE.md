@@ -465,7 +465,9 @@ and [Rh(OAc)2]2, the same written otherwise - each carboxylate on both
 metals, with a quadruple bond between two Mo or Cr, a single one between
 two Rh and none between two Cu; the halides Al2X6, Ga2X6, Fe2Cl6 and
 Au2Cl6, two of them on both metals; Mn2(CO)10, Tc2(CO)10 and Re2(CO)10,
-two M(CO)5 joined by a bond. Of any other - Pd2(dba)3, Fe3(CO)12,
+two M(CO)5 joined by a bond. A part of one metal made twice is bridged by
+its halide, [Rh(cod)Cl]2, or by its carboxylate, each on both metals by
+one O each: [Pd(OAc)(ppy)]2, [Rh(cod)(OAc)]2. Of any other - Pd2(dba)3, Fe3(CO)12,
 Pd3(OAc)6, Ru2(OAc)4Cl - a formula does not say which ligands bridge: its
 ligands are shared among the metals in turn to count its atoms and
 electrons by, and it stays a label, its formula known, never drawn out as

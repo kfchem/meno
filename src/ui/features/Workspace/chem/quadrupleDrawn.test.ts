@@ -119,13 +119,16 @@ describe("a quadruple bond on a page cleaned up, and kept in its file", () => {
     expect(whatItIs(now())).toEqual(whatItIs(m));
   });
 
-  it("is left as drawn where Clean-up cannot lay the structure out: the tetraacetates, with a triple bond there too", async () => {
+  it("cleaned up as the tetraacetates, with a triple bond there too, is the same structure with each bond as it was", async () => {
     for (const smiles of [tetraacetate("Mo"), tetraacetate("Cr"), tetraacetate("Mo").replace("$", "#")]) {
-      const askew = askewOf(drawnFromSmiles(smiles));
+      const m = drawnFromSmiles(smiles);
+      const askew = askewOf(m);
       const { store } = page(askew);
-      await expect(cleanUp(store)).rejects.toThrow(/as drawn/);
-      expect(places(store.getState().model)).toEqual(places(askew));
-      expect(store.getState().model.bonds.map((b) => [b.order, b.quadruple])).toEqual(askew.bonds.map((b) => [b.order, b.quadruple]));
+      await cleanUp(store);
+      const now = store.getState().model;
+      expect(places(now)).not.toEqual(places(askew));
+      expect(whatItIs(now)).toEqual(whatItIs(m));
+      expect(now.bonds.map((b) => [b.order, b.quadruple])).toEqual(askew.bonds.map((b) => [b.order, b.quadruple]));
     }
   });
 

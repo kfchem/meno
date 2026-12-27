@@ -91,6 +91,27 @@ describe("a formula of one compound of two metals", () => {
     }
   });
 
+  it("is held by two carboxylates, each on both metals by one O each, where a part of one metal and one of them is made twice", () => {
+    // (by hand: each metal the O of one, the C=O of the other lent, and its own ligand: two C=C by their stars, a C and an N, an allyl)
+    for (const [label, formula, about] of [["[Rh(cod)(OAc)]2", "C20H30O4Rh2", ">* >* >O O"], ["[Pd(OAc)(ppy)]2", "C26H22N2O4Pd2", ">N >O C O"], ["[Pd(OPiv)(allyl)]2", "C16H28O4Pd2", ">* >O O"]] as const) {
+      const s = of(label);
+      const metals = s.atoms.flatMap((a, i) => (a.el === "Rh" || a.el === "Pd" ? [i] : []));
+      expect(structureFormula(s), label).toBe(formula);
+      expect(metals.map((m) => round(s, m)), label).toEqual([about, about]);
+      const carbons = s.atoms.flatMap((a, i) => (a.el === "C" && round(s, i) === "=O C O" ? [i] : []));
+      expect(carbons, label).toHaveLength(2);
+      for (const c of carbons) {
+        const oxygens = s.bonds.flatMap((b) => (b.a1 === c ? [b.a2] : b.a2 === c ? [b.a1] : [])).filter((i) => s.atoms[i].el === "O");
+        expect(oxygens.map((o) => s.bonds.flatMap((b) => (b.a1 === o ? [b.a2] : b.a2 === o ? [b.a1] : [])).filter((i) => metals.includes(i)).length), label).toEqual([1, 1]);
+      }
+      expect(charges(s), label).toBe(0);
+      expect(s.untold, label).toBeUndefined();
+    }
+    // (an alkoxide has one O for both; one metal is no dimer)
+    expect(of("[Rh(cod)OMe]2").atoms.filter((a, i) => a.el === "O" && round(of("[Rh(cod)OMe]2"), i) === ">Rh C Rh")).toHaveLength(2);
+    expect(of("[Ru(p-cymene)(OAc)Cl]").atoms.filter((a) => a.el === "Ru")).toHaveLength(1);
+  });
+
   it("is bridged as before by the halide of a part made twice", () => {
     for (const label of ["[Rh(cod)Cl]2", "[Ir(cod)Cl]2", "[Cp*RhCl2]2"]) {
       expect(new Set(pieces(of(label))).size, label).toBe(1);

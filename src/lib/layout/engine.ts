@@ -62,7 +62,7 @@ import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { facesKept, facesOf } from "./facesKept";
-import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
+import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, twiceOrder, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
@@ -1697,7 +1697,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       roundFromSmall(mol, sys)?.[v].ways.forEach((m, a) => (hints.set(a, m), hintsM.set(a, m)));
       return void local.set(i, hub ? layoutFlat(mol, sys, v).pos : placeRingSystem(mol, sys, v));
     }
-    const laid = u ? placeUnit(mol, u, v, u.chelate && layoutFlat(mol, u.chelate).pos) : placeEta(mol, e!, v);
+    const laid = u ? placeUnit(mol, u, v, (own) => layoutFlat(mol, own).pos) : placeEta(mol, e!, v);
     local.set(i, laid.pos);
     laid.hints.forEach((m, a) => (hints.set(a, m), hintsM.set(a, m)));
     laid.lift.forEach((l, a) => lifts.set(a, l));
@@ -1804,8 +1804,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const faceOn = new Set([
     ...mol.eta.flatMap((e) => e.atoms),
     ...mol.dienes.flatMap((d) => d.atoms),
-    // (and a cluster, a solid; and two metals held by four carboxylates)
-    ...mol.units.flatMap((u) => (u.cluster ? [...u.cluster.metals, ...u.cluster.bridges] : u.lantern ? mol.systems[u.system].atoms : [])),
+    // (and a cluster, a solid; and two metals held by carboxylates)
+    ...mol.units.flatMap((u) => (u.cluster ? [...u.cluster.metals, ...u.cluster.bridges] : u.lantern ? mol.systems[u.system].atoms : u.twice ? [u.metal, u.twice.metal, ...u.twice.held.flat()] : [])),
   ]);
   const measured = solid.map((s, a) => s || faceOn.has(a));
   // what a frame grows from: in a mirrored one, each cage seen from its
@@ -3038,10 +3038,10 @@ function standUp(mol: Molecule, piece: number[], pos: Grown, mirrorable: boolean
     if (mirrorable && pos.get(held[2][1])!.x > m.x) for (const a of piece) pos.set(a, { x: 2 * m.x - pos.get(a)!.x, y: pos.get(a)!.y });
     return;
   }
-  const pair = mol.units.find((u) => u.pair && here.has(u.metal));
+  const pair = mol.units.find((u) => (u.pair || u.twice) && here.has(u.metal));
   if (pair) {
-    const m = pos.get(pair.metal)!;
-    const o = pos.get(pair.pair!.metal)!;
+    const twice = pair.twice && twiceOrder(mol, pair);
+    const [m, o] = (twice ? twice.metals : [pair.metal, pair.pair!.metal]).map((a) => pos.get(a)!);
     const turn = -ownMath.atan2(o.y - m.y, o.x - m.x);
     const c = ownMath.cos(turn);
     const sn = ownMath.sin(turn);
@@ -3049,6 +3049,8 @@ function standUp(mol: Molecule, piece: number[], pos: Grown, mirrorable: boolean
       const p = sub(pos.get(a)!, m);
       pos.set(a, { x: m.x + p.x * c - p.y * sn, y: m.y + p.x * sn + p.y * c });
     }
+    // (the carboxylate laid out above on top, whichever way round the frame was set down)
+    if (twice && mirrorable && pos.get(twice.held[0][1])!.y < m.y) for (const a of piece) pos.set(a, { x: pos.get(a)!.x, y: 2 * m.y - pos.get(a)!.y });
     return;
   }
   const e = mol.eta.find((r) => here.has(r.star) && r.metal >= 0);

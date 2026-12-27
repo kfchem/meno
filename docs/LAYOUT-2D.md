@@ -3209,6 +3209,20 @@ round, as elements either).
   depth alone: the further bond is broken where two cross, with no wedge
   and nothing bold. The places keep every atom clear of every other and
   of every bond, a tert-butyl on each carboxylate among them.
+- **Two metals held by two carboxylates** - the dimers of palladacycles,
+  [Pd(OAc)(ppy)]2, [Rh(OAc)(cod)]2, with no bond between the metals: a
+  ring of eight in the page's plane, the metals level, left and right, a
+  carboxylate above and one below with what it carries straight out, a
+  metal's bond from metal to O (`src/lib/layout/hapto.ts` `placeTwice`).
+  Each metal's own ligands go outside it, the second's the first's turned
+  half round; a palladacycle as it is laid out alone, its carbon above on
+  the left and below on the right, its two donors either side of the line
+  through the metals. Where one donor carries larger groups - the
+  phosphorus of cyclopalladated tris(o-tolyl)phosphine - the palladacycle
+  is turned 24 degrees about its metal, which takes those groups clear of
+  the carboxylate and leaves each donor plainly opposite an O. A third
+  ligand across the two metals, a bond between them, or a carboxylate in
+  another ring: drawn as before.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its

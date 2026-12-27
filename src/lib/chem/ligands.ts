@@ -796,7 +796,8 @@ function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]):
  * positive charge on the part's metal. A part of one metal and a halide or
  * group made twice, with no counter-anion - [Ir(cod)Cl]2, [RuCl2(p-cymene)]2,
  * [Pd(allyl)Cl]2 - is the dimer bridged by them: each copy's first halide
- * (or group) bound to the other's metal as well. `local` names ligands of
+ * (or group) bound to the other's metal as well, a carboxylate by its other
+ * O - [Pd(OAc)(ppy)]2: each on both metals, as in Mo2(OAc)4. `local` names ligands of
  * the formula's own (a reagent's).
  */
 export function complexStructure(
@@ -845,7 +846,8 @@ export function complexStructure(
     else bonds.push({ a1: at, a2: metal, order: 1, coordination: true });
   };
 
-  // each part's first halide or group bound by one bond, by its first metal
+  // each part's first halide or group bound by one bond, by its first metal: the atom of it that a second metal is bound to (a
+  // carboxylate's other O)
   const firstX = new Map<number, number>();
   let untold = false;
   /** One part, its metals first: the index of its first metal, or -1. Its words go to `parts` once. */
@@ -905,7 +907,8 @@ export function complexStructure(
             const oxo = it.label === "O";
             // (an oxo: M=O - uranyl's O=U=O - or a μ-oxo, M-O-M: bound singly to each)
             bind(metal, s.attach[0] + at, true, oxo && !it.bridging);
-            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], s.attach[0] + at);
+            const lends = carbonylO(s);
+            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], (lends >= 0 ? lends : s.attach[0]) + at);
             // bridging: to each of the others too, as a donor - a μ-oxo by a bond of its own
             if (held === "edge" && k < 2) bind(metals[1 - k], s.attach[0] + at, false);
             if (it.bridging) for (const other of metals) if (other !== metal) bind(other, s.attach[0] + at, oxo);
