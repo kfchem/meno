@@ -709,18 +709,18 @@ describe("the start and the codes", () => {
   it("what is kept of a session has neither its folder nor its code nor its key: not in the page, nor in its file read as text; the row shows them while it is joined", async () => {
     const r = await rig();
     const KEY = "QF7M-3XKD-9T2P-R4WC";
-    const p = await r.join(r.A, { client: "A client", folder: "/Users/someone/A project not told" });
+    const p = await r.join(r.A, { client: "A client", folder: "/a/b/A project not told" });
     const { code } = r.state(r.A) as Extract<Outside, { kind: "joined" }>;
     const told = await r.call(p, r.A, "joined");
     // (the session is told them, as ever)
-    expect(told?.text).toContain("/Users/someone/A project not told");
+    expect(told?.text).toContain("/a/b/A project not told");
     expect(told?.text).toContain(code);
     // (a call that gives the code, or a key, where it is not asked for: neither kept)
     await r.call(p, r.A, "list", { code, key: KEY });
     await r.call(p, r.A, "read", { id: r.structureOf(r.A), key: KEY });
     await r.call(p, r.A, "joined");
     for (const text of [JSON.stringify(r.doc.getState()), workspaceText(r.store.getState())]) {
-      for (const own of ["/Users/someone", "A project not told", code, KEY, "A client"]) expect(text).not.toContain(own);
+      for (const own of ["/a/b", "A project not told", code, KEY, "A client"]) expect(text).not.toContain(own);
       expect(text).toContain("This session may read and propose changes here.");
     }
     expect(joinedLine(r.state(r.A) as Extract<Outside, { kind: "joined" }>)).toContain(`A project not told · since`);
