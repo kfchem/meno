@@ -1681,7 +1681,13 @@ a SMILES"), an atom with more bonds than it can take (which, with its
 charge: "its 1st atom, O-, has 3 bonds, more than it can take"), an
 aromatic atom in no ring, an aromatic ring that cannot alternate, a mark
 on an atom that keeps no configuration ("an N of three neighbours keeps no
-configuration of its own"). Where Meno's engine cannot lay out a SMILES
+configuration of its own"). A text that is a name with a slip in it more
+than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
+`utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
+by the name “benzaldehide”." - and nothing in it is selected: more than
+half of its letters are in words, in which some letter is no atom's, and it
+has nothing that only a SMILES is written with, as "=" or an atom in
+brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
 its reader reads, it is drawn as the plugin that reads SMILES draws it,
 said "Drawn as it came", only where that plugin is at hand already; with
 none, "It could not be laid out." is said under the field. Where a plugin,
@@ -5596,7 +5602,7 @@ All hover-based, as above.
     Deleted with it, and brought back with it, it is as strong and as large
     as the structure in every frame, shrunk to its own middle (`utils/appear`
     `captionsLeft`, `broughtWith`) - as are the words over an arrow that
-    goes so, and the "+" signs (`plusesLeft`) and words that belong to
+    goes so, from the lines and the place they are drawn in, and the "+" signs (`plusesLeft`) and words that belong to
     nothing that go in one step with structures, each with the nearest.
     What is put down in one step with structures - a reaction's
     arrows, "+" signs and words, pasted or brought back by an undo or a redo
@@ -5662,7 +5668,18 @@ All hover-based, as above.
       the rest, as a drag opens the row too, and one undo. A table, a
       picture, a PDF, a sheet of text, a card and another row of the same
       scheme stay, and are named once in the step's notice; so is what
-      gave way and is past the edge of its slide or sheet. What the scheme
+      gave way and is past the edge of its slide or sheet.
+      - It never comes to lie on what stays: it goes on past that, a bond
+        clear of it; a conversation's frame, which nothing goes into by
+        itself, is gone past too.
+      - In a slide, a print frame or a column it leaves that only where
+        nothing in it is free (`waysOut`). Where one would leave it by going
+        straight across, what the row runs into goes to the nearest place
+        there that is a bond clear of all there is and of the whole scheme,
+        and nothing else moves; where that has no such place, it goes
+        straight, and only what it would drive out takes one; and where
+        there is none clear of the whole scheme, one beside a row of it.
+      What the scheme
       lay over already stays, unsaid, as does what holds the arrow, a frame
       round some of the scheme, and what is on another slide. Where an arrow
       would be read otherwise after it, nothing gives way, and what is run
@@ -5691,10 +5708,13 @@ All hover-based, as above.
       before its own first arrow, and passes on in turn what it has no room
       for; else a row is opened under this one, as far from it as the rows
       of the frame are apart, a bond at least and six at the most, two
-      where there is no other. What lies below in the frame, or in the
-      scheme, goes down by as much as the rows over it grew: tables and
-      pictures stay; words, a sign or a mark by a compound that goes to
-      another row go with that.
+      where there is no other. The scheme's own rows below go down by as
+      much as the rows over them grew; words, a sign or a mark by a compound
+      that goes to another row go with that. All else that lies below stays
+      where it is, and gives way only to what then runs into it, as above:
+      a second scheme lower on the sheet does not move while there is room
+      over it. Only where an arrow would be read otherwise for that does all
+      below go down as far as the rows grew.
       - Only a row to the right by arrows of one head is broken. One with a
         branched arrow, an arrow out of the row or round, or a cycle runs on
         past the edge as it did, and so does one after which any arrow would
@@ -6328,7 +6348,9 @@ All hover-based, as above.
       words, a level one and a half ems in from the one above it. "- "
       typed at a line's start is "• " (above). While they are written,
       Shift+Enter in an item starts the next one, as deep, its number one
-      on, and on an item with nothing after its bullet ends the list, the
+      on - typed as well, "2) " after the "2) " that is there, it is taken as
+      that one (lib/text/smartWords `numberTwice`; an undo gives back what was
+      typed) - and on an item with nothing after its bullet ends the list, the
       bullet taken away; Tab and Shift+Tab take the items the selection
       touches a level in or out (anywhere else, Tab does nothing: the words
       keep the keys, where it once took them away and kept the words). Their

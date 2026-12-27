@@ -4,7 +4,10 @@ import { act, useLayoutEffect } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
 import { strengthOf } from "../utils/appear";
+import { pageAsLaid } from "../utils/arrowWords";
 import type { Caption } from "../store/types";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -18,7 +21,7 @@ import Pluses2D from "./Pluses2D";
 // Through the real provider and the real components; the batch that draws the letters tells what it is asked to draw.
 
 vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), useCutUrls: () => ({ "": "typeface-cut.woff" }), useTypefaces: () => 0, cutName: () => "", needsFallback: () => false }));
-type Run = { text: string; size: number; scale?: number };
+type Run = { text: string; size: number; scale?: number; x: number; y: number };
 type Held = { item: unknown; runs: readonly Run[]; fillOpacity: number; set: boolean };
 const batches = vi.hoisted(() => ({ all: new Set<{ held: Map<string, Held>; sync(): void }>(), sets: [] as string[] }));
 vi.mock("./textBatch", async () => {
@@ -116,10 +119,13 @@ const both = (a: ReturnType<typeof chain>, b: ReturnType<typeof chain>) => ({ at
 
 /** How something is drawn in a frame: its strength and its size, as shares of its own. */
 type Look = { strength: number; size: number };
-type Seen = { atoms: Map<number, Look>; words: Map<string, Look[]>; arrows: Look[]; pluses: Look[] };
+type Seen = { atoms: Map<number, Look>; words: Map<string, Look[]>; /** How high on the page each of the words is. */ heights: Map<string, number>; arrows: Look[]; pluses: Look[] };
 
 /** The size `o` is drawn at, with all that holds it. */
 const sizeOf = (o: THREE.Object3D | null): number => (o ? o.scale.x * sizeOf(o.parent) : 1);
+
+/** How high on the page the height `y` in what `o` holds is. */
+const heightOf = (o: THREE.Object3D | null, y: number): number => (o ? heightOf(o.parent, o.position.y + o.scale.y * y) : y);
 
 async function page() {
   const doc = createWorkspaceDocument();
@@ -136,7 +142,7 @@ async function page() {
   }
   const seen = (): Seen => {
     const { atoms, growing, held } = drawn.now!;
-    const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), arrows: [], pluses: [] };
+    const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), heights: new Map(), arrows: [], pluses: [] };
     for (const b of batches.all) {
       const root = (b as unknown as { root: THREE.Object3D }).root;
       if (!root.parent?.visible) continue;
@@ -144,6 +150,7 @@ async function page() {
         if (!h.set) continue;
         const text = h.runs.map((r) => r.text).join("");
         out.words.set(text, [...(out.words.get(text) ?? []), { strength: h.fillOpacity, size: sizeOf(root) }]);
+        out.heights.set(text, heightOf(root, h.runs[0].y));
       }
     }
     scene?.traverse((o) => {
@@ -245,6 +252,32 @@ describe("what belongs to a structure comes and goes with it", () => {
     look("undone", await after(() => void doc.undo(), 40), ["arrow", "plus", "Pd", "rt"]);
     look("done again", await after(() => void doc.redo(), 40), ["arrow", "plus", "Pd", "rt"]);
     expect(Object.fromEntries(Object.entries(off).filter(([, f]) => f.length))).toEqual({});
+  });
+
+  it("the words over and under an arrow go from where they are drawn, deleted and done again: nearer their middle in every frame, never past where they stood", async () => {
+    const { doc, st, after } = await page();
+    // (too long for one line over so short an arrow: in two, over and under it, off the place the page keeps)
+    const scheme = { arrows: [{ id: 1, x: 7, y: 0.4, angle: 0, length: 4 }], pluses: [], captions: [{ x: 7, y: 1.2, text: "AIBN, PhMe", arrow: 1 }] };
+    await after(() => st().putRead(both(chain(0, 0), chain(11, 3)) as never, scheme as never), 60);
+    const all = () => ({ atoms: new Set(st().model.atoms.map((a) => a.id)), bonds: new Set<number>() });
+    const stood = (await after(() => undefined, 2))[1].heights;
+    const { y } = pageAsLaid(st(), editorLayoutOptions(styleOf(st().docStyle))).captions[0];
+    expect([stood.get("AIBN,")! > 0.4, stood.get("PhMe")! < 0.4, Math.abs(y - 1.2) > 0.5]).toEqual([true, true, true]);
+    // (as far from their middle, `y`, as they are large)
+    const off = (frames: Seen[]) =>
+      frames.flatMap((f, n) =>
+        ["AIBN,", "PhMe"].flatMap((w) => {
+          const s = f.words.get(w)?.[0];
+          const [at, wanted] = [f.heights.get(w)!, y + (stood.get(w)! - y) * (s?.size ?? 1)];
+          return !s?.strength || Math.abs(at - wanted) < 1e-6 ? [] : [`frame ${n}: ${w} at ${at.toFixed(2)}, not ${wanted.toFixed(2)}`];
+        }),
+      );
+    const looks: Record<string, string[]> = {};
+    looks.deleted = off(await after(() => (st().setSel(all()), st().deleteSelection()), 40));
+    expect([st().captions, st().arrows]).toEqual([[], []]);
+    await after(() => void doc.undo(), 40);
+    looks["done again"] = off(await after(() => void doc.redo(), 40));
+    expect(looks).toEqual({ deleted: [], "done again": [] });
   });
 
   it("an arrow, a + and words put down by themselves are there at once, or come as words do", async () => {

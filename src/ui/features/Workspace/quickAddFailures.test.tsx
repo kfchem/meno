@@ -34,6 +34,17 @@ describe("Quick Add, where Meno's own reader refuses a SMILES typed", () => {
     expect(await readSmiles("CCO", async () => Promise.reject(new Error("It could not be laid out.")), "Sketchkit")).toEqual({ error: "It could not be laid out.", needs: null });
   });
 
+  it("says of a name with a slip in it that there is no such name, no letter of it at fault; of a SMILES with one, what is wrong with it", async () => {
+    // (each a text neither the reader nor the dictionary reads)
+    const NAMES = ["benzaldehide", "Benzaldehide", "acetanilde", "cocane", "4-nitrobenzaldehide", "2,4-dinitrophenl", "N,N-dimethylanilin", "acetic acd", "benzo[a]pyrn", "bicyclo[2.2.1]heptn", "(R)-carvn", "TBDPSX", "\u03b1-pinen"];
+    const SMILES = ["CC(C", "Cq", "CCQ", "CC(=O)Xylene", "c1ccccc1Q", "c1ccccc1foo", "C[Xx]C", "C/C=C/Foo", "bonco", "NaCl", "CC-Q", "CH3CH2OH", "c1cc[nH]c1x"];
+    const said = async (text: string) => readSmiles(text, async () => Promise.reject(refusal(text)), "Sketchkit");
+    for (const name of NAMES) expect(await said(name), name).toEqual({ error: `Meno has no compound by the name \u201c${name}\u201d.`, needs: null });
+    for (const smiles of SMILES) expect(await said(smiles), smiles).toMatchObject({ error: expect.stringMatching(/^This SMILES could not be read: /), place: { at: expect.any(Number) } });
+    // (a compound found whose own SMILES is refused is no name typed)
+    expect(await readSmiles("benzaldehide", async () => Promise.reject(refusal("benzaldehide")), "Sketchkit", "compound")).toMatchObject({ error: expect.stringMatching(/^This SMILES/) });
+  });
+
   it("selects those characters in the field as it stands - past the spaces before it - and none once the field holds other text", () => {
     // (C[O-](C)C: the reader's 2nd to 5th characters, [O-], at fault)
     expect(faultInField("C[O-](C)C", "C[O-](C)C", { at: 1, length: 4 })).toEqual([1, 5]);

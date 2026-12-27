@@ -1,5 +1,5 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
-import { putAndShown } from "./utils/arrivalView";
+import { putAndShown, putPointed } from "./utils/arrivalView";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -404,7 +404,11 @@ export function useClipboardActions(
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
         if (unpointed) at = unpointedPaste(store.getState(), place, found);
         const placed = centredAt(withoutStereoOpen(found), at);
-        if (!stepDropped(store, placed, at)) shown(() => store.getState().pasteModel(placed));
+        // (in a conversation's frame, whole there or outside: utils/freePlace `pointedPlace`)
+        if (!stepDropped(store, placed, at)) {
+          if (unpointed) shown(() => store.getState().pasteModel(placed));
+          else putPointed(store, placed, at);
+        }
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)

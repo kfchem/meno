@@ -24,7 +24,7 @@
 import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle, untied } from "../../../../lib/chem/captions";
 import { applyEdit, caretAt, isCaret, letterStep, lineAround, Lines, mapThrough, paragraphStep, selected, selFrom, selTo, wordAround, wordStep, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command, Unit } from "../../../../lib/text/keys";
-import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
+import { numberTwice, typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
 import type { Composing } from "../../TextEditor/editor";
 import type { FieldBox, FieldHost } from "../../TextEditor/typingField";
 import { mentionsIn, type Mention } from "../../../../lib/chem/compoundMentions";
@@ -190,7 +190,10 @@ export class WordsEditor implements FieldHost {
     if (emptied) this.pending = emptied;
     if (!typed || !e.insert) return;
     this.typedTo = e.from + e.insert.length;
-    if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));
+    // (an item's number, there already, typed as well)
+    const twice = numberTwice(this.text, e.from, this.typedTo);
+    if (twice) this.write([twice]);
+    else if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));
   }
 
   /** Whether what is typed now, or deleted, is of the run before it, last typed at `at` (ms): one step to undo with it. */

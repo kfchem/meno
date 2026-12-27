@@ -2,14 +2,17 @@
  * What the longer row runs into as one more step is put into a scheme
  * (docs/EDITOR-2D.md, *A step put in*, *What it runs into*): another scheme,
  * or words of no scheme, gives way with all that is its own
- * (lib/chem/schemeClear); a table, a picture, a card or a document stays, and
- * is named. What the row lay over already stays as it was, unsaid.
+ * (lib/chem/schemeClear), past a table, a picture, a card or a document in
+ * its way: these stay, and are named where the row lies over them. In a
+ * slide, a print frame or a column it goes where that has room. What the row
+ * lay over already stays as it was, unsaid.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { anyOver, givenWay } from "../../../../lib/chem/schemeClear";
 import { LEAST_GAP, type RoomBox, type RowThing } from "../../../../lib/chem/schemeRoom";
 import { cardRect } from "../pageGl/conversationCard";
 import type { EditorState } from "../store/types";
+import { conversationRooms, nearestWithin } from "./conversationRooms";
 import { stepBox } from "./frameAlone";
 import { boxGap, BY_IT, middleOf, OVER_IT, within, type MovedOn, type StepPlace, type Thing } from "./stepGoing";
 import { thingBoxes } from "./thingBoxes";
@@ -82,16 +85,59 @@ function standings(st: EditorState, free: readonly Standing[], held: Standings["
   return { gives: [...gives.values()].map((things) => ({ things, called: called(things) })), stays };
 }
 
+type Pt = { x: number; y: number };
+const shifted = (b: RoomBox, { x, y }: Pt): RoomBox => ({ x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y });
+const round = (boxes: readonly RoomBox[]): RoomBox => ({ x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) });
+const EPS = 1e-6;
+/** Whether `b` lies whole in `area`. */
+export const isIn = (area: RoomBox, b: RoomBox) => b.x0 >= area.x0 - EPS && b.x1 <= area.x1 + EPS && b.y0 >= area.y0 - EPS && b.y1 <= area.y1 + EPS;
+
+/**
+ * How far each of `groups` may go for the row `put`, the way to be liked best
+ * first: across the row, by no more than clears it (`givenWay`). Where one
+ * would leave the `area` it was in by that, before it: what the row runs into
+ * to the nearest place there that is clear, all else staying; then only what
+ * would leave, to such a place. Clear is a bond from all there is, and of
+ * the row's `scheme` from the whole of it - from each thing of it where there
+ * is no such place.
+ */
+export function* waysOut(put: readonly RoomBox[], groups: readonly (readonly RoomBox[])[], scheme: readonly RoomBox[], stays: readonly RoomBox[], area: RoomBox | null, { upright, line }: { upright: boolean; line: number }): Generator<Pt[]> {
+  const pushed = givenWay(put, groups, { upright, line, gap: LEAST_GAP, stays: [...scheme, ...stays] }).map((d) => (upright ? { x: d, y: 0 } : { x: 0, y: d }));
+  const whole = groups.map(round);
+  const gone = area ? whole.flatMap((b, k) => (isIn(area, b) && !isIn(area, shifted(b, pushed[k])) ? [k] : [])) : [];
+  if (area && gone.length) {
+    const met = groups.flatMap((g, k) => (anyOver(g, put) ? [k] : []));
+    /** Those of `going` put where there is room, the others gone as `from` says: null where one finds none. */
+    const placed = (going: readonly number[], from: readonly Pt[], its: readonly RoomBox[]): Pt[] | null => {
+      const by = [...from];
+      const there = [...its, ...stays, ...whole.flatMap((b, k) => (going.includes(k) ? [] : [shifted(b, from[k])]))];
+      for (const k of going) {
+        const at = isIn(area, whole[k]) ? nearestWithin(area, [], there, LEAST_GAP, whole[k], { x: 0, y: 0 }) : null;
+        if (!at) return null;
+        by[k] = at;
+        there.push(shifted(whole[k], at));
+      }
+      return by;
+    };
+    const its = [...put, ...scheme];
+    for (const row of [[round(its)], its])
+      for (const by of [placed(met, groups.map(() => ({ x: 0, y: 0 })), row), placed(gone, pushed, row)]) if (by) yield by;
+  }
+  yield pushed;
+}
+
 /** What the page's row, put in its new place, does to what stands there: how far each thing that gives way goes, and what it lies over all the same. */
-export type Cleared = { given: { thing: Standing; by: { x: number; y: number } }[]; over: string[] };
+export type Cleared = { given: { thing: Standing; by: Pt }[]; over: string[] };
 
 /**
  * What gives way to the row, all that is of it `put` where it goes: in the
  * boxes `was` before, all of its scheme. `went`, the names and boxes of what
- * goes of it, `mine` the names of its whole scheme; `kept` where nothing may
- * give way: what is run into is only named.
+ * goes of it, `mine` the names of its whole scheme; `area`, what there is of
+ * the frame it lies in. One way after another (`waysOut`), for the caller to
+ * take the first that leaves every arrow read as it was; the last is that
+ * nothing gives way, and what is run into is only named.
  */
-export function clearedFor(st: EditorState, { arrow, row }: StepPlace, moved: MovedOn, { was, put, went, mine }: { was: readonly RoomBox[]; put: readonly RoomBox[]; went: { names: ReadonlySet<string>; boxes: readonly RoomBox[] }; mine: ReadonlySet<string> }, boxes: (t: Standing) => RoomBox, kept = false): Cleared {
+export function* clearedFor(st: EditorState, { arrow, row }: StepPlace, moved: MovedOn, { was, put, went, mine, area }: { was: readonly RoomBox[]; put: readonly RoomBox[]; went: { names: ReadonlySet<string>; boxes: readonly RoomBox[] }; mine: ReadonlySet<string>; area: RoomBox | null }, boxes: (t: Standing) => RoomBox): Generator<Cleared> {
   const { read } = moved;
   const over = new Set(read.over.map(nameOf));
   const middle = { x: arrow.x, y: arrow.y };
@@ -100,17 +146,19 @@ export function clearedFor(st: EditorState, { arrow, row }: StepPlace, moved: Mo
   const held = documents(st);
   // (most steps run into nothing: nothing more is read of the page then)
   const near = (b: RoomBox) => anyOver([{ x0: b.x0 - NEAR, x1: b.x1 + NEAR, y0: b.y0 - NEAR, y1: b.y1 + NEAR }], put);
-  if (!free.some((t) => near(t.box) && anyOver([boxes(t)], put)) && !held.some((s) => near(s.box))) return { given: [], over: [] };
+  if (!free.some((t) => near(t.box) && anyOver([boxes(t)], put)) && !held.some((s) => near(s.box))) return yield { given: [], over: [] };
   const { gives, stays } = standings(st, free, held, mine, moved, boxes);
-  const there = stays.filter((s) => !within(s.box, middle) && !read.elsewhere(s.box) && !anyOver([s.box], s.own ? went.boxes : was));
-  const groups = gives.map((g) => ({ ...g, boxes: g.things.map(boxes) })).filter((g) => !anyOver(g.boxes, was));
+  const about = stays.filter((s) => !within(s.box, middle) && !read.elsewhere(s.box));
+  const there = about.filter((s) => !anyOver([s.box], s.own ? went.boxes : was));
+  const all = gives.map((g) => ({ ...g, boxes: g.things.map(boxes) }));
+  const met = (g: (typeof all)[number]) => anyOver(g.boxes, was);
+  const groups = all.filter((g) => !met(g));
+  // (what the row lay over already keeps its place too, and so does all there is in a conversation's frame, which nothing goes into by itself)
+  const keeps = [...about.filter((s) => !s.own).map((s) => s.box), ...all.filter(met).flatMap((g) => g.boxes), ...conversationRooms(st, middle)];
   const upright = Math.abs(row.u.y) > Math.abs(row.u.x);
-  const off = kept ? groups.map(() => 0) : givenWay(put, groups.map((g) => g.boxes), { upright, line: upright ? middle.x : middle.y, gap: LEAST_GAP });
-  const by = off.map((d) => (upright ? { x: d, y: 0 } : { x: 0, y: d }));
-  const now = groups.map((g, k) => g.boxes.map((b) => ({ x0: b.x0 + by[k].x, x1: b.x1 + by[k].x, y0: b.y0 + by[k].y, y1: b.y1 + by[k].y })));
-  const lies = there.filter((s) => anyOver([s.box], put) || groups.some((g, k) => off[k] !== 0 && anyOver([s.box], now[k]) && !anyOver([s.box], g.boxes)));
-  return {
-    given: groups.flatMap((g, k) => (off[k] ? g.things.map((thing) => ({ thing, by: by[k] })) : [])),
-    over: [...new Set([...lies.map((s) => s.called), ...groups.flatMap((g, k) => (anyOver(now[k], put) ? [g.called] : []))])],
-  };
+  const lies = there.filter((s) => anyOver([s.box], put)).map((s) => s.called);
+  if (groups.some((g) => anyOver(g.boxes, put)))
+    for (const by of waysOut(put, groups.map((g) => g.boxes), about.filter((s) => s.own).map((s) => s.box), keeps, area, { upright, line: upright ? middle.x : middle.y }))
+      yield { given: groups.flatMap((g, k) => (by[k].x || by[k].y ? g.things.map((thing) => ({ thing, by: by[k] })) : [])), over: [...new Set(lies)] };
+  yield { given: [], over: [...new Set([...lies, ...groups.flatMap((g) => (anyOver(g.boxes, put) ? [g.called] : []))])] };
 }

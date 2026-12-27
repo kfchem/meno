@@ -11,6 +11,7 @@ import { endsDrag, movePress, startPress, type Press } from "../utils/press";
 import { editorModelOf, openedPlace, processFileContent, type ProcessedFileResult } from "../utils/io";
 import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
+import { putPointed } from "../utils/arrivalView";
 import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
@@ -410,7 +411,7 @@ export function useStructureEvents(
       const found =
         (reading && (await reading.catch(() => null))) || (await structureInDrop().catch(() => null));
       if (found?.atoms.length || found?.molecules3d?.length) {
-        store.getState().pasteModel(centredAt(found, at), "add structure");
+        putPointed(store, found, at, "add structure");
         setImportError(null);
         return;
       }
@@ -500,7 +501,8 @@ export function useStructureEvents(
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
       const st = store.getState();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(read.drawn, free ? freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style) : at), "add structure");
+      if (free) st.pasteModel(centredAt(read.drawn, freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style)), "add structure");
+      else putPointed(store, read.drawn, at, "add structure");
       setImportError(null);
       return true;
     }

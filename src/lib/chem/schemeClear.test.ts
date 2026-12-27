@@ -36,6 +36,18 @@ describe("what gives way to a row", () => {
     expect(givenWay([...ROW, box(0, 30, -11, -7)], [[box(5, 9, -6, -1.9)]], way)).toEqual([expect.closeTo(-10.9, 9)]);
   });
 
+  it("goes on past what stays, a gap clear of it; from what it stood nearer already only off it, and what it lay on does not hold it", () => {
+    const from = (stays: RoomBox[]) => givenWay(ROW, [[box(25, 35, -5, -1)]], { ...way, stays })[0];
+    // (2.8 down it would reach from -3.8 to -7.8: into the first; within 1.8 of the second; clear of the third by just that)
+    expect(from([box(20, 26, -12, -7.5)])).toBeCloseTo(-(12 + 1.8 - 1), 9);
+    expect(from([box(20, 26, -12, -8)])).toBeCloseTo(-(12 + 1.8 - 1), 9);
+    expect(from([box(20, 26, -12, -9.6)])).toBeCloseTo(-2.8, 9);
+    // (one 1 to its left, which it slides down by; one a unit under it, which it would come to lie on; one it lies on)
+    expect(from([box(20, 24, -12, -4)])).toBeCloseTo(-2.8, 9);
+    expect(from([box(20, 26, -8, -6)])).toBeCloseTo(-(8 - 1), 9);
+    expect(from([box(20, 26, -12, -4)])).toBeCloseTo(-2.8, 9);
+  });
+
   it("goes to a side of a row that goes down the page", () => {
     expect(givenWay([box(-2, 2, -30, 0)], [[box(1, 6, -20, -15)], [box(-9, -1, -5, -3)]], { upright: true, line: 0, gap: 1.8 })).toEqual([expect.closeTo(2.8, 9), expect.closeTo(-2.8, 9)]);
   });

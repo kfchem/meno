@@ -115,6 +115,9 @@ const pointsAt = (a: Arrow): At[] => {
   return [main, ...branches].map((pts) => [pts[pts.length - 1].x - 0.4 * Math.cos(a.angle), pts[pts.length - 1].y - 0.4 * Math.sin(a.angle)]);
 };
 
+/** The box of a thing on the page, as it is drawn. */
+const boxOf = (s: EditorState, kind: string, id: number) => thingBoxes({ ...s, style: s.docStyle } as never, (k, n) => k === kind && n === id)[0].box;
+
 afterEach(() => useNotices.setState({ notices: [] }));
 
 describe("a step put in at every arrow of a scheme", () => {
@@ -468,7 +471,7 @@ describe("a full row", () => {
     expect(Math.abs(-7 - third - 0.5)).toBeLessThan(0.1);
   });
 
-  it("takes down by the row what lies below in the frame, and what is without a frame, or in another, as it was", () => {
+  it("takes down what lies below in the frame by what clears it alone, and what is without a frame, or in another, stays as it was", () => {
     const make = () => {
       const p = rowOf(3);
       p.doc.edit("words", (d) => ({ ...d, nextCaptionId: 300, captions: [...d.captions!, { id: 200, x: 4, y: -7, text: "a footnote" }] }) as never);
@@ -477,13 +480,61 @@ describe("a full row", () => {
     const foot = (s: EditorState) => s.captions.find((c) => c.id === 200)!.y;
     const p = framed(make(), "84 mm");
     put(p, 0);
-    // (the footnote as far under the new row's number as it was under the first one's)
+    // (the footnote a bond under the new row's number)
     expect(rowsNow(p.st())).toBe("0010");
-    const down = -7 - foot(p.st());
-    expect(down).toBeCloseTo(-middle(p.st(), 2).y + 0.45, 1);
+    expect(boxOf(p.st(), "caption", 3).y0 - boxOf(p.st(), "caption", 200).y1).toBeCloseTo(1.8, 6);
     const free = make();
     put(free, 0);
     expect([rowsNow(free.st()), foot(free.st())]).toEqual(["0000", -7]);
+  });
+
+  /** An A4 sheet, 74.4 by 105.2, its top 3 over a row of seven, which is full; a sentence 7 under the row's start, and a scheme of two compounds near the foot of the sheet. */
+  const sheet = (more: Partial<Record<"captions" | "pictures" | "conversations", object[]>> = {}, foot = -95) => {
+    const p = page([...Array.from({ length: 7 }, (_, i): At => [11 * i, 0]), [4, foot], [15, foot]], [...Array.from({ length: 6 }, (_, i) => line([3.5 + 11 * i, 0], [7.5 + 11 * i, 0])), line([7.5, foot], [11.5, foot])]);
+    p.doc.edit("more", (d) => ({ ...d, ...more, nextCaptionId: 300, captions: [...d.captions!, { id: 200, x: 6, y: -7, text: "a sentence of it" }, ...(more.captions ?? [])] }) as never);
+    return framed(p, "A4");
+  };
+  const under = (s: EditorState, id = 200) => boxOf(s, "caption", id);
+  const said = () => useNotices.getState().notices.map((n) => n.text);
+  const TABLE = { id: 201, x: 2, y: -16, text: "a\tb\nc\td\ne\tf", grid: {} };
+
+  it("leaves in its place what has room under it: the sheet's second scheme does not go over the lower edge", () => {
+    const p = sheet();
+    const was = p.doc.getState();
+    put(p, 0);
+    expect(rowsNow(p.st())[6]).toBe("1");
+    expect(under(p.st(), 7).y0 - under(p.st()).y1).toBeCloseTo(1.8, 6);
+    expect([middle(p.st(), 7).y, middle(p.st(), 8).y, p.st().arrows[6].y]).toEqual([-94.55, -94.55, -95].map((v) => expect.closeTo(v, 6)));
+    expect(said()).toEqual([]);
+    p.doc.undo();
+    expect([p.doc.getState().captions, p.doc.getState().model]).toEqual([was.captions, was.model]);
+  });
+
+  it("sends the words under it on past a table and a picture, a bond clear of them, and the scheme after that only as far as they need", () => {
+    const picture = { id: 1, name: "p.png", sha256: "b".repeat(64), media: "image/png", px: [64, 48], x: 6, y: -26, w: 8, h: 8, turn: 0 };
+    for (const [foot, by] of [[-95, 0], [-34, 1]] as const) {
+      const p = sheet({ captions: [TABLE], pictures: [picture] }, foot);
+      const table = under(p.st(), 201);
+      put(p, 0);
+      expect([under(p.st(), 201), p.st().pictures[0]]).toEqual([table, picture]);
+      expect(under(p.st()).y1).toBeCloseTo(-30 - 1.8, 6);
+      // (the words over its arrow, the highest of it)
+      if (by) expect(under(p.st()).y0 - under(p.st(), 56).y1).toBeCloseTo(1.8, 6);
+      else expect(middle(p.st(), 7).y).toBeCloseTo(-94.55, 6);
+      expect(said()).toEqual([]);
+    }
+  });
+
+  it("goes as far under the rows as it was, where an arrow would else be read otherwise", () => {
+    // (3 goes to the next row, and would stand there beside 4, one with it to its arrow)
+    const p = framed(page([[0, 0], [11, 0], [22, 0], [12, -9]], [line([3.5, 0], [7.5, 0]), line([14.5, 0], [18.5, 0])]), "84 mm");
+    const second = p.st().arrows[1].id;
+    const before = readAll(p.st()).get(second);
+    put(p, 0);
+    const by = p.st().arrows[1].y;
+    expect([by < -5, middle(p.st(), 3).x, middle(p.st(), 3).y < -8.55 - 5]).toEqual([true, 12, true]);
+    expect(readAll(p.st()).get(second)).toEqual(before);
+    expect(said()).toEqual([]);
   });
 
   it("takes the arrow there along with a compound too wide to stand past it, and what is written by a compound with that", () => {
@@ -568,7 +619,6 @@ describe("what the longer row runs into", () => {
     p.doc.edit("words", (d) => ({ ...d, nextCaptionId: 300, captions: [...d.captions!, { id, x, y, text, ...more }] }) as never);
   const middle = (s: EditorState, k: number): At => [s.model.atoms[3 * k + 1].x, s.model.atoms[3 * k + 1].y];
   const word = (s: EditorState, id: number): At => (({ x, y }) => [x, y] as At)(s.captions.find((c) => c.id === id)!);
-  const boxOf = (s: EditorState, kind: string, id: number) => thingBoxes({ ...s, style: s.docStyle } as never, (k, n) => k === kind && n === id)[0].box;
   const said = () => useNotices.getState().notices.map((n) => n.text);
   const compound = { atoms: chain([0, 0], 0).map((a, id) => ({ id: 9000 + id, ...a })), bonds: [0, 1].map((i) => ({ id: 9100 + i, a: 9000 + i, b: 9001 + i, order: 1 })) } as never;
   /** A step at the second arrow, put in each of the three ways. */
@@ -704,6 +754,38 @@ describe("what the longer row runs into", () => {
     WAYS["the menu"](p);
     expect(p.st().shapes).toEqual(shapes);
     expect(said()).toEqual(["The scheme now lies over another row of it."]);
+  });
+
+  /** A slide round the row, `up` over it and `down` under it. */
+  const onSlide = (p: ReturnType<typeof page>, up: number, down: number) => p.doc.edit("slide", (d) => ({ ...d, slides: [{ id: 1, x: 17, y: (up - down) / 2, w: 46, h: up + down }] }) as never);
+  const inSlide = (s: EditorState, id: number) => {
+    const [b, f] = [boxOf(s, "caption", id), s.slides[0]];
+    return b.y0 >= f.y - f.h / 2 - 1e-6 && b.y1 <= f.y + f.h / 2 + 1e-6 && b.x0 >= f.x - f.w / 2 - 1e-6 && b.x1 <= f.x + f.w / 2 + 1e-6;
+  };
+
+  it("goes to the nearest free place in the slide where there is no room for it on its side, and what is not run into stays", () => {
+    // (3.6 under the row, and words need 1.8 and their own height under the row's number: over the row there is room)
+    const p = beside();
+    words(p, 200, 33, -2.2, "under it");
+    onSlide(p, 8, 3.6);
+    WAYS["the menu"](p);
+    expect([inSlide(p.st(), 200), word(p.st(), 200)[1] > 1.8, said()]).toEqual([true, true, []]);
+    // (words run into, and words under these at the slide's foot: the first go over the row, the second stay)
+    const q = beside();
+    words(q, 200, 33, -2.2, "under it");
+    words(q, 201, 33, -5.2, "at the foot");
+    onSlide(q, 8, 6);
+    WAYS["the menu"](q);
+    expect([inSlide(q.st(), 200), word(q.st(), 200)[1] > 1.8, word(q.st(), 201), said()]).toEqual([true, true, [33, -5.2], []]);
+  });
+
+  it("goes into no conversation's frame by itself, free as the place there is", () => {
+    const p = beside();
+    words(p, 200, 33, -2.2, "under it");
+    onSlide(p, 8, 3.6);
+    p.doc.edit("conversation", (d) => ({ ...d, conversations: [{ id: 1, x0: -5, y0: 2, x1: 39, y1: 7.9, turns: [] }] }) as never);
+    WAYS["the menu"](p);
+    expect([inSlide(p.st(), 200), said()]).toEqual([false, ["What made room for it now goes past the edge of the slide."]]);
   });
 
   it("is said to have gone past the edge of the slide it was in", () => {

@@ -139,8 +139,12 @@ The same holds for the exchange as it is saved and opened again.
     the person draws it or lets it go: a chain, a shape, an arrow led by a
     drag, an orbital, a table, brackets, an arrow between atoms or an
     electron-pushing one, and the pen's writing. A drop, or a paste with the pointer
-    in the frame, is the person's own and goes in; so do a card let go
-    there with a wire - the exits' sets of a card put in either way go
+    in the frame, is the person's own and goes in. A structure so put stands
+    just where the pointer is, over what is there too, where the whole of it
+    then lies in the frame and off its card; else it is moved within the
+    frame, or goes outside, as one typed there does (`utils/freePlace`
+    `pointedPlace`), and the view eases to it. A card let go there
+    with a wire goes in too - the exits' sets of a card put in either way go
     outside (workflow/model `withExits`) - and what the conversation itself puts down, its steps'
     exits with them. A step's result set that lies in or over a frame already
     stays there as the step runs again (workflow/place `roomsKept`), and

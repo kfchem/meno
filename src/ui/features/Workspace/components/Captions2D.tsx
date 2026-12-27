@@ -146,7 +146,9 @@ export default function Captions2D() {
           if (!asDrawn.has(was)) asDrawn.set(was, lastDrawn.current.find((c) => c.id === was.id) ?? was);
           const c = asDrawn.get(was)!;
           const way = wayOf(drawnNow, l.atoms[0].id, c);
-          return way ? [<CaptionWords key={c.id} c={c} out={0} aside={0} set={set} selected={false} hovered={false} writes={false} gone size={way.size} strength={way.strength} />] : [];
+          // (set where they were, as far off their kept place: they go from there)
+          const [out, aside] = c.arrow != null ? [c.y - was.y, c.x - was.x] : [0, 0];
+          return way ? [<CaptionWords key={c.id} c={c} out={out} aside={aside} set={set} selected={false} hovered={false} writes={false} gone size={way.size} strength={way.strength} />] : [];
         }),
       );
   useLayoutEffect(() => {

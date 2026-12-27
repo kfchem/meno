@@ -13,7 +13,8 @@ import { isMarkdown } from "../../../../lib/text/markdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
 import { readRecord } from "./copyPaste";
-import { drawnFoot, freeRoomFor, importedScheme, placeOpened } from "./freePlace";
+import { putAndShown } from "./arrivalView";
+import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
 import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
@@ -71,13 +72,14 @@ type Pt = { x: number; y: number };
 
 /**
  * What a structure's file brings, added to the page as one step: at `at`
- * (dropped), or in free space near it (`free`: opened - never into a
+ * (dropped: ./freePlace `pointedPlace`), or in free space near it (`free`: opened - never into a
  * conversation's frame - or one of several files dropped or pasted there) - its arrow, "+" signs and molecules in 3D placed with its atoms.
  */
 export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped"): void {
   const drawingStyle = styleOf(st.docStyle);
   const style = style3dOf(st);
-  const place = free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y, style), at, drawingStyle, free === "dropped") : at;
+  const about = importedScheme(result, -result.centroid.x, -result.centroid.y, style);
+  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : pointedPlace(st, footOf(result, about, drawingStyle, style), at, drawingStyle);
   const dx = place.x - result.centroid.x;
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
@@ -157,7 +159,10 @@ export async function putSeveral(
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)), "add structure");
+      const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, at);
+      const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
+      if (place === at) put();
+      else putAndShown({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other
     for (const k of alone) putStructure(get(), structures[k].result, at, "dropped");

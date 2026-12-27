@@ -4533,7 +4533,8 @@ middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. So is all that is put where nobody asked for it, by one
 rule (`utils/arrivalView` `putAndShown`): a PDF or a picture opened, a paste
 with the pointer off the drawing, a PDF's compounds as a set, and what Quick
-Add, opened in a conversation's frame, puts down anywhere but just there.
+Add, opened in a conversation's frame, puts down anywhere but just there, or
+what is pasted or dropped in one and goes elsewhere.
 What it puts down just where it was opened leaves the view. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
 take both in, along or out as little as needed. And a Clean-up that draws a
